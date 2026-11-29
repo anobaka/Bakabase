@@ -1,15 +1,24 @@
-import { UpdaterStatus } from "@/sdk/constants";
+import type { BakabaseServiceComponentsAppUpdateSourceView } from "@/sdk/Api";
 
 import { create } from "zustand";
 
-interface AppUpdaterState {
+import BApi from "@/sdk/BApi";
+import { UpdaterStatus } from "@/sdk/constants";
+
+interface UpdaterProgress {
   status?: UpdaterStatus;
   percentage?: number;
   error?: string;
+}
+
+interface AppUpdaterState extends UpdaterProgress {
+  sourceRevision: number;
+  changingSource: boolean;
+  saveSource: (baseUrl: string) => Promise<BakabaseServiceComponentsAppUpdateSourceView>;
   // Whether the user dismissed the failed-update banner for the current run.
   // In-memory only: a page reload / app restart resets it back to false.
   failureDismissed: boolean;
-  update: (payload: Partial<Omit<AppUpdaterState, "update" | "dismissFailure">>) => void;
+  update: (payload: UpdaterProgress) => void;
   dismissFailure: () => void;
 }
 
@@ -18,6 +27,26 @@ export const useAppUpdaterStateStore = create<AppUpdaterState>((set, get) => ({
   percentage: undefined,
   error: undefined,
   failureDismissed: false,
+  sourceRevision: 0,
+  changingSource: false,
+  saveSource: async (baseUrl) => {
+    if (get().changingSource) throw new Error("Update source change already in progress.");
+    set({ changingSource: true });
+    try {
+      const response = await BApi.updater.setAppUpdateSource(
+        { baseUrl },
+        { showErrorToast: false },
+      );
+
+      if (response.code || !response.data) throw new Error(response.message || "");
+      set((state) => ({ changingSource: false, sourceRevision: state.sourceRevision + 1 }));
+
+      return response.data;
+    } catch (error) {
+      set({ changingSource: false });
+      throw error;
+    }
+  },
   update: (payload) =>
     set((state) => {
       // A fresh, non-failed status means a new update cycle started, so a

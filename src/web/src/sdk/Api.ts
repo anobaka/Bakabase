@@ -9598,6 +9598,18 @@ export interface BakabaseServiceComponentsAcquisitionSharedListPreviewRow {
   alreadyKnown: boolean;
 }
 
+export interface BakabaseServiceComponentsAppUpdateSourceInput {
+  baseUrl?: string;
+}
+
+export interface BakabaseServiceComponentsAppUpdateSourceView {
+  supported: boolean;
+  defaultBaseUrl: string;
+  customBaseUrl?: string;
+  effectiveBaseUrl: string;
+  environmentOverride: boolean;
+}
+
 export interface BakabaseServiceComponentsCloudDownloadsBaiduBaiduDownloadOptions {
   /**
    * @format int32
@@ -14584,6 +14596,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceC
   code: number;
   message?: string;
   data?: BakabaseServiceComponentsAcquisitionSharedListImportResult;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceComponentsAppUpdateSourceView {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseServiceComponentsAppUpdateSourceView;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceComponentsCloudDownloadsBaiduBaiduPcsAccountViewModel {
@@ -43973,6 +43992,69 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
     },
   };
   updater = {
+    /**
+     * No description
+     *
+     * @tags Updater
+     * @name GetAppUpdateSource
+     * @request GET:/updater/app/source
+     */
+    getAppUpdateSource: (params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceComponentsAppUpdateSourceView,
+        any
+      >({
+        path: `/updater/app/source`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getAppUpdateSource
+     * @name getAppUpdateSourceUrl
+     */
+    getAppUpdateSourceUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/updater/app/source`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Updater
+     * @name SetAppUpdateSource
+     * @request PUT:/updater/app/source
+     */
+    setAppUpdateSource: (
+      data: BakabaseServiceComponentsAppUpdateSourceInput,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceComponentsAppUpdateSourceView,
+        any
+      >({
+        path: `/updater/app/source`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for setAppUpdateSource
+     * @name setAppUpdateSourceUrl
+     */
+    setAppUpdateSourceUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/updater/app/source`;
+
+      return baseUrl + path;
+    },
+
     /**
      * No description
      *

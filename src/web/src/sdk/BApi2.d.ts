@@ -12633,6 +12633,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/updater/app/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAppUpdateSource"];
+        put: operations["SetAppUpdateSource"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/updater/app/new-version": {
         parameters: {
             query?: never;
@@ -21063,6 +21079,16 @@ export interface components {
             lineNumber: number;
             alreadyKnown: boolean;
         };
+        "Bakabase.Service.Components.AppUpdateSourceInput": {
+            baseUrl?: string;
+        };
+        "Bakabase.Service.Components.AppUpdateSourceView": {
+            supported: boolean;
+            defaultBaseUrl: string;
+            customBaseUrl?: string;
+            effectiveBaseUrl: string;
+            environmentOverride: boolean;
+        };
         "Bakabase.Service.Components.CloudDownloads.Baidu.BaiduDownloadOptions": {
             /** Format: int32 */
             maxConcurrentTasks: number;
@@ -25339,6 +25365,12 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Service.Components.Acquisition.SharedListImportResult"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Components.AppUpdateSourceView]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Service.Components.AppUpdateSourceView"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Components.CloudDownloads.Baidu.BaiduPcsAccountViewModel]": {
             /** Format: int32 */
@@ -50901,6 +50933,57 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    GetAppUpdateSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Components.AppUpdateSourceView]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Components.AppUpdateSourceView]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Components.AppUpdateSourceView]"];
+                };
+            };
+        };
+    };
+    SetAppUpdateSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Components.AppUpdateSourceInput"];
+                "application/json": components["schemas"]["Bakabase.Service.Components.AppUpdateSourceInput"];
+                "text/json": components["schemas"]["Bakabase.Service.Components.AppUpdateSourceInput"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Components.AppUpdateSourceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Components.AppUpdateSourceView]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Components.AppUpdateSourceView]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Components.AppUpdateSourceView]"];
                 };
             };
         };

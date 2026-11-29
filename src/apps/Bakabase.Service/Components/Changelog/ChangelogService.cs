@@ -54,7 +54,11 @@ namespace Bakabase.Service.Components.Changelog
         public static bool IsSupportedVersion(string? version) =>
             !string.IsNullOrWhiteSpace(version) && VersionPattern.IsMatch(version);
 
-        private static readonly HttpClient Http = new() {Timeout = TimeSpan.FromSeconds(15)};
+        private static readonly HttpClient SharedHttp = new() {Timeout = TimeSpan.FromSeconds(15)};
+        private readonly HttpClient _http = SharedHttp;
+
+        internal ChangelogService(IAppUpdateSource updateSource, ILogger<ChangelogService> logger, HttpClient http)
+            : this(updateSource, logger) => _http = http;
 
         private readonly SemaphoreSlim _indexLock = new(1, 1);
 
@@ -66,6 +70,7 @@ namespace Bakabase.Service.Components.Changelog
         private readonly Dictionary<string, string> _bodies = new();
         private readonly LinkedList<string> _bodyOrder = new();
 
+        private string? _cachedArchive;
         private ChangelogIndexViewModel? _cachedIndex;
         private DateTime _indexFetchedAt = DateTime.MinValue;
 
@@ -75,16 +80,20 @@ namespace Bakabase.Service.Components.Changelog
         /// The release history, or null when the archive cannot be reached and nothing
         /// is cached — the UI then explains instead of erroring.
         /// </summary>
-        public async Task<ChangelogIndexViewModel?> GetIndexAsync(CancellationToken ct)
-        {
-            if (_cachedIndex != null && DateTime.UtcNow - _indexFetchedAt < IndexCacheTtl)
-            {
-                return _cachedIndex;
-            }
+        public Task<ChangelogIndexViewModel?> GetIndexAsync(CancellationToken ct) =>
+            GetIndexAsync(ArchiveBaseUrl, ct);
 
+        private async Task<ChangelogIndexViewModel?> GetIndexAsync(string archive, CancellationToken ct)
+        {
             await _indexLock.WaitAsync(ct);
             try
             {
+                if (_cachedArchive != archive)
+                {
+                    _cachedArchive = archive;
+                    _cachedIndex = null;
+                }
+
                 if (_cachedIndex != null && DateTime.UtcNow - _indexFetchedAt < IndexCacheTtl)
                 {
                     return _cachedIndex;
@@ -92,8 +101,8 @@ namespace Bakabase.Service.Components.Changelog
 
                 // The CDN caches the index object; a fresh query string asks it for the
                 // origin's current version without needing a cache purge.
-                var url = $"{ArchiveBaseUrl}/index.json?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
-                var json = await Http.GetStringAsync(url, ct);
+                var url = $"{archive}/index.json?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+                var json = await _http.GetStringAsync(url, ct);
                 var index = JsonConvert.DeserializeObject<ChangelogIndexViewModel>(json);
 
                 if (index?.Releases is {Count: > 0})
@@ -251,7 +260,8 @@ namespace Bakabase.Service.Components.Changelog
                 return null;
             }
 
-            var markdown = await GetMarkdownAsync(version, ct);
+            var archive = ArchiveBaseUrl;
+            var markdown = await GetMarkdownAsync(archive, version, ct);
             if (markdown == null)
             {
                 return null;
@@ -261,35 +271,35 @@ namespace Bakabase.Service.Components.Changelog
             {
                 Version = version,
                 Markdown = markdown,
-                HtmlUrl = await ResolveHtmlUrlAsync(version, ct)
+                HtmlUrl = await ResolveHtmlUrlAsync(archive, version, ct)
             };
         }
 
-        private bool TryReadBody(string version, out string? markdown)
+        private bool TryReadBody(string url, out string? markdown)
         {
             lock (_bodiesLock)
             {
-                if (!_bodies.TryGetValue(version, out markdown))
+                if (!_bodies.TryGetValue(url, out markdown))
                 {
                     return false;
                 }
 
-                _bodyOrder.Remove(version);
-                _bodyOrder.AddLast(version);
+                _bodyOrder.Remove(url);
+                _bodyOrder.AddLast(url);
 
                 return true;
             }
         }
 
-        private void StoreBody(string version, string markdown)
+        private void StoreBody(string url, string markdown)
         {
             lock (_bodiesLock)
             {
                 // Remove first so a re-read cannot leave the key queued twice, which would
                 // let a later eviction drop an entry that is still in the dictionary.
-                _bodyOrder.Remove(version);
-                _bodyOrder.AddLast(version);
-                _bodies[version] = markdown;
+                _bodyOrder.Remove(url);
+                _bodyOrder.AddLast(url);
+                _bodies[url] = markdown;
 
                 while (_bodies.Count > MaxCachedBodies && _bodyOrder.First is { } oldest)
                 {
@@ -299,22 +309,23 @@ namespace Bakabase.Service.Components.Changelog
             }
         }
 
-        private async Task<string?> GetMarkdownAsync(string version, CancellationToken ct)
+        private async Task<string?> GetMarkdownAsync(string archive, string version, CancellationToken ct)
         {
-            if (TryReadBody(version, out var cached))
+            var url = $"{archive}/{version}/README.md";
+            if (TryReadBody(url, out var cached))
             {
                 return cached;
             }
 
             try
             {
-                var markdown = await Http.GetStringAsync($"{ArchiveBaseUrl}/{version}/README.md", ct);
+                var markdown = await _http.GetStringAsync(url, ct);
                 if (string.IsNullOrWhiteSpace(markdown))
                 {
                     return null;
                 }
 
-                StoreBody(version, markdown);
+                StoreBody(url, markdown);
                 return markdown;
             }
             catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound)
@@ -336,9 +347,9 @@ namespace Bakabase.Service.Components.Changelog
         /// available; otherwise assembled from the tag convention, which is the same
         /// answer for every release the pipeline has ever produced.
         /// </summary>
-        private async Task<string> ResolveHtmlUrlAsync(string version, CancellationToken ct)
+        private async Task<string> ResolveHtmlUrlAsync(string archive, string version, CancellationToken ct)
         {
-            var index = await GetIndexAsync(ct);
+            var index = await GetIndexAsync(archive, ct);
             var entry = index?.Releases.FirstOrDefault(r =>
                 string.Equals(r.Version, version, StringComparison.OrdinalIgnoreCase));
 

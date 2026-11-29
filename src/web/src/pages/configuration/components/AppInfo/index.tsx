@@ -10,12 +10,14 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import AppVersionPanel from "./AppVersionPanel";
+import UpdateSourceEditor from "./UpdateSourceEditor";
 
 import { useAppUpdaterStateStore } from "@/stores/appUpdaterState";
-import { useIsPureClient, useIsRemoteClient } from "@/stores/remoteAccess";
+import { useIsPureClient, useIsRemoteClient, useRemoteAccessStore } from "@/stores/remoteAccess";
 import { useAppOptionsStore } from "@/stores/options";
 import SettingsSection from "@/pages/configuration/components/SettingsSection";
 import BApi from "@/sdk/BApi";
+import { ClientMode, UpdaterStatus } from "@/sdk/constants";
 import { useRemoteServerUpdateRestart, useUpdateRestart } from "@/components/UpdateRestart";
 
 interface AppInfoProps {
@@ -39,6 +41,10 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
   // machine. Saying whose information this is costs a word and prevents the mistake.
   const isPureClient = useIsPureClient();
   const isRemoteClient = useIsRemoteClient();
+  const localDesktop = useRemoteAccessStore(
+    (state) =>
+      state.context === "known" && state.isLocal && state.clientMode === ClientMode.AllInOne,
+  );
   const { restarting, restart } = useUpdateRestart();
   const remoteRestart = useRemoteServerUpdateRestart(appUpdaterState.status);
 
@@ -84,13 +90,14 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
   }, []);
 
   useEffect(() => {
+    setNewVersion(undefined);
     void checkNewAppVersion();
 
     return () => {
       ++checkRequestRef.current;
       checkingRef.current = false;
     };
-  }, [checkNewAppVersion]);
+  }, [checkNewAppVersion, appUpdaterState.sourceRevision]);
 
   const buildAppInfoDataSource = (): SettingItem[] => {
     const items: (Omit<SettingItem, "label" | "render"> & {
@@ -120,37 +127,50 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
           "最新",
           "测试",
           "渠道",
+          "update source",
+          "feed",
+          "LAN",
+          "更新源",
+          "局域网",
         ],
         value: (
-          <AppVersionPanel
-            checkError={checkError}
-            checking={checking}
-            enablePreReleaseChannel={appOptions.enablePreReleaseChannel}
-            newVersion={newVersion}
-            percentage={appUpdaterState.percentage}
-            remoteRestarting={isRemoteClient && remoteRestart.restarting}
-            restartUnconfirmed={isRemoteClient && remoteRestart.timedOut}
-            restarting={isRemoteClient ? remoteRestart.restarting : restarting}
-            status={appUpdaterState.status}
-            updateError={appUpdaterState.error}
-            version={appInfo.coreVersion}
-            onChannelChange={(checked) => {
-              applyPatches(
-                BApi.options.patchAppOptions,
-                { enablePreReleaseChannel: checked },
-                () => void checkNewAppVersion(true),
-              );
-            }}
-            onCheck={() => void checkNewAppVersion()}
-            onDownload={() => BApi.updater.startUpdatingApp()}
-            onRestart={() => {
-              if (isRemoteClient) {
-                remoteRestart.restart();
-              } else {
-                restart();
-              }
-            }}
-          />
+          <>
+            <AppVersionPanel
+              checkError={checkError}
+              checking={checking}
+              enablePreReleaseChannel={appOptions.enablePreReleaseChannel}
+              newVersion={newVersion}
+              percentage={appUpdaterState.percentage}
+              remoteRestarting={isRemoteClient && remoteRestart.restarting}
+              restartUnconfirmed={isRemoteClient && remoteRestart.timedOut}
+              restarting={isRemoteClient ? remoteRestart.restarting : restarting}
+              status={appUpdaterState.status}
+              updateError={appUpdaterState.error}
+              version={appInfo.coreVersion}
+              onChannelChange={(checked) => {
+                applyPatches(
+                  BApi.options.patchAppOptions,
+                  { enablePreReleaseChannel: checked },
+                  () => void checkNewAppVersion(true),
+                );
+              }}
+              onCheck={() => void checkNewAppVersion()}
+              onDownload={() => BApi.updater.startUpdatingApp()}
+              onRestart={() => {
+                if (isRemoteClient) {
+                  remoteRestart.restart();
+                } else {
+                  restart();
+                }
+              }}
+            />
+            {localDesktop && (
+              <UpdateSourceEditor
+                busy={appUpdaterState.status === UpdaterStatus.Running || restarting}
+                pendingRestart={appUpdaterState.status === UpdaterStatus.PendingRestart}
+              />
+            )}
+          </>
         ),
       },
     ];

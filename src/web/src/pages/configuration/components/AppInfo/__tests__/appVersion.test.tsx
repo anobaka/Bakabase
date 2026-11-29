@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type * as InputComponent from "@/components/bakaui/components/Input";
 import type { BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo } from "@/sdk/Api";
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -7,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AppInfo from "..";
 
+import AppUpdateBanner from "@/layouts/BasicLayout/components/AppUpdateBanner";
 import { UpdaterStatus } from "@/sdk/constants";
 import { useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 import { normalizeQuery } from "@/pages/configuration/components/SettingsSection";
@@ -18,11 +20,15 @@ const mocks = vi.hoisted(() => ({
   check: vi.fn(),
   download: vi.fn(),
   patch: vi.fn(),
+  source: vi.fn(),
+  saveSource: vi.fn(),
   applyPatches: vi.fn(),
   localRestart: vi.fn(),
   remoteRestart: vi.fn(),
   changelog: vi.fn(),
   context: {
+    mode: 0,
+    known: true,
     remote: false,
     pure: false,
     localRestarting: false,
@@ -34,7 +40,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/sdk/BApi", () => ({
   default: {
-    updater: { getNewAppVersion: mocks.check, startUpdatingApp: mocks.download },
+    updater: {
+      getNewAppVersion: mocks.check,
+      startUpdatingApp: mocks.download,
+      getAppUpdateSource: mocks.source,
+      setAppUpdateSource: mocks.saveSource,
+    },
     options: { patchAppOptions: mocks.patch },
   },
 }));
@@ -43,6 +54,12 @@ vi.mock("@/stores/options", () => ({
     selector({ data: { enablePreReleaseChannel: mocks.context.enablePreReleaseChannel } }),
 }));
 vi.mock("@/stores/remoteAccess", () => ({
+  useRemoteAccessStore: (select: (state: unknown) => unknown) =>
+    select({
+      context: mocks.context.known ? "known" : "asking",
+      clientMode: mocks.context.mode,
+      isLocal: !mocks.context.remote,
+    }),
   useIsPureClient: () => mocks.context.pure,
   useIsRemoteClient: () => mocks.context.remote,
 }));
@@ -71,13 +88,14 @@ vi.mock("@/components/ExternalLink", () => ({
   ),
 }));
 vi.mock("@/components/Changelog", () => ({
+  useChangelogModal: () => mocks.changelog,
   ChangelogButton: ({ version, from }: { version?: string; from?: string }) => (
     <button aria-label={`notes ${version}`} onClick={() => mocks.changelog({ version, from })}>
       notes
     </button>
   ),
 }));
-vi.mock("@/components/bakaui", () => ({
+vi.mock("@/components/bakaui", async () => ({
   Button: ({
     children,
     onPress,
@@ -86,7 +104,9 @@ vi.mock("@/components/bakaui", () => ({
     variant,
     isIconOnly,
     "aria-label": label,
+    type = "button",
   }: {
+    type?: "button" | "submit";
     children: ReactNode;
     onPress?: () => void;
     isDisabled?: boolean;
@@ -101,11 +121,14 @@ vi.mock("@/components/bakaui", () => ({
       data-loading={isLoading}
       data-variant={variant}
       disabled={isDisabled}
+      type={type}
       onClick={onPress}
     >
       {children}
     </button>
   ),
+  Input: (await vi.importActual<typeof InputComponent>("@/components/bakaui/components/Input"))
+    .Input,
   Chip: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   Snippet: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   Divider: () => <hr />,
@@ -190,9 +213,12 @@ const fixture = (query = "版本") => (
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.check.mockResolvedValue({ code: 0, data: versionInfo() });
+  mocks.source.mockResolvedValue({ code: 0, data: { supported: false } });
   mocks.download.mockResolvedValue({ code: 0 });
   mocks.applyPatches.mockImplementation((_api, _patches, success) => success?.({ code: 0 }));
   Object.assign(mocks.context, {
+    mode: 0,
+    known: true,
     remote: false,
     pure: false,
     localRestarting: false,
@@ -200,7 +226,13 @@ beforeEach(() => {
     remoteTimedOut: false,
     enablePreReleaseChannel: false,
   });
-  useAppUpdaterStateStore.setState({ status: undefined, percentage: undefined, error: undefined });
+  useAppUpdaterStateStore.setState({
+    status: undefined,
+    percentage: undefined,
+    error: undefined,
+    sourceRevision: 0,
+    changingSource: false,
+  });
 });
 afterEach(cleanup);
 
@@ -466,6 +498,135 @@ describe("configuration app versions", () => {
       expect(screen.getByText("2.4.0")).toBeVisible();
       expect(screen.queryByText(key("latestVersion"))).not.toBeInTheDocument();
       await act(async () => {});
+    },
+  );
+});
+
+const feedKey = (part: string) => "configuration.updateSource." + part;
+const official = "https://official.example/releases/";
+const sourceInfo = (customBaseUrl?: string, environmentOverride = false) => ({
+  code: 0,
+  data: {
+    supported: true,
+    defaultBaseUrl: official,
+    effectiveBaseUrl: customBaseUrl || official,
+    customBaseUrl,
+    environmentOverride,
+  },
+});
+
+describe("desktop update sources", () => {
+  it("saves the custom directory, displays the canonical result and checks that source, then restores official updates", async () => {
+    const entered = "http://nas.local:8080/releases";
+
+    mocks.source.mockResolvedValueOnce(sourceInfo());
+    mocks.saveSource
+      .mockResolvedValueOnce(sourceInfo(entered + "/"))
+      .mockResolvedValueOnce(sourceInfo());
+    const pending = deferred<CheckResponse>();
+
+    mocks.check.mockReturnValueOnce(pending.promise);
+    render(fixture("更新源"));
+    await screen.findByText(official);
+    fireEvent.click(screen.getByRole("button", { name: feedKey("change") }));
+    fireEvent.change(screen.getByRole("textbox", { name: feedKey("address") }), {
+      target: { value: entered },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "common.action.save" }));
+    await screen.findByText(entered + "/");
+    expect(mocks.saveSource).toHaveBeenCalledWith({ baseUrl: entered }, expect.anything());
+    expect(mocks.check).toHaveBeenCalledTimes(2);
+    await act(async () =>
+      pending.resolve({ code: 0, data: versionInfo({ version: "9.9.9-old" }) }),
+    );
+    expect(screen.queryByText("9.9.9-old")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: feedKey("reset") }));
+    await screen.findByText(official);
+    expect(mocks.saveSource).toHaveBeenLastCalledWith({ baseUrl: "" }, expect.anything());
+    expect(mocks.check).toHaveBeenCalledTimes(3);
+  });
+
+  it("allows replacing a staged update, and locks editing during download or restart", async () => {
+    mocks.source.mockResolvedValueOnce(sourceInfo());
+    useAppUpdaterStateStore.setState({ status: UpdaterStatus.PendingRestart });
+    const view = render(fixture("feed"));
+    const change = await screen.findByRole("button", { name: feedKey("change") });
+
+    expect(change).toBeEnabled();
+    expect(screen.getByText(feedKey("pendingRestart"))).toBeVisible();
+    mocks.context.localRestarting = true;
+    view.rerender(fixture("feed"));
+    expect(change).toBeDisabled();
+    mocks.context.localRestarting = false;
+    act(() => useAppUpdaterStateStore.setState({ status: UpdaterStatus.Running }));
+    expect(change).toBeDisabled();
+  });
+
+  it("checks the new source in the sidebar, retries automatic download there and ignores stale version results", async () => {
+    const previousCheck = deferred<CheckResponse>();
+    const latestCheck = deferred<CheckResponse>();
+
+    mocks.check
+      .mockResolvedValueOnce({ code: 0, data: versionInfo({ version: "2.4.1" }) })
+      .mockReturnValueOnce(previousCheck.promise)
+      .mockReturnValueOnce(latestCheck.promise);
+    mocks.saveSource.mockResolvedValue(sourceInfo("https://mirror.example.org/"));
+    render(<AppUpdateBanner collapsed={false} />);
+    await waitFor(() => expect(mocks.download).toHaveBeenCalledTimes(1));
+    const saveSource = useAppUpdaterStateStore.getState().saveSource;
+
+    await act(() => saveSource("https://mirror.example.org/").then(() => {}));
+    expect(screen.queryByRole("button", { name: "changelog.view" })).toBeNull();
+    await act(() => saveSource("https://other.example.org/").then(() => {}));
+    await act(async () =>
+      latestCheck.resolve({ code: 0, data: versionInfo({ version: "2.5.0" }) }),
+    );
+    await waitFor(() => expect(mocks.download).toHaveBeenCalledTimes(2));
+    await act(async () =>
+      previousCheck.resolve({ code: 0, data: versionInfo({ version: "9.9.9-old" }) }),
+    );
+    expect(screen.queryByText(/9\.9\.9-old/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "changelog.view" }));
+    expect(mocks.changelog).toHaveBeenCalledWith("2.5.0", expect.anything());
+    expect(mocks.check).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps a rejected URL editable and the active source intact", async () => {
+    mocks.source.mockResolvedValueOnce(sourceInfo());
+    mocks.saveSource.mockRejectedValueOnce(new Error("Directory URL required"));
+    render(fixture("feed"));
+    fireEvent.click(await screen.findByRole("button", { name: feedKey("change") }));
+    const input = screen.getByRole("textbox", { name: feedKey("address") });
+
+    fireEvent.change(input, { target: { value: "https://example.org/path?token=hidden" } });
+    fireEvent.click(screen.getByRole("button", { name: "common.action.save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Directory URL required");
+    expect(input).toHaveValue("https://example.org/path?token=hidden");
+    expect(mocks.check).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "common.action.cancel" }));
+    expect(screen.getByText(official)).toBeVisible();
+  });
+
+  it("displays an operator override without controls to save or reset it", async () => {
+    mocks.source.mockResolvedValueOnce(sourceInfo("http://lan.local/", true));
+    render(fixture("feed"));
+    expect(await screen.findByText(feedKey("environment"))).toBeVisible();
+    expect(screen.queryByRole("button", { name: feedKey("change") })).toBeNull();
+    expect(screen.queryByRole("button", { name: feedKey("reset") })).toBeNull();
+  });
+
+  it.each([
+    { mode: 1, remote: false, known: true },
+    { mode: 2, remote: true, known: true },
+    { mode: 0, remote: false, known: false },
+  ])(
+    "does not fetch local update settings outside a confirmed desktop context",
+    async (context) => {
+      Object.assign(mocks.context, context);
+      render(fixture("feed"));
+      await screen.findByText(key("updateAvailable"));
+      expect(mocks.source).not.toHaveBeenCalled();
+      expect(screen.queryByText(feedKey("label"))).toBeNull();
     },
   );
 });

@@ -605,5 +605,17 @@
   "configuration.downloadTools.name.megacmd": "MEGAcmd",
   "configuration.downloadTools.name.pikpak-cli": "PikPak CLI",
   "dependencies.purpose.teraboxCli": "使用 TeraBox 官方授权，直接下载分享中的原文件，无需转存。",
-  "configuration.downloadTools.name.terabox-cli": "TeraBox CLI"
+  "configuration.downloadTools.name.terabox-cli": "TeraBox CLI",
+  "configuration.updateSource.label": "桌面更新源",
+  "configuration.updateSource.official": "官方",
+  "configuration.updateSource.custom": "自定义",
+  "configuration.updateSource.environment": "由环境变量 BAKABASE_UPDATE_URL 指定",
+  "configuration.updateSource.change": "更改更新源",
+  "configuration.updateSource.reset": "恢复官方更新源",
+  "configuration.updateSource.address": "更新目录地址",
+  "configuration.updateSource.directoryHelp": "填写包含平台子目录（如 win-x64）的 HTTPS 或局域网 HTTP 目录地址。此次安装的所有工作区共用这个设置。",
+  "configuration.updateSource.pendingRestart": "更改更新源会作废当前等待重启的更新包。",
+  "configuration.updateSource.busy": "当前更新完成后可更改更新源。",
+  "configuration.updateSource.loadFailed": "无法读取更新源。",
+  "configuration.updateSource.saveFailed": "无法保存更新源。"
 }
