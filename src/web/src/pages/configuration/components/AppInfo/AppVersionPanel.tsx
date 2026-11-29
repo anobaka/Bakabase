@@ -1,4 +1,5 @@
 import type { BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo } from "@/sdk/Api";
+import type { UpdateErrorMessageKey } from "@/utils/describeUpdateError";
 import type { ReactNode } from "react";
 import type { ComponentProps } from "react";
 
@@ -85,9 +86,9 @@ interface Props {
   newVersion?: VersionInfo;
   status?: UpdaterStatus;
   percentage?: number;
-  updateError?: string;
+  updateErrorKey?: UpdateErrorMessageKey;
   checking: boolean;
-  checkError?: string;
+  checkErrorKey?: UpdateErrorMessageKey | "configuration.appInfo.failedToGetLatestVersion";
   enablePreReleaseChannel?: boolean;
   restarting: boolean;
   remoteRestarting: boolean;
@@ -103,9 +104,9 @@ const AppVersionPanel = ({
   newVersion,
   status,
   percentage,
-  updateError,
+  updateErrorKey,
   checking,
-  checkError,
+  checkErrorKey,
   enablePreReleaseChannel,
   restarting,
   remoteRestarting,
@@ -130,17 +131,18 @@ const AppVersionPanel = ({
         : newVersion?.version && (status === undefined || status === UpdaterStatus.UpToDate)
           ? UpdaterStatus.Idle
           : (status ?? UpdaterStatus.Idle);
-  const checkFailed = !operational && !checking && Boolean(checkError);
+  const checkFailed = !operational && !checking && Boolean(checkErrorKey);
   const available =
     !checking && !checkFailed && effectiveStatus === UpdaterStatus.Idle && newVersion?.version;
   const updateFailed = !checking && !checkFailed && effectiveStatus === UpdaterStatus.Failed;
   const updateFrom = newVersion?.installedVersion ?? newVersion?.runningVersion;
   const installers = newVersion?.installers ?? [];
-  const errorDetail =
-    updateFailed && updateError
-      ? updateError
-      : !checking && checkError !== "configuration.appInfo.failedToGetLatestVersion"
-        ? checkError
+  // A check can return no data and publish its cause through the updater status.
+  const errorKey =
+    checkFailed && checkErrorKey !== "configuration.appInfo.failedToGetLatestVersion"
+      ? checkErrorKey
+      : !checking && effectiveStatus === UpdaterStatus.Failed
+        ? updateErrorKey
         : undefined;
 
   const renderStatus = () => {
@@ -342,9 +344,9 @@ const AppVersionPanel = ({
           value={percentage}
         />
       )}
-      {errorDetail && (
+      {errorKey && (
         <p className="text-xs text-danger break-words" role="alert">
-          {t(errorDetail)}
+          {t(errorKey)}
         </p>
       )}
       {restartUnconfirmed && effectiveStatus === UpdaterStatus.PendingRestart && (
