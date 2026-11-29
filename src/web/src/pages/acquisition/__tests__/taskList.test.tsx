@@ -22,6 +22,14 @@ const mocks = vi.hoisted(() => ({
   portal: vi.fn(),
   runtime: vi.fn(),
 }));
+vi.mock("@/features/management/DeviceDot", () => ({default: ({name}: {name: string}) => <span aria-label={name} />}));
+const remoteApi = vi.hoisted(() => ({ sources: vi.fn(), read: vi.fn() }));
+vi.mock("@/features/management/useManagementSources", () => ({ useManagementSources: remoteApi.sources }));
+vi.mock("@/features/management/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/management/api")>()),
+  ownerClient: () => remoteApi.read,
+}));
+const remoteOwner = { serverId: "nas", libraryEpoch: "epoch", name: "NAS", isLocal: false, available: true, contractVersion: 1 };
 vi.mock("@/sdk/BApi", () => ({
   default: {
     acquisition: {
@@ -158,6 +166,7 @@ vi.mock("@/components/bakaui", () => ({
   ),
   AutocompleteItem: ({ children }: any) => <span>{children}</span>,
   Spinner: () => <span>loading</span>,
+  Chip: ({ children }: any) => <span>{children}</span>,
   Input: ({ label, value, onValueChange, ...props }: any) => (
     <input
       aria-label={props["aria-label"] ?? label}
@@ -283,6 +292,8 @@ it.each([true, false])(
   },
 );
 beforeEach(() => {
+  remoteApi.sources.mockReturnValue({sources: [], refresh: vi.fn()});
+  remoteApi.read.mockReset();
   localStorage.clear();
   vi.clearAllMocks();
   mocks.search.mockReset().mockResolvedValue(response());
@@ -1453,4 +1464,42 @@ it("never expands unknown choices on first load, keyword debounce or a supersede
   })));
   expect(sourceGroup()).toBeNull();
   noTaskFacets();
+});
+
+it("isolates remote summaries from local actions and task selections with the same numeric ID", async () => {
+  remoteApi.sources.mockReturnValue({ sources: [remoteOwner], refresh: vi.fn() });
+  remoteApi.read.mockResolvedValue({ code: 0, totalCount: 1, data: [
+    { id: 60, title: "NAS task", status: Status.Waiting, waitReason: 1 },
+  ] });
+  show();
+  expect(await screen.findByRole("button", { name: "delete row #60" })).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("combobox", { name: "managedSummary.source" }), {
+    target: { value: JSON.stringify(["nas", "epoch"]) },
+  });
+  expect(await screen.findByText("NAS task")).toBeInTheDocument();
+  expect(screen.getByText("workflow.waitReason.WaitingForFile")).toBeInTheDocument();
+  expect(screen.getByText("acquisition.synced.readOnly")).toBeInTheDocument();
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "delete row #60" })).not.toBeInTheDocument();
+  expect(remoteApi.read).toHaveBeenCalledWith("acquisitionTaskSummaries",
+    { query: { pageIndex: ["1"], pageSize: ["24"] } }, expect.any(AbortSignal));
+  expect(mocks.get).not.toHaveBeenCalled();
+});
+
+it("opens a pinned summary link without reading a colliding local task", async () => {
+  remoteApi.sources.mockReturnValue({ sources: [remoteOwner], refresh: vi.fn() });
+  remoteApi.read.mockRejectedValue(Object.assign(new Error("unsupported"), { code: "MetadataSummaryUnsupported" }));
+  show("/acquisitions?serverId=nas&libraryEpoch=epoch&taskId=60");
+  expect(await screen.findByText("managedSummary.updateRequired")).toBeInTheDocument();
+  expect(mocks.search).not.toHaveBeenCalled();
+  expect(mocks.get).not.toHaveBeenCalled();
+});
+
+it("keeps a stale library link out of the local task list", () => {
+  remoteApi.sources.mockReturnValue({ sources: [remoteOwner], refresh: vi.fn() });
+  show("/acquisitions?serverId=nas&libraryEpoch=old&taskId=60");
+  expect(screen.getByRole("status")).toHaveTextContent("management.sourceUnavailable");
+  expect(remoteApi.read).not.toHaveBeenCalled();
+  expect(mocks.search).not.toHaveBeenCalled();
+  expect(mocks.get).not.toHaveBeenCalled();
 });

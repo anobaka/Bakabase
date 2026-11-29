@@ -68,10 +68,13 @@ public sealed class SyncActivityService(IDataSyncService definitions, MetadataRe
         {
             var device = new SyncActivityDevice(source.Identity.ServerId, source.Name ?? source.Identity.ServerId);
             names[device.Id] = device;
-            var counts = string.IsNullOrEmpty(source.Identity.LibraryEpoch)
+            var counts = source.Denied || source.Data.Checkpoint == null || string.IsNullOrEmpty(source.Identity.LibraryEpoch)
                 ? new Dictionary<string, long>() : await replicas.GetCatalogCountsAsync(source.Identity, ct);
             var metadataState = MetadataState(source);
-            foreach (var kind in new[] { "resources", "properties", "customProperties", "mediaLibraries", "collections", "extensionGroups" })
+            var catalogKinds = new List<string> { "resources", "properties", "customProperties", "mediaLibraries", "collections", "extensionGroups" };
+            if (!source.Denied && counts.ContainsKey("summaryCapabilities"))
+                catalogKinds.AddRange([MetadataSummaryProjection.Tasks, MetadataSummaryProjection.Targets]);
+            foreach (var kind in catalogKinds)
             {
                 var count = kind == "resources" ? source.Data.ActiveGeneration != null ? source.Data.ResourceCount : source.Data.StagedResourceCount : counts.GetValueOrDefault(kind);
                 rows.Add(new($"metadata:{device.Id}:{kind}", "metadata", "metadata." + kind, metadataState,

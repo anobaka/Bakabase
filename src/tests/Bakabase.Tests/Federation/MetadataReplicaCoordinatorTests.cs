@@ -61,6 +61,32 @@ public sealed partial class MetadataReplicaCoordinatorTests
         Id: 1, Query: new() {{"pin", ["true"]}});
 
     [TestMethod]
+    public async Task Task_and_memo_reads_remain_owner_bound_offline_and_never_fall_back_to_live_operations()
+    {
+        await SeedAsync();
+        _wire.Calls.Clear();
+        var request = new ManagedLibraryRequest(Owner.LibraryEpoch, "acquisitionTaskSummaries");
+        var unsupported = await Assert.ThrowsExactlyAsync<FederationAccessException>(() =>
+            Service().ExecuteAsync(Owner.ServerId, request, default));
+        Assert.AreEqual("MetadataSummaryUnsupported", unsupported.ErrorCode);
+        var checkpoint = (await _store.GetStatusAsync(Owner)).Checkpoint!;
+        await _store.ApplyBatchAsync(Owner, new(checkpoint, checkpoint with {Sequence = checkpoint.Sequence + 1}, [], [],
+            [new("summaryCapabilities", "v1", "{\"version\":1}"), new("acquisitionTasks", "0000000007", "{\"id\":7,\"resourceId\":1}")], []));
+        _wire.Connections = [_wire.Connections.Single() with {State = ManagedServerState.Offline}];
+        var result = await Service().ExecuteAsync(Owner.ServerId, request, default);
+        Assert.AreEqual("revision-1", (string?)JObject.Parse(result.Body)["data"]![0]!["title"]);
+        Assert.IsNull(JObject.Parse(result.Body)["data"]![0]!["resourceId"]);
+        _wire.Connections = [_wire.Connections.Single() with {State = ManagedServerState.Revoked}];
+        foreach (var op in new[] {"acquisitionTaskSummaries", "collectionMemoSummaries"})
+        {
+            var denied = await Assert.ThrowsExactlyAsync<FederationAccessException>(() =>
+                Service().ExecuteAsync(Owner.ServerId, request with {Operation = op}, default));
+            Assert.AreEqual("ManagedSourceDenied", denied.ErrorCode);
+        }
+        Assert.IsEmpty(_wire.Calls);
+    }
+
+    [TestMethod]
     public async Task Complete_replica_waits_for_all_catalog_pages_before_clearing_write_refresh_barrier()
     {
         await SeedAsync();

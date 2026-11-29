@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import {
@@ -21,6 +21,10 @@ import RecentResources from "./components/RecentResources";
 import ActivityOverview from "./components/ActivityOverview";
 import { useDashboardOverview } from "./hooks/useDashboardOverview";
 import { dashboardResourceSearch } from "./dashboardSearch";
+import { dashboardCatalogPath, dashboardScope } from "./dashboardScope";
+import DashboardDevices from "./components/DashboardDevices";
+import { catalogItemKey, catalogOwnerSearch } from "@/features/management/ownedCatalog";
+import DeviceDot from "@/features/management/DeviceDot";
 
 import { Button, Card, CardBody, Input, Tooltip } from "@/components/bakaui";
 import {
@@ -36,11 +40,13 @@ function SummaryCard({
   description,
   icon,
   onPress,
+  disabled,
   tone = "text-primary bg-primary/10",
 }: {
   label: string;
   value?: number;
   description: string;
+  disabled?: boolean;
   icon: ReactNode;
   onPress: () => void;
   tone?: string;
@@ -48,9 +54,12 @@ function SummaryCard({
   return (
     <Card
       isPressable
+      isDisabled={disabled}
+      aria-disabled={disabled}
+      tabIndex={disabled ? -1 : undefined}
       className="w-full min-w-0 border border-default-200/50 bg-content1 text-left"
       shadow="none"
-      onPress={onPress}
+      onPress={disabled ? undefined : onPress}
     >
       <CardBody className="gap-3 p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
@@ -63,7 +72,9 @@ function SummaryCard({
           {value === undefined ? "—" : value.toLocaleString()}
         </div>
         <div className="flex items-center justify-between gap-2 text-xs text-default-500">
-          <span>{description}</span>
+          <span className="line-clamp-2 break-words" title={description}>
+            {description}
+          </span>
           <AiOutlineArrowRight aria-hidden className="shrink-0" />
         </div>
       </CardBody>
@@ -111,10 +122,19 @@ export default function DashboardPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [keyword, setKeyword] = useState("");
   const { data, loading, error, updatedAt } = useDashboardOverview(refreshKey);
+  const [selectedKey, setSelectedKey] = useState("all");
+  const scope = useMemo(() => dashboardScope(data, selectedKey), [data, selectedKey]);
+  const { metrics, selected, hasPeers } = scope;
+  const missing = selectedKey !== "all" && !selected;
+  const unreadable = !!data && !metrics;
   const setPendingSearch = usePendingSearchStore((s) => s.setPendingSearch);
   const refresh = () => setRefreshKey((value) => value + 1);
-  const browse = (options: Parameters<typeof dashboardResourceSearch>[0] = {}) => {
-    setPendingSearch(dashboardResourceSearch(options));
+  const browse = (
+    options: Parameters<typeof dashboardResourceSearch>[0] = {},
+    owner = selected,
+  ) => {
+    if (unreadable) return;
+    setPendingSearch({ ...dashboardResourceSearch(options), ...catalogOwnerSearch(owner) });
     navigate("/resource");
   };
 
@@ -145,6 +165,7 @@ export default function DashboardPage() {
           <Button
             isIconOnly
             aria-label={t<string>("dashboard.action.search")}
+            isDisabled={unreadable}
             color="primary"
             type="submit"
           >
@@ -169,10 +190,17 @@ export default function DashboardPage() {
         aria-label={t<string>("dashboard.overview.title")}
         className="flex flex-col gap-3"
       >
+        {(hasPeers || missing) && (
+          <DashboardDevices
+            scope={scope}
+            selectedKey={selectedKey}
+            setSelectedKey={setSelectedKey}
+          />
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-default-500">
           <span>
-            {data
-              ? t<string>("dashboard.stat.addedThisWeek", { count: data.thisWeekAddedCount })
+            {metrics
+              ? t<string>("dashboard.stat.addedThisWeek", { count: metrics.thisWeekAddedCount })
               : t<string>("dashboard.overview.title")}
           </span>
           {updatedAt && (
@@ -199,10 +227,20 @@ export default function DashboardPage() {
         )}
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <SummaryCard
-            description={t<string>("dashboard.stat.totalDescription")}
+            description={
+              hasPeers && !selected && metrics
+                ? scope.countsByDevice
+                    .map(
+                      ({ owner, count }) =>
+                        `${owner.isLocal ? t<string>("dashboard.scope.here") : owner.name} ${count.toLocaleString()}`,
+                    )
+                    .join(" · ")
+                : t<string>("dashboard.stat.totalDescription")
+            }
             icon={<AiOutlineDatabase />}
             label={t<string>("dashboard.stat.totalResources")}
-            value={data?.totalResourceCount}
+            disabled={unreadable}
+            value={metrics?.totalResourceCount}
             onPress={() => browse()}
           />
           <SummaryCard
@@ -210,7 +248,8 @@ export default function DashboardPage() {
             icon={<AiOutlineFolderOpen />}
             label={t<string>("dashboard.stat.localResources")}
             tone="text-success bg-success/10"
-            value={data?.localResourceCount}
+            disabled={unreadable}
+            value={metrics?.localResourceCount}
             onPress={() => browse({ localOnly: true })}
           />
           <SummaryCard
@@ -218,16 +257,18 @@ export default function DashboardPage() {
             icon={<AiOutlineCloudDownload />}
             label={t<string>("dashboard.stat.pendingResources")}
             tone="text-warning bg-warning/10"
-            value={data?.pendingResourceCount}
-            onPress={() => navigate("/acquisitions")}
+            disabled={unreadable}
+            value={metrics?.pendingResourceCount}
+            onPress={() => (hasPeers ? browse({ hasPath: false }) : navigate("/acquisitions"))}
           />
           <SummaryCard
             description={t<string>("dashboard.stat.collectionsDescription")}
             icon={<AiOutlineRead />}
             label={t<string>("dashboard.stat.collections")}
             tone="text-secondary bg-secondary/10"
-            value={data?.collectionCount}
-            onPress={() => navigate("/collections")}
+            disabled={unreadable}
+            value={metrics?.collectionCount}
+            onPress={() => navigate(dashboardCatalogPath("/collections", selected))}
           />
         </div>
       </section>
@@ -256,10 +297,16 @@ export default function DashboardPage() {
         ))}
       </nav>
 
-      <RecentResources refreshKey={refreshKey} />
-      {data && <ActivityOverview workflows={data.workflows} />}
+      {!unreadable && (
+        <RecentResources
+          refreshKey={refreshKey}
+          sources={hasPeers ? scope.sources : undefined}
+          selected={selected}
+        />
+      )}
+      {data && <ActivityOverview workflows={data.workflows} showLocalHeading={hasPeers} />}
 
-      {data && (
+      {metrics && (
         <section
           aria-labelledby="dashboard-libraries"
           className="rounded-2xl bg-content1 p-4 sm:p-5"
@@ -270,39 +317,53 @@ export default function DashboardPage() {
                 {t<string>("dashboard.libraries.title")}
               </h2>
               <span className="text-sm tabular-nums text-default-500">
-                {data.mediaLibraryCount}
+                {metrics.mediaLibraryCount}
               </span>
             </div>
             <Button
               endContent={<AiOutlineArrowRight className="text-base" />}
               size="sm"
               variant="light"
-              onPress={() => navigate("/media-library")}
+              onPress={() => navigate(dashboardCatalogPath("/media-library", selected))}
             >
               {t<string>("dashboard.libraries.manage")}
             </Button>
           </div>
-          {data.mediaLibraries.length ? (
+          {metrics.mediaLibraries.length ? (
             <>
               <p className="mt-1 text-xs text-default-500">
                 {t<string>("dashboard.libraries.description")}
               </p>
               <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                {data.mediaLibraries.map((library) => (
+                {metrics.mediaLibraries.map((library) => (
                   <Card
-                    key={library.id}
+                    key={catalogItemKey(library)}
                     isPressable
                     className="w-full bg-default-100/60 text-left"
                     shadow="none"
-                    onPress={() => browse({ libraryId: library.id })}
+                    onPress={() => browse({ libraryId: library.id }, library.owner)}
                   >
                     <CardBody className="flex-row items-center gap-3 p-3">
                       <AiOutlineFolderOpen
                         aria-hidden
                         className="shrink-0 text-lg text-default-500"
                       />
-                      <span className="min-w-0 flex-1 truncate text-sm">
-                        {library.name || t<string>("dashboard.libraries.unnamed")}
+                      <span className="min-w-0 flex-1 text-sm">
+                        <span className="block truncate">
+                          {library.name || t<string>("dashboard.libraries.unnamed")}
+                        </span>
+                        {library.owner && !library.owner.isLocal && (
+                          <span className="flex items-center gap-1.5 text-xs text-default-500">
+                            <DeviceDot
+                              isSource
+                              name={library.owner.name}
+                              serverId={library.owner.serverId}
+                            />
+                            <span className="truncate" title={library.owner.name}>
+                              {library.owner.name}
+                            </span>
+                          </span>
+                        )}
                       </span>
                       <span className="text-sm tabular-nums text-default-500">
                         {library.resourceCount.toLocaleString()}
@@ -316,17 +377,23 @@ export default function DashboardPage() {
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3 py-4">
               <p className="max-w-lg text-sm text-default-500">
-                {t<string>("dashboard.libraries.empty")}
+                {t<string>(
+                  selected && !selected.isLocal
+                    ? "dashboard.libraries.emptyOwner"
+                    : "dashboard.libraries.empty",
+                )}
               </p>
-              <Button
-                color="primary"
-                size="sm"
-                startContent={<AiOutlineFolderOpen />}
-                variant="flat"
-                onPress={() => navigate("/media-library")}
-              >
-                {t<string>("dashboard.libraries.create")}
-              </Button>
+              {(!selected || selected.isLocal) && (
+                <Button
+                  color="primary"
+                  size="sm"
+                  startContent={<AiOutlineFolderOpen />}
+                  variant="flat"
+                  onPress={() => navigate(dashboardCatalogPath("/media-library", selected))}
+                >
+                  {t<string>("dashboard.libraries.create")}
+                </Button>
+              )}
             </div>
           )}
         </section>

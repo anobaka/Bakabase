@@ -193,7 +193,14 @@ public sealed class MetadataReplicaStore(string directory)
     public async Task<ReplicaSyncState> GetSyncStateAsync(ReplicaIdentity identity, CancellationToken cancellationToken = default)
     {
         await using var connection = await OpenAsync(identity, cancellationToken);
+        return await ReadSyncStateAsync(connection, null, cancellationToken);
+    }
+
+    internal static async Task<ReplicaSyncState> ReadSyncStateAsync(SqliteConnection connection,
+        SqliteTransaction? transaction, CancellationToken cancellationToken)
+    {
         await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "SELECT json FROM sync_state WHERE id=1";
         return await command.ExecuteScalarAsync(cancellationToken) is string json
             ? StateJson.Deserialize<ReplicaSyncState>(json) ?? new ReplicaSyncState() : new ReplicaSyncState();
@@ -212,11 +219,7 @@ public sealed class MetadataReplicaStore(string directory)
     {
         await using var connection = await OpenAsync(identity, cancellationToken);
         using var transaction = connection.BeginTransaction();
-        await using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "SELECT json FROM sync_state WHERE id=1";
-        var state = await command.ExecuteScalarAsync(cancellationToken) is string json
-            ? StateJson.Deserialize<ReplicaSyncState>(json) ?? new ReplicaSyncState() : new ReplicaSyncState();
+        var state = await ReadSyncStateAsync(connection, transaction, cancellationToken);
         await ExecuteAsync(connection, transaction,
             "INSERT INTO sync_state(id,json) VALUES(1,$json) ON CONFLICT(id) DO UPDATE SET json=excluded.json",
             cancellationToken, ("$json", StateJson.Serialize(update(state))));
@@ -342,6 +345,7 @@ public sealed class MetadataReplicaStore(string directory)
                 CREATE TABLE IF NOT EXISTS resources(generation TEXT NOT NULL,id INTEGER NOT NULL,revision INTEGER NOT NULL,json TEXT NOT NULL,posting_bytes INTEGER NOT NULL,path TEXT,file_name TEXT,created INTEGER NOT NULL,file_created INTEGER NOT NULL,file_modified INTEGER NOT NULL,played INTEGER,tags INTEGER NOT NULL,health TEXT,PRIMARY KEY(generation,id)) WITHOUT ROWID;
                 CREATE TABLE IF NOT EXISTS postings(generation TEXT NOT NULL,resource_id INTEGER NOT NULL,ordinal INTEGER NOT NULL,pool INTEGER NOT NULL,property_id INTEGER NOT NULL,value_key TEXT,range_type TEXT,range_value TEXT,PRIMARY KEY(generation,resource_id,ordinal)) WITHOUT ROWID;
                 CREATE TABLE IF NOT EXISTS catalog(generation TEXT NOT NULL,kind TEXT NOT NULL,key TEXT NOT NULL,json TEXT NOT NULL,PRIMARY KEY(generation,kind,key)) WITHOUT ROWID;
+                CREATE INDEX IF NOT EXISTS memo_ranges_by_target ON catalog(generation,json_extract(json,'$.targetId'),key) WHERE kind='memoRanges';
                 INSERT OR IGNORE INTO state(id,identity) VALUES(1,$identity);
                 """, ct, ("$identity", StateJson.Serialize(identity)));
             await using var check = connection.CreateCommand();

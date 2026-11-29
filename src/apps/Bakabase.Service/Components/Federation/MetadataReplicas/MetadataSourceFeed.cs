@@ -22,7 +22,7 @@ public sealed class MetadataSourceFeed(MetadataSourceJournal journal, MetadataRe
     INodeIdentityProvider identity, IBOptionsManager<ResourceOptions> resourceOptions)
 {
     private sealed record Position(string Phase, int Offset = 0, long Through = 0,
-        long CatalogRevision = 0, string? AfterCatalog = null);
+        long CatalogRevision = 0, string? AfterCatalog = null, int SummaryTable = 0);
     public const int MaximumResponseBytes = 8 * 1024 * 1024;
 
     public async Task<MetadataSourceManifest> ManifestAsync(CancellationToken ct)
@@ -44,6 +44,7 @@ public sealed class MetadataSourceFeed(MetadataSourceJournal journal, MetadataRe
         IReadOnlyList<ReplicaCatalog> catalog = [];
         IReadOnlyList<ReplicaResource> resources = [];
         IReadOnlyList<int> deleted = [];
+        IReadOnlyList<ReplicaCatalogKey> catalogDeletes = [];
         ReplicaCheckpoint next;
         if (position.Phase == "catalog")
         {
@@ -74,8 +75,25 @@ public sealed class MetadataSourceFeed(MetadataSourceJournal journal, MetadataRe
                 CatalogRevision = exhausted ? position.CatalogRevision : expected.CatalogRevision,
                 Complete = expected.Complete || (exhausted && position.AfterCatalog == "complete"),
                 Cursor = !exhausted ? Encode(position with {Offset = position.Offset + items.Count})
-                    : position.AfterCatalog == "complete" ? null : Encode(new("resources"))
+                    : position.AfterCatalog == "complete" ? null : Encode(new("summaries"))
             };
+        }
+        else if (position.Phase == "summaries")
+        {
+            var table = position.SummaryTable;
+            var after = position.Offset;
+            for (; table < MetadataSummaryProjection.Tables.Length; table++, after = 0)
+            {
+                var kind = MetadataSummaryProjection.Tables[table].Kind;
+                var ids = await journal.Summaries.IdsAsync(kind, after, request.PageSize, ct);
+                if (ids.Length == 0) continue;
+                catalog = await journal.Summaries.ReadAsync(kind, ids, ct);
+                after = ids[^1];
+                if (ids.Length < request.PageSize) { table++; after = 0; }
+                break;
+            }
+            next = expected with {Cursor = Encode(table >= MetadataSummaryProjection.Tables.Length
+                ? new("resources") : new("summaries", after, SummaryTable: table))};
         }
         else if (position.Phase == "resources")
         {
@@ -90,7 +108,19 @@ public sealed class MetadataSourceFeed(MetadataSourceJournal journal, MetadataRe
             if (through < expected.Sequence || through > head.Revision)
                 throw new FederationAccessException("InvalidMetadataCursor", 409, "The metadata cursor no longer belongs to this library.");
             var changes = await journal.ChangesAsync(expected.Sequence, through, request.PageSize, ct);
-            var ids = changes.Select(c => c.ResourceId).ToArray();
+            var ids = changes.Where(c => c.SummaryKind == null).Select(c => c.ResourceId).ToArray();
+            var upserts = new List<ReplicaCatalog>();
+            var removals = new List<ReplicaCatalogKey>();
+            foreach (var group in changes.Where(c => c.SummaryKind != null).GroupBy(c => c.SummaryKind!))
+            {
+                var summaryIds = group.Select(c => c.ResourceId).ToArray();
+                var rows = await journal.Summaries.ReadAsync(group.Key, summaryIds, ct);
+                upserts.AddRange(rows);
+                removals.AddRange(summaryIds.Select(MetadataSummaryProjection.Key).Except(rows.Select(r => r.Key))
+                    .Select(key => new ReplicaCatalogKey(group.Key, key)));
+            }
+            catalog = upserts;
+            catalogDeletes = removals;
             resources = await ProjectAsync(ids, ct);
             deleted = ids.Except(resources.Select(r => r.ResourceId)).ToArray();
             var exhausted = changes.Count < request.PageSize;
@@ -111,7 +141,7 @@ public sealed class MetadataSourceFeed(MetadataSourceJournal journal, MetadataRe
             catalog = [];
             next = expected with {Cursor = Encode(position with {Offset = 0, CatalogRevision = finalHead.CatalogRevision})};
         }
-        var result = new ReplicaBatch(expected, next, resources, deleted, catalog, []);
+        var result = new ReplicaBatch(expected, next, resources, deleted, catalog, catalogDeletes);
         if (Encoding.UTF8.GetByteCount(JsonConvert.SerializeObject(result)) > MaximumResponseBytes)
             throw new ReplicaBudgetExceededException("Metadata page exceeds its byte budget; request fewer resources.");
         return result;
@@ -147,6 +177,7 @@ public sealed class MetadataSourceFeed(MetadataSourceJournal journal, MetadataRe
 
     private async IAsyncEnumerable<ReplicaCatalog> ReadCatalogAsync([EnumeratorCancellation] CancellationToken ct)
     {
+        yield return new("summaryCapabilities", "v1", "{\"version\":1}");
         yield return new("resourceOptions", "default", OptionsJson());
         await foreach (var item in projection.ReadCatalogAsync(ct)) yield return item;
     }
@@ -167,7 +198,8 @@ public sealed class MetadataSourceFeed(MetadataSourceJournal journal, MetadataRe
             if (checkpoint.Cursor is not {Length: > 0 and <= 1024}) throw new FormatException();
             var p = JsonConvert.DeserializeObject<Position>(Encoding.UTF8.GetString(Convert.FromBase64String(checkpoint.Cursor)));
             if (p == null || p.Offset < 0 || p.Through < 0 || p.CatalogRevision < 0 ||
-                p.AfterCatalog is not (null or "complete") || p.Phase is not ("catalog" or "resources" or "catchup" or "delta"))
+                p.AfterCatalog is not (null or "complete") || p.SummaryTable < 0 || p.SummaryTable >= MetadataSummaryProjection.Tables.Length ||
+                p.Phase is not ("catalog" or "summaries" or "resources" or "catchup" or "delta"))
                 throw new FormatException();
             return p;
         }

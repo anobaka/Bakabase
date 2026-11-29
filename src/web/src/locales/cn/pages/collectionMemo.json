@@ -1,4 +1,6 @@
 {
+  "collectionMemo.synced.empty": "该设备还没有收集备忘录。",
+  "collectionMemo.synced.readOnly": "只读 · 请在来源设备上编辑备忘录",
   "collectionMemo.title": "收集备忘录",
   "collectionMemo.description": "按收集目标记录已收集的时间段。所有时间条共用设置中的开始时间，以当前时间作为终点。",
   "collectionMemo.action.addTarget": "添加收集目标",

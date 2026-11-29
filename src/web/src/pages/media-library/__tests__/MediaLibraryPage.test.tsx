@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   sources: [] as ManagementSource[],
   refresh: vi.fn(),
   navigate: vi.fn(),
+  search: "",
   pendingSearch: vi.fn(),
   createPortal: vi.fn(),
   orderPatch: vi.fn(),
@@ -83,7 +84,10 @@ vi.mock("@/components/ResourceFilter/components/Filter/FilterValueRenderer", () 
     );
   },
 }));
-vi.mock("react-router-dom", () => ({ useNavigate: () => mocks.navigate }));
+vi.mock("react-router-dom", () => ({
+  useNavigate: () => mocks.navigate,
+  useLocation: () => ({ pathname: "/media-library", search: mocks.search }),
+}));
 vi.mock("@/stores/pendingSearch", () => ({
   usePendingSearchStore: (selector: (store: unknown) => unknown) =>
     selector({ setPendingSearch: mocks.pendingSearch }),
@@ -204,6 +208,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("media library discovery and owner-aware resource entry", () => {
+  it("keeps a replaced device link scoped to the requested library epoch", async () => {
+    mocks.search = "?serverId=remote&libraryEpoch=replaced";
+    try {
+      renderPage();
+      await screen.findByText("management.unavailableDevice");
+      expect(
+        screen.queryByRole("button", { name: /^mediaLibrary.action.browseNamed/ }),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "mediaLibrary.action.add" })).toBeDisabled();
+    } finally {
+      mocks.search = "";
+    }
+  });
+
   it("combines name search and resource filters, then clears the complete filter state", async () => {
     renderPage();
     await loaded();
@@ -583,6 +601,7 @@ describe("media library creation and management", () => {
       }),
     );
     const toolbar = within(screen.getByRole("group", { name: "mediaLibrary.selection.label" }));
+
     await userEvent.click(
       toolbar.getByRole("checkbox", { name: "mediaLibrary.selection.selectVisible" }),
     );
@@ -602,7 +621,9 @@ describe("media library creation and management", () => {
       screen.getByLabelText("mediaLibrary.selection.selectNamed:Library 1", { selector: "input" }),
     ).not.toBeChecked();
     expect(
-      screen.getByLabelText("mediaLibrary.selection.selectNamed:Library 101", { selector: "input" }),
+      screen.getByLabelText("mediaLibrary.selection.selectNamed:Library 101", {
+        selector: "input",
+      }),
     ).toBeChecked();
     await act(async () => confirmation.onOk());
     expect(mocks.local.remove).toHaveBeenLastCalledWith({

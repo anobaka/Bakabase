@@ -1,4 +1,6 @@
 {
+  "collectionMemo.synced.empty": "This device has no collection memos.",
+  "collectionMemo.synced.readOnly": "Read only · Edit memos on the source device",
   "collectionMemo.title": "Collection memo",
   "collectionMemo.description": "Record the date ranges you have collected for each target. All timelines share the configured start and end at the current time.",
   "collectionMemo.action.addTarget": "Add collection target",

@@ -10,33 +10,22 @@ import type {
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  AiOutlineDelete,
-  AiOutlineEdit,
-  AiOutlinePlus,
-  AiOutlineReload,
-  AiOutlineSetting,
-} from "react-icons/ai";
+import { AiOutlinePlus, AiOutlineReload, AiOutlineSetting } from "react-icons/ai";
 
 import RangeEditor from "./components/RangeEditor";
 import SettingsEditor from "./components/SettingsEditor";
 import TargetEditor from "./components/TargetEditor";
-import Timeline from "./components/Timeline";
-import {
-  getTimelineDomain,
-  getCollectionMemoRangeUrl,
-  getTimestampTicks,
-  requireSuccess,
-  resolveCollectionMemoRangeStart,
-} from "./helpers";
+import MemoTargetCard from "./components/MemoTargetCard";
+import { getTimelineDomain, getTimestampTicks, requireSuccess } from "./helpers";
 
 import BApi from "@/sdk/BApi";
-import ExternalLink from "@/components/ExternalLink";
+import ManagedSummaryPage, { type SummaryPage } from "@/features/management/ManagedSummaryPage";
+import type { ManagementSource } from "@/features/management/api";
 import HelpCenterButton from "@/components/HelpCenter/HelpCenterButton";
-import { Button, Card, CardBody, Input, Modal, Spinner } from "@/components/bakaui";
+import { Button, Input, Modal, Spinner } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 
-const CollectionMemoPage = () => {
+const LocalCollectionMemoPage = () => {
   const { t, i18n } = useTranslation();
   const { createPortal } = useBakabaseContext();
   const [targets, setTargets] = useState<CollectionMemoTarget[]>([]);
@@ -347,157 +336,78 @@ const CollectionMemoPage = () => {
         <p className="py-8 text-center text-default-500">{t<string>("collectionMemo.noResults")}</p>
       ) : (
         shown.map((target) => (
-          <Card key={target.id} shadow="sm">
-            <CardBody className="flex flex-col gap-2 px-3 py-2">
-              <div className="flex flex-wrap items-center gap-1">
-                <h2 className="min-w-0 flex-1 break-words text-sm font-medium">{target.name}</h2>
-                <Button
-                  className="h-7 min-h-7"
-                  isDisabled={!settings || loading || timelineSavingCount > 0}
-                  size="sm"
-                  startContent={<AiOutlinePlus />}
-                  variant="flat"
-                  onPress={() => editRange(target)}
-                >
-                  {t<string>("collectionMemo.action.addRange")}
-                </Button>
-                <Button
-                  isIconOnly
-                  aria-label={t<string>("collectionMemo.action.editTarget")}
-                  className="h-7 min-h-7 w-7 min-w-7"
-                  size="sm"
-                  variant="light"
-                  onPress={() => editTarget(target)}
-                >
-                  <AiOutlineEdit />
-                </Button>
-                <Button
-                  isIconOnly
-                  aria-label={t<string>("collectionMemo.action.deleteTarget")}
-                  className="h-7 min-h-7 w-7 min-w-7"
-                  color="danger"
-                  size="sm"
-                  variant="light"
-                  onPress={() => remove(target)}
-                >
-                  <AiOutlineDelete />
-                </Button>
-              </div>
-              <Timeline
-                domain={domain}
-                formatDate={formatDate}
-                isSaving={loading || timelineSavingCount > 0}
-                reverse={settings?.reverse}
-                target={target}
-                onFillGap={(range) => fillGap(target.id, range)}
-                onResizeCoverage={(resize) => resizeCoverage(target.id, resize)}
-              />
-              {target.ranges.length === 0 ? (
-                <p className="text-sm text-default-500">
-                  {t<string>("collectionMemo.range.empty")}
-                </p>
-              ) : (
-                <ul className="flex flex-col divide-y divide-default-100">
-                  {[...target.ranges]
-                    .sort((a, b) => {
-                      const first = getTimestampTicks(
-                        resolveCollectionMemoRangeStart(a, settings?.startAt) ?? "",
-                      );
-                      const second = getTimestampTicks(
-                        resolveCollectionMemoRangeStart(b, settings?.startAt) ?? "",
-                      );
-
-                      return first === undefined || second === undefined || first === second
-                        ? a.id - b.id
-                        : first < second
-                          ? -1
-                          : 1;
-                    })
-                    .map((range) => {
-                      const startAt = resolveCollectionMemoRangeStart(range, settings?.startAt);
-                      const url = getCollectionMemoRangeUrl(range.url);
-                      const isPoint =
-                        startAt && getTimestampTicks(startAt) === getTimestampTicks(range.endAt);
-                      const dates = (
-                        <>
-                          {range.startAt === null ? (
-                            <span>{t<string>("collectionMemo.range.inherited")}</span>
-                          ) : (
-                            startAt && <time dateTime={startAt}>{formatDate(startAt)}</time>
-                          )}
-                          {range.startAt !== null && isPoint ? (
-                            <span className="ml-2 text-xs text-default-500">
-                              {t<string>("collectionMemo.range.point")}
-                            </span>
-                          ) : (
-                            <>
-                              <span className="px-1">~</span>
-                              <time dateTime={range.endAt}>{formatDate(range.endAt)}</time>
-                              {isPoint && (
-                                <span className="ml-2 text-default-500">
-                                  {t<string>("collectionMemo.range.point")}
-                                </span>
-                              )}
-                            </>
-                          )}
-                        </>
-                      );
-
-                      return (
-                        <li
-                          key={range.id}
-                          className="flex flex-wrap items-center gap-1 py-0.5 text-xs"
-                        >
-                          <div className="min-w-0 flex-1">
-                            {url ? (
-                              <ExternalLink
-                                className="inline-flex max-w-full flex-wrap text-xs"
-                                href={url}
-                              >
-                                {dates}
-                              </ExternalLink>
-                            ) : (
-                              dates
-                            )}
-                            {range.note && (
-                              <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-default-500">
-                                {range.note}
-                              </p>
-                            )}
-                          </div>
-                          <Button
-                            isIconOnly
-                            aria-label={t<string>("collectionMemo.action.editRange")}
-                            className="h-7 min-h-7 w-7 min-w-7"
-                            isDisabled={!settings || loading || timelineSavingCount > 0}
-                            size="sm"
-                            variant="light"
-                            onPress={() => editRange(target, range)}
-                          >
-                            <AiOutlineEdit />
-                          </Button>
-                          <Button
-                            isIconOnly
-                            aria-label={t<string>("collectionMemo.action.deleteRange")}
-                            className="h-7 min-h-7 w-7 min-w-7"
-                            color="danger"
-                            size="sm"
-                            variant="light"
-                            onPress={() => remove(target, range)}
-                          >
-                            <AiOutlineDelete />
-                          </Button>
-                        </li>
-                      );
-                    })}
-                </ul>
-              )}
-            </CardBody>
-          </Card>
+          <MemoTargetCard
+            key={target.id}
+            target={target}
+            domain={domain}
+            formatDate={formatDate}
+            settings={settings}
+            busy={loading || timelineSavingCount > 0}
+            actions={{ editTarget, editRange, remove, fillGap, resizeCoverage }}
+          />
         ))
       )}
     </div>
   );
 };
 
-export default CollectionMemoPage;
+function SyncedMemos({
+  response,
+  owner,
+}: {
+  response: SummaryPage<CollectionMemoTarget>;
+  owner: ManagementSource;
+}) {
+  const { i18n } = useTranslation();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const targets = useMemo(
+    () =>
+      response.data.map((target) => ({
+        ...target,
+        ranges: target.ranges.map((range) => ({ ...range, startAt: range.startAt ?? null })),
+      })),
+    [response.data],
+  );
+  const domain = getTimelineDomain(targets, now, response.settings?.startAt);
+  const formatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(i18n.language === "cn" ? "zh-CN" : i18n.language, {
+        dateStyle: "short",
+        timeStyle: "medium",
+      }),
+    [i18n.language],
+  );
+
+  return (
+    <>
+      {targets.map((target) => (
+        <MemoTargetCard
+          key={target.id}
+          target={target}
+          domain={domain}
+          owner={owner}
+          settings={response.settings}
+          formatDate={(value) => formatter.format(new Date(value))}
+        />
+      ))}
+    </>
+  );
+}
+
+export default function CollectionMemoPage() {
+  return (
+    <ManagedSummaryPage<CollectionMemoTarget>
+      emptyKey="collectionMemo.synced.empty"
+      operation="collectionMemoSummaries"
+      readOnlyKey="collectionMemo.synced.readOnly"
+      titleKey="collectionMemo.title"
+      renderPage={(response, owner) => <SyncedMemos response={response} owner={owner} />}
+    >
+      <LocalCollectionMemoPage />
+    </ManagedSummaryPage>
+  );
+}

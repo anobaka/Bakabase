@@ -100,6 +100,7 @@ const AcquisitionPanel: React.FC<Props> = ({ resource, onChanged, onNavigate }) 
   const activeTask = candidate?.activeTaskId != null;
 
   const acquire = async (lead: Lead, recipeId: number) => {
+    if (isRemoteOwner) return;
     setPending(leadKey(lead));
     try {
       const rsp = await BApi.acquisition.createAcquisition({
@@ -248,7 +249,7 @@ const AcquisitionPanel: React.FC<Props> = ({ resource, onChanged, onNavigate }) 
             )}
           </p>
         )}
-        {recipes.length > 1 || (recipes.length > 0 && !selected) ? (
+        {!isRemoteOwner && (recipes.length > 1 || (recipes.length > 0 && !selected)) ? (
           <Select
             disallowEmptySelection
             aria-label={t<string>("acquisition.overview.selectRecipe")}
@@ -307,27 +308,31 @@ const AcquisitionPanel: React.FC<Props> = ({ resource, onChanged, onNavigate }) 
             )}
           </div>
         </details>
-        <Button
-          className="self-end"
-          color="primary"
-          isDisabled={
-            !supported ||
-            !selected ||
-            selected.validation?.isValid === false ||
-            activeTask ||
-            pending != null ||
-            loading
-          }
-          isLoading={pending === leadKey(lead)}
-          size="sm"
-          startContent={<AiOutlineCloudDownload aria-hidden className="text-base" />}
-          variant="flat"
-          onPress={() => {
-            if (selected) void acquire(lead, selected.definitionId);
-          }}
-        >
-          {t<string>(activeTask ? "acquisition.overview.acquiring" : "acquisition.overview.start")}
-        </Button>
+        {!isRemoteOwner && (
+          <Button
+            className="self-end"
+            color="primary"
+            isDisabled={
+              !supported ||
+              !selected ||
+              selected.validation?.isValid === false ||
+              activeTask ||
+              pending != null ||
+              loading
+            }
+            isLoading={pending === leadKey(lead)}
+            size="sm"
+            startContent={<AiOutlineCloudDownload aria-hidden className="text-base" />}
+            variant="flat"
+            onPress={() => {
+              if (selected) void acquire(lead, selected.definitionId);
+            }}
+          >
+            {t<string>(
+              activeTask ? "acquisition.overview.acquiring" : "acquisition.overview.start",
+            )}
+          </Button>
+        )}
       </div>
     );
   };

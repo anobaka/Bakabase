@@ -41,6 +41,7 @@ import {
 import { buildColorValueString } from "@/components/bakaui/components/ColorPicker";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { selectCollectionList, useCollectionsStore } from "@/stores/collections";
+import { useCatalogDeviceScope } from "@/features/management/catalogDeviceScope";
 import { usePendingSearchStore } from "@/stores/pendingSearch";
 
 const CollectionPage = () => {
@@ -56,12 +57,15 @@ const CollectionPage = () => {
   const catalog = useOwnedCatalog(collections, (api) =>
     api.collection.getAllCollections({ withProgress: true }),
   );
-  const allCollections = [...catalog.items].sort(
-    (a, b) =>
-      (a.order ?? 0) - (b.order ?? 0) ||
-      (a.id ?? 0) - (b.id ?? 0) ||
-      catalogItemKey(a).localeCompare(catalogItemKey(b)),
-  );
+  const scope = useCatalogDeviceScope(catalog.sources);
+  const allCollections = catalog.items
+    .filter((item) => scope.matches(item.owner))
+    .sort(
+      (a, b) =>
+        (a.order ?? 0) - (b.order ?? 0) ||
+        (a.id ?? 0) - (b.id ?? 0) ||
+        catalogItemKey(a).localeCompare(catalogItemKey(b)),
+    );
   const detailUrl = (collection: OwnedCatalogItem<CollectionModel>) =>
     `/collections/detail?id=${collection.id}${collection.owner && !collection.owner.isLocal ? `&serverId=${encodeURIComponent(collection.owner.serverId)}&libraryEpoch=${encodeURIComponent(collection.owner.libraryEpoch)}` : ""}`;
   const [loading, setLoading] = useState(true);
@@ -258,6 +262,7 @@ const CollectionPage = () => {
       <div className="flex items-center gap-2">
         <Button
           color="primary"
+          isDisabled={!scope.canCreateLocally}
           size="sm"
           startContent={<AiOutlinePlusCircle className="text-base" />}
           onPress={add}
@@ -274,7 +279,8 @@ const CollectionPage = () => {
         <HelpCenterButton topic="collection" />
       </div>
 
-      <CatalogSourceStatus {...catalog} />
+      {scope.indicator}
+      <CatalogSourceStatus {...catalog} sources={catalog.sources.filter(scope.matches)} />
       {allCollections.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 gap-4 text-center">
           <div className="w-20 h-20 rounded-full bg-secondary/10 flex items-center justify-center">
@@ -286,7 +292,7 @@ const CollectionPage = () => {
               {t<string>("collection.empty.description")}
             </div>
           </div>
-          <Button color="primary" onPress={add}>
+          <Button color="primary" isDisabled={!scope.canCreateLocally} onPress={add}>
             {t<string>("collection.action.createFirst")}
           </Button>
         </div>

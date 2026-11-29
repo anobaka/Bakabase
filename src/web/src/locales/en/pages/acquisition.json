@@ -1,4 +1,7 @@
 {
+  "acquisition.synced.readOnly": "Read only · Manage tasks on the source device",
+  "acquisition.synced.updated": "Task updated",
+  "acquisition.synced.finished": "Task finished",
   "acquisition.throughput.title": "Acquisition throughput",
   "acquisition.throughput.download": "Download",
   "acquisition.throughput.read": "File reads",

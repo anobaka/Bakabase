@@ -176,6 +176,7 @@ namespace Bakabase.InsideWorld.Business
         public DbSet<DataSyncReaderDbModel> DataSyncReaders { get; set; }
         public DbSet<MetadataSourceClockDbModel> MetadataSourceClocks { get; set; }
         public DbSet<MetadataSourceChangeDbModel> MetadataSourceChanges { get; set; }
+        public DbSet<MetadataSummaryChangeDbModel> MetadataSummaryChanges { get; set; }
 
         public BakabaseDbContext()
         {
@@ -736,6 +737,11 @@ namespace Bakabase.InsideWorld.Business
                 t.Property(x => x.Id).ValueGeneratedNever();
                 t.ToTable("MetadataSourceClocks", table =>
                     table.HasCheckConstraint("CK_MetadataSourceClocks_Singleton", "Id = 1"));
+            });
+            modelBuilder.Entity<MetadataSummaryChangeDbModel>(t =>
+            {
+                t.HasKey(x => new {x.Kind, x.ItemId});
+                t.HasIndex(x => x.Revision);
             });
             modelBuilder.Entity<MetadataSourceChangeDbModel>(t =>
             {

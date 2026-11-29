@@ -44,6 +44,8 @@ export function canReadSourceMetadata(source: Readonly<ManagementSource>) {
 
 /** An explicit allowlist, shared by both transports; no files or executable actions. */
 export const metadataReadOperations = new Set([
+  "acquisitionTaskSummaries",
+  "collectionMemoSummaries",
   "resourceSearch",
   "resourceGet",
   "properties",

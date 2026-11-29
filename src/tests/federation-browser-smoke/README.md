@@ -38,7 +38,10 @@ The stages run in this order:
    values and is cleared on a successful save. A draft whose baseline changed cannot
    overwrite another saved edit without review; choosing the current mapping keeps it.
    The original management pairing and mappings are restored after the stage.
-5. **Data sync:** a two-way request starts on the device map and is approved through
+5. **Managed dashboard and summaries:** A counts both owners, filters its dashboard and resource
+   list to B, and reads B’s draft acquisition task and collection memo. The management API rejects
+   acquisition writes and the foreign task and memo views expose only supported display fields.
+6. **Data sync:** a two-way request starts on the device map and is approved through
    B's signed relay. First-sync review, definitions convergence, conflicts, resolution,
    hub updates, keyboard focus and narrow layouts are exercised. A LAN browser's
    restricted sharing controls are checked independently of administrator pairing.

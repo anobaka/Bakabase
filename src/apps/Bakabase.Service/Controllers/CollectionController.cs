@@ -15,6 +15,7 @@ using Bootstrap.Components.Miscellaneous.ResponseBuilders;
 using Bootstrap.Models.ResponseModels;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
+using Bakabase.Service.Components.Federation;
 
 namespace Bakabase.Service.Controllers;
 
@@ -190,6 +191,7 @@ public class CollectionController(
     /// </para>
     /// </summary>
     [HttpPost("{id:int}/acquire-missing")]
+    [OwnerOnlyAcquisition]
     [SwaggerOperation(OperationId = "AcquireMissingCollectionMembers")]
     public async Task<SingletonResponse<CollectionAcquireMissingResult>> AcquireMissing(int id,
         [FromServices] IAcquisitionService acquisitions,

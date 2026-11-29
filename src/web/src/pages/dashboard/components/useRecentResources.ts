@@ -5,33 +5,91 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { buildRecentResourceSearch, RECENT_RESOURCE_LIMIT } from "./recentResourcesData";
 
-import BApi from "@/sdk/BApi";
+import type { ManagementSource } from "@/features/management/api";
+import {
+  resourceSelectionKey,
+  type ResourceSelectionKey,
+} from "@/features/management/resourceIdentity";
+import { createResourceApi } from "@/features/management/resourceApi";
+import { compareOwnedResources } from "@/features/management/resourceSearch";
+import { sourceSearchRevision } from "@/features/management/metadata";
 import { ResourceAdditionalItem } from "@/sdk/constants";
 
-type ResourcePage = { resources: Resource[]; totalCount: number };
+type ResourcePage = { resources: Resource[]; totalCount: number; failedSources: string[] };
+
+async function loadRecentResources(
+  tab: RecentResourceTab,
+  sources: ManagementSource[] | undefined,
+  signal: AbortSignal,
+): Promise<ResourcePage> {
+  const search = buildRecentResourceSearch(tab);
+  const owners = sources ?? [undefined];
+  const resources: Resource[] = [];
+  const failedSources: string[] = [];
+  let totalCount = 0;
+  for (let offset = 0; offset < owners.length; offset += 4) {
+    signal.throwIfAborted();
+    await Promise.all(
+      owners.slice(offset, offset + 4).map(async (owner) => {
+        try {
+          const response = await createResourceApi(owner).resource.searchResources(
+            search,
+            {
+              additionalItems: ResourceAdditionalItem.All,
+              saveSearch: false,
+            },
+            { signal },
+          );
+          if (response.code) throw new Error(response.message || String(response.code));
+          const rows = (response.data ?? []).slice(0, RECENT_RESOURCE_LIMIT) as Resource[];
+          resources.push(...rows.map((resource) => (owner ? { ...resource, owner } : resource)));
+          totalCount += response.totalCount ?? rows.length;
+        } catch (error) {
+          signal.throwIfAborted();
+          if (!owner || owners.length === 1) throw error;
+          failedSources.push(owner.name);
+        }
+      }),
+    );
+  }
+  if (owners.length && failedSources.length === owners.length)
+    throw new Error("Recent resources unavailable");
+  if (owners.length > 1) resources.sort((a, b) => compareOwnedResources(a, b, search.orders));
+  return { resources: resources.slice(0, RECENT_RESOURCE_LIMIT), totalCount, failedSources };
+}
 type Snapshot = ResourcePage & {
   tab: RecentResourceTab;
-  refreshKey: number;
+  revision: string;
   status: "loading" | "ready" | "error";
 };
 
-export function useRecentResources(tab: RecentResourceTab, refreshKey: number) {
+export function useRecentResources(
+  tab: RecentResourceTab,
+  refreshKey: number,
+  sources?: ManagementSource[],
+) {
+  const currentSources = useRef(sources);
+  currentSources.current = sources;
+  const revision = JSON.stringify([
+    refreshKey,
+    sources?.map((source) => [...sourceSearchRevision(source), source.name]),
+  ]);
   const cache = useRef<{
-    refreshKey: number;
+    revision: string;
     pages: Partial<Record<RecentResourceTab, ResourcePage>>;
-  }>({ refreshKey, pages: {} });
-  const deletedIds = useRef(new Set<number>());
+  }>({ revision, pages: {} });
+  const deletedIds = useRef(new Set<ResourceSelectionKey>());
   const [retryKey, setRetryKey] = useState(0);
   const [snapshot, setSnapshot] = useState<Snapshot>();
 
   useEffect(() => {
-    if (cache.current.refreshKey !== refreshKey) {
-      cache.current = { refreshKey, pages: {} };
+    if (cache.current.revision !== revision) {
+      cache.current = { revision, pages: {} };
     }
     const cached = cache.current.pages[tab];
 
     if (cached) {
-      setSnapshot({ ...cached, tab, refreshKey, status: "ready" });
+      setSnapshot({ ...cached, tab, revision, status: "ready" });
 
       return;
     }
@@ -39,50 +97,62 @@ export function useRecentResources(tab: RecentResourceTab, refreshKey: number) {
     let active = true;
     const controller = new AbortController();
 
-    setSnapshot({ tab, refreshKey, resources: [], totalCount: 0, status: "loading" });
-    BApi.resource
-      .searchResources(
-        buildRecentResourceSearch(tab),
-        { additionalItems: ResourceAdditionalItem.All, saveSearch: false },
-        { signal: controller.signal },
-      )
-      .then((response) => {
+    setSnapshot({
+      tab,
+      revision,
+      resources: [],
+      totalCount: 0,
+      failedSources: [],
+      status: "loading",
+    });
+    loadRecentResources(tab, currentSources.current, controller.signal)
+      .then((result) => {
         if (!active) return;
-        if (response.code) throw new Error(response.message);
-        const returned = (response.data ?? []).slice(0, RECENT_RESOURCE_LIMIT) as Resource[];
-        const resources = returned.filter((resource) => !deletedIds.current.has(resource.id));
+        const resources = result.resources.filter(
+          (resource) => !deletedIds.current.has(resourceSelectionKey(resource)),
+        );
         const page = {
+          ...result,
           resources,
           totalCount: Math.max(
             resources.length,
-            (response.totalCount ?? returned.length) - (returned.length - resources.length),
+            result.totalCount - (result.resources.length - resources.length),
           ),
         };
 
         cache.current.pages[tab] = page;
-        setSnapshot({ ...page, tab, refreshKey, status: "ready" });
+        setSnapshot({ ...page, tab, revision, status: "ready" });
       })
       .catch(() => {
         if (!active) return;
-        setSnapshot({ tab, refreshKey, resources: [], totalCount: 0, status: "error" });
+        setSnapshot({
+          tab,
+          revision,
+          resources: [],
+          totalCount: 0,
+          failedSources: [],
+          status: "error",
+        });
       });
 
     return () => {
       active = false;
       controller.abort();
     };
-  }, [tab, refreshKey, retryKey]);
+  }, [tab, revision, retryKey]);
 
   const retry = useCallback(() => {
     delete cache.current.pages[tab];
     setRetryKey((key) => key + 1);
   }, [tab]);
 
-  const removeResources = useCallback((ids: number[]) => {
+  const removeResources = useCallback((ids: ResourceSelectionKey[]) => {
     if (ids.length === 0) return;
     ids.forEach((id) => deletedIds.current.add(id));
     const remove = <T extends ResourcePage>(page: T): T => {
-      const resources = page.resources.filter((resource) => !deletedIds.current.has(resource.id));
+      const resources = page.resources.filter(
+        (resource) => !deletedIds.current.has(resourceSelectionKey(resource)),
+      );
 
       return {
         ...page,
@@ -98,13 +168,13 @@ export function useRecentResources(tab: RecentResourceTab, refreshKey: number) {
   }, []);
 
   // Never flash a different tab or pre-refresh list while its effect is being scheduled.
-  const current =
-    snapshot?.tab === tab && snapshot.refreshKey === refreshKey ? snapshot : undefined;
+  const current = snapshot?.tab === tab && snapshot.revision === revision ? snapshot : undefined;
 
   return {
     resources: current?.resources ?? [],
     totalCount: current?.totalCount ?? 0,
     status: current?.status ?? "loading",
+    failedSources: current?.failedSources ?? [],
     retry,
     removeResources,
   };

@@ -2,6 +2,7 @@
 const { chromium } = require('playwright');
 const serverSwitching = require('./switching.cjs');
 const resourceProfiles = require('./resource-profiles.cjs');
+const dashboard = require('./dashboard.cjs');
 const dataSync = require('./data-sync.cjs');
 const firstLaunch = require('./first-launch.cjs');
 const mappingSmoke = require('./mapping.cjs');
@@ -24,6 +25,7 @@ const artifacts = file => path.join(config.results, file);
     report.serverSwitching = await serverSwitching({ browser, config, artifacts });
     report.resourceProfiles = await resourceProfiles({ browser, config, artifacts });
     report.managementMappings = await mappingSmoke({ browser, config, artifacts });
+    report.dashboard = await dashboard({ browser, config, artifacts });
     report.dataSync = await dataSync({ browser, config, artifacts });
     report.passed = true;
     fs.writeFileSync(artifacts('result.json'), JSON.stringify(report, null, 2));

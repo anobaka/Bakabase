@@ -71,6 +71,12 @@ public sealed class ManagedLibraryService(IManagedServerService managed, INodeId
     {
         // Validate the named operation before any network request. There is no retry of a write:
         // a lost response does not establish whether the owner applied it.
+        if (MetadataReplicaSummaries.Supports(request.Operation))
+        {
+            if (metadataReader != null && await metadataReader.TryReadAsync(serverId, request, ct) is { } summary)
+                return summary;
+            throw new FederationAccessException("MetadataSummaryUnsupported", 409, "This host does not support synchronized summaries.");
+        }
         var operation = ManagedLibraryOperations.Build(request);
         if (metadataReader != null && await metadataReader.TryReadAsync(serverId, request, ct) is { } cached)
             return cached;

@@ -11,7 +11,7 @@ import { useDownloadTasksStore } from "@/stores/downloadTasks";
 
 export type DashboardWorkflowActivity = BakabaseServiceModelsViewDashboardWorkflowsViewModel;
 
-type Props = { workflows: DashboardWorkflowActivity };
+type Props = { workflows: DashboardWorkflowActivity; showLocalHeading?: boolean };
 
 const activeDownloadStatuses = new Set([
   DownloadTaskStatus.InQueue,
@@ -91,7 +91,7 @@ function ActivityPanel({
 }
 
 /** Workflow totals come from the page's overview request; downloader totals reuse its live store. */
-export default function ActivityOverview({ workflows }: Props) {
+export default function ActivityOverview({ workflows, showLocalHeading }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const initialized = useDownloadTasksStore((state) => state.initialized);
@@ -107,6 +107,11 @@ export default function ActivityOverview({ workflows }: Props) {
       aria-label={t<string>("dashboard.activity.title")}
       className="grid grid-cols-1 gap-3 md:grid-cols-2"
     >
+      {showLocalHeading && (
+        <h2 className="text-base font-semibold md:col-span-2">
+          {t<string>("dashboard.activity.here")}
+        </h2>
+      )}
       <ActivityPanel
         action={t<string>("dashboard.activity.workflows.action")}
         description={t<string>("dashboard.activity.workflows.description")}

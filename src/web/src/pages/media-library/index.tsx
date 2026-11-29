@@ -60,6 +60,7 @@ import {
 } from "@/features/management/ownedCatalog";
 import { dashboardResourceSearch } from "@/pages/dashboard/dashboardSearch";
 import BApi from "@/sdk/BApi";
+import { useCatalogDeviceScope } from "@/features/management/catalogDeviceScope";
 import { usePendingSearchStore } from "@/stores/pendingSearch";
 import { mediaLibraryChoiceValue } from "@/features/management/mediaLibraryFilter";
 import { orderMediaLibraryChoices } from "@/features/management/mediaLibraryOrder";
@@ -292,7 +293,8 @@ const MediaLibraryPage = () => {
     navigate("/resource");
   };
 
-  const allLibraries = catalog.items;
+  const scope = useCatalogDeviceScope(catalog.sources);
+  const allLibraries = catalog.items.filter((item) => scope.matches(item.owner));
   const selectedLibraries = allLibraries.filter((library) =>
     selectedKeys.has(catalogItemKey(library)),
   );
@@ -310,7 +312,7 @@ const MediaLibraryPage = () => {
 
   const libraryKey = (library: Library) =>
     library.owner ? mediaLibraryChoiceValue(library.owner, library.id) : catalogItemKey(library);
-  const order = useMediaLibraryOrder(allLibraries.map(libraryKey));
+  const order = useMediaLibraryOrder(catalog.items.map(libraryKey));
   const orderPending = useRef(false);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -395,6 +397,7 @@ const MediaLibraryPage = () => {
           )}
           <Button
             color="primary"
+            isDisabled={!scope.canCreateLocally}
             startContent={<AiOutlinePlus aria-hidden className="text-lg" />}
             onPress={() => setEditor({})}
           >
@@ -403,7 +406,8 @@ const MediaLibraryPage = () => {
         </div>
       </header>
 
-      <CatalogSourceStatus {...catalog} />
+      {scope.indicator}
+      <CatalogSourceStatus {...catalog} sources={catalog.sources.filter(scope.matches)} />
       {loadError && (
         <div
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/20 bg-danger/5 p-4"
@@ -543,6 +547,7 @@ const MediaLibraryPage = () => {
             <Button
               className="mt-6"
               color="primary"
+              isDisabled={!scope.canCreateLocally}
               startContent={<AiOutlinePlus aria-hidden />}
               onPress={() => setEditor({})}
             >

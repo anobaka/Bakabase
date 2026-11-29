@@ -1,5 +1,6 @@
 "use client";
 
+import type { ManagementSource } from "@/features/management/api";
 import type { RecentResourceTab } from "./recentResourcesData";
 
 import { useState } from "react";
@@ -18,6 +19,9 @@ import { useRecentResources } from "./useRecentResources";
 
 import { Button, Spinner, Tab, Tabs } from "@/components/bakaui";
 import Resource from "@/components/Resource";
+import DeviceDot from "@/features/management/DeviceDot";
+import { resourceSelectionKey } from "@/features/management/resourceIdentity";
+import { catalogOwnerSearch } from "@/features/management/ownedCatalog";
 import { usePendingSearchStore } from "@/stores/pendingSearch";
 
 const tabs = [
@@ -41,19 +45,28 @@ const tabs = [
   },
 ] as const;
 
-export default function RecentResources({ refreshKey }: { refreshKey: number }) {
+export default function RecentResources({
+  refreshKey,
+  sources,
+  selected,
+}: {
+  refreshKey: number;
+  sources?: ManagementSource[];
+  selected?: ManagementSource;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<RecentResourceTab>("added");
-  const { resources, totalCount, status, retry, removeResources } = useRecentResources(
-    activeTab,
-    refreshKey,
-  );
+  const { resources, totalCount, status, retry, failedSources, removeResources } =
+    useRecentResources(activeTab, refreshKey, sources);
   const setPendingSearch = usePendingSearchStore((store) => store.setPendingSearch);
 
   const viewAll = () => {
     // Keep the full page's usual batch size rather than carrying the dashboard's 12-card limit.
-    setPendingSearch(buildRecentResourceSearch(activeTab, 100));
+    setPendingSearch({
+      ...buildRecentResourceSearch(activeTab, 100),
+      ...catalogOwnerSearch(selected),
+    });
     navigate("/resource");
   };
 
@@ -75,6 +88,14 @@ export default function RecentResources({ refreshKey }: { refreshKey: number }) 
           {t<string>("dashboard.action.viewAll")}
         </Button>
       </div>
+      {failedSources.length > 0 && (
+        <div className="mb-2 flex items-center gap-2 text-xs text-warning-700" role="status">
+          {t<string>("dashboard.resources.partial", { devices: failedSources.join(", ") })}
+          <Button size="sm" variant="light" onPress={retry}>
+            {t<string>("dashboard.action.retry")}
+          </Button>
+        </div>
+      )}
       <Tabs
         aria-label={t<string>("dashboard.resources.tabsLabel")}
         classNames={{ base: "max-w-full", tabList: "max-w-full", panel: "px-0 pb-0 pt-4" }}
@@ -122,8 +143,10 @@ export default function RecentResources({ refreshKey }: { refreshKey: number }) 
             ) : resources.length === 0 ? (
               <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-default-500">
                 <Icon aria-hidden className="text-3xl" />
-                <p className="text-sm">{t<string>(empty)}</p>
-                {key === "added" && (
+                <p className="text-sm">
+                  {t<string>(failedSources.length ? "dashboard.resources.noMatchesLoaded" : empty)}
+                </p>
+                {key === "added" && !failedSources.length && (!selected || selected.isLocal) && (
                   <Button
                     color="primary"
                     size="sm"
@@ -138,12 +161,29 @@ export default function RecentResources({ refreshKey }: { refreshKey: number }) 
               <>
                 <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))]">
                   {resources.map((resource) => (
-                    <Resource
-                      key={resource.id}
-                      className="min-w-0 w-full"
-                      resource={resource}
-                      onResourcesDeleted={removeResources}
-                    />
+                    <div className="relative min-w-0" key={resourceSelectionKey(resource)}>
+                      <Resource
+                        className="min-w-0 w-full"
+                        resource={resource}
+                        onResourcesDeleted={(ids) =>
+                          removeResources(
+                            ids.map((id) => resourceSelectionKey({ id, owner: resource.owner })),
+                          )
+                        }
+                      />
+                      {resource.owner && !resource.owner.isLocal && (
+                        <span className="flex min-w-0 items-center gap-1.5 px-1 text-xs text-default-500">
+                          <DeviceDot
+                            isSource
+                            name={resource.owner.name}
+                            serverId={resource.owner.serverId}
+                          />
+                          <span className="truncate" title={resource.owner.name}>
+                            {resource.owner.name}
+                          </span>
+                        </span>
+                      )}
+                    </div>
                   ))}
                 </div>
                 <p className="mt-3 text-xs text-default-400">

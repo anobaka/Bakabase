@@ -17,7 +17,7 @@ public sealed class MetadataSourceJournalGate
 }
 
 public sealed record MetadataSourceHead(string Generation, long Revision, long CatalogRevision);
-public sealed record MetadataSourceChange(int ResourceId, long Revision);
+public sealed record MetadataSourceChange(int ResourceId, long Revision, string? SummaryKind = null);
 
 /// <summary>
 /// Durable dirty rows, not a process-local notification queue. A trigger records the last revision of
@@ -26,6 +26,8 @@ public sealed record MetadataSourceChange(int ResourceId, long Revision);
 /// </summary>
 public sealed class MetadataSourceJournal(BakabaseDbContext db, MetadataSourceJournalGate initialization)
 {
+    internal MetadataSummaryProjection Summaries { get; } = new(db);
+
     // Definition changes have a catalog revision; only changes that can invalidate existing
     // normalized postings also change the structural generation.
     private static readonly string[] GlobalTables = ["CustomProperties", "AliasesV2", "ExtensionGroups",
@@ -54,10 +56,31 @@ public sealed class MetadataSourceJournal(BakabaseDbContext db, MetadataSourceJo
                     await InstallAsync(table, "ResourceId", ct);
             foreach (var table in GlobalTables)
                 if (tables.ContainsKey(table)) await InstallAsync(table, null, ct);
+            foreach (var (kind, table) in MetadataSummaryProjection.Tables)
+                await InstallSummaryTriggersAsync(kind, table, ct);
             await transaction.CommitAsync(ct);
             initialization.Initialized = true;
         }
         finally { initialization.Gate.Release(); }
+    }
+
+    private async Task InstallSummaryTriggersAsync(string kind, string table, CancellationToken ct)
+    {
+        foreach (var operation in new[] {"INSERT", "UPDATE", "DELETE"})
+        {
+            var row = operation == "DELETE" ? "OLD" : "NEW";
+            // Only fixed table/kind constants enter this DDL. Changes share the resource clock,
+            // so a single committed cursor covers snapshot races, deletions and later updates.
+            await db.Database.ExecuteSqlRawAsync($"""
+                CREATE TRIGGER IF NOT EXISTS "metadata_summary_{table}_{operation}" AFTER {operation} ON "{table}"
+                BEGIN
+                    UPDATE MetadataSourceClocks SET Revision=Revision+1 WHERE Id=1;
+                    INSERT INTO MetadataSummaryChanges (Kind,ItemId,Revision)
+                    SELECT '{kind}',{row}.Id,Revision FROM MetadataSourceClocks WHERE Id=1
+                    ON CONFLICT(Kind,ItemId) DO UPDATE SET Revision=excluded.Revision;
+                END;
+                """, ct);
+        }
     }
 
     private async Task InstallAsync(string table, string? column, CancellationToken ct)
@@ -119,16 +142,20 @@ public sealed class MetadataSourceJournal(BakabaseDbContext db, MetadataSourceJo
                 Catalog = db.MetadataSourceChanges.Where(r => r.ResourceId == 0).Select(r => (long?) r.Revision).FirstOrDefault() ?? 0,
                 Structure = db.MetadataSourceChanges.Where(r => r.ResourceId == -1).Select(r => (long?) r.Revision).FirstOrDefault() ?? 0})
             .SingleAsync(ct);
-        var generation = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"metadata-v2:{head.Generation}:{head.Structure}"))).ToLowerInvariant();
+        var generation = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"metadata-v3-summaries:{head.Generation}:{head.Structure}"))).ToLowerInvariant();
         return new(generation, head.Revision, head.Catalog);
     }
 
     public async Task<IReadOnlyList<MetadataSourceChange>> ChangesAsync(long after, long through, int take, CancellationToken ct)
     {
         if (after < 0 || through < after || take is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(after));
-        return await db.MetadataSourceChanges.AsNoTracking().Where(c => c.ResourceId > 0 && c.Revision > after && c.Revision <= through)
-            .OrderBy(c => c.Revision).ThenBy(c => c.ResourceId)
-            .Take(take).Select(c => new MetadataSourceChange(c.ResourceId, c.Revision)).ToArrayAsync(ct);
+        var resources = db.MetadataSourceChanges.AsNoTracking().Where(c => c.ResourceId > 0)
+            .Select(c => new {Id = c.ResourceId, c.Revision, Kind = (string?)null});
+        var summaries = db.MetadataSummaryChanges.AsNoTracking()
+            .Select(c => new {Id = c.ItemId, c.Revision, Kind = (string?)c.Kind});
+        return await resources.Concat(summaries).Where(c => c.Revision > after && c.Revision <= through)
+            .OrderBy(c => c.Revision).Take(take)
+            .Select(c => new MetadataSourceChange(c.Id, c.Revision, c.Kind)).ToArrayAsync(ct);
     }
 
     public async Task<int[]> ResourceIdsAsync(int after, int take, CancellationToken ct) =>

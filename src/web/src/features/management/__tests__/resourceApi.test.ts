@@ -403,6 +403,8 @@ describe("original resource UI owner-scoped SDK", () => {
     ).rejects.toThrow("unavailable");
     const api = createResourceApi(source("b"));
 
+    await expect(api.acquisition.createAcquisition({ resourceId: 7 })).rejects.toThrow("not available");
+    await expect(api.collection.acquireMissingCollectionMembers(7)).rejects.toThrow("not available");
     await expect(api.request({ path: "/app/restart", method: "POST" })).rejects.toThrow(
       "not available",
     );

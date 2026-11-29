@@ -32,7 +32,8 @@ import { usePendingSearchStore } from "@/stores/pendingSearch";
 const CollectionDetailContent = () => {
   const BApi = useResourceApi();
   const owner = useResourceOwner();
-  const readOnly = !!owner && !owner.isLocal && !owner.available;
+  const remoteOwner = !!owner && !owner.isLocal;
+  const readOnly = remoteOwner && !owner.available;
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
@@ -104,6 +105,7 @@ const CollectionDetailContent = () => {
    * clicking each one. Members with nowhere to be got from are counted, not complained about.
    */
   const acquireMissing = async () => {
+    if (remoteOwner) return;
     setAcquiring(true);
     try {
       const result = (await BApi.collection.acquireMissingCollectionMembers(collection.id)).data;
@@ -155,18 +157,20 @@ const CollectionDetailContent = () => {
             <AiOutlineSearch className="text-base" />
           </Button>
         </Tooltip>
-        <Button
-          className="ml-auto"
-          color="primary"
-          isDisabled={readOnly || (collection.progress?.total ?? 0) === 0}
-          isLoading={acquiring}
-          size="sm"
-          startContent={<AiOutlineCloudDownload className="text-base" />}
-          variant="flat"
-          onPress={acquireMissing}
-        >
-          {t<string>("collection.action.acquireMissing")}
-        </Button>
+        {!remoteOwner && (
+          <Button
+            className="ml-auto"
+            color="primary"
+            isDisabled={readOnly || (collection.progress?.total ?? 0) === 0}
+            isLoading={acquiring}
+            size="sm"
+            startContent={<AiOutlineCloudDownload className="text-base" />}
+            variant="flat"
+            onPress={acquireMissing}
+          >
+            {t<string>("collection.action.acquireMissing")}
+          </Button>
+        )}
       </div>
 
       {readOnly && (

@@ -47,6 +47,8 @@ import { acquisitionDownloadSourceLabel } from "./downloadSourceFilter";
 import SourceAvailabilityReviewModal from "@/components/SourceAvailability/SourceAvailabilityReviewModal";
 
 import BApi from "@/sdk/BApi";
+import ManagedSummaryPage from "@/features/management/ManagedSummaryPage";
+import SyncedTasks, { type SyncedTask } from "./components/SyncedTasks";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import { Button, Badge, Checkbox, Pagination, Select, Spinner, Tooltip } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -62,7 +64,7 @@ export type AcquisitionTaskVm =
 export type AcquisitionRecipeVm =
   components["schemas"]["Bakabase.Modules.Acquisition.Abstractions.Services.AcquisitionRecipeSummary"];
 
-const AcquisitionPage: React.FC = () => {
+const LocalAcquisitionPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -805,4 +807,16 @@ const AcquisitionPage: React.FC = () => {
   );
 };
 
-export default AcquisitionPage;
+export default function AcquisitionPage() {
+  return (
+    <ManagedSummaryPage<SyncedTask>
+      emptyKey="acquisition.empty.all"
+      operation="acquisitionTaskSummaries"
+      readOnlyKey="acquisition.synced.readOnly"
+      titleKey="menu.acquisition"
+      renderPage={(response, owner) => <SyncedTasks owner={owner} tasks={response.data} />}
+    >
+      <LocalAcquisitionPage />
+    </ManagedSummaryPage>
+  );
+}

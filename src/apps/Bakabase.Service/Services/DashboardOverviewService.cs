@@ -13,9 +13,10 @@ namespace Bakabase.Service.Services;
 /// SQL aggregates and bounded projections only. The homepage must not hydrate the resource library,
 /// evaluate collection rules, validate workflows, inspect files, or deserialize execution payloads.
 /// </summary>
-public class DashboardOverviewService(BakabaseDbContext db, TimeProvider? timeProvider = null)
+public class DashboardOverviewService(BakabaseDbContext db, TimeProvider? timeProvider = null,
+    DashboardManagedSources? managedSources = null)
 {
-    public async Task<DashboardOverviewViewModel> GetAsync(CancellationToken ct = default)
+    public async Task<DashboardOverviewViewModel> GetAsync(CancellationToken ct = default, bool includeManagedSources = false)
     {
         // Stored resource/run timestamps use the server's local clock.
         var now = (timeProvider ?? TimeProvider.System).GetLocalNow().DateTime;
@@ -44,7 +45,7 @@ public class DashboardOverviewService(BakabaseDbContext db, TimeProvider? timePr
                     .Distinct().Count()
             })
             .OrderByDescending(library => library.ResourceCount).ThenBy(library => library.Id)
-            .Take(6).ToListAsync(ct);
+            .Take(DashboardResourceOverviewViewModel.MediaLibraryLimit).ToListAsync(ct);
 
         var workflowCounts = await db.WorkflowRuns.AsNoTracking().GroupBy(_ => 1)
             .Select(group => new
@@ -56,7 +57,7 @@ public class DashboardOverviewService(BakabaseDbContext db, TimeProvider? timePr
                     (run.CompletedAt ?? run.StartedAt) >= recentFrom && (run.CompletedAt ?? run.StartedAt) <= now)
             }).SingleOrDefaultAsync(ct);
 
-        return new DashboardOverviewViewModel
+        var local = new DashboardResourceOverviewViewModel
         {
             TotalResourceCount = resourceCounts?.Total ?? 0,
             LocalResourceCount = resourceCounts?.Local ?? 0,
@@ -64,7 +65,12 @@ public class DashboardOverviewService(BakabaseDbContext db, TimeProvider? timePr
             CollectionCount = collectionCount,
             MediaLibraryCount = mediaLibraryCount,
             ThisWeekAddedCount = resourceCounts?.ThisWeek ?? 0,
-            MediaLibraries = mediaLibraries,
+            MediaLibraries = mediaLibraries
+        };
+        return new DashboardOverviewViewModel(local)
+        {
+            Sources = includeManagedSources && managedSources != null
+                ? await managedSources.GetAsync(local, thisMonday, now, ct) : [],
             Workflows = new DashboardWorkflowsViewModel
             {
                 RunningCount = workflowCounts?.Running ?? 0,
