@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading.Tasks;
 using Bakabase.Modules.RemoteAccess.Components.Management;
 using Bakabase.Abstractions.Components.Configuration;
 using Bakabase.Service.Components.ServerData;
@@ -63,6 +64,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Configuration;
@@ -70,6 +72,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Net.Http.Headers;
 using StackExchange.Profiling;
 
 namespace Bakabase.Service.Components
@@ -440,6 +443,29 @@ namespace Bakabase.Service.Components
             app.UseMiddleware<LoopbackCrossSiteGuard>();
         }
 
+        internal static Task ServeCurrentSpaEntryPage(HttpContext context, RequestDelegate next)
+        {
+            var request = context.Request;
+            if ((HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method)) &&
+                (request.Path == "/" || request.Path == "/index.html"))
+            {
+                // Packaged index files can have identical lengths and deterministic modification
+                // times across releases. ASP.NET's file validators would reuse the old bundle list.
+                request.Headers.Remove(HeaderNames.IfNoneMatch);
+                request.Headers.Remove(HeaderNames.IfModifiedSince);
+                context.Response.OnStarting(() =>
+                {
+                    var headers = context.Response.Headers;
+                    headers.CacheControl = "no-store";
+                    headers.Remove(HeaderNames.ETag);
+                    headers.Remove(HeaderNames.LastModified);
+                    return Task.CompletedTask;
+                });
+            }
+
+            return next(context);
+        }
+
         public override void Configure(IApplicationBuilder app, IHostApplicationLifetime lifetime)
         {
             var analyticsOptions = app.ApplicationServices.GetRequiredService<IBOptions<AppOptions>>();
@@ -473,6 +499,7 @@ namespace Bakabase.Service.Components
             // through, so this is a no-op for the desktop app — except for a page on
             // another site, which LoopbackCrossSiteGuard still judges.
             UseRequestGates(app);
+            app.Use(ServeCurrentSpaEntryPage);
 
             // Enable MiniProfiler - should be early in the pipeline
             app.UseMiniProfiler();
