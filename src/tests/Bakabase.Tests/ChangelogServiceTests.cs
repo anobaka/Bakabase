@@ -1,4 +1,7 @@
+using System.Net;
+using Bakabase.Infrastructures.Components.App.Upgrade.Abstractions;
 using Bakabase.Service.Components.Changelog;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Bakabase.Tests;
@@ -46,5 +49,46 @@ public class ChangelogServiceTests
     {
         Assert.IsFalse(ChangelogService.IsSupportedVersion(new string('1', 65)));
         Assert.IsTrue(ChangelogService.IsSupportedVersion(new string('1', 64)));
+    }
+
+    [TestMethod]
+    public async Task ChangingFeedIsolatesTheIndexAndNotesForTheSameVersion()
+    {
+        var source = new ChangeableSource();
+        using var http = new HttpClient(new ArchiveHandler());
+        var service = new ChangelogService(source, NullLogger<ChangelogService>.Instance, http);
+
+        foreach (var host in new[] {"first.test", "second.test"})
+        {
+            source.Url = $"https://{host}/releases/";
+            var release = await service.GetAsync("2.4.0", default);
+            Assert.AreEqual(host, release?.Markdown);
+            Assert.AreEqual($"https://{host}/notes", release?.HtmlUrl);
+        }
+
+        source.Url = "https://unavailable.test/";
+        Assert.IsNull(await service.GetIndexAsync(default));
+        Assert.IsNull(await service.GetAsync("2.4.0", default));
+    }
+
+    private sealed class ChangeableSource : IAppUpdateSource
+    {
+        public string Url { get; set; } = "";
+        public string GetBaseUrl() => Url;
+    }
+
+    private sealed class ArchiveHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var uri = request.RequestUri!;
+            if (uri.Host == "unavailable.test")
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+
+            var content = uri.AbsolutePath.EndsWith("/index.json")
+                ? $$"""{"releases":[{"version":"2.4.0","htmlUrl":"https://{{uri.Host}}/notes"}]}"""
+                : uri.Host;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {Content = new StringContent(content)});
+        }
     }
 }

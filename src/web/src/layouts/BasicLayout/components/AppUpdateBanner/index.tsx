@@ -248,7 +248,9 @@ interface Props {
 const AppUpdateBanner: React.FC<Props> = ({ collapsed }) => {
   const isPureClient = useIsPureClient();
 
-  return isPureClient ? null : <ServerUpdateBanner collapsed={collapsed} />;
+  const sourceRevision = useAppUpdaterStateStore((state) => state.sourceRevision);
+
+  return isPureClient ? null : <ServerUpdateBanner key={sourceRevision} collapsed={collapsed} />;
 };
 
 const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
@@ -267,15 +269,26 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
   const autoStartedRef = useRef(false);
 
   useEffect(() => {
-    BApi.updater
+    let active = true;
+
+    void BApi.updater
       .getNewAppVersion()
-      .then((a) => setNewVersion(a.data))
-      .finally(() => setChecking(false));
+      .then((response) => {
+        if (active && !response.code) setNewVersion(response.data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Auto-start download once a new version is known and we're not already busy.
   useEffect(() => {
-    if (autoStartedRef.current) return;
+    if (autoStartedRef.current || appUpdaterState.changingSource) return;
     if (!newVersion?.version) return;
 
     const status = appUpdaterState.status;
@@ -288,14 +301,14 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
 
     autoStartedRef.current = true;
     BApi.updater.startUpdatingApp();
-  }, [newVersion, appUpdaterState.status]);
+  }, [newVersion, appUpdaterState.status, appUpdaterState.changingSource]);
 
   const hasNewVersion = Boolean(newVersion?.version);
   const status = appUpdaterState.status;
 
   let viewState: AppUpdateBannerViewState;
 
-  if (checking) {
+  if (appUpdaterState.changingSource || checking) {
     viewState = { kind: "checking" };
   } else if (status === UpdaterStatus.PendingRestart) {
     viewState = { kind: "pendingRestart", version: newVersion?.version };

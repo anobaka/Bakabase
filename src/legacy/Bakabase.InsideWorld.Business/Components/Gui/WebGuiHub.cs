@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using Bakabase.Abstractions.Components.Configuration;
 using Bakabase.Abstractions.Components.Tasks;
 using Bakabase.Infrastructures.Components.App;
-using Bakabase.Infrastructures.Components.App.Upgrade;
 using Bakabase.Infrastructures.Components.App.Upgrade.Abstractions;
 using Bakabase.Infrastructures.Components.Configurations;
 using Bakabase.Infrastructures.Components.Configurations.App;
@@ -76,7 +75,7 @@ namespace Bakabase.InsideWorld.Business.Components.Gui
         private readonly ILogger<WebGuiHub> _logger;
         private readonly IEnumerable<IDependentComponentService> _dependentComponentServices;
         private readonly IFileMover _fileMover;
-        private readonly AppUpdater _appUpdater;
+        private readonly IAppUpdaterState _appUpdater;
         private readonly AppContext _appContext;
         private readonly BTaskManager _bTaskManager;
         private readonly IPostParserTaskService _postParserTaskService;
@@ -87,7 +86,7 @@ namespace Bakabase.InsideWorld.Business.Components.Gui
             DownloadTaskService downloadTaskService,
             BakabaseOptionsManagerPool optionsManagerPool, ILogger<WebGuiHub> logger,
             IEnumerable<IDependentComponentService> dependentComponentServices, IFileMover fileMover,
-            AppUpdater appUpdater, AppContext appContext, BTaskManager bTaskManager, IPostParserTaskService postParserTaskService, IThirdPartyService thirdPartyService,
+            IAppUpdaterState appUpdater, AppContext appContext, BTaskManager bTaskManager, IPostParserTaskService postParserTaskService, IThirdPartyService thirdPartyService,
             LegacyInstallNoticeState legacyInstallNoticeState)
         {
             _downloadTaskService = downloadTaskService;

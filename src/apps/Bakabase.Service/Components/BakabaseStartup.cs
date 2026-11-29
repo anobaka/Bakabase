@@ -89,7 +89,11 @@ namespace Bakabase.Service.Components
             // The Velopack feed URL is a Bakabase deployment detail, kept out of the
             // generic Bakabase.Infrastructures lib. AppUpdater consumes it via the
             // IAppUpdateSource abstraction.
-            services.AddSingleton<IAppUpdateSource, BakabaseUpdateSource>();
+            services.AddSingleton<BakabaseUpdateSource>();
+            services.AddSingleton<IAppUpdateSource>(sp => sp.GetRequiredService<BakabaseUpdateSource>());
+            services.AddSingleton<DesktopAppUpdater>(sp => new(sp.GetRequiredService<BakabaseUpdateSource>(),
+                source => ActivatorUtilities.CreateInstance<Bakabase.Infrastructures.Components.App.Upgrade.AppUpdater>(sp, source)));
+            services.AddSingleton<IAppUpdaterState>(sp => sp.GetRequiredService<DesktopAppUpdater>());
 
             //services.TryAddSingleton<SimpleBiliBiliFavoritesCollector>();
             services.AddSingleton<OneDriveService>();

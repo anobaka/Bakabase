@@ -35,8 +35,9 @@ is always one click away.
 ```
 
 `{updateBaseUrl}` is `IAppUpdateSource.GetBaseUrl()` — the same value the
-Velopack feed uses, so `BAKABASE_UPDATE_URL` repoints the changelog archive
-too. **`index.json` carries no absolute URLs** for that reason; the client
+Velopack feed uses. Changing the desktop update source or setting
+`BAKABASE_UPDATE_URL` also selects its changelog archive. Key cached notes and
+the release index by archive so switching feeds takes effect immediately. **`index.json` carries no absolute URLs** for that reason; the client
 composes them.
 
 Versions in paths are **bare** (`2.4.0-beta.142`), never the tag (`v…`).

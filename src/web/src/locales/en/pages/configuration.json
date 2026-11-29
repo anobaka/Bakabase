@@ -605,5 +605,17 @@
   "configuration.downloadTools.name.megacmd": "MEGAcmd",
   "configuration.downloadTools.name.pikpak-cli": "PikPak CLI",
   "dependencies.purpose.teraboxCli": "Use official TeraBox authorization to download original shared files directly, without saving them to your cloud drive.",
-  "configuration.downloadTools.name.terabox-cli": "TeraBox CLI"
+  "configuration.downloadTools.name.terabox-cli": "TeraBox CLI",
+  "configuration.updateSource.label": "Desktop update source",
+  "configuration.updateSource.official": "Official",
+  "configuration.updateSource.custom": "Custom",
+  "configuration.updateSource.environment": "Set by BAKABASE_UPDATE_URL",
+  "configuration.updateSource.change": "Change source",
+  "configuration.updateSource.reset": "Restore official source",
+  "configuration.updateSource.address": "Update directory URL",
+  "configuration.updateSource.directoryHelp": "Enter the HTTPS or local network HTTP directory containing the platform folders (for example, win-x64). This setting applies to all workspaces in this installation.",
+  "configuration.updateSource.pendingRestart": "Changing the source will discard the update waiting for restart.",
+  "configuration.updateSource.busy": "The source can be changed once the current update is complete.",
+  "configuration.updateSource.loadFailed": "Could not read the update source.",
+  "configuration.updateSource.saveFailed": "Could not save the update source."
 }

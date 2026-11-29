@@ -1,6 +1,8 @@
-﻿using System.Threading.Tasks;
+﻿using System;
+using System.Threading.Tasks;
 using Bakabase.Infrastructures.Components.Gui;
-using Bakabase.Infrastructures.Components.App.Upgrade;
+using Bakabase.Service.Components.Federation;
+using Bakabase.Service.Components.RemoteAccess;
 using Bakabase.Infrastructures.Components.App.Upgrade.Abstractions;
 using Bootstrap.Components.Miscellaneous.ResponseBuilders;
 using Bootstrap.Models.ResponseModels;
@@ -15,15 +17,39 @@ namespace Bakabase.Service.Controllers
     [Route("~/updater")]
     public class UpdaterController : Controller
     {
-        private readonly AppUpdater _appUpdater;
+        private readonly DesktopAppUpdater _appUpdater;
         private readonly IGuiAdapter _guiAdapter;
         private readonly IHostApplicationLifetime _lifetime;
 
-        public UpdaterController(AppUpdater appUpdater, IGuiAdapter guiAdapter, IHostApplicationLifetime lifetime)
+        public UpdaterController(DesktopAppUpdater appUpdater, IGuiAdapter guiAdapter, IHostApplicationLifetime lifetime)
         {
             _appUpdater = appUpdater;
             _guiAdapter = guiAdapter;
             _lifetime = lifetime;
+        }
+
+        private bool IsSourceEditorLocal() => HttpContext.GetRemoteAccessContext() is { IsLoopback: true } &&
+            FederationAccessMiddleware.IsLocalCaller(HttpContext);
+
+        [HttpGet("app/source")]
+        [SwaggerOperation(OperationId = "GetAppUpdateSource")]
+        public ActionResult<SingletonResponse<AppUpdateSourceView>> GetAppUpdateSource()
+        {
+            if (!IsSourceEditorLocal()) return StatusCode(403);
+            return new SingletonResponse<AppUpdateSourceView>(_appUpdater.DescribeSource());
+        }
+
+        [HttpPut("app/source")]
+        [SwaggerOperation(OperationId = "SetAppUpdateSource")]
+        public async Task<ActionResult<SingletonResponse<AppUpdateSourceView>>> SetAppUpdateSource(
+            [FromBody] AppUpdateSourceInput input)
+        {
+            if (!IsSourceEditorLocal()) return StatusCode(403);
+            if (input == null || !ModelState.IsValid) return BadRequest(BaseResponseBuilder.BuildBadRequest("Invalid update source."));
+            if (_guiAdapter is NullGuiAdapter) return Conflict(ServerUpdateResponse());
+            try { return new SingletonResponse<AppUpdateSourceView>(await _appUpdater.SetSource(input.BaseUrl)); }
+            catch (ArgumentException e) { return BadRequest(BaseResponseBuilder.BuildBadRequest(e.Message)); }
+            catch (InvalidOperationException e) { return Conflict(BaseResponseBuilder.BuildBadRequest(e.Message)); }
         }
 
         [HttpGet("app/new-version")]
@@ -51,7 +77,7 @@ namespace Bakabase.Service.Controllers
         [SwaggerOperation(OperationId = "StopUpdatingApp")]
         public async Task<BaseResponse> StopUpdatingApp()
         {
-            _appUpdater.StopUpdating();
+            await _appUpdater.StopUpdating();
             return BaseResponseBuilder.Ok;
         }
 
@@ -66,14 +92,15 @@ namespace Bakabase.Service.Controllers
             var workspace = SetupChildConnection.Current;
             if (workspace != null) await workspace.ReserveRestartAsync();
             var reserved = false;
+            var prepared = false;
             try
             {
-                var launchUpdater = _appUpdater.PrepareUpdateRestart(workspace?.ParentProcessId);
+                var launchUpdater = await _appUpdater.PrepareUpdateRestart(workspace?.ParentProcessId);
+                prepared = true;
                 if (_guiAdapter is IUpdateRestartCoordinator coordinator)
                 {
                     if (!coordinator.TryReserveUpdateRestart(launchUpdater))
                     {
-                        Bakabase.Infrastructures.Components.App.Profiles.DesktopInstallationInstances.CancelUpdate();
                         return BaseResponseBuilder.BuildBadRequest("Bakabase is already closing or updating.");
                     }
 
@@ -91,7 +118,6 @@ namespace Bakabase.Service.Controllers
                 {
                     if (_lifetime.ApplicationStopping.IsCancellationRequested)
                     {
-                        Bakabase.Infrastructures.Components.App.Profiles.DesktopInstallationInstances.CancelUpdate();
                         return BaseResponseBuilder.BuildBadRequest("Bakabase is already closing.");
                     }
 
@@ -110,6 +136,7 @@ namespace Bakabase.Service.Controllers
             }
             finally
             {
+                if (prepared && !reserved) await _appUpdater.CancelPreparedRestart();
                 if (!reserved && workspace != null) await workspace.ReserveRestartAsync(release: true);
             }
         }
