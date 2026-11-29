@@ -28,6 +28,7 @@ public sealed class DesktopAppUpdater(BakabaseUpdateSource source, Func<IAppUpda
         public FileStream? DownloadLease;
         public FileStream? CacheLease;
         public Task<AppVersionInfo?>? Checking;
+        public volatile bool StopRequested;
     }
 
     private readonly SemaphoreSlim _commands = new(1, 1);
@@ -53,6 +54,12 @@ public sealed class DesktopAppUpdater(BakabaseUpdateSource source, Func<IAppUpda
 
     private async Task Publish(Session session)
     {
+        // AppUpdater schedules its worker with the cancellation token. Cancelling before
+        // it starts would skip its terminal notification and strand both package leases.
+        if (session.StopRequested && session.Updater.State.Status == UpdaterStatus.Running &&
+            session.Updater.State.TotalFileCount > 0)
+            session.Updater.StopUpdating();
+
         // The background Velopack task owns the shared package directory until it has stopped writing.
         if (session.Updater.State.Status != UpdaterStatus.Running)
         {
@@ -150,7 +157,14 @@ public sealed class DesktopAppUpdater(BakabaseUpdateSource source, Func<IAppUpda
     public async Task StopUpdating()
     {
         await _commands.WaitAsync();
-        try { _session?.Updater.StopUpdating(); }
+        try
+        {
+            if (_session is { } session && session.Updater.State.Status == UpdaterStatus.Running)
+            {
+                session.StopRequested = true;
+                if (session.Updater.State.TotalFileCount > 0) session.Updater.StopUpdating();
+            }
+        }
         finally { _commands.Release(); }
     }
 

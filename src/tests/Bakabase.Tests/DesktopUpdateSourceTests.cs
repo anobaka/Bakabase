@@ -152,7 +152,7 @@ public sealed class DesktopUpdateSourceTests
         context.SetRemoteAccessContext(new RemoteAccessContext { IsLoopback = true, Mode = RemoteAccessMode.Unrestricted });
         var controller = new UpdaterController(manager, new TestGuiAdapter(), null!)
             { ControllerContext = new ControllerContext { HttpContext = context } };
-        Assert.IsTrue(controller.GetAppUpdateSource().Value!.Data.Supported);
+        Assert.IsTrue(controller.GetAppUpdateSource().Value!.Data!.Supported);
         var invalid = await controller.SetAppUpdateSource(new("http://external.example/path"));
         Assert.AreEqual(400, ((ObjectResult)invalid.Result!).StatusCode);
 
