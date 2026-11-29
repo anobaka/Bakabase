@@ -16,7 +16,7 @@ vi.mock("@/sdk/BApi", () => ({
     remoteAccess: { getRemoteAccessContext: vi.fn() },
     updater: {
       getNewAppVersion: vi.fn(),
-      startUpdatingApp: vi.fn(),
+      startUpdatingApp: vi.fn().mockResolvedValue({ code: 0 }),
       restartAndUpdateApp: vi.fn(),
     },
   },

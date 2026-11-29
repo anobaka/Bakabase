@@ -67,13 +67,13 @@ it("guards duplicate restart clicks and restores the UI after a rejected handoff
   expect(screen.getByText("in progress")).toBeInTheDocument();
   expect(screen.getByText("appUpdate.restarting.detail")).toBeInTheDocument();
 
-  await act(async () => rejectFirst(new Error("preflight failed")));
+  await act(async () => rejectFirst(new Error("preflight failed at https://private.invalid/feed")));
 
   expect(screen.getByText("idle")).toBeInTheDocument();
   expect(screen.queryByText("appUpdate.restarting.detail")).not.toBeInTheDocument();
   expect(mocks.danger).toHaveBeenCalledWith({
     title: "appUpdate.restartFailed",
-    description: "preflight failed",
+    description: "appUpdate.error.unknown",
   });
 
   fireEvent.click(screen.getByRole("button", { name: "restart" }));
@@ -94,6 +94,39 @@ const RemoteFixture = () => {
     </>
   );
 };
+
+it.each([Fixture, RemoteFixture])(
+  "translates unsuccessful restart responses",
+  async (Component) => {
+    mocks.restartServer.mockResolvedValueOnce({
+      code: 1,
+      message: "SSL connection could not be established to https://private.invalid/feed",
+    });
+
+    render(<Component />);
+    await act(async () => fireEvent.click(screen.getByRole("button")));
+
+    expect(screen.getByText("idle")).toBeInTheDocument();
+    expect(mocks.restartServer).toHaveBeenCalledWith({ showErrorToast: false });
+    expect(mocks.danger).toHaveBeenCalledExactlyOnceWith({
+      title: "appUpdate.restartFailed",
+      description: "appUpdate.error.certificate",
+    });
+  },
+);
+
+it("translates a remote restart transport failure", async () => {
+  mocks.restartServer.mockRejectedValueOnce(new Error("Connection refused (private.invalid:8080)"));
+
+  render(<RemoteFixture />);
+  await act(async () => fireEvent.click(screen.getByRole("button")));
+
+  expect(screen.getByText("idle")).toBeInTheDocument();
+  expect(mocks.danger).toHaveBeenCalledExactlyOnceWith({
+    title: "appUpdate.restartFailed",
+    description: "appUpdate.error.connectivity",
+  });
+});
 
 it("restores remote restart controls when the server never sends another status", async () => {
   vi.useFakeTimers();

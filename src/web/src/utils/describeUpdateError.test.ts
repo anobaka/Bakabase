@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeUpdateError } from "../describeUpdateError";
+import { describeUpdateError } from "./describeUpdateError";
 
 describe("describeUpdateError", () => {
   it("returns undefined when there is no error", () => {
@@ -52,19 +52,21 @@ describe("describeUpdateError", () => {
     expect(d?.kind).toBe("certificate");
   });
 
-  it("falls back to unknown but still carries the raw detail", () => {
+  it("falls back to the generic explanation for an unknown error", () => {
     const raw = "Something entirely unexpected went wrong";
     const d = describeUpdateError(raw);
 
     expect(d?.kind).toBe("unknown");
     expect(d?.messageKey).toBe("appUpdate.error.unknown");
-    expect(d?.detail).toBe(raw);
   });
 
-  it("always preserves the original message so the real cause is never hidden", () => {
-    const raw = "The SSL connection could not be established, see inner exception.";
-
-    expect(describeUpdateError(raw)?.detail).toBe(raw);
+  it.each([
+    ["Request timed out at http://private.lan:8777/feed", "connectivity"],
+    [new Error("No such host is known (private.lan:8777)"), "connectivity"],
+    [{ error: { detail: "The certificate has expired on private.lan" } }, "certificate"],
+    ["Cannot load https://private.lan/releases.json", "unknown"],
+  ])("returns only a safe category for exceptions with a private address", (raw, kind) => {
+    expect(describeUpdateError(raw)).toEqual({ kind, messageKey: `appUpdate.error.${kind}` });
   });
 
   it("matches case-insensitively", () => {

@@ -19,6 +19,7 @@ type CheckResponse = { code: number; data?: VersionInfo; message?: string };
 const mocks = vi.hoisted(() => ({
   check: vi.fn(),
   download: vi.fn(),
+  danger: vi.fn(),
   patch: vi.fn(),
   source: vi.fn(),
   saveSource: vi.fn(),
@@ -96,6 +97,7 @@ vi.mock("@/components/Changelog", () => ({
   ),
 }));
 vi.mock("@/components/bakaui", async () => ({
+  toast: { danger: mocks.danger },
   Button: ({
     children,
     onPress,
@@ -319,6 +321,69 @@ describe("configuration app versions", () => {
     },
   );
 
+  it.each(["reject", "code"])("shows safe network advice for a %s check error", async (mode) => {
+    const message = "Connection refused at private.lan:8443";
+
+    if (mode === "code") mocks.check.mockResolvedValueOnce({ code: 400, message });
+    else mocks.check.mockRejectedValueOnce(new Error(message));
+    render(fixture());
+    expect(await screen.findByRole("alert")).toHaveTextContent("appUpdate.error.connectivity");
+    expect(document.body.innerHTML).not.toContain("private.lan");
+    expect(mocks.check).toHaveBeenCalledWith({ showErrorToast: false });
+  });
+
+  it.each([true, false])(
+    "keeps download details private in the panel and collapsed=%s sidebar",
+    async (collapsed) => {
+      useAppUpdaterStateStore.setState({
+        status: UpdaterStatus.Failed,
+        error: "The certificate has expired on https://private.lan/feed",
+      });
+      render(
+        <>
+          {fixture()}
+          <AppUpdateBanner collapsed={collapsed} />
+        </>,
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent("appUpdate.error.certificate");
+      const retry = await screen.findByRole("button", { name: "appUpdate.clickToRetry" });
+
+      expect(retry.parentElement).toHaveAttribute(
+        "title",
+        expect.stringContaining("appUpdate.error.certificate"),
+      );
+      expect(document.body.innerHTML).not.toContain("private.lan");
+      expect(mocks.check).toHaveBeenCalledWith({ showErrorToast: false });
+    },
+  );
+
+  it.each(["manual", "automatic", "sidebar retry"])(
+    "uses a safe notification for a %s download failure",
+    async (mode) => {
+      const message = "Connection refused at http://private.lan/feeds";
+
+      if (mode === "automatic") mocks.download.mockRejectedValueOnce({ error: { message } });
+      else mocks.download.mockResolvedValueOnce({ code: 400, message });
+      if (mode === "manual") {
+        render(fixture());
+        fireEvent.click(await screen.findByRole("button", { name: key("upgradeToVersion") }));
+      } else {
+        if (mode === "sidebar retry")
+          useAppUpdaterStateStore.setState({ status: UpdaterStatus.Failed });
+        render(<AppUpdateBanner collapsed={false} />);
+        if (mode === "sidebar retry")
+          fireEvent.click(await screen.findByRole("button", { name: "appUpdate.clickToRetry" }));
+      }
+      await waitFor(() =>
+        expect(mocks.danger).toHaveBeenCalledWith({
+          title: key("failedToUpdateApp"),
+          description: "appUpdate.error.connectivity",
+        }),
+      );
+      expect(mocks.download).toHaveBeenCalledWith({ showErrorToast: false });
+    },
+  );
+
   it("uses a concrete new version despite an old up-to-date singleton status", async () => {
     useAppUpdaterStateStore.setState({ status: UpdaterStatus.UpToDate });
     render(fixture());
@@ -354,9 +419,12 @@ describe("configuration app versions", () => {
     mocks.check.mockReturnValueOnce(next.promise);
     fireEvent.click(checkButton());
     expect(screen.queryByText(key("failedToUpdateApp"))).not.toBeInTheDocument();
-    await act(async () => next.reject(new Error("check failed")));
+    await act(async () =>
+      next.reject(new Error("Could not download from https://private.lan/feed")),
+    );
     expect(screen.getByText(key("failedToGetLatestVersion"))).toBeVisible();
-    expect(screen.getByRole("alert")).toHaveTextContent("check failed");
+    expect(screen.getByRole("alert")).toHaveTextContent("appUpdate.error.unknown");
+    expect(document.body.innerHTML).not.toContain("private.lan");
     fireEvent.click(checkButton());
     expect(await screen.findByText(key("failedToUpdateApp"))).toBeVisible();
     expect(mocks.download).toHaveBeenCalledOnce();

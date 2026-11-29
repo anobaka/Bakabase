@@ -11,13 +11,12 @@ import {
   WarningOutlined,
 } from "@ant-design/icons";
 
-import { describeUpdateError } from "./describeUpdateError";
-
+import { describeUpdateError } from "@/utils/describeUpdateError";
 import { Button, Progress, Spinner, Tooltip } from "@/components/bakaui";
 import { useChangelogModal } from "@/components/Changelog";
 import BApi from "@/sdk/BApi";
 import { UpdaterStatus } from "@/sdk/constants";
-import { useAppUpdaterStateStore } from "@/stores/appUpdaterState";
+import { startAppUpdate, useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 import { useIsPureClient, useIsRemoteClient } from "@/stores/remoteAccess";
 import { useRemoteServerUpdateRestart, useUpdateRestart } from "@/components/UpdateRestart";
 
@@ -148,13 +147,8 @@ export const AppUpdateBannerView: React.FC<ViewProps> = ({
 
   if (state.kind === "failed") {
     const described = describeUpdateError(state.error);
-    // An expired certificate on the update endpoint reaches us as .NET's generic
-    // "SSL connection could not be established", which reads like a flaky network.
-    // Say what actually went wrong, and keep the raw text underneath it.
     const explanation = described ? t<string>(described.messageKey) : undefined;
-    const tooltipContent = [t<string>("appUpdate.failed"), explanation, described?.detail]
-      .filter(Boolean)
-      .join(" — ");
+    const tooltipContent = [t<string>("appUpdate.failed"), explanation].filter(Boolean).join(" — ");
 
     return (
       <div className={wrapperClass}>
@@ -254,6 +248,7 @@ const AppUpdateBanner: React.FC<Props> = ({ collapsed }) => {
 };
 
 const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
+  const { t } = useTranslation();
   const appUpdaterState = useAppUpdaterStateStore((s) => s);
   const showChangelog = useChangelogModal();
   const isRemoteClient = useIsRemoteClient();
@@ -272,7 +267,7 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
     let active = true;
 
     void BApi.updater
-      .getNewAppVersion()
+      .getNewAppVersion({ showErrorToast: false })
       .then((response) => {
         if (active && !response.code) setNewVersion(response.data);
       })
@@ -300,8 +295,8 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
     if (busy) return;
 
     autoStartedRef.current = true;
-    BApi.updater.startUpdatingApp();
-  }, [newVersion, appUpdaterState.status, appUpdaterState.changingSource]);
+    void startAppUpdate(t);
+  }, [newVersion, appUpdaterState.status, appUpdaterState.changingSource, t]);
 
   const hasNewVersion = Boolean(newVersion?.version);
   const status = appUpdaterState.status;
@@ -340,7 +335,7 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
       state={viewState}
       onDismiss={() => appUpdaterState.dismissFailure()}
       onRestart={restart}
-      onRetry={() => BApi.updater.startUpdatingApp()}
+      onRetry={() => void startAppUpdate(t)}
       onShowChangelog={
         newVersion?.version
           ? () =>

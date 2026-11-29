@@ -4,6 +4,7 @@ import type {
   BakabaseInfrastructuresComponentsAppModelsResponseModelsAppInfo,
   BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo,
 } from "@/sdk/Api";
+import type { UpdateErrorMessageKey } from "@/utils/describeUpdateError";
 import type { SettingItem } from "@/pages/configuration/components/SettingsSection";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -12,10 +13,11 @@ import { useTranslation } from "react-i18next";
 import AppVersionPanel from "./AppVersionPanel";
 import { useUpdateSourceSetting } from "./UpdateSourceEditor";
 
-import { useAppUpdaterStateStore } from "@/stores/appUpdaterState";
+import { startAppUpdate, useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 import { useIsPureClient, useIsRemoteClient, useRemoteAccessStore } from "@/stores/remoteAccess";
 import { useAppOptionsStore } from "@/stores/options";
 import SettingsSection from "@/pages/configuration/components/SettingsSection";
+import { describeUpdateError } from "@/utils/describeUpdateError";
 import BApi from "@/sdk/BApi";
 import { ClientMode, UpdaterStatus } from "@/sdk/constants";
 import { useRemoteServerUpdateRestart, useUpdateRestart } from "@/components/UpdateRestart";
@@ -55,7 +57,9 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
   });
 
   const [checking, setChecking] = useState(true);
-  const [checkError, setCheckError] = useState<string>();
+  const [checkErrorKey, setCheckError] = useState<
+    UpdateErrorMessageKey | "configuration.appInfo.failedToGetLatestVersion"
+  >();
   const checkRequestRef = useRef(0);
   const checkingRef = useRef(false);
 
@@ -70,12 +74,15 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
     setChecking(true);
     setCheckError(undefined);
     try {
-      const response = await BApi.updater.getNewAppVersion();
+      const response = await BApi.updater.getNewAppVersion({ showErrorToast: false });
 
       if (request !== checkRequestRef.current) return;
 
       if (response.code || !response.data) {
-        setCheckError(response.message || "configuration.appInfo.failedToGetLatestVersion");
+        setCheckError(
+          describeUpdateError(response.message)?.messageKey ??
+            "configuration.appInfo.failedToGetLatestVersion",
+        );
       } else {
         setNewVersion(response.data);
       }
@@ -83,9 +90,7 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
       if (request !== checkRequestRef.current) return;
 
       setCheckError(
-        error instanceof Error && error.message
-          ? error.message
-          : "configuration.appInfo.failedToGetLatestVersion",
+        describeUpdateError(error)?.messageKey ?? "configuration.appInfo.failedToGetLatestVersion",
       );
     } finally {
       if (request === checkRequestRef.current) {
@@ -132,7 +137,7 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
       ],
       render: () => (
         <AppVersionPanel
-          checkError={checkError}
+          checkErrorKey={checkErrorKey}
           checking={checking}
           enablePreReleaseChannel={appOptions.enablePreReleaseChannel}
           newVersion={newVersion}
@@ -141,7 +146,7 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
           restartUnconfirmed={isRemoteClient && remoteRestart.timedOut}
           restarting={isRemoteClient ? remoteRestart.restarting : restarting}
           status={appUpdaterState.status}
-          updateError={appUpdaterState.error}
+          updateErrorKey={describeUpdateError(appUpdaterState.error)?.messageKey}
           version={appInfo.coreVersion}
           onChannelChange={(checked) => {
             applyPatches(
@@ -151,7 +156,7 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
             );
           }}
           onCheck={() => void checkNewAppVersion()}
-          onDownload={() => BApi.updater.startUpdatingApp()}
+          onDownload={() => void startAppUpdate(t)}
           onRestart={() => {
             if (isRemoteClient) {
               remoteRestart.restart();

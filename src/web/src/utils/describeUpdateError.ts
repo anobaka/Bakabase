@@ -1,25 +1,15 @@
-/**
- * Classifies a raw updater error into a translation key.
- *
- * The backend surfaces `Exception.Message` verbatim. For a TLS failure .NET puts
- * the useful part in the *inner* exception, so the outer message the user ends up
- * seeing is "The SSL connection could not be established, see inner exception." —
- * indistinguishable from a flaky connection, which is exactly how an expired
- * certificate on the update endpoint gets misread as bad network.
- *
- * Matching on message text is admittedly a heuristic, but these strings come from
- * the .NET/Velopack stack rather than from user data, and an unrecognised message
- * simply falls back to the generic key plus the raw detail — so a miss costs
- * nothing beyond today's behaviour.
- */
+import { extractErrorMessage } from "@/components/utils";
+
+// Backend errors may include a private feed URL or a bare host and port. Only
+// these translation keys are safe to render in updater controls and notifications.
 export type UpdateErrorKind = "certificate" | "connectivity" | "unknown";
+
+export type UpdateErrorMessageKey = `appUpdate.error.${UpdateErrorKind}`;
 
 export interface UpdateErrorDescription {
   kind: UpdateErrorKind;
   /** Translation key for the human-readable explanation. */
-  messageKey: string;
-  /** The original backend text, kept so the real cause is never hidden. */
-  detail?: string;
+  messageKey: UpdateErrorMessageKey;
 }
 
 const certificateMarkers = [
@@ -47,12 +37,12 @@ const connectivityMarkers = [
   "proxy",
 ];
 
-export function describeUpdateError(error?: string): UpdateErrorDescription | undefined {
-  if (!error || error.trim().length === 0) {
-    return undefined;
-  }
+export function describeUpdateError(error?: unknown): UpdateErrorDescription | undefined {
+  if (error == null) return undefined;
 
-  const haystack = error.toLowerCase();
+  const haystack = extractErrorMessage(error).trim().toLowerCase();
+
+  if (!haystack) return undefined;
 
   // Certificate first: a TLS failure often also mentions "connection", so the more
   // specific classification has to win.
@@ -60,7 +50,6 @@ export function describeUpdateError(error?: string): UpdateErrorDescription | un
     return {
       kind: "certificate",
       messageKey: "appUpdate.error.certificate",
-      detail: error,
     };
   }
 
@@ -68,13 +57,11 @@ export function describeUpdateError(error?: string): UpdateErrorDescription | un
     return {
       kind: "connectivity",
       messageKey: "appUpdate.error.connectivity",
-      detail: error,
     };
   }
 
   return {
     kind: "unknown",
     messageKey: "appUpdate.error.unknown",
-    detail: error,
   };
 }

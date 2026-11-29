@@ -1,7 +1,10 @@
+import type { TFunction } from "i18next";
 import type { BakabaseServiceComponentsAppUpdateSourceView } from "@/sdk/Api";
 
 import { create } from "zustand";
 
+import { toast } from "@/components/bakaui";
+import { describeUpdateError } from "@/utils/describeUpdateError";
 import BApi from "@/sdk/BApi";
 import { UpdaterStatus } from "@/sdk/constants";
 
@@ -60,3 +63,19 @@ export const useAppUpdaterStateStore = create<AppUpdaterState>((set, get) => ({
     }),
   dismissFailure: () => set({ failureDismissed: true }),
 }));
+
+// Both manual and automatic downloads use the same sanitized failure notification.
+export async function startAppUpdate(t: TFunction) {
+  try {
+    const response = await BApi.updater.startUpdatingApp({ showErrorToast: false });
+
+    if (response.code) throw new Error(response.message);
+  } catch (error) {
+    const explanation = describeUpdateError(error);
+
+    toast.danger({
+      title: t<string>("configuration.appInfo.failedToUpdateApp"),
+      description: explanation ? t<string>(explanation.messageKey) : undefined,
+    });
+  }
+}

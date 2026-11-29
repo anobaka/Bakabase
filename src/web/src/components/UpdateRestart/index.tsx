@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { Spinner, toast } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import { UpdaterStatus } from "@/sdk/constants";
+import { describeUpdateError } from "@/utils/describeUpdateError";
 
 interface RestartState {
   restarting: boolean;
@@ -40,9 +41,11 @@ export const useUpdateRestart = () => {
       // until this window closes instead of exposing an active restart button again.
     } catch (error) {
       useRestartState.getState().setRestarting(false);
+      const diagnosis = describeUpdateError(error);
+
       toast.danger({
         title: t<string>("appUpdate.restartFailed"),
-        description: error instanceof Error ? error.message : undefined,
+        description: diagnosis && t<string>(diagnosis.messageKey),
       });
     }
   }, [t]);
@@ -90,9 +93,11 @@ export const useRemoteServerUpdateRestart = (status?: UpdaterStatus) => {
       if (response.code !== 0) throw new Error(response.message);
     } catch (error) {
       setRestarting(false);
+      const diagnosis = describeUpdateError(error);
+
       toast.danger({
         title: t<string>("appUpdate.restartFailed"),
-        description: error instanceof Error ? error.message : undefined,
+        description: diagnosis && t<string>(diagnosis.messageKey),
       });
     }
   }, [restarting, t]);
