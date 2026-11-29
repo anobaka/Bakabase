@@ -158,6 +158,8 @@ public static class RelayComposition
         services.AddSingleton<IUserMachineHandler>(new DesktopProfileMutationHandler("POST /app/profiles"));
         services.AddSingleton<IUserMachineHandler>(new DesktopProfileMutationHandler("POST /app/profiles/{id}/open"));
         services.AddSingleton<IUserMachineHandler>(new DesktopProfileMutationHandler("PUT /app/profiles/{id}"));
+        services.AddSingleton<IUserMachineHandler>(new DesktopUpdateSourceHandler("GET /updater/app/source"));
+        services.AddSingleton<IUserMachineHandler>(new DesktopUpdateSourceHandler("PUT /updater/app/source"));
         services.AddSingleton<IUserMachineHandler, NestedManagementPlayHandler>();
         services.AddSingleton<IUserMachineHandler, NestedManagementDirectoryHandler>();
         services.AddSingleton<IUserMachineHandler, NestedManagementBatchCandidatesHandler>();

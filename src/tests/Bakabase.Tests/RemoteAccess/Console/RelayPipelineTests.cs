@@ -620,6 +620,18 @@ public class RelayPipelineTests
     }
 
     [TestMethod]
+    [DataRow("GET")]
+    [DataRow("PUT")]
+    public async Task A_managed_view_cannot_read_or_change_an_update_source(string method)
+    {
+        const string path = "/updater/app/source";
+        using var response = await Send(path, method: new HttpMethod(method),
+            body: method == "PUT" ? """{"baseUrl":"http://nas/"}""" : null);
+        Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.AreEqual(0, Arrived(path).Count);
+    }
+
+    [TestMethod]
     public async Task A_user_machine_route_is_intercepted_rather_than_forwarded()
     {
         // Playing a file is this machine's to do. Forwarding it would ask a server —
