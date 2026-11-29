@@ -156,6 +156,10 @@ public sealed class DesktopUpdateSourceTests
         var invalid = await controller.SetAppUpdateSource(new("http://external.example/path"));
         Assert.AreEqual(400, ((ObjectResult)invalid.Result!).StatusCode);
 
+        context.Request.Headers.Authorization = "Bakabase-Device peer:1:nonce:signature";
+        Assert.AreEqual(403, ((StatusCodeResult)controller.GetAppUpdateSource().Result!).StatusCode);
+        Assert.AreEqual(403, ((StatusCodeResult)(await controller.SetAppUpdateSource(new("http://nas/"))).Result!).StatusCode);
+        context.Request.Headers.Remove("Authorization");
         context.Request.Headers.Origin = "https://foreign.example";
         Assert.AreEqual(403, ((StatusCodeResult)controller.GetAppUpdateSource().Result!).StatusCode);
         context.Request.Headers.Remove("Origin");

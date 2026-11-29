@@ -2,6 +2,8 @@
 using System.Threading.Tasks;
 using Bakabase.Infrastructures.Components.Gui;
 using Bakabase.Service.Components.Federation;
+using Bakabase.Modules.RemoteAccess.Abstractions.Components;
+using Bakabase.Modules.RemoteAccess.Components.Pairing;
 using Bakabase.Service.Components.RemoteAccess;
 using Bakabase.Infrastructures.Components.App.Upgrade.Abstractions;
 using Bootstrap.Components.Miscellaneous.ResponseBuilders;
@@ -29,9 +31,11 @@ namespace Bakabase.Service.Controllers
         }
 
         private bool IsSourceEditorLocal() => HttpContext.GetRemoteAccessContext() is { IsLoopback: true } &&
+            !Request.Headers.Authorization.ToString().TrimStart().StartsWith(RemoteRequestSignature.Scheme, StringComparison.OrdinalIgnoreCase) &&
             FederationAccessMiddleware.IsLocalCaller(HttpContext);
 
         [HttpGet("app/source")]
+        [RunsOnUserMachine(Reason = "Update sources belong to this desktop installation.", HasBrowserFallback = true)]
         [SwaggerOperation(OperationId = "GetAppUpdateSource")]
         public ActionResult<SingletonResponse<AppUpdateSourceView>> GetAppUpdateSource()
         {
@@ -40,6 +44,7 @@ namespace Bakabase.Service.Controllers
         }
 
         [HttpPut("app/source")]
+        [RunsOnUserMachine(Reason = "Update sources belong to this desktop installation.")]
         [SwaggerOperation(OperationId = "SetAppUpdateSource")]
         public async Task<ActionResult<SingletonResponse<AppUpdateSourceView>>> SetAppUpdateSource(
             [FromBody] AppUpdateSourceInput input)

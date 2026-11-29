@@ -42,6 +42,8 @@ public static class UserMachineRoutes
         new("POST", "/app/profiles"),
         new("POST", "/app/profiles/{id}/open"),
         new("PUT", "/app/profiles/{id}"),
+        new("GET", "/updater/app/source"),
+        new("PUT", "/updater/app/source"),
         new("GET", "/file/icon"),
         new("GET", "/file/recycle-bin"),
         new("GET", "/gui/url"),

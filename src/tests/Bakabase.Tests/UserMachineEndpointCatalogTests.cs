@@ -33,6 +33,8 @@ public class UserMachineEndpointCatalogTests
         "POST /app/profiles",
         "POST /app/profiles/{id}/open",
         "PUT /app/profiles/{id}",
+        "GET /updater/app/source",
+        "PUT /updater/app/source",
         "GET /file/icon",
         "GET /file/recycle-bin",
         "GET /gui/url",
