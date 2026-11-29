@@ -22836,7 +22836,27 @@ export interface components {
             /** Format: int32 */
             thisWeekAddedCount: number;
             mediaLibraries: components["schemas"]["Bakabase.Service.Models.View.DashboardMediaLibraryViewModel"][];
+            sources: components["schemas"]["Bakabase.Service.Models.View.DashboardSourceOverviewViewModel"][];
             workflows: components["schemas"]["Bakabase.Service.Models.View.DashboardWorkflowsViewModel"];
+        };
+        "Bakabase.Service.Models.View.DashboardResourceOverviewViewModel": {
+            /** Format: int32 */
+            totalResourceCount: number;
+            /** Format: int32 */
+            localResourceCount: number;
+            /** Format: int32 */
+            pendingResourceCount: number;
+            /** Format: int32 */
+            collectionCount: number;
+            /** Format: int32 */
+            mediaLibraryCount: number;
+            /** Format: int32 */
+            thisWeekAddedCount: number;
+            mediaLibraries: components["schemas"]["Bakabase.Service.Models.View.DashboardMediaLibraryViewModel"][];
+        };
+        "Bakabase.Service.Models.View.DashboardSourceOverviewViewModel": {
+            source: components["schemas"]["Bakabase.Service.Components.Federation.ManagedLibrarySource"];
+            overview?: components["schemas"]["Bakabase.Service.Models.View.DashboardResourceOverviewViewModel"];
         };
         "Bakabase.Service.Models.View.DashboardWorkflowsViewModel": {
             /** Format: int32 */

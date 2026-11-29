@@ -1,12 +1,14 @@
 using System.Collections.Generic;
+using Bakabase.Service.Components.Federation;
 
 namespace Bakabase.Service.Models.View;
 
 /// <summary>Bounded homepage data. Counts describe stored records, without scanning files or evaluating rules.</summary>
-public record DashboardOverviewViewModel
+public record DashboardResourceOverviewViewModel
 {
+    internal const int MediaLibraryLimit = 6;
     public int TotalResourceCount { get; init; }
-    /// <summary>Resources with a nonempty local path; this does not probe current file availability.</summary>
+    /// <summary>Resources with a nonempty path on their owner, independent of current file availability.</summary>
     public int LocalResourceCount { get; init; }
     /// <summary>Resources without a local path, whether or not an acquisition source is known.</summary>
     public int PendingResourceCount { get; init; }
@@ -16,8 +18,17 @@ public record DashboardOverviewViewModel
     public int ThisWeekAddedCount { get; init; }
     /// <summary>At most six libraries, ordered by distinct existing resource count, including empty libraries.</summary>
     public List<DashboardMediaLibraryViewModel> MediaLibraries { get; init; } = [];
+}
+
+public record DashboardOverviewViewModel : DashboardResourceOverviewViewModel
+{
+    public DashboardOverviewViewModel() { }
+    internal DashboardOverviewViewModel(DashboardResourceOverviewViewModel local) : base(local) { }
+    public List<DashboardSourceOverviewViewModel> Sources { get; init; } = [];
     public DashboardWorkflowsViewModel Workflows { get; init; } = new();
 }
+
+public record DashboardSourceOverviewViewModel(ManagedLibrarySource Source, DashboardResourceOverviewViewModel? Overview);
 
 public record DashboardMediaLibraryViewModel
 {

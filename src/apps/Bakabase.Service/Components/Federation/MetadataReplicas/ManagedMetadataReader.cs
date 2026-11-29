@@ -31,11 +31,13 @@ public sealed class ManagedMetadataReader(MetadataReplicaCoordinator coordinator
 
     public async Task<ManagedServerResponse?> TryReadAsync(string serverId, ManagedLibraryRequest request, CancellationToken ct)
     {
-        if (!Operations.Contains(request.Operation)) return null;
+        if (!Operations.Contains(request.Operation) && !MetadataReplicaSummaries.Supports(request.Operation)) return null;
         await coordinator.EnsureFreshAsync(serverId, request.LibraryEpoch, ct);
         var owner = await coordinator.RequireAsync(serverId, request.LibraryEpoch, ct);
         try
         {
+            if (MetadataReplicaSummaries.Supports(request.Operation))
+                return Json(await MetadataReplicaSummaries.ReadAsync(store, owner, request, ct));
             if (request.Operation == "propertyValueResourceCounts")
                 return Json(new {code = 0, data = new {isReady = true, counts = await query.PropertyValueResourceCountsAsync(owner,
                     (PropertyPool)int.Parse(Value(request, "pool")), request.Id!.Value,

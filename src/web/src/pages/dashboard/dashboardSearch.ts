@@ -10,16 +10,17 @@ import {
 import { serializeStandardValue } from "@/components/StandardValue/helpers";
 
 export function dashboardResourceSearch(
-  options: { keyword?: string; localOnly?: boolean; libraryId?: number } = {},
+  options: { keyword?: string; localOnly?: boolean; hasPath?: boolean; libraryId?: number } = {},
 ): BakabaseServiceModelsInputResourceSearchInputModel {
   const filters = [];
 
-  if (options.localOnly) {
+  const hasPath = options.hasPath ?? (options.localOnly ? true : undefined);
+  if (hasPath !== undefined) {
     filters.push({
       propertyPool: PropertyPool.Internal,
       propertyId: InternalProperty.HasLocalPath,
       operation: SearchOperation.Equals,
-      dbValue: serializeStandardValue(true, StandardValueType.Boolean),
+      dbValue: serializeStandardValue(hasPath, StandardValueType.Boolean),
       disabled: false,
     });
   }

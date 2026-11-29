@@ -25,6 +25,7 @@ public static class FederationServiceCollectionExtensions
         services.AddSingleton<ManagedLibraryMappingTreeTokens>();
         services.AddScoped<ResourceProfileSourceReader>();
         services.AddScoped<ManagedLibraryService>();
+        services.AddScoped<Bakabase.Service.Services.DashboardManagedSources>();
         services.AddSingleton<MetadataSourceJournalGate>();
         services.AddScoped<MetadataSourceJournal>();
         services.AddScoped<MetadataReplicaProjection>();

@@ -177,7 +177,6 @@ public static class ManagedLibraryOperations
             "setCollectionMemberIgnored" => (HttpMethod.Put, $"/collection/{Id()}/members/{Number("resourceId")}/ignored?ignored={Boolean("ignored")}"),
             "addCollectionPlaceholderMember" => (HttpMethod.Post, $"/collection/{Id()}/members/placeholder"),
             "previewCollectionRule" => (HttpMethod.Post, "/collection/rule/preview"),
-            "acquireMissingCollectionMembers" => (HttpMethod.Post, $"/collection/{Id()}/acquire-missing"),
             "searchSubscriptions" => (HttpMethod.Get, "/subscription"),
             "getSubscriptionProviders" => (HttpMethod.Get, "/subscription/providers"),
             "addSubscription" => (HttpMethod.Post, "/subscription"),
@@ -204,7 +203,6 @@ public static class ManagedLibraryOperations
             "applyEnhancementContextDataForResourceByEnhancer" => (HttpMethod.Post, $"/resource/{Id()}/enhancer/{Number("enhancerId")}/enhancement/apply"),
             "deleteEnhancementsByResources" => (HttpMethod.Delete, "/resources/enhancements"),
             "getAcquisitionCandidate" => (HttpMethod.Get, $"/acquisition/candidates/{Id()}"),
-            "createAcquisition" => (HttpMethod.Post, "/acquisition"),
             "addResourceAcquisitionLead" => (HttpMethod.Post, $"/resource/{Id()}/acquisition-leads"),
             "deleteResourceAcquisitionLead" => (HttpMethod.Delete, $"/resource/{Id()}/acquisition-leads/{Number("leadId")}"),
             "aiTranslateResourceProperties" => (HttpMethod.Post, $"/ai/resource/{Id()}/translate"),
@@ -312,7 +310,7 @@ public static class ManagedLibraryOperations
         var noBody = request.Operation is "resourcePin" or "resourceMarkPlayed" or "refreshResourceCache" or
             "enhanceResourceByEnhancer" or "applyEnhancementContextDataForResourceByEnhancer" or
             "previewCustomPropertyTypeConversion" or "changeCustomPropertyType" or
-            "setCollectionMemberIgnored" or "acquireMissingCollectionMembers" or "runSubscriptionCheck";
+            "setCollectionMemberIgnored" or "runSubscriptionCheck";
         var needsBody = !noBody && (method != HttpMethod.Get && method != HttpMethod.Delete ||
             request.Operation is "removeCollectionMembers" or "deleteEnhancementsByResources" or "libraryBulkDelete");
         if (needsBody && body == null) throw Invalid("A request body is required.");

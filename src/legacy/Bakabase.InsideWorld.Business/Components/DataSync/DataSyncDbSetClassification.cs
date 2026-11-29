@@ -66,7 +66,7 @@ public static class DataSyncDbSetClassification
         Add(DataSyncTableClass.NeverSync, SyncStateReason, null,
             "DataSyncEntities", "DataSyncKeyAliases", "DataSyncApplyLogs", "DataSyncLinks", "DataSyncPeerBases",
             "DataSyncInboxItems", "DataSyncLocalStates", "DataSyncReaders",
-            "MetadataSourceClocks", "MetadataSourceChanges");
+            "MetadataSourceClocks", "MetadataSourceChanges", "MetadataSummaryChanges");
 
         return all;
     }

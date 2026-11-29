@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Bakabase.Modules.Federation.Security;
 using Bakabase.Modules.RemoteAccess.Abstractions.Models;
 using Bakabase.Modules.RemoteAccess.Abstractions.Services;
+using Microsoft.Data.Sqlite;
 using Newtonsoft.Json;
 
 namespace Bakabase.Service.Components.Federation.MetadataReplicas;
@@ -75,19 +76,35 @@ public sealed class MetadataReplicaCoordinator(IManagedServerService managed, Me
 
     public async Task<IReadOnlyList<ManagedMetadataStatus>> StatusAsync(CancellationToken ct)
     {
-        var connections = (await managed.GetAsync(false, ct)).Servers.Select(s => s.ServerId).ToHashSet();
+        var connections = (await managed.GetAsync(false, ct)).Servers.ToDictionary(s => s.ServerId);
         var result = new List<ManagedMetadataStatus>();
         foreach (var entry in await registry.ReadAsync(ct))
         {
-            if (!connections.Contains(entry.ServerId)) continue;
+            if (!connections.TryGetValue(entry.ServerId, out var connection)) continue;
             var id = new ReplicaIdentity(entry.ServerId, entry.LibraryEpoch);
+            if (entry.Denied || connection.State is ManagedServerState.Revoked or ManagedServerState.WrongServer)
+            {
+                result.Add(new(id, entry.Name, new(null, null, 0, 0), new(ErrorCode: "ManagedSourceDenied"), Denied: true));
+                continue;
+            }
             if (string.IsNullOrEmpty(entry.LibraryEpoch))
             {
                 result.Add(new(id, entry.Name, new(null, null, 0, 0),
                     new(ErrorCode: entry.ErrorCode, Error: entry.Error, IsOffline: true), entry.Denied));
                 continue;
             }
-            result.Add(new(id, entry.Name, await store.GetStatusAsync(id, ct), await store.GetSyncStateAsync(id, ct), entry.Denied, _active.GetValueOrDefault(id.ServerId)));
+            try
+            {
+                result.Add(new(id, entry.Name, await store.GetStatusAsync(id, ct), await store.GetSyncStateAsync(id, ct),
+                    ActivePhase: _active.GetValueOrDefault(id.ServerId)));
+            }
+            catch (Exception ex) when (ex is SqliteException or IOException or InvalidDataException or
+                                               UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                // One unreadable replica must not hide the other devices or expose partial counts.
+                result.Add(new(id, entry.Name, new(null, null, 0, 0), new(ErrorCode: "MetadataReadFailed",
+                    Error: "Unable to read this device's synchronized metadata.")));
+            }
         }
         return result;
     }

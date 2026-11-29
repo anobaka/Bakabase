@@ -22,6 +22,7 @@ import {
 const mocks = vi.hoisted(() => ({ overview: vi.fn(), navigate: vi.fn(), pendingSearch: vi.fn() }));
 
 vi.mock("@/sdk/BApi", () => ({ default: { dashboard: { getDashboardOverview: mocks.overview } } }));
+vi.mock("@/features/management/DeviceDot", () => ({ default: () => null }));
 vi.mock("react-router-dom", () => ({ useNavigate: () => mocks.navigate }));
 vi.mock("@/components/bakaui", async () => await vi.importActual("@heroui/react"));
 vi.mock("@/stores/pendingSearch", () => ({
@@ -279,6 +280,75 @@ describe("dashboard overview and entry points", () => {
       expect(mocks.navigate).toHaveBeenLastCalledWith(path);
     }
     expect(mocks.pendingSearch).not.toHaveBeenCalled();
+  });
+
+  it("totals only readable devices, preserves owner-scoped drilldowns and retires old library identities", async () => {
+    const local = {
+      serverId: "local",
+      libraryEpoch: "here",
+      name: "Desktop",
+      isLocal: true,
+      available: true,
+    };
+    const remote = {
+      ...local,
+      serverId: "nas",
+      libraryEpoch: "lib",
+      isLocal: false,
+      name: "NAS",
+      available: false,
+      metadata: {
+        identity: { serverId: "nas", libraryEpoch: "lib" },
+        data: { activeGeneration: "ready" },
+        sync: { isOffline: true, lastSyncedAtUtc: "2026-01-02T14:00:00Z" },
+      },
+    };
+    const pending = { ...local, serverId: "pending", isLocal: false, name: "Laptop" };
+    const base = overview();
+    const nasOverview = {
+      ...overview(50).data,
+      mediaLibraries: [{ id: 7, name: "NAS library", resourceCount: 18 }],
+    };
+    const sources = [
+      { source: local, overview: base.data },
+      { source: remote, overview: nasOverview },
+      { source: pending, overview: null },
+    ];
+    mocks.overview.mockResolvedValueOnce({ ...base, data: { ...base.data, sources } });
+    await renderPage();
+    expect(metric("dashboard.stat.totalResources")).toBe("80");
+    expect(host.textContent).toContain("dashboard.scope.here 30 · NAS 50");
+    expect(host.textContent).toContain("dashboard.scope.cached");
+    expect(host.textContent).toContain("dashboard.scope.excluded");
+    await click(card("NAS library"));
+    const scope = { owner: { serverId: "nas", libraryEpoch: "lib" }, deviceIds: ["nas"] };
+    expect(mocks.pendingSearch.mock.lastCall![0]).toMatchObject(scope);
+    await click(button("NAS"));
+    expect(metric("dashboard.stat.totalResources")).toBe("50");
+    await click(card("dashboard.stat.pendingResources"));
+    expect(mocks.pendingSearch.mock.lastCall![0]).toMatchObject({
+      ...scope,
+      group: { filters: [{ propertyId: InternalProperty.HasLocalPath, dbValue: "False" }] },
+    });
+    await click(card("dashboard.stat.collections"));
+    expect(mocks.navigate).toHaveBeenLastCalledWith("/collections?serverId=nas&libraryEpoch=lib");
+    await click(card("dashboard.libraries.manage"));
+    expect(mocks.navigate).toHaveBeenLastCalledWith("/media-library?serverId=nas&libraryEpoch=lib");
+    await click(button("Laptop"));
+    expect(metric("dashboard.stat.totalResources")).toBe("—");
+    expect(host.querySelector("[data-recent-refresh]")).toBeNull();
+    expect(host.querySelector("[data-activity]")).not.toBeNull();
+    await click(button("NAS"));
+    mocks.overview.mockResolvedValueOnce({
+      ...base,
+      data: { ...base.data, sources: [{ source: local, overview: base.data }] },
+    });
+    await click(refreshButton());
+    expect(host.textContent).toContain("dashboard.scope.removed");
+    expect(host.textContent).not.toContain("NAS library");
+    expect(card("dashboard.stat.totalResources")).toHaveAttribute("aria-disabled", "true");
+    await click(button("dashboard.scope.all"));
+    expect(metric("dashboard.stat.totalResources")).toBe("30");
   });
 
   it("preserves the first-run getting-started guide, completion key and migration hint", async () => {

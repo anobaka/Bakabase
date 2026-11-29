@@ -637,8 +637,9 @@ to browse and edit synchronized data, using owning-device metadata.
   link and kind in SQL; one kind's conflicts must not mark every kind as conflicted. `Busy` is
   syncing, and identity/recovery/version problems stay distinct from transport failures.
 - Metadata rows cover resources and the properties/custom properties/media libraries/collections/
-  extension groups catalogs of each directly managed owner. Catalogs are stages of the same
-  checkpointed replication, not new independent synchronization engines. `CatchupPending` prevents
+  extension groups catalogs of each directly managed owner. Owners exporting summary capability v1
+  also supply read-only acquisition task summaries and collection memo targets, ranges and timeline
+  settings. Catalogs are stages of the same checkpointed replication, not new independent synchronization engines. `CatchupPending` prevents
   a complete resource page from reading as success while its resource sequence or catalog revision
   is still behind the source head. Success requires a matching generation, a complete checkpoint,
   no remaining cursor, and both revisions caught up.

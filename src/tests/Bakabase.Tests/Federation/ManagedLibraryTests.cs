@@ -25,6 +25,15 @@ public class ManagedLibraryTests
         Body: JObject.FromObject(new {page = 1, pageSize = size, keyword = "film"}));
 
     [TestMethod]
+    public void Remote_acquisition_management_and_summary_fallback_are_not_forwardable()
+    {
+        foreach (var operation in new[] {"createAcquisition", "acquireMissingCollectionMembers", "cancelAcquisition",
+                     "retryAcquisition", "deleteAcquisition", "acquisitionTaskSummaries", "collectionMemoSummaries"})
+            Assert.ThrowsExactly<FederationAccessException>(() => ManagedLibraryOperations.Build(
+                new(Epoch, operation, Id: 7, Body: new JObject())));
+    }
+
+    [TestMethod]
     public void Library_bulk_delete_preserves_owner_and_cleanup_choice_and_bounds_selected_ids()
     {
         var operation = ManagedLibraryOperations.Build(new(Epoch, "libraryBulkDelete",
@@ -280,6 +289,10 @@ public class ManagedLibraryTests
         ManagedEpochProbeController.Writes = 0;
         using var ordinary = await host.SendAsync(HttpMethod.Put, "/test-managed-library/123");
         Assert.AreEqual(HttpStatusCode.OK, ordinary.StatusCode);
+        using var olderManager = await host.SendAsync(HttpMethod.Post, "/test-managed-library/owner-only?managedLibraryEpoch=library-one");
+        Assert.AreEqual(HttpStatusCode.Forbidden, olderManager.StatusCode);
+        using var onOwner = await host.SendAsync(HttpMethod.Post, "/test-managed-library/owner-only");
+        Assert.AreEqual(HttpStatusCode.OK, onOwner.StatusCode);
         identity.Epoch = "new-library";
         using var stale = await host.SendAsync(HttpMethod.Put, "/test-managed-library/123?managedLibraryEpoch=library-one");
         Assert.AreEqual(HttpStatusCode.Conflict, stale.StatusCode);
@@ -492,6 +505,8 @@ public class ManagedLibraryTests
 public sealed class ManagedEpochProbeController : ControllerBase
 {
     public static int Writes;
+    [HttpPost("owner-only"), OwnerOnlyAcquisition]
+    public IActionResult OwnerOnly() => Ok();
     [HttpPut("{id:int}")]
     public IActionResult Write(int id) { Interlocked.Increment(ref Writes); return Ok(); }
 }

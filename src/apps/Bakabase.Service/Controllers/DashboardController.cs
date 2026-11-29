@@ -24,6 +24,7 @@ using DotNext.Collections.Generic;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
 using Bakabase.Service.Components.RemoteAccess;
+using Bakabase.Service.Components.Federation;
 using Bakabase.Service.Models.View;
 using Bakabase.Service.Services;
 
@@ -67,7 +68,8 @@ namespace Bakabase.Service.Controllers
         [RemoteAccessible]
         public async Task<SingletonResponse<DashboardOverviewViewModel>> GetOverview(
             [FromServices] DashboardOverviewService overview, CancellationToken ct) =>
-            new(await overview.GetAsync(ct));
+            new(await overview.GetAsync(ct, FederationAccessMiddleware.IsLocalCaller(HttpContext) ||
+                                            FederationAdministrationMiddleware.CanAdminister(HttpContext)));
 
         [HttpGet]
         [SwaggerOperation(OperationId = "GetStatistics")]

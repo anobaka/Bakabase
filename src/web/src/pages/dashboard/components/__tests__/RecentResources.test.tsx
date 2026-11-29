@@ -1,3 +1,4 @@
+import type { ManagementSource } from "@/features/management/api";
 import type { Resource as ResourceModel } from "@/core/models/Resource";
 
 import { act } from "react-dom/test-utils";
@@ -17,9 +18,22 @@ import {
   SearchOperation,
 } from "@/sdk/constants";
 
-const mocks = vi.hoisted(() => ({ search: vi.fn(), navigate: vi.fn(), pendingSearch: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  search: vi.fn(),
+  remoteSearch: vi.fn(),
+  navigate: vi.fn(),
+  pendingSearch: vi.fn(),
+}));
 
 vi.mock("@/sdk/BApi", () => ({ default: { resource: { searchResources: mocks.search } } }));
+vi.mock("@/features/management/DeviceDot", () => ({
+  default: (props: { name: string }) => <i aria-label={props.name} />,
+}));
+vi.mock("@/features/management/resourceApi", () => ({
+  createResourceApi: (owner?: ManagementSource) => ({
+    resource: { searchResources: owner && !owner.isLocal ? mocks.remoteSearch : mocks.search },
+  }),
+}));
 vi.mock("react-router-dom", () => ({ useNavigate: () => mocks.navigate }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("@/stores/pendingSearch", () => ({
@@ -58,11 +72,11 @@ function deferred() {
   return { promise, resolve };
 }
 
-async function render(refreshKey = 0) {
+async function render(refreshKey = 0, sources?: ManagementSource[], selected?: ManagementSource) {
   await act(async () =>
     root.render(
       <HeroUIProvider disableAnimation>
-        <RecentResources refreshKey={refreshKey} />
+        <RecentResources refreshKey={refreshKey} sources={sources} selected={selected} />
       </HeroUIProvider>,
     ),
   );
@@ -250,6 +264,57 @@ describe("dashboard recent resources", () => {
       expect(host.querySelector('[role="alert"]')).toBeNull();
     },
   );
+
+  it("merges cross-device top results in owner timestamp order and removes only the clicked owner's ID", async () => {
+    const local = {
+      serverId: "a",
+      libraryEpoch: "ea",
+      name: "Desktop",
+      isLocal: true,
+      available: true,
+      contractVersion: 1,
+    };
+    const nas = { ...local, serverId: "b", name: "NAS", isLocal: false };
+    mocks.search.mockResolvedValue({
+      code: 0,
+      data: [{ id: 7, displayName: "Here", createdAt: "2026-11-01T00:00:00" }],
+      totalCount: 1,
+    });
+    mocks.remoteSearch.mockResolvedValue({
+      code: 0,
+      data: [{ id: 7, displayName: "There", createdAt: "2026-11-02T00:00:00" }],
+      totalCount: 1,
+    });
+    await render(0, [local, nas]);
+    const cards = () => [...host.querySelectorAll("article")].map((card) => card.textContent);
+    expect(cards()).toEqual(["ThereDelete 7", "HereDelete 7"]);
+    expect(host.querySelector('span[title="NAS"]')?.textContent).toBe("NAS");
+    await click(button("Delete 7"));
+    expect(cards()).toEqual(["HereDelete 7"]);
+    await render(0, [nas], nas);
+    await click(button("dashboard.action.viewAll"));
+    expect(mocks.pendingSearch.mock.lastCall![0]).toMatchObject({
+      owner: { serverId: "b", libraryEpoch: "ea" },
+      deviceIds: ["b"],
+    });
+    expect(button("dashboard.action.addResources")).toBeUndefined();
+  });
+
+  it("keeps successful recent results when another source fails and reports a partial result", async () => {
+    const local = {
+      serverId: "a",
+      libraryEpoch: "ea",
+      name: "Desktop",
+      isLocal: true,
+      available: true,
+      contractVersion: 1,
+    };
+    mocks.search.mockResolvedValueOnce(response([7]));
+    mocks.remoteSearch.mockRejectedValueOnce(new Error("revoked during request"));
+    await render(0, [local, { ...local, isLocal: false, name: "NAS", serverId: "b" }]);
+    expect(resourceIds()).toEqual([7]);
+    expect(host.textContent).toContain("dashboard.resources.partial");
+  });
 
   it("removes deleted resources from all cached lists immediately", async () => {
     mocks.search.mockResolvedValueOnce(response([1]));

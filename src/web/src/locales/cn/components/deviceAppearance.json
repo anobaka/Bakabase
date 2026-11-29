@@ -1,4 +1,10 @@
 {
+  "managedSummary.updateRequired": "请更新 {{device}} 上的 Bakabase，再完成一次元数据同步以查看这些信息。",
+  "managedSummary.tooLarge": "这条记录过大，请在 {{device}} 上查看完整内容。",
+  "managedSummary.source": "来源设备",
+  "managedSummary.sourcesFailed": "暂时无法刷新来源设备。",
+  "managedSummary.notReady": "该设备的同步数据暂不可用。",
+  "managedSummary.loadFailed": "无法读取 {{device}} 的同步数据，请检查同步状态和设备版本。",
   "deviceAppearance.device": "设备：{{name}}",
   "deviceAppearance.source": "来源设备：{{name}}",
   "deviceAppearance.color": "标识颜色",

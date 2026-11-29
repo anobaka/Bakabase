@@ -1,4 +1,7 @@
 {
+  "acquisition.synced.readOnly": "只读 · 请在来源设备上管理任务",
+  "acquisition.synced.updated": "任务更新",
+  "acquisition.synced.finished": "任务结束",
   "acquisition.throughput.title": "获取任务总速度",
   "acquisition.throughput.download": "下载",
   "acquisition.throughput.read": "文件读取",

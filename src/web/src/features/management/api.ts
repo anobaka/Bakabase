@@ -35,6 +35,7 @@ export interface Envelope<T> {
   pageIndex?: number;
   pageSize?: number;
 }
+export type SummaryOperation = "acquisitionTaskSummaries" | "collectionMemoSummaries";
 export type Operation =
   | "resourceSearch"
   | "resourceGet"
@@ -105,8 +106,9 @@ export function ownerClient(source: ManagementSource) {
   const owner = { ...source };
 
   return async function request<T>(
-    operation: Operation,
+    operation: Operation | SummaryOperation,
     input: RequestInput = {},
+    signal?: AbortSignal,
   ): Promise<Envelope<T>> {
     if (
       !owner.libraryEpoch ||
@@ -118,6 +120,8 @@ export function ownerClient(source: ManagementSource) {
     let result: Envelope<T>;
 
     if (owner.isLocal) {
+      if (operation === "acquisitionTaskSummaries" || operation === "collectionMemoSummaries")
+        throw new Error("Synced summaries require a remote owner");
       // The local path preserves existing SDK behavior and the original all-in-one APIs.
       const body = input.body as any;
       const id = input.id!;
@@ -189,6 +193,7 @@ export function ownerClient(source: ManagementSource) {
         {
           method: "POST",
           cache: "no-store",
+          signal,
           headers: {
             "Content-Type": "application/json",
             ...analyticsRequestHeaders(
@@ -202,10 +207,13 @@ export function ownerClient(source: ManagementSource) {
       const payload = await response.json().catch(() => undefined);
 
       if (!response.ok)
-        throw new Error(
-          payload?.message ||
-            payload?.error?.message ||
-            `${response.status} ${response.statusText}`,
+        throw Object.assign(
+          new Error(
+            payload?.message ||
+              payload?.error?.message ||
+              `${response.status} ${response.statusText}`,
+          ),
+          { code: payload?.code ?? payload?.error?.code },
         );
       result = payload;
     }

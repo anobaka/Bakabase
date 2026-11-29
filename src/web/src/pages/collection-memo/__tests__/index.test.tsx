@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { Children, cloneElement, isValidElement, useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import CollectionMemoPage from "..";
@@ -29,6 +30,14 @@ const { api, createPortal, openUrl } = vi.hoisted(() => ({
   openUrl: vi.fn(),
 }));
 
+vi.mock("@/features/management/DeviceDot", () => ({default: ({name}: {name: string}) => <span aria-label={name} />}));
+const remoteApi = vi.hoisted(() => ({ sources: vi.fn(), read: vi.fn() }));
+vi.mock("@/features/management/useManagementSources", () => ({ useManagementSources: remoteApi.sources }));
+vi.mock("@/features/management/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/management/api")>()),
+  ownerClient: () => remoteApi.read,
+}));
+const remoteOwner = { serverId: "nas", libraryEpoch: "epoch", name: "NAS", isLocal: false, available: true, contractVersion: 1 };
 vi.mock("@/sdk/BApi", () => ({
   default: { collectionMemo: api, gui: { openUrlInDefaultBrowser: openUrl } },
 }));
@@ -193,6 +202,14 @@ vi.mock("@/components/bakaui", () => ({
       </div>
     ) : null;
   },
+  Pagination: () => null,
+  Select: ({ dataSource, selectedKeys, onSelectionChange, "aria-label": label }: any) => (
+    <select aria-label={label} value={selectedKeys[0]}
+      onChange={(event) => onSelectionChange(new Set([event.target.value]))}>
+      {dataSource.map((option: {value: string, label: string}) =>
+        <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  ),
   Spinner: () => <div role="status">Loading</div>,
   Tooltip: ({ children }: { children?: ReactNode }) => <>{children}</>,
 }));
@@ -200,10 +217,12 @@ vi.mock("@/components/bakaui", () => ({
 const earliest = "2026-09-01T00:00:00.000Z";
 const end = "2026-09-05T08:00:35.000Z";
 const target = { id: 7, name: "exhentai", ranges: [{ id: 11, startAt: earliest, endAt: end }] };
-const page = () => render(<CollectionMemoPage />);
+const page = () => render(<MemoryRouter><CollectionMemoPage /></MemoryRouter>);
 const click = (label: string) => fireEvent.click(screen.getByRole("button", { name: label }));
 
 beforeEach(() => {
+  remoteApi.sources.mockReturnValue({sources: [], refresh: vi.fn()});
+  remoteApi.read.mockReset();
   vi.clearAllMocks();
   vi.stubGlobal(
     "ResizeObserver",
@@ -1163,4 +1182,40 @@ describe("collection memo inherited starts", () => {
       ),
     );
   });
+});
+
+it("shows the source timeline and notes without exposing local memo mutations", async () => {
+  remoteApi.sources.mockReturnValue({ sources: [remoteOwner], refresh: vi.fn() });
+  remoteApi.read.mockResolvedValue({
+    totalCount: 1, data: [{ id: 7, name: "NAS memo", ranges: [
+      { id: 11, endAt: end, note: "from NAS", url: "https://example.org/" },
+    ] }],
+    settings: { startAt: earliest, reverse: false },
+  });
+  page();
+  await screen.findByText("exhentai");
+  fireEvent.change(screen.getByRole("combobox", { name: "managedSummary.source" }), {
+    target: { value: JSON.stringify(["nas", "epoch"]) },
+  });
+  expect(await screen.findByText("NAS memo")).toBeInTheDocument();
+  expect(screen.getByText("from NAS")).toBeInTheDocument();
+  expect(screen.getByText("collectionMemo.range.inherited")).toBeInTheDocument();
+  expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "collectionMemo.action.editRange" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "collectionMemo.action.addTarget" })).not.toBeInTheDocument();
+  expect(remoteApi.read).toHaveBeenCalledWith("collectionMemoSummaries",
+    { query: { pageIndex: ["1"], pageSize: ["24"] } }, expect.any(AbortSignal));
+  expect(api.fillCollectionMemoGap).not.toHaveBeenCalled();
+});
+
+it("retries oversized memo pages with fewer complete targets and can skip an oversized target", async () => {
+  remoteApi.sources.mockReturnValue({ sources: [remoteOwner], refresh: vi.fn() });
+  remoteApi.read.mockRejectedValue(Object.assign(new Error("too large"), {code: "MetadataQueryTooLarge"}));
+  render(<MemoryRouter initialEntries={["/collection-memo?serverId=nas&libraryEpoch=epoch"]}><CollectionMemoPage /></MemoryRouter>);
+  expect(await screen.findByText("managedSummary.tooLarge")).toBeInTheDocument();
+  expect(remoteApi.read.mock.calls.map(([, input]) => input.query.pageSize[0])).toEqual(["24", "12", "6", "3", "1"]);
+  remoteApi.read.mockResolvedValue({data: [{id: 2, name: "Next target", ranges: []}], totalCount: 2});
+  click("common.action.next");
+  expect(await screen.findByText("Next target")).toBeInTheDocument();
+  expect(api.getCollectionMemoTargets).not.toHaveBeenCalled();
 });

@@ -2,6 +2,7 @@ import type { ActivityPage, SyncActivity, ActivityFilters, MetadataRun } from ".
 import type { ProcessingJob } from "@/pages/resource-profile/processingApi";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AiOutlineDown, AiOutlineReload, AiOutlineRight } from "react-icons/ai";
 
@@ -390,6 +391,26 @@ export default function SyncActivityCenter({
                       </Button>
                     </>
                   )}
+                  {row.cachedDataAvailable &&
+                    row.libraryEpoch &&
+                    (row.dataType === "metadata.acquisitionTasks" ||
+                      row.dataType === "metadata.memoTargets") && (
+                      <Link
+                        className={smallButtonClass}
+                        to={{
+                          pathname:
+                            row.dataType === "metadata.acquisitionTasks"
+                              ? "/acquisitions"
+                              : "/collection-memo",
+                          search: new URLSearchParams({
+                            serverId: row.source.id,
+                            libraryEpoch: row.libraryEpoch,
+                          }).toString(),
+                        }}
+                      >
+                        {t("dataSync.activity.browseSummaries")}
+                      </Link>
+                    )}
                   {row.engine === "metadata" &&
                     row.libraryEpoch &&
                     !["Denied", "IdentityChanged", "UpdateRequired"].includes(row.state) && (

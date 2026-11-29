@@ -16,7 +16,7 @@ export const RECENT_RESOURCE_LIMIT = 12;
 export function buildRecentResourceSearch(
   tab: RecentResourceTab,
   pageSize = RECENT_RESOURCE_LIMIT,
-): ResourceSearch {
+) {
   return {
     page: 1,
     pageSize,
@@ -46,5 +46,5 @@ export function buildRecentResourceSearch(
         }
       : {}),
     ...(tab === "pinned" ? { tags: [ResourceTag.Pinned] } : {}),
-  };
+  } satisfies ResourceSearch;
 }

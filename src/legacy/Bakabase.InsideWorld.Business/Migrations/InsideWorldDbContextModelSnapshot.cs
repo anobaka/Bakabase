@@ -1599,6 +1599,24 @@ namespace Bakabase.InsideWorld.Business.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Bakabase.InsideWorld.Business.Models.Db.MetadataSummaryChangeDbModel", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Kind", "ItemId");
+
+                    b.HasIndex("Revision");
+
+                    b.ToTable("MetadataSummaryChanges");
+                });
+
             modelBuilder.Entity("Bakabase.InsideWorld.Business.Models.Db.ResourceCacheDbModel", b =>
                 {
                     b.Property<int>("ResourceId")

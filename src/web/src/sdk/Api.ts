@@ -11678,7 +11678,29 @@ export interface BakabaseServiceModelsViewDashboardOverviewViewModel {
   /** @format int32 */
   thisWeekAddedCount: number;
   mediaLibraries: BakabaseServiceModelsViewDashboardMediaLibraryViewModel[];
+  sources: BakabaseServiceModelsViewDashboardSourceOverviewViewModel[];
   workflows: BakabaseServiceModelsViewDashboardWorkflowsViewModel;
+}
+
+export interface BakabaseServiceModelsViewDashboardResourceOverviewViewModel {
+  /** @format int32 */
+  totalResourceCount: number;
+  /** @format int32 */
+  localResourceCount: number;
+  /** @format int32 */
+  pendingResourceCount: number;
+  /** @format int32 */
+  collectionCount: number;
+  /** @format int32 */
+  mediaLibraryCount: number;
+  /** @format int32 */
+  thisWeekAddedCount: number;
+  mediaLibraries: BakabaseServiceModelsViewDashboardMediaLibraryViewModel[];
+}
+
+export interface BakabaseServiceModelsViewDashboardSourceOverviewViewModel {
+  source: BakabaseServiceComponentsFederationManagedLibrarySource;
+  overview?: BakabaseServiceModelsViewDashboardResourceOverviewViewModel;
 }
 
 export interface BakabaseServiceModelsViewDashboardWorkflowsViewModel {

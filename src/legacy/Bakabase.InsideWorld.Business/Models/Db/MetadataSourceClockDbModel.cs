@@ -15,3 +15,11 @@ public sealed class MetadataSourceChangeDbModel
     [Key] public int ResourceId { get; set; }
     public long Revision { get; set; }
 }
+
+// A task or memo can change without changing its associated resources.
+public sealed class MetadataSummaryChangeDbModel
+{
+    public string Kind { get; set; } = string.Empty;
+    public int ItemId { get; set; }
+    public long Revision { get; set; }
+}

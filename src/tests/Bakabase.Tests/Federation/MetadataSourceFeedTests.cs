@@ -1,6 +1,11 @@
 using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.InsideWorld.Business;
+using Bakabase.InsideWorld.Business.Components.CollectionMemo.Models.Db;
+using Bakabase.Modules.Acquisition.Abstractions.Models.Db;
+using Bakabase.Modules.Acquisition.Abstractions.Models.Domain.Constants;
+using Bakabase.Modules.Federation.Security;
+using Bakabase.Service.Components.Federation;
 using Bakabase.Modules.Federation.Identity;
 using Bakabase.Modules.Property.Abstractions.Models.Db;
 using Bakabase.Service.Components.Federation.MetadataReplicas;
@@ -80,6 +85,82 @@ public sealed class MetadataSourceFeedTests
         }
         finally { if (provider is IAsyncDisposable disposable) await disposable.DisposeAsync(); }
     }
+    [TestMethod]
+    public async Task Readonly_summaries_follow_snapshots_updates_and_tombstones_without_exporting_task_internals()
+    {
+        var provider = await TestServiceBuilder.BuildServiceProvider(services =>
+        {
+            services.AddSingleton<INodeIdentityProvider>(new Identity());
+            services.AddSingleton<MetadataSourceJournalGate>();
+            services.AddScoped<MetadataSourceJournal>();
+            services.AddScoped<MetadataReplicaProjection>();
+            services.AddScoped<MetadataSourceFeed>();
+        });
+        var root = TestServiceBuilder.NewTestDirectory();
+        try
+        {
+            using var scope = provider.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<BakabaseDbContext>();
+            var task = new AcquisitionTaskDbModel {Id = 2, Title = "Alpha", Status = AcquisitionStatus.Waiting,
+                CreatedAt = DateTime.Now, UpdatedAt = DateTime.Now, WaitReason = AcquisitionWaitReason.NoLinks, PlanJson = "private-plan", LeadValue = "private-link"};
+            db.AcquisitionTasks.Add(task);
+            db.CollectionMemoTargets.Add(new() {Id = 2, Name = "Book", NormalizedName = "BOOK"});
+            var range = new CollectionMemoRangeDbModel {Id = 2, TargetId = 2, EndAt = DateTime.UtcNow, Note = "Read"};
+            db.CollectionMemoRanges.Add(range);
+            db.CollectionMemoSettings.Add(new() {Id = 1, StartAt = range.EndAt.AddDays(-2), Reverse = false});
+            await db.SaveChangesAsync();
+            var feed = scope.ServiceProvider.GetRequiredService<MetadataSourceFeed>();
+            var head = await feed.ManifestAsync(default);
+            var store = new MetadataReplicaStore(root);
+            var cursor = await store.BeginSnapshotAsync(head.Identity, head.Start.Generation, head.Start.Sequence, head.Start.Cursor);
+            async Task CatchUp()
+            {
+                for (var i = 0; i < 300; i++)
+                {
+                    var batch = await feed.PageAsync(new(cursor, 1), default);
+                    await store.ApplyBatchAsync(head.Identity, batch);
+                    cursor = batch.Next;
+                    if (cursor.Complete && cursor.Cursor == null) return;
+                }
+                Assert.Fail("The summary scan did not finish.");
+            }
+            async Task<JObject> Page(string op) => JObject.FromObject(await MetadataReplicaSummaries.ReadAsync(store,
+                head.Identity, new(head.Identity.LibraryEpoch, op), default));
+
+            await CatchUp();
+            var tasks = await Page("acquisitionTaskSummaries");
+            var row = (JObject)tasks["data"]![0]!;
+            Assert.AreEqual(task.CreatedAt.ToUniversalTime().ToString("O"), (string?)row["createdAt"]);
+            Assert.AreEqual((int)AcquisitionWaitReason.NoLinks, (int)row["waitReason"]!);
+            Assert.AreEqual("Alpha", (string?)row["title"]);
+            CollectionAssert.AreEquivalent(new[] {"id", "title", "status", "waitReason", "createdAt", "updatedAt"},
+                row.Properties().Select(property => property.Name).ToArray());
+            var memos = await Page("collectionMemoSummaries");
+            Assert.AreEqual(false, (bool?)memos["settings"]!["reverse"]);
+            Assert.AreEqual("Read", (string?)memos["data"]![0]!["ranges"]![0]!["note"]);
+
+            task.Title = "Beta";
+            range.Note = "Finished";
+            await db.SaveChangesAsync();
+            await CatchUp();
+            Assert.AreEqual("Beta", (string?)(await Page("acquisitionTaskSummaries"))["data"]![0]!["title"]);
+            Assert.AreEqual("Finished", (string?)(await Page("collectionMemoSummaries"))["data"]![0]!["ranges"]![0]!["note"]);
+
+            task.DeletedAt = DateTime.UtcNow;
+            await db.CollectionMemoTargets.Where(x => x.Id == 2).ExecuteDeleteAsync();
+            await db.SaveChangesAsync();
+            await CatchUp();
+            Assert.AreEqual(0, (int)(await Page("acquisitionTaskSummaries"))["totalCount"]!);
+            Assert.AreEqual(0, (int)(await Page("collectionMemoSummaries"))["totalCount"]!);
+            Assert.AreEqual(0, (await store.ReadCatalogAllAsync(head.Identity, MetadataSummaryProjection.Ranges)).Count);
+        }
+        finally
+        {
+            if (provider is IAsyncDisposable disposable) await disposable.DisposeAsync();
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
     private sealed class Identity : INodeIdentityProvider
     { public Task<NodeIdentity> GetAsync(CancellationToken cancellationToken = default) => Task.FromResult(new NodeIdentity("owner", "epoch", "Owner")); }
 }

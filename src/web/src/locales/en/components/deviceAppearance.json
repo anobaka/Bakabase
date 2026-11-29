@@ -1,4 +1,10 @@
 {
+  "managedSummary.updateRequired": "Update Bakabase on {{device}} and finish syncing its metadata to view this information.",
+  "managedSummary.tooLarge": "This entry is too large to display here. Open it on {{device}} to view all its details.",
+  "managedSummary.source": "Source device",
+  "managedSummary.sourcesFailed": "Source devices could not be refreshed.",
+  "managedSummary.notReady": "Synced data from this device is not available yet.",
+  "managedSummary.loadFailed": "Could not read synced data from {{device}}. Check its sync status and Bakabase version.",
   "deviceAppearance.device": "Device: {{name}}",
   "deviceAppearance.source": "Source device: {{name}}",
   "deviceAppearance.color": "Device color",

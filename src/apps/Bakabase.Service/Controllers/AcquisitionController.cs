@@ -21,6 +21,7 @@ using Bootstrap.Components.Miscellaneous.ResponseBuilders;
 using Bootstrap.Models.ResponseModels;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
+using Bakabase.Service.Components.Federation;
 
 namespace Bakabase.Service.Controllers;
 
@@ -154,6 +155,7 @@ public class AcquisitionController(
     }
 
     [HttpPost]
+    [OwnerOnlyAcquisition]
     [SwaggerOperation(OperationId = "CreateAcquisition")]
     public async Task<SingletonResponse<AcquisitionTask>> Create([FromBody] AcquisitionCreationInputModel model)
     {
