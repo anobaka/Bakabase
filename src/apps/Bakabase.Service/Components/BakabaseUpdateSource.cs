@@ -11,8 +11,7 @@ using Bakabase.Infrastructures.Components.Gui;
 
 namespace Bakabase.Service.Components;
 
-public sealed record AppUpdateSourceView(bool Supported, string DefaultBaseUrl, string? CustomBaseUrl,
-    string EffectiveBaseUrl, bool EnvironmentOverride);
+public sealed record AppUpdateSourceView(bool Supported, bool HasCustomSource, bool EnvironmentOverride);
 public sealed record AppUpdateSourceInput(string? BaseUrl);
 
 /// <summary>Desktop installation preference outside every importable or synchronized data directory.</summary>
@@ -61,16 +60,7 @@ public sealed class BakabaseUpdateSource : IAppUpdateSource
 
     public string GetBaseUrl() => GetSnapshot().Url;
 
-    public AppUpdateSourceView Describe()
-    {
-        var preference = ReadPreference();
-        var configured = EnvironmentUrl;
-        // An operator may have placed secrets in a legacy override. Do not echo them to the browser.
-        var display = configured == null ? preference.Url ?? DefaultBaseUrl
-            : Uri.TryCreate(configured, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" &&
-              uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0 ? configured : "";
-        return new(_supported, DefaultBaseUrl, preference.Url, display, configured != null);
-    }
+    public AppUpdateSourceView Describe() => new(_supported, ReadPreference().Url != null, EnvironmentUrl != null);
 
     internal FileStream AcquireLease()
     {

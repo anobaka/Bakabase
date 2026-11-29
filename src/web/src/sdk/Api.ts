@@ -9604,9 +9604,7 @@ export interface BakabaseServiceComponentsAppUpdateSourceInput {
 
 export interface BakabaseServiceComponentsAppUpdateSourceView {
   supported: boolean;
-  defaultBaseUrl: string;
-  customBaseUrl?: string;
-  effectiveBaseUrl: string;
+  hasCustomSource: boolean;
   environmentOverride: boolean;
 }
 

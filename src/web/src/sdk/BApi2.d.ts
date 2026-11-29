@@ -21084,9 +21084,7 @@ export interface components {
         };
         "Bakabase.Service.Components.AppUpdateSourceView": {
             supported: boolean;
-            defaultBaseUrl: string;
-            customBaseUrl?: string;
-            effectiveBaseUrl: string;
+            hasCustomSource: boolean;
             environmentOverride: boolean;
         };
         "Bakabase.Service.Components.CloudDownloads.Baidu.BaiduDownloadOptions": {
