@@ -10,7 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import AppVersionPanel from "./AppVersionPanel";
-import UpdateSourceEditor from "./UpdateSourceEditor";
+import { useUpdateSourceSetting } from "./UpdateSourceEditor";
 
 import { useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 import { useIsPureClient, useIsRemoteClient, useRemoteAccessStore } from "@/stores/remoteAccess";
@@ -47,6 +47,12 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
   );
   const { restarting, restart } = useUpdateRestart();
   const remoteRestart = useRemoteServerUpdateRestart(appUpdaterState.status);
+
+  const updateSourceSetting = useUpdateSourceSetting({
+    localDesktop,
+    busy: appUpdaterState.status === UpdaterStatus.Running || restarting,
+    pendingRestart: appUpdaterState.status === UpdaterStatus.PendingRestart,
+  });
 
   const [checking, setChecking] = useState(true);
   const [checkError, setCheckError] = useState<string>();
@@ -99,89 +105,71 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
     };
   }, [checkNewAppVersion, appUpdaterState.sourceRevision]);
 
-  const buildAppInfoDataSource = (): SettingItem[] => {
-    const items: (Omit<SettingItem, "label" | "render"> & {
-      label: string;
-      value: React.ReactNode;
-    })[] = [
-      {
-        id: "coreVersion",
-        label: "configuration.appInfo.coreVersion",
-        keywords: [
-          "version",
-          "build",
-          "core",
-          "current",
-          "核心",
-          "当前",
-          "update",
-          "app updates",
-          "upgrade",
-          "release",
-          "latest",
-          "beta",
-          "channel",
-          "更新",
-          "应用更新",
-          "版本",
-          "最新",
-          "测试",
-          "渠道",
-          "update source",
-          "feed",
-          "LAN",
-          "更新源",
-          "局域网",
-        ],
-        value: (
-          <>
-            <AppVersionPanel
-              checkError={checkError}
-              checking={checking}
-              enablePreReleaseChannel={appOptions.enablePreReleaseChannel}
-              newVersion={newVersion}
-              percentage={appUpdaterState.percentage}
-              remoteRestarting={isRemoteClient && remoteRestart.restarting}
-              restartUnconfirmed={isRemoteClient && remoteRestart.timedOut}
-              restarting={isRemoteClient ? remoteRestart.restarting : restarting}
-              status={appUpdaterState.status}
-              updateError={appUpdaterState.error}
-              version={appInfo.coreVersion}
-              onChannelChange={(checked) => {
-                applyPatches(
-                  BApi.options.patchAppOptions,
-                  { enablePreReleaseChannel: checked },
-                  () => void checkNewAppVersion(true),
-                );
-              }}
-              onCheck={() => void checkNewAppVersion()}
-              onDownload={() => BApi.updater.startUpdatingApp()}
-              onRestart={() => {
-                if (isRemoteClient) {
-                  remoteRestart.restart();
-                } else {
-                  restart();
-                }
-              }}
-            />
-            {localDesktop && (
-              <UpdateSourceEditor
-                busy={appUpdaterState.status === UpdaterStatus.Running || restarting}
-                pendingRestart={appUpdaterState.status === UpdaterStatus.PendingRestart}
-              />
-            )}
-          </>
-        ),
-      },
-    ];
+  const items: SettingItem[] = [
+    {
+      id: "coreVersion",
+      label: t("configuration.appInfo.coreVersion"),
+      keywords: [
+        "version",
+        "build",
+        "core",
+        "current",
+        "核心",
+        "当前",
+        "update",
+        "app updates",
+        "upgrade",
+        "release",
+        "latest",
+        "beta",
+        "channel",
+        "更新",
+        "应用更新",
+        "版本",
+        "最新",
+        "测试",
+        "渠道",
+      ],
+      render: () => (
+        <AppVersionPanel
+          checkError={checkError}
+          checking={checking}
+          enablePreReleaseChannel={appOptions.enablePreReleaseChannel}
+          newVersion={newVersion}
+          percentage={appUpdaterState.percentage}
+          remoteRestarting={isRemoteClient && remoteRestart.restarting}
+          restartUnconfirmed={isRemoteClient && remoteRestart.timedOut}
+          restarting={isRemoteClient ? remoteRestart.restarting : restarting}
+          status={appUpdaterState.status}
+          updateError={appUpdaterState.error}
+          version={appInfo.coreVersion}
+          onChannelChange={(checked) => {
+            applyPatches(
+              BApi.options.patchAppOptions,
+              { enablePreReleaseChannel: checked },
+              () => void checkNewAppVersion(true),
+            );
+          }}
+          onCheck={() => void checkNewAppVersion()}
+          onDownload={() => BApi.updater.startUpdatingApp()}
+          onRestart={() => {
+            if (isRemoteClient) {
+              remoteRestart.restart();
+            } else {
+              restart();
+            }
+          }}
+        />
+      ),
+    },
+  ];
 
-    return items.map(({ value, ...x }) => ({ ...x, label: t(x.label), render: () => value }));
-  };
+  if (updateSourceSetting) items.push(updateSourceSetting);
 
   return (
     <SettingsSection
-      items={buildAppInfoDataSource()}
-      keywords={["about", "app", "version", "关于", "应用"]}
+      items={items}
+      keywords={["about", "关于"]}
       query={query}
       title={t(isPureClient ? "configuration.appInfo.title.server" : "configuration.appInfo.title")}
     />

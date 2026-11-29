@@ -10,6 +10,8 @@ using Bakabase.TestKit.Implementations;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace Bakabase.Tests;
 
@@ -56,8 +58,11 @@ public sealed class DesktopUpdateSourceTests
     [DataRow("http://8.8.8.8")]
     [DataRow("https://example.org\\news")]
     [DataRow("https://example.org/a\nb")]
-    public void RejectsInvalidRoots(string input) =>
-        Assert.ThrowsExactly<ArgumentException>(() => BakabaseUpdateSource.Normalize(input));
+    public void RejectsInvalidRoots(string input)
+    {
+        var error = Assert.ThrowsExactly<ArgumentException>(() => BakabaseUpdateSource.Normalize(input));
+        Assert.IsFalse(error.Message.Contains(input, StringComparison.Ordinal));
+    }
 
     [TestMethod]
     public void PersistsAcrossWorkspacesRespectsOperatorOverrideAndRestoresDefault()
@@ -71,14 +76,14 @@ public sealed class DesktopUpdateSourceTests
         _environment = " https://operator.example/bakabase ";
         Assert.AreEqual("https://operator.example/bakabase", second.GetBaseUrl());
         Assert.IsTrue(second.Describe().EnvironmentOverride);
-        Assert.AreEqual(saved.Url, second.Describe().CustomBaseUrl);
+        Assert.IsTrue(second.Describe().HasCustomSource);
         using (_source.AcquireLease())
             Assert.ThrowsExactly<InvalidOperationException>(() => _source.Save("https://other.example.org"));
         _environment = "https://operator:secret@operator.example/updates";
-        Assert.AreEqual("", second.Describe().EffectiveBaseUrl);
+        Assert.AreEqual(new AppUpdateSourceView(true, true, true), second.Describe());
         _environment = null;
         using (_source.AcquireLease()) _source.Save(null);
-        Assert.IsNull(second.Describe().CustomBaseUrl);
+        Assert.IsFalse(second.Describe().HasCustomSource);
         Assert.AreEqual(BakabaseUpdateSource.DefaultBaseUrl, second.GetBaseUrl());
         using (_source.AcquireLease()) _source.Save(saved.Url);
         Assert.AreNotEqual(saved, second.GetSnapshot());
@@ -152,9 +157,18 @@ public sealed class DesktopUpdateSourceTests
         context.SetRemoteAccessContext(new RemoteAccessContext { IsLoopback = true, Mode = RemoteAccessMode.Unrestricted });
         var controller = new UpdaterController(manager, new TestGuiAdapter(), null!)
             { ControllerContext = new ControllerContext { HttpContext = context } };
-        Assert.IsTrue(controller.GetAppUpdateSource().Value!.Data!.Supported);
-        var invalid = await controller.SetAppUpdateSource(new("http://external.example/path"));
+        Assert.AreEqual(new AppUpdateSourceView(true, false, false), controller.GetAppUpdateSource().Value!.Data);
+        var saved = (await controller.SetAppUpdateSource(new("http://nas/updates"))).Value!.Data!;
+        Assert.AreEqual(new AppUpdateSourceView(true, true, false), saved);
+        CollectionAssert.AreEquivalent(new[] {"Supported", "HasCustomSource", "EnvironmentOverride"},
+            JObject.FromObject(saved).Properties().Select(p => p.Name).ToArray());
+        Assert.AreEqual(saved, controller.GetAppUpdateSource().Value!.Data);
+        var cleared = (await controller.SetAppUpdateSource(new(null))).Value!.Data;
+        Assert.AreEqual(new AppUpdateSourceView(true, false, false), cleared);
+        const string invalidAddress = "http://external.example/private-feed";
+        var invalid = await controller.SetAppUpdateSource(new(invalidAddress));
         Assert.AreEqual(400, ((ObjectResult)invalid.Result!).StatusCode);
+        Assert.IsFalse(JsonConvert.SerializeObject(((ObjectResult)invalid.Result).Value).Contains(invalidAddress));
 
         context.Request.Headers.Authorization = "Bakabase-Device peer:1:nonce:signature";
         Assert.AreEqual(403, ((StatusCodeResult)controller.GetAppUpdateSource().Result!).StatusCode);
@@ -167,6 +181,6 @@ public sealed class DesktopUpdateSourceTests
         context.SetRemoteAccessContext(new RemoteAccessContext { IsLoopback = false, Mode = RemoteAccessMode.Unrestricted });
         var denied = await controller.SetAppUpdateSource(new("http://nas/"));
         Assert.AreEqual(403, ((StatusCodeResult)denied.Result!).StatusCode);
-        Assert.IsNull(manager.DescribeSource().CustomBaseUrl);
+        Assert.IsFalse(manager.DescribeSource().HasCustomSource);
     }
 }

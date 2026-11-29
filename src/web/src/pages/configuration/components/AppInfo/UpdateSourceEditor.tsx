@@ -1,93 +1,123 @@
+import type { SettingItem } from "@/pages/configuration/components/SettingsSection";
 import type { BakabaseServiceComponentsAppUpdateSourceView as UpdateSource } from "@/sdk/Api";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, Input } from "@/components/bakaui";
 import { useFocusOnOpen } from "@/features/federation/hooks/useFocusOnOpen";
-import { extractErrorMessage } from "@/components/utils";
 import BApi from "@/sdk/BApi";
 import { useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 
-export default function UpdateSourceEditor({
+export function useUpdateSourceSetting({
+  localDesktop,
   busy,
   pendingRestart,
 }: {
+  localDesktop: boolean;
+  busy: boolean;
+  pendingRestart: boolean;
+}): SettingItem | undefined {
+  const { t } = useTranslation();
+  const [source, setSource] = useState<UpdateSource>();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const revision = useAppUpdaterStateStore((state) => state.sourceRevision);
+
+  useEffect(() => {
+    setLoadFailed(false);
+    if (!localDesktop) {
+      setSource(undefined);
+
+      return;
+    }
+    const controller = new AbortController();
+
+    void BApi.updater
+      .getAppUpdateSource({ signal: controller.signal, showErrorToast: false })
+      .then((response) => {
+        if (response.code || !response.data) throw new Error();
+        if (!controller.signal.aborted) setSource(response.data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadFailed(true);
+      });
+
+    return () => controller.abort();
+  }, [localDesktop, attempt, revision]);
+
+  if (!localDesktop || (!loadFailed && !source?.supported)) return;
+
+  return {
+    id: "updateSource",
+    label: t("configuration.updateSource.label"),
+    keywords: [
+      t("configuration.updateSource.change"),
+      t("configuration.updateSource.reset"),
+      "desktop update source",
+      "change source",
+      "change update source",
+      "restore official source",
+      "feed",
+      "LAN",
+      "局域网",
+      "桌面更新源",
+      "更改更新源",
+      "恢复官方更新源",
+    ],
+    render: () =>
+      loadFailed ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-danger" role="alert">
+          {t("configuration.updateSource.loadFailed")}
+          <Button size="sm" variant="light" onPress={() => setAttempt((value) => value + 1)}>
+            {t("common.action.retry")}
+          </Button>
+        </div>
+      ) : (
+        source && <UpdateSourceEditor busy={busy} pendingRestart={pendingRestart} source={source} />
+      ),
+  };
+}
+
+function UpdateSourceEditor({
+  source,
+  busy,
+  pendingRestart,
+}: {
+  source: UpdateSource;
   busy: boolean;
   pendingRestart: boolean;
 }) {
   const { t } = useTranslation();
-  const [source, setSource] = useState<UpdateSource>();
   const [draft, setDraft] = useState<string>();
   const fieldFocus = useFocusOnOpen<HTMLInputElement>(draft !== undefined);
-  const [error, setError] = useState<string>();
+  const [saveFailed, setSaveFailed] = useState(false);
   const saving = useAppUpdaterStateStore((state) => state.changingSource);
-  const [revision, setRevision] = useState(0);
-  const lifetime = useRef<AbortController>();
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    lifetime.current = controller;
-    setError(undefined);
-    void BApi.updater
-      .getAppUpdateSource({ signal: controller.signal, showErrorToast: false })
-      .then((response) => {
-        if (response.code || !response.data) throw new Error(response.message || "");
-        if (!controller.signal.aborted) setSource(response.data);
-      })
-      .catch((cause) => {
-        if (!controller.signal.aborted) setError(extractErrorMessage(cause));
-      });
-
-    return () => controller.abort();
-  }, [revision]);
 
   async function save(baseUrl: string) {
-    const signal = lifetime.current?.signal;
-
-    if (!source?.supported || source.environmentOverride || busy || saving || signal?.aborted)
-      return;
-    setError(undefined);
+    if (source.environmentOverride || busy || saving) return;
+    setSaveFailed(false);
     try {
-      // The write and its cache invalidation finish even if this settings view unmounts.
-      const updated = await useAppUpdaterStateStore.getState().saveSource(baseUrl);
-
-      if (signal?.aborted) return;
-      setSource(updated);
+      await useAppUpdaterStateStore.getState().saveSource(baseUrl);
       setDraft(undefined);
-    } catch (cause) {
-      if (!signal?.aborted) setError(extractErrorMessage(cause));
+    } catch {
+      setSaveFailed(true);
     }
   }
 
-  if (!source) {
-    return error !== undefined ? (
-      <div className="flex flex-wrap items-center gap-2 text-xs text-danger" role="alert">
-        {t("configuration.updateSource.loadFailed")} {error}
-        <Button size="sm" variant="light" onPress={() => setRevision((value) => value + 1)}>
-          {t("common.action.retry")}
-        </Button>
-      </div>
-    ) : null;
-  }
-  if (!source.supported) return null;
-
   return (
-    <div className="mt-2 flex min-w-0 max-w-xl flex-col gap-1.5 text-sm">
-      <div className="font-medium">{t("configuration.updateSource.label")}</div>
+    <div className="flex min-w-0 max-w-xl flex-col gap-1.5 text-sm">
       {draft === undefined ? (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-xs text-default-500">
             {t(
               source.environmentOverride
                 ? "configuration.updateSource.environment"
-                : source.customBaseUrl
+                : source.hasCustomSource
                   ? "configuration.updateSource.custom"
                   : "configuration.updateSource.official",
             )}
           </span>
-          <span className="select-text break-all font-mono text-xs">{source.effectiveBaseUrl}</span>
           {!source.environmentOverride && (
             <>
               <Button
@@ -95,14 +125,14 @@ export default function UpdateSourceEditor({
                 size="sm"
                 variant="flat"
                 onPress={() => {
-                  setError(undefined);
+                  setSaveFailed(false);
                   fieldFocus.request();
-                  setDraft(source.customBaseUrl || "");
+                  setDraft("");
                 }}
               >
                 {t("configuration.updateSource.change")}
               </Button>
-              {source.customBaseUrl && (
+              {source.hasCustomSource && (
                 <Button
                   isDisabled={busy || saving}
                   size="sm"
@@ -117,6 +147,7 @@ export default function UpdateSourceEditor({
         </div>
       ) : (
         <form
+          autoComplete="off"
           className="flex flex-wrap items-start gap-2"
           onSubmit={(event) => {
             event.preventDefault();
@@ -128,12 +159,11 @@ export default function UpdateSourceEditor({
             aria-label={t<string>("configuration.updateSource.address")}
             className="min-w-48 flex-1"
             isDisabled={saving || busy}
-            placeholder="http://192.168.1.10:8080/releases/"
             size="sm"
             type="url"
             value={draft}
             onValueChange={(value) => {
-              setError(undefined);
+              setSaveFailed(false);
               setDraft(value);
             }}
           />
@@ -151,7 +181,7 @@ export default function UpdateSourceEditor({
             size="sm"
             variant="light"
             onPress={() => {
-              setError(undefined);
+              setSaveFailed(false);
               setDraft(undefined);
             }}
           >
@@ -168,9 +198,9 @@ export default function UpdateSourceEditor({
       {busy && !source.environmentOverride && (
         <p className="text-xs text-default-500">{t("configuration.updateSource.busy")}</p>
       )}
-      {error !== undefined && (
+      {saveFailed && (
         <p className="text-xs text-danger" role="alert">
-          {t("configuration.updateSource.saveFailed")} {error}
+          {t("configuration.updateSource.saveFailed")}
         </p>
       )}
     </div>

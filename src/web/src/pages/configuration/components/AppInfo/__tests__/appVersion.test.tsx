@@ -503,47 +503,109 @@ describe("configuration app versions", () => {
 });
 
 const feedKey = (part: string) => "configuration.updateSource." + part;
-const official = "https://official.example/releases/";
-const sourceInfo = (customBaseUrl?: string, environmentOverride = false) => ({
+const sourceInfo = (hasCustomSource = false, environmentOverride = false) => ({
   code: 0,
-  data: {
-    supported: true,
-    defaultBaseUrl: official,
-    effectiveBaseUrl: customBaseUrl || official,
-    customBaseUrl,
-    environmentOverride,
-  },
+  data: { supported: true, hasCustomSource, environmentOverride },
 });
 
 describe("desktop update sources", () => {
-  it("saves the custom directory, displays the canonical result and checks that source, then restores official updates", async () => {
+  it("shows the source in a separate settings row and keeps saved addresses out of the editor", async () => {
     const entered = "http://nas.local:8080/releases";
+    const official = "https://official.example/releases/";
+    const initial = sourceInfo();
 
-    mocks.source.mockResolvedValueOnce(sourceInfo());
-    mocks.saveSource
-      .mockResolvedValueOnce(sourceInfo(entered + "/"))
-      .mockResolvedValueOnce(sourceInfo());
+    // Even older hosts that return addresses should never have them echoed in the page.
+    mocks.source
+      .mockResolvedValueOnce({ ...initial, data: { ...initial.data, effectiveBaseUrl: official } })
+      .mockResolvedValueOnce(sourceInfo(true))
+      .mockResolvedValueOnce(initial);
+    mocks.saveSource.mockResolvedValueOnce(sourceInfo(true)).mockResolvedValueOnce(initial);
     const pending = deferred<CheckResponse>();
 
     mocks.check.mockReturnValueOnce(pending.promise);
-    render(fixture("更新源"));
-    await screen.findByText(official);
+    const view = render(fixture(""));
+
+    const sourceLabel = await screen.findByText(feedKey("label"));
+    const versionLabel = screen.getByText(key("coreVersion"));
+    const sourceRow = sourceLabel.closest(".grid");
+
+    expect(sourceRow).toBeTruthy();
+    expect(sourceRow).not.toBe(versionLabel.closest(".grid"));
+    expect(sourceRow).toContainElement(screen.getByText(feedKey("official")));
+    expect(view.container.innerHTML).not.toContain(official);
     fireEvent.click(screen.getByRole("button", { name: feedKey("change") }));
-    fireEvent.change(screen.getByRole("textbox", { name: feedKey("address") }), {
-      target: { value: entered },
-    });
+    const input = screen.getByRole("textbox", { name: feedKey("address") });
+
+    expect(input).toHaveValue("");
+    expect(input).not.toHaveAttribute("placeholder", expect.stringMatching(/https?:/i));
+    fireEvent.change(input, { target: { value: entered } });
     fireEvent.click(screen.getByRole("button", { name: "common.action.save" }));
-    await screen.findByText(entered + "/");
+    await screen.findByText(feedKey("custom"));
+    expect(view.container.innerHTML).not.toContain(entered);
     expect(mocks.saveSource).toHaveBeenCalledWith({ baseUrl: entered }, expect.anything());
     expect(mocks.check).toHaveBeenCalledTimes(2);
     await act(async () =>
       pending.resolve({ code: 0, data: versionInfo({ version: "9.9.9-old" }) }),
     );
     expect(screen.queryByText("9.9.9-old")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: feedKey("change") }));
+    expect(screen.getByRole("textbox", { name: feedKey("address") })).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: "common.action.cancel" }));
     fireEvent.click(screen.getByRole("button", { name: feedKey("reset") }));
-    await screen.findByText(official);
+    await screen.findByText(feedKey("official"));
+    expect(screen.queryByRole("button", { name: feedKey("reset") })).toBeNull();
     expect(mocks.saveSource).toHaveBeenLastCalledWith({ baseUrl: "" }, expect.anything());
     expect(mocks.check).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    "桌面更新源",
+    "更改更新源",
+    "恢复官方更新源",
+    "desktop update source",
+    "change source",
+    "restore official source",
+  ])("searches the independent source row by its full label or action (%s)", async (query) => {
+    mocks.source.mockResolvedValueOnce(sourceInfo());
+    render(fixture(query));
+    expect(await screen.findByText(feedKey("label"))).toBeVisible();
+    expect(screen.queryByText(key("coreVersion"))).toBeNull();
+  });
+
+  it("omits the whole row when the local host reports the setting unsupported", async () => {
+    render(fixture(""));
+    await screen.findByText(key("updateAvailable"));
+    expect(mocks.source).toHaveBeenCalledOnce();
+    expect(screen.queryByText(feedKey("label"))).toBeNull();
+  });
+
+  it("submits a reset only once while the source change is pending", async () => {
+    const pending = deferred<ReturnType<typeof sourceInfo>>();
+
+    mocks.source.mockResolvedValueOnce(sourceInfo(true)).mockResolvedValueOnce(sourceInfo());
+    mocks.saveSource.mockReturnValueOnce(pending.promise);
+    render(fixture("feed"));
+    const reset = await screen.findByRole("button", { name: feedKey("reset") });
+
+    fireEvent.click(reset);
+    expect(reset).toBeDisabled();
+    fireEvent.click(reset);
+    expect(mocks.saveSource).toHaveBeenCalledOnce();
+    await act(async () => pending.resolve(sourceInfo()));
+    expect(await screen.findByText(feedKey("official"))).toBeVisible();
+  });
+
+  it("offers a retry without exposing URLs from failed reads", async () => {
+    mocks.source
+      .mockRejectedValueOnce(new Error("https://mirror.example/private"))
+      .mockResolvedValueOnce(sourceInfo());
+    render(fixture("feed"));
+    const alert = await screen.findByRole("alert");
+
+    expect(alert).toHaveTextContent(feedKey("loadFailed"));
+    expect(alert).not.toHaveTextContent("https://");
+    fireEvent.click(screen.getByRole("button", { name: "common.action.retry" }));
+    expect(await screen.findByText(feedKey("official"))).toBeVisible();
   });
 
   it("allows replacing a staged update, and locks editing during download or restart", async () => {
@@ -570,7 +632,7 @@ describe("desktop update sources", () => {
       .mockResolvedValueOnce({ code: 0, data: versionInfo({ version: "2.4.1" }) })
       .mockReturnValueOnce(previousCheck.promise)
       .mockReturnValueOnce(latestCheck.promise);
-    mocks.saveSource.mockResolvedValue(sourceInfo("https://mirror.example.org/"));
+    mocks.saveSource.mockResolvedValue(sourceInfo(true));
     render(<AppUpdateBanner collapsed={false} />);
     await waitFor(() => expect(mocks.download).toHaveBeenCalledTimes(1));
     const saveSource = useAppUpdaterStateStore.getState().saveSource;
@@ -593,22 +655,25 @@ describe("desktop update sources", () => {
 
   it("keeps a rejected URL editable and the active source intact", async () => {
     mocks.source.mockResolvedValueOnce(sourceInfo());
-    mocks.saveSource.mockRejectedValueOnce(new Error("Directory URL required"));
+    mocks.saveSource.mockRejectedValueOnce(
+      new Error("Invalid directory: https://private.example/internal"),
+    );
     render(fixture("feed"));
     fireEvent.click(await screen.findByRole("button", { name: feedKey("change") }));
     const input = screen.getByRole("textbox", { name: feedKey("address") });
 
     fireEvent.change(input, { target: { value: "https://example.org/path?token=hidden" } });
     fireEvent.click(screen.getByRole("button", { name: "common.action.save" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Directory URL required");
+    expect(await screen.findByRole("alert")).toHaveTextContent(feedKey("saveFailed"));
     expect(input).toHaveValue("https://example.org/path?token=hidden");
     expect(mocks.check).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "common.action.cancel" }));
-    expect(screen.getByText(official)).toBeVisible();
+    expect(screen.getByText(feedKey("official"))).toBeVisible();
+    expect(screen.queryByText(/https:\/\/private\.example/)).toBeNull();
   });
 
   it("displays an operator override without controls to save or reset it", async () => {
-    mocks.source.mockResolvedValueOnce(sourceInfo("http://lan.local/", true));
+    mocks.source.mockResolvedValueOnce(sourceInfo(true, true));
     render(fixture("feed"));
     expect(await screen.findByText(feedKey("environment"))).toBeVisible();
     expect(screen.queryByRole("button", { name: feedKey("change") })).toBeNull();
@@ -623,7 +688,7 @@ describe("desktop update sources", () => {
     "does not fetch local update settings outside a confirmed desktop context",
     async (context) => {
       Object.assign(mocks.context, context);
-      render(fixture("feed"));
+      render(fixture(""));
       await screen.findByText(key("updateAvailable"));
       expect(mocks.source).not.toHaveBeenCalled();
       expect(screen.queryByText(feedKey("label"))).toBeNull();
