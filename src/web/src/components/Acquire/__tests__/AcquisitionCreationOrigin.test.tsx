@@ -9,7 +9,7 @@ const { lookup, createPortal } = vi.hoisted(() => ({
   lookup: vi.fn(),
   createPortal: vi.fn(),
 }));
-vi.mock("@/sdk/BApi", () => ({ default: { postParser: { searchPostParserTasks: lookup } } }));
+vi.mock("@/sdk/BApi", () => ({ default: { postParser: { getPostParserTask: lookup } } }));
 vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
   useBakabaseContext: () => ({ createPortal }),
 }));
@@ -41,7 +41,7 @@ function Location() {
 }
 
 it("opens parsed content on the acquisition page and confirms before navigating to the exact parsing task", async () => {
-  lookup.mockResolvedValue({ code: 0, data: { items: [{ id: 411, text: "Parsed post content" }] } });
+  lookup.mockResolvedValue({ code: 0, data: { id: 411, text: "Parsed post content" } });
   const destroy = vi.fn();
   createPortal.mockReturnValue({ destroy });
   render(
@@ -105,14 +105,14 @@ it("keeps the list compact while detail shows retained title and revision", () =
 });
 
 it("inspects only the linked post, displays saved extraction passwords and preserves the acquisition route", async () => {
-  lookup.mockResolvedValue({ code: 0, data: { items: [{
+  lookup.mockResolvedValue({ code: 0, data: {
     id: 411, revision: 6, text: "Text from the saved post", link: origin.url,
     results: { DownloadInfo: { data: { resources: [
       { code: "share-code-only", password: "outer-password", extraction: { steps: [
         { op: "extractArchive", password: "inner-password" },
       ] } },
     ] } } },
-  }] } });
+  } });
   render(<MemoryRouter initialEntries={["/acquisitions"]}>
     <AcquisitionCreationOrigin origins={[{ ...origin, url: undefined }]} compact /><Location />
   </MemoryRouter>);
@@ -123,11 +123,11 @@ it("inspects only the linked post, displays saved extraction passwords and prese
   expect(screen.getByText("acquisition.origin.postRevisionChanged")).toBeVisible();
   expect(screen.getByRole("link", { name: "acquisition.origin.openPost" })).toHaveAttribute("href", origin.url);
   expect(screen.getByText("/acquisitions")).toBeVisible();
-  expect(lookup).toHaveBeenCalledWith({ locateTaskId: 411, pageIndex: 1, pageSize: 1 }, expect.objectContaining({ sensitiveResponse: true }));
+  expect(lookup).toHaveBeenCalledWith(411, expect.objectContaining({ sensitiveResponse: true }));
 });
 
-it("does not display a nearby search result when the source post was removed", async () => {
-  lookup.mockResolvedValue({ code: 0, data: { items: [{ id: 412, text: "Other post" }] } });
+it.each([null, { id: 412, text: "Other post" }])("shows an unavailable source when the requested post is absent", async data => {
+  lookup.mockResolvedValue({ code: 0, data });
   render(<MemoryRouter>
     <AcquisitionCreationOrigin origins={[origin]} compact />
   </MemoryRouter>);

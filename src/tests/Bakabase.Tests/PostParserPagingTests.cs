@@ -279,6 +279,52 @@ public sealed class PostParserPagingTests
     }
 
     [TestMethod]
+    public async Task HttpDetailReturnsOnlyTheRequestedPostAndNoPayloadForMissingOrDeletedIds()
+    {
+        var other = await Add(title: "unrelated post", content: """{"mainHtml":"unrelated saved body"}""");
+        var saved = await Add(Complete, "complete", WorkflowRunStatus.Success, error: "obsolete error",
+            title: "reviewed post", content: """{"mainHtml":"reviewed saved body"}""");
+        var removed = await Add(title: "removed post");
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BakabaseDbContext>();
+        await db.PostParserTasks.Where(p => p.Id == removed.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.IsDeleted, true));
+        await using var host = await ServiceGateHost.StartAsync([typeof(PostParserBatchController)], services =>
+            services.AddSingleton(scope.ServiceProvider.GetRequiredService<IPostParserTaskService>()));
+        host.Remote.Mode = RemoteAccessMode.Enabled;
+
+        async Task<JsonElement> Detail(int id)
+        {
+            using var request = host.Request(HttpMethod.Get, $"/post-parser/task/{id}");
+            request.Headers.Add(ServiceGateHost.RemoteIpHeader, "192.168.3.100");
+            using var response = await host.SendAsync(request);
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.IsFalse(body.Contains("unrelated saved body", StringComparison.Ordinal));
+            using var document = JsonDocument.Parse(body);
+            Assert.AreEqual(0, document.RootElement.GetProperty("code").GetInt32());
+            return document.RootElement.Clone();
+        }
+
+        var post = (await Detail(saved.Id)).GetProperty("data");
+        Assert.AreEqual(saved.Id, post.GetProperty("id").GetInt32());
+        Assert.AreEqual(saved.WorkflowRunId, post.GetProperty("workflowRunId").GetInt32());
+        Assert.AreEqual((int)WorkflowRunStatus.Success, post.GetProperty("workflowStatus").GetInt32());
+        Assert.AreEqual("reviewed saved body", post.GetProperty("contentSnapshot").GetProperty("mainHtml").GetString());
+        Assert.IsFalse(post.GetRawText().Contains("obsolete error", StringComparison.Ordinal));
+
+        foreach (var id in new[] {removed.Id, int.MaxValue, 0})
+        {
+            _sql.Commands.Clear();
+            var response = await Detail(id);
+            Assert.IsTrue(!response.TryGetProperty("data", out var data) || data.ValueKind == JsonValueKind.Null);
+            Assert.IsFalse(_sql.Commands.Any(IsPayloadQuery), "Looking up an absent post must not read another post's payload.");
+        }
+        // The paged list still falls back to the requested page when its locate target is missing.
+        var list = await Search(new() {LocateTaskId = removed.Id, PageSize = 1});
+        Assert.AreEqual(other.Id, list.Items.Single().Id);
+    }
+
+    [TestMethod]
     public async Task HttpSearchIsBoundedAndFailedSelectionReturnsOnlyConfirmationIdentities()
     {
         await Add(error: "private error"); await Add(error: "private error");

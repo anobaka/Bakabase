@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain;
 using Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain.Constants;
+using Bakabase.Modules.Workflow.Abstractions.Models.Domain.Constants;
 using Bootstrap.Components.Tasks;
 
 namespace Bakabase.InsideWorld.Business.Components.PostParser.Services;
@@ -12,6 +13,7 @@ namespace Bakabase.InsideWorld.Business.Components.PostParser.Services;
 public interface IPostParserTaskService
 {
     Task<List<PostParserTask>> GetAll();
+    Task<PostParserTask?> GetById(int id, CancellationToken ct = default);
     Task<PostParserTaskPage> Search(PostParserTaskSearchInput input, CancellationToken ct = default);
     Task<PostParserTaskFilteredSelection> SelectFilteredTasks(PostParserTaskFilterScope scope, int maxTasks,
         CancellationToken ct = default);
@@ -29,7 +31,7 @@ public interface IPostParserTaskService
     Task<PostParserTaskPurchaseResult> ConfirmPurchases(ConfirmPostParserTaskPurchasesInput input, CancellationToken ct = default);
     Task<PostParserContentReviewPreview> PreviewContentReview(PostParserContentReviewScope scope, CancellationToken ct = default);
     Task<PostParserContentReviewResult> ConfirmContentReview(ConfirmPostParserContentReviewInput input, CancellationToken ct = default);
-    Task ReParse(int id);
+    Task ReParse(int id, int? expectedRevision = null, int? expectedRunId = null, WorkflowRunStatus? expectedStatus = null);
     Task<PostParserReparseBatchResult> ReParseFailed(ReParseFailedPostParserTasksInput input);
     Task Retry(int id);
     Task Put(int id, PostParserTask pdt);

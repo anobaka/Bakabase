@@ -20,6 +20,7 @@
   "postParser.label.noResult": "Not parsed",
   "postParser.label.pending": "Pending",
   "postParser.label.error": "Error",
+  "postParser.reparse.recordChanged": "The post parsing record has changed. Review its latest state before trying again.",
   "postParser.action.reParse": "Re-parse",
   "postParser.action.reparseFailed": "Reparse all failed tasks ({{count}})",
   "postParser.action.reparseFailedUnknown": "Reparse all failed tasks",

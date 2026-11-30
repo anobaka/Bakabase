@@ -20,6 +20,7 @@
   "postParser.label.noResult": "未解析",
   "postParser.label.pending": "待解析",
   "postParser.label.error": "错误",
+  "postParser.reparse.recordChanged": "帖子解析记录已更新。请核对最新状态后再试。",
   "postParser.action.reParse": "重新解析",
   "postParser.action.reparseFailed": "重新解析所有失败任务（{{count}}）",
   "postParser.action.reparseFailedUnknown": "重新解析所有失败任务",

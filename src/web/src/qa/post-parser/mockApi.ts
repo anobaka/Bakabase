@@ -781,7 +781,18 @@ const mockApi = {
       },
       searchPostParserWorkflowRuns: searchRuns,
       retryPostParserTaskWorkflow: (id: number) => retry(id),
-      reParsePostParserTask: (id: number) => retry(id, true),
+      reParsePostParserTask: (id: number, expected?: {
+        expectedRevision?: number; expectedRunId?: number; expectedStatus?: WorkflowRunStatus;
+      }) => {
+        if (expected?.expectedRevision != null) {
+          const task = records.find(row => row.id === id && !row.isDeleted);
+          if (!task || task.revision !== expected.expectedRevision ||
+            (task.workflowRunId ?? undefined) !== expected.expectedRunId ||
+            (task.workflowStatus ?? undefined) !== expected.expectedStatus)
+            return Promise.resolve({code: 400, message: "POST_REPARSE_TARGET_CHANGED"});
+        }
+        return retry(id, true);
+      },
       purchasePostParserTaskContent: purchase,
       startAllPostParserTasks: async () => {
         for (const task of records.filter(isBatchEligible))

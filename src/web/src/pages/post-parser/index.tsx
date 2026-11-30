@@ -105,6 +105,15 @@ const failedStatuses = [
   WorkflowRunStatus.Interrupted,
 ];
 const retryStatuses = [...failedStatuses, WorkflowRunStatus.Waiting];
+const reparseReviewedTask = (task: PostParserTask) => {
+  if (task.revision == null) throw new Error("POST_REPARSE_TARGET_CHANGED");
+  return BApi.postParser.reParsePostParserTask(task.id, {
+    expectedRevision: task.revision,
+    expectedRunId: task.workflowRunId ?? undefined,
+    expectedStatus: task.workflowStatus ?? undefined,
+  }, { showErrorToast: false });
+};
+
 const hasResults = (task: PostParserTask) => Object.keys(task.results ?? {}).length > 0;
 const processingTaskStatuses = new Set([
   BTaskStatus.NotStarted,
@@ -348,9 +357,9 @@ const PostParserPage = () => {
         await refresh();
         sourceHistory.refresh();
       } catch (failure) {
-        setError(
-          failure instanceof Error ? failure.message : t<string>("postParser.result.failed"),
-        );
+        const message = failure instanceof Error ? failure.message : t<string>("postParser.result.failed");
+        setError(translateKnownMessage(t, message));
+        if (message === "POST_REPARSE_TARGET_CHANGED") await refresh().catch(() => undefined);
         if (rethrow) throw failure;
       } finally {
         busyRef.current = false;
@@ -667,7 +676,7 @@ const PostParserPage = () => {
                         task.workflowStatus != null &&
                         retryStatuses.includes(task.workflowStatus)
                           ? BApi.postParser.retryPostParserTaskWorkflow(task.id)
-                          : BApi.postParser.reParsePostParserTask(task.id),
+                          : reparseReviewedTask(task),
                       true,
                     ),
                 })
@@ -1028,7 +1037,7 @@ const PostParserPage = () => {
                       variant="light"
                       onPress={() =>
                         action(`fetch-${task.id}`, () =>
-                          BApi.postParser.reParsePostParserTask(task.id),
+                          reparseReviewedTask(task),
                         )
                       }
                     >
@@ -1064,7 +1073,7 @@ const PostParserPage = () => {
                               BApi.postParser.retryPostParserTaskWorkflow(task.id),
                             )
                           : action(`reparse-${task.id}`, () =>
-                              BApi.postParser.reParsePostParserTask(task.id),
+                              reparseReviewedTask(task),
                             )
                       }
                     >

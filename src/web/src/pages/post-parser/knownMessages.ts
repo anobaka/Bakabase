@@ -7,6 +7,7 @@ const knownMessages: Record<string, string> = {
     "postParser.lockedContent.reason.insufficientEvidence",
   "The source-specific evidence does not establish that this block is optional.":
     "postParser.lockedContent.reason.optionalityUnproven",
+  POST_REPARSE_TARGET_CHANGED: "postParser.reparse.recordChanged",
   POST_AVAILABILITY_EVIDENCE_INSUFFICIENT: "postParser.message.availabilityEvidenceInsufficient",
   POST_CONTENT_REVIEW_CHANGED: "postParser.contentPurchaseReview.wait.reviewChanged",
   POST_CONTENT_REVIEW_EVIDENCE_CHANGED: "postParser.contentPurchaseReview.wait.evidenceChanged",
