@@ -1,3 +1,5 @@
+import type * as ManagementApi from "@/features/management/api";
+
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Children, cloneElement, useState } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -26,7 +28,7 @@ vi.mock("@/features/management/DeviceDot", () => ({default: ({name}: {name: stri
 const remoteApi = vi.hoisted(() => ({ sources: vi.fn(), read: vi.fn() }));
 vi.mock("@/features/management/useManagementSources", () => ({ useManagementSources: remoteApi.sources }));
 vi.mock("@/features/management/api", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/features/management/api")>()),
+  ...(await importOriginal<typeof ManagementApi>()),
   ownerClient: () => remoteApi.read,
 }));
 const remoteOwner = { serverId: "nas", libraryEpoch: "epoch", name: "NAS", isLocal: false, available: true, contractVersion: 1 };
