@@ -41,6 +41,7 @@ describe("unified download polling", () => {
     const confirmed = result.current.tasks[0];
     await act(async () => first.resolve({ code: 0, data: [{ id: "bt:1", status: "running" }] }));
     expect(result.current.tasks[0]).toBe(confirmed);
+    expect(result.current.speedHistory).toHaveLength(1);
     await act(async () => result.current.refresh());
     expect(result.current.tasks[0]).toBe(confirmed);
   });
@@ -53,6 +54,39 @@ describe("unified download polling", () => {
     await act(async () => result.current.refresh());
     expect(result.current.tasks[0].id).toBe("http:1");
     expect(result.current.loadFailed).toBe(true);
+    expect(result.current.speedHistory.at(-1)?.tasks).toBeNull();
+  });
+  it("samples individual transfers at each poll, retaining observed idle periods", async () => {
+    const job = { id: "bt:1", name: "Gallery", speedBytesPerSecond: 1024, parentId: "site:1" };
+    const parent = {
+      id: "site:1",
+      speedBytesPerSecond: 1024,
+      execution: { speedBytesPerSecond: 1024 },
+    };
+    const native = { id: "site:2", name: "Music", speedBytesPerSecond: 64 };
+    // A site can report its own speed alongside an HTTP child when execution has no BT rate.
+    const child = { id: "http:1", name: "Video", speedBytesPerSecond: 32, parentId: native.id };
+    const ignored = [0, -1, Infinity, NaN, undefined].map((speedBytesPerSecond, i) => ({
+      id: `http:invalid${i}`,
+      speedBytesPerSecond,
+    }));
+    get.mockResolvedValue({ code: 0, data: [parent, job, native, child, ...ignored] });
+    const { result } = renderHook(useDownloadCenter);
+    await act(async () => {});
+    const first = result.current.speedHistory[0];
+    expect(first.tasks).toEqual([
+      { id: job.id, name: job.name, speed: 1024 },
+      { id: native.id, name: native.name, speed: 64 },
+      { id: child.id, name: child.name, speed: 32 },
+    ]);
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(result.current.speedHistory[1]).toEqual({ ...first, at: first.at + 3000 });
+    get.mockResolvedValue({ code: 0, data: [] });
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(result.current.speedHistory.at(-1)?.tasks).toEqual([]);
+    vi.setSystemTime(first.at + 6 * 60 * 1000);
+    await act(async () => result.current.refresh());
+    expect(result.current.speedHistory).toEqual([{ at: Date.now(), tasks: [] }]);
   });
   it("does not issue new requests after unmount", async () => {
     get.mockResolvedValue({ code: 0, data: [] });
