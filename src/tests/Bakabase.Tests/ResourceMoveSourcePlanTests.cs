@@ -169,6 +169,26 @@ public sealed class ResourceMoveSourcePlanTests
     }
 
     [TestMethod]
+    public async Task NamingARegisteredDirectoryKeepsItsResourceAndSourceLinks()
+    {
+        var work = await Resource("raw release");
+        await File.WriteAllTextAsync(Path.Combine(work.Path!, "episode.mkv"), "episode");
+        await Link(work, ResourceSource.PathMark, work.Path!);
+        var request = Guid.NewGuid().ToString("N");
+        (await Moves.RenameDirectory(work.Id, Path.Combine(_root, "different"), _root, "作品", request))
+            .Code.Should().NotBe(0);
+        var batch = (await Moves.RenameDirectory(work.Id, work.Path!, _root, "作品", request)).Data!;
+        (await Moves.RenameDirectory(work.Id, work.Path!, _root, "作品", request)).Data!.BatchId.Should().Be(batch.BatchId);
+        (await Moves.RenameDirectory(work.Id, work.Path!, _root, "別の作品", request)).Code.Should().NotBe(0);
+        await Moves.ExecuteBatch(batch.BatchId, Args);
+        var target = Path.Combine(_root, "作品");
+        (await Resources.Get(work.Id))!.Path.Should().Be(target);
+        (await Links.GetByResourceId(work.Id)).Single().SourceKey.Should().Be(target);
+        File.ReadAllText(Path.Combine(target, "episode.mkv")).Should().Be("episode");
+        Directory.Exists(work.Path).Should().BeFalse();
+    }
+
+    [TestMethod]
     public async Task SourceLinkAddedAfterEnqueue_StopsBeforeTouchingFiles()
     {
         var resource = await Resource("Local"); var dest = Dir("Dest");

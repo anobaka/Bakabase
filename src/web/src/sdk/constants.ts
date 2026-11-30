@@ -274,6 +274,36 @@ export const OsPlatformLabel: Record<OsPlatform, string> = {
   [OsPlatform.FreeBsd]: 'FreeBsd'
 };
 
+export enum FederationEndpointKind {
+  Local = 0,
+  Public = 1,
+  Export = 2
+}
+
+export const federationEndpointKinds = [
+  { label: 'Local', value: FederationEndpointKind.Local },
+  { label: 'Public', value: FederationEndpointKind.Public },
+  { label: 'Export', value: FederationEndpointKind.Export }
+] as const;
+
+export const FederationEndpointKindLabel: Record<FederationEndpointKind, string> = {
+  [FederationEndpointKind.Local]: 'Local',
+  [FederationEndpointKind.Public]: 'Public',
+  [FederationEndpointKind.Export]: 'Export'
+};
+
+export enum FederationSharingRequirement {
+  DataSync = 0
+}
+
+export const federationSharingRequirements = [
+  { label: 'DataSync', value: FederationSharingRequirement.DataSync }
+] as const;
+
+export const FederationSharingRequirementLabel: Record<FederationSharingRequirement, string> = {
+  [FederationSharingRequirement.DataSync]: 'DataSync'
+};
+
 export enum BackgroundTaskName {
   SyncMediaLibrary = 1,
   PrepareCache = 2,
@@ -5257,36 +5287,6 @@ export const BtDownloadStatusLabel: Record<BtDownloadStatus, string> = {
   [BtDownloadStatus.Failed]: 'Failed'
 };
 
-export enum FederationEndpointKind {
-  Local = 0,
-  Public = 1,
-  Export = 2
-}
-
-export const federationEndpointKinds = [
-  { label: 'Local', value: FederationEndpointKind.Local },
-  { label: 'Public', value: FederationEndpointKind.Public },
-  { label: 'Export', value: FederationEndpointKind.Export }
-] as const;
-
-export const FederationEndpointKindLabel: Record<FederationEndpointKind, string> = {
-  [FederationEndpointKind.Local]: 'Local',
-  [FederationEndpointKind.Public]: 'Public',
-  [FederationEndpointKind.Export]: 'Export'
-};
-
-export enum FederationSharingRequirement {
-  DataSync = 0
-}
-
-export const federationSharingRequirements = [
-  { label: 'DataSync', value: FederationSharingRequirement.DataSync }
-] as const;
-
-export const FederationSharingRequirementLabel: Record<FederationSharingRequirement, string> = {
-  [FederationSharingRequirement.DataSync]: 'DataSync'
-};
-
 export enum DataSyncVvRelation {
   Equal = 1,
   Dominates = 2,
@@ -7659,3 +7659,6 @@ export const DownloadSourceProviderIds = ["baidu","googleDrive","gofile","pixeld
 export const DataSyncKinds: readonly string[] = ["extensionGroup", "customProperty"] as const;
 export const DataSyncContractVersion = 1;
 export const DataSyncMaxOptionsPerProperty = 20000;
+
+export const ResourceNamingTemplateFields = ["originalTitle","localizedTitle","attributes","year","season","type","seasonOrType","technicalAttributes"] as const;
+export const ResourceNamingDefaultTemplate = "{originalTitle}.{localizedTitle}.{attributes}" as const;

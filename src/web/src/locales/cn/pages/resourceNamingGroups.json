@@ -1,0 +1,19 @@
+{
+  "resourceNaming.groupEditor.title": "调整文件归属",
+  "resourceNaming.groupEditor.groupsHint": "选择需要一起调整的来源组。要把文件调到另一季，两个季都可以选入。",
+  "resourceNaming.groupEditor.filesHint": "勾选要调整的集、字幕或附属文件，指定目标，然后更新预览。确认应用时才会移动文件。",
+  "resourceNaming.groupEditor.filterGroups": "筛选来源组",
+  "resourceNaming.groupEditor.filterFiles": "按文件名或路径筛选",
+  "resourceNaming.groupEditor.destination": "选中文件的目标",
+  "resourceNaming.groupEditor.keep": "留在原处",
+  "resourceNaming.groupEditor.create": "新作品或新季目录…",
+  "resourceNaming.groupEditor.newName": "新目标目录名",
+  "resourceNaming.groupEditor.assign": "设置 {{count}} 个文件的归属",
+  "resourceNaming.groupEditor.pending": "请先为选中的文件设置归属，或取消勾选。",
+  "resourceNaming.groupEditor.selectPage": "选中本页文件",
+  "resourceNaming.groupEditor.fileDestination": "目标：{{path}}",
+  "resourceNaming.groupEditor.load": "查看这些组的文件",
+  "resourceNaming.groupEditor.update": "更新预览",
+  "resourceNaming.groupEditor.failed": "无法更新文件分组，请重试或重新扫描。",
+  "resourceNaming.groupEditor.empty": "没有符合条件的项目。"
+}

@@ -4863,6 +4863,99 @@ export interface BakabaseModulesAcquisitionModelsInputAcquisitionResumeInputMode
   signalJson: string;
 }
 
+export interface BakabaseModulesAcquisitionRenamingResourceNamingApplyInput {
+  rootPath: string;
+  planId: string;
+  items: BakabaseModulesAcquisitionRenamingResourceNamingSelection[];
+}
+
+export interface BakabaseModulesAcquisitionRenamingResourceNamingAssignment {
+  source: string;
+  targetName?: string;
+}
+
+export interface BakabaseModulesAcquisitionRenamingResourceNamingEpisodeGuide {
+  seriesTitle: string;
+  /** @format int32 */
+  season: number;
+  /** @format int32 */
+  firstAbsoluteNumber?: number;
+  /** @format int32 */
+  lastAbsoluteNumber?: number;
+  episodes: BakabaseModulesAcquisitionRenamingResourceNamingEpisodeMatch[];
+}
+
+export interface BakabaseModulesAcquisitionRenamingResourceNamingEpisodeMatch {
+  source: string;
+  /** @format int32 */
+  number: number;
+  /** @format int32 */
+  absoluteNumber?: number;
+  numbering: string;
+  evidenceUrl: string;
+}
+
+export interface BakabaseModulesAcquisitionRenamingResourceNamingItem {
+  id: string;
+  sources: string[];
+  suggestedName?: string;
+  evidenceUrl?: string;
+  note?: string;
+  status: string;
+  isDirectoryRename: boolean;
+  canRegroup: boolean;
+  episodeGuide?: BakabaseModulesAcquisitionRenamingResourceNamingEpisodeGuide;
+}
+
+export interface BakabaseModulesAcquisitionRenamingResourceNamingMember {
+  source: string;
+  groupId: string;
+  relativePath: string;
+}
+
+export interface BakabaseModulesAcquisitionRenamingResourceNamingOutcome {
+  id: string;
+  success: boolean;
+  message?: string;
+  batchId?: string;
+}
+
+export interface BakabaseModulesAcquisitionRenamingResourceNamingPreview {
+  planId: string;
+  rootPath: string;
+  items: BakabaseModulesAcquisitionRenamingResourceNamingItem[];
+}
+
+export interface BakabaseModulesAcquisitionRenamingResourceNamingPreviewInput {
+  rootPath: string;
+  providerId: string;
+  useAi: boolean;
+  includeChineseTitle: boolean;
+  targetLanguage?: string;
+  nameTemplate?: string;
+}
+
+export interface BakabaseModulesAcquisitionRenamingResourceNamingRegroupInput {
+  rootPath: string;
+  planId: string;
+  groupIds: string[];
+  assignments?: BakabaseModulesAcquisitionRenamingResourceNamingAssignment[];
+}
+
+export interface BakabaseModulesAcquisitionRenamingResourceNamingRegroupResult {
+  members: BakabaseModulesAcquisitionRenamingResourceNamingMember[];
+  preview?: BakabaseModulesAcquisitionRenamingResourceNamingPreview;
+}
+
+export interface BakabaseModulesAcquisitionRenamingResourceNamingResult {
+  items: BakabaseModulesAcquisitionRenamingResourceNamingOutcome[];
+}
+
+export interface BakabaseModulesAcquisitionRenamingResourceNamingSelection {
+  id: string;
+  targetName: string;
+}
+
 export interface BakabaseModulesAliasAbstractionsModelsDomainAlias {
   text: string;
   preferred?: string;
@@ -14032,6 +14125,27 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesA
   code: number;
   message?: string;
   data?: BakabaseModulesAcquisitionModelsDomainAcquisitionOptions;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesAcquisitionRenamingResourceNamingPreview {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesAcquisitionRenamingResourceNamingPreview;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesAcquisitionRenamingResourceNamingRegroupResult {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesAcquisitionRenamingResourceNamingRegroupResult;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesAcquisitionRenamingResourceNamingResult {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesAcquisitionRenamingResourceNamingResult;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesBittorrentModelsBtDownloadJob {
@@ -42193,6 +42307,150 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
     saveResourceMovePanelOptionsUrl: () => {
       const baseUrl = this.baseUrl || "";
       let path = `/resource-move/panel-options`;
+
+      return baseUrl + path;
+    },
+  };
+  resourceNaming = {
+    /**
+     * No description
+     *
+     * @tags ResourceNaming
+     * @name GetResourceNamingProviders
+     * @request GET:/resource-naming/providers
+     */
+    getResourceNamingProviders: (params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsListResponse1SystemString, any>({
+        path: `/resource-naming/providers`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getResourceNamingProviders
+     * @name getResourceNamingProvidersUrl
+     */
+    getResourceNamingProvidersUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource-naming/providers`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags ResourceNaming
+     * @name GetResourceNamingLanguages
+     * @request GET:/resource-naming/providers/{providerId}/languages
+     */
+    getResourceNamingLanguages: (providerId: string, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsListResponse1SystemString, any>({
+        path: `/resource-naming/providers/${providerId}/languages`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ResourceNaming
+     * @name PreviewResourceNaming
+     * @request POST:/resource-naming/preview
+     */
+    previewResourceNaming: (
+      data: BakabaseModulesAcquisitionRenamingResourceNamingPreviewInput,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesAcquisitionRenamingResourceNamingPreview,
+        any
+      >({
+        path: `/resource-naming/preview`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for previewResourceNaming
+     * @name previewResourceNamingUrl
+     */
+    previewResourceNamingUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource-naming/preview`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags ResourceNaming
+     * @name RegroupResourceNaming
+     * @request POST:/resource-naming/regroup
+     */
+    regroupResourceNaming: (
+      data: BakabaseModulesAcquisitionRenamingResourceNamingRegroupInput,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesAcquisitionRenamingResourceNamingRegroupResult,
+        any
+      >({
+        path: `/resource-naming/regroup`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for regroupResourceNaming
+     * @name regroupResourceNamingUrl
+     */
+    regroupResourceNamingUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource-naming/regroup`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags ResourceNaming
+     * @name ApplyResourceNaming
+     * @request POST:/resource-naming/apply
+     */
+    applyResourceNaming: (
+      data: BakabaseModulesAcquisitionRenamingResourceNamingApplyInput,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesAcquisitionRenamingResourceNamingResult,
+        any
+      >({
+        path: `/resource-naming/apply`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for applyResourceNaming
+     * @name applyResourceNamingUrl
+     */
+    applyResourceNamingUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource-naming/apply`;
 
       return baseUrl + path;
     },

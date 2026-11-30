@@ -91,6 +91,7 @@ import WorkflowEditorPage from "@/pages/workflow/editor";
 import { SteamIcon, DLsiteIcon, ExHentaiIcon } from "@/components/SourceIcons";
 
 const BtDownloadsPage = lazy(() => import("@/pages/bt-downloads"));
+const ResourceNamingPage = lazy(() => import("@/pages/resource-naming"));
 const DataSyncPage = lazy(() => import("@/features/data-sync/DataSyncPage"));
 const DependenciesRedirect = lazy(() => import("@/components/Dependency/DependenciesRedirect"));
 
@@ -392,6 +393,14 @@ export const routesMenuConfig: RouteMenuItem[] = [
         layout: "basic",
         menu: true,
         isBeta: true,
+      },
+      {
+        name: "resourceNaming.title",
+        path: "/resource-naming",
+        component: ResourceNamingPage,
+        icon: AiOutlineForm,
+        layout: "basic",
+        menu: true,
       },
       {
         name: "menu.postParser",

@@ -53,6 +53,7 @@ import enWorkflowFileRecovery from "@/locales/en/pages/workflowFileRecovery.json
 import enWorkflowProcessingEditor from "@/locales/en/pages/workflowProcessingEditor.json";
 import enWorkflowTriggers from "@/locales/en/pages/workflowTriggers.json";
 import enAcquisition from "@/locales/en/pages/acquisition.json";
+import enResourceNaming from "@/locales/en/pages/resourceNaming.json";
 import enAcquisitionRecords from "@/locales/en/pages/acquisitionRecords.json";
 import enAcquisitionDirectories from "@/locales/en/pages/acquisitionDirectories.json";
 import enCollection from "@/locales/en/pages/collection.json";
@@ -86,6 +87,8 @@ import enNotificationCenter from "@/locales/en/components/notificationCenter.jso
 import enHelpCenter from "@/locales/en/components/helpCenter.json";
 import enHelpCollection from "@/locales/en/components/helpCollection.json";
 import enHelpCollectionMemo from "@/locales/en/components/helpCollectionMemo.json";
+import enHelpResourceNaming from "@/locales/en/components/helpResourceNaming.json";
+import enResourceNamingGroups from "@/locales/en/pages/resourceNamingGroups.json";
 import enHelpSubscription from "@/locales/en/components/helpSubscription.json";
 import enHelpAcquisition from "@/locales/en/components/helpAcquisition.json";
 import enHelpMultiDevice from "@/locales/en/components/helpMultiDevice.json";
@@ -145,6 +148,7 @@ import cnWorkflowFileRecovery from "@/locales/cn/pages/workflowFileRecovery.json
 import cnWorkflowProcessingEditor from "@/locales/cn/pages/workflowProcessingEditor.json";
 import cnWorkflowTriggers from "@/locales/cn/pages/workflowTriggers.json";
 import cnAcquisition from "@/locales/cn/pages/acquisition.json";
+import cnResourceNaming from "@/locales/cn/pages/resourceNaming.json";
 import cnAcquisitionRecords from "@/locales/cn/pages/acquisitionRecords.json";
 import cnAcquisitionDirectories from "@/locales/cn/pages/acquisitionDirectories.json";
 import cnCollection from "@/locales/cn/pages/collection.json";
@@ -178,6 +182,8 @@ import cnNotificationCenter from "@/locales/cn/components/notificationCenter.jso
 import cnHelpCenter from "@/locales/cn/components/helpCenter.json";
 import cnHelpCollection from "@/locales/cn/components/helpCollection.json";
 import cnHelpCollectionMemo from "@/locales/cn/components/helpCollectionMemo.json";
+import cnHelpResourceNaming from "@/locales/cn/components/helpResourceNaming.json";
+import cnResourceNamingGroups from "@/locales/cn/pages/resourceNamingGroups.json";
 import cnHelpSubscription from "@/locales/cn/components/helpSubscription.json";
 import cnHelpAcquisition from "@/locales/cn/components/helpAcquisition.json";
 import cnHelpMultiDevice from "@/locales/cn/components/helpMultiDevice.json";
@@ -237,6 +243,7 @@ const enResources = {
   ...enWorkflowProcessingEditor,
   ...enWorkflowTriggers,
   ...enAcquisition,
+  ...enResourceNaming,
   ...enAcquisitionRecords,
   ...enAcquisitionDirectories,
   ...enCollection,
@@ -269,6 +276,8 @@ const enResources = {
   ...enHelpCenter,
   ...enHelpCollection,
   ...enHelpCollectionMemo,
+  ...enHelpResourceNaming,
+  ...enResourceNamingGroups,
   ...enHelpSubscription,
   ...enHelpAcquisition,
   ...enHelpMultiDevice,
@@ -329,6 +338,7 @@ const cnResources = {
   ...cnWorkflowProcessingEditor,
   ...cnWorkflowTriggers,
   ...cnAcquisition,
+  ...cnResourceNaming,
   ...cnAcquisitionRecords,
   ...cnAcquisitionDirectories,
   ...cnCollection,
@@ -361,6 +371,8 @@ const cnResources = {
   ...cnHelpCenter,
   ...cnHelpCollection,
   ...cnHelpCollectionMemo,
+  ...cnHelpResourceNaming,
+  ...cnResourceNamingGroups,
   ...cnHelpSubscription,
   ...cnHelpAcquisition,
   ...cnHelpMultiDevice,

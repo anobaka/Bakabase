@@ -135,6 +135,8 @@ public class ResourceMoveContextTests
 
     private sealed class RecordingMoveService : IResourceMoveService
     {
+        public Task<SingletonResponse<ResourceMoveBatchViewModel>> RenameDirectory(int id, string expectedSource,
+            string destinationParent, string newName, string requestId) => throw new NotSupportedException();
         public int PreviewCalls;
         public int CreateCalls;
         public int[]? LastResourceIds;
