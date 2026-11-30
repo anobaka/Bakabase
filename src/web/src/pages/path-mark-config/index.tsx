@@ -98,7 +98,7 @@ const FullPathMarkConfig = () => {
               startContent={<AiOutlineFolderAdd />}
               onPress={() => navigate(quickImportPath({ path: rootPath }))}
             >
-              {t("quickImport.entry")}
+              {t("pathMarkConfig.action.useSetupWizard")}
             </Button>
             {/* View all marks button */}
             <Button

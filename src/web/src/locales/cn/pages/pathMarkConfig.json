@@ -185,6 +185,7 @@
   "pathMarkConfig.tip.clickToEditRightClickDelete": "点击编辑，右键删除",
   "pathMarkConfig.status.overallSyncProgress": "整体同步进度: {{progress}}%",
   "pathMarkConfig.tip.recheckAfter": "重新检查于",
+  "pathMarkConfig.action.useSetupWizard": "使用配置向导",
   "pathMarkConfig.action.viewAllMarks": "查看全部标记",
   "pathMarkConfig.label.nextStepHint": "同步后可浏览资源，也可继续管理规则与资源扩展。",
   "pathMarkConfig.action.goToResourceProfile": "配置资源扩展",

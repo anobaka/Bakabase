@@ -185,6 +185,7 @@
   "pathMarkConfig.tip.clickToEditRightClickDelete": "Click to edit, right-click to delete",
   "pathMarkConfig.status.overallSyncProgress": "Overall sync progress: {{progress}}%",
   "pathMarkConfig.tip.recheckAfter": "Re-check after",
+  "pathMarkConfig.action.useSetupWizard": "Use setup wizard",
   "pathMarkConfig.action.viewAllMarks": "View All Marks",
   "pathMarkConfig.label.nextStepHint": "After syncing, browse resources or continue managing marks and resource profiles.",
   "pathMarkConfig.action.goToResourceProfile": "Configure Resource Profiles",
