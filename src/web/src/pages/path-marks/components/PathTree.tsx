@@ -12,6 +12,7 @@ import TreeNodeComponent from "./TreeNodeComponent";
 
 interface PathTreeProps {
   groups: PathMarkGroup[];
+  onResourceChangeSaved?: () => void;
   onSaveMark: (
     path: string,
     mark: BakabaseAbstractionsModelsDomainPathMark,
@@ -123,6 +124,7 @@ function collapseSingleChildPaths(node: PathTreeNode): PathTreeNode {
 const PathTree = ({
   groups,
   onSaveMark,
+  onResourceChangeSaved,
   onDeleteMark,
   onConfigureSubPathMarks,
   onDeletePathMarks,
@@ -157,6 +159,7 @@ const PathTree = ({
           onDeleteMark={onDeleteMark}
           onDeletePathMarks={onDeletePathMarks}
           onPasteMarks={onPasteMarks}
+          onResourceChangeSaved={onResourceChangeSaved}
           onSaveMark={onSaveMark}
         />
       ))}

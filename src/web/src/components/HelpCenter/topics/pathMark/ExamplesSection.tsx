@@ -1,13 +1,15 @@
 "use client";
 
 import type { TreeMarkType } from "./DirectoryTree";
+import type { HelpTopicContentProps } from "../../types";
 
 import { useTranslation } from "react-i18next";
 
 import DirectoryTree from "./DirectoryTree";
 import { pathMarkExamples } from "./examples";
 
-import { Chip } from "@/components/bakaui";
+import { Button, Chip } from "@/components/bakaui";
+import { quickImportPath } from "@/pages/path-mark-config/quickImport/routes";
 
 const markTypeColors: Record<TreeMarkType, string> = {
   resource: "bg-success",
@@ -15,7 +17,7 @@ const markTypeColors: Record<TreeMarkType, string> = {
   mediaLibrary: "bg-secondary",
 };
 
-const ExamplesSection = () => {
+const ExamplesSection = ({ onNavigate }: HelpTopicContentProps) => {
   const { t } = useTranslation();
 
   return (
@@ -63,6 +65,17 @@ const ExamplesSection = () => {
               <div className="text-xs text-default-700 bg-default-100 rounded px-2 py-1.5 mt-auto">
                 {t(`${base}.result`)}
               </div>
+              {example.id === "movieBasic" && onNavigate && (
+                <Button
+                  className="self-start"
+                  color="primary"
+                  size="sm"
+                  variant="flat"
+                  onPress={() => onNavigate(quickImportPath())}
+                >
+                  {t("helpCenter.localResource.action.preview")}
+                </Button>
+              )}
             </div>
           );
         })}

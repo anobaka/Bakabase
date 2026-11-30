@@ -10,6 +10,7 @@ import {
   AiOutlineInbox,
   AiOutlineNotification,
   AiOutlineProfile,
+  AiOutlineQuestionCircle,
   AiOutlineRocket,
   AiOutlineSync,
   AiOutlineTags,
@@ -25,6 +26,11 @@ import CollectionConceptDetail from "./topics/collection/ConceptDetail";
 import { collectionConcepts } from "./topics/collection/concepts";
 import CollectionMemoTopic from "./topics/collectionMemo";
 import GettingStartedTopic from "./topics/gettingStarted";
+import {
+  LocalResourceHelpArticle,
+  LocalResourceQuestions,
+  localResourceQuestions,
+} from "./topics/localResourceHelp";
 import MultiDeviceTopic from "./topics/multiDevice";
 import MultiDeviceConceptDetail from "./topics/multiDevice/ConceptDetail";
 import { multiDeviceConcepts } from "./topics/multiDevice/concepts";
@@ -56,6 +62,17 @@ export const helpTopics: HelpTopicDefinition[] = [
     titleKey: "helpCenter.topic.gettingStarted",
     icon: <AiOutlineRocket className="text-lg" />,
     Content: GettingStartedTopic,
+  },
+  {
+    id: "localResourceHelp",
+    titleKey: "helpCenter.topic.localResourceHelp",
+    icon: <AiOutlineQuestionCircle className="text-lg" />,
+    Content: LocalResourceQuestions,
+    concepts: localResourceQuestions.map(({ id }) => ({
+      id,
+      labelKey: `helpCenter.localResource.${id}.nav`,
+    })),
+    ConceptContent: LocalResourceHelpArticle,
   },
   {
     id: "pathMark",

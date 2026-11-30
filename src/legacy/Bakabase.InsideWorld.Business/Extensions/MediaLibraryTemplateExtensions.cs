@@ -48,6 +48,7 @@ public static class MediaLibraryTemplateExtensions
         services.AddScoped<ResourceStructureService>();
         services.AddScoped<IResourceMaterializationService, ResourceMaterializationService>();
         services.AddScoped<ResourceSyncService>();
+        services.AddScoped<ResourceReviewService>();
         services.AddSingleton<PathSyncManager>();
         services.AddHostedService(sp => sp.GetRequiredService<PathSyncManager>());
         services.AddSingleton<IPathMarkSyncService>(sp => sp.GetRequiredService<PathSyncManager>());

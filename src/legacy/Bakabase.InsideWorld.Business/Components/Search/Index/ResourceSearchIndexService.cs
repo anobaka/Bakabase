@@ -793,6 +793,10 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
         // Has local path: derived from Path, always indexed so both true and false are searchable.
         AddToValueIndex(PropertyPool.Internal, (int)InternalProperty.HasLocalPath,
             (!string.IsNullOrEmpty(dbModel.Path)).ToString(), resourceId, indexKeys);
+        var filesMissing = Abstractions.Models.Domain.Resource.AreFilesMissing(dbModel.Status, dbModel.Path,
+            sourceLinkMappings?.GetValueOrDefault(resourceId));
+        AddToValueIndex(PropertyPool.Internal, (int)InternalProperty.FilesMissing,
+            filesMissing.ToString(), resourceId, indexKeys);
 
         // Created at (range index)
         AddToRangeIndex(PropertyPool.Internal, (int)InternalProperty.CreatedAt,

@@ -273,7 +273,7 @@ describe("the dashboard's first-run welcome", () => {
   it("hands on to the notices when the welcome is closed without going anywhere", async () => {
     await renderDashboard();
 
-    await click("helpCenter.action.getStarted");
+    await click("common.action.close");
 
     expect(api.navigate).not.toHaveBeenCalled();
     expect(dialogs()).toEqual(["notices.dialog.title"]);

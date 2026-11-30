@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bakabase.Abstractions.Components;
 using Bakabase.Abstractions.Components.Configuration;
+using Bakabase.Abstractions.Components.FileSystem;
 using Bakabase.Abstractions.Extensions;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
@@ -25,6 +26,7 @@ namespace Bakabase.InsideWorld.Business.Components.Resolvers;
 /// </summary>
 public class FileSystemResolver : IResourceResolver
 {
+    private readonly IUserStoragePolicy _storage;
     private readonly IExtensionGroupService _extensionGroupService;
     private readonly IResourceProfileService _resourceProfileService;
     private readonly ISystemPlayer _systemPlayer;
@@ -34,12 +36,14 @@ public class FileSystemResolver : IResourceResolver
         IExtensionGroupService extensionGroupService,
         IResourceProfileService resourceProfileService,
         ISystemPlayer systemPlayer,
-        ILogger<FileSystemResolver> logger)
+        ILogger<FileSystemResolver> logger,
+        IUserStoragePolicy storage)
     {
         _extensionGroupService = extensionGroupService;
         _resourceProfileService = resourceProfileService;
         _systemPlayer = systemPlayer;
         _logger = logger;
+        _storage = storage;
     }
 
     public ResourceSource Source => ResourceSource.PathMark;
@@ -176,7 +180,7 @@ public class FileSystemResolver : IResourceResolver
         var matchedPaths = new List<string>();
         var normalizedRoot = rootPath.StandardizePath()!;
 
-        if (!Directory.Exists(normalizedRoot)) return matchedPaths;
+        if (!_storage.IsPathAllowed(normalizedRoot) || !Directory.Exists(normalizedRoot)) return matchedPaths;
 
         try
         {
@@ -260,13 +264,47 @@ public class FileSystemResolver : IResourceResolver
         return matchedPaths;
     }
 
-    private static List<string> GetAllEntries(string rootPath, PathFilterFsType? fsTypeFilter,
+    private static bool MatchesEntry(bool directory, string path, PathFilterFsType? filter, List<string>? extensions) =>
+        directory ? filter is null or PathFilterFsType.Directory :
+        filter is null or PathFilterFsType.File &&
+        (extensions is not {Count: > 0} || extensions.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase)));
+
+    private IEnumerable<(string Path, bool IsDirectory, int Depth)> EnumerateMountedEntries(string root, int maxDepth,
+        CancellationToken ct)
+    {
+        var pending = new Stack<(string Path, int Depth)>();
+        var visited = new HashSet<string>(StringComparer.Ordinal) {Path.GetFullPath(root)};
+        pending.Push((root, 0));
+        while (pending.TryPop(out var current))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!_storage.IsPathAllowed(current.Path)) continue;
+            foreach (var entry in Directory.EnumerateFileSystemEntries(current.Path))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!_storage.IsPathAllowed(entry)) continue;
+                var directory = Directory.Exists(entry);
+                var depth = current.Depth + 1;
+                yield return (entry, directory, depth);
+                if (!directory || depth >= maxDepth) continue;
+                var info = new DirectoryInfo(entry);
+                var resolved = info.LinkTarget == null ? info.FullName : info.ResolveLinkTarget(true)?.FullName;
+                if (resolved != null && visited.Add(resolved)) pending.Push((entry, depth));
+            }
+        }
+    }
+
+    private List<string> GetAllEntries(string rootPath, PathFilterFsType? fsTypeFilter,
         List<string>? extensions, CancellationToken ct)
     {
         var entries = new List<string>();
 
         try
         {
+            if (_storage.IsRestricted)
+                return EnumerateMountedEntries(rootPath, int.MaxValue, ct)
+                    .Where(entry => MatchesEntry(entry.IsDirectory, entry.Path, fsTypeFilter, extensions))
+                    .Select(entry => entry.Path.StandardizePath()!).ToList();
             if (fsTypeFilter == null || fsTypeFilter == PathFilterFsType.Directory)
             {
                 foreach (var dir in Directory.EnumerateDirectories(rootPath, "*", SearchOption.AllDirectories))
@@ -303,13 +341,17 @@ public class FileSystemResolver : IResourceResolver
         return entries;
     }
 
-    private static List<string> GetEntriesAtLayer(string rootPath, int layer, PathFilterFsType? fsTypeFilter,
+    private List<string> GetEntriesAtLayer(string rootPath, int layer, PathFilterFsType? fsTypeFilter,
         List<string>? extensions, CancellationToken ct)
     {
         var entries = new List<string>();
 
         try
         {
+            if (_storage.IsRestricted && layer > 0)
+                return EnumerateMountedEntries(rootPath, layer, ct)
+                    .Where(entry => entry.Depth == layer && MatchesEntry(entry.IsDirectory, entry.Path, fsTypeFilter, extensions))
+                    .Select(entry => entry.Path.StandardizePath()!).ToList();
             var currentPaths = new List<string> { rootPath };
 
             for (int i = 1; i <= layer; i++)
@@ -369,7 +411,7 @@ public class FileSystemResolver : IResourceResolver
         return entries.Select(x => x.StandardizePath()!).ToList();
     }
 
-    private static List<string> GetParentAtLayer(string rootPath, int absLayer, PathFilterFsType? fsTypeFilter)
+    private List<string> GetParentAtLayer(string rootPath, int absLayer, PathFilterFsType? fsTypeFilter)
     {
         var entries = new List<string>();
 
@@ -387,6 +429,7 @@ public class FileSystemResolver : IResourceResolver
                 currentPath = parentPath;
             }
 
+            if (!_storage.IsPathAllowed(currentPath)) return entries;
             if (Directory.Exists(currentPath))
             {
                 if (fsTypeFilter == null || fsTypeFilter == PathFilterFsType.Directory)

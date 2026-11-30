@@ -141,7 +141,8 @@ export type Resource = {
   owner?: ManagementSource;
   id: number;
   mediaLibraryId: number;
-  categoryId: number;
+  /** Legacy category metadata, when supplied by the server. */
+  categoryId?: number;
   status: ResourceStatus;
   sourceLinks?: ResourceSourceLink[];
   fileName?: string;
@@ -154,6 +155,8 @@ export type Resource = {
    * the user intends to acquire.
    */
   hasLocalPath: boolean;
+  /** The last successful scan confirmed this path-mark resource was absent. */
+  filesMissing?: boolean;
   parentId?: number;
   hasChildren: boolean;
   isFile: boolean;

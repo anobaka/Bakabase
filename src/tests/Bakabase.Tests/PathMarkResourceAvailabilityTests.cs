@@ -124,6 +124,49 @@ public sealed class PathMarkResourceAvailabilityTests
             progress, null, new PauseToken(), ct);
 
     [TestMethod]
+    public async Task MissingCleanupRechecksStorageOwnershipAndReappearingFiles()
+    {
+        var gone = await AddResource(Path.Combine(_media, "gone.mkv"), ResourceStatus.Absent, true, ResourceSource.PathMark);
+        var back = await AddResource(Path.Combine(_media, "back.mkv"), ResourceStatus.Absent, true, ResourceSource.PathMark);
+        var offline = await AddResource(Path.Combine(_media, "offline", "lost.mkv"), ResourceStatus.Absent, true, ResourceSource.PathMark);
+        var mixed = await AddResource(Path.Combine(_media, "mixed.mkv"), ResourceStatus.Absent, true, ResourceSource.PathMark, ResourceSource.Steam);
+        var placeholder = await AddResource(null, ResourceStatus.Absent, false, ResourceSource.Steam);
+        await File.WriteAllTextAsync(back.Path!, "returned");
+        var review = _services.GetRequiredService<ResourceReviewService>();
+        var all = await review.GetMissingIds(default);
+        CollectionAssert.AreEquivalent(new[] { gone.Id, back.Id, offline.Id }, all);
+        var page = await review.GetMissing(2, 2, default);
+        Assert.AreEqual(3, page.TotalCount);
+        Assert.AreEqual(1, page.Data!.Count);
+        var selected = all.Concat(new[] { mixed.Id, placeholder.Id, gone.Id }).ToArray();
+        Assert.AreEqual(1, await review.RemoveMissing(selected, default));
+        Assert.AreEqual(0, await review.RemoveMissing(selected, default));
+        Assert.AreEqual("returned", await File.ReadAllTextAsync(back.Path!));
+        CollectionAssert.AreEquivalent(new[] { back.Id, offline.Id, mixed.Id, placeholder.Id },
+            (await Resources.GetAll()).Select(r => r.Id).ToArray());
+    }
+
+    [TestMethod]
+    public async Task MarkResultPageCountsOnlyCollectedMatchesAndRespectsItsFileFilter()
+    {
+        var root = Path.Combine(_media, "films");
+        Directory.CreateDirectory(root);
+        var mark = await AddMark(root, fsType: PathFilterFsType.File, extensions: [".mkv"]);
+        var existing = await AddResource(Path.Combine(root, "existing.mkv"), ResourceStatus.Active, true, ResourceSource.PathMark);
+        await AddResource(Path.Combine(root, "subtitles.srt"), ResourceStatus.Active, true, ResourceSource.PathMark);
+        await AddResource(Path.Combine(root, "missing.mkv"), ResourceStatus.Absent, true, ResourceSource.PathMark);
+        await AddResource(Path.Combine(_media, "outside.mkv"), ResourceStatus.Active, true, ResourceSource.PathMark);
+        Db.PathMarks.Add(new PathMarkDbModel
+            { Path = Path.Combine(_media, "unrelated"), Type = PathMarkType.Resource, ConfigJson = "invalid" });
+        await Db.SaveChangesAsync();
+        var review = _services.GetRequiredService<ResourceReviewService>();
+        var result = await review.GetMarkResources(mark.Id, 1, 10, default);
+        Assert.AreEqual(1, result!.TotalCount);
+        Assert.AreEqual(existing.Id, result.Data!.Single().Id);
+        Assert.IsNull(await review.GetMarkResources(int.MaxValue, 1, 10, default));
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task DeletedResourceBecomesAbsentAndReappearingResourceBecomesActiveWithoutLosingMetadata(bool isFile)

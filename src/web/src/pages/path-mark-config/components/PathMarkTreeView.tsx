@@ -3,7 +3,7 @@
 import type { Entry } from "@/core/models/FileExplorer/Entry";
 import type { BakabaseAbstractionsModelsDomainPathMark } from "@/sdk/Api";
 
-import React, { useCallback } from "react";
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { MenuItem } from "@szhsin/react-menu";
 import { AiOutlineAim, AiOutlineCopy } from "react-icons/ai";
@@ -17,8 +17,9 @@ import PasteMarksButton from "./PasteMarksButton";
 import CopyMarksSidebar from "./CopyMarksSidebar";
 
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import { toast, Modal, Checkbox } from "@/components/bakaui";
+import { toast } from "@/components/bakaui";
 import { FileExplorer } from "@/components/FileExplorer";
+import DeletePathMarkModal from "@/pages/path-mark-config/components/DeletePathMarkModal";
 import BApi from "@/sdk/BApi";
 import { PathMarkType } from "@/sdk/constants";
 import { useCopyMarksStore } from "@/stores/copyMarks";
@@ -79,83 +80,11 @@ const PathMarkTreeView = ({ rootPath, onMarksChanged, onInitialized }: PathMarkT
   );
 
   const handleDeleteMark = useCallback(
-    async (entry: Entry, mark: BakabaseAbstractionsModelsDomainPathMark) => {
-      const markId = mark?.id;
-
-      if (!markId) {
-        console.error("Mark has no id, cannot delete");
-
-        return;
-      }
-
-      let removeEffects = true;
-
-      const confirmed = await new Promise<boolean>((resolve) => {
-        const ModalContent = () => {
-          const [checked, setChecked] = React.useState(true);
-
-          return (
-            <div>
-              <p>{t("pathMarkConfig.confirm.deleteMarkQuestion")}</p>
-              <p className="text-sm text-default-500 mt-2">
-                {t("common.label.path")}: {entry.path}
-              </p>
-              <p className="text-sm text-default-500">
-                {t("common.label.priority")}: {mark.priority}
-              </p>
-              <div className="mt-4">
-                <Checkbox
-                  isSelected={checked}
-                  onValueChange={(v) => {
-                    setChecked(v);
-                    removeEffects = v;
-                  }}
-                >
-                  {t("pathMarkConfig.confirm.removeEffects")}
-                </Checkbox>
-                <p className="text-xs text-default-400 mt-1 ml-7">
-                  {checked
-                    ? t("pathMarkConfig.confirm.removeEffects.checked")
-                    : t("pathMarkConfig.confirm.removeEffects.unchecked")}
-                </p>
-              </div>
-            </div>
-          );
-        };
-
-        const modal = createPortal(Modal, {
-          defaultVisible: true,
-          title: t("pathMarkConfig.confirm.deleteMarkTitle"),
-          children: <ModalContent />,
-          footer: {
-            actions: ["cancel", "ok"],
-            okProps: {
-              color: "danger",
-              children: t("common.action.delete"),
-            },
-          },
-          onOk: () => {
-            resolve(true);
-            modal.destroy();
-          },
-          onDestroyed: () => {
-            resolve(false);
-          },
-        });
-      });
-
-      if (confirmed) {
-        try {
-          await BApi.pathMark.softDeletePathMark(markId, { removeEffects });
-          toast.success(t("pathMarkConfig.success.markDeleted"));
-          notifyMarksChanged();
-        } catch (error) {
-          console.error("Failed to delete mark", error);
-          toast.danger(t("pathMarkConfig.error.deleteMark"));
-        }
-      }
+    (_entry: Entry, mark: BakabaseAbstractionsModelsDomainPathMark) => {
+      if (!mark.id) return;
+      createPortal(DeletePathMarkModal, { mark, onChanged: notifyMarksChanged });
     },
-    [createPortal, t, notifyMarksChanged],
+    [createPortal, notifyMarksChanged],
   );
 
   // Render function to display path marks after entry name

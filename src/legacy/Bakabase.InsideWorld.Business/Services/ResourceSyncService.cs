@@ -84,6 +84,20 @@ public partial class ResourceSyncService : ScopedService
         PauseToken pt,
         CancellationToken ct)
     {
+        if (source != ResourceSource.PathMark)
+            return await RunSync(source, onProgressChange, onProcessChange, pt, ct);
+
+        // An older discovery pass must finish before a reviewed edit may retire its resources.
+        await ResourceMarkEditGate.WaitAsync(ct);
+        try { return await RunSync(source, onProgressChange, onProcessChange, pt, ct); }
+        finally { ResourceMarkEditGate.Release(); }
+    }
+
+    internal static readonly SemaphoreSlim ResourceMarkEditGate = new(1, 1);
+
+    private async Task<ResourceSyncResult> RunSync(ResourceSource source, Func<int, Task>? onProgressChange,
+        Func<BTaskText?, Task>? onProcessChange, PauseToken pt, CancellationToken ct)
+    {
         var result = new ResourceSyncResult();
         var sw = Stopwatch.StartNew();
 
@@ -713,26 +727,7 @@ public partial class ResourceSyncService : ScopedService
         foreach (var mark in deleting.Concat(active))
         {
             ct.ThrowIfCancellationRequested();
-            var config = JsonConvert.DeserializeObject<ResourceMarkConfig>(mark.ConfigJson)
-                         ?? throw new InvalidOperationException($"Resource mark {mark.Id} has no matching configuration.");
-            if (config.MatchMode is not (PathMatchMode.Layer or PathMatchMode.Regex) ||
-                config.MatchMode == PathMatchMode.Layer && !config.Layer.HasValue ||
-                config.MatchMode == PathMatchMode.Regex && string.IsNullOrWhiteSpace(config.Regex) ||
-                config.ApplyScope is not (PathMarkApplyScope.MatchedOnly or PathMarkApplyScope.MatchedAndSubdirectories) ||
-                config.FsTypeFilter is not (null or PathFilterFsType.File or PathFilterFsType.Directory))
-                throw new InvalidOperationException($"Resource mark {mark.Id} has an invalid matching configuration.");
-            if (config.ExtensionGroupIds is {Count: > 0})
-            {
-                var extensions = new List<string>(config.Extensions ?? []);
-                foreach (var groupId in config.ExtensionGroupIds)
-                {
-                    if (!groups.TryGetValue(groupId, out var group))
-                        throw new InvalidOperationException($"Resource mark {mark.Id} refers to missing extension group {groupId}.");
-                    extensions.AddRange(group.Extensions ?? []);
-                }
-                config.Extensions = extensions.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            }
-            configs[mark.Id] = config;
+            configs[mark.Id] = ResourceMarkRules.Resolve(mark.Id, mark.ConfigJson, groups);
         }
         var boundaryPaths = active.Where(m => configs[m.Id].IsResourceBoundary).Select(m => m.Path).ToArray();
         // Prepare every rule before touching resource rows, including empty/missing directories.

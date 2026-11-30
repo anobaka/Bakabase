@@ -10,6 +10,7 @@ export interface PathMarkConcept {
  * wording can be reused by inline tips later without drifting.
  */
 export const pathMarkConcepts: PathMarkConcept[] = [
+  { id: "mediaLibrary" },
   { id: "layer", hasExample: true },
   { id: "regex", hasExample: true },
   { id: "matchMode" },

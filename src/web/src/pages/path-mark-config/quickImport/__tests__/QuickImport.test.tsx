@@ -1,0 +1,141 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, useLocation, useSearchParams } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import QuickImport from "../QuickImport";
+
+import { PathMarkSyncStatus, PathMarkType } from "@/sdk/constants";
+
+const { preview, ensure, queue, mark, matches } = vi.hoisted(() => ({
+  preview: vi.fn(),
+  ensure: vi.fn(),
+  queue: vi.fn(),
+  mark: vi.fn(),
+  matches: vi.fn(),
+}));
+const translate = (key: string, values?: { count?: number }) =>
+  key + (values?.count == null ? "" : ` ${values.count}`);
+
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: translate }) }));
+vi.mock("@/sdk/BApi", () => ({
+  default: {
+    mediaLibraryV2: { getAllMediaLibraryV2: async () => ({ data: [{ id: 7, name: "Movies" }] }) },
+    pathMark: {
+      previewPathMarkMatchedPaths: preview,
+      ensureQuickImport: ensure,
+      startPathMarkSync: queue,
+      getPathMark: mark,
+      getPathMarkResources: matches,
+    },
+  },
+}));
+vi.mock("@/stores/options", () => ({
+  useResourceOptionsStore: (select: any) => select({ data: {} }),
+}));
+vi.mock("@/features/management/mediaLibraryChoiceOrder", () => ({
+  useConfiguredMediaLibraryChoices: (choices: unknown[]) => ({ choices }),
+}));
+vi.mock("@/components/HelpCenter", () => ({ HelpCenterButton: () => null }));
+vi.mock("@/components/FileSystemSelector", () => ({ FileSystemSelectorButton: () => null }));
+vi.mock("@/components/FileExplorer", () => ({
+  FileExplorer: ({ onSelected }: any) => (
+    <button onClick={() => onSelected([{ path: "/films/Arrival", isDirectoryOrDrive: true }])}>
+      Arrival
+    </button>
+  ),
+}));
+vi.mock("@/components/bakaui", () => ({
+  Button: ({ children, onPress, isDisabled }: any) => (
+    <button disabled={isDisabled} onClick={onPress}>
+      {children}
+    </button>
+  ),
+  Select: ({ selectedKeys }: any) => <span>library {selectedKeys[0]}</span>,
+  Card: ({ children }: any) => <section>{children}</section>,
+  CardBody: ({ children }: any) => <div>{children}</div>,
+  Spinner: () => null,
+}));
+
+const Probe = () => {
+  const [params] = useSearchParams();
+  const { pathname, search } = useLocation();
+
+  return pathname === "/resource" ? <p>{search}</p> : <QuickImport key={search} params={params} />;
+};
+const open = () =>
+  render(
+    <MemoryRouter initialEntries={["/path-mark-config?quick=1&path=%2Ffilms&libraryId=7"]}>
+      <Probe />
+    </MemoryRouter>,
+  );
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  preview.mockResolvedValue({
+    data: Array.from({ length: 8 }, (_, i) => ({ path: `/films/${i}` })),
+  });
+  ensure.mockResolvedValue({
+    data: {
+      matchedPathCount: 8,
+      alreadyCollectedCount: 8,
+      marks: [
+        { id: 2, type: PathMarkType.Resource },
+        { id: 3, type: PathMarkType.MediaLibrary },
+      ],
+    },
+  });
+  queue.mockResolvedValue({ code: 0 });
+  mark.mockImplementation(async (id: number) => ({
+    data: {
+      id,
+      type: id === 2 ? PathMarkType.Resource : PathMarkType.MediaLibrary,
+      path: "/films",
+      syncStatus: PathMarkSyncStatus.Synced,
+    },
+  }));
+  matches.mockResolvedValue({ data: [{ id: 1 }], totalCount: 8 });
+});
+afterEach(cleanup);
+
+describe("quick import", () => {
+  it("keeps the originating library, shows an honest sample, and opens every matched resource", async () => {
+    open();
+    fireEvent.click(screen.getByText("Arrival"));
+    await screen.findByText("quickImport.previewCount 8");
+    expect(screen.getByText("quickImport.sampleCount 5")).toBeTruthy();
+    expect(screen.getByText("library 7")).toBeTruthy();
+    fireEvent.click(screen.getByText("quickImport.saveSync"));
+    await screen.findByText("quickImport.resultCount 8");
+    expect(screen.getByText("quickImport.allAlreadyCollected")).toBeTruthy();
+    expect(ensure).toHaveBeenCalledWith(
+      { mediaLibraryId: 7, resourceConfigJson: expect.any(String) },
+      { path: "/films" },
+    );
+    expect(queue).toHaveBeenCalledWith([2, 3]);
+    fireEvent.click(screen.getByText("quickImport.viewResults"));
+    expect(await screen.findByText("?pathMarkId=2")).toBeTruthy();
+  });
+  it("retries only queueing if both marks were saved and sync failed to start", async () => {
+    queue.mockRejectedValueOnce(new Error("offline"));
+    let status = PathMarkSyncStatus.Pending;
+
+    mark.mockImplementation(async (id: number) => ({
+      data: {
+        id,
+        type: id === 2 ? PathMarkType.Resource : PathMarkType.MediaLibrary,
+        path: "/films",
+        syncStatus: status,
+      },
+    }));
+    open();
+    fireEvent.click(screen.getByText("Arrival"));
+    await screen.findByText("quickImport.previewCount 8");
+    fireEvent.click(screen.getByText("quickImport.saveSync"));
+    await screen.findByText("quickImport.queueFailed");
+    status = PathMarkSyncStatus.Synced;
+    fireEvent.click(screen.getByText("pathMarkConfig.action.syncNow"));
+    await waitFor(() => expect(queue).toHaveBeenCalledTimes(2));
+    await screen.findByText("quickImport.resultCount 8");
+    expect(ensure).toHaveBeenCalledTimes(1);
+  });
+});

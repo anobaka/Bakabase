@@ -1561,7 +1561,8 @@ export enum InternalProperty {
   Source = 26,
   HealthScore = 28,
   CollectionMulti = 29,
-  HasLocalPath = 30
+  HasLocalPath = 30,
+  FilesMissing = 31
 }
 
 export const internalProperties = [
@@ -1579,7 +1580,8 @@ export const internalProperties = [
   { label: 'Source', value: InternalProperty.Source },
   { label: 'HealthScore', value: InternalProperty.HealthScore },
   { label: 'CollectionMulti', value: InternalProperty.CollectionMulti },
-  { label: 'HasLocalPath', value: InternalProperty.HasLocalPath }
+  { label: 'HasLocalPath', value: InternalProperty.HasLocalPath },
+  { label: 'FilesMissing', value: InternalProperty.FilesMissing }
 ] as const;
 
 export const InternalPropertyLabel: Record<InternalProperty, string> = {
@@ -1597,7 +1599,8 @@ export const InternalPropertyLabel: Record<InternalProperty, string> = {
   [InternalProperty.Source]: 'Source',
   [InternalProperty.HealthScore]: 'HealthScore',
   [InternalProperty.CollectionMulti]: 'CollectionMulti',
-  [InternalProperty.HasLocalPath]: 'HasLocalPath'
+  [InternalProperty.HasLocalPath]: 'HasLocalPath',
+  [InternalProperty.FilesMissing]: 'FilesMissing'
 };
 
 export enum MediaLibraryTemplateAdditionalItem {
@@ -3204,7 +3207,8 @@ export enum ResourceProperty {
   Name = 27,
   HealthScore = 28,
   CollectionMulti = 29,
-  HasLocalPath = 30
+  HasLocalPath = 30,
+  FilesMissing = 31
 }
 
 export const resourceProperties = [
@@ -3227,7 +3231,8 @@ export const resourceProperties = [
   { label: 'Name', value: ResourceProperty.Name },
   { label: 'HealthScore', value: ResourceProperty.HealthScore },
   { label: 'CollectionMulti', value: ResourceProperty.CollectionMulti },
-  { label: 'HasLocalPath', value: ResourceProperty.HasLocalPath }
+  { label: 'HasLocalPath', value: ResourceProperty.HasLocalPath },
+  { label: 'FilesMissing', value: ResourceProperty.FilesMissing }
 ] as const;
 
 export const ResourcePropertyLabel: Record<ResourceProperty, string> = {
@@ -3250,7 +3255,8 @@ export const ResourcePropertyLabel: Record<ResourceProperty, string> = {
   [ResourceProperty.Name]: 'Name',
   [ResourceProperty.HealthScore]: 'HealthScore',
   [ResourceProperty.CollectionMulti]: 'CollectionMulti',
-  [ResourceProperty.HasLocalPath]: 'HasLocalPath'
+  [ResourceProperty.HasLocalPath]: 'HasLocalPath',
+  [ResourceProperty.FilesMissing]: 'FilesMissing'
 };
 
 export enum SearchableReservedProperty {
@@ -3267,7 +3273,8 @@ export enum SearchableReservedProperty {
   Source = 26,
   Name = 27,
   CollectionMulti = 29,
-  HasLocalPath = 30
+  HasLocalPath = 30,
+  FilesMissing = 31
 }
 
 export const searchableReservedProperties = [
@@ -3284,7 +3291,8 @@ export const searchableReservedProperties = [
   { label: 'Source', value: SearchableReservedProperty.Source },
   { label: 'Name', value: SearchableReservedProperty.Name },
   { label: 'CollectionMulti', value: SearchableReservedProperty.CollectionMulti },
-  { label: 'HasLocalPath', value: SearchableReservedProperty.HasLocalPath }
+  { label: 'HasLocalPath', value: SearchableReservedProperty.HasLocalPath },
+  { label: 'FilesMissing', value: SearchableReservedProperty.FilesMissing }
 ] as const;
 
 export const SearchableReservedPropertyLabel: Record<SearchableReservedProperty, string> = {
@@ -3301,7 +3309,8 @@ export const SearchableReservedPropertyLabel: Record<SearchableReservedProperty,
   [SearchableReservedProperty.Source]: 'Source',
   [SearchableReservedProperty.Name]: 'Name',
   [SearchableReservedProperty.CollectionMulti]: 'CollectionMulti',
-  [SearchableReservedProperty.HasLocalPath]: 'HasLocalPath'
+  [SearchableReservedProperty.HasLocalPath]: 'HasLocalPath',
+  [SearchableReservedProperty.FilesMissing]: 'FilesMissing'
 };
 
 export enum StartupPage {

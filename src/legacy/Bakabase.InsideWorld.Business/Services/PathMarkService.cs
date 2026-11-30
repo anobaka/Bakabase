@@ -12,9 +12,11 @@ using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Models.Input;
+using Bakabase.Abstractions.Models.View;
 using Bakabase.Abstractions.Services;
 using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
 using Bakabase.InsideWorld.Business.Components.Gui;
+using Bakabase.InsideWorld.Business.Components.Resolvers;
 using Bakabase.Modules.Property.Abstractions.Services;
 using Bakabase.Modules.Property.Components;
 using Bakabase.InsideWorld.Models.Constants;
@@ -35,12 +37,11 @@ using StackExchange.Profiling;
 
 namespace Bakabase.InsideWorld.Business.Services;
 
-public class PathMarkService<TDbContext>(
+public partial class PathMarkService<TDbContext>(
     FullMemoryCacheResourceService<TDbContext, PathMarkDbModel, int> orm,
     IServiceProvider serviceProvider,
     IBOptions<ResourceOptions> resourceOptions,
     IHubContext<WebGuiHub, IWebGuiClient> uiHub,
-    IExtensionGroupService extensionGroupService,
     IUserStoragePolicy storage
 ) : ScopedService(serviceProvider), IPathMarkService where TDbContext : DbContext
 {
@@ -305,6 +306,86 @@ public class PathMarkService<TDbContext>(
         }
     }
 
+    public async Task<QuickImportReceipt> EnsureQuickImport(string path, QuickImportInputModel input, CancellationToken ct)
+    {
+        storage.EnsurePathAllowed(path);
+        if (!Directory.Exists(path)) throw new ArgumentException("The selected directory is unavailable.");
+        var config = JsonConvert.DeserializeObject<ResourceMarkConfig>(input.ResourceConfigJson);
+        if (config is not { MatchMode: PathMatchMode.Layer, Layer: >= 0, ApplyScope: PathMarkApplyScope.MatchedOnly,
+                IsResourceBoundary: false, FsTypeFilter: PathFilterFsType.File or PathFilterFsType.Directory } ||
+            config.ExtensionGroupIds?.Count > 0 || config is { FsTypeFilter: PathFilterFsType.File, Layer: 0 })
+            throw new ArgumentException("Choose a file or folder in the selected directory.");
+
+        var requested = new List<PathMark> {new() {Path = path, Type = PathMarkType.Resource,
+            ConfigJson = input.ResourceConfigJson}};
+        if (input.MediaLibraryId is { } libraryId)
+        {
+            if (await serviceProvider.GetRequiredService<IMediaLibraryV2Service>().Get(libraryId) == null)
+                throw new ArgumentException("The selected media library no longer exists.");
+            // Library marks classify existing resources by path. For a file example, include
+            // its extension filter so previously recognized subtitles at this depth stay out.
+            string? pattern = null;
+            if (config.FsTypeFilter == PathFilterFsType.File && config.Extensions is { Count: > 0 })
+            {
+                var suffixes = string.Join("|", config.Extensions.Select(Regex.Escape));
+                pattern = @"(?i)\A(?:[^/]+/){" + (config.Layer.Value - 1) + @"}[^/]*(?:" + suffixes + @")\z";
+            }
+            requested.Add(new PathMark
+            {
+                Path = path, Type = PathMarkType.MediaLibrary,
+                ConfigJson = JsonConvert.SerializeObject(new
+                {
+                    matchMode = pattern == null ? PathMatchMode.Layer : PathMatchMode.Regex,
+                    layer = pattern == null ? config.Layer : null, regex = pattern,
+                    applyScope = config.ApplyScope, valueType = PropertyValueType.Fixed,
+                    mediaLibraryId = libraryId, mediaLibraryIds = new[] { libraryId }
+                })
+            });
+        }
+
+        var normalizedRoot = path.StandardizePath()!;
+        var paths = (await PreviewMatchedPaths(new PathMarkPreviewRequest {
+            Type = PathMarkType.Resource, Path = normalizedRoot, ConfigJson = input.ResourceConfigJson
+        }, ct)).Select(match => match.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Serialize the committed pre-import count and pair creation with other wizard tabs,
+        // resource discovery and reviewed cleanup. Filesystem enumeration stays outside the gate.
+        await ResourceSyncService.ResourceMarkEditGate.WaitAsync(ct);
+        try
+        {
+            var previouslyCollected = 0;
+            if (paths.Count > 0)
+            {
+                // Query a single committed database snapshot for this subtree, including resources
+                // which already existed through another mark or source. Count each preview path once.
+                var prefix = normalizedRoot.TrimEnd('/') + "/";
+                var db = serviceProvider.GetRequiredService<TDbContext>();
+                var candidates = await db.Set<ResourceDbModel>().AsNoTracking().Where(row =>
+                    row.IsFile == (config.FsTypeFilter == PathFilterFsType.File) && row.Path != null &&
+                    (row.Path == normalizedRoot || row.Path.StartsWith(prefix))).Select(row => row.Path!).ToListAsync(ct);
+                previouslyCollected = candidates.Where(paths.Contains).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            }
+            var existing = await GetByPath(path);
+            var resolved = requested.Select(draft => existing.FirstOrDefault(mark =>
+                mark.Type == draft.Type && EquivalentQuickConfig(mark, draft)) ?? draft).ToList();
+            var missing = resolved.Where(mark => mark.Id == 0).ToList();
+            if (missing.Count > 0) await AddRange(missing); // One SaveChanges for the whole pair.
+            return new QuickImportReceipt(resolved, paths.Count, previouslyCollected);
+        }
+        finally { ResourceSyncService.ResourceMarkEditGate.Release(); }
+    }
+
+    private static bool EquivalentQuickConfig(PathMark existing, PathMark requested)
+    {
+        try
+        {
+            var type = existing.Type == PathMarkType.Resource ? typeof(ResourceMarkConfig) : typeof(MediaLibraryMarkConfig);
+            var left = JsonConvert.DeserializeObject(existing.ConfigJson, type);
+            var right = JsonConvert.DeserializeObject(requested.ConfigJson, type);
+            return left != null && right != null && JToken.DeepEquals(JToken.FromObject(left), JToken.FromObject(right));
+        }
+        catch (JsonException) { return false; }
+    }
+
     public async Task<List<PathMark>> AddRange(List<PathMark> marks)
     {
         foreach (var mark in marks)
@@ -330,7 +411,8 @@ public class PathMarkService<TDbContext>(
 
             using (MiniProfiler.Current.Step("ORM.AddRange"))
             {
-                await orm.AddRange(dbModels);
+                var response = await orm.AddRange(dbModels);
+                if (!response.IsSuccess()) throw new InvalidOperationException(response.Message);
             }
 
             for (int i = 0; i < marks.Count; i++)
@@ -682,8 +764,6 @@ public class PathMarkService<TDbContext>(
         PathMarkApplyScope? applyScope = null;
 
         // Step 2: Parse type-specific filter/value config
-        PathFilterFsType? fsTypeFilter = null;
-        List<string>? extensions = null;
 
         PropertyValueType? valueType = null;
         int? valueLayer = null;
@@ -704,8 +784,6 @@ public class PathMarkService<TDbContext>(
                 layer = config.Layer;
                 regex = config.Regex;
                 applyScope = config.ApplyScope;
-                fsTypeFilter = config.FsTypeFilter;
-                extensions = await ResolveExtensions(config.Extensions, config.ExtensionGroupIds);
                 break;
             }
             case PathMarkType.Property:
@@ -753,10 +831,10 @@ public class PathMarkService<TDbContext>(
                 return results;
         }
 
-        // Resource discovery keeps its existing preview. Value marks use bounded examples,
+        // Resource previews use sync discovery. Value marks use bounded examples,
         // including descendant paths whenever extraction depends on the concrete resource.
         var matchedPaths = request.Type == PathMarkType.Resource
-            ? GetMatchingPaths(rootPath, matchMode, layer, regex, ct, applyScope, fsTypeFilter, extensions)
+            ? await PreviewResourcePaths(rootPath, request.ConfigJson, ct)
             : GetValuePreviewPaths(rootPath, matchMode, layer, regex, applyScope, valueType, valueLayer,
                 propertyConfig?.ValueBasePath ?? mediaLibraryConfig!.ValueBasePath,
                 propertyConfig?.GetEffectiveValueMatchMode() ?? mediaLibraryConfig!.GetEffectiveValueMatchMode(),
@@ -807,89 +885,15 @@ public class PathMarkService<TDbContext>(
                 .ThenByDescending(r => File.Exists(r.Path)).ToList();
     }
 
-    private async Task<List<string>?> ResolveExtensions(List<string>? extensions, List<int>? extensionGroupIds)
+    private async Task<List<string>> PreviewResourcePaths(string rootPath, string configJson, CancellationToken ct)
     {
-        if (extensionGroupIds == null || extensionGroupIds.Count == 0)
-            return extensions;
-
-        var allGroups = await extensionGroupService.GetAll();
-        var groupMap = allGroups.ToDictionary(g => g.Id, g => g);
-        var groupExtensions = extensionGroupIds
-            .Select(id => groupMap.GetValueOrDefault(id))
-            .Where(g => g?.Extensions != null)
-            .SelectMany(g => g!.Extensions!);
-
-        var merged = new List<string>(extensions ?? []);
-        merged.AddRange(groupExtensions);
-        return merged.Count > 0 ? merged.Distinct().ToList() : null;
-    }
-
-    /// <summary>
-    /// Common path matching logic for all mark types
-    /// </summary>
-    private List<string> GetMatchingPaths(string rootPath, PathMatchMode matchMode, int? layer, string? regex,
-        CancellationToken ct,
-        PathMarkApplyScope? applyScope = null, PathFilterFsType? fsTypeFilter = null, List<string>? extensions = null)
-    {
-        storage.EnsurePathAllowed(rootPath);
-        var matchedPaths = new List<string>();
-
-        try
-        {
-            if (matchMode == PathMatchMode.Layer)
-            {
-                if (layer == null) return matchedPaths;
-
-                if (layer == -1)
-                {
-                    // All layers - recursively get all directories/files
-                    matchedPaths.AddRange(GetAllEntries(rootPath, fsTypeFilter, extensions, ct));
-                }
-                else
-                {
-                    // Specific layer
-                    matchedPaths.AddRange(GetEntriesAtLayer(rootPath, layer.Value, fsTypeFilter, extensions, ct));
-                }
-            }
-            else if (matchMode == PathMatchMode.Regex && !string.IsNullOrEmpty(regex))
-            {
-                // For MatchedOnly: modify regex to not match sub-paths
-                // by ensuring no path separator follows the match
-                var regexPattern = regex;
-                if (applyScope == PathMarkApplyScope.MatchedOnly)
-                {
-                    // If pattern ends with $, replace it; otherwise append
-                    regexPattern = regexPattern.EndsWith("$")
-                        ? regexPattern.Substring(0, regexPattern.Length - 1) + @"[^/\\]*$"
-                        : regexPattern + @"[^/\\]*$";
-                }
-
-                var regexObj = new Regex(regexPattern, RegexOptions.IgnoreCase);
-                var entries = GetAllEntries(rootPath, fsTypeFilter, extensions, ct);
-
-                foreach (var entry in entries)
-                {
-                    var relativePath = entry.Substring(rootPath.Length)
-                        .TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                    if (regexObj.IsMatch(relativePath))
-                    {
-                        matchedPaths.Add(entry);
-                    }
-                }
-            }
-        }
-        // Cancellation is not an access error. These catches exist to let an unreadable directory
-        // be skipped rather than fail the preview, and a broad one swallows the abort too.
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            // Ignore access errors
-        }
-
-        return matchedPaths.Where(path => storage.IsPathAllowed(path)).ToList();
+        var resolver = serviceProvider.GetServices<IResourceResolver>().OfType<FileSystemResolver>().Single();
+        var draft = new PathMark { Path = rootPath, Type = PathMarkType.Resource, ConfigJson = configJson };
+        var active = await GetAll(mark => mark.Type == PathMarkType.Resource && !mark.IsDeleted &&
+                                         mark.SyncStatus != PathMarkSyncStatus.PendingDelete);
+        var boundaries = active.Where(mark => mark.Path.IsPathUnder(rootPath)).ToList();
+        var discovered = await resolver.DiscoverFromMarks([draft], ct, boundaries);
+        return discovered.Select(item => item.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     /// <summary>
@@ -904,21 +908,11 @@ public class PathMarkService<TDbContext>(
 
         if (matchMode == PathMatchMode.Layer && layer.HasValue)
         {
-            if (layer > 0)
+            var targetIndex = rootSegments.Length + layer.Value - 1;
+            if (targetIndex >= 0 && targetIndex < matchedSegments.Length)
             {
-                // Layer is 1-based (1 = first level subdirectory)
-                var targetIndex = rootSegments.Length + layer.Value - 1;
-                if (targetIndex < matchedSegments.Length)
-                {
-                    resourceLayerIndex = targetIndex;
-                    resourceSegmentName = matchedSegments[targetIndex];
-                }
-            }
-            else if (layer == -1)
-            {
-                // All layers - the resource is the matched path itself
-                resourceLayerIndex = matchedSegments.Length - 1;
-                resourceSegmentName = matchedSegments[matchedSegments.Length - 1];
+                resourceLayerIndex = targetIndex;
+                resourceSegmentName = matchedSegments[targetIndex];
             }
         }
         else if (matchMode == PathMatchMode.Regex && !string.IsNullOrEmpty(regex))
@@ -1052,155 +1046,6 @@ public class PathMarkService<TDbContext>(
         Visit(rootPath, 0, false);
         return results.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
-
-    private static bool MatchesEntry(bool directory, string path, PathFilterFsType? filter, List<string>? extensions) =>
-        directory ? filter is null or PathFilterFsType.Directory :
-        filter is null or PathFilterFsType.File &&
-        (extensions is not {Count: > 0} || extensions.Any(ext => path.EndsWith(ext, StringComparison.OrdinalIgnoreCase)));
-
-    private IEnumerable<(string Path, bool IsDirectory, int Depth)> EnumerateMountedEntries(string root, int maxDepth,
-        CancellationToken ct)
-    {
-        var pending = new Stack<(string Path, int Depth)>();
-        var visited = new HashSet<string>(StringComparer.Ordinal) {Path.GetFullPath(root)};
-        pending.Push((root, 0));
-        while (pending.TryPop(out var current))
-        {
-            ct.ThrowIfCancellationRequested();
-            if (!storage.IsPathAllowed(current.Path)) continue;
-            foreach (var entry in Directory.EnumerateFileSystemEntries(current.Path))
-            {
-                ct.ThrowIfCancellationRequested();
-                if (!storage.IsPathAllowed(entry)) continue;
-                var directory = Directory.Exists(entry);
-                var depth = current.Depth + 1;
-                yield return (entry, directory, depth);
-                if (!directory || depth >= maxDepth) continue;
-                var info = new DirectoryInfo(entry);
-                var resolved = info.LinkTarget == null ? info.FullName : info.ResolveLinkTarget(true)?.FullName;
-                if (resolved != null && visited.Add(resolved)) pending.Push((entry, depth));
-            }
-        }
-    }
-
-    private List<string> GetAllEntries(string rootPath, PathFilterFsType? fsTypeFilter, List<string>? extensions,
-        CancellationToken ct)
-    {
-        storage.EnsurePathAllowed(rootPath);
-        var entries = new List<string>();
-
-        try
-        {
-            if (storage.IsRestricted)
-                return EnumerateMountedEntries(rootPath, int.MaxValue, ct)
-                    .Where(entry => MatchesEntry(entry.IsDirectory, entry.Path, fsTypeFilter, extensions))
-                    .Select(entry => entry.Path.StandardizePath()!).ToList();
-            // Enumerate lazily and check per entry rather than calling Get*: the walk itself is the
-            // long part, so materialising it first would leave nothing for the check to shorten.
-            if (fsTypeFilter == null || fsTypeFilter == PathFilterFsType.Directory)
-            {
-                foreach (var dir in Directory.EnumerateDirectories(rootPath, "*", SearchOption.AllDirectories))
-                {
-                    ct.ThrowIfCancellationRequested();
-                    entries.Add(dir);
-                }
-            }
-
-            if (fsTypeFilter == null || fsTypeFilter == PathFilterFsType.File)
-            {
-                var hasExtensionFilter = extensions is {Count: > 0};
-                foreach (var file in Directory.EnumerateFiles(rootPath, "*", SearchOption.AllDirectories))
-                {
-                    ct.ThrowIfCancellationRequested();
-
-                    if (!hasExtensionFilter ||
-                        extensions!.Any(ext => file.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        entries.Add(file);
-                    }
-                }
-            }
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            // Ignore access errors
-        }
-
-        return entries.Select(x => x.StandardizePath()!).ToList();
-    }
-
-    private List<string> GetEntriesAtLayer(string rootPath, int layer, PathFilterFsType? fsTypeFilter,
-        List<string>? extensions, CancellationToken ct)
-    {
-        storage.EnsurePathAllowed(rootPath);
-        var entries = new List<string>();
-
-        try
-        {
-            if (storage.IsRestricted && layer > 0)
-                return EnumerateMountedEntries(rootPath, layer, ct)
-                    .Where(entry => entry.Depth == layer && MatchesEntry(entry.IsDirectory, entry.Path, fsTypeFilter, extensions))
-                    .Select(entry => entry.Path.StandardizePath()!).ToList();
-            var currentPaths = new List<string> { rootPath };
-
-            for (int i = 1; i <= layer; i++)
-            {
-                var nextPaths = new List<string>();
-                foreach (var path in currentPaths)
-                {
-                    ct.ThrowIfCancellationRequested();
-
-                    try
-                    {
-                        nextPaths.AddRange(Directory.GetDirectories(path));
-                        if (i == layer && (fsTypeFilter == null || fsTypeFilter == PathFilterFsType.File))
-                        {
-                            var files = Directory.GetFiles(path);
-                            if (extensions != null && extensions.Count > 0)
-                            {
-                                files = files.Where(f => extensions.Any(ext =>
-                                    f.EndsWith(ext, StringComparison.OrdinalIgnoreCase))).ToArray();
-                            }
-                            nextPaths.AddRange(files);
-                        }
-                    }
-                    catch (Exception)
-                    {
-                        // Ignore access errors
-                    }
-                }
-                currentPaths = nextPaths;
-            }
-
-            if (fsTypeFilter == PathFilterFsType.Directory)
-            {
-                entries.AddRange(currentPaths.Where(Directory.Exists));
-            }
-            else if (fsTypeFilter == PathFilterFsType.File)
-            {
-                entries.AddRange(currentPaths.Where(File.Exists));
-            }
-            else
-            {
-                entries.AddRange(currentPaths);
-            }
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception)
-        {
-            // Ignore access errors
-        }
-
-        return entries.Select(x => x.StandardizePath()!).ToList();
-    }
-
 
     public async Task MigratePath(string oldPath, string newPath)
     {

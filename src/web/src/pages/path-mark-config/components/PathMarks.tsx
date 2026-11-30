@@ -72,6 +72,7 @@ const PathMarks = ({ entry, marks = [], onSaveMark, onDeleteMark, onTaskComplete
     (mark: BakabaseAbstractionsModelsDomainPathMark) => {
       createPortal(MarkConfigModal, {
         mark,
+        onResourceChangeSaved: onTaskComplete,
         markType: mark.type!,
         rootPath: entry.path,
         onSave: async (newMark) => {
@@ -81,7 +82,7 @@ const PathMarks = ({ entry, marks = [], onSaveMark, onDeleteMark, onTaskComplete
         },
       });
     },
-    [createPortal, entry, onSaveMark],
+    [createPortal, entry, onSaveMark, onTaskComplete],
   );
 
   const handleDeleteMark = useCallback(

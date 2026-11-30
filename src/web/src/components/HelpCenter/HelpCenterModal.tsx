@@ -14,7 +14,7 @@ import { trackAnalyticsEvent } from "@/services/Analytics";
 export interface HelpCenterModalProps extends HelpTarget {
   visible: boolean;
   onClose: () => void;
-  /** First-run mode: opened automatically for new users, closes via a single primary action. */
+  /** First-run guides stay open until the reader closes them or follows a page link. */
   firstRun?: boolean;
   /**
    * Takes over when a link inside the help center goes to a page of the app, from any topic
@@ -55,11 +55,21 @@ const HelpCenterModal = ({
     conceptId: concept,
   });
   const revealActiveEntry = useCallback((element: HTMLButtonElement | null) => {
-    element?.scrollIntoView({ block: "nearest" });
+    element?.scrollIntoView?.({ block: "nearest" });
   }, []);
 
   const activeTopic = helpTopics.find((item) => item.id === active.topicId) ?? helpTopics[0]!;
   const { Content, ConceptContent } = activeTopic;
+  const conceptId = activeTopic.concepts?.find((item) => item.id === active.conceptId)?.id;
+  const openPage = (path: string) => {
+    if (onNavigate) {
+      onNavigate(path);
+    } else {
+      window.location.hash = path;
+      onClose();
+    }
+  };
+
   useEffect(() => {
     if (visible)
       trackAnalyticsEvent("help_opened", { topic: active.topicId, first_run: !!firstRun });
@@ -74,8 +84,8 @@ const HelpCenterModal = ({
       footer={
         firstRun ? (
           <div className="flex justify-end w-full">
-            <Button color="primary" onPress={complete}>
-              {t("helpCenter.action.getStarted")}
+            <Button variant="flat" onPress={complete}>
+              {t("common.action.close")}
             </Button>
           </div>
         ) : (
@@ -93,12 +103,11 @@ const HelpCenterModal = ({
       visible={visible}
       onClose={onClose}
     >
-      <div className="flex gap-3 min-h-0">
+      <div className="flex min-h-0 flex-col gap-3 sm:flex-row">
         {/* Left navigation: one overview entry per topic + its concept entries */}
-        <div className="flex flex-col gap-0.5 w-44 shrink-0 max-h-[72vh] overflow-y-auto pr-1">
+        <div className="flex max-h-[21vh] shrink-0 flex-col gap-0.5 overflow-y-auto pr-1 sm:max-h-[72vh] sm:w-48">
           {helpTopics.map((topicDef) => {
-            const isOverviewActive =
-              topicDef.id === active.topicId && active.conceptId == undefined;
+            const isOverviewActive = topicDef.id === active.topicId && conceptId == undefined;
 
             return (
               <div key={topicDef.id} className="flex flex-col gap-0.5">
@@ -129,7 +138,7 @@ const HelpCenterModal = ({
                         <Button
                           key={item.id}
                           ref={isActive ? revealActiveEntry : undefined}
-                          className={`justify-start pl-5 h-7 min-h-7 ${
+                          className={`h-auto min-h-7 justify-start whitespace-normal py-1 pl-5 text-start ${
                             isActive ? "" : "text-default-600"
                           }`}
                           color={isActive ? "primary" : "default"}
@@ -149,22 +158,14 @@ const HelpCenterModal = ({
         </div>
 
         {/* Right pane */}
-        <div className="flex-1 min-w-0 max-h-[72vh] overflow-y-auto overflow-x-hidden pr-1 pb-2 border-l border-default-100 pl-3">
-          {active.conceptId != undefined && ConceptContent ? (
-            <ConceptContent conceptId={active.conceptId} />
+        <div className="min-w-0 max-h-[50vh] overflow-y-auto overflow-x-hidden border-t border-default-100 pt-3 pr-1 pb-2 sm:max-h-[72vh] sm:flex-1 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-3">
+          {conceptId != undefined && ConceptContent ? (
+            <ConceptContent conceptId={conceptId} onNavigate={openPage} />
           ) : (
             <Content
               firstRun={firstRun}
               section={active.section ?? (active.topicId === initialTopicId ? section : undefined)}
-              onNavigate={(path) => {
-                if (onNavigate) {
-                  onNavigate(path);
-
-                  return;
-                }
-                window.location.hash = path;
-                onClose();
-              }}
+              onNavigate={openPage}
               onOpenTopic={(target) =>
                 setActive({
                   topicId: target.topic ?? active.topicId,

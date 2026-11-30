@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Models.Input;
+using Bakabase.Abstractions.Models.View;
 using Bakabase.Abstractions.Services;
 using Bootstrap.Components.Miscellaneous.ResponseBuilders;
 using Bootstrap.Models.ResponseModels;
@@ -16,7 +17,7 @@ namespace Bakabase.Service.Controllers;
 
 [ApiController]
 [Route("~/path-mark")]
-public class PathMarkController(IPathMarkService service, IPathMarkSyncService syncService) : ControllerBase
+public partial class PathMarkController(IPathMarkService service, IPathMarkSyncService syncService) : ControllerBase
 {
     [HttpGet]
     [SwaggerOperation(OperationId = "GetAllPathMarks")]
@@ -83,6 +84,14 @@ public class PathMarkController(IPathMarkService service, IPathMarkSyncService s
         return new SingletonResponse<PathMark>(result);
     }
 
+    [HttpPost("quick-import")]
+    [Bakabase.Service.Components.RemoteAccess.RemoteAccessible(PathParameters = [nameof(path)])]
+    [SwaggerOperation(OperationId = "EnsureQuickImport")]
+    [ProductEvent("path_mark_configured", "path_marks")]
+    public async Task<SingletonResponse<QuickImportReceipt>> EnsureQuickImport([FromQuery] string path,
+        [FromBody] QuickImportInputModel input, CancellationToken ct) =>
+        new(await service.EnsureQuickImport(path, input, ct));
+
     [HttpPost("batch")]
     [SwaggerOperation(OperationId = "AddPathMarks")]
     [ProductEvent("path_mark_configured", "path_marks")]
@@ -101,6 +110,18 @@ public class PathMarkController(IPathMarkService service, IPathMarkSyncService s
         await service.Update(mark);
         return BaseResponseBuilder.Ok;
     }
+
+    [HttpPost("{id:int}/resource-change/preview")]
+    [SwaggerOperation(OperationId = "PreviewResourceMarkChange")]
+    public async Task<SingletonResponse<ResourceMarkChangePreview>> PreviewResourceChange(int id,
+        [FromBody] ResourceMarkChangePreviewRequest request, CancellationToken ct)
+        => new(data: await service.PreviewResourceChange(id, request.ConfigJson, ct));
+
+    [HttpPut("{id:int}/resource-change")]
+    [SwaggerOperation(OperationId = "ApplyResourceMarkChange")]
+    [ProductEvent("path_mark_configured", "path_marks")]
+    public async Task<SingletonResponse<bool>> ApplyResourceChange(int id, [FromBody] ResourceMarkChangeRequest request,
+        CancellationToken ct) => new(data: await service.ApplyResourceChange(id, request, ct));
 
     [HttpDelete("{id:int}")]
     [SwaggerOperation(OperationId = "SoftDeletePathMark")]

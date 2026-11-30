@@ -12,6 +12,7 @@ using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
+using Bakabase.Abstractions.Models.Input;
 using Bakabase.InsideWorld.Business;
 using Bakabase.InsideWorld.Business.Components;
 using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
@@ -116,6 +117,81 @@ public sealed class DeletedResourceMarkSyncTests
     private Task Sync(Func<int, Task>? progress = null, CancellationToken ct = default) =>
         _services.GetRequiredService<ResourceSyncService>().SyncResources(ResourceSource.PathMark,
             progress, null, new PauseToken(), ct);
+
+    [TestMethod]
+    public async Task MalformedHistoricalRuleCanBeRepairedWhileAllOldResourcesAreRetained()
+    {
+        var mark = await AddMark(_root);
+        var valid = mark.ConfigJson;
+        var resource = await AddResource(Path.Combine(_root, "existing"));
+        mark.ConfigJson = "{";
+        await Marks.Update(mark);
+        var preview = await Marks.PreviewResourceChange(mark.Id, valid, default);
+        Assert.IsFalse(preview.CoverageKnown);
+        var request = new ResourceMarkChangeRequest(preview.Revision, valid, 1, null, [resource.Id]);
+        Assert.IsFalse(await Marks.ApplyResourceChange(mark.Id, request, default));
+        Assert.IsTrue(await Marks.ApplyResourceChange(mark.Id, request with { RemoveResourceIds = [] }, default));
+        Assert.AreEqual(resource.Id, (await Resources.GetAll()).Single().Id);
+    }
+
+    [TestMethod]
+    public async Task ReviewedEditOnlyRemovesSelectedExclusiveRecordsAndKeepsFiles()
+    {
+        var mark = await AddMark(_root);
+        var remove = await AddResource(Path.Combine(_root, "remove"));
+        Directory.CreateDirectory(remove.Path!);
+        await File.WriteAllTextAsync(Path.Combine(remove.Path!, "movie.mkv"), "fixture");
+        var retained = await AddResource(Path.Combine(_root, "retained"));
+        var shared = await AddResource(Path.Combine(_root, "shared"));
+        var other = await AddResource(Path.Combine(_root, "other"), otherSource: true);
+        await AddMark(shared.Path!, layer: 0);
+        var config = JsonConvert.SerializeObject(new ResourceMarkConfig
+        {
+            MatchMode = PathMatchMode.Layer, Layer = 2, ApplyScope = PathMarkApplyScope.MatchedOnly,
+            FsTypeFilter = PathFilterFsType.Directory
+        });
+        var preview = await Marks.PreviewResourceChange(mark.Id, config, default);
+        CollectionAssert.AreEquivalent(new[] {remove.Id, retained.Id}, preview.Retired.Where(r => !r.Protected).Select(r => r.Id).ToArray());
+        CollectionAssert.AreEquivalent(new[] {shared.Id, other.Id}, preview.Retired.Where(r => r.Protected).Select(r => r.Id).ToArray());
+        var request = new ResourceMarkChangeRequest(preview.Revision, config, 10, null, [remove.Id]);
+        Assert.IsFalse(await Marks.ApplyResourceChange(mark.Id, request with {RemoveResourceIds = [shared.Id]}, default));
+        Assert.IsTrue(await Marks.ApplyResourceChange(mark.Id, request, default));
+        Assert.IsTrue(await Marks.ApplyResourceChange(mark.Id, request, default), "Lost-response retry is idempotent.");
+        Assert.IsTrue(File.Exists(Path.Combine(remove.Path!, "movie.mkv")));
+        CollectionAssert.AreEquivalent(new[] {retained.Id, shared.Id, other.Id}, (await Resources.GetAll()).Select(r => r.Id).ToArray());
+        Assert.AreEqual(config, (await Marks.Get(mark.Id))!.ConfigJson);
+    }
+
+    [TestMethod]
+    public async Task ReviewedEditRechecksOtherRulesAndRollsBackAllChangesOnFailure()
+    {
+        var mark = await AddMark(_root);
+        var first = await AddResource(Path.Combine(_root, "first"));
+        var second = await AddResource(Path.Combine(_root, "second"));
+        var config = JsonConvert.SerializeObject(new ResourceMarkConfig
+        {
+            MatchMode = PathMatchMode.Layer, Layer = 2, ApplyScope = PathMarkApplyScope.MatchedOnly,
+            FsTypeFilter = PathFilterFsType.Directory
+        });
+        var initial = await Marks.PreviewResourceChange(mark.Id, config, default);
+        await AddMark(first.Path!, layer: 0);
+        var stale = new ResourceMarkChangeRequest(initial.Revision, config, 1, null, [first.Id]);
+        Assert.IsFalse(await Marks.ApplyResourceChange(mark.Id, stale, default));
+        var fresh = await Marks.PreviewResourceChange(mark.Id, config, default);
+        var db = _services.GetRequiredService<BakabaseDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER reject_reviewed_removal BEFORE DELETE ON ResourcesV2
+            BEGIN SELECT RAISE(ABORT, 'fixture resource deletion failure'); END;
+            """);
+        var request = stale with {Revision = fresh.Revision, RemoveResourceIds = [second.Id]};
+        await Assert.ThrowsExactlyAsync<Microsoft.Data.Sqlite.SqliteException>(() => Marks.ApplyResourceChange(mark.Id, request, default));
+        Assert.AreEqual(mark.ConfigJson, (await Marks.Get(mark.Id))!.ConfigJson);
+        Assert.IsTrue(await db.ResourceSourceLinks.AnyAsync(l => l.ResourceId == second.Id));
+        Assert.AreEqual(2, (await Resources.GetAll()).Count);
+        await db.Database.ExecuteSqlRawAsync("DROP TRIGGER reject_reviewed_removal");
+        Assert.IsTrue(await Marks.ApplyResourceChange(mark.Id, request with {RemoveResourceIds = []}, default));
+        Assert.AreEqual(2, (await Resources.GetAll()).Count, "The default edit retains all older records.");
+    }
 
     [TestMethod]
     [DataRow("nas")]

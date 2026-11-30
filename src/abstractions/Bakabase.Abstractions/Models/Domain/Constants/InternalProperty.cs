@@ -24,4 +24,5 @@ public enum InternalProperty
     HealthScore = ResourceProperty.HealthScore,
     CollectionMulti = ResourceProperty.CollectionMulti,
     HasLocalPath = ResourceProperty.HasLocalPath,
+    FilesMissing = ResourceProperty.FilesMissing,
 }

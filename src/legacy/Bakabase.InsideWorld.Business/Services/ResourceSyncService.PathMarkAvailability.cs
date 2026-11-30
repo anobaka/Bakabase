@@ -170,7 +170,7 @@ public partial class ResourceSyncService
         catch (Exception error) when (IsStorageError(error)) { return false; }
     }
 
-    private static HashSet<string>? ReadDirectoryEntries(string parent, IUserStoragePolicy storage, CancellationToken ct)
+    internal static HashSet<string>? ReadDirectoryEntries(string parent, IUserStoragePolicy storage, CancellationToken ct)
     {
         if (!CanReadDirectory(parent, storage)) return null;
         try

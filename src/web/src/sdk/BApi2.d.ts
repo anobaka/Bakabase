@@ -8857,6 +8857,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/path-mark/quick-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["EnsureQuickImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/path-mark/batch": {
         parameters: {
             query?: never;
@@ -8867,6 +8883,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["AddPathMarks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/path-mark/{id}/resource-change/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewResourceMarkChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/path-mark/{id}/resource-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ApplyResourceMarkChange"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9075,6 +9123,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["StartSyncBySource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/path-mark/{id}/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPathMarkResources"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11203,6 +11267,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["MergeResources"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource/files-missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFilesMissingResources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource/files-missing/ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFilesMissingResourceIds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource/files-missing/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RemoveFilesMissingResourceRecords"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13795,6 +13907,7 @@ export interface components {
             readonly directory?: string;
             path?: string;
             readonly hasLocalPath: boolean;
+            readonly filesMissing: boolean;
             displayName?: string;
             /** Format: int32 */
             parentId?: number;
@@ -14149,8 +14262,30 @@ export interface components {
             type: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PathMarkType"];
             configJson: string;
         };
+        "Bakabase.Abstractions.Models.Input.QuickImportInputModel": {
+            resourceConfigJson: string;
+            /** Format: int32 */
+            mediaLibraryId?: number;
+        };
         "Bakabase.Abstractions.Models.Input.RefreshResourcesCacheInputModel": {
             ids: number[];
+        };
+        "Bakabase.Abstractions.Models.Input.ResourceMarkChangePreview": {
+            revision: string;
+            retired: components["schemas"]["Bakabase.Abstractions.Models.Input.RetiredResourceRecord"][];
+            coverageKnown: boolean;
+        };
+        "Bakabase.Abstractions.Models.Input.ResourceMarkChangePreviewRequest": {
+            configJson?: string;
+        };
+        "Bakabase.Abstractions.Models.Input.ResourceMarkChangeRequest": {
+            revision: string;
+            configJson: string;
+            /** Format: int32 */
+            priority: number;
+            /** Format: int32 */
+            expiresInSeconds?: number;
+            removeResourceIds?: number[];
         };
         "Bakabase.Abstractions.Models.Input.ResourceMergeInputModel": {
             /** Format: int32 */
@@ -14187,6 +14322,12 @@ export interface components {
             toId: number;
             keepMediaLibrary: boolean;
             deleteSourceResource: boolean;
+        };
+        "Bakabase.Abstractions.Models.Input.RetiredResourceRecord": {
+            /** Format: int32 */
+            id: number;
+            path: string;
+            protected: boolean;
         };
         "Bakabase.Abstractions.Models.Input.ThirdPartyContentTrackerDailyHistoryInputModel": {
             domainKey: string;
@@ -14258,6 +14399,13 @@ export interface components {
             readonly noNeedToConfigure: boolean;
             uniqueCustomProperties?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Property"][];
             uniqueExtensionGroups?: components["schemas"]["Bakabase.Abstractions.Models.Domain.ExtensionGroup"][];
+        };
+        "Bakabase.Abstractions.Models.View.QuickImportReceipt": {
+            marks: components["schemas"]["Bakabase.Abstractions.Models.Domain.PathMark"][];
+            /** Format: int32 */
+            matchedPathCount: number;
+            /** Format: int32 */
+            alreadyCollectedCount: number;
         };
         "Bakabase.Abstractions.Models.View.ResourceMoveBatchCounts": {
             /** Format: int32 */
@@ -15942,6 +16090,13 @@ export interface components {
             /** Format: int32 */
             expectedDecisionVersion: number;
             decisionId: string;
+        };
+        "Bakabase.InsideWorld.Business.Services.ResourceReviewItem": {
+            /** Format: int32 */
+            id: number;
+            path: string;
+            isFile: boolean;
+            readonly displayName: string;
         };
         "Bakabase.InsideWorld.Models.Configs.FileSystemOptions": {
             recentMovingDestinations?: string[];
@@ -24370,6 +24525,18 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
         };
+        "Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.InsideWorld.Business.Services.ResourceReviewItem]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.InsideWorld.Business.Services.ResourceReviewItem"][];
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            pageIndex: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
         "Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.Modules.Alias.Abstractions.Models.Domain.Alias]": {
             /** Format: int32 */
             code: number;
@@ -24598,6 +24765,12 @@ export interface components {
             message?: string;
             data?: components["schemas"]["Bakabase.Abstractions.Models.Domain.TextTypeDescriptor"];
         };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Input.ResourceMarkChangePreview]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Abstractions.Models.Input.ResourceMarkChangePreview"];
+        };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.CacheOverviewViewModel]": {
             /** Format: int32 */
             code: number;
@@ -24609,6 +24782,12 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Abstractions.Models.View.MediaLibraryTemplateImportConfigurationViewModel"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.QuickImportReceipt]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Abstractions.Models.View.QuickImportReceipt"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.ResourceMoveBatchDetailViewModel]": {
             /** Format: int32 */
@@ -44086,6 +44265,37 @@ export interface operations {
             };
         };
     };
+    EnsureQuickImport: {
+        parameters: {
+            query?: {
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Abstractions.Models.Input.QuickImportInputModel"];
+                "application/json": components["schemas"]["Bakabase.Abstractions.Models.Input.QuickImportInputModel"];
+                "text/json": components["schemas"]["Bakabase.Abstractions.Models.Input.QuickImportInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Abstractions.Models.Input.QuickImportInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.QuickImportReceipt]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.QuickImportReceipt]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.QuickImportReceipt]"];
+                };
+            };
+        };
+    };
     AddPathMarks: {
         parameters: {
             query?: never;
@@ -44111,6 +44321,68 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Domain.PathMark]"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Domain.PathMark]"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Domain.PathMark]"];
+                };
+            };
+        };
+    };
+    PreviewResourceMarkChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Abstractions.Models.Input.ResourceMarkChangePreviewRequest"];
+                "application/json": components["schemas"]["Bakabase.Abstractions.Models.Input.ResourceMarkChangePreviewRequest"];
+                "text/json": components["schemas"]["Bakabase.Abstractions.Models.Input.ResourceMarkChangePreviewRequest"];
+                "application/*+json": components["schemas"]["Bakabase.Abstractions.Models.Input.ResourceMarkChangePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Input.ResourceMarkChangePreview]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Input.ResourceMarkChangePreview]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Input.ResourceMarkChangePreview]"];
+                };
+            };
+        };
+    };
+    ApplyResourceMarkChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Abstractions.Models.Input.ResourceMarkChangeRequest"];
+                "application/json": components["schemas"]["Bakabase.Abstractions.Models.Input.ResourceMarkChangeRequest"];
+                "text/json": components["schemas"]["Bakabase.Abstractions.Models.Input.ResourceMarkChangeRequest"];
+                "application/*+json": components["schemas"]["Bakabase.Abstractions.Models.Input.ResourceMarkChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.Boolean]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.Boolean]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.Boolean]"];
                 };
             };
         };
@@ -44438,6 +44710,33 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    GetPathMarkResources: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.InsideWorld.Business.Services.ResourceReviewItem]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.InsideWorld.Business.Services.ResourceReviewItem]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.InsideWorld.Business.Services.ResourceReviewItem]"];
                 };
             };
         };
@@ -48460,6 +48759,82 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    GetFilesMissingResources: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.InsideWorld.Business.Services.ResourceReviewItem]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.InsideWorld.Business.Services.ResourceReviewItem]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.InsideWorld.Business.Services.ResourceReviewItem]"];
+                };
+            };
+        };
+    };
+    GetFilesMissingResourceIds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.Int32]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.Int32]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.Int32]"];
+                };
+            };
+        };
+    };
+    RemoveFilesMissingResourceRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": number[];
+                "application/json": number[];
+                "text/json": number[];
+                "application/*+json": number[];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.Int32]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.Int32]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.Int32]"];
                 };
             };
         };

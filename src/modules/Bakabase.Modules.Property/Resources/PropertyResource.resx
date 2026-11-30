@@ -246,6 +246,9 @@
   <data name="BuiltinPropertyName_CollectionMulti" xml:space="preserve">
     <value>Collections</value>
   </data>
+  <data name="BuiltinPropertyName_FilesMissing" xml:space="preserve">
+    <value>Files missing</value>
+  </data>
   <data name="BuiltinPropertyName_HasLocalPath" xml:space="preserve">
     <value>Has local files</value>
   </data>
