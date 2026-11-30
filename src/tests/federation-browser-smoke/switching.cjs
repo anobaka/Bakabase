@@ -50,7 +50,7 @@ module.exports = async function serverSwitching({ browser, config, artifacts }) 
   const { unified, source } = config.hosts;
   // Where this browser shows A: the origin A recorded as its main window's, and so "home".
   const home = unified.window;
-  const locales = ['en', 'cn'].map(lang => Object.assign({}, ...['pages/federation', 'pages/configuration', 'components/helpCenter']
+  const locales = ['en', 'cn'].map(lang => Object.assign({}, ...['common', 'pages/federation', 'pages/configuration', 'components/helpCenter']
     .map(file => JSON.parse(fs.readFileSync(path.join(config.repo, `src/web/src/locales/${lang}/${file}.json`), 'utf8')))));
   // A translated string as a pattern, in either UI language; {{placeholders}} take the given
   // values, or anything when not given.
@@ -320,8 +320,10 @@ module.exports = async function serverSwitching({ browser, config, artifacts }) 
     const firstMark = received().length;
     const firstRelay = await switchToB();
     // B's own UI greets a window origin it has never seen with its first-run guide.
-    await win.getByRole('button', { name: exactly('helpCenter.action.getStarted') }).click();
-    await win.getByRole('button', { name: exactly('helpCenter.action.getStarted') }).waitFor({ state: 'hidden' });
+    const guide = win.getByRole('dialog', { name: exactly('helpCenter.title') });
+    const closeGuide = exactly('common.action.close');
+    await guide.getByRole('button', { name: closeGuide }).filter({ hasText: closeGuide }).click();
+    await guide.waitFor({ state: 'hidden' });
     // B's own UI and API, through the relay, as the paired device.
     const status = await fetchJson('/client/status');
     assert.equal(status.body.data.host, 'console');
