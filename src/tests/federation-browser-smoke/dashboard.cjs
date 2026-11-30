@@ -56,12 +56,14 @@ module.exports = async function dashboard({ browser, config, artifacts }) {
     await page.screenshot({ path: artifacts('dashboard-managed-library.png') });
     await totalCard.click();
     await page.waitForURL(/#\/resource(?:$|\?)/);
-    const resources = page.locator('[data-resource-selection-key]');
-    await resources.first().waitFor();
-    const displayed = await resources.evaluateAll(nodes => nodes.map(node => JSON.parse(node.dataset.resourceSelectionKey)));
-    assert.ok(displayed.length > 0 && displayed.every(key => Array.isArray(key) && key[0] === remote.source.serverId &&
-      key[1] === remote.source.libraryEpoch), 'A dashboard drilldown must show resources from the selected owner and library');
-    const summaries = await runManagedSummaries({ page, aUrl: a.base, bUrl: b.base });
+    // The resources tab can paint its previous search while applying the dashboard's pending filter.
+    await page.waitForFunction(([serverId, epoch]) => {
+      const displayed = Array.from(document.querySelectorAll('[data-resource-selection-key]'),
+        node => JSON.parse(node.dataset.resourceSelectionKey));
+      return displayed.length > 0 && displayed.every(key =>
+        Array.isArray(key) && key[0] === serverId && key[1] === epoch);
+    }, [remote.source.serverId, remote.source.libraryEpoch]);
+    const summaries = await runManagedSummaries({ page, aUrl: a.base, bUrl: b.base, artifacts });
     await assertStayedLocal(context, blocked, 'Managed dashboard');
     return { local: local.overview.totalResourceCount, managed: remote.overview.totalResourceCount, total, breakdown, managedResourceLabels: cardLabels, managedLibraryLabel: remote.source.name, summaries };
   } catch (error) {
