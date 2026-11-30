@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Serialization;
 
 namespace Bakabase.Tests;
 
@@ -160,15 +161,22 @@ public sealed class DesktopUpdateSourceTests
         Assert.AreEqual(new AppUpdateSourceView(true, false, false), controller.GetAppUpdateSource().Value!.Data);
         var saved = (await controller.SetAppUpdateSource(new("http://nas/updates"))).Value!.Data!;
         Assert.AreEqual(new AppUpdateSourceView(true, true, false), saved);
-        CollectionAssert.AreEquivalent(new[] {"Supported", "HasCustomSource", "EnvironmentOverride"},
-            JObject.FromObject(saved).Properties().Select(p => p.Name).ToArray());
+        // Use the MVC formatter's naming contract independently of JsonConvert.DefaultSettings.
+        var serializer = new JsonSerializer
+        {
+            ContractResolver = new DefaultContractResolver
+                {NamingStrategy = new CamelCaseNamingStrategy {ProcessDictionaryKeys = false}}
+        };
+        CollectionAssert.AreEquivalent(new[] {"supported", "hasCustomSource", "environmentOverride"},
+            JObject.FromObject(saved, serializer).Properties().Select(p => p.Name).ToArray());
         Assert.AreEqual(saved, controller.GetAppUpdateSource().Value!.Data);
         var cleared = (await controller.SetAppUpdateSource(new(null))).Value!.Data;
         Assert.AreEqual(new AppUpdateSourceView(true, false, false), cleared);
         const string invalidAddress = "http://external.example/private-feed";
         var invalid = await controller.SetAppUpdateSource(new(invalidAddress));
         Assert.AreEqual(400, ((ObjectResult)invalid.Result!).StatusCode);
-        Assert.IsFalse(JsonConvert.SerializeObject(((ObjectResult)invalid.Result).Value).Contains(invalidAddress));
+        Assert.IsFalse(JObject.FromObject(((ObjectResult)invalid.Result).Value!, serializer)
+            .ToString(Formatting.None).Contains(invalidAddress, StringComparison.Ordinal));
 
         context.Request.Headers.Authorization = "Bakabase-Device peer:1:nonce:signature";
         Assert.AreEqual(403, ((StatusCodeResult)controller.GetAppUpdateSource().Result!).StatusCode);

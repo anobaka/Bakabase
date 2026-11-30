@@ -100,6 +100,7 @@ describe("shared path mapping dialog", () => {
   it("opens above floating players and gives its nested local folder picker a higher layer", async () => {
     render(<ManagedPathMappingsModal target={{ kind: "manager", serverId: "source" }} />);
     await screen.findByDisplayValue("/saved");
+    await screen.findByText("federation.managedMappings.tree.empty");
     expect(fixture.modal.mock.lastCall![0].classNames).toBe(windowModalClassNames);
     fireEvent.click(screen.getByLabelText("federation.managedMappings.chooseLocal"));
     expect(fixture.portal).toHaveBeenCalledWith(
