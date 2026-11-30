@@ -82,7 +82,9 @@ namespace Bakabase.Service.Components.RemoteAccess
 
             // The host itself leaves here, before any of the identity work below. This
             // ordering is what makes the all-in-one provably unaffected.
-            if (isLoopback)
+            // Two explicitly paired installations can share a machine. Summary edits require
+            // a verified device even on loopback, including their signed capability read.
+            if (isLoopback && !Federation.ManagedSummaryEdits.IsSignedManagementPath(context.Request))
             {
                 context.SetRemoteAccessContext(new RemoteAccessContext {IsLoopback = true, Mode = mode});
                 await next(context);

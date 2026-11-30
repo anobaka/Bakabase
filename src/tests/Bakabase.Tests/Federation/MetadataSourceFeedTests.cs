@@ -133,17 +133,25 @@ public sealed class MetadataSourceFeedTests
             Assert.AreEqual(task.CreatedAt.ToUniversalTime().ToString("O"), (string?)row["createdAt"]);
             Assert.AreEqual((int)AcquisitionWaitReason.NoLinks, (int)row["waitReason"]!);
             Assert.AreEqual("Alpha", (string?)row["title"]);
-            CollectionAssert.AreEquivalent(new[] {"id", "title", "status", "waitReason", "createdAt", "updatedAt"},
+            Assert.AreEqual("attention", (string?)row["stage"]);
+            CollectionAssert.AreEquivalent(new[] {"id", "title", "status", "stage", "waitReason", "createdAt", "updatedAt"},
                 row.Properties().Select(property => property.Name).ToArray());
             var memos = await Page("collectionMemoSummaries");
             Assert.AreEqual(false, (bool?)memos["settings"]!["reverse"]);
             Assert.AreEqual("Read", (string?)memos["data"]![0]!["ranges"]![0]!["note"]);
 
             task.Title = "Beta";
+            task.BuilderId = "draft";
+            task.PlanJson = null;
+            task.Phase = "preparing";
+            task.PlanRevision = 7;
             range.Note = "Finished";
             await db.SaveChangesAsync();
             await CatchUp();
-            Assert.AreEqual("Beta", (string?)(await Page("acquisitionTaskSummaries"))["data"]![0]!["title"]);
+            var draft = (await Page("acquisitionTaskSummaries"))["data"]![0]!;
+            Assert.AreEqual("Beta", (string?)draft["title"]);
+            Assert.AreEqual("preparing", (string?)draft["stage"]);
+            Assert.AreEqual(7, (int?)draft["editableTitleRevision"]);
             Assert.AreEqual("Finished", (string?)(await Page("collectionMemoSummaries"))["data"]![0]!["ranges"]![0]!["note"]);
 
             task.DeletedAt = DateTime.UtcNow;

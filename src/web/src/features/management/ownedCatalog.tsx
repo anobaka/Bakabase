@@ -148,7 +148,16 @@ export function CatalogSourceStatus({
         <p key={sourceKey(s)} className="flex items-center gap-1.5 text-warning">
           <DeviceDot name={s.name} serverId={s.serverId} />
           <span className="min-w-0 break-words">
-            {t("management.catalog.unavailable", { device: s.name })}
+            {t(
+              [
+                "managedSummary.tooLarge",
+                "managedSummary.updateRequired",
+                "managedSummary.loadFailed",
+              ].includes(errors.get(sourceKey(s)) ?? "")
+                ? errors.get(sourceKey(s))!
+                : "management.catalog.unavailable",
+              { device: s.name || s.serverId },
+            )}
           </span>
         </p>
       ))}

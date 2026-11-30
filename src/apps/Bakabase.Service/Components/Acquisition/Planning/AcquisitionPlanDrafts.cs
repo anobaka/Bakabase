@@ -15,6 +15,25 @@ namespace Bakabase.Service.Components.Acquisition.Planning;
 
 public sealed partial class AcquisitionPlanService
 {
+    internal static IQueryable<AcquisitionTaskDbModel> RenameableDrafts(IQueryable<AcquisitionTaskDbModel> tasks) =>
+        tasks.Where(t => t.DeletedAt == null && t.WorkflowRunId == null && t.PlanJson == null &&
+            t.BuilderId != null && t.Status == AcquisitionStatus.Waiting && t.Phase == "preparing");
+
+    internal async Task<bool> RenameDraftAsync(int id, string title, int expectedRevision, CancellationToken ct)
+    {
+        var name = Title(title);
+        var gate = AcquisitionTaskGate.For(id);
+        await gate.WaitAsync(ct);
+        try
+        {
+            return await RenameableDrafts(Tasks).Where(t => t.Id == id && t.PlanRevision == expectedRevision)
+                .ExecuteUpdateAsync(update => update.SetProperty(t => t.Title, name)
+                    .SetProperty(t => t.PlanRevision, t => t.PlanRevision + 1)
+                    .SetProperty(t => t.UpdatedAt, DateTime.Now), ct) == 1;
+        }
+        finally { gate.Release(); }
+    }
+
     /// <summary>Records intent only. Neither creating a draft nor adding a locator searches or executes it.</summary>
     public async Task<AcquisitionPlanTaskDetail> CreateDraftAsync(AcquisitionDraftCreationInput input, CancellationToken ct)
     {

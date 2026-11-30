@@ -9392,6 +9392,7 @@ export interface BakabaseServiceComponentsAcquisitionPlanningAcquisitionTaskName
 
 export interface BakabaseServiceComponentsAcquisitionPlanningAcquisitionTaskPage {
   items: BakabaseModulesAcquisitionAbstractionsModelsDomainAcquisitionTask[];
+  lastProcessedAt?: Record<string, string | null>;
   /** @format int32 */
   totalCount: number;
   /** @format int32 */
@@ -9449,6 +9450,7 @@ export interface BakabaseServiceComponentsAcquisitionPlanningAcquisitionTaskSear
   downloadSource?: string;
   capabilityId?: string;
   executionState?: string;
+  mixedDeviceOrder?: boolean;
 }
 
 export interface BakabaseServiceComponentsAcquisitionPlanningAcquisitionTaskThroughput {
@@ -10083,6 +10085,7 @@ export interface BakabaseServiceComponentsFederationManagedLibraryInfo {
   libraryEpoch: string;
   /** @format int32 */
   contractVersion: number;
+  summaryEditorVersion?: string;
 }
 
 export interface BakabaseServiceComponentsFederationManagedLibraryMappingTreeNode {
@@ -10210,6 +10213,7 @@ export interface BakabaseServiceComponentsFederationMetadataReplicasReplicaSyncS
   isOffline: boolean;
   refreshPending: boolean;
   catchupPending: boolean;
+  summaryEditPending: boolean;
 }
 
 export interface BakabaseServiceComponentsFederationProcessingResourceProcessingAbandonRequest {
@@ -10709,6 +10713,20 @@ export interface BakabaseServiceControllersManagedDeviceNameView {
   environmentControlled: boolean;
 }
 
+export interface BakabaseServiceControllersManagedDraftTitleInput {
+  /**
+   * @format int32
+   * @min 0
+   * @max 2147483647
+   */
+  expectedRevision: number;
+  /**
+   * @minLength 1
+   * @maxLength 512
+   */
+  title: string;
+}
+
 export interface BakabaseServiceControllersManagedFileUploadInputModel {
   fileName: string;
   base64: string;
@@ -10736,6 +10754,42 @@ export interface BakabaseServiceControllersManagedLibraryPlayRequest {
   origin: BakabaseAbstractionsModelsDomainConstantsDataOrigin;
   key: string;
   explicitChoice: boolean;
+}
+
+export interface BakabaseServiceControllersManagedMemoNameInput {
+  /** @minLength 1 */
+  name: string;
+  /** @minLength 1 */
+  expectedName: string;
+}
+
+export interface BakabaseServiceControllersManagedMemoRangeEditInput {
+  startAt?: string;
+  /** @minLength 1 */
+  endAt: string;
+  url?: string;
+  note?: string;
+  /** @minLength 1 */
+  expectedName: string;
+  expectedGlobalStartAt?: string;
+  /**
+   * @format int32
+   * @min 1
+   * @max 2147483647
+   */
+  rangeId: number;
+  expectedRange: BakabaseInsideWorldBusinessComponentsCollectionMemoModelsInputCollectionMemoRangeInputModel;
+}
+
+export interface BakabaseServiceControllersManagedMemoRangeInput {
+  startAt?: string;
+  /** @minLength 1 */
+  endAt: string;
+  url?: string;
+  note?: string;
+  /** @minLength 1 */
+  expectedName: string;
+  expectedGlobalStartAt?: string;
 }
 
 export interface BakabaseServiceControllersManagedMetadataControlInput {
@@ -34895,6 +34949,86 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
         path: `/management/resource-processing/worker/${jobId}/abandon`,
         method: "POST",
         format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ManagedSummaryEditor
+     * @name RenameManagedAcquisitionDraft
+     * @request PUT:/management/library/summary-edits/acquisition/{id}/title
+     */
+    renameManagedAcquisitionDraft: (
+      id: number,
+      data: BakabaseServiceControllersManagedDraftTitleInput,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/management/library/summary-edits/acquisition/${id}/title`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ManagedSummaryEditor
+     * @name RenameManagedMemoTarget
+     * @request PUT:/management/library/summary-edits/memos/{id}/name
+     */
+    renameManagedMemoTarget: (
+      id: number,
+      data: BakabaseServiceControllersManagedMemoNameInput,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/management/library/summary-edits/memos/${id}/name`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ManagedSummaryEditor
+     * @name AddManagedMemoRange
+     * @request POST:/management/library/summary-edits/memos/{id}/ranges
+     */
+    addManagedMemoRange: (
+      id: number,
+      data: BakabaseServiceControllersManagedMemoRangeInput,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/management/library/summary-edits/memos/${id}/ranges`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags ManagedSummaryEditor
+     * @name EditManagedMemoRange
+     * @request PUT:/management/library/summary-edits/memos/{id}/ranges
+     */
+    editManagedMemoRange: (
+      id: number,
+      data: BakabaseServiceControllersManagedMemoRangeEditInput,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/management/library/summary-edits/memos/${id}/ranges`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
         ...params,
       }),
   };

@@ -1,11 +1,8 @@
+import type { ManagementSource } from "@/features/management/api";
+
 import { useTranslation } from "react-i18next";
 import { AiOutlineDelete, AiOutlineEdit, AiOutlinePlus } from "react-icons/ai";
 
-import type { ManagementSource } from "@/features/management/api";
-import DeviceDot from "@/features/management/DeviceDot";
-import { Button, Card, CardBody } from "@/components/bakaui";
-import ExternalLink from "@/components/ExternalLink";
-import Timeline from "./Timeline";
 import {
   getCollectionMemoRangeUrl,
   getTimestampTicks,
@@ -16,12 +13,19 @@ import {
   type TimelineDomain,
 } from "../helpers";
 
-interface Actions {
-  editRange: (target: CollectionMemoTarget, range?: CollectionMemoRange) => void;
-  editTarget: (target: CollectionMemoTarget) => void;
-  remove: (target: CollectionMemoTarget, range?: CollectionMemoRange) => void;
-  fillGap: (id: number, range: { startAt: string; endAt: string }) => Promise<void>;
-  resizeCoverage: (id: number, resize: CollectionMemoCoverageResize) => Promise<void>;
+import Timeline from "./Timeline";
+
+import DeviceDot from "@/features/management/DeviceDot";
+import { Button, Card, CardBody } from "@/components/bakaui";
+import ExternalLink from "@/components/ExternalLink";
+
+export interface MemoActions {
+  addRange?: (target: CollectionMemoTarget) => void;
+  editRange?: (target: CollectionMemoTarget, range: CollectionMemoRange) => void;
+  editTarget?: (target: CollectionMemoTarget) => void;
+  remove?: (target: CollectionMemoTarget, range?: CollectionMemoRange) => void;
+  fillGap?: (id: number, range: { startAt: string; endAt: string }) => Promise<void>;
+  resizeCoverage?: (id: number, resize: CollectionMemoCoverageResize) => Promise<void>;
 }
 export default function MemoTargetCard({
   target,
@@ -36,51 +40,64 @@ export default function MemoTargetCard({
   settings?: { startAt?: string; reverse: boolean };
   domain: TimelineDomain;
   formatDate: (value: number | string) => string;
-  actions?: Actions;
+  actions?: MemoActions;
   busy?: boolean;
   owner?: ManagementSource;
 }) {
   const { t } = useTranslation();
+  const { addRange, editRange, editTarget, remove, fillGap, resizeCoverage } = actions ?? {};
+
   return (
     <Card shadow="sm">
       <CardBody className="flex flex-col gap-2 px-3 py-2">
         <div className="flex flex-wrap items-center gap-1">
           {owner && <DeviceDot isSource name={owner.name} serverId={owner.serverId} />}
+          {owner && !owner.isLocal && !actions && (
+            <span className="text-xs text-default-500">
+              {t(
+                !owner.available || owner.metadata?.sync.isOffline
+                  ? "management.catalog.readOnly"
+                  : "collectionMemo.synced.readOnly",
+              )}
+            </span>
+          )}
           <h2 className="min-w-0 flex-1 break-words text-sm font-medium">{target.name}</h2>
-          {actions && (
-            <>
-              <Button
-                className="h-7 min-h-7"
-                isDisabled={!settings || busy}
-                size="sm"
-                startContent={<AiOutlinePlus />}
-                variant="flat"
-                onPress={() => actions.editRange(target)}
-              >
-                {t<string>("collectionMemo.action.addRange")}
-              </Button>
-              <Button
-                isIconOnly
-                aria-label={t<string>("collectionMemo.action.editTarget")}
-                className="h-7 min-h-7 w-7 min-w-7"
-                size="sm"
-                variant="light"
-                onPress={() => actions.editTarget(target)}
-              >
-                <AiOutlineEdit />
-              </Button>
-              <Button
-                isIconOnly
-                aria-label={t<string>("collectionMemo.action.deleteTarget")}
-                className="h-7 min-h-7 w-7 min-w-7"
-                color="danger"
-                size="sm"
-                variant="light"
-                onPress={() => actions.remove(target)}
-              >
-                <AiOutlineDelete />
-              </Button>
-            </>
+          {addRange && (
+            <Button
+              className="h-7 min-h-7"
+              isDisabled={!settings || busy}
+              size="sm"
+              startContent={<AiOutlinePlus />}
+              variant="flat"
+              onPress={() => addRange(target)}
+            >
+              {t<string>("collectionMemo.action.addRange")}
+            </Button>
+          )}
+          {editTarget && (
+            <Button
+              isIconOnly
+              aria-label={t<string>("collectionMemo.action.editTarget")}
+              className="h-7 min-h-7 w-7 min-w-7"
+              size="sm"
+              variant="light"
+              onPress={() => editTarget(target)}
+            >
+              <AiOutlineEdit />
+            </Button>
+          )}
+          {remove && (
+            <Button
+              isIconOnly
+              aria-label={t<string>("collectionMemo.action.deleteTarget")}
+              className="h-7 min-h-7 w-7 min-w-7"
+              color="danger"
+              size="sm"
+              variant="light"
+              onPress={() => remove(target)}
+            >
+              <AiOutlineDelete />
+            </Button>
           )}
         </div>
         <Timeline
@@ -89,8 +106,8 @@ export default function MemoTargetCard({
           isSaving={busy}
           reverse={settings?.reverse}
           target={target}
-          onFillGap={actions && ((range) => actions.fillGap(target.id, range))}
-          onResizeCoverage={actions && ((resize) => actions.resizeCoverage(target.id, resize))}
+          onFillGap={fillGap && ((range) => fillGap(target.id, range))}
+          onResizeCoverage={resizeCoverage && ((resize) => resizeCoverage(target.id, resize))}
         />
         {target.ranges.length === 0 ? (
           <p className="text-sm text-default-500">{t<string>("collectionMemo.range.empty")}</p>
@@ -160,31 +177,31 @@ export default function MemoTargetCard({
                         </p>
                       )}
                     </div>
-                    {actions && (
-                      <>
-                        <Button
-                          isIconOnly
-                          aria-label={t<string>("collectionMemo.action.editRange")}
-                          className="h-7 min-h-7 w-7 min-w-7"
-                          isDisabled={!settings || busy}
-                          size="sm"
-                          variant="light"
-                          onPress={() => actions.editRange(target, range)}
-                        >
-                          <AiOutlineEdit />
-                        </Button>
-                        <Button
-                          isIconOnly
-                          aria-label={t<string>("collectionMemo.action.deleteRange")}
-                          className="h-7 min-h-7 w-7 min-w-7"
-                          color="danger"
-                          size="sm"
-                          variant="light"
-                          onPress={() => actions.remove(target, range)}
-                        >
-                          <AiOutlineDelete />
-                        </Button>
-                      </>
+                    {editRange && (
+                      <Button
+                        isIconOnly
+                        aria-label={t<string>("collectionMemo.action.editRange")}
+                        className="h-7 min-h-7 w-7 min-w-7"
+                        isDisabled={!settings || busy}
+                        size="sm"
+                        variant="light"
+                        onPress={() => editRange(target, range)}
+                      >
+                        <AiOutlineEdit />
+                      </Button>
+                    )}
+                    {remove && (
+                      <Button
+                        isIconOnly
+                        aria-label={t<string>("collectionMemo.action.deleteRange")}
+                        className="h-7 min-h-7 w-7 min-w-7"
+                        color="danger"
+                        size="sm"
+                        variant="light"
+                        onPress={() => remove(target, range)}
+                      >
+                        <AiOutlineDelete />
+                      </Button>
                     )}
                   </li>
                 );

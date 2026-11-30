@@ -14,7 +14,8 @@ using Bakabase.Service.Components.Federation.MetadataReplicas;
 
 namespace Bakabase.Service.Components.Federation;
 
-public sealed record ManagedLibraryInfo(string ServerId, string Name, string LibraryEpoch, int ContractVersion = 1);
+public sealed record ManagedLibraryInfo(string ServerId, string Name, string LibraryEpoch, int ContractVersion = 1,
+    string? SummaryEditorVersion = null);
 public sealed record ManagedLibrarySource(string ServerId, string? Name, string? LibraryEpoch, bool IsLocal,
     bool Available, string? ErrorCode = null, string? Error = null, int ContractVersion = 1,
     ManagedMetadataStatus? Metadata = null);
@@ -77,15 +78,26 @@ public sealed class ManagedLibraryService(IManagedServerService managed, INodeId
                 return summary;
             throw new FederationAccessException("MetadataSummaryUnsupported", 409, "This host does not support synchronized summaries.");
         }
+        if (request.Operation == "summaryEditCapability")
+        {
+            ManagedSummaryEdits.Validate(request);
+            var owner = await RequireSourceAsync(serverId, request.LibraryEpoch, ct);
+            var canEdit = owner.SummaryEditorVersion == ManagedSummaryEdits.ServerVersion &&
+                (replicas == null || await replicas.CanEditSummariesAsync(serverId, request.LibraryEpoch, ct));
+            return new ManagedServerResponse(200, "application/json", JsonConvert.SerializeObject(new {code = 0, data = new {canEdit}}));
+        }
         var operation = ManagedLibraryOperations.Build(request);
         if (metadataReader != null && await metadataReader.TryReadAsync(serverId, request, ct) is { } cached)
             return cached;
-        await RequireSourceAsync(serverId, request.LibraryEpoch, ct);
+        var source = await RequireSourceAsync(serverId, request.LibraryEpoch, ct);
+        if (ManagedSummaryEdits.IsEdit(request.Operation) && source.SummaryEditorVersion != ManagedSummaryEdits.ServerVersion)
+            throw new FederationAccessException("ManagedSummaryVersionMismatch", 409,
+                "Editing requires an online paired source running the same server version.");
         var mutation = operation.Method != HttpMethod.Get && operation.Method != HttpMethod.Head &&
             request.Operation is not ("previewCustomPropertyTypeConversion" or "previewCollectionRule" or "findDataCardByIdentity" or
                 "resourceSearch" or "resourceMappings" or "propertyValueResourceCounts");
         await using var write = replicas != null && mutation
-            ? await replicas.BeginWriteAsync(serverId, request.LibraryEpoch, ct) : null;
+            ? await replicas.BeginWriteAsync(serverId, request.LibraryEpoch, ct, ManagedSummaryEdits.IsEdit(request.Operation)) : null;
         var response = await SendAsync(serverId, operation.Method, operation.Path, operation.Json, ct);
         if (write != null && response.StatusCode is >= 200 and < 300)
         {
@@ -104,7 +116,7 @@ public sealed class ManagedLibraryService(IManagedServerService managed, INodeId
         return response;
     }
 
-    public async Task RequireSourceAsync(string serverId, string libraryEpoch, CancellationToken ct)
+    public async Task<ManagedLibraryInfo> RequireSourceAsync(string serverId, string libraryEpoch, CancellationToken ct)
     {
         if (!NodeRequestSignature.IsIdentifier(serverId)) throw new FederationAccessException("InvalidServer", 400, "A source device identity is required.");
         if (!NodeRequestSignature.IsIdentifier(libraryEpoch)) throw new FederationAccessException("LibraryEpochChanged", 409, "A source library identity is required.");
@@ -114,6 +126,7 @@ public sealed class ManagedLibraryService(IManagedServerService managed, INodeId
         var info = await RemoteInfoAsync(serverId, ct);
         if (info.LibraryEpoch != libraryEpoch) throw new FederationAccessException("LibraryEpochChanged", 409,
             "This device's library was replaced. Refresh its resources before making changes.");
+        return info;
     }
 
     internal async Task<ManagedLibraryInfo> RemoteInfoAsync(string serverId, CancellationToken ct)

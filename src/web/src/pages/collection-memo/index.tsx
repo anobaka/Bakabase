@@ -15,19 +15,38 @@ import { AiOutlinePlus, AiOutlineReload, AiOutlineSetting } from "react-icons/ai
 import RangeEditor from "./components/RangeEditor";
 import SettingsEditor from "./components/SettingsEditor";
 import TargetEditor from "./components/TargetEditor";
-import MemoTargetCard from "./components/MemoTargetCard";
+import MemoTargetCard, { type MemoActions } from "./components/MemoTargetCard";
 import { getTimelineDomain, getTimestampTicks, requireSuccess } from "./helpers";
 
 import BApi from "@/sdk/BApi";
-import ManagedSummaryPage, { type SummaryPage } from "@/features/management/ManagedSummaryPage";
-import type { ManagementSource } from "@/features/management/api";
+import {
+  ownerClient,
+  sourceKey,
+  type ManagementSource,
+  type RequestInput,
+} from "@/features/management/api";
+import { canReadSourceMetadata } from "@/features/management/metadata";
+import { useCatalogDeviceScope } from "@/features/management/catalogDeviceScope";
+import { CatalogSourceStatus, catalogItemKey } from "@/features/management/ownedCatalog";
+import { useManagedSummaries } from "@/features/management/useManagedSummaries";
 import HelpCenterButton from "@/components/HelpCenter/HelpCenterButton";
-import { Button, Input, Modal, Spinner } from "@/components/bakaui";
+import { Button, Input, Modal, Spinner, toast } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 
-const LocalCollectionMemoPage = () => {
+type TimelineSettings = { startAt?: string; reverse: boolean };
+const normalizeTarget = (target: CollectionMemoTarget): CollectionMemoTarget => ({
+  ...target,
+  ranges: target.ranges.map((range) => ({ ...range, startAt: range.startAt ?? null })),
+});
+
+export default function CollectionMemoPage() {
   const { t, i18n } = useTranslation();
   const { createPortal } = useBakabaseContext();
+  const summaries = useManagedSummaries<CollectionMemoTarget>("collectionMemoSummaries");
+  const scope = useCatalogDeviceScope(summaries.sources);
+  const localOwner = summaries.sources.find((source) => source.isLocal);
+  const currentGroups = useRef(summaries.groups);
+
   const [targets, setTargets] = useState<CollectionMemoTarget[]>([]);
   const [settings, setSettings] = useState<CollectionMemoSettings>();
   const [loading, setLoading] = useState(true);
@@ -76,12 +95,7 @@ const LocalCollectionMemoPage = () => {
 
       if (request !== requestSequence.current) return;
 
-      setTargets(
-        ((response.data ?? []) as CollectionMemoTarget[]).map((target) => ({
-          ...target,
-          ranges: target.ranges.map((range) => ({ ...range, startAt: range.startAt ?? null })),
-        })),
-      );
+      setTargets(((response.data ?? []) as CollectionMemoTarget[]).map(normalizeTarget));
       setSettings({ startAt: nextSettings.startAt, reverse: nextSettings.reverse });
       setNow(Date.now());
     } catch {
@@ -92,12 +106,20 @@ const LocalCollectionMemoPage = () => {
   }, []);
 
   useEffect(() => {
-    void load();
+    if (scope.canCreateLocally) void load();
 
     return () => {
       ++requestSequence.current;
     };
-  }, [load]);
+  }, [load, scope.canCreateLocally]);
+
+  useEffect(() => {
+    currentGroups.current = summaries.groups;
+
+    return () => {
+      currentGroups.current = [];
+    };
+  }, [summaries.groups]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
 
@@ -149,10 +171,43 @@ const LocalCollectionMemoPage = () => {
       );
     });
 
-  const editTarget = (target?: CollectionMemoTarget) => {
+  const updateRemote = async (
+    owner: ManagementSource,
+    operation: "renameMemoTarget" | "addMemoRange" | "editMemoRange",
+    input: RequestInput,
+  ) => {
+    // A dialog can stay open across a disconnect, revocation, or library replacement.
+    const current = currentGroups.current.find(
+      (group) => sourceKey(group.owner) === sourceKey(owner),
+    );
+
+    if (!current?.canEdit || !current.owner.available || current.owner.metadata?.sync.isOffline)
+      throw new Error(t<string>("collectionMemo.error.save"));
+
+    try {
+      requireSuccess(await ownerClient(current.owner)(operation, input));
+      toast.success(
+        t<string>("managedSummary.savedOnSource", { device: owner.name || owner.serverId }),
+      );
+    } finally {
+      summaries.refresh();
+    }
+  };
+
+  const editTarget = (target?: CollectionMemoTarget, owner?: ManagementSource) => {
     createPortal(TargetEditor, {
       target,
+      ownerName: owner && (owner.name || owner.serverId),
       onSave: async (name: string) => {
+        if (owner) {
+          if (!target) throw new Error(t<string>("collectionMemo.error.save"));
+          await updateRemote(owner, "renameMemoTarget", {
+            id: target.id,
+            body: { expectedName: target.name, name },
+          });
+
+          return;
+        }
         requireSuccess(
           target
             ? await BApi.collectionMemo.updateCollectionMemoTarget(
@@ -170,13 +225,50 @@ const LocalCollectionMemoPage = () => {
     });
   };
 
-  const editRange = (target: CollectionMemoTarget, range?: CollectionMemoRange) => {
-    if (!settings) return;
+  const editRange = (
+    target: CollectionMemoTarget,
+    range?: CollectionMemoRange,
+    owner?: ManagementSource,
+    timelineSettings?: TimelineSettings,
+  ) => {
+    const globalStartAt = owner ? timelineSettings?.startAt : settings?.startAt;
+
+    if (!globalStartAt) return;
     createPortal(RangeEditor, {
       range,
+      ownerName: owner && (owner.name || owner.serverId),
       targetName: target.name,
-      globalStartAt: settings.startAt,
+      globalStartAt,
       onSave: async (value: CollectionMemoRangeInput) => {
+        if (owner) {
+          const body = {
+            expectedName: target.name,
+            ...value,
+            ...(value.startAt === null || range?.startAt === null
+              ? { expectedGlobalStartAt: globalStartAt }
+              : {}),
+          };
+
+          if (range) {
+            await updateRemote(owner, "editMemoRange", {
+              id: target.id,
+              body: {
+                ...body,
+                rangeId: range.id,
+                expectedRange: {
+                  startAt: range.startAt,
+                  endAt: range.endAt,
+                  url: range.url ?? null,
+                  note: range.note ?? null,
+                },
+              },
+            });
+          } else {
+            await updateRemote(owner, "addMemoRange", { id: target.id, body });
+          }
+
+          return;
+        }
         const input = { ...value, startAt: value.startAt ?? undefined };
 
         requireSuccess(
@@ -254,15 +346,78 @@ const LocalCollectionMemoPage = () => {
     });
   };
 
-  const domain = getTimelineDomain(targets, now, settings?.startAt);
-  const shown = targets
-    .filter((target) =>
-      target.name.toLocaleLowerCase(locale).includes(keyword.trim().toLocaleLowerCase(locale)),
-    )
+  const localActions: MemoActions = {
+    addRange: editRange,
+    editTarget,
+    editRange,
+    remove,
+    fillGap,
+    resizeCoverage,
+  };
+  const remoteActions = (
+    owner: ManagementSource,
+    timelineSettings?: TimelineSettings,
+  ): MemoActions => ({
+    editTarget: (target) => editTarget(target, owner),
+    ...(timelineSettings?.startAt
+      ? {
+          addRange: (target: CollectionMemoTarget) =>
+            editRange(target, undefined, owner, timelineSettings),
+          editRange: (target: CollectionMemoTarget, range: CollectionMemoRange) =>
+            editRange(target, range, owner, timelineSettings),
+        }
+      : {}),
+  });
+
+  const groups = [
+    { owner: localOwner, data: targets, settings, canEdit: true },
+    ...summaries.groups,
+  ];
+  const rows = groups
+    .filter((group) => scope.matches(group.owner))
+    .flatMap((group) => {
+      const data =
+        group.owner && !group.owner.isLocal ? group.data.map(normalizeTarget) : group.data;
+      const domain = getTimelineDomain(data, now, group.settings?.startAt);
+      const { owner, canEdit } = group;
+      const actions =
+        !owner || owner.isLocal
+          ? localActions
+          : canEdit && owner.available && !owner.metadata?.sync.isOffline
+            ? remoteActions(owner, group.settings)
+            : undefined;
+
+      return data.map((target) => ({ target, owner, settings: group.settings, actions, domain }));
+    });
+  const search = keyword.trim().toLocaleLowerCase(locale);
+  const shown = rows
+    .filter(({ target }) => target.name.toLocaleLowerCase(locale).includes(search))
     .sort(
       (a, b) =>
-        a.name.localeCompare(b.name, locale, { numeric: true, sensitivity: "base" }) || a.id - b.id,
+        a.target.name.localeCompare(b.target.name, locale, {
+          numeric: true,
+          sensitivity: "base",
+        }) ||
+        a.target.id - b.target.id ||
+        (a.owner?.serverId ?? "").localeCompare(b.owner?.serverId ?? ""),
     );
+  const localLoading = scope.canCreateLocally && loading;
+  const localError = scope.canCreateLocally && loadError;
+  const scopedSources = summaries.sources.filter(scope.matches);
+  const remoteError =
+    summaries.error ||
+    scopedSources.some(
+      (source) =>
+        !source.isLocal &&
+        !source.metadata?.denied &&
+        (!canReadSourceMetadata(source) || summaries.errors.has(sourceKey(source))),
+    );
+  const complete =
+    !localError &&
+    !remoteError &&
+    (scope.canCreateLocally ||
+      rows.length > 0 ||
+      summaries.groups.some(({ owner }) => scope.matches(owner)));
 
   return (
     <div className="flex flex-col gap-3 p-2">
@@ -273,24 +428,29 @@ const LocalCollectionMemoPage = () => {
         </div>
         <p className="text-sm text-default-500">{t<string>("collectionMemo.description")}</p>
       </div>
+      {scope.indicator}
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          color="primary"
-          size="sm"
-          startContent={<AiOutlinePlus />}
-          onPress={() => editTarget()}
-        >
-          {t<string>("collectionMemo.action.addTarget")}
-        </Button>
-        <Button
-          isDisabled={!settings || loading || timelineSavingCount > 0}
-          size="sm"
-          startContent={<AiOutlineSetting />}
-          variant="flat"
-          onPress={editSettings}
-        >
-          {t<string>("collectionMemo.settings.title")}
-        </Button>
+        {scope.canCreateLocally && (
+          <>
+            <Button
+              color="primary"
+              size="sm"
+              startContent={<AiOutlinePlus />}
+              onPress={() => editTarget()}
+            >
+              {t<string>("collectionMemo.action.addTarget")}
+            </Button>
+            <Button
+              isDisabled={!settings || loading || timelineSavingCount > 0}
+              size="sm"
+              startContent={<AiOutlineSetting />}
+              variant="flat"
+              onPress={editSettings}
+            >
+              {t<string>("collectionMemo.settings.title")}
+            </Button>
+          </>
+        )}
         <Input
           aria-label={t<string>("collectionMemo.action.search")}
           className="max-w-xs"
@@ -300,12 +460,13 @@ const LocalCollectionMemoPage = () => {
           onValueChange={setKeyword}
         />
         <Button
-          isLoading={loading}
+          isLoading={localLoading || summaries.loading}
           size="sm"
           startContent={<AiOutlineReload />}
           variant="light"
           onPress={() => {
-            void load();
+            if (scope.canCreateLocally) void load();
+            summaries.refresh();
           }}
         >
           {t<string>("common.action.refresh")}
@@ -321,93 +482,34 @@ const LocalCollectionMemoPage = () => {
           </span>
         </div>
       </div>
-      {loadError && (
+      <CatalogSourceStatus {...summaries} sources={scopedSources} />
+      {localError && (
         <p className="text-sm text-danger" role="alert">
           {t<string>("collectionMemo.error.load")}
         </p>
       )}
-      {loading && targets.length === 0 ? (
+      {(localLoading || summaries.loading) && rows.length === 0 ? (
         <div className="flex justify-center py-12">
           <Spinner />
         </div>
-      ) : targets.length === 0 && !loadError ? (
+      ) : rows.length === 0 && complete ? (
         <p className="py-12 text-center text-default-500">{t<string>("collectionMemo.empty")}</p>
-      ) : shown.length === 0 && !loadError ? (
+      ) : shown.length === 0 && complete ? (
         <p className="py-8 text-center text-default-500">{t<string>("collectionMemo.noResults")}</p>
       ) : (
-        shown.map((target) => (
+        shown.map(({ target, owner, settings: rowSettings, domain, actions }) => (
           <MemoTargetCard
-            key={target.id}
-            target={target}
+            key={catalogItemKey({ owner, id: target.id })}
+            actions={actions}
+            busy={(!owner || owner.isLocal) && (loading || timelineSavingCount > 0)}
             domain={domain}
             formatDate={formatDate}
-            settings={settings}
-            busy={loading || timelineSavingCount > 0}
-            actions={{ editTarget, editRange, remove, fillGap, resizeCoverage }}
+            owner={owner}
+            settings={rowSettings}
+            target={target}
           />
         ))
       )}
     </div>
-  );
-};
-
-function SyncedMemos({
-  response,
-  owner,
-}: {
-  response: SummaryPage<CollectionMemoTarget>;
-  owner: ManagementSource;
-}) {
-  const { i18n } = useTranslation();
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const targets = useMemo(
-    () =>
-      response.data.map((target) => ({
-        ...target,
-        ranges: target.ranges.map((range) => ({ ...range, startAt: range.startAt ?? null })),
-      })),
-    [response.data],
-  );
-  const domain = getTimelineDomain(targets, now, response.settings?.startAt);
-  const formatter = useMemo(
-    () =>
-      new Intl.DateTimeFormat(i18n.language === "cn" ? "zh-CN" : i18n.language, {
-        dateStyle: "short",
-        timeStyle: "medium",
-      }),
-    [i18n.language],
-  );
-
-  return (
-    <>
-      {targets.map((target) => (
-        <MemoTargetCard
-          key={target.id}
-          target={target}
-          domain={domain}
-          owner={owner}
-          settings={response.settings}
-          formatDate={(value) => formatter.format(new Date(value))}
-        />
-      ))}
-    </>
-  );
-}
-
-export default function CollectionMemoPage() {
-  return (
-    <ManagedSummaryPage<CollectionMemoTarget>
-      emptyKey="collectionMemo.synced.empty"
-      operation="collectionMemoSummaries"
-      readOnlyKey="collectionMemo.synced.readOnly"
-      titleKey="collectionMemo.title"
-      renderPage={(response, owner) => <SyncedMemos response={response} owner={owner} />}
-    >
-      <LocalCollectionMemoPage />
-    </ManagedSummaryPage>
   );
 }

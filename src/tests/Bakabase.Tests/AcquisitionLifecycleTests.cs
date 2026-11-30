@@ -44,6 +44,27 @@ public sealed class AcquisitionLifecycleTests
     }
 
     [TestMethod]
+    public async Task Managed_title_changes_only_unprepared_drafts_without_touching_their_sources_or_execution()
+    {
+        var draft = await _plans.CreateDraftAsync(new("Initial", [new() {Id = "private", Url = "https://example.invalid",
+            ArchivePassword = "private-password"}]), default);
+        var before = await _db.AcquisitionTasks.AsNoTracking().SingleAsync(t => t.Id == draft.Id);
+        Assert.IsTrue(await _plans.RenameDraftAsync(draft.Id, "  Updated  ", before.PlanRevision, default));
+        Assert.IsFalse(await _plans.RenameDraftAsync(draft.Id, "Stale", before.PlanRevision, default));
+        var after = await _db.AcquisitionTasks.AsNoTracking().SingleAsync(t => t.Id == draft.Id);
+        Assert.AreEqual(before.BuilderStateJson, after.BuilderStateJson);
+        Assert.AreEqual(before.SourceRefsJson, after.SourceRefsJson);
+        Assert.AreEqual(before.TargetDirectory, after.TargetDirectory);
+        Assert.AreEqual(before.Status, after.Status);
+        Assert.AreEqual(before.PlanRevision + 1, after.PlanRevision);
+        Assert.AreEqual("Updated", after.Title);
+        await _db.AcquisitionTasks.Where(t => t.Id == draft.Id).ExecuteUpdateAsync(u => u.SetProperty(t => t.PlanJson, "{}"));
+        Assert.IsFalse(await _plans.RenameDraftAsync(draft.Id, "Prepared", after.PlanRevision, default));
+        Assert.AreEqual(0, _builder.Searches);
+        Assert.AreEqual(0, await _db.WorkflowRuns.CountAsync());
+    }
+
+    [TestMethod]
     public async Task TitleOnlyDraftDoesNotSearchCreateResourceOrStartAndContinuesOnSameTask()
     {
         var beforeResources = await _db.ResourcesV2.CountAsync();

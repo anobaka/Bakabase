@@ -2,7 +2,7 @@
   "collectionMemo.synced.empty": "This device has no collection memos.",
   "collectionMemo.synced.readOnly": "Read only · Edit memos on the source device",
   "collectionMemo.title": "Collection memo",
-  "collectionMemo.description": "Record the date ranges you have collected for each target. All timelines share the configured start and end at the current time.",
+  "collectionMemo.description": "Track the date ranges collected for each target. Each timeline runs from its source device’s configured start to the present.",
   "collectionMemo.action.addTarget": "Add collection target",
   "collectionMemo.action.editTarget": "Edit collection target",
   "collectionMemo.action.deleteTarget": "Delete collection target",

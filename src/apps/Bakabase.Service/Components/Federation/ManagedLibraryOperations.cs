@@ -13,7 +13,25 @@ using Newtonsoft.Json.Linq;
 namespace Bakabase.Service.Components.Federation;
 
 public sealed record ManagedLibraryRequest(string LibraryEpoch, string Operation, int? Id = null,
-    int[]? Ids = null, JToken? Body = null, Dictionary<string, string[]>? Query = null);
+    int[]? Ids = null, [property: JsonConverter(typeof(ManagedLibraryBodyConverter))] JToken? Body = null,
+    Dictionary<string, string[]>? Query = null);
+
+// This body is forwarded as JSON. A date-looking title or memo note must remain the exact
+// user string, including its original offset and fractional seconds, for compare-and-swap.
+public sealed class ManagedLibraryBodyConverter : JsonConverter<JToken>
+{
+    public override bool CanWrite => false;
+    public override JToken? ReadJson(JsonReader reader, Type objectType, JToken? existingValue, bool hasExistingValue,
+        JsonSerializer serializer)
+    {
+        if (reader.TokenType == JsonToken.Null) return null;
+        var original = reader.DateParseHandling;
+        reader.DateParseHandling = DateParseHandling.None;
+        try { return JToken.ReadFrom(reader); }
+        finally { reader.DateParseHandling = original; }
+    }
+    public override void WriteJson(JsonWriter writer, JToken? value, JsonSerializer serializer) => throw new NotSupportedException();
+}
 
 public sealed record ManagedLibraryOperation(HttpMethod Method, string Path, string? Json);
 
@@ -107,8 +125,13 @@ public static class ManagedLibraryOperations
         }
         var body = request.Body?.DeepClone();
         RejectAmbiguousProperties(body);
+        if (ManagedSummaryEdits.IsEdit(request.Operation)) ManagedSummaryEdits.Validate(request);
         var (method, path) = request.Operation switch
         {
+            "renameAcquisitionDraft" => (HttpMethod.Put, $"{ManagedSummaryEdits.OwnerPath}/acquisition/{Id()}/title"),
+            "renameMemoTarget" => (HttpMethod.Put, $"{ManagedSummaryEdits.OwnerPath}/memos/{Id()}/name"),
+            "addMemoRange" => (HttpMethod.Post, $"{ManagedSummaryEdits.OwnerPath}/memos/{Id()}/ranges"),
+            "editMemoRange" => (HttpMethod.Put, $"{ManagedSummaryEdits.OwnerPath}/memos/{Id()}/ranges"),
             "deviceNameGet" => (HttpMethod.Get, "/management/device-name"),
             "deviceNameSet" => (HttpMethod.Put, "/management/device-name"),
             "resourceDisplayOptions" => (HttpMethod.Get, "/federation/local/management/resource-display-options"),
@@ -320,6 +343,8 @@ public static class ManagedLibraryOperations
         if (json != null && Encoding.UTF8.GetByteCount(json) > requestLimit)
             throw Invalid("The library request is too large.");
         path += (path.Contains('?') ? "&" : "?") + "managedLibraryEpoch=" + Uri.EscapeDataString(request.LibraryEpoch);
+        if (ManagedSummaryEdits.IsEdit(request.Operation))
+            path += "&managedEditorVersion=" + Uri.EscapeDataString(ManagedSummaryEdits.ServerVersion);
         return new ManagedLibraryOperation(method, path, json);
     }
 

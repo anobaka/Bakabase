@@ -5,6 +5,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Bakabase.InsideWorld.Business;
+using Bakabase.Modules.Acquisition.Abstractions.Models.Domain;
+using Bakabase.Modules.Acquisition.Abstractions.Models.Domain.Constants;
+using Bakabase.Service.Components.Acquisition.Planning;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json;
 
@@ -38,11 +41,17 @@ internal sealed class MetadataSummaryProjection(BakabaseDbContext db)
         switch (kind)
         {
             case Tasks:
+                var editable = AcquisitionPlanService.RenameableDrafts(db.AcquisitionTasks).Select(t => t.Id);
                 var tasks = await db.AcquisitionTasks.AsNoTracking()
                     .Where(x => x.DeletedAt == null && Enumerable.Contains(ids, x.Id))
-                    .Select(x => new {x.Id, x.Title, x.ResourceId, x.Status, x.WaitReason, x.CreatedAt, x.UpdatedAt, x.CompletedAt})
+                    .Select(x => new {x.Id, x.Title, x.ResourceId, x.Status, x.WaitReason, x.CreatedAt, x.UpdatedAt, x.CompletedAt,
+                        x.WorkflowRunId, x.BuilderId, x.Phase, x.TargetDirectory,
+                        EditableTitleRevision = editable.Contains(x.Id) ? (int?)x.PlanRevision : null})
                     .ToArrayAsync(ct);
                 return tasks.Select(x => Row(x.Id, new {id = x.Id, title = x.Title, resourceId = x.ResourceId, status = x.Status,
+                    editableTitleRevision = x.EditableTitleRevision,
+                    stage = x.WorkflowRunId != null && x.Status == AcquisitionStatus.Waiting ? null :
+                        AcquisitionTask.ResolveStage(x.Status, x.WorkflowRunId, x.BuilderId, x.Phase, x.TargetDirectory, null),
                     waitReason = x.WaitReason, createdAt = Timestamp(x.CreatedAt.ToUniversalTime()),
                     updatedAt = Timestamp(x.UpdatedAt.ToUniversalTime()), completedAt = Timestamp(x.CompletedAt?.ToUniversalTime())})).ToArray();
             case Targets:

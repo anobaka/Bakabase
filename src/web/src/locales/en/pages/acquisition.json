@@ -1,4 +1,7 @@
 {
+  "acquisition.synced.renameDraft": "Rename draft",
+  "acquisition.synced.renameFailed": "The draft could not be renamed. Refresh and try again.",
+  "acquisition.synced.renamePending": "Saved on the source device. Waiting for synchronization.",
   "acquisition.synced.readOnly": "Read only · Manage tasks on the source device",
   "acquisition.synced.updated": "Task updated",
   "acquisition.synced.finished": "Task finished",
@@ -1533,6 +1536,7 @@
   "acquisition.selection.clear": "Clear selection",
   "acquisition.selection.task": "Select task #{{id}}",
   "acquisition.selection.summary": "{{total}} matching · {{count}} selected",
+  "acquisition.selection.mixedSummary": "{{total}} matching · {{local}} local tasks eligible · {{count}} selected",
   "acquisition.selection.onlyPage": "Only this page ({{count}})",
   "acquisition.selection.allFiltered": "Select all matches ({{count}})",
   "acquisition.selection.firstByOrder": "First {{count}} in the current order",

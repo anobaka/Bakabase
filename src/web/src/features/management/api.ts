@@ -1,14 +1,16 @@
-import BApi from "@/sdk/BApi";
-import envConfig from "@/config/env";
-import { analyticsRequestHeaders } from "@/services/analyticsContext";
-import { PropertyPool, ResourceAdditionalItem } from "@/sdk/constants";
 import type { ContentType } from "@/sdk/Api";
+
 import {
   canReadSourceMetadata,
   metadataReadError,
   metadataReadOperations,
   type ManagedMetadataStatus,
 } from "./metadata";
+
+import BApi from "@/sdk/BApi";
+import envConfig from "@/config/env";
+import { analyticsRequestHeaders } from "@/services/analyticsContext";
+import { PropertyPool, ResourceAdditionalItem } from "@/sdk/constants";
 
 // List and editor metadata must not expand every playable file or cover in a large resource.
 const resourceMetadataItems = (ResourceAdditionalItem.Properties |
@@ -36,6 +38,24 @@ export interface Envelope<T> {
   pageSize?: number;
 }
 export type SummaryOperation = "acquisitionTaskSummaries" | "collectionMemoSummaries";
+const remoteSummaryOperations = {
+  acquisitionTaskSummaries: true,
+  collectionMemoSummaries: true,
+  summaryEditCapability: true,
+  renameAcquisitionDraft: true,
+  renameMemoTarget: true,
+  addMemoRange: true,
+  editMemoRange: true,
+};
+
+type RemoteSummaryOperation = keyof typeof remoteSummaryOperations;
+
+function isRemoteSummaryOperation(
+  operation: Operation | RemoteSummaryOperation,
+): operation is RemoteSummaryOperation {
+  return Object.hasOwn(remoteSummaryOperations, operation);
+}
+
 export type Operation =
   | "resourceSearch"
   | "resourceGet"
@@ -97,6 +117,7 @@ export async function setMetadataSyncPaused(source: ManagementSource, paused: bo
     format: "json",
     body: { libraryEpoch: source.libraryEpoch, paused },
   });
+
   if ((response as Envelope<unknown>)?.code)
     throw new Error((response as Envelope<unknown>).message || "Unable to update sync settings");
 }
@@ -106,7 +127,7 @@ export function ownerClient(source: ManagementSource) {
   const owner = { ...source };
 
   return async function request<T>(
-    operation: Operation | SummaryOperation,
+    operation: Operation | RemoteSummaryOperation,
     input: RequestInput = {},
     signal?: AbortSignal,
   ): Promise<Envelope<T>> {
@@ -120,7 +141,7 @@ export function ownerClient(source: ManagementSource) {
     let result: Envelope<T>;
 
     if (owner.isLocal) {
-      if (operation === "acquisitionTaskSummaries" || operation === "collectionMemoSummaries")
+      if (isRemoteSummaryOperation(operation))
         throw new Error("Synced summaries require a remote owner");
       // The local path preserves existing SDK behavior and the original all-in-one APIs.
       const body = input.body as any;

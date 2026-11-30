@@ -29,7 +29,12 @@ public sealed class ManagedLibraryInfoController(ManagedLibraryService service) 
     [HttpGet("info")]
     [RemoteAccessible]
     [SwaggerOperation(OperationId = "GetManagedLibraryInfo")]
-    public Task<ManagedLibraryInfo> Info(CancellationToken ct) => service.InfoAsync(ct);
+    public async Task<ManagedLibraryInfo> Info(CancellationToken ct)
+    {
+        var info = await service.InfoAsync(ct);
+        return ManagedSummaryEdits.IsPairedManager(HttpContext)
+            ? info with {SummaryEditorVersion = ManagedSummaryEdits.ServerVersion} : info;
+    }
 }
 
 [ApiController]

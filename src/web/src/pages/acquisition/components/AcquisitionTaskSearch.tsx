@@ -10,7 +10,9 @@ export default function AcquisitionTaskSearch({
   onValueChange,
   onSearch,
   onOpenTask,
+  allowLocalSuggestion = true,
 }: {
+  allowLocalSuggestion?: boolean;
   value: string;
   onValueChange: (value: string) => void;
   onSearch: () => void;
@@ -22,7 +24,7 @@ export default function AcquisitionTaskSearch({
   const navigatedCandidate = useRef(false);
   const idText = /^#(\d+)$/.exec(value.trim())?.[1];
   const id = idText ? Number(idText) : undefined;
-  const candidateId = id && Number.isSafeInteger(id) && id <= 2147483647 ? id : undefined;
+  const candidateId = allowLocalSuggestion && id && Number.isSafeInteger(id) && id <= 2147483647 ? id : undefined;
 
   useEffect(() => {
     setLookup(undefined);

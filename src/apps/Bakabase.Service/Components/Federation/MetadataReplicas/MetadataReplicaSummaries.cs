@@ -36,7 +36,9 @@ internal static class MetadataReplicaSummaries
         var kind = memos ? MetadataSummaryProjection.Targets : MetadataSummaryProjection.Tasks;
         await using var connection = await store.OpenAsync(owner, ct);
         using var tx = connection.BeginTransaction(deferred: true);
-        var generation = (await MetadataReplicaStore.RequireActiveAsync(connection, tx, ct)).ActiveGeneration!;
+        var state = await MetadataReplicaStore.RequireActiveAsync(connection, tx, ct);
+        var generation = state.ActiveGeneration!;
+        var snapshot = FormattableString.Invariant($"{generation}/{state.ActiveSequence}/{state.Checkpoint?.CatalogRevision}");
         SqliteCommand Command(string sql)
         {
             var command = connection.CreateCommand();
@@ -90,7 +92,7 @@ internal static class MetadataReplicaSummaries
                 }
                 items.Add(item);
             }
-        if (!memos) return new {code = 0, data = items, totalCount, pageIndex, pageSize};
+        if (!memos) return new {code = 0, data = items, totalCount, pageIndex, pageSize, snapshot};
 
         var ranges = items.ToDictionary(x => (int)x["id"]!, x => (JArray)(x["ranges"] = new JArray()));
         if (ranges.Count > 0)
@@ -110,10 +112,10 @@ internal static class MetadataReplicaSummaries
         }
         using var settings = Command("SELECT json FROM catalog WHERE generation=$generation AND kind='memoSettings' LIMIT 1");
         var settingsJson = await settings.ExecuteScalarAsync(ct) as string;
-        if (settingsJson != null) return new {code = 0, data = items, totalCount, pageIndex, pageSize, settings = Parse(settingsJson)};
+        if (settingsJson != null) return new {code = 0, data = items, totalCount, pageIndex, pageSize, snapshot, settings = Parse(settingsJson)};
         // Older memo targets may predate the singleton. Mirror the owner's inherited start without creating settings there.
         using var earliest = Command("SELECT min(json_extract(json,'$.startAt')) FROM catalog WHERE generation=$generation AND kind='memoRanges'");
-        return new {code = 0, data = items, totalCount, pageIndex, pageSize,
+        return new {code = 0, data = items, totalCount, pageIndex, pageSize, snapshot,
             settings = new {startAt = await earliest.ExecuteScalarAsync(ct) as string, reverse = true}};
     }
 

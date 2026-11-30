@@ -28,7 +28,15 @@ public sealed class MetadataReplicaCoordinator(IManagedServerService managed, Me
     private readonly ConcurrentDictionary<string, (string Code, DateTimeOffset At)> _lastFailure = new();
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _ownerGates = new();
 
-    public async Task<IAsyncDisposable> BeginWriteAsync(string serverId, string epoch, CancellationToken ct)
+    public async Task<bool> CanEditSummariesAsync(string serverId, string epoch, CancellationToken ct)
+    {
+        var id = await RequireAsync(serverId, epoch, ct);
+        var state = await store.GetSyncStateAsync(id, ct);
+        return !state.Paused && !state.RefreshPending;
+    }
+
+    public async Task<IAsyncDisposable> BeginWriteAsync(string serverId, string epoch, CancellationToken ct,
+        bool summaryEdit = false)
     {
         await RequireAsync(serverId, epoch, ct);
         var gate = _ownerGates.GetOrAdd(serverId, _ => new SemaphoreSlim(1));
@@ -37,7 +45,14 @@ public sealed class MetadataReplicaCoordinator(IManagedServerService managed, Me
         {
             var id = await RequireAsync(serverId, epoch, ct);
             // Persist before sending: a lost response or process exit must not expose the old image.
-            await store.UpdateSyncStateAsync(id, state => state with {RefreshPending = true}, ct);
+            await store.UpdateSyncStateAsync(id, state =>
+            {
+                if (summaryEdit && state.Paused)
+                    throw new FederationAccessException("MetadataSyncPaused", 409, "Resume metadata synchronization before editing this item.");
+                if (summaryEdit && state.RefreshPending)
+                    throw new FederationAccessException("MetadataRefreshPending", 409, "Refresh the source data before editing again.");
+                return state with {RefreshPending = true, SummaryEditPending = summaryEdit || state.SummaryEditPending};
+            }, ct);
             return new OwnerLease(gate);
         }
         catch { gate.Release(); throw; }
@@ -128,7 +143,14 @@ public sealed class MetadataReplicaCoordinator(IManagedServerService managed, Me
     public async Task ControlAsync(string serverId, string epoch, bool paused, CancellationToken ct)
     {
         var id = await RequireAsync(serverId, epoch, ct);
-        await store.UpdateSyncStateAsync(id, state => state with {Paused = paused, Error = null, ErrorCode = null}, ct);
+        await store.UpdateSyncStateAsync(id, state =>
+        {
+            // The same SQLite write transaction reserves edits and pauses. A pause racing
+            // an accepted summary edit cannot leave its refresh barrier behind a paused feed.
+            if (paused && state.SummaryEditPending)
+                throw new FederationAccessException("MetadataRefreshPending", 409, "Wait for the edited item to sync before pausing.");
+            return state with {Paused = paused, Error = null, ErrorCode = null};
+        }, ct);
     }
 
     public async Task RunCycleAsync(Func<string, long, Task>? progress, Func<Task>? yield,
@@ -214,7 +236,8 @@ public sealed class MetadataReplicaCoordinator(IManagedServerService managed, Me
             var caughtUp = IsCaughtUp(checkpoint, head.Start);
             await store.UpdateSyncStateAsync(id, state => state with {ErrorCode = null, Error = null, IsOffline = false,
                 LastSyncedAtUtc = caughtUp ? DateTimeOffset.UtcNow : state.LastSyncedAtUtc,
-                RefreshPending = state.RefreshPending && !caughtUp, CatchupPending = !caughtUp}, ct);
+                RefreshPending = state.RefreshPending && !caughtUp, SummaryEditPending = state.SummaryEditPending && !caughtUp,
+                CatchupPending = !caughtUp}, ct);
             _lastFailure.TryRemove(connection.ServerId, out _);
             var final = await store.GetStatusAsync(id, ct);
             resources = checkpoint.Complete ? final.ResourceCount : final.StagedResourceCount;

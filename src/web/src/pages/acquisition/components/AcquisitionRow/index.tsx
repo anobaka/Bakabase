@@ -25,6 +25,7 @@ import AcquisitionSizeEstimate, { type AcquisitionSizeEstimateValue } from "@/co
 
 interface Props {
   task: AcquisitionTaskVm;
+  ownerMark?: React.ReactNode;
   recipes: AcquisitionRecipeVm[];
   onChanged: () => void;
   onEditRecipe: (definitionId: number) => void;
@@ -72,6 +73,7 @@ function waitingFor(since?: string | null): string | null {
 const AcquisitionRow: React.FC<Props> = ({
   inDetail,
   task,
+  ownerMark,
   recipes,
   onChanged,
   onEditRecipe,
@@ -115,6 +117,7 @@ const AcquisitionRow: React.FC<Props> = ({
   return (
     <div className="border border-default-200 rounded-lg p-3 flex flex-col gap-2">
       <div className="flex items-center gap-2">
+        {ownerMark}
         <Chip color={downloadActivity ? "primary" : StatusColor[task.status] ?? "default"} size="sm" variant="flat">
           {acquisitionStageLabel(t, task, currentOverview)}
         </Chip>

@@ -1,4 +1,6 @@
 {
+  "managedSummary.editChanged": "This item changed on its source device. Close the editor, refresh, and open it again.",
+  "managedSummary.savedOnSource": "Saved on {{device}}. Refreshing the synced list.",
   "managedSummary.updateRequired": "Update Bakabase on {{device}} and finish syncing its metadata to view this information.",
   "managedSummary.tooLarge": "This entry is too large to display here. Open it on {{device}} to view all its details.",
   "managedSummary.source": "Source device",

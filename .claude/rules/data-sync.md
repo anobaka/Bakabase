@@ -638,8 +638,14 @@ to browse and edit synchronized data, using owning-device metadata.
   syncing, and identity/recovery/version problems stay distinct from transport failures.
 - Metadata rows cover resources and the properties/custom properties/media libraries/collections/
   extension groups catalogs of each directly managed owner. Owners exporting summary capability v1
-  also supply read-only acquisition task summaries and collection memo targets, ranges and timeline
-  settings. Catalogs are stages of the same checkpointed replication, not new independent synchronization engines. `CatchupPending` prevents
+  also supply acquisition task summaries and collection memo targets, ranges and timeline settings.
+  The ordinary lists mix these rows with local items and mark the owner using its device color.
+  Offline, paused or incompatible owners remain readable from the last complete replica. Online
+  edits require active synchronization, management authorization, matching server versions and an
+  owner-side comparison against the original record. Memos support renaming targets and adding or
+  editing ranges. Only an unprepared acquisition draft can be renamed. Execution, bulk actions and
+  deletion stay on the owner.
+  Catalogs are stages of the same checkpointed replication, not new independent synchronization engines. `CatchupPending` prevents
   a complete resource page from reading as success while its resource sequence or catalog revision
   is still behind the source head. Success requires a matching generation, a complete checkpoint,
   no remaining cursor, and both revisions caught up.

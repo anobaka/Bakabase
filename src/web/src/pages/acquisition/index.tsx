@@ -47,8 +47,12 @@ import { acquisitionDownloadSourceLabel } from "./downloadSourceFilter";
 import SourceAvailabilityReviewModal from "@/components/SourceAvailability/SourceAvailabilityReviewModal";
 
 import BApi from "@/sdk/BApi";
-import ManagedSummaryPage from "@/features/management/ManagedSummaryPage";
-import SyncedTasks, { type SyncedTask } from "./components/SyncedTasks";
+import { useManagedSummaries } from "@/features/management/useManagedSummaries";
+import { useCatalogDeviceScope } from "@/features/management/catalogDeviceScope";
+import { CatalogSourceStatus, catalogItemKey } from "@/features/management/ownedCatalog";
+import DeviceDot from "@/features/management/DeviceDot";
+import { summaryMatches, summaryStage, type SyncedTask } from "./mixedAcquisitionList";
+import SyncedTaskRow from "./components/SyncedTaskRow";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import { Button, Badge, Checkbox, Pagination, Select, Spinner, Tooltip } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -64,10 +68,18 @@ export type AcquisitionTaskVm =
 export type AcquisitionRecipeVm =
   components["schemas"]["Bakabase.Modules.Acquisition.Abstractions.Services.AcquisitionRecipeSummary"];
 
-const LocalAcquisitionPage: React.FC = () => {
+const AcquisitionPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const summaries = useManagedSummaries<SyncedTask>("acquisitionTaskSummaries");
+  const localOwner = summaries.sources.find((source) => source.isLocal);
+  const localOwnerMark = localOwner && <DeviceDot isSource name={localOwner.name} serverId={localOwner.serverId} />;
+  const scope = useCatalogDeviceScope(summaries.sources);
+  const remote = summaries.groups.filter(group => scope.matches(group.owner)).flatMap(group =>
+    group.data.map(task => ({ task, owner: group.owner, canEdit: group.canEdit })),
+  );
+  const currentRemote = new Map(remote.map(item => [catalogItemKey({ id: item.task.id, owner: item.owner }), item]));
   const { createPortal } = useBakabaseContext();
 
   const [recipes, setRecipes] = useState<AcquisitionRecipeVm[]>([]);
@@ -96,10 +108,22 @@ const LocalAcquisitionPage: React.FC = () => {
   const [settingsRevision, setSettingsRevision] = useState(0);
   const [recipesOpen, setRecipesOpen] = useState(false);
   const filterPending = keyword.trim() !== searchKeyword;
+  const query = {
+    keyword: searchKeyword,
+    ...(downloadSource ? { downloadSource } : {}),
+    ...(capabilityId ? { capabilityId } : {}),
+    ...(executionState ? { executionState } : {}),
+    stage,
+    ...filters,
+    page,
+    pageSize: 24,
+    sort,
+  };
   const {
     data,
-    stageCounts,
-    downloadSourceCounts,
+    list,
+    stageCounts: localStageCounts,
+    downloadSourceCounts: localDownloadSourceCounts,
     attentionCounts,
     factCounts,
     runtimeCapabilityCounts,
@@ -110,17 +134,18 @@ const LocalAcquisitionPage: React.FC = () => {
     loading,
     failed: loadFailed,
     refresh: load,
-  } = useAcquisitionTasks({
-    keyword: searchKeyword,
-    ...(downloadSource ? { downloadSource } : {}),
-    ...(capabilityId ? { capabilityId } : {}),
-    ...(executionState ? { executionState } : {}),
-    stage,
-    ...filters,
-    page,
-    pageSize: 24,
-    sort,
-  }, filterPending);
+  } = useAcquisitionTasks(query, filterPending, remote, scope.canCreateLocally);
+  const remoteSourceCount = remote.filter(({ task }) => summaryMatches(task, { ...query, downloadSource: undefined })).length;
+  const downloadSourceCounts = localDownloadSourceCounts && remoteSourceCount
+    ? { ...localDownloadSourceCounts, all: (localDownloadSourceCounts.all ?? 0) + remoteSourceCount }
+    : localDownloadSourceCounts;
+  const stageCounts = localStageCounts ? { ...localStageCounts } : remote.length ? {} as Record<string, number> : undefined;
+  if (stageCounts) for (const { task } of remote) {
+    const taskStage = summaryStage(task);
+    if (taskStage === "cancelled") continue;
+    stageCounts.all = (stageCounts.all ?? 0) + 1;
+    if (taskStage) stageCounts[taskStage] = (stageCounts[taskStage] ?? 0) + 1;
+  }
   const tasks = (data?.items ?? []) as PlanTask[];
   const checkableIds = data?.checkableTaskIds ?? [];
   const filteredIds = data?.filteredTaskIds ?? [];
@@ -154,6 +179,7 @@ const LocalAcquisitionPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [keyword, searchKeyword]);
   useEffect(() => {
+    if (!scope.canCreateLocally) return;
     writeAcquisitionListPreferences({
       stage,
       keyword: searchKeyword,
@@ -163,11 +189,12 @@ const LocalAcquisitionPage: React.FC = () => {
       sort,
       ...filters,
     });
-  }, [stage, searchKeyword, downloadSource, capabilityId, executionState, sort, filtersKey]);
+  }, [stage, searchKeyword, downloadSource, capabilityId, executionState, sort, filtersKey, scope.canCreateLocally]);
+  const selectionScope = JSON.stringify([searchParams.get("serverId"), searchParams.get("libraryEpoch")]);
   // Pagination and sorting preserve the explicit selection; changing its scope does not.
   useEffect(() => {
     setSelectedTaskIds(new Set());
-  }, [stage, downloadSource, capabilityId, executionState, filtersKey, searchKeyword]);
+  }, [stage, downloadSource, capabilityId, executionState, filtersKey, searchKeyword, selectionScope]);
   useEffect(() => {
     if (!data || loading || loadFailed || data.taskIdsTruncated) return;
     const current = new Set(data.filteredTaskIds ?? []);
@@ -188,6 +215,7 @@ const LocalAcquisitionPage: React.FC = () => {
   }, [searchParams]);
   useEffect(() => {
     let current = true;
+    if (!scope.canCreateLocally) return;
     void BApi.acquisition
       .getAcquisitionRecipes()
       .then((result) => {
@@ -197,7 +225,7 @@ const LocalAcquisitionPage: React.FC = () => {
     return () => {
       current = false;
     };
-  }, []);
+  }, [scope.canCreateLocally]);
 
   const openTask = useCallback(
     (task: PlanTask) => {
@@ -226,7 +254,7 @@ const LocalAcquisitionPage: React.FC = () => {
 
   useEffect(() => {
     const taskId = searchParams.get("taskId");
-    if (!taskId || !/^\d+$/.test(taskId) || Number(taskId) <= 0 || openedTask.current === taskId)
+    if (!scope.canCreateLocally || !taskId || !/^\d+$/.test(taskId) || Number(taskId) <= 0 || openedTask.current === taskId)
       return;
     // A deep link may refer to a task outside this page, or to retained cancelled history.
     let current = true;
@@ -242,10 +270,10 @@ const LocalAcquisitionPage: React.FC = () => {
     return () => {
       current = false;
     };
-  }, [searchParams, openTask]);
+  }, [searchParams, openTask, scope.canCreateLocally]);
 
-  const pageCount = Math.max(1, Math.ceil((data?.totalCount ?? 0) / 24));
-  const currentPage = data?.page ?? page;
+  const pageCount = Math.max(1, Math.ceil((list?.total ?? 0) / 24));
+  const currentPage = list?.page ?? page;
   const visibleTasks = tasks;
   const visibleTaskIds = visibleTasks.map((task) => task.id);
   const selectedOnPage = visibleTaskIds.filter((id) => selectedTaskIds.has(id)).length;
@@ -394,9 +422,9 @@ const LocalAcquisitionPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-semibold">{t<string>("menu.acquisition")}</h1>
           <HelpCenterButton topic="acquisition" />
-          <WorkflowIntegrationHint surface="acquisition" />
+          {scope.canCreateLocally && <WorkflowIntegrationHint surface="acquisition" />}
         </div>
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 lg:ml-auto">
+        {scope.canCreateLocally && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 lg:ml-auto">
           <AcquisitionThroughput />
           <AcquisitionReserveSetting revision={settingsRevision} />
           <Tooltip
@@ -469,10 +497,13 @@ const LocalAcquisitionPage: React.FC = () => {
               </Button>
             </Tooltip>
           </div>
-        </div>
+        </div>}
       </div>
+      {scope.indicator}
+      <CatalogSourceStatus {...summaries} sources={summaries.sources.filter(scope.matches)} />
       <div className="flex flex-wrap items-center gap-2">
         <AcquisitionTaskSearch
+          allowLocalSuggestion={scope.canCreateLocally && !remote.some(({ task }) => keyword.trim() === `#${task.id}`)}
           value={keyword}
           onValueChange={(value) => {
             setSelectedTaskIds(new Set());
@@ -522,7 +553,7 @@ const LocalAcquisitionPage: React.FC = () => {
               }
             }}
           />
-          <Button
+          {scope.canCreateLocally && <Button
             color="primary"
             size="sm"
             startContent={<AiOutlineDownload aria-hidden className="text-base" />}
@@ -543,7 +574,7 @@ const LocalAcquisitionPage: React.FC = () => {
             }
           >
             {t<string>("acquisition.start")}
-          </Button>
+          </Button>}
         </div>
       </div>
       <AcquisitionDownloadSourceFilter
@@ -595,7 +626,7 @@ const LocalAcquisitionPage: React.FC = () => {
           </Button>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+      {scope.canCreateLocally && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <Checkbox
             size="sm"
@@ -618,16 +649,15 @@ const LocalAcquisitionPage: React.FC = () => {
             disabled={selectionDisabled}
             otherPagesSelected={selectedTaskIds.size > selectedOnPage}
             showCrossPageSelection={
-              pageCount > 1 && selectedOnPage === visibleTaskIds.length && visibleTaskIds.length > 0
+              pageCount > 1 && (data?.totalCount ?? 0) > visibleTaskIds.length && selectedOnPage === visibleTaskIds.length && visibleTaskIds.length > 0
             }
             onSelect={(ids) => setSelectedTaskIds(new Set(ids))}
           />
           <Tooltip content={t("acquisition.selection.hint")} delay={1000} placement="bottom">
             <span className="text-default-500" aria-live="polite">
-              {t("acquisition.selection.summary", {
-                total: data?.totalCount ?? "—",
-                count: selectedTaskIds.size,
-              })}
+              {list && data && list.total > data.totalCount
+                ? t("acquisition.selection.mixedSummary", { total: list.total, local: data.totalCount, count: selectedTaskIds.size })
+                : t("acquisition.selection.summary", { total: data?.totalCount ?? "—", count: selectedTaskIds.size })}
             </span>
           </Tooltip>
           {!!selectedTaskIds.size && (
@@ -691,19 +721,25 @@ const LocalAcquisitionPage: React.FC = () => {
         {runtimeLoading && !visibleTasks.some((task) => overviews[task.id]) && (
           <span className="text-default-500">{t("acquisition.runtime.loading")}</span>
         )}
-      </div>
-      {loading && !data ? (
+      </div>}
+      {loading && !list ? (
         <div className="flex justify-center py-10">
           <Spinner size="lg" />
         </div>
-      ) : tasks.length === 0 && !loadFailed ? (
+      ) : !list?.rows.length && !loadFailed ? (
         <div className="text-center text-default-500 py-10">
           {t<string>("acquisition.tasks.empty")}
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          {visibleTasks.map((task) => (
-            <div key={task.id} className="flex items-start gap-2">
+          {list?.rows.map((row) => {
+            const key = catalogItemKey({ id: row.task.id, owner: row.owner });
+            if (row.owner) {
+              const item = currentRemote.get(key);
+              return item && <SyncedTaskRow key={key} item={item} refresh={summaries.refresh} />;
+            }
+            const task = row.task;
+            return <div key={key} className="flex items-start gap-2">
               <Checkbox
                 className="mt-3 shrink-0"
                 size="sm"
@@ -732,6 +768,7 @@ const LocalAcquisitionPage: React.FC = () => {
                 {task.builderId ? (
                   <PlanTaskRow
                     key={task.id}
+                    ownerMark={localOwnerMark}
                     task={task}
                     overview={overviews[task.id]}
                     sizeEstimate={data?.sizeEstimates?.[task.id]}
@@ -750,6 +787,7 @@ const LocalAcquisitionPage: React.FC = () => {
                 ) : (
                   <AcquisitionRow
                     key={task.id}
+                    ownerMark={localOwnerMark}
                     recipes={recipes}
                     task={task as AcquisitionTaskVm}
                     overview={overviews[task.id]}
@@ -770,8 +808,8 @@ const LocalAcquisitionPage: React.FC = () => {
                   />
                 )}
               </div>
-            </div>
-          ))}
+            </div>;
+          })}
         </div>
       )}
       {pageCount > 1 && (
@@ -807,16 +845,4 @@ const LocalAcquisitionPage: React.FC = () => {
   );
 };
 
-export default function AcquisitionPage() {
-  return (
-    <ManagedSummaryPage<SyncedTask>
-      emptyKey="acquisition.empty.all"
-      operation="acquisitionTaskSummaries"
-      readOnlyKey="acquisition.synced.readOnly"
-      titleKey="menu.acquisition"
-      renderPage={(response, owner) => <SyncedTasks owner={owner} tasks={response.data} />}
-    >
-      <LocalAcquisitionPage />
-    </ManagedSummaryPage>
-  );
-}
+export default AcquisitionPage;

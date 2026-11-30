@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Bakabase.Modules.Acquisition.Abstractions.Models.Domain;
 
@@ -6,7 +7,7 @@ namespace Bakabase.Service.Components.Acquisition.Planning;
 public sealed record AcquisitionTaskSearchInput(string? Keyword = null, string Stage = "all", string? AttentionTag = null,
     int Page = 1, int PageSize = 24, string? Sort = null, IReadOnlyList<string>? AttentionTags = null,
     IReadOnlyList<string>? Facts = null, string? DownloadSource = null, string? CapabilityId = null,
-    string? ExecutionState = null);
+    string? ExecutionState = null, bool? MixedDeviceOrder = null);
 
 /// <summary>Current capability projection supplied by the activity runtime provider.
 /// This is deliberately ephemeral and is never persisted as acquisition state.</summary>
@@ -27,6 +28,8 @@ public sealed record AcquisitionSizeEstimate(long? Bytes, string Basis, bool Par
 public sealed record AcquisitionTaskPage
 {
     public IReadOnlyList<AcquisitionTask> Items { get; init; } = [];
+    /// <summary>Visible rows' workflow processing times in UTC, for merging across device lists ordered by last processed.</summary>
+    public IReadOnlyDictionary<int, DateTime?>? LastProcessedAt { get; init; }
     public int TotalCount { get; init; }
     public int TotalTasks { get; init; }
     /// <summary>Distinct non-deleted tasks with an unfinished current processing queue entry,

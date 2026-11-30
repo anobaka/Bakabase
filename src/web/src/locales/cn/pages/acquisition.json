@@ -1,4 +1,7 @@
 {
+  "acquisition.synced.renameDraft": "重命名草稿",
+  "acquisition.synced.renameFailed": "重命名失败，请刷新后重试。",
+  "acquisition.synced.renamePending": "已保存到来源设备，正在等待同步。",
   "acquisition.synced.readOnly": "只读 · 请在来源设备上管理任务",
   "acquisition.synced.updated": "任务更新",
   "acquisition.synced.finished": "任务结束",
@@ -1533,6 +1536,7 @@
   "acquisition.selection.clear": "清空选择",
   "acquisition.selection.task": "选择任务 #{{id}}",
   "acquisition.selection.summary": "筛选 {{total}} 项 · 已选 {{count}} 项",
+  "acquisition.selection.mixedSummary": "筛选 {{total}} 项 · 本机可选 {{local}} 项 · 已选 {{count}} 项",
   "acquisition.selection.onlyPage": "只选本页（{{count}} 项）",
   "acquisition.selection.allFiltered": "全选筛选结果（{{count}} 项）",
   "acquisition.selection.firstByOrder": "按当前排序选择前 {{count}} 项",
