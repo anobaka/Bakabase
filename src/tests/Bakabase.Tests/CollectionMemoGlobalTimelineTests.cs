@@ -44,6 +44,43 @@ public class CollectionMemoGlobalTimelineTests
     }
 
     [TestMethod]
+    public async Task ManagedEditsCompareTheOwnerNameRangeAndInheritedStartBeforeWriting()
+    {
+        var id = await Target();
+        await SetStart(Time(2));
+        var before = Range(null, Time(6, "1234567"));
+        before.Note = "First note";
+        Assert.AreEqual(0, (await _service.CreateRange(id, before, "Target", Time(2))).Code);
+        var rangeId = (await Ranges(id)).Single().Id;
+        var after = Range(null, Time(8));
+        after.Url = "https://example.org/memo";
+
+        await using var ownerDb = new BakabaseDbContext(_options);
+        var owner = new CollectionMemoService(ownerDb);
+        Assert.AreEqual(0, (await owner.UpdateTarget(id, new() { Name = "Renamed" })).Code);
+        await Assert.ThrowsExceptionAsync<CollectionMemoChangedException>(() =>
+            _service.UpdateTarget(id, new() { Name = "Stale" }, "Target"));
+        await Assert.ThrowsExceptionAsync<CollectionMemoChangedException>(() =>
+            _service.UpdateRange(id, rangeId, after, "Target", before, Time(2)));
+        await SetStart(Time(3));
+        await Assert.ThrowsExceptionAsync<CollectionMemoChangedException>(() =>
+            _service.CreateRange(id, after, "Renamed", Time(2)));
+        await Assert.ThrowsExceptionAsync<CollectionMemoChangedException>(() =>
+            _service.UpdateRange(id, rangeId, after, "Renamed", before, Time(2)));
+
+        Assert.AreEqual(0, (await _service.UpdateRange(id, rangeId, after, "Renamed", before, Time(3))).Code);
+        await Assert.ThrowsExceptionAsync<CollectionMemoChangedException>(() =>
+            _service.UpdateRange(id, rangeId, before, "Renamed", before, Time(3)));
+        var saved = (await Ranges(id)).Single();
+        Assert.AreEqual(after.Url, saved.Url);
+        Assert.IsNull(saved.Note);
+        Assert.IsNull(saved.StartAt);
+        Assert.AreEqual(0, (await owner.DeleteTarget(id)).Code);
+        await Assert.ThrowsExceptionAsync<CollectionMemoChangedException>(() =>
+            _service.UpdateTarget(id, new() { Name = "Deleted" }, "Renamed"));
+    }
+
+    [TestMethod]
     public async Task Settings_InitializeFromEarliestExplicitStartAndRemainFixedAcrossRestart()
     {
         var id = await Target();

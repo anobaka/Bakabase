@@ -14,6 +14,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Bakabase.InsideWorld.Business.Components.CollectionMemo;
 
+public sealed class CollectionMemoChangedException() : Exception("The collection memo changed on its source device.");
+
 public class CollectionMemoService(BakabaseDbContext dbContext)
 {
     private const string DuplicateNameMessage = "A collection target with this name already exists.";
@@ -101,18 +103,42 @@ public class CollectionMemoService(BakabaseDbContext dbContext)
         return await SaveTarget(target);
     }
 
-    public async Task<BaseResponse> UpdateTarget(int targetId, CollectionMemoTargetInputModel input)
+    public async Task<BaseResponse> UpdateTarget(int targetId, CollectionMemoTargetInputModel input,
+        string? expectedName = null)
     {
-        var target = await dbContext.CollectionMemoTargets.FindAsync(targetId);
-        if (target == null) return BaseResponseBuilder.NotFound;
+        await using var transaction = await dbContext.Database.BeginTransactionAsync();
+        if (!await CheckTargetName(targetId, expectedName)) return BaseResponseBuilder.NotFound;
         var error = ValidateName(input.Name, out var name, out var normalizedName);
         if (error != null) return error;
         if (await NameExists(normalizedName, targetId))
             return BaseResponseBuilder.BuildBadRequest(DuplicateNameMessage);
 
-        target.Name = name;
-        target.NormalizedName = normalizedName;
-        return await SaveTarget(target);
+        await dbContext.CollectionMemoTargets.Where(t => t.Id == targetId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Name, name).SetProperty(t => t.NormalizedName, normalizedName));
+        await transaction.CommitAsync();
+        var tracked = dbContext.CollectionMemoTargets.Local.FirstOrDefault(t => t.Id == targetId);
+        if (tracked != null) dbContext.Entry(tracked).State = EntityState.Detached;
+        return BaseResponseBuilder.Ok;
+    }
+
+    private async Task<bool> CheckTargetName(int targetId, string? expectedName)
+    {
+        var current = await dbContext.CollectionMemoTargets.Where(t => t.Id == targetId)
+            .Select(t => t.Name).SingleOrDefaultAsync();
+        if (expectedName != null && current != expectedName) throw new CollectionMemoChangedException();
+        return current != null;
+    }
+
+    private async Task<BaseResponse?> CheckRangeStart(DateTime? startAt, DateTime endAt, bool checkGlobal,
+        string? expectedGlobalStartAt)
+    {
+        if (startAt.HasValue && !checkGlobal) return null;
+        var global = (await EnsureSettings()).StartAt;
+        if (checkGlobal && (!TryParseTime(expectedGlobalStartAt, out var expected) || global != expected))
+            throw new CollectionMemoChangedException();
+        return !startAt.HasValue && endAt < global
+            ? BaseResponseBuilder.BuildBadRequest("The end must be at or after the global start.")
+            : null;
     }
 
     public async Task<BaseResponse> DeleteTarget(int targetId)
@@ -124,15 +150,15 @@ public class CollectionMemoService(BakabaseDbContext dbContext)
         return BaseResponseBuilder.Ok;
     }
 
-    public async Task<BaseResponse> CreateRange(int targetId, CollectionMemoRangeInputModel input)
+    public async Task<BaseResponse> CreateRange(int targetId, CollectionMemoRangeInputModel input,
+        string? expectedName = null, string? expectedGlobalStartAt = null)
     {
         var error = ValidateRange(input, out var startAt, out var endAt, out var url, out var note);
         if (error != null) return error;
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
-        if (!await dbContext.CollectionMemoTargets.AnyAsync(t => t.Id == targetId))
-            return BaseResponseBuilder.NotFound;
-        if (startAt == null && endAt < (await EnsureSettings()).StartAt)
-            return BaseResponseBuilder.BuildBadRequest("The end must be at or after the global start.");
+        if (!await CheckTargetName(targetId, expectedName)) return BaseResponseBuilder.NotFound;
+        var startError = await CheckRangeStart(startAt, endAt, expectedName != null && startAt == null, expectedGlobalStartAt);
+        if (startError != null) return startError;
 
         dbContext.CollectionMemoRanges.Add(new CollectionMemoRangeDbModel
         {
@@ -143,15 +169,23 @@ public class CollectionMemoService(BakabaseDbContext dbContext)
         return BaseResponseBuilder.Ok;
     }
 
-    public async Task<BaseResponse> UpdateRange(int targetId, int id, CollectionMemoRangeInputModel input)
+    public async Task<BaseResponse> UpdateRange(int targetId, int id, CollectionMemoRangeInputModel input,
+        string? expectedName = null, CollectionMemoRangeInputModel? expectedRange = null, string? expectedGlobalStartAt = null)
     {
         var error = ValidateRange(input, out var startAt, out var endAt, out var url, out var note);
         if (error != null) return error;
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
         var range = await dbContext.CollectionMemoRanges.AsNoTracking().SingleOrDefaultAsync(r => r.TargetId == targetId && r.Id == id);
+        if (expectedName != null)
+        {
+            await CheckTargetName(targetId, expectedName);
+            if (range == null || expectedRange == null || !MatchesRange(range, expectedRange))
+                throw new CollectionMemoChangedException();
+        }
         if (range == null) return BaseResponseBuilder.NotFound;
-        if (startAt == null && endAt < (await EnsureSettings()).StartAt)
-            return BaseResponseBuilder.BuildBadRequest("The end must be at or after the global start.");
+        var startError = await CheckRangeStart(startAt, endAt, expectedName != null && (startAt == null || range.StartAt == null),
+            expectedGlobalStartAt);
+        if (startError != null) return startError;
 
         await dbContext.CollectionMemoRanges.Where(r => r.TargetId == targetId && r.Id == id)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.StartAt, startAt).SetProperty(r => r.EndAt, endAt)
@@ -160,6 +194,11 @@ public class CollectionMemoService(BakabaseDbContext dbContext)
         DetachRanges([range]);
         return BaseResponseBuilder.Ok;
     }
+
+    private static bool MatchesRange(CollectionMemoRangeDbModel range, CollectionMemoRangeInputModel expected) =>
+        TryParseTime(expected.EndAt, out var end) && end == range.EndAt &&
+        (expected.StartAt == null ? range.StartAt == null : TryParseTime(expected.StartAt, out var start) && start == range.StartAt) &&
+        expected.Url == range.Url && expected.Note == range.Note;
 
     public async Task<BaseResponse> DeleteRange(int targetId, int id)
     {

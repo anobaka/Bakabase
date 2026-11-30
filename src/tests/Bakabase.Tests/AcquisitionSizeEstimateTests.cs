@@ -88,6 +88,24 @@ public sealed class AcquisitionSizeEstimateTests
         var page = await _search.SearchAsync(new(Sort: "lastProcessed", PageSize: 1, Page: 2));
         CollectionAssert.AreEqual(new[] {tied.Id, resumed.Id, newerRun.Id, untouched.Id}, page.FilteredTaskIds.ToArray());
         Assert.AreEqual(resumed.Id, page.Items.Single().Id);
+        Assert.IsNull(page.LastProcessedAt);
+        var mixed = await _search.SearchAsync(new(Sort: "lastProcessed", PageSize: 1, Page: 2, MixedDeviceOrder: true));
+        CollectionAssert.AreEqual(new[] {resumed.Id}, mixed.LastProcessedAt!.Keys.ToArray());
+        Assert.AreEqual(tieAt, mixed.LastProcessedAt[resumed.Id]);
+    }
+
+    [TestMethod]
+    public async Task CrossDeviceNewestUsesCreationTimeWhileLocalNewestKeepsIdentityOrder()
+    {
+        var newest = await TaskWithParts("p");
+        var oldest = await TaskWithParts("p");
+        newest.CreatedAt = new DateTime(2026, 4, 10);
+        oldest.CreatedAt = newest.CreatedAt.AddDays(-1);
+        await _db.SaveChangesAsync();
+        var native = await _search.SearchAsync(new(PageSize: 1));
+        var mixed = await _search.SearchAsync(new(PageSize: 1, MixedDeviceOrder: true));
+        Assert.AreEqual(oldest.Id, native.Items.Single().Id);
+        Assert.AreEqual(newest.Id, mixed.Items.Single().Id);
     }
 
     [TestMethod]

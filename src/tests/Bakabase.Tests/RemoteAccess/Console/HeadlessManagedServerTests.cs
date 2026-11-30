@@ -6,7 +6,9 @@ using Bakabase.Modules.RemoteAccess.Abstractions.Models;
 using Bakabase.Modules.RemoteAccess.Abstractions.Services;
 using Bakabase.Modules.RemoteAccess.Components.Discovery.Clients;
 using Bakabase.Modules.RemoteAccess.Components.Management;
+using Bakabase.Modules.RemoteAccess.Components.Pairing;
 using Bakabase.Remoting.Components.Console;
+using Bakabase.Service.Components.Federation;
 using Bakabase.Tests.RemoteAccess.Service;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -132,6 +134,30 @@ public class HeadlessManagedServerTests
         Assert.AreEqual("managedLibraryEpoch=epoch-1", received.Query);
         Assert.IsNull(received.Cookie);
         Assert.IsNull(received.Origin);
+    }
+
+    [TestMethod]
+    public async Task Only_the_backend_edit_route_receives_a_proof_bound_to_its_signed_request()
+    {
+        await Pair();
+        var key = RemoteRequestSignature.FromBase64Url(_owner.KnownDevices.Single().Value);
+        _owner.HandleRequest = async context =>
+        {
+            var path = context.Request.Path;
+            if (!path.StartsWithSegments(ManagedSummaryEditProof.OwnerPath) && path != "/resource/42") return false;
+            var auth = context.Request.Headers.Authorization.ToString();
+            var proof = context.Request.Headers[ManagedSummaryEditProof.Header].ToString();
+            var valid = ManagedSummaryEditProof.Verify(key, auth, proof);
+            await context.Response.WriteAsync(valid ? "verified" : "ordinary");
+            return true;
+        };
+        var update = await _manager.SendAsync(_owner.ServerId, HttpMethod.Put,
+            ManagedSummaryEditProof.OwnerPath + "/memos/42/name?managedEditorVersion=" +
+            Uri.EscapeDataString(ManagedSummaryEdits.ServerVersion) + "&managedLibraryEpoch=epoch",
+            """{"expectedName":"old","name":"new"}""");
+        Assert.AreEqual("verified", update.Body);
+        var ordinary = await _manager.SendAsync(_owner.ServerId, HttpMethod.Get, "/resource/42", null);
+        Assert.AreEqual("ordinary", ordinary.Body);
     }
 
     [TestMethod]

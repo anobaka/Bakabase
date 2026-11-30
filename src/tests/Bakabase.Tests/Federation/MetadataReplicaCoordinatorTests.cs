@@ -61,6 +61,57 @@ public sealed partial class MetadataReplicaCoordinatorTests
         Id: 1, Query: new() {{"pin", ["true"]}});
 
     [TestMethod]
+    public async Task Summary_edits_and_pausing_exclude_each_other_until_the_write_is_visible()
+    {
+        await SeedAsync();
+        var normal = _wire.Handle;
+        var sending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var acknowledge = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _wire.Handle = async call =>
+        {
+            if (call.Path.EndsWith("/info"))
+                return Json(new ManagedLibraryInfo(Owner.ServerId, "Source", Owner.LibraryEpoch,
+                    SummaryEditorVersion: ManagedSummaryEdits.ServerVersion));
+            if (call.Method != HttpMethod.Put) return await normal(call);
+            sending.TrySetResult();
+            await acknowledge.Task;
+            return Json(new {code = 0});
+        };
+        var capability = new ManagedLibraryRequest(Owner.LibraryEpoch, "summaryEditCapability");
+        var edit = new ManagedLibraryRequest(Owner.LibraryEpoch, "renameMemoTarget", 1,
+            Body: new JObject {["name"] = "New", ["expectedName"] = "Old"});
+        async Task<bool> CanEdit() => (bool)JObject.Parse((await Service().ExecuteAsync(Owner.ServerId, capability, default))
+            .Body)["data"]!["canEdit"]!;
+        Task Pause(bool on) => _coordinator.ControlAsync(Owner.ServerId, Owner.LibraryEpoch, on, default);
+        await Pause(true);
+        Assert.IsFalse(await CanEdit());
+        var paused = await Assert.ThrowsExactlyAsync<FederationAccessException>(() => Service().ExecuteAsync(Owner.ServerId, edit, default));
+        Assert.AreEqual("MetadataSyncPaused", paused.ErrorCode);
+        Assert.IsFalse(_wire.Calls.Any(c => c.Method == HttpMethod.Put));
+        Assert.IsFalse((await _store.GetSyncStateAsync(Owner)).RefreshPending);
+        await Pause(false);
+        Assert.IsTrue(await CanEdit());
+        var saving = Service().ExecuteAsync(Owner.ServerId, edit, default);
+        try
+        {
+            await sending.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.IsFalse(await CanEdit());
+            var inFlight = await Assert.ThrowsExactlyAsync<FederationAccessException>(() => Pause(true));
+            Assert.AreEqual("MetadataRefreshPending", inFlight.ErrorCode);
+        }
+        finally { acknowledge.TrySetResult(); }
+        await saving;
+        _coordinator = new(_transport, _store, _registry);
+        var pending = await Assert.ThrowsExactlyAsync<FederationAccessException>(() => Pause(true));
+        Assert.AreEqual("MetadataRefreshPending", pending.ErrorCode);
+        await _coordinator.EnsureFreshAsync(Owner.ServerId, Owner.LibraryEpoch, default);
+        Assert.IsTrue(await CanEdit());
+        await Pause(true);
+        Assert.IsTrue((await _store.GetSyncStateAsync(Owner)).Paused);
+        Assert.AreEqual(1, _wire.Calls.Count(c => c.Method == HttpMethod.Put));
+    }
+
+    [TestMethod]
     public async Task Task_and_memo_reads_remain_owner_bound_offline_and_never_fall_back_to_live_operations()
     {
         await SeedAsync();

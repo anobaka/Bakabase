@@ -4,24 +4,28 @@ import type { CollectionMemoTarget } from "../helpers";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { isManagedMemoConflict } from "../helpers";
+
 import { Input, Modal } from "@/components/bakaui";
 
 interface Props extends DestroyableProps {
   target?: CollectionMemoTarget;
+  ownerName?: string;
   onSave: (name: string) => Promise<void>;
 }
 
-const TargetEditor = ({ target, onSave, onDestroyed }: Props) => {
+const TargetEditor = ({ target, ownerName, onSave, onDestroyed }: Props) => {
   const { t } = useTranslation();
   const [name, setName] = useState(target?.name ?? "");
   const [error, setError] = useState<string>();
+  const [changedOnSource, setChangedOnSource] = useState(false);
 
   return (
     <Modal
       defaultVisible
       footer={{
         actions: ["ok", "cancel"],
-        okProps: { children: t<string>("common.action.save") },
+        okProps: { children: t<string>("common.action.save"), isDisabled: changedOnSource },
         cancelProps: { children: t<string>("common.action.cancel") },
       }}
       title={t<string>(
@@ -42,15 +46,21 @@ const TargetEditor = ({ target, onSave, onDestroyed }: Props) => {
         try {
           await onSave(trimmed);
         } catch (cause) {
-          setError(t<string>("collectionMemo.error.save"));
+          if (isManagedMemoConflict(cause)) setChangedOnSource(true);
+          else setError(t<string>("collectionMemo.error.save"));
           throw cause;
         }
       }}
     >
+      {ownerName && (
+        <p className="text-xs text-default-500">
+          {t("deviceAppearance.source", { name: ownerName })}
+        </p>
+      )}
       <Input
         isRequired
-        errorMessage={error}
-        isInvalid={!!error}
+        errorMessage={changedOnSource ? t<string>("managedSummary.editChanged") : error}
+        isInvalid={changedOnSource || !!error}
         label={t<string>("collectionMemo.target.label")}
         maxLength={200}
         placeholder={t<string>("collectionMemo.target.placeholder")}

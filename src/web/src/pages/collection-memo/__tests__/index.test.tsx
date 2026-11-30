@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
+import type { CollectionMemoTarget } from "../helpers";
 import type * as ManagementApi from "@/features/management/api";
 
 import { Children, cloneElement, isValidElement, useState } from "react";
@@ -31,14 +32,40 @@ const { api, createPortal, openUrl } = vi.hoisted(() => ({
   openUrl: vi.fn(),
 }));
 
-vi.mock("@/features/management/DeviceDot", () => ({default: ({name}: {name: string}) => <span aria-label={name} />}));
-const remoteApi = vi.hoisted(() => ({ sources: vi.fn(), read: vi.fn() }));
-vi.mock("@/features/management/useManagementSources", () => ({ useManagementSources: remoteApi.sources }));
+vi.mock("@/features/management/DeviceDot", () => ({
+  default: ({ name }: { name: string }) => <span aria-label={name} />,
+}));
+const remoteApi = vi.hoisted(() => ({
+  saved: vi.fn(),
+  summaries: vi.fn(),
+  write: vi.fn(),
+  owner: vi.fn(),
+  refresh: vi.fn(),
+}));
+
+vi.mock("@/features/management/useManagedSummaries", () => ({
+  useManagedSummaries: remoteApi.summaries,
+}));
 vi.mock("@/features/management/api", async (importOriginal) => ({
   ...(await importOriginal<typeof ManagementApi>()),
-  ownerClient: () => remoteApi.read,
+  ownerClient: remoteApi.owner,
 }));
-const remoteOwner = { serverId: "nas", libraryEpoch: "epoch", name: "NAS", isLocal: false, available: true, contractVersion: 1 };
+const remoteOwner = {
+  serverId: "nas",
+  libraryEpoch: "epoch",
+  name: "NAS",
+  isLocal: false,
+  available: true,
+  contractVersion: 1,
+};
+const localOwner = {
+  ...remoteOwner,
+  serverId: "local-id",
+  libraryEpoch: "local-epoch",
+  name: "Desktop",
+  isLocal: true,
+};
+
 vi.mock("@/sdk/BApi", () => ({
   default: { collectionMemo: api, gui: { openUrlInDefaultBrowser: openUrl } },
 }));
@@ -54,6 +81,7 @@ vi.mock("@/components/HelpCenter/HelpCenterModal", () => ({
 }));
 
 vi.mock("@/components/bakaui", () => ({
+  toast: { success: remoteApi.saved },
   Button: ({
     children,
     onPress,
@@ -205,10 +233,16 @@ vi.mock("@/components/bakaui", () => ({
   },
   Pagination: () => null,
   Select: ({ dataSource, selectedKeys, onSelectionChange, "aria-label": label }: any) => (
-    <select aria-label={label} value={selectedKeys[0]}
-      onChange={(event) => onSelectionChange(new Set([event.target.value]))}>
-      {dataSource.map((option: {value: string, label: string}) =>
-        <option key={option.value} value={option.value}>{option.label}</option>)}
+    <select
+      aria-label={label}
+      value={selectedKeys[0]}
+      onChange={(event) => onSelectionChange(new Set([event.target.value]))}
+    >
+      {dataSource.map((option: { value: string; label: string }) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
     </select>
   ),
   Spinner: () => <div role="status">Loading</div>,
@@ -218,13 +252,25 @@ vi.mock("@/components/bakaui", () => ({
 const earliest = "2026-09-01T00:00:00.000Z";
 const end = "2026-09-05T08:00:35.000Z";
 const target = { id: 7, name: "exhentai", ranges: [{ id: 11, startAt: earliest, endAt: end }] };
-const page = () => render(<MemoryRouter><CollectionMemoPage /></MemoryRouter>);
+const page = () =>
+  render(
+    <MemoryRouter>
+      <CollectionMemoPage />
+    </MemoryRouter>,
+  );
 const click = (label: string) => fireEvent.click(screen.getByRole("button", { name: label }));
 
 beforeEach(() => {
-  remoteApi.sources.mockReturnValue({sources: [], refresh: vi.fn()});
-  remoteApi.read.mockReset();
   vi.clearAllMocks();
+  remoteApi.summaries.mockReturnValue({
+    groups: [],
+    sources: [localOwner],
+    errors: new Map(),
+    loading: false,
+    refresh: remoteApi.refresh,
+  });
+  remoteApi.write.mockReset().mockResolvedValue({ code: 0, metadataPending: true });
+  remoteApi.owner.mockReturnValue(remoteApi.write);
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -1185,38 +1231,203 @@ describe("collection memo inherited starts", () => {
   });
 });
 
-it("shows the source timeline and notes without exposing local memo mutations", async () => {
-  remoteApi.sources.mockReturnValue({ sources: [remoteOwner], refresh: vi.fn() });
-  remoteApi.read.mockResolvedValue({
-    totalCount: 1, data: [{ id: 7, name: "NAS memo", ranges: [
-      { id: 11, endAt: end, note: "from NAS", url: "https://example.org/" },
-    ] }],
-    settings: { startAt: earliest, reverse: false },
-  });
-  page();
-  await screen.findByText("exhentai");
-  fireEvent.change(screen.getByRole("combobox", { name: "managedSummary.source" }), {
-    target: { value: JSON.stringify(["nas", "epoch"]) },
-  });
-  expect(await screen.findByText("NAS memo")).toBeInTheDocument();
-  expect(screen.getByText("from NAS")).toBeInTheDocument();
-  expect(screen.getByText("collectionMemo.range.inherited")).toBeInTheDocument();
-  expect(screen.queryByRole("slider")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "collectionMemo.action.editRange" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "collectionMemo.action.addTarget" })).not.toBeInTheDocument();
-  expect(remoteApi.read).toHaveBeenCalledWith("collectionMemoSummaries",
-    { query: { pageIndex: ["1"], pageSize: ["24"] } }, expect.any(AbortSignal));
-  expect(api.fillCollectionMemoGap).not.toHaveBeenCalled();
-});
+const remoteTarget: CollectionMemoTarget = {
+  id: 7,
+  name: "NAS memo",
+  ranges: [{ id: 11, startAt: null, endAt: end, note: "from NAS", url: "https://example.org/" }],
+};
+const remoteStartAt = "2026-08-01T00:00:00.0000001Z";
 
-it("retries oversized memo pages with fewer complete targets and can skip an oversized target", async () => {
-  remoteApi.sources.mockReturnValue({ sources: [remoteOwner], refresh: vi.fn() });
-  remoteApi.read.mockRejectedValue(Object.assign(new Error("too large"), {code: "MetadataQueryTooLarge"}));
-  render(<MemoryRouter initialEntries={["/collection-memo?serverId=nas&libraryEpoch=epoch"]}><CollectionMemoPage /></MemoryRouter>);
-  expect(await screen.findByText("managedSummary.tooLarge")).toBeInTheDocument();
-  expect(remoteApi.read.mock.calls.map(([, input]) => input.query.pageSize[0])).toEqual(["24", "12", "6", "3", "1"]);
-  remoteApi.read.mockResolvedValue({data: [{id: 2, name: "Next target", ranges: []}], totalCount: 2});
-  click("common.action.next");
-  expect(await screen.findByText("Next target")).toBeInTheDocument();
-  expect(api.getCollectionMemoTargets).not.toHaveBeenCalled();
+function showSyncedMemos(canEdit: boolean, owner = remoteOwner, data = [remoteTarget]) {
+  remoteApi.summaries.mockReturnValue({
+    groups: [{ owner, data, settings: { startAt: remoteStartAt, reverse: false }, canEdit }],
+    sources: [localOwner, owner],
+    errors: new Map(),
+    loading: false,
+    refresh: remoteApi.refresh,
+  });
+}
+const card = (name: string) => within(screen.getByRole("heading", { name }).closest("article")!);
+const selectAction = (name: string, action: string) =>
+  fireEvent.click(card(name).getByRole("button", { name: `collectionMemo.action.${action}` }));
+
+describe("synced collection memos", () => {
+  it("mixes both devices in the native name search and sort with distinct cards for colliding IDs", async () => {
+    api.getCollectionMemoTargets.mockResolvedValue({
+      code: 0,
+      data: [{ ...target, name: "Book 10" }],
+    });
+    showSyncedMemos(false, remoteOwner, [{ ...remoteTarget, name: "Book 2" }]);
+    page();
+    await screen.findByText("Book 10");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((el) => el.textContent)).toEqual([
+      "Book 2",
+      "Book 10",
+    ]);
+    expect(card("Book 10").getByLabelText("Desktop")).toBeVisible();
+    expect(card("Book 2").getByLabelText("NAS")).toBeVisible();
+    expect(card("Book 2").getByText("from NAS")).toBeVisible();
+    expect(card("Book 2").getByText("collectionMemo.range.inherited")).toBeVisible();
+    expect(screen.queryByRole("combobox", { name: "managedSummary.source" })).toBeNull();
+    expect(
+      card("Book 2").queryByRole("button", { name: "collectionMemo.action.editRange" }),
+    ).toBeNull();
+    expect(card("Book 2").queryByRole("slider")).toBeNull();
+    expect(
+      card("Book 10").getByRole("button", { name: "collectionMemo.action.editRange" }),
+    ).toBeVisible();
+    fireEvent.change(screen.getByRole("textbox", { name: "collectionMemo.action.search" }), {
+      target: { value: "Book 2" },
+    });
+    expect(screen.queryByText("Book 10")).toBeNull();
+    expect(screen.getByText("Book 2")).toBeVisible();
+  });
+
+  it("keeps synced memos visible offline while local controls remain usable", async () => {
+    showSyncedMemos(true, { ...remoteOwner, available: false });
+    page();
+    await screen.findByText("exhentai");
+    expect(card("NAS memo").getByText("management.catalog.readOnly")).toBeVisible();
+    expect(
+      card("NAS memo").queryByRole("button", { name: "collectionMemo.action.editTarget" }),
+    ).toBeNull();
+    expect(
+      card("exhentai").getByRole("button", { name: "collectionMemo.action.editTarget" }),
+    ).toBeEnabled();
+  });
+
+  it("renames only the owning target through the live management operation", async () => {
+    showSyncedMemos(true);
+    page();
+    await screen.findByText("exhentai");
+    const foreign = card("NAS memo");
+
+    expect(
+      foreign.queryByRole("button", { name: "collectionMemo.action.deleteTarget" }),
+    ).toBeNull();
+    expect(foreign.queryByRole("button", { name: "collectionMemo.action.deleteRange" })).toBeNull();
+    expect(foreign.queryByRole("slider")).toBeNull();
+    selectAction("NAS memo", "editTarget");
+    fireEvent.change(screen.getByRole("textbox", { name: "collectionMemo.target.label" }), {
+      target: { value: "New title" },
+    });
+    click("Save");
+    await waitFor(() =>
+      expect(remoteApi.write).toHaveBeenCalledWith("renameMemoTarget", {
+        id: 7,
+        body: { expectedName: "NAS memo", name: "New title" },
+      }),
+    );
+    expect(remoteApi.owner).toHaveBeenCalledWith(remoteOwner);
+    expect(remoteApi.refresh).toHaveBeenCalledOnce();
+    expect(remoteApi.saved).toHaveBeenCalledWith("managedSummary.savedOnSource");
+    expect(api.updateCollectionMemoTarget).not.toHaveBeenCalled();
+    expect(api.getCollectionMemoTargets).toHaveBeenCalledOnce();
+  });
+
+  it.each(["addRange", "editRange"] as const)(
+    "binds %s to the owning range, precision, and inherited timeline",
+    async (action) => {
+      const preciseEnd = "2026-09-05T08:00:35.1234567Z";
+
+      showSyncedMemos(true, remoteOwner, [
+        { ...remoteTarget, ranges: [{ ...remoteTarget.ranges[0], endAt: preciseEnd }] },
+      ]);
+      page();
+      await screen.findByText("exhentai");
+      selectAction("NAS memo", action);
+      const props = createPortal.mock.lastCall![1];
+
+      expect(props.globalStartAt).toBe(remoteStartAt);
+      expect(props.ownerName).toBe(remoteOwner.name);
+      const input = { startAt: null, endAt: preciseEnd, note: "amended" };
+
+      await act(async () => props.onSave(input));
+      expect(remoteApi.owner).toHaveBeenCalledWith(remoteOwner);
+      expect(remoteApi.write).toHaveBeenCalledWith(
+        action === "addRange" ? "addMemoRange" : "editMemoRange",
+        {
+          id: 7,
+          body: {
+            ...input,
+            expectedName: "NAS memo",
+            expectedGlobalStartAt: remoteStartAt,
+            ...(action === "addRange"
+              ? {}
+              : {
+                  rangeId: 11,
+                  expectedRange: {
+                    startAt: null,
+                    endAt: preciseEnd,
+                    url: "https://example.org/",
+                    note: "from NAS",
+                  },
+                }),
+          },
+        },
+      );
+      expect(api.createCollectionMemoRange).not.toHaveBeenCalled();
+      expect(api.updateCollectionMemoRange).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["revoked", "replaced"])(
+    "blocks an open editor after the original owner is %s",
+    async (change) => {
+      showSyncedMemos(true);
+      const view = page();
+
+      await screen.findByText("exhentai");
+      selectAction("NAS memo", "editTarget");
+      showSyncedMemos(change === "replaced", {
+        ...remoteOwner,
+        libraryEpoch: change === "replaced" ? "other" : "epoch",
+      });
+      view.rerender(
+        <MemoryRouter>
+          <CollectionMemoPage />
+        </MemoryRouter>,
+      );
+      click("Save");
+      expect(await screen.findByText("collectionMemo.error.save")).toBeVisible();
+      expect(remoteApi.write).not.toHaveBeenCalled();
+      expect(api.updateCollectionMemoTarget).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps the editor open and refreshes synced data after a source conflict", async () => {
+    showSyncedMemos(true);
+    remoteApi.write.mockRejectedValueOnce(
+      Object.assign(new Error("conflict"), { code: "ManagedSummaryChanged" }),
+    );
+    page();
+    await screen.findByText("exhentai");
+    selectAction("NAS memo", "editTarget");
+    click("Save");
+    expect(await screen.findByText("managedSummary.editChanged")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(remoteApi.saved).not.toHaveBeenCalled();
+    expect(remoteApi.refresh).toHaveBeenCalledOnce();
+    expect(api.updateCollectionMemoTarget).not.toHaveBeenCalled();
+  });
+
+  it.each(["epoch", "stale"])(
+    "preserves a scoped dashboard link for epoch %s until it is cleared",
+    async (epoch) => {
+      showSyncedMemos(false);
+      render(
+        <MemoryRouter initialEntries={[`/collection-memo?serverId=nas&libraryEpoch=${epoch}`]}>
+          <CollectionMemoPage />
+        </MemoryRouter>,
+      );
+      if (epoch === "epoch") expect(await screen.findByText("NAS memo")).toBeVisible();
+      else expect(screen.queryByText("NAS memo")).toBeNull();
+      expect(api.getCollectionMemoTargets).not.toHaveBeenCalled();
+      expect(screen.queryByRole("button", { name: "collectionMemo.action.addTarget" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "collectionMemo.settings.title" })).toBeNull();
+      click("management.allDevices");
+      expect(await screen.findByText("exhentai")).toBeVisible();
+      expect(screen.getByText("NAS memo")).toBeVisible();
+    },
+  );
 });

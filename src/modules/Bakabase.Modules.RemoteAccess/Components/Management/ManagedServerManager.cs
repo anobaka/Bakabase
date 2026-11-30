@@ -1407,6 +1407,8 @@ public class ManagedServerManager : IManagedServerService, IUpstreamIdentityVeri
         }
 
         await UpstreamRequestSigner.SignAsync(request, entry.DeviceId, key, clock.NowUnixSeconds, ct: ct);
+        if (request.RequestUri!.AbsolutePath.StartsWith(ManagedSummaryEditProof.OwnerPath + "/", StringComparison.Ordinal))
+            request.Headers.Add(ManagedSummaryEditProof.Header, ManagedSummaryEditProof.Create(key, request.Headers.Authorization!.ToString()));
         return true;
     }
 

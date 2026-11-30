@@ -81,11 +81,11 @@ public sealed class AcquisitionTaskSearchService(BakabaseDbContext db, IAcquisit
             join run in db.WorkflowRuns.AsNoTracking() on task.WorkflowRunId equals (int?)run.Id into joined
             from run in joined.DefaultIfEmpty()
             select new {task.Id, task.Title, task.ResourceId, task.BuilderId, task.Phase, task.TargetDirectory,
-                task.WorkflowRunId, task.Status, task.CompletedAt, task.WaitReason, RunStatus = run == null ? (WorkflowRunStatus?)null : run.Status,
+                task.WorkflowRunId, task.Status, task.CreatedAt, task.CompletedAt, task.WaitReason, RunStatus = run == null ? (WorkflowRunStatus?)null : run.Status,
                 Step = run == null ? (int?)null : run.CurrentStepIndex}).ToListAsync(ct);
         var rows = index.Select(row => new AcquisitionTask {Id = row.Id, Title = row.Title, ResourceId = row.ResourceId,
             BuilderId = row.BuilderId, Phase = row.Phase, TargetDirectory = row.TargetDirectory,
-            WorkflowRunId = row.WorkflowRunId, CompletedAt = row.CompletedAt, WaitReason = row.WaitReason, CurrentStepIndex = row.Step,
+            WorkflowRunId = row.WorkflowRunId, CreatedAt = row.CreatedAt, CompletedAt = row.CompletedAt, WaitReason = row.WaitReason, CurrentStepIndex = row.Step,
             Status = row.RunStatus switch
             {
                 WorkflowRunStatus.Pending or WorkflowRunStatus.Running => AcquisitionStatus.Running,
@@ -274,9 +274,14 @@ public sealed class AcquisitionTaskSearchService(BakabaseDbContext db, IAcquisit
         var candidateIds = candidates.Select(t => t.Id).ToArray();
         var estimates = sizeSort ? await sizes.ReadAsync(candidateIds, ct) : new Dictionary<int, AcquisitionSizeEstimate>();
         var lastProcessed = sort == "lastProcessed" ? await LastProcessedAsync(candidateIds, ct) : null;
+        DateTime? ProcessedAt(AcquisitionTask task) => lastProcessed!.GetValueOrDefault(task.Id, task.CompletedAt?.ToUniversalTime());
+        // Match the millisecond timestamps carried by the web API when merging devices.
+        static long? Millisecond(DateTime? utc) => utc?.Ticks / TimeSpan.TicksPerMillisecond;
         var filtered = sort switch
         {
-            "lastProcessed" => candidates.OrderByDescending(t => lastProcessed!.GetValueOrDefault(t.Id, t.CompletedAt?.ToUniversalTime()))
+            "newest" when input.MixedDeviceOrder == true => candidates.OrderByDescending(t => Millisecond(t.CreatedAt.ToUniversalTime())).ThenByDescending(t => t.Id).ToArray(),
+            "lastProcessed" when input.MixedDeviceOrder == true => candidates.OrderByDescending(t => Millisecond(ProcessedAt(t))).ThenByDescending(t => t.Id).ToArray(),
+            "lastProcessed" => candidates.OrderByDescending(ProcessedAt)
                 .ThenByDescending(t => t.Id).ToArray(),
             "sizeAsc" => candidates.OrderBy(t => estimates[t.Id].Bytes == null)
                 .ThenBy(t => estimates[t.Id].Bytes).ThenByDescending(t => t.Id).ToArray(),
@@ -297,6 +302,7 @@ public sealed class AcquisitionTaskSearchService(BakabaseDbContext db, IAcquisit
             }
         var bulk = filtered.Take(10000).ToArray();
         return new() {Items = pageIndex.Where(t => projected.ContainsKey(t.Id)).Select(t => projected[t.Id]).ToArray(),
+            LastProcessedAt = input.MixedDeviceOrder == true && lastProcessed != null ? pageIndex.ToDictionary(t => t.Id, ProcessedAt) : null,
             TotalCount = filtered.Length, TotalTasks = totalTasks,
             QueueTaskCount = await AcquisitionQueueCount.ReadAsync(db, ct), Page = page, PageSize = input.PageSize,
             StageCounts = stageCounts, DownloadSourceCounts = downloadSourceCounts, AttentionCounts = attentionCounts, FactCounts = factCounts,

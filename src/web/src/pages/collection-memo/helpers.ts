@@ -367,3 +367,9 @@ export const requireSuccess = <T extends { code?: number; message?: string | nul
 
   return response;
 };
+
+export const isManagedMemoConflict = (cause: unknown): boolean =>
+  typeof cause === "object" &&
+  cause !== null &&
+  "code" in cause &&
+  cause.code === "ManagedSummaryChanged";

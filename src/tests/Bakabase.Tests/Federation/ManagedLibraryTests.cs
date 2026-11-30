@@ -34,6 +34,59 @@ public class ManagedLibraryTests
     }
 
     [TestMethod]
+    public async Task Summary_edits_require_the_live_paired_owners_exact_version_and_epoch()
+    {
+        var (managed, wire) = Wire();
+        var manager = new ManagedLibraryService(managed, new Identity());
+        var edit = new ManagedLibraryRequest(Epoch, "renameAcquisitionDraft", 7,
+            Body: new JObject {["title"] = "Name", ["expectedRevision"] = 0});
+        var capability = new ManagedLibraryRequest(Epoch, "summaryEditCapability");
+        async Task<bool> CanEdit() => (bool)JObject.Parse((await manager.ExecuteAsync("source-a", capability, default))
+            .Body)["data"]!["canEdit"]!;
+
+        foreach (var version in new string?[] {null, ManagedSummaryEdits.ServerVersion + ".different"})
+        {
+            wire.EditorVersion = version;
+            Assert.IsFalse(await CanEdit());
+            var ex = await Assert.ThrowsExactlyAsync<FederationAccessException>(() => manager.ExecuteAsync("source-a", edit, default));
+            Assert.AreEqual("ManagedSummaryVersionMismatch", ex.ErrorCode);
+        }
+        wire.EditorVersion = ManagedSummaryEdits.ServerVersion;
+        Assert.IsTrue(await CanEdit());
+        foreach (var failure in new[] {"epoch", "offline", "identity", "old"})
+        {
+            wire.Failure = failure;
+            await Assert.ThrowsExactlyAsync<FederationAccessException>(() => manager.ExecuteAsync("source-a", edit, default));
+        }
+        wire.Failure = null;
+        await Assert.ThrowsExactlyAsync<FederationAccessException>(() => manager.ExecuteAsync("source-a",
+            edit with {Query = new() {{"managedEditorVersion", [wire.EditorVersion]}}}, default));
+        await Assert.ThrowsExactlyAsync<FederationAccessException>(() => manager.ExecuteAsync("source-a",
+            edit with {Body = new JObject {["title"] = "Name", ["outputDirectory"] = "/private"}}, default));
+        Assert.IsFalse(wire.Calls.Any(c => c.Method == HttpMethod.Put));
+        await manager.ExecuteAsync("source-a", edit, default);
+        var write = wire.Calls.Single(c => c.Method == HttpMethod.Put);
+        Assert.AreEqual("source-a", write.ServerId);
+        StringAssert.Contains(write.Path, "/acquisition/7/title?managedLibraryEpoch=library-one&managedEditorVersion=");
+    }
+
+    [TestMethod]
+    public async Task Managed_memo_writes_keep_date_looking_notes_and_expected_values_verbatim()
+    {
+        var (api, wire) = Wire();
+        wire.EditorVersion = ManagedSummaryEdits.ServerVersion;
+        await using var host = await Host(api);
+        const string original = "2026-11-29T17:00:00.1200000+08:00";
+        using var response = await host.SendAsync(HttpMethod.Post, "/federation/local/management/source-a/request",
+            "same-origin", host.Origin, JsonConvert.SerializeObject(new {libraryEpoch = Epoch, operation = "editMemoRange", id = 7,
+                body = new {rangeId = 2, expectedName = "Novel", endAt = original, note = original,
+                    expectedRange = new {endAt = original, note = original}}}));
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, await response.Content.ReadAsStringAsync());
+        var json = wire.Calls.Single(c => c.Method == HttpMethod.Put).Json!;
+        Assert.AreEqual(4, json.Split(original).Length - 1, json);
+    }
+
+    [TestMethod]
     public void Library_bulk_delete_preserves_owner_and_cleanup_choice_and_bounds_selected_ids()
     {
         var operation = ManagedLibraryOperations.Build(new(Epoch, "libraryBulkDelete",
@@ -469,6 +522,7 @@ public class ManagedLibraryTests
         public ConcurrentQueue<string> MediaRequests = new();
         public ConcurrentQueue<int[]> BatchSelections = new();
         public string? Failure;
+        public string? EditorVersion;
         public ManagedServerResponse WriteResponse = new(200, "application/json", "{\"code\":0,\"data\":[]}");
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
@@ -495,7 +549,7 @@ public class ManagedLibraryTests
             return Task.FromResult(Failure == "old" ? new ManagedServerResponse(404, "application/json", "{}") :
                 new ManagedServerResponse(200, "application/json", JsonConvert.SerializeObject(new ManagedLibraryInfo(
                     Failure == "identity" ? "other" : call.ServerId, "Source", Failure == "epoch" ? "other" : Epoch,
-                    Failure == "version" ? 2 : 1))));
+                    Failure == "version" ? 2 : 1, EditorVersion))));
         }
     }
 }

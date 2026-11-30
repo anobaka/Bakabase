@@ -64,16 +64,18 @@ vi.mock("@/components/SourceAvailability/SourceAvailabilityReviewModal", () => (
 }));
 vi.mock("@/components/Acquire/PlanTask/PlanTaskDetailModal", () => ({ default: () => null }));
 vi.mock("@/components/Acquire/PlanTask/PlanTaskRow", () => ({
-  default: ({ task, onDelete }: any) => (
+  default: ({ task, onDelete, ownerMark }: any) => (
     <div>
+      {ownerMark}
       <p>{task.title}</p>
       <button onClick={onDelete}>delete row #{task.id}</button>
     </div>
   ),
 }));
 vi.mock("../components/AcquisitionRow", () => ({
-  default: ({ task, onDelete }: any) => (
+  default: ({ task, onDelete, ownerMark }: any) => (
     <div>
+      {ownerMark}
       <p>{task.resourceName}</p>
       <button onClick={onDelete}>delete row #{task.id}</button>
     </div>
@@ -1468,40 +1470,86 @@ it("never expands unknown choices on first load, keyword debounce or a supersede
   noTaskFacets();
 });
 
-it("isolates remote summaries from local actions and task selections with the same numeric ID", async () => {
-  remoteApi.sources.mockReturnValue({ sources: [remoteOwner], refresh: vi.fn() });
-  remoteApi.read.mockResolvedValue({ code: 0, totalCount: 1, data: [
-    { id: 60, title: "NAS task", status: Status.Waiting, waitReason: 1 },
-  ] });
+it("shows colliding local and remote tasks together and keeps workflow controls local", async () => {
+  mocks.search.mockResolvedValue(response({ totalCount: 1 }));
+  const localOwner = { ...remoteOwner, serverId: "desktop", name: "Desktop", isLocal: true };
+  remoteApi.sources.mockReturnValue({ sources: [localOwner, remoteOwner], refresh: vi.fn() });
+  remoteApi.read.mockImplementation(async (op: string) => op === "summaryEditCapability"
+    ? { code: 0, data: { canEdit: false } }
+    : { code: 0, totalCount: 1, data: [{ id: 60, title: "NAS task", status: Status.Waiting, waitReason: 1 }] });
   show();
-  expect(await screen.findByRole("button", { name: "delete row #60" })).toBeInTheDocument();
-  fireEvent.change(screen.getByRole("combobox", { name: "managedSummary.source" }), {
-    target: { value: JSON.stringify(["nas", "epoch"]) },
-  });
-  expect(await screen.findByText("NAS task")).toBeInTheDocument();
-  expect(screen.getByText("workflow.waitReason.WaitingForFile")).toBeInTheDocument();
-  expect(screen.getByText("acquisition.synced.readOnly")).toBeInTheDocument();
-  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "delete row #60" })).not.toBeInTheDocument();
-  expect(remoteApi.read).toHaveBeenCalledWith("acquisitionTaskSummaries",
-    { query: { pageIndex: ["1"], pageSize: ["24"] } }, expect.any(AbortSignal));
+  const remote = (await screen.findByText("NAS task")).closest("article")!;
+  expect(screen.getByLabelText("Desktop")).toBeInTheDocument();
+  expect(within(remote).getByLabelText("NAS")).toBeInTheDocument();
+  expect(within(remote).getByText("workflow.waitReason.WaitingForFile")).toBeInTheDocument();
+  expect(within(remote).queryByRole("checkbox")).not.toBeInTheDocument();
+  expect(within(remote).queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "delete row #60" })).toHaveLength(1);
   expect(mocks.get).not.toHaveBeenCalled();
 });
 
-it("opens a pinned summary link without reading a colliding local task", async () => {
+it("routes an authorized draft rename with its owner's task identity and snapshot revision", async () => {
+  mocks.search.mockResolvedValue(response({ totalCount: 1 }));
+  remoteApi.sources.mockReturnValue({ sources: [remoteOwner], refresh: vi.fn() });
+  remoteApi.read.mockImplementation(async (op: string) => {
+    if (op === "summaryEditCapability") return { code: 0, data: { canEdit: true } };
+    if (op === "renameAcquisitionDraft") return { code: 0, metadataPending: true };
+    return { code: 0, totalCount: 1, data: [{ id: 60, title: "NAS draft", status: Status.Waiting, editableTitleRevision: 3 }] };
+  });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "acquisition.synced.renameDraft" }));
+  fireEvent.change(screen.getByLabelText("acquisition.plan.titleLabel"), { target: { value: "New name" } });
+  fireEvent.click(screen.getByRole("button", { name: "common.action.save" }));
+  await waitFor(() => expect(remoteApi.read).toHaveBeenCalledWith("renameAcquisitionDraft", { id: 60, body: { title: "New name", expectedRevision: 3 } }));
+  expect(mocks.get).not.toHaveBeenCalled();
+});
+
+it("does not inspect a colliding local task when an owner-scoped link is unavailable", async () => {
   remoteApi.sources.mockReturnValue({ sources: [remoteOwner], refresh: vi.fn() });
   remoteApi.read.mockRejectedValue(Object.assign(new Error("unsupported"), { code: "MetadataSummaryUnsupported" }));
   show("/acquisitions?serverId=nas&libraryEpoch=epoch&taskId=60");
-  expect(await screen.findByText("managedSummary.updateRequired")).toBeInTheDocument();
+  await waitFor(() => expect(remoteApi.read).toHaveBeenCalled());
+  expect(mocks.search).not.toHaveBeenCalled();
+  expect(mocks.get).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "management.allDevices" }));
+  await waitFor(() => expect(mocks.search).toHaveBeenCalled());
+  expect(mocks.get).not.toHaveBeenCalled();
+});
+
+it("keeps a stale library link out of the local task list", async () => {
+  remoteApi.sources.mockReturnValue({ sources: [remoteOwner], refresh: vi.fn() });
+  remoteApi.read.mockResolvedValue({ code: 0, data: [], totalCount: 0 });
+  show("/acquisitions?serverId=nas&libraryEpoch=old&taskId=60");
+  expect(await screen.findByText("management.unavailableDevice")).toBeInTheDocument();
   expect(mocks.search).not.toHaveBeenCalled();
   expect(mocks.get).not.toHaveBeenCalled();
 });
 
-it("keeps a stale library link out of the local task list", () => {
-  remoteApi.sources.mockReturnValue({ sources: [remoteOwner], refresh: vi.fn() });
-  show("/acquisitions?serverId=nas&libraryEpoch=old&taskId=60");
-  expect(screen.getByRole("status")).toHaveTextContent("management.sourceUnavailable");
-  expect(remoteApi.read).not.toHaveBeenCalled();
-  expect(mocks.search).not.toHaveBeenCalled();
+
+it("keeps second-page bulk actions and runtime lookups confined to its visible local identities", async () => {
+  const tasks = Array.from({length:30}, (_, i) => ({id:30-i, title:`Local ${30-i}`, builderId:"draft",
+    status:Status.Waiting, createdAt:new Date((30-i)*2000).toISOString()}));
+  const ids = tasks.map(task => task.id);
+  mocks.search.mockImplementation(async ({page, pageSize}) => response({
+    items:tasks.slice((page-1)*pageSize, page*pageSize), page, pageSize,
+    totalCount:tasks.length, totalTasks:tasks.length, filteredTaskIds:ids, checkableTaskIds:ids,
+  }));
+  remoteApi.sources.mockReturnValue({sources:[remoteOwner],refresh:vi.fn()});
+  remoteApi.read.mockImplementation(async (op:string) => op === "summaryEditCapability"
+    ? {code:0,data:{canEdit:false}} : {code:0,data:tasks.map(task => ({...task,
+      title:`NAS ${task.id}`, createdAt:new Date(task.id*2000-1000).toISOString()})),totalCount:tasks.length});
+  show();
+  await screen.findByText("NAS 30");
+  fireEvent.click(screen.getByRole("button",{name:"page 1/3"}));
+  await screen.findByText("NAS 18");
+  const expected = ids.slice(12,24);
+  await waitFor(() => expect(mocks.runtime).toHaveBeenLastCalledWith({taskIds:[...expected].reverse()}, expect.any(Object)));
+  expect(screen.queryByText("NAS 30")).toBeNull();
+  const pageBoxes=screen.getAllByRole("checkbox", {name:"acquisition.selection.task"});
+  expect(pageBoxes).toHaveLength(expected.length);
+  fireEvent.click(screen.getByRole("checkbox",{name:"acquisition.selection.page"}));
+  fireEvent.click(screen.getByRole("button",{name:"acquisition.actionbar.delete"}));
+  expect(mocks.portal).toHaveBeenLastCalledWith(DeleteAcquisitionTasksModal,
+    expect.objectContaining({taskIds:expected}));
   expect(mocks.get).not.toHaveBeenCalled();
 });

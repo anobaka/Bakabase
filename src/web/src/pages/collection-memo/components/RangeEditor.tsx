@@ -4,7 +4,12 @@ import type { CollectionMemoRange, CollectionMemoRangeInput } from "../helpers";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getCollectionMemoRangeUrl, getTimestampTicks, resolveRangeBoundary } from "../helpers";
+import {
+  getCollectionMemoRangeUrl,
+  getTimestampTicks,
+  isManagedMemoConflict,
+  resolveRangeBoundary,
+} from "../helpers";
 
 import { Input, Modal, Textarea } from "@/components/bakaui";
 import { formatDateTimeInput } from "@/components/bakaui/components/Date/dateTimeInput";
@@ -12,6 +17,7 @@ import { formatDateTimeInput } from "@/components/bakaui/components/Date/dateTim
 interface Props extends DestroyableProps {
   range?: CollectionMemoRange;
   targetName: string;
+  ownerName?: string;
   globalStartAt: string;
   onSave: (range: CollectionMemoRangeInput) => Promise<void>;
 }
@@ -26,7 +32,14 @@ const dateTimeFormat: Intl.DateTimeFormatOptions = {
   hourCycle: "h23",
 };
 
-const RangeEditor = ({ range, targetName, globalStartAt, onSave, onDestroyed }: Props) => {
+const RangeEditor = ({
+  range,
+  targetName,
+  ownerName,
+  globalStartAt,
+  onSave,
+  onDestroyed,
+}: Props) => {
   const { t, i18n } = useTranslation();
   const [start, setStart] = useState(() =>
     range?.startAt ? formatDateTimeInput(range.startAt) : "",
@@ -37,6 +50,7 @@ const RangeEditor = ({ range, targetName, globalStartAt, onSave, onDestroyed }: 
   const [edited, setEdited] = useState({ start: false, end: false });
   const [composing, setComposing] = useState({ start: false, end: false });
   const [error, setError] = useState<string>();
+  const [changedOnSource, setChangedOnSource] = useState(false);
   const [url, setUrl] = useState(range?.url ?? "");
   const [note, setNote] = useState(range?.note ?? "");
   const [urlEdited, setUrlEdited] = useState(false);
@@ -84,7 +98,10 @@ const RangeEditor = ({ range, targetName, globalStartAt, onSave, onDestroyed }: 
       defaultVisible
       footer={{
         actions: ["ok", "cancel"],
-        okProps: { children: t<string>("common.action.save"), isDisabled: invalidUrl },
+        okProps: {
+          children: t<string>("common.action.save"),
+          isDisabled: invalidUrl || changedOnSource,
+        },
         cancelProps: { children: t<string>("common.action.cancel") },
       }}
       title={t<string>(
@@ -125,13 +142,19 @@ const RangeEditor = ({ range, targetName, globalStartAt, onSave, onDestroyed }: 
             ...(note.trim() ? { note: note.trim() } : {}),
           });
         } catch (cause) {
-          setError(t<string>("collectionMemo.error.save"));
+          if (isManagedMemoConflict(cause)) setChangedOnSource(true);
+          else setError(t<string>("collectionMemo.error.save"));
           throw cause;
         }
       }}
     >
       <div className="flex flex-col gap-3">
         <div className="break-words font-medium">{targetName}</div>
+        {ownerName && (
+          <p className="text-xs text-default-500">
+            {t("deviceAppearance.source", { name: ownerName })}
+          </p>
+        )}
         <Input
           autoComplete="off"
           description={
@@ -213,9 +236,9 @@ const RangeEditor = ({ range, targetName, globalStartAt, onSave, onDestroyed }: 
           value={note}
           onValueChange={setNote}
         />
-        {error && (
+        {(changedOnSource || error) && (
           <p className="text-sm text-danger" role="alert">
-            {error}
+            {changedOnSource ? t("managedSummary.editChanged") : error}
           </p>
         )}
       </div>

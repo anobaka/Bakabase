@@ -1,4 +1,6 @@
 {
+  "managedSummary.editChanged": "来源设备上的记录已更改。请关闭编辑器，刷新后重新打开。",
+  "managedSummary.savedOnSource": "已保存到 {{device}}，正在刷新同步列表。",
   "managedSummary.updateRequired": "请更新 {{device}} 上的 Bakabase，再完成一次元数据同步以查看这些信息。",
   "managedSummary.tooLarge": "这条记录过大，请在 {{device}} 上查看完整内容。",
   "managedSummary.source": "来源设备",

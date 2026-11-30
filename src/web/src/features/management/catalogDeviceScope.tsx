@@ -36,6 +36,9 @@ export function useCatalogDeviceScope(sources: ManagementSource[]) {
         onPress={() => {
           params.delete("serverId");
           params.delete("libraryEpoch");
+          // Object links carry owner-local IDs. Clearing the owner must also clear its target.
+          params.delete("taskId");
+          params.delete("targetId");
           navigate({ pathname: location.pathname, search: params.toString() });
         }}
       >

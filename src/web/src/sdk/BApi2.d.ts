@@ -7642,6 +7642,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/management/library/summary-edits/acquisition/{id}/title": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["RenameManagedAcquisitionDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/management/library/summary-edits/memos/{id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["RenameManagedMemoTarget"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/management/library/summary-edits/memos/{id}/ranges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["EditManagedMemoRange"];
+        post: operations["AddManagedMemoRange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media-library-resource-mapping": {
         parameters: {
             query?: never;
@@ -20880,6 +20928,9 @@ export interface components {
         };
         "Bakabase.Service.Components.Acquisition.Planning.AcquisitionTaskPage": {
             items: components["schemas"]["Bakabase.Modules.Acquisition.Abstractions.Models.Domain.AcquisitionTask"][];
+            lastProcessedAt?: {
+                [key: string]: string | null;
+            };
             /** Format: int32 */
             totalCount: number;
             /** Format: int32 */
@@ -20947,6 +20998,7 @@ export interface components {
             downloadSource?: string;
             capabilityId?: string;
             executionState?: string;
+            mixedDeviceOrder?: boolean;
         };
         "Bakabase.Service.Components.Acquisition.Planning.AcquisitionTaskThroughput": {
             /** Format: int32 */
@@ -21513,6 +21565,7 @@ export interface components {
             libraryEpoch: string;
             /** Format: int32 */
             contractVersion: number;
+            summaryEditorVersion?: string;
         };
         "Bakabase.Service.Components.Federation.ManagedLibraryMappingTreeNode": {
             serverPath: string;
@@ -21628,6 +21681,7 @@ export interface components {
             isOffline: boolean;
             refreshPending: boolean;
             catchupPending: boolean;
+            summaryEditPending: boolean;
         };
         "Bakabase.Service.Components.Federation.Processing.ResourceProcessingAbandonRequest": {
             token?: string;
@@ -22048,6 +22102,11 @@ export interface components {
             libraryEpoch: string;
             environmentControlled: boolean;
         };
+        "Bakabase.Service.Controllers.ManagedDraftTitleInput": {
+            /** Format: int32 */
+            expectedRevision: number;
+            title: string;
+        };
         "Bakabase.Service.Controllers.ManagedFileUploadInputModel": {
             fileName: string;
             base64: string;
@@ -22070,6 +22129,29 @@ export interface components {
             origin: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.DataOrigin"];
             key: string;
             explicitChoice: boolean;
+        };
+        "Bakabase.Service.Controllers.ManagedMemoNameInput": {
+            name: string;
+            expectedName: string;
+        };
+        "Bakabase.Service.Controllers.ManagedMemoRangeEditInput": {
+            startAt?: string;
+            endAt: string;
+            url?: string;
+            note?: string;
+            expectedName: string;
+            expectedGlobalStartAt?: string;
+            /** Format: int32 */
+            rangeId: number;
+            expectedRange: components["schemas"]["Bakabase.InsideWorld.Business.Components.CollectionMemo.Models.Input.CollectionMemoRangeInputModel"];
+        };
+        "Bakabase.Service.Controllers.ManagedMemoRangeInput": {
+            startAt?: string;
+            endAt: string;
+            url?: string;
+            note?: string;
+            expectedName: string;
+            expectedGlobalStartAt?: string;
         };
         "Bakabase.Service.Controllers.ManagedMetadataControlInput": {
             libraryEpoch: string;
@@ -40679,6 +40761,114 @@ export interface operations {
                     "application/json": components["schemas"]["Bakabase.Service.Components.Federation.ManagedLibraryMappingTreePage"];
                     "text/json": components["schemas"]["Bakabase.Service.Components.Federation.ManagedLibraryMappingTreePage"];
                 };
+            };
+        };
+    };
+    RenameManagedAcquisitionDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Controllers.ManagedDraftTitleInput"];
+                "application/json": components["schemas"]["Bakabase.Service.Controllers.ManagedDraftTitleInput"];
+                "text/json": components["schemas"]["Bakabase.Service.Controllers.ManagedDraftTitleInput"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Controllers.ManagedDraftTitleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RenameManagedMemoTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Controllers.ManagedMemoNameInput"];
+                "application/json": components["schemas"]["Bakabase.Service.Controllers.ManagedMemoNameInput"];
+                "text/json": components["schemas"]["Bakabase.Service.Controllers.ManagedMemoNameInput"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Controllers.ManagedMemoNameInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EditManagedMemoRange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Controllers.ManagedMemoRangeEditInput"];
+                "application/json": components["schemas"]["Bakabase.Service.Controllers.ManagedMemoRangeEditInput"];
+                "text/json": components["schemas"]["Bakabase.Service.Controllers.ManagedMemoRangeEditInput"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Controllers.ManagedMemoRangeEditInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AddManagedMemoRange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Controllers.ManagedMemoRangeInput"];
+                "application/json": components["schemas"]["Bakabase.Service.Controllers.ManagedMemoRangeInput"];
+                "text/json": components["schemas"]["Bakabase.Service.Controllers.ManagedMemoRangeInput"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Controllers.ManagedMemoRangeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
