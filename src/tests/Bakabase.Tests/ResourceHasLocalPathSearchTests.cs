@@ -136,6 +136,25 @@ public sealed class ResourceHasLocalPathSearchTests
     }
 
     [TestMethod]
+    public async Task ConfirmedMissingFilesCanBeFoundBeforeAndAfterIndexing()
+    {
+        await Seed("still-here", "gone");
+        Directory.Delete(Path.Combine(_testRoot, "gone"));
+        var mark = (await _sp.GetRequiredService<IPathMarkService>().GetAll()).Single();
+        await _sp.GetRequiredService<IPathMarkService>().MarkAsPending(mark.Id);
+        await _sp.GetRequiredService<ResourceSyncService>().SyncResources(ResourceSource.PathMark,
+            null, null, new PauseToken(), CancellationToken.None);
+        var missing = (await _sp.GetRequiredService<IResourceService>().GetAll()).Single(r => r.FilesMissing);
+        var props = await _sp.GetRequiredService<IPropertyService>().GetProperties(PropertyPool.Internal);
+        var filter = new ResourceSearchFilter { PropertyId = (int) InternalProperty.FilesMissing,
+            PropertyPool = PropertyPool.Internal, Operation = SearchOperation.Equals, DbValue = true,
+            Property = props.Single(p => p.Id == (int) InternalProperty.FilesMissing) };
+        CollectionAssert.AreEqual(new[] {missing.Id}, await SearchIds(filter));
+        await RebuildIndex();
+        CollectionAssert.AreEqual(new[] {missing.Id}, await SearchIds(filter));
+    }
+
+    [TestMethod]
     public async Task PathLessResource_IsPersistedWithoutPath()
     {
         await Seed("alpha", "beta");

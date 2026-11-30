@@ -1,11 +1,10 @@
 import type { MarkConfig } from "../types";
-import type { PathMarkType } from "@/sdk/constants";
 
 import { useState, useEffect, useMemo } from "react";
 
 import { buildConfigJson, getPreviewConfigurationHint, hasValidValueExtractor } from "../utils";
 
-import { PathMatchMode } from "@/sdk/constants";
+import { PathMarkType, PathMatchMode } from "@/sdk/constants";
 import BApi from "@/sdk/BApi";
 
 export type PathMarkPreviewResult = {
@@ -32,6 +31,7 @@ export const usePreview = (
   const [results, setResults] = useState<PathMarkPreviewResult[]>([]);
   const [resultsByPath, setResultsByPath] = useState<PreviewResultsByPath[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [matchedPathCount, setMatchedPathCount] = useState<number>();
   const configJson = buildConfigJson(config, markType);
   const configurationHint = getPreviewConfigurationHint(config, markType);
   const hasValidConfig =
@@ -56,6 +56,7 @@ export const usePreview = (
       setError(null);
       setResults([]);
       setResultsByPath([]);
+      setMatchedPathCount(undefined);
 
       return;
     }
@@ -65,12 +66,14 @@ export const usePreview = (
     const controller = new AbortController();
 
     setLoading(true);
+    setMatchedPathCount(undefined);
     setError(null);
     const timeout = setTimeout(async () => {
       try {
         const allResults: PathMarkPreviewResult[] = [];
         const allResultsByPath: PreviewResultsByPath[] = [];
         let previewError: string | null = null;
+        let matchCount = 0;
 
         // Fetch preview for each path
         await Promise.all(
@@ -86,18 +89,22 @@ export const usePreview = (
             );
 
             if (!rsp.code && rsp.data) {
+              matchCount += rsp.data.length;
               const pathResults = rsp.data.slice(0, 5);
 
               allResults.push(...pathResults);
               allResultsByPath.push({ path, results: pathResults });
-            } else if (rsp.message) {
-              previewError = rsp.message;
+            } else {
+              previewError = rsp.message || "pathMarkConfig.error.previewFailed";
             }
           }),
         );
 
         if (!active) return;
         setError(previewError);
+        setMatchedPathCount(
+          !previewError && markType === PathMarkType.Resource ? matchCount : undefined,
+        );
         setResults(allResults.slice(0, 10)); // Show max 10 combined results
         setResultsByPath(allResultsByPath);
       } catch (err) {
@@ -121,6 +128,7 @@ export const usePreview = (
     loading,
     results,
     resultsByPath,
+    matchedPathCount,
     error,
     isMultiplePaths: effectivePaths.length > 1,
     applyScope: config.applyScope,

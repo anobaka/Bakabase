@@ -32,7 +32,7 @@ export type PropertyContainerProps = {
     value?: string;
   };
   isLinked?: boolean;
-  categoryId: number;
+  categoryId?: number;
   layout?: "horizontal" | "vertical";
   resourceId?: number;
   propertyPool?: PropertyPool;

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ModalProps as NextUIModalProps } from "@heroui/react";
-import type { LegacyRef } from "react";
+import type { Ref, ReactNode } from "react";
 import type { ButtonProps } from "@/components/bakaui";
 import type { DestroyableProps } from "@/components/bakaui/types";
 
@@ -19,14 +19,15 @@ import _ from "lodash";
 import { Button, toast } from "@/components/bakaui";
 
 interface ISimpleFooter {
+  startContent?: ReactNode;
   actions: ("ok" | "cancel")[];
-  okProps?: ButtonProps & { ref?: LegacyRef<HTMLButtonElement> };
-  cancelProps?: ButtonProps & { ref?: LegacyRef<HTMLButtonElement> };
+  okProps?: ButtonProps & { ref?: Ref<HTMLButtonElement> };
+  cancelProps?: ButtonProps & { ref?: Ref<HTMLButtonElement> };
 }
 
 type Size = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "5xl" | "6xl" | "7xl" | "full";
 
-export interface ModalProps extends DestroyableProps, Omit<NextUIModalProps, "children"> {
+export interface ModalProps extends DestroyableProps, Omit<NextUIModalProps, "children" | "size"> {
   title?: any;
   children?: any;
   defaultVisible?: boolean;
@@ -34,6 +35,8 @@ export interface ModalProps extends DestroyableProps, Omit<NextUIModalProps, "ch
   footer?: any | boolean | ISimpleFooter;
   onClose?: () => void;
   onOk?: () => any;
+  /** For multi-step dialogs, keep the current step open when onOk returns false. */
+  keepOpenOnFalse?: boolean;
   size?: Size;
   okProps?: ButtonProps;
 }
@@ -51,6 +54,7 @@ const Modal = (props: ModalProps) => {
     footer,
     onClose: onCloseProp,
     onOk,
+    keepOpenOnFalse,
     size: sizeProp,
     okProps,
     className: classNameProp,
@@ -197,23 +201,22 @@ const Modal = (props: ModalProps) => {
           color="primary"
           isLoading={okLoading}
           onPress={async (e) => {
-            const r = (onOk ?? otherProps.onPress)?.(e);
+            const r: unknown = onOk ? onOk() : otherProps.onPress?.(e);
 
             if (r instanceof Promise) {
               setOkLoading(true);
               try {
-                await r;
-                onClose();
+                const result = await r;
+                if (!keepOpenOnFalse || result !== false) onClose();
               } catch (e) {
                 toast.danger(t<string>("An error occurred:") + (e as Error)?.message);
                 console.error(e);
               } finally {
                 setOkLoading(false);
               }
-            } else {
+            } else if (!keepOpenOnFalse || r !== false) {
               onClose();
             }
-            // console.log('onok sync finish');
           }}
           {...otherProps}
         >
@@ -222,7 +225,12 @@ const Modal = (props: ModalProps) => {
       );
     }
 
-    return <ModalFooter>{elements}</ModalFooter>;
+    return (
+      <ModalFooter>
+        {simpleFooter.startContent && <div className="mr-auto min-w-0">{simpleFooter.startContent}</div>}
+        {elements}
+      </ModalFooter>
+    );
   };
 
   const classNames: ModalProps["classNames"] = _.merge({}, classNamesProp);

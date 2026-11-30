@@ -33,6 +33,8 @@ import {
 import { HiOutlineCollection } from "react-icons/hi";
 import { MdOutlineDelete } from "react-icons/md";
 
+import {quickImportPath} from "@/pages/path-mark-config/quickImport/routes";
+
 import MediaLibraryEditor from "./components/MediaLibraryEditor";
 import SortableLibraryCard from "./components/SortableLibraryCard";
 import styles from "./index.module.scss";
@@ -380,7 +382,7 @@ const MediaLibraryPage = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <HelpCenterButton concept="mediaLibrary" topic="pathMark" />
+          <HelpCenterButton concept="library" topic="localResourceHelp" />
           {(selectionMode || allLibraries.length > 0) && (
             <Button
               aria-controls={selectionMode ? "media-library-selection-toolbar" : undefined}
@@ -663,6 +665,11 @@ const MediaLibraryPage = () => {
                           </div>
                         </div>
                         <div className={styles.cardFooter}>
+                          {(!library.owner || library.owner.isLocal) && <Button
+                            className="mb-2 w-full" color="primary" variant="flat"
+                            aria-label={t("quickImport.addTo", {name: library.name})}
+                            startContent={<AiOutlineFolderOpen/>}
+                            onPress={() => navigate(quickImportPath({libraryId:library.id}))}>{t("quickImport.entry")}</Button>}
                           <Button
                             aria-label={t("mediaLibrary.action.browseNamed", {
                               name: library.name,
@@ -702,9 +709,10 @@ const MediaLibraryPage = () => {
           endContent={<AiOutlineArrowRight aria-hidden />}
           size="sm"
           variant="light"
-          onPress={() => navigate("/path-mark-config")}
+          isDisabled={!scope.canCreateLocally}
+          onPress={() => navigate(quickImportPath())}
         >
-          {t("mediaLibrary.action.goToPathMarkConfig")}
+          {t("quickImport.entry")}
         </Button>
         <HelpCenterButton topic="pathMark" />
       </aside>

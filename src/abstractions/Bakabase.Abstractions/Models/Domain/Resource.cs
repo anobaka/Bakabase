@@ -36,6 +36,12 @@ public record Resource
     /// </summary>
     public bool HasLocalPath => !string.IsNullOrEmpty(Path);
 
+    public bool FilesMissing => AreFilesMissing(Status, Path, SourceLinks?.Select(link => link.Source));
+
+    public static bool AreFilesMissing(ResourceStatus status, string? path, IEnumerable<ResourceSource>? sources) =>
+        status == ResourceStatus.Absent && !string.IsNullOrEmpty(path) && sources != null &&
+        sources.Contains(ResourceSource.PathMark) && sources.All(source => source == ResourceSource.PathMark);
+
     private string? _displayName;
 
     public string? DisplayName

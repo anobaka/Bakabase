@@ -839,6 +839,7 @@ export interface BakabaseAbstractionsModelsDomainResource {
   directory?: string;
   path?: string;
   hasLocalPath: boolean;
+  filesMissing: boolean;
   displayName?: string;
   /** @format int32 */
   parentId?: number;
@@ -1270,8 +1271,34 @@ export interface BakabaseAbstractionsModelsInputPathMarkPreviewRequest {
   configJson: string;
 }
 
+export interface BakabaseAbstractionsModelsInputQuickImportInputModel {
+  resourceConfigJson: string;
+  /** @format int32 */
+  mediaLibraryId?: number;
+}
+
 export interface BakabaseAbstractionsModelsInputRefreshResourcesCacheInputModel {
   ids: number[];
+}
+
+export interface BakabaseAbstractionsModelsInputResourceMarkChangePreview {
+  revision: string;
+  retired: BakabaseAbstractionsModelsInputRetiredResourceRecord[];
+  coverageKnown: boolean;
+}
+
+export interface BakabaseAbstractionsModelsInputResourceMarkChangePreviewRequest {
+  configJson?: string;
+}
+
+export interface BakabaseAbstractionsModelsInputResourceMarkChangeRequest {
+  revision: string;
+  configJson: string;
+  /** @format int32 */
+  priority: number;
+  /** @format int32 */
+  expiresInSeconds?: number;
+  removeResourceIds?: number[];
 }
 
 export interface BakabaseAbstractionsModelsInputResourceMergeInputModel {
@@ -1316,6 +1343,13 @@ export interface BakabaseAbstractionsModelsInputResourceTransferInputModelItem {
   toId: number;
   keepMediaLibrary: boolean;
   deleteSourceResource: boolean;
+}
+
+export interface BakabaseAbstractionsModelsInputRetiredResourceRecord {
+  /** @format int32 */
+  id: number;
+  path: string;
+  protected: boolean;
 }
 
 export interface BakabaseAbstractionsModelsInputThirdPartyContentTrackerDailyHistoryInputModel {
@@ -1427,6 +1461,14 @@ export interface BakabaseAbstractionsModelsViewMediaLibraryTemplateImportConfigu
   noNeedToConfigure: boolean;
   uniqueCustomProperties?: BakabaseAbstractionsModelsDomainProperty[];
   uniqueExtensionGroups?: BakabaseAbstractionsModelsDomainExtensionGroup[];
+}
+
+export interface BakabaseAbstractionsModelsViewQuickImportReceipt {
+  marks: BakabaseAbstractionsModelsDomainPathMark[];
+  /** @format int32 */
+  matchedPathCount: number;
+  /** @format int32 */
+  alreadyCollectedCount: number;
 }
 
 export interface BakabaseAbstractionsModelsViewResourceMoveBatchCounts {
@@ -3354,6 +3396,14 @@ export interface BakabaseInsideWorldBusinessComponentsPostParserModelsDomainRevo
    * @maxLength 64
    */
   decisionId: string;
+}
+
+export interface BakabaseInsideWorldBusinessServicesResourceReviewItem {
+  /** @format int32 */
+  id: number;
+  path: string;
+  isFile: boolean;
+  displayName: string;
 }
 
 export interface BakabaseInsideWorldModelsConfigsFileSystemOptions {
@@ -13307,6 +13357,19 @@ export interface BootstrapModelsResponseModelsSearchResponse1BakabaseAbstraction
   pageSize: number;
 }
 
+export interface BootstrapModelsResponseModelsSearchResponse1BakabaseInsideWorldBusinessServicesResourceReviewItem {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseInsideWorldBusinessServicesResourceReviewItem[];
+  /** @format int32 */
+  totalCount: number;
+  /** @format int32 */
+  pageIndex: number;
+  /** @format int32 */
+  pageSize: number;
+}
+
 export interface BootstrapModelsResponseModelsSearchResponse1BakabaseModulesAliasAbstractionsModelsDomainAlias {
   /** @format int32 */
   code: number;
@@ -13567,6 +13630,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstract
   data?: BakabaseAbstractionsModelsDomainTextTypeDescriptor;
 }
 
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsInputResourceMarkChangePreview {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseAbstractionsModelsInputResourceMarkChangePreview;
+}
+
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewCacheOverviewViewModel {
   /** @format int32 */
   code: number;
@@ -13579,6 +13649,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstract
   code: number;
   message?: string;
   data?: BakabaseAbstractionsModelsViewMediaLibraryTemplateImportConfigurationViewModel;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewQuickImportReceipt {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseAbstractionsModelsViewQuickImportReceipt;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewResourceMoveBatchDetailViewModel {
@@ -20864,6 +20941,135 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
     mergeResourcesUrl: () => {
       const baseUrl = this.baseUrl || "";
       let path = `/resource/merge`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Resource
+     * @name GetFilesMissingResources
+     * @request GET:/resource/files-missing
+     */
+    getFilesMissingResources: (
+      query?: {
+        /**
+         * @format int32
+         * @min 1
+         * @max 10000000
+         * @default 1
+         */
+        page?: number;
+        /**
+         * @format int32
+         * @min 1
+         * @max 100
+         * @default 50
+         */
+        pageSize?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSearchResponse1BakabaseInsideWorldBusinessServicesResourceReviewItem,
+        any
+      >({
+        path: `/resource/files-missing`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getFilesMissingResources
+     * @name getFilesMissingResourcesUrl
+     */
+    getFilesMissingResourcesUrl: (query?: {
+        /**
+         * @format int32
+         * @min 1
+         * @max 10000000
+         * @default 1
+         */
+        page?: number;
+        /**
+         * @format int32
+         * @min 1
+         * @max 100
+         * @default 50
+         */
+        pageSize?: number;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource/files-missing`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Resource
+     * @name GetFilesMissingResourceIds
+     * @request GET:/resource/files-missing/ids
+     */
+    getFilesMissingResourceIds: (params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsListResponse1SystemInt32, any>({
+        path: `/resource/files-missing/ids`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getFilesMissingResourceIds
+     * @name getFilesMissingResourceIdsUrl
+     */
+    getFilesMissingResourceIdsUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource/files-missing/ids`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Resource
+     * @name RemoveFilesMissingResourceRecords
+     * @request POST:/resource/files-missing/remove
+     */
+    removeFilesMissingResourceRecords: (data: number[], params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsSingletonResponse1SystemInt32, any>({
+        path: `/resource/files-missing/remove`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for removeFilesMissingResourceRecords
+     * @name removeFilesMissingResourceRecordsUrl
+     */
+    removeFilesMissingResourceRecordsUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource/files-missing/remove`;
 
       return baseUrl + path;
     },
@@ -38568,6 +38774,58 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      * No description
      *
      * @tags PathMark
+     * @name EnsureQuickImport
+     * @request POST:/path-mark/quick-import
+     */
+    ensureQuickImport: (
+      data: BakabaseAbstractionsModelsInputQuickImportInputModel,
+      query?: {
+        path?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewQuickImportReceipt,
+        any
+      >({
+        path: `/path-mark/quick-import`,
+        method: "POST",
+        query: query,
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for ensureQuickImport
+     * @name ensureQuickImportUrl
+     */
+    ensureQuickImportUrl: (query?: {
+        path?: string;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/path-mark/quick-import`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags PathMark
      * @name AddPathMarks
      * @request POST:/path-mark/batch
      */
@@ -38594,6 +38852,51 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 
       return baseUrl + path;
     },
+
+    /**
+     * No description
+     *
+     * @tags PathMark
+     * @name PreviewResourceMarkChange
+     * @request POST:/path-mark/{id}/resource-change/preview
+     */
+    previewResourceMarkChange: (
+      id: number,
+      data: BakabaseAbstractionsModelsInputResourceMarkChangePreviewRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsInputResourceMarkChangePreview,
+        any
+      >({
+        path: `/path-mark/${id}/resource-change/preview`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags PathMark
+     * @name ApplyResourceMarkChange
+     * @request PUT:/path-mark/{id}/resource-change
+     */
+    applyResourceMarkChange: (
+      id: number,
+      data: BakabaseAbstractionsModelsInputResourceMarkChangeRequest,
+      params: RequestParams = {},
+    ) =>
+      this.request<BootstrapModelsResponseModelsSingletonResponse1SystemBoolean, any>({
+        path: `/path-mark/${id}/resource-change`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
 
     /**
      * No description
@@ -38953,6 +39256,44 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 
       return baseUrl + path;
     },
+
+    /**
+     * No description
+     *
+     * @tags PathMark
+     * @name GetPathMarkResources
+     * @request GET:/path-mark/{id}/resources
+     */
+    getPathMarkResources: (
+      id: number,
+      query?: {
+        /**
+         * @format int32
+         * @min 1
+         * @max 10000000
+         * @default 1
+         */
+        page?: number;
+        /**
+         * @format int32
+         * @min 1
+         * @max 100
+         * @default 50
+         */
+        pageSize?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSearchResponse1BakabaseInsideWorldBusinessServicesResourceReviewItem,
+        any
+      >({
+        path: `/path-mark/${id}/resources`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
   };
   pikpakCli = {
     /**

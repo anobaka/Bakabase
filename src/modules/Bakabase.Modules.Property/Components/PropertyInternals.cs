@@ -87,6 +87,8 @@ internal static class PropertyInternals
                     (int) ResourceProperty.CollectionMulti, PropertyType.MultipleChoice),
                 new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Internal,
                     (int) ResourceProperty.HasLocalPath, PropertyType.Boolean),
+                new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Internal,
+                    (int) ResourceProperty.FilesMissing, PropertyType.Boolean),
                 new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Reserved,
                     (int) ResourceProperty.Rating, PropertyType.Rating),
                 new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Reserved,
@@ -117,6 +119,7 @@ internal static class PropertyInternals
                 ResourceProperty.HealthScore,
                 ResourceProperty.CollectionMulti,
                 ResourceProperty.HasLocalPath,
+                ResourceProperty.FilesMissing,
             }.ToDictionary(d => d, d => BuiltinPropertyMap[d]));
 
     /// <summary>

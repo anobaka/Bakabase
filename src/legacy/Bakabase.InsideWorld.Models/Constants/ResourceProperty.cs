@@ -67,5 +67,6 @@ namespace Bakabase.InsideWorld.Models.Constants
         /// to acquire). Read-only; set by materializing or dematerializing the resource.
         /// </summary>
         HasLocalPath = 30,
+        FilesMissing = 31,
     }
 }

@@ -186,6 +186,7 @@ namespace Bakabase.InsideWorld.Business.Components.Search
                             InternalProperty.ParentResource => r => r.ParentId?.ToString(),
                             InternalProperty.PlayedAt => r => r.PlayedAt,
                             InternalProperty.HasLocalPath => r => r.HasLocalPath,
+                            InternalProperty.FilesMissing => r => r.FilesMissing,
                             InternalProperty.CollectionMulti => r => resourceCollectionMap?.GetValueOrDefault(r.Id),
                             InternalProperty.Source when candidatesOnly => r => r.SourceLinks?
                                 .Select(link => ((int)link.Source).ToString()).Distinct().ToList(),

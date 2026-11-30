@@ -11,13 +11,14 @@ import { HistoryOutlined } from "@ant-design/icons";
 
 import OrderSelector from "./OrderSelector";
 import ShortcutsButton from "./ShortcutsButton";
+import { quickImportPath } from "@/pages/path-mark-config/quickImport/routes";
 import { requiresAdvancedFilterMode } from "./utils";
 import DeviceFilter, { shouldShowDeviceFilter } from "./DeviceFilter";
 
 import { ReferenceValueSearchProvider } from "@/hooks/useReferenceValueResourceCounts";
 import { FilterDisplayMode } from "@/sdk/constants";
 import { PlaylistCollection } from "@/components/Playlist";
-import { Button, Checkbox, Popover, Spinner, Tooltip } from "@/components/bakaui";
+import { Button, Checkbox, Popover, Tooltip } from "@/components/bakaui";
 import { useResourceSources } from "@/features/management/resourceSourcesContext";
 import { MetadataSyncStatus } from "@/features/management/MetadataSyncStatus";
 import { normalizeQueryOwner, resolveQuerySources } from "@/features/management/resourceQuery";
@@ -270,6 +271,14 @@ const FilterPanel = (props: IProps) => {
 
       {/* Scrollable Filters Area */}
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+        <div className="mb-2 flex flex-wrap gap-2">
+          <Button as="a" href={`#${quickImportPath()}`} size="sm" variant="flat">
+            {t("resource.review.addLocal")}
+          </Button>
+          <Button as="a" href="#/resource?filesMissing=1" size="sm" variant="flat">
+            {t("resource.review.shortcut")}
+          </Button>
+        </div>
         <ReferenceValueSearchProvider search={searchForm}>
           <ResourceFilterController
             autoCreateMediaLibraryFilter
@@ -348,56 +357,40 @@ const FilterPanel = (props: IProps) => {
       <div className="mt-3 shrink-0 space-y-3 border-t border-default-100 pt-3">
         {/* Selection Info */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Tooltip
-            content={
-              <div className={"flex items-center gap-1"}>
-                {t<string>("resource.search.loadedInPage")}
-                {selectingAllFilteredResources ? (
-                  <Spinner size={"sm"} />
-                ) : (
-                  totalFilteredResourceCount != resourceCount && (
-                    <Button
-                      color={"primary"}
-                      size={"sm"}
-                      variant={"light"}
-                      onPress={async () => {
-                        setSelectedAll(true);
-                        setSelectingAllFilteredResources(true);
-                        try {
-                          const ret = onSelectAllChange(true, true);
-
-                          if (!!ret && typeof ret.then === "function") {
-                            await ret;
-                          }
-                        } finally {
-                          setSelectingAllFilteredResources(false);
-                        }
-                      }}
-                    >
-                      {t<string>("resource.search.selectAllFiltered", {
-                        count: totalFilteredResourceCount,
-                      })}
-                    </Button>
-                  )
-                )}
-              </div>
-            }
+          <Checkbox
+            isSelected={selectedAll && selectedCount > 0}
+            size={"sm"}
+            onValueChange={(isSelected) => {
+              onSelectAllChange(isSelected);
+              setSelectedAll(isSelected);
+            }}
           >
-            <Checkbox
-              isSelected={selectedAll && selectedCount > 0}
-              size={"sm"}
-              onValueChange={(isSelected) => {
-                onSelectAllChange(isSelected);
-                setSelectedAll(isSelected);
-              }}
-            >
-              {selectedAll
-                ? t<string>("resource.search.selectedCount", {
-                    count: selectedCount,
-                  })
-                : t<string>("resource.search.selectAll")}
-            </Checkbox>
-          </Tooltip>
+            {selectedAll
+              ? t<string>("resource.search.selectedCount", {
+                  count: selectedCount,
+                })
+              : t<string>("resource.search.selectAll")}
+          </Checkbox>
+          {totalFilteredResourceCount != null &&
+            totalFilteredResourceCount > (resourceCount ?? 0) && (
+              <Button
+                color="primary"
+                size="sm"
+                variant="light"
+                isLoading={selectingAllFilteredResources}
+                onPress={async () => {
+                  setSelectingAllFilteredResources(true);
+                  try {
+                    await onSelectAllChange(true, true);
+                    setSelectedAll(true);
+                  } finally {
+                    setSelectingAllFilteredResources(false);
+                  }
+                }}
+              >
+                {t("resource.search.selectAllFiltered", { count: totalFilteredResourceCount })}
+              </Button>
+            )}
           <span className="text-xs tabular-nums text-default-500">
             {t("resource.search.resultCount", {
               loaded: resourceCount ?? 0,

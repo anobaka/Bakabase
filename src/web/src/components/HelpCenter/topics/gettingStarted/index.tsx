@@ -1,5 +1,7 @@
 "use client";
 
+import type { HelpTopicContentProps } from "../../types";
+
 import { useTranslation } from "react-i18next";
 import {
   AiOutlineCloudDownload,
@@ -12,6 +14,10 @@ import {
 } from "react-icons/ai";
 
 import { TopicCallout, TopicCards, TopicHeadline, TopicSteps } from "../../components/TopicBlocks";
+import { LocalResourceQuestions } from "../localResourceHelp";
+
+import { Button } from "@/components/bakaui";
+import { quickImportPath } from "@/pages/path-mark-config/quickImport/routes";
 
 const k = (key: string) => `helpCenter.gettingStarted.${key}`;
 
@@ -71,7 +77,7 @@ const firstSteps = [
   { id: "browse", titleKey: k("step.browse.title"), descKey: k("step.browse.desc") },
 ];
 
-const GettingStartedTopic = () => {
+const GettingStartedTopic = ({ onNavigate, onOpenTopic }: HelpTopicContentProps) => {
   const { t } = useTranslation();
 
   return (
@@ -79,6 +85,18 @@ const GettingStartedTopic = () => {
       <TopicHeadline introKey={k("intro")} titleKey={k("headline")} />
 
       <TopicSteps steps={firstSteps} titleKey={k("step.title")} />
+      {onNavigate && (
+        <Button
+          className="self-start"
+          color="primary"
+          size="sm"
+          startContent={<AiOutlineFolderOpen />}
+          onPress={() => onNavigate(quickImportPath())}
+        >
+          {t("helpCenter.localResource.action.preview")}
+        </Button>
+      )}
+      <LocalResourceQuestions onOpenTopic={onOpenTopic} />
 
       <TopicCards
         cards={capabilityCards}

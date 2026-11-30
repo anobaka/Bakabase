@@ -51,7 +51,7 @@ using Bakabase.Modules.RemoteAccess.Abstractions.Components;
 namespace Bakabase.Service.Controllers;
 
 [Route("~/resource")]
-public class ResourceController(
+public partial class ResourceController(
     IResourceService service,
     FfMpegService ffMpegService,
     IBOptionsManager<ResourceOptions> resourceOptionsManager,

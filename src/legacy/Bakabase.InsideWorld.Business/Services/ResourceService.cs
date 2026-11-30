@@ -1605,7 +1605,7 @@ namespace Bakabase.InsideWorld.Business.Services
         /// .png (RGBA source) or .jpg (no alpha) under the same stem, so we
         /// try both extensions.
         /// </summary>
-        private void TryDeleteLocalCoverThumbnail(int resourceId)
+        internal void TryDeleteLocalCoverThumbnail(int resourceId)
         {
             var pathWithoutExt = _fileManager.GetLocalCoverPathWithoutExtension(resourceId);
             foreach (var ext in new[] { ".png", ".jpg" })

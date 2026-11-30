@@ -307,6 +307,7 @@ export function createDefaultFilterConfig(
             { id: ResourceProperty.CollectionMulti, pool: PropertyPool.Internal },
             { id: ResourceProperty.Source, pool: PropertyPool.Internal },
             { id: ResourceProperty.HasLocalPath, pool: PropertyPool.Internal },
+            { id: ResourceProperty.FilesMissing, pool: PropertyPool.Internal },
           ],
         });
       },

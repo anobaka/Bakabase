@@ -17,7 +17,7 @@ const sectionIds: PathMarkHelpSectionId[] = ["whatIs", "examples", "comparison"]
 const isSection = (value?: string): value is PathMarkHelpSectionId =>
   sectionIds.includes(value as PathMarkHelpSectionId);
 
-const PathMarkTopic = ({ section }: HelpTopicContentProps) => {
+const PathMarkTopic = ({ section, onNavigate }: HelpTopicContentProps) => {
   const { t } = useTranslation();
   const [activeSection, setActiveSection] = useState<PathMarkHelpSectionId>(
     isSection(section) ? section : "whatIs",
@@ -44,7 +44,7 @@ const PathMarkTopic = ({ section }: HelpTopicContentProps) => {
       </Tabs>
 
       {activeSection === "whatIs" && <WhatIsSection />}
-      {activeSection === "examples" && <ExamplesSection />}
+      {activeSection === "examples" && <ExamplesSection onNavigate={onNavigate} />}
       {activeSection === "comparison" && <ComparisonSection />}
     </div>
   );

@@ -21,7 +21,7 @@ interface DeleteMarksConfirmationModalProps extends DestroyableProps {
   marks: BakabaseAbstractionsModelsDomainPathMark[];
   /** Child paths that also have marks */
   childPaths?: ChildPathInfo[];
-  onConfirm: (includeChildPaths: boolean) => void;
+  onConfirm: (includeChildPaths: boolean, removeEffects: boolean) => void | Promise<void>;
 }
 
 const DeleteMarksConfirmationModal = ({
@@ -34,6 +34,8 @@ const DeleteMarksConfirmationModal = ({
   const { t } = useTranslation();
   // Default unchecked for delete operation
   const [includeChildPaths, setIncludeChildPaths] = useState(false);
+
+  const [removeEffects, setRemoveEffects] = useState(false);
 
   const totalMarksCount = useMemo(() => {
     let count = marks.length;
@@ -49,10 +51,9 @@ const DeleteMarksConfirmationModal = ({
     return childPaths.reduce((sum, child) => sum + child.marks.length, 0);
   }, [childPaths]);
 
-  const handleConfirm = useCallback(() => {
-    onConfirm(includeChildPaths);
-    onDestroyed?.();
-  }, [onConfirm, includeChildPaths, onDestroyed]);
+  const handleConfirm = useCallback(async () => {
+    await onConfirm(includeChildPaths, removeEffects);
+  }, [onConfirm, includeChildPaths, removeEffects]);
 
   return (
     <Modal
@@ -84,6 +85,12 @@ const DeleteMarksConfirmationModal = ({
           </div>
         </div>
 
+        <Checkbox isSelected={removeEffects} onValueChange={setRemoveEffects}>
+          {t("pathMarkConfig.confirm.removeEffects")}
+        </Checkbox>
+        <p className="text-sm text-default-600">
+          {t(removeEffects ? "resourceRule.removeHint" : "resourceRule.keepAll")}
+        </p>
         {/* Main path */}
         <div className="min-w-0 border border-default-200 rounded-lg p-3">
           <div className="font-medium text-sm mb-2">{t("pathMarks.label.mainPath")}</div>

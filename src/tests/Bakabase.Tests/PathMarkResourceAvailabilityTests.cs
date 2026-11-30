@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bakabase.Abstractions.Components.Events;
 using Bakabase.Abstractions.Components.FileSystem;
+using Bakabase.Abstractions.Components.Localization;
 using Bakabase.Abstractions.Components.ResourceMove;
 using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Domain;
@@ -122,6 +123,60 @@ public sealed class PathMarkResourceAvailabilityTests
     private Task Sync(Func<int, Task>? progress = null, CancellationToken ct = default) =>
         _services.GetRequiredService<ResourceSyncService>().SyncResources(ResourceSource.PathMark,
             progress, null, new PauseToken(), ct);
+
+    private Task SyncWithAvailabilityChecks(Action<string> onCheck, CancellationToken ct = default)
+    {
+        var stage = _services.GetRequiredService<IBakabaseLocalizer>()["BTask_Process_UpdatingResourceStatuses"].Value;
+        return _services.GetRequiredService<ResourceSyncService>().SyncResources(ResourceSource.PathMark,
+            null, message =>
+            {
+                _storage.OnCheck = message?.ToString() == stage ? onCheck : null;
+                return Task.CompletedTask;
+            }, new PauseToken(), ct);
+    }
+
+    [TestMethod]
+    public async Task MissingCleanupRechecksStorageOwnershipAndReappearingFiles()
+    {
+        var gone = await AddResource(Path.Combine(_media, "gone.mkv"), ResourceStatus.Absent, true, ResourceSource.PathMark);
+        var back = await AddResource(Path.Combine(_media, "back.mkv"), ResourceStatus.Absent, true, ResourceSource.PathMark);
+        var offline = await AddResource(Path.Combine(_media, "offline", "lost.mkv"), ResourceStatus.Absent, true, ResourceSource.PathMark);
+        var mixed = await AddResource(Path.Combine(_media, "mixed.mkv"), ResourceStatus.Absent, true, ResourceSource.PathMark, ResourceSource.Steam);
+        var placeholder = await AddResource(null, ResourceStatus.Absent, false, ResourceSource.Steam);
+        await File.WriteAllTextAsync(back.Path!, "returned");
+        var review = _services.GetRequiredService<ResourceReviewService>();
+        var all = await review.GetMissingIds(default);
+        CollectionAssert.AreEquivalent(new[] { gone.Id, back.Id, offline.Id }, all);
+        var page = await review.GetMissing(2, 2, default);
+        Assert.AreEqual(3, page.TotalCount);
+        Assert.AreEqual(1, page.Data!.Count);
+        var selected = all.Concat(new[] { mixed.Id, placeholder.Id, gone.Id }).ToArray();
+        Assert.AreEqual(1, await review.RemoveMissing(selected, default));
+        Assert.AreEqual(0, await review.RemoveMissing(selected, default));
+        Assert.AreEqual("returned", await File.ReadAllTextAsync(back.Path!));
+        CollectionAssert.AreEquivalent(new[] { back.Id, offline.Id, mixed.Id, placeholder.Id },
+            (await Resources.GetAll()).Select(r => r.Id).ToArray());
+    }
+
+    [TestMethod]
+    public async Task MarkResultPageCountsOnlyCollectedMatchesAndRespectsItsFileFilter()
+    {
+        var root = Path.Combine(_media, "films");
+        Directory.CreateDirectory(root);
+        var mark = await AddMark(root, fsType: PathFilterFsType.File, extensions: [".mkv"]);
+        var existing = await AddResource(Path.Combine(root, "existing.mkv"), ResourceStatus.Active, true, ResourceSource.PathMark);
+        await AddResource(Path.Combine(root, "subtitles.srt"), ResourceStatus.Active, true, ResourceSource.PathMark);
+        await AddResource(Path.Combine(root, "missing.mkv"), ResourceStatus.Absent, true, ResourceSource.PathMark);
+        await AddResource(Path.Combine(_media, "outside.mkv"), ResourceStatus.Active, true, ResourceSource.PathMark);
+        Db.PathMarks.Add(new PathMarkDbModel
+            { Path = Path.Combine(_media, "unrelated"), Type = PathMarkType.Resource, ConfigJson = "invalid" });
+        await Db.SaveChangesAsync();
+        var review = _services.GetRequiredService<ResourceReviewService>();
+        var result = await review.GetMarkResources(mark.Id, 1, 10, default);
+        Assert.AreEqual(1, result!.TotalCount);
+        Assert.AreEqual(existing.Id, result.Data!.Single().Id);
+        Assert.IsNull(await review.GetMarkResources(int.MaxValue, 1, 10, default));
+    }
 
     [TestMethod]
     [DataRow(false)]
@@ -254,8 +309,10 @@ public sealed class PathMarkResourceAvailabilityTests
         await AddMark(layer: 2);
         var resource = await AddResource(Path.Combine(parent, "missing"), sources: [ResourceSource.PathMark]);
         var checks = 0;
-        _storage.Allowed = path => path != parent || ++checks < 3;
-        await Sync();
+        await SyncWithAvailabilityChecks(path =>
+        {
+            if (path == parent && ++checks == 3) _storage.Allowed = candidate => candidate != parent;
+        });
         Assert.AreEqual(3, checks, "Storage must be rechecked after enumeration immediately before the status write.");
         Assert.AreEqual(ResourceStatus.Active, (await Resources.GetAll()).Single(row => row.Id == resource.Id).Status);
     }
@@ -280,7 +337,7 @@ public sealed class PathMarkResourceAvailabilityTests
         if (mutation == "edit-boundary") boundary = await AddMark(Path.Combine(_root, "other"));
         var resource = await AddResource(Path.Combine(parent, "missing.mp4"), isFile: true, sources: [ResourceSource.PathMark]);
         var changed = false;
-        _storage.OnCheck = path =>
+        await SyncWithAvailabilityChecks(path =>
         {
             if (path != parent || changed) return;
             changed = true;
@@ -299,8 +356,7 @@ public sealed class PathMarkResourceAvailabilityTests
                 if (boundary == null) Marks.Add(current).GetAwaiter().GetResult();
                 else Marks.Update(current).GetAwaiter().GetResult();
             }
-        };
-        await Sync();
+        });
         Assert.IsTrue(changed);
         Assert.AreEqual(ResourceStatus.Active, (await Db.ResourcesV2.AsNoTracking().SingleAsync(row => row.Id == resource.Id)).Status);
     }
@@ -332,14 +388,16 @@ public sealed class PathMarkResourceAvailabilityTests
     [DataRow("lock")]
     public async Task LatePathOwnershipMarkAndMoveChangesInvalidateTheStatusWrite(string mutation)
     {
-        var mark = await AddMark();
-        var resource = await AddResource(Path.Combine(_media, "missing"), sources: [ResourceSource.PathMark]);
-        var checks = 0;
-        _storage.OnCheck = path =>
+        var parent = Directory.CreateDirectory(Path.Combine(_media, "works")).FullName;
+        var mark = await AddMark(layer: 2);
+        var resource = await AddResource(Path.Combine(parent, "missing"), sources: [ResourceSource.PathMark]);
+        var changed = false;
+        await SyncWithAvailabilityChecks(path =>
         {
-            // The first check prepares the rule. This second check runs after current
-            // resource/source snapshots were read, before the conditional write.
-            if (path != _media || ++checks != 2) return;
+            // The root prepares the rule. The first check on the resource's own parent
+            // happens after current resource/source snapshots were read.
+            if (changed || path != parent) return;
+            changed = true;
             if (mutation == "path")
                 Db.ResourcesV2.Where(row => row.Id == resource.Id)
                     .ExecuteUpdate(update => update.SetProperty(row => row.Path, Path.Combine(_root, "moved")));
@@ -352,9 +410,8 @@ public sealed class PathMarkResourceAvailabilityTests
             else
                 Assert.IsTrue(_services.GetRequiredService<ResourceMoveGuard>().TryReserve("late-move", [resource.Id], [resource.Path], out _));
             Db.SaveChanges();
-        };
-        await Sync();
-        Assert.IsTrue(checks >= 2, "The race must run after the candidate snapshot was loaded.");
+        });
+        Assert.IsTrue(changed, "The race must run after the candidate snapshot was loaded.");
         Assert.AreEqual(ResourceStatus.Active, (await Db.ResourcesV2.AsNoTracking().SingleAsync(row => row.Id == resource.Id)).Status);
     }
 
@@ -367,12 +424,11 @@ public sealed class PathMarkResourceAvailabilityTests
         using var cancellation = new CancellationTokenSource();
         var events = new List<int>();
         _services.GetRequiredService<IResourceDataChangeEvent>().OnResourceDataChanged += args => events.AddRange(args.ResourceIds);
-        var checks = 0;
-        _storage.OnCheck = path =>
+        await Assert.ThrowsAsync<OperationCanceledException>(() => SyncWithAvailabilityChecks(path =>
         {
-            if (path == _media && ++checks == 6) cancellation.Cancel();
-        };
-        await Assert.ThrowsAsync<OperationCanceledException>(() => Sync(ct: cancellation.Token));
+            if (path == _media && Db.ResourcesV2.AsNoTracking().Any(row => row.Status == ResourceStatus.Absent))
+                cancellation.Cancel();
+        }, cancellation.Token));
         var current = await Resources.GetAll();
         var committed = current.Single(resource => resource.Status == ResourceStatus.Absent);
         Assert.AreEqual(1, current.Count(resource => resource.Status == ResourceStatus.Active));

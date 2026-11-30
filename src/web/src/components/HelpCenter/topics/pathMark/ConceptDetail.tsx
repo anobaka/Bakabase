@@ -1,12 +1,26 @@
 "use client";
 
+import type { HelpTopicContentProps } from "../../types";
+
 import { useTranslation } from "react-i18next";
+
+import { LocalResourceHelpArticle } from "../localResourceHelp";
 
 import { pathMarkConcepts } from "./concepts";
 
 /** Detail page of one path mark concept, selected from the left navigation. */
-const ConceptDetail = ({ conceptId }: { conceptId: string }) => {
+const ConceptDetail = ({
+  conceptId,
+  onNavigate,
+}: {
+  conceptId: string;
+  onNavigate?: HelpTopicContentProps["onNavigate"];
+}) => {
   const { t } = useTranslation();
+
+  if (conceptId === "mediaLibrary") {
+    return <LocalResourceHelpArticle conceptId="library" onNavigate={onNavigate} />;
+  }
   const concept = pathMarkConcepts.find((item) => item.id === conceptId);
 
   if (!concept) {

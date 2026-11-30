@@ -3,6 +3,7 @@ using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Models.Input;
+using Bakabase.Abstractions.Models.View;
 
 namespace Bakabase.Abstractions.Services;
 
@@ -17,6 +18,9 @@ public interface IPathMarkService
     /// Get a path mark by ID
     /// </summary>
     Task<PathMark?> Get(int id);
+
+    Task<ResourceMarkChangePreview> PreviewResourceChange(int id, string? configJson, CancellationToken ct);
+    Task<bool> ApplyResourceChange(int id, ResourceMarkChangeRequest request, CancellationToken ct);
 
     /// <summary>
     /// Get path marks by root path
@@ -47,6 +51,8 @@ public interface IPathMarkService
     /// Add multiple path marks
     /// </summary>
     Task<List<PathMark>> AddRange(List<PathMark> marks);
+
+    Task<QuickImportReceipt> EnsureQuickImport(string path, QuickImportInputModel input, CancellationToken ct);
 
     /// <summary>
     /// Update an existing path mark

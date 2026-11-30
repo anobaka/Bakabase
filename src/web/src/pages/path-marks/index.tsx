@@ -27,6 +27,7 @@ import {
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { Button, toast, Modal, Spinner, Switch } from "@/components/bakaui";
 import BetaChip from "@/components/Chips/BetaChip";
+import DeletePathMarkModal from "@/pages/path-mark-config/components/DeletePathMarkModal";
 import BApi from "@/sdk/BApi";
 
 const PathMarksPage = () => {
@@ -94,60 +95,17 @@ const PathMarksPage = () => {
   );
 
   const handleDeleteMark = useCallback(
-    async (path: string, mark: BakabaseAbstractionsModelsDomainPathMark) => {
-      const markId = mark?.id;
-
-      if (!markId) {
-        console.error("Mark has no id, cannot delete");
-
-        return;
-      }
-
-      const confirmed = await new Promise<boolean>((resolve) => {
-        const modal = createPortal(Modal, {
-          defaultVisible: true,
-          title: t("pathMarks.confirm.deleteTitle"),
-          children: (
-            <div>
-              <p>{t("pathMarks.confirm.deleteQuestion")}</p>
-              <p className="text-sm text-default-500 mt-2">
-                {t("common.label.path")}: {path}
-              </p>
-              <p className="text-sm text-default-500">
-                {t("common.label.priority")}: {mark.priority}
-              </p>
-            </div>
-          ),
-          footer: {
-            actions: ["cancel", "ok"],
-            okProps: {
-              color: "danger",
-              children: t("common.action.delete"),
-            },
-          },
-          onOk: () => {
-            resolve(true);
-            modal.destroy();
-          },
-          onDestroyed: () => {
-            resolve(false);
-          },
-        });
-      });
-
-      if (confirmed) {
-        try {
-          await BApi.pathMark.softDeletePathMark(markId);
-          toast.success(t("pathMarks.success.markDeleted"));
+    (_path: string, mark: BakabaseAbstractionsModelsDomainPathMark) => {
+      if (!mark.id) return;
+      createPortal(DeletePathMarkModal, {
+        mark,
+        onChanged: () => {
           loadAllMarks();
           refreshPendingSyncCount();
-        } catch (error) {
-          console.error("Failed to delete mark", error);
-          toast.danger(t("pathMarks.error.deleteMark"));
-        }
-      }
+        },
+      });
     },
-    [createPortal, t, loadAllMarks, refreshPendingSyncCount],
+    [createPortal, loadAllMarks, refreshPendingSyncCount],
   );
 
   // Handle configure sub-path marks (open config modal for valid paths)
@@ -196,12 +154,12 @@ const PathMarksPage = () => {
         path,
         marks,
         childPaths,
-        onConfirm: async (includeChildPaths: boolean) => {
+        onConfirm: async (includeChildPaths: boolean, removeEffects: boolean) => {
           try {
             // Delete main path marks
             for (const mark of marks) {
               if (mark.id) {
-                await BApi.pathMark.softDeletePathMark(mark.id);
+                await BApi.pathMark.softDeletePathMark(mark.id, { removeEffects });
               }
             }
 
@@ -210,7 +168,7 @@ const PathMarksPage = () => {
               for (const child of childPaths) {
                 for (const mark of child.marks) {
                   if (mark.id) {
-                    await BApi.pathMark.softDeletePathMark(mark.id);
+                    await BApi.pathMark.softDeletePathMark(mark.id, { removeEffects });
                   }
                 }
               }
@@ -220,7 +178,11 @@ const PathMarksPage = () => {
               marks.length +
               (includeChildPaths ? childPaths.reduce((sum, c) => sum + c.marks.length, 0) : 0);
 
-            toast.success(t("pathMarks.success.deletedCount", { count: totalCount }));
+            toast.success(
+              t(removeEffects ? "resourceRule.pendingTotal" : "pathMarks.success.deletedCount", {
+                count: totalCount,
+              }),
+            );
             loadAllMarks();
             refreshPendingSyncCount();
           } catch (error) {
@@ -330,6 +292,10 @@ const PathMarksPage = () => {
                 onDeleteMark={handleDeleteMark}
                 onDeletePathMarks={handleDeletePathMarks}
                 onPasteMarks={handlePasteMarks}
+                onResourceChangeSaved={() => {
+                  loadAllMarks();
+                  refreshPendingSyncCount();
+                }}
                 onSaveMark={handleSaveMark}
               />
             )}

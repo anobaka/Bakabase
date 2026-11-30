@@ -15,9 +15,8 @@ import React, {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { usePrevious, useUpdate } from "react-use";
-import { SearchOutlined, FolderOpenOutlined } from "@ant-design/icons";
-import { MdVideoLibrary } from "react-icons/md";
-import { AiOutlineControl } from "react-icons/ai";
+import { FolderOpenOutlined } from "@ant-design/icons";
+import {quickImportPath} from "@/pages/path-mark-config/quickImport/routes";
 
 import Resources from "./Resources";
 import FilterPanel from "./FilterPanel";
@@ -1289,67 +1288,17 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
               {t("management.metadata.partialHelp")}
             </p>
           ) : (
-            <Card className="w-[520px]">
-              <CardBody className="gap-5 p-6">
+            <Card className="w-full max-w-lg">
+              <CardBody className="gap-3 p-6">
                 <div className="flex items-center gap-3">
                   <FolderOpenOutlined className="text-2xl text-default-400" />
-                  <span className="text-lg font-medium">{t("resource.empty.title")}</span>
+                  <h2 className="text-lg font-medium">{t("resource.empty.title")}</h2>
                 </div>
-                <div className="flex flex-col gap-4">
-                  <div className="p-4 rounded-xl bg-default-100 hover:bg-default-200 transition-colors">
-                    <div className="flex items-center gap-3 mb-2">
-                      <SearchOutlined className="text-xl text-primary" />
-                      <span className="font-medium">{t("resource.empty.checkCriteria")}</span>
-                    </div>
-                    <p className="text-sm text-default-500 mb-3 ml-8">
-                      {t("resource.empty.checkCriteriaDesc")}
-                    </p>
-                    <div className="ml-8">
-                      <Button
-                        color="primary"
-                        radius="sm"
-                        size="sm"
-                        variant="flat"
-                        onClick={() => {
-                          search({ page: 1 }, "replace", true);
-                        }}
-                      >
-                        {t("resource.empty.resetCriteria")}
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="p-4 rounded-xl bg-default-100 hover:bg-default-200 transition-colors">
-                    <div className="flex items-center gap-3 mb-2">
-                      <MdVideoLibrary className="text-xl text-primary" />
-                      <span className="font-medium">{t("resource.empty.addToLibrary")}</span>
-                    </div>
-                    <p className="text-sm text-default-500 mb-3 ml-8">
-                      {t("resource.empty.addToLibraryDesc")}
-                    </p>
-                    <div className="ml-8">
-                      <Link href="#/media-library" underline="none">
-                        <Button color="primary" radius="sm" size="sm" variant="flat">
-                          {t("resource.empty.goToLibrary")}
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
-                  <div className="p-4 rounded-xl bg-default-100 hover:bg-default-200 transition-colors">
-                    <div className="flex items-center gap-3 mb-2">
-                      <AiOutlineControl className="text-xl text-primary" />
-                      <span className="font-medium">{t("resource.empty.configurePathMark")}</span>
-                    </div>
-                    <p className="text-sm text-default-500 mb-3 ml-8">
-                      {t("resource.empty.configurePathMarkDesc")}
-                    </p>
-                    <div className="ml-8">
-                      <Link href="#/path-mark-config" underline="none">
-                        <Button color="primary" radius="sm" size="sm" variant="flat">
-                          {t("resource.empty.goToPathMarkConfig")}
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
+                <p className="text-sm text-default-500">{t("quickImport.emptyHint")}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button as={Link} href={`#${quickImportPath()}`} color="primary" size="sm">{t("quickImport.entry")}</Button>
+                  <Button size="sm" variant="flat" onPress={() => search({page:1},"replace",true)}>{t("resource.empty.resetCriteria")}</Button>
+                  <Button as={Link} href="#/path-mark-config" size="sm" variant="light">{t("quickImport.fullEditor")}</Button>
                 </div>
               </CardBody>
             </Card>

@@ -5,7 +5,12 @@ import type { PendingSyncButtonRef } from "./components/PendingSyncButton";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { AiOutlineTags } from "react-icons/ai";
+import { AiOutlineFolderAdd, AiOutlineTags } from "react-icons/ai";
+
+import QuickImport from "./quickImport/QuickImport";
+import { fullPathMarkEditor, positiveId, quickImportPath } from "./quickImport/routes";
+import MarkConfigModal from "./components/MarkConfigModal";
+import { PathMarkType } from "@/sdk/constants";
 
 import PathMarkTreeView from "./components/PathMarkTreeView";
 import PathMarkSettingsButton from "./components/PathMarkSettingsButton";
@@ -24,16 +29,23 @@ import {
 
 const PATH_MARK_ROOT_PATH_KEY = "pathMarkConfig.rootPath";
 
-const PathRuleConfigPage = () => {
+const FullPathMarkConfig = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const { loadAllMarks, pathErrorsMap, checkingPaths, retryPathChecks } = usePathMarks();
+  const { allMarks, loadAllMarks, pathErrorsMap, checkingPaths, retryPathChecks } = usePathMarks();
   const { showFirstRun, completeFirstRun } = useFirstRunHelp(PATH_MARK_FIRST_RUN_KEY);
 
   const [rootPath, setRootPath] = useState<string>();
   const [rootPathInitialized, setRootPathInitialized] = useState(false);
+
+  const editId = positiveId(searchParams.get("editMark"));
+  const targetMark = editId
+    ? allMarks.find(
+        (mark) => mark.id === editId && mark.type === PathMarkType.Resource && !mark.isDeleted,
+      )
+    : undefined;
 
   const pendingSyncButtonRef = useRef<PendingSyncButtonRef>(null);
 
@@ -48,7 +60,7 @@ const PathRuleConfigPage = () => {
       const pathFromUrl = searchParams.get("path");
 
       if (pathFromUrl) {
-        setRootPath(decodeURIComponent(pathFromUrl));
+        setRootPath(pathFromUrl);
       } else {
         // Read from localStorage
         const savedPath = localStorage.getItem(PATH_MARK_ROOT_PATH_KEY);
@@ -79,6 +91,15 @@ const PathRuleConfigPage = () => {
 
           {/* Actions */}
           <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              color="primary"
+              variant="flat"
+              startContent={<AiOutlineFolderAdd />}
+              onPress={() => navigate(quickImportPath({ path: rootPath }))}
+            >
+              {t("quickImport.entry")}
+            </Button>
             {/* View all marks button */}
             <Button
               size="sm"
@@ -122,6 +143,9 @@ const PathRuleConfigPage = () => {
         {/* Next step hint */}
         <div className="flex items-center justify-center gap-2 p-3 bg-default-50 rounded-lg">
           <span className="text-sm text-default-500">{t("pathMarkConfig.label.nextStepHint")}</span>
+          <Button color="primary" size="sm" variant="flat" onPress={() => navigate("/resource")}>
+            {t("quickImport.allResources")}
+          </Button>
           <Button
             color="secondary"
             size="sm"
@@ -141,8 +165,21 @@ const PathRuleConfigPage = () => {
         </div>
       </div>
 
+      {targetMark && (
+        <MarkConfigModal
+          key={targetMark.id}
+          mark={targetMark}
+          markType={PathMarkType.Resource}
+          rootPath={targetMark.path}
+          onResourceChangeSaved={() => {
+            void loadAllMarks();
+            refreshPendingSyncCount();
+          }}
+          onDestroyed={() => navigate(fullPathMarkEditor(targetMark.path), { replace: true })}
+        />
+      )}
       {/* First-time user guide */}
-      {showFirstRun && (
+      {showFirstRun && !editId && (
         <HelpCenterModal
           firstRun
           topic="pathMark"
@@ -151,6 +188,15 @@ const PathRuleConfigPage = () => {
         />
       )}
     </div>
+  );
+};
+
+const PathRuleConfigPage = () => {
+  const [params] = useSearchParams();
+  return params.get("quick") === "1" ? (
+    <QuickImport key={params.toString()} params={params} />
+  ) : (
+    <FullPathMarkConfig key={params.get("path") ?? ""} />
   );
 };
 

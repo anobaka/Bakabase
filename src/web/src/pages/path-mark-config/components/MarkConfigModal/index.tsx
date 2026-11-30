@@ -18,12 +18,23 @@ import PropertyMarkConfig from "./components/PropertyMarkConfig";
 import MediaLibraryMarkConfig from "./components/MediaLibraryMarkConfig";
 import MatchModeSelector from "./components/MatchModeSelector";
 import PreviewResults from "./components/PreviewResults";
+import { useResourceMarkImpact } from "./hooks/useResourceMarkImpact";
 import { usePreview } from "./hooks/usePreview";
 
 import { PathMarkType, PathMarkApplyScope } from "@/sdk/constants";
-import { Modal, Switch, DurationInput, NumberInput, Button, toast } from "@/components/bakaui";
+import {
+  Modal,
+  Switch,
+  DurationInput,
+  NumberInput,
+  Button,
+  Checkbox,
+  toast,
+} from "@/components/bakaui";
 import { ResourceTerm, PropertyTerm, MediaLibraryTerm } from "@/components/Chips/Terms";
 import { HelpCenterButton } from "@/components/HelpCenter";
+import DeletePathMarkModal from "../DeletePathMarkModal";
+import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import BApi from "@/sdk/BApi";
 
 const DEFAULT_EXPIRES_IN_SECONDS = 3600;
@@ -61,9 +72,11 @@ const MarkConfigModal = ({
   rootPath,
   rootPaths,
   onSave,
+  onResourceChangeSaved,
   onDestroyed,
 }: MarkConfigModalProps) => {
   const { t } = useTranslation();
+  const { createPortal } = useBakabaseContext();
   const [config, setConfig] = useState(() => {
     const initial = parseMarkConfig(mark?.configJson, markType);
 
@@ -84,23 +97,62 @@ const MarkConfigModal = ({
   const pathCount = paths.length;
   const preview = usePreview(rootPath ?? mark?.path, markType, config, 500, rootPaths);
   const hasValidValueExtractor = hasValidValueExtractorConfig(config, markType);
-  const canSave = hasValidValueExtractor && !preview.configurationHint;
   const isResource = markType === PathMarkType.Resource;
+  const existingResource = isResource && !!mark?.id;
+  const [parallel, setParallel] = useState(false);
+  const json = buildConfigJson(config, markType);
+  const impact = useResourceMarkImpact(existingResource && !parallel ? mark?.id : undefined, json);
+  const [selection, setSelection] = useState<{ revision?: string; ids: number[] }>({ ids: [] });
+  const ids = impact.data && impact.data.revision === selection.revision ? selection.ids : [];
+  const canSave =
+    hasValidValueExtractor &&
+    !preview.configurationHint &&
+    (!existingResource || parallel || !!impact.data);
 
-  const handleSave = useCallback(async () => {
+  const handleSave = async () => {
     if (!canSave) return false;
-
-    const newMark: Partial<BakabaseAbstractionsModelsDomainPathMark> = {
+    const newMark = {
       type: markType,
       priority,
-      configJson: buildConfigJson(config, markType),
+      configJson: json,
       expiresInSeconds: enableExpiration ? expiresInSeconds : undefined,
     };
-
-    await onSave?.(newMark as BakabaseAbstractionsModelsDomainPathMark);
-
+    if (existingResource && mark?.id) {
+      try {
+        if (parallel) {
+          const res = await BApi.pathMark.addPathMark({
+            ...newMark,
+            path: mark.path,
+          } as BakabaseAbstractionsModelsDomainPathMark);
+          if (res.code) throw new Error(res.message);
+        } else {
+          if (!impact.data) return false;
+          const res = await BApi.pathMark.applyResourceMarkChange(mark.id, {
+            revision: impact.data.revision,
+            ...newMark,
+            removeResourceIds: ids,
+          });
+          if (res.code) throw new Error(res.message);
+          if (!res.data) {
+            toast.warning(t("resourceRule.changed"));
+            setSelection({ ids: [] });
+            impact.retry();
+            return false;
+          }
+        }
+        toast.success(
+          t(parallel ? "pathMarkConfig.success.markAdded" : "pathMarkConfig.success.markUpdated"),
+        );
+        onResourceChangeSaved?.();
+      } catch {
+        toast.danger(t("pathMarkConfig.error.saveMark"));
+        return false;
+      }
+    } else {
+      await onSave?.(newMark as BakabaseAbstractionsModelsDomainPathMark);
+    }
     return true;
-  }, [markType, priority, config, enableExpiration, expiresInSeconds, onSave, canSave]);
+  };
 
   const handleSyncNow = useCallback(async () => {
     if (!mark?.id) return;
@@ -122,6 +174,7 @@ const MarkConfigModal = ({
   return (
     <Modal
       defaultVisible
+      keepOpenOnFalse
       classNames={{
         header: "border-b border-default-200",
         footer: "border-t border-default-200",
@@ -130,21 +183,38 @@ const MarkConfigModal = ({
       footer={{
         actions: ["cancel", "ok"],
         okProps: {
-          children: t("common.action.save"),
+          children: ids.length
+            ? t("resourceRule.saveRemove", { count: ids.length })
+            : t("common.action.save"),
+          color: ids.length ? "danger" : "primary",
           isDisabled: !canSave,
           startContent: <SaveOutlined />,
         },
         startContent: mark?.id ? (
-          <Button
-            color="primary"
-            isLoading={syncing}
-            size="sm"
-            startContent={<SyncOutlined />}
-            variant="flat"
-            onPress={handleSyncNow}
-          >
-            {t("pathMarkConfig.action.syncSaved")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {isResource && (
+              <Button
+                size="sm"
+                variant="flat"
+                onPress={() => {
+                  window.location.hash = `/resource?pathMarkId=${mark.id}`;
+                  onDestroyed?.();
+                }}
+              >
+                {t("quickImport.viewResults")}
+              </Button>
+            )}
+            <Button
+              color="primary"
+              isLoading={syncing}
+              size="sm"
+              startContent={<SyncOutlined />}
+              variant="flat"
+              onPress={handleSyncNow}
+            >
+              {t("pathMarkConfig.action.syncSaved")}
+            </Button>
+          </div>
         ) : undefined,
       }}
       size="6xl"
@@ -177,6 +247,51 @@ const MarkConfigModal = ({
       onOk={handleSave}
     >
       <div className="py-3">
+        {existingResource && (
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              aria-pressed={!parallel}
+              color={!parallel ? "primary" : "default"}
+              variant="flat"
+              onPress={() => setParallel(false)}
+            >
+              {t("resourceRule.edit")}
+            </Button>
+            <Button
+              size="sm"
+              aria-pressed={parallel}
+              color={parallel ? "primary" : "default"}
+              variant="flat"
+              onPress={() => setParallel(true)}
+            >
+              {t("resourceRule.parallel")}
+            </Button>
+            <Button
+              size="sm"
+              color="danger"
+              variant="light"
+              onPress={() => {
+                if (!mark) return;
+                createPortal(DeletePathMarkModal, {
+                  mark,
+                  onChanged: () => {
+                    onResourceChangeSaved?.();
+                    onDestroyed?.();
+                  },
+                });
+              }}
+            >
+              {t("resourceRule.delete")}
+            </Button>
+            {parallel && (
+              <p className="text-xs text-default-600">{t("resourceRule.parallelHint")}</p>
+            )}
+          </div>
+        )}
+        {isResource && !mark && (
+          <p className="mb-3 text-sm text-default-600">{t("resourceRule.parallelHint")}</p>
+        )}
         <div className="mb-4 rounded-xl border border-default-200 bg-content1 px-4 py-3">
           <div className="mb-1 text-[11px] font-medium uppercase tracking-wider text-default-400">
             {t("pathMarkConfig.layout.markPath")}
@@ -300,6 +415,64 @@ const MarkConfigModal = ({
                 t={t}
               />
             </ConfigSection>
+            {existingResource && !parallel && (
+              <section className="mt-3 rounded-xl border border-default-200 bg-content1 p-4">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-semibold">{t("resourceRule.impact")}</h3>
+                  <HelpCenterButton topic="localResourceHelp" concept="old" />
+                </div>
+                {impact.error ? (
+                  <Button size="sm" variant="flat" onPress={impact.retry}>
+                    {t("resourceRule.retry")}
+                  </Button>
+                ) : !impact.data ? (
+                  <p role="status" className="text-sm">
+                    {t("resourceRule.loading")}
+                  </p>
+                ) : (
+                  <>
+                    <p className="mt-2 text-sm">
+                      {t(
+                        impact.data.coverageKnown
+                          ? "resourceRule.retired"
+                          : "resourceRule.coverageUnknown",
+                        { count: impact.data.retired.length },
+                      )}
+                    </p>
+                    {impact.data.retired.length > 0 && (
+                      <>
+                        <p className="my-2 text-xs text-default-600">
+                          {t("resourceRule.keepHint")}
+                        </p>
+                        <div className="max-h-64 space-y-1 overflow-auto">
+                          {impact.data.retired.map((row) => (
+                            <Checkbox
+                              key={row.id}
+                              size="sm"
+                              isDisabled={row.protected}
+                              isSelected={ids.includes(row.id)}
+                              onValueChange={(checked) =>
+                                setSelection({
+                                  revision: impact.data!.revision,
+                                  ids: checked
+                                    ? [...ids, row.id]
+                                    : ids.filter((id) => id !== row.id),
+                                })
+                              }
+                            >
+                              <span className="break-all">{row.path}</span>
+                              {row.protected && (
+                                <span className="ml-2 text-xs">{t("resourceRule.protected")}</span>
+                              )}
+                            </Checkbox>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+              </section>
+            )}
           </aside>
         </div>
       </div>

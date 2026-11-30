@@ -38,6 +38,7 @@ export interface PathTreeNode {
 export interface TreeNodeComponentProps {
   node: PathTreeNode;
   depth: number;
+  onResourceChangeSaved?: () => void;
   onSaveMark: (
     path: string,
     mark: BakabaseAbstractionsModelsDomainPathMark,
@@ -53,6 +54,7 @@ const TreeNodeComponent = ({
   node,
   depth,
   onSaveMark,
+  onResourceChangeSaved,
   onDeleteMark,
   onConfigureSubPathMarks,
   onDeletePathMarks,
@@ -151,6 +153,7 @@ const TreeNodeComponent = ({
     (mark: BakabaseAbstractionsModelsDomainPathMark) => {
       createPortal(MarkConfigModal, {
         mark,
+        onResourceChangeSaved,
         markType: mark.type!,
         rootPath: node.fullPath,
         onSave: async (newMark) => {
@@ -158,7 +161,7 @@ const TreeNodeComponent = ({
         },
       });
     },
-    [createPortal, node.fullPath, onSaveMark],
+    [createPortal, node.fullPath, onSaveMark, onResourceChangeSaved],
   );
 
   const handleDeleteMark = useCallback(
@@ -400,6 +403,7 @@ const TreeNodeComponent = ({
                 onDeleteMark={onDeleteMark}
                 onDeletePathMarks={onDeletePathMarks}
                 onPasteMarks={onPasteMarks}
+                onResourceChangeSaved={onResourceChangeSaved}
                 onSaveMark={onSaveMark}
               />
             ))}

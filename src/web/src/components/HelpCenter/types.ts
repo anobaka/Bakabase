@@ -8,6 +8,7 @@ import type { ComponentType, ReactNode } from "react";
  */
 export type HelpTopicId =
   | "gettingStarted"
+  | "localResourceHelp"
   | "pathMark"
   | "workflow"
   | "resourceProfile"
@@ -72,5 +73,5 @@ export interface HelpTopicDefinition {
   /** Concept entries listed under the topic in the left navigation. */
   concepts?: HelpConceptNavItem[];
   /** Renders the detail of one concept entry. */
-  ConceptContent?: ComponentType<{ conceptId: string }>;
+  ConceptContent?: ComponentType<{ conceptId: string; onNavigate?: (path: string) => void }>;
 }

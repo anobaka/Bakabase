@@ -17,6 +17,7 @@ export type MarkConfigModalProps = {
   rootPath?: string;
   /** Root paths for preview matching (multiple paths) - takes precedence over rootPath */
   rootPaths?: string[];
+  onResourceChangeSaved?: () => void;
   onSave?: (mark: BakabaseAbstractionsModelsDomainPathMark) => Promise<void> | void;
 } & DestroyableProps;
 
