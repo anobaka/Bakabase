@@ -22,13 +22,6 @@ import i18n from "@/i18n";
 const localesDir = resolve(__dirname, "..");
 const srcDir = resolve(__dirname, "../..");
 
-/**
- * Escape hatch for a key that genuinely cannot be answered yet. Empty on
- * purpose: every key in the app resolves today, and it should stay that way —
- * add an entry only with a reason, and remove it once the translation lands.
- */
-const KNOWN_MISSING = new Set<string>([]);
-
 const walk = (dir: string, match: (path: string) => boolean): string[] => {
   const out: string[] = [];
 
@@ -113,8 +106,6 @@ describe("translation keys", () => {
     const missing: string[] = [];
 
     for (const [key, file] of used) {
-      if (KNOWN_MISSING.has(key)) continue;
-
       const absent = [!en.has(key) && "en", !cn.has(key) && "cn"].filter(Boolean);
 
       if (absent.length > 0) {
@@ -123,14 +114,6 @@ describe("translation keys", () => {
     }
 
     expect(missing, `\n${missing.join("\n")}\n`).toEqual([]);
-  });
-
-  it("keeps the known-missing list honest", () => {
-    // An entry that has since been translated should leave the list, otherwise
-    // it quietly re-permits the same key going missing again later.
-    const stale = [...KNOWN_MISSING].filter((key) => en.has(key) && cn.has(key));
-
-    expect(stale, `translated but still allowlisted: ${stale.join(", ")}`).toEqual([]);
   });
 
   it("loads the new help guides into the runtime translation bundles", () => {

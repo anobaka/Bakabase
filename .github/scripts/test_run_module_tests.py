@@ -34,22 +34,20 @@ class ModuleRunnerTests(unittest.TestCase):
         self.output = io.StringIO()
         self.errors = io.StringIO()
 
-    def run_runner(self, fake):
+    def run_runner(self, fake, projects=None):
         with patch.object(runner.subprocess, "run", side_effect=fake), \
                 redirect_stdout(self.output), redirect_stderr(self.errors):
-            return runner.run(self.solution_filter, self.results, workers=2)
+            return runner.run(self.solution_filter, self.results, workers=2, project_names=projects)
 
-    def test_restore_or_build_failure_prevents_all_test_processes(self):
-        for failure_stage in ("restore", "build"):
-            with self.subTest(stage=failure_stage):
-                stages = []
+    def test_failed_build_prevents_all_test_processes(self):
+        stages = []
 
-                def fake(command, **kwargs):
-                    stages.append(command[1])
-                    return subprocess.CompletedProcess(command, 9 if command[1] == failure_stage else 0)
+        def fake(command, **kwargs):
+            stages.append(command[1])
+            return subprocess.CompletedProcess(command, 9)
 
-                self.assertEqual(1, self.run_runner(fake))
-                self.assertEqual(["restore"] if failure_stage == "restore" else ["restore", "build"], stages)
+        self.assertEqual(1, self.run_runner(fake))
+        self.assertEqual(["build"], stages)
         self.assertFalse(self.results.exists())
 
     def test_two_workers_finish_every_project_and_preserve_multiple_failures(self):
@@ -68,7 +66,7 @@ class ModuleRunnerTests(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0)
             name = Path(command[2]).stem
             with lock:
-                self.assertEqual(["restore", "build"], stages)
+                self.assertEqual(["build"], stages)
                 active += 1
                 peak = max(peak, active)
                 launched.append(name)
@@ -118,6 +116,61 @@ class ModuleRunnerTests(unittest.TestCase):
         self.assertEqual(0, self.run_runner(lambda command, **kwargs: subprocess.CompletedProcess(command, 0)))
         self.assertIn("4 passed, 0 failed", self.output.getvalue())
         self.assertEqual("", self.errors.getvalue())
+
+    def test_partial_run_builds_only_selected_roots_and_only_runs_tests(self):
+        for selected in (["App", "A.Tests"], ["App"], []):
+            built = []
+            tested = []
+
+            def fake(command, **kwargs):
+                if command[1] == "build":
+                    manifest = json.loads(Path(command[2]).read_text())["solution"]
+                    self.assertEqual(self.root / "Build.sln", Path(manifest["path"]))
+                    built.extend(Path(path).stem for path in manifest["projects"])
+                else:
+                    tested.append(Path(command[2]).stem)
+                return subprocess.CompletedProcess(command, 0)
+
+            with self.subTest(selected=selected):
+                self.assertEqual(0, self.run_runner(fake, selected))
+                self.assertEqual(selected, built)
+                self.assertEqual([name for name in selected if name.endswith(".Tests")], tested)
+        with self.assertRaisesRegex(ValueError, "Unknown module filter projects"):
+            self.run_runner(fake, ["Missing.Tests"])
+
+    def test_selection_follows_references_and_linked_resources_after_source_deletion(self):
+        # App and A.Tests both consume Core through Lib. B.Tests links C.Tests fixtures.
+        for project in self.root.glob("*/*.csproj"):
+            project.write_text("<Project/>", encoding="utf-8")
+        for name in ["Lib", "Core"]:
+            (self.root / name).mkdir()
+        (self.root / "Core/Core.csproj").write_text("<Project/>", encoding="utf-8")
+        (self.root / "Lib/Lib.csproj").write_text(
+            '<Project><ItemGroup><ProjectReference Include="../Core/Core.csproj"/></ItemGroup></Project>')
+        for name in ["App", "A.Tests"]:
+            (self.root / name / f"{name}.csproj").write_text(
+                '<Project><ItemGroup><ProjectReference Include="../Lib/Lib.csproj"/></ItemGroup></Project>',
+                encoding="utf-8")
+        (self.root / "B.Tests/B.Tests.csproj").write_text(
+            '<Project><ItemGroup><EmbeddedResource Include="../C.Tests/fixtures/**/*.csv"/></ItemGroup></Project>',
+            encoding="utf-8")
+
+        def select(*paths):
+            return runner.affected_module_projects(paths, self.solution_filter, self.root)
+
+        self.assertEqual(["App", "A.Tests"], select("Core/removed.cs"))
+        self.assertEqual(["B.Tests", "C.Tests"], select("C.Tests/fixtures/new.csv"))
+        self.assertEqual(["C.Tests"], select("C.Tests/Example.cs"))
+        self.assertEqual([], select())
+        for path in ["Dir/Deleted.csproj", "src/libs/LazyMortal", "Directory.Build.props", "unmapped.py"]:
+            self.assertEqual(["App", *self.names], select(path))
+        (self.root / "Directory.Build.props").write_text('<Project><Import Project="$(External)"/></Project>')
+        self.assertEqual(["App", *self.names], select("C.Tests/Example.cs"))
+
+    def test_repo_filter_includes_every_module_test_project(self):
+        solution, projects = runner.load_filter(runner.DEFAULT_FILTER)
+        discovered = (solution.parent / "tests").glob("Bakabase.Modules.*.Tests/*.Tests.csproj")
+        self.assertEqual(set(discovered), {p for p in projects if p.name.endswith(".Tests.csproj")})
 
 
 if __name__ == "__main__":
