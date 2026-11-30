@@ -180,7 +180,7 @@ public class FileSystemResolver : IResourceResolver
         var matchedPaths = new List<string>();
         var normalizedRoot = rootPath.StandardizePath()!;
 
-        if (!_storage.IsPathAllowed(normalizedRoot) || !Directory.Exists(normalizedRoot)) return matchedPaths;
+        if ((_storage.IsRestricted && !_storage.IsPathAllowed(normalizedRoot)) || !Directory.Exists(normalizedRoot)) return matchedPaths;
 
         try
         {
@@ -429,7 +429,7 @@ public class FileSystemResolver : IResourceResolver
                 currentPath = parentPath;
             }
 
-            if (!_storage.IsPathAllowed(currentPath)) return entries;
+            if (_storage.IsRestricted && !_storage.IsPathAllowed(currentPath)) return entries;
             if (Directory.Exists(currentPath))
             {
                 if (fsTypeFilter == null || fsTypeFilter == PathFilterFsType.Directory)
