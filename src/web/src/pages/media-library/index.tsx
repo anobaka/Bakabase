@@ -382,7 +382,7 @@ const MediaLibraryPage = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <HelpCenterButton concept="mediaLibrary" topic="pathMark" />
+          <HelpCenterButton concept="library" topic="localResourceHelp" />
           {(selectionMode || allLibraries.length > 0) && (
             <Button
               aria-controls={selectionMode ? "media-library-selection-toolbar" : undefined}
