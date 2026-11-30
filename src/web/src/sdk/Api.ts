@@ -13980,6 +13980,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseInsideWo
   data?: BakabaseInsideWorldBusinessComponentsPostParserModelsDomainPostParserTaskPurchaseResult;
 }
 
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseInsideWorldBusinessComponentsPostParserModelsDomainPostParserTask {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseInsideWorldBusinessComponentsPostParserModelsDomainPostParserTask;
+}
+
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseInsideWorldBusinessComponentsPostParserModelsDomainReParseFailedPostParserTasksInput {
   /** @format int32 */
   code: number;
@@ -40305,6 +40312,24 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
     /**
      * No description
      *
+     * @tags PostParserBatch
+     * @name GetPostParserTask
+     * @request GET:/post-parser/task/{id}
+     */
+    getPostParserTask: (id: number, params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseInsideWorldBusinessComponentsPostParserModelsDomainPostParserTask,
+        any
+      >({
+        path: `/post-parser/task/${id}`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
      * @tags PostParser
      * @name DeletePostParserTasksByLinks
      * @request DELETE:/post-parser/task/by-links
@@ -40340,10 +40365,22 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      * @name ReParsePostParserTask
      * @request POST:/post-parser/task/{id}/reparse
      */
-    reParsePostParserTask: (id: number, params: RequestParams = {}) =>
+    reParsePostParserTask: (
+      id: number,
+      query?: {
+        /** @format int32 */
+        expectedRevision?: number;
+        /** @format int32 */
+        expectedRunId?: number;
+        /** [1: Pending, 2: Running, 3: Success, 4: Failed, 5: Cancelled, 6: Interrupted, 7: Waiting] */
+        expectedStatus?: BakabaseModulesWorkflowAbstractionsModelsDomainConstantsWorkflowRunStatus;
+      },
+      params: RequestParams = {},
+    ) =>
       this.request<BootstrapModelsResponseModelsBaseResponse, any>({
         path: `/post-parser/task/${id}/reparse`,
         method: "POST",
+        query: query,
         format: "json",
         ...params,
       }),

@@ -38,6 +38,31 @@ public partial class PostParserTaskService<TDbContext>
         if (input.LocateTaskId is { } locate && filtered.FindIndex(f => f.Id == locate) is >= 0 and var index)
             page = index / input.PageSize + 1;
         var selected = filtered.Skip((page - 1) * input.PageSize).Take(input.PageSize).ToList();
+        var items = await ReadTasks(selected, ct);
+        return new()
+        {
+            Items = items, PageIndex = page, PageSize = input.PageSize, TotalCount = filtered.Count, GlobalTotal = facts.Count,
+            AttentionReasonCounts = facts.Where(f => f.MatchesKeyword && f.Group == "attention").SelectMany(f => f.AttentionReasons)
+                .GroupBy(r => r).ToDictionary(g => g.Key, g => g.Count()),
+            StatusCounts = StatusGroups.ToDictionary(g => g, g => facts.Count(f => f.Group == g)),
+            RunningStages = facts.Where(f => f.Group == "running").GroupBy(f => f.Stage ?? "running").ToDictionary(g => g.Key, g => g.Count()),
+            RunningTaskId = facts.FirstOrDefault(f => f.Group == "running")?.Id,
+            StartableCount = facts.Count(f => f.Startable),
+            PendingHandoffCount = await db.Set<AcquisitionHandoffDbModel>().CountAsync(h => h.SourceModule == "postParser" &&
+                h.SourceKind == "task" && (h.Status == "queued" || h.Status == "prepared"), ct)
+        };
+    }
+
+    public async Task<PostParserTask?> GetById(int id, CancellationToken ct = default)
+    {
+        if (id <= 0) return null;
+        var selected = await ReadFacts("", ct, id);
+        return (await ReadTasks(selected, ct)).SingleOrDefault();
+    }
+
+    private async Task<List<PostParserTask>> ReadTasks(List<ParserPageFact> selected, CancellationToken ct)
+    {
+        if (selected.Count == 0) return [];
         var ids = selected.Select(f => f.Id).ToList();
         // Only this bounded query materializes the saved HTML, model result and content snapshot.
         var rows = await ParserTasks.AsNoTracking().Where(t => ids.Contains(t.Id) && !t.IsDeleted).OrderBy(t => t.Id).ToListAsync(ct);
@@ -48,7 +73,7 @@ public partial class PostParserTaskService<TDbContext>
         var handoffs = await db.Set<AcquisitionHandoffDbModel>().AsNoTracking()
             .Where(h => h.SourceModule == "postParser" && h.SourceKind == "task" && sourceIds.Contains(h.SourceId)).ToListAsync(ct);
         var handoffsBySource = handoffs.ToDictionary(h => (h.SourceId, h.SourceRevision));
-        var items = rows.Select(row =>
+        return rows.Select(row =>
         {
             var task = row.ToDomainModel();
             if (task.WorkflowRunId is { } id && runs.TryGetValue(id, out var run))
@@ -86,18 +111,6 @@ public partial class PostParserTaskService<TDbContext>
             task.MinimumRemainingCoins = purchaseOptions.Value.MinimumRemainingCoins;
             return task;
         }).ToList();
-        return new()
-        {
-            Items = items, PageIndex = page, PageSize = input.PageSize, TotalCount = filtered.Count, GlobalTotal = facts.Count,
-            AttentionReasonCounts = facts.Where(f => f.MatchesKeyword && f.Group == "attention").SelectMany(f => f.AttentionReasons)
-                .GroupBy(r => r).ToDictionary(g => g.Key, g => g.Count()),
-            StatusCounts = StatusGroups.ToDictionary(g => g, g => facts.Count(f => f.Group == g)),
-            RunningStages = facts.Where(f => f.Group == "running").GroupBy(f => f.Stage ?? "running").ToDictionary(g => g.Key, g => g.Count()),
-            RunningTaskId = facts.FirstOrDefault(f => f.Group == "running")?.Id,
-            StartableCount = facts.Count(f => f.Startable),
-            PendingHandoffCount = await db.Set<AcquisitionHandoffDbModel>().CountAsync(h => h.SourceModule == "postParser" &&
-                h.SourceKind == "task" && (h.Status == "queued" || h.Status == "prepared"), ct)
-        };
     }
 
     public async Task<ReParseFailedPostParserTasksInput> GetFailedSelection(CancellationToken ct = default) => new()
@@ -124,7 +137,10 @@ public partial class PostParserTaskService<TDbContext>
         // SQLite evaluates scalar predicates inside the database. The application never receives
         // the off-page Results/ContentSnapshotJson columns. json_tree also searches escaped Unicode
         // and decoded values, rather than losing passwords/titles stored as JSON escape sequences.
-        var facts = await db.Database.SqlQueryRaw<ParserPageFact>(FactsSql, keyword, PostParserSavedResults.MissingWorkflowRunError, taskId).ToListAsync(ct);
+        // Equal primary-key bounds look up one record without scanning the rest of the history.
+        var facts = await db.Database.SqlQueryRaw<ParserPageFact>(FactsSql, keyword, PostParserSavedResults.MissingWorkflowRunError,
+            taskId == 0 ? int.MinValue : taskId, taskId == 0 ? int.MaxValue : taskId).ToListAsync(ct);
+        if (facts.Count == 0) return facts;
         var live = tasks.Tasks.ToDictionary(t => t.Id);
         foreach (var fact in facts)
         {
@@ -237,7 +253,7 @@ public partial class PostParserTaskService<TDbContext>
                 CASE WHEN json_valid(t.Targets) AND json_type(t.Targets) = 'array' AND json_array_length(t.Targets) > 0 THEN t.Targets ELSE '[1]' END AS TargetJson,
                 CASE WHEN json_valid(t.ContentSnapshotJson) AND json_type(t.ContentSnapshotJson) = 'object' THEN t.ContentSnapshotJson ELSE '{{}}' END AS ContentJson,
                 CASE WHEN json_valid(t.Results) THEN json_type(t.Results) = 'object' ELSE 0 END AS ResultsPresent
-            FROM PostParserTasks t LEFT JOIN WorkflowRuns r ON r.Id = t.WorkflowRunId WHERE t.IsDeleted = 0 AND ({2} = 0 OR t.Id = {2})
+            FROM PostParserTasks t LEFT JOIN WorkflowRuns r ON r.Id = t.WorkflowRunId WHERE t.IsDeleted = 0 AND t.Id BETWEEN {2} AND {3}
         ), nodes AS MATERIALIZED (
             -- An optimization fence keeps SQLite from re-evaluating the nested JSON extraction
             -- for every status predicate. This is scoped to this query, never a stale task cache.

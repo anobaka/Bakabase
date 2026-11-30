@@ -181,20 +181,37 @@ public partial class PostParserTaskService<TDbContext>(TDbContext db,
         return count;
     }
 
-    public async Task ReParse(int id)
+    public async Task ReParse(int id, int? expectedRevision = null, int? expectedRunId = null, WorkflowRunStatus? expectedStatus = null)
     {
+        if (expectedRevision == null && (expectedRunId != null || expectedStatus != null))
+            throw new ArgumentException("A conditional reparse requires the reviewed task revision.");
         var stoppedRuns = new List<int>();
         await gate.Semaphore.WaitAsync();
         try
         {
             if (tasks.IsShuttingDown) return;
+            if (expectedRevision.HasValue && !await ParserTasks.AsNoTracking().AnyAsync(t =>
+                    t.Id == id && !t.IsDeleted && t.Revision == expectedRevision && t.WorkflowRunId == expectedRunId &&
+                    db.Set<WorkflowRunDbModel>().Where(r => r.Id == t.WorkflowRunId)
+                        .Select(r => (WorkflowRunStatus?)r.Status).FirstOrDefault() == expectedStatus))
+                throw new InvalidOperationException("POST_REPARSE_TARGET_CHANGED");
+
             await workflow.RefreshTasksUnderGateAsync(CancellationToken.None, [id]);
             var task = await ParserTasks.SingleOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
-            if (task == null) return;
+            if (task == null)
+            {
+                if (expectedRevision.HasValue) throw new InvalidOperationException("POST_REPARSE_TARGET_CHANGED");
+                return;
+            }
+            if (expectedRevision.HasValue) await db.Entry(task).ReloadAsync();
             var status = task.WorkflowRunId is { } runId
                 ? await db.Set<WorkflowRunDbModel>().Where(r => r.Id == runId)
                     .Select(r => (WorkflowRunStatus?)r.Status).SingleOrDefaultAsync()
                 : null;
+            // Refresh can reconcile a running checkpoint. The caller approved the displayed
+            // state, including absence of a run, before a reset or dispatch was requested.
+            if (expectedRevision.HasValue && (task.Revision != expectedRevision || task.WorkflowRunId != expectedRunId || status != expectedStatus))
+                throw new InvalidOperationException("POST_REPARSE_TARGET_CHANGED");
             if (status is WorkflowRunStatus.Pending or WorkflowRunStatus.Running)
             {
                 await workflow.DispatchUnderGateAsync([id]);

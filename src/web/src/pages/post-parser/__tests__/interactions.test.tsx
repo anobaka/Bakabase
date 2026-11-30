@@ -1660,7 +1660,7 @@ describe("post content purchase and partial results", () => {
     expect(api.openUrl).toHaveBeenCalledWith({ url: base.link });
     expect(api.request).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole("button", { name: "postParser.action.reParse" }));
-    await waitFor(() => expect(api.reparse).toHaveBeenCalledWith(base.id));
+    await waitFor(() => expect(api.reparse).toHaveBeenCalledWith(base.id, { expectedRevision: 3, expectedRunId: 37, expectedStatus: WorkflowRunStatus.Waiting }, { showErrorToast: false }));
     expect(api.start).not.toHaveBeenCalled();
     expect(api.request).not.toHaveBeenCalled();
     expect(api.retry).not.toHaveBeenCalled();
@@ -2495,7 +2495,7 @@ describe("post parsing workspace", () => {
     expect(screen.queryByRole("status", { name: "postParser.label.processing" })).toBeNull();
     expect(screen.getByRole("button", { name: "postParser.action.start" })).toBeEnabled();
     await fireEvent.click(screen.getByRole("button", { name: "postParser.action.reParse" }));
-    await waitFor(() => expect(api.reparse).toHaveBeenCalledWith(14));
+    await waitFor(() => expect(api.reparse).toHaveBeenCalledWith(14, { expectedRevision: 3, expectedRunId: 37, expectedStatus: undefined }, { showErrorToast: false }));
     expect(api.retry).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "postParser.action.start" })).toBeEnabled(),
@@ -2572,9 +2572,18 @@ describe("post parsing workspace", () => {
     usePostParserTasksStore.getState().setTasks([parsed]);
     await show(<PostParserPage />);
     await fireEvent.click(screen.getByRole("button", { name: "postParser.action.reParse" }));
-    await waitFor(() => expect(api.reparse).toHaveBeenCalledWith(14));
+    await waitFor(() => expect(api.reparse).toHaveBeenCalledWith(14, { expectedRevision: 3, expectedRunId: undefined, expectedStatus: undefined }, { showErrorToast: false }));
     expect(api.start).not.toHaveBeenCalled();
     expect(api.retry).not.toHaveBeenCalled();
+  });
+
+  it("asks for a new review when the displayed parsing record has changed", async () => {
+    api.reparse.mockResolvedValueOnce({ code: 400, message: "POST_REPARSE_TARGET_CHANGED" });
+    usePostParserTasksStore.getState().setTasks([parsed]);
+    await show(<PostParserPage />);
+    await fireEvent.click(screen.getByRole("button", { name: "postParser.action.reParse" }));
+    expect(await screen.findByText("postParser.reparse.recordChanged")).toBeVisible();
+    expect(api.reparse).toHaveBeenCalledOnce();
   });
 
   it("fetches one pending post without starting another pending post", async () => {
@@ -2582,7 +2591,7 @@ describe("post parsing workspace", () => {
     await show(<PostParserPage />);
     await fireEvent.click(byRole("button", "postParser.action.fetchPost")[0]);
     await waitFor(() => expect(api.reparse).toHaveBeenCalledOnce());
-    expect(api.reparse).toHaveBeenCalledWith(14);
+    expect(api.reparse).toHaveBeenCalledWith(14, { expectedRevision: 3, expectedRunId: undefined, expectedStatus: undefined }, { showErrorToast: false });
     expect(api.start).not.toHaveBeenCalled();
   });
 

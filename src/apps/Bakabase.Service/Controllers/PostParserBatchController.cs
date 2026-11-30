@@ -13,6 +13,11 @@ namespace Bakabase.Service.Controllers;
 [Route("~/post-parser/tasks")]
 public sealed class PostParserBatchController(IPostParserTaskService service) : ControllerBase
 {
+    [HttpGet("~/post-parser/task/{id:int}"), RemoteAccessible]
+    [SwaggerOperation(OperationId = "GetPostParserTask")]
+    public async Task<SingletonResponse<PostParserTask?>> Get(int id, CancellationToken ct) =>
+        new(await service.GetById(id, ct));
+
     [HttpPost("search")]
     [RemoteAccessible]
     [SwaggerOperation(OperationId = "SearchPostParserTasks")]

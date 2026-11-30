@@ -36,13 +36,13 @@ export default function PostOriginModal({ id, revision, href, onClose }: {
     const controller = new AbortController();
     setPost(undefined);
     setFailed(false);
-    void BApi.postParser.searchPostParserTasks(
-      { locateTaskId: id, pageSize: 1, pageIndex: 1 },
+    void BApi.postParser.getPostParserTask(
+      id,
       { signal: controller.signal, sensitiveResponse: true, showErrorToast: false },
     ).then(response => {
       if (controller.signal.aborted) return;
-      const found = response.data?.items?.find(row => row.id === id);
-      if (response.code || !found) setFailed(true);
+      const found = response.data;
+      if (response.code || found?.id !== id) setFailed(true);
       else setPost(found as PostParserTask);
     }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();

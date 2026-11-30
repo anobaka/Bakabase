@@ -6,6 +6,7 @@ using Bakabase.Abstractions.Components.Localization;
 using Bakabase.Abstractions.Components.Tasks;
 using Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain;
 using Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain.Constants;
+using Bakabase.Modules.Workflow.Abstractions.Models.Domain.Constants;
 using Bakabase.InsideWorld.Business.Components.PostParser.Services;
 using Bootstrap.Components.Miscellaneous.ResponseBuilders;
 using Bootstrap.Models.ResponseModels;
@@ -87,10 +88,16 @@ public class PostParserController(
 
     [HttpPost("task/{id:int}/reparse")]
     [SwaggerOperation(OperationId = "ReParsePostParserTask")]
-    public async Task<BaseResponse> ReParse(int id)
+    public async Task<BaseResponse> ReParse(int id, [FromQuery] int? expectedRevision = null,
+        [FromQuery] int? expectedRunId = null, [FromQuery] WorkflowRunStatus? expectedStatus = null)
     {
-        await service.ReParse(id);
-        return BaseResponseBuilder.Ok;
+        try
+        {
+            await service.ReParse(id, expectedRevision, expectedRunId, expectedStatus);
+            return BaseResponseBuilder.Ok;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        { return BaseResponseBuilder.BuildBadRequest(ex.Message); }
     }
 
     [HttpDelete("task/all")]

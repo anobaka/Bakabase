@@ -9536,7 +9536,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["GetPostParserTask"];
         put?: never;
         post?: never;
         delete: operations["DeletePostParserTask"];
@@ -25064,6 +25064,12 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain.PostParserTaskPurchaseResult"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain.PostParserTask]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain.PostParserTask"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain.ReParseFailedPostParserTasksInput]": {
             /** Format: int32 */
@@ -45560,6 +45566,30 @@ export interface operations {
             };
         };
     };
+    GetPostParserTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain.PostParserTask]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain.PostParserTask]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain.PostParserTask]"];
+                };
+            };
+        };
+    };
     DeletePostParserTask: {
         parameters: {
             query?: never;
@@ -45615,7 +45645,12 @@ export interface operations {
     };
     ReParsePostParserTask: {
         parameters: {
-            query?: never;
+            query?: {
+                expectedRevision?: number;
+                expectedRunId?: number;
+                /** @description [1: Pending, 2: Running, 3: Success, 4: Failed, 5: Cancelled, 6: Interrupted, 7: Waiting] */
+                expectedStatus?: components["schemas"]["Bakabase.Modules.Workflow.Abstractions.Models.Domain.Constants.WorkflowRunStatus"];
+            };
             header?: never;
             path: {
                 id: number;

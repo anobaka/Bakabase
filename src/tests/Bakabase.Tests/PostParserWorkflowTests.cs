@@ -89,10 +89,10 @@ public sealed class PostParserWorkflowTests
         await scope.ServiceProvider.GetRequiredService<PostParserWorkflowService<BakabaseDbContext>>().DispatchAsync();
     }
 
-    private async Task Reparse(int id)
+    private async Task Reparse(int id, int? revision = null, int? runId = null, WorkflowRunStatus? status = null)
     {
         await using var scope = _services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<IPostParserTaskService>().ReParse(id);
+        await scope.ServiceProvider.GetRequiredService<IPostParserTaskService>().ReParse(id, revision, runId, status);
     }
 
     private async Task Retry(int id)
@@ -109,6 +109,40 @@ public sealed class PostParserWorkflowTests
                (!handler.Task.Status.IsFinished() || handler.HasAttachedExecution))
             await Task.Delay(20, timeout.Token);
         Assert.AreEqual(expected, manager.Tasks.Single(t => t.Id == taskId).Task.Status);
+    }
+
+    [TestMethod]
+    public async Task ConditionalReparsePreservesTheNewerResultAndRejectsChangedOrNewlyAssignedRuns()
+    {
+        var id = await Add();
+        var fresh = await TaskState(id);
+        await Reparse(id, fresh.Revision);
+        var queued = await TaskState(id);
+        var runId = queued.WorkflowRunId!.Value;
+        Assert.AreEqual(fresh.Revision, queued.Revision);
+        async Task Rejected(int revision, int? run, WorkflowRunStatus? status)
+        {
+            var error = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => Reparse(id, revision, run, status));
+            Assert.AreEqual("POST_REPARSE_TARGET_CHANGED", error.Message);
+        }
+        // Two dialogs saw a pending input without an execution. Only the first one may dispatch it.
+        await Rejected(fresh.Revision, null, null);
+        await Execute(runId);
+        await Rejected(fresh.Revision, runId, WorkflowRunStatus.Pending);
+        await Reparse(id, fresh.Revision, runId, WorkflowRunStatus.Success);
+        var replacement = await TaskState(id);
+        Assert.AreNotEqual(runId, replacement.WorkflowRunId);
+        Assert.AreNotEqual(fresh.Revision, replacement.Revision);
+        await Execute(replacement.WorkflowRunId!.Value);
+        var saved = await TaskState(id);
+
+        await Rejected(fresh.Revision, runId, WorkflowRunStatus.Success);
+        await Rejected(fresh.Revision, replacement.WorkflowRunId, WorkflowRunStatus.Success);
+        var current = await TaskState(id);
+        Assert.AreEqual(saved.WorkflowRunId, current.WorkflowRunId);
+        Assert.AreEqual(saved.Revision, current.Revision);
+        Assert.AreEqual(JsonSerializer.Serialize(saved.Results), JsonSerializer.Serialize(current.Results));
+        Assert.AreEqual(saved.CompletedAt, current.CompletedAt);
     }
 
     [TestMethod]
