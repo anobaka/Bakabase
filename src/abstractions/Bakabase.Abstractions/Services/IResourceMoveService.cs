@@ -20,6 +20,11 @@ public interface IResourceMoveService
     Task<SingletonResponse<ResourceMoveBatchViewModel>> CreateBatch(int[] resourceIds, string destDir,
         ResourceMoveRequestOptions? options = null);
 
+    /// <summary>Queue one directory rename through the same durable move executor, provided
+    /// its resource still owns the exact path reviewed during naming.</summary>
+    Task<SingletonResponse<ResourceMoveBatchViewModel>> RenameDirectory(int id, string expectedSource,
+        string destinationParent, string newName, string requestId);
+
     Task<List<ResourceMoveBatchDetailViewModel>> GetBatches(string? origin = null, string? sourceTabId = null,
         bool activeOnly = false, int skip = 0, int take = 100);
     Task<ResourceMoveBatchDetailViewModel?> GetBatch(string batchId);

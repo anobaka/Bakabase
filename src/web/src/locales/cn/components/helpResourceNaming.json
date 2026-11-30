@@ -1,0 +1,22 @@
+{
+  "helpCenter.topic.resourceNaming": "资源文件夹命名",
+  "helpCenter.resourceNaming.headline": "按作品整理动画文件夹",
+  "helpCenter.resourceNaming.intro": "每季动画、每部电影各用一个目录。默认模板用点号分隔作品原名、可选译名与属性。也可以自定义字段和顺序。目录里的视频、字幕和特典保留原文件名。",
+  "helpCenter.resourceNaming.step.scan.title": "选择存放作品的目录",
+  "helpCenter.resourceNaming.step.scan.desc": "资源类型选「动画」，选择命名模板和译名语言，点击「扫描并预览」。译名默认跟随界面语言，也可选择只用原名。本地模型可辅助识别发布名。",
+  "helpCenter.resourceNaming.step.identify.title": "展开来源，确认作品和季号",
+  "helpCenter.resourceNaming.step.identify.desc": "资料库和模型可能认错季、电影或发行版本。对照正片、年份和作品条目。需要改分组时，打开「调整文件归属」，选择涉及的来源组，把剧集及对应字幕分到同一目标，或标为留在原处。S00 蓝光花絮可随所属季保留。保存后会生成新预览，请核对并勾选有变化的组。",
+  "helpCenter.resourceNaming.step.apply.title": "核对目标名，应用选中的组",
+  "helpCenter.resourceNaming.step.apply.desc": "预览从空选开始。对照来源和最终目标，可直接编辑目标名或点「恢复建议」，然后勾选已核实的组。已符合规则的可编辑目录在改成新名称后也可选。已入库目录若进入移动队列，请打开资源移动任务查看结果；提示路径重叠时，到资源管理中处理。",
+  "helpCenter.resourceNaming.source": "整理前",
+  "helpCenter.resourceNaming.folders": "整理后的作品目录",
+  "helpCenter.resourceNaming.example.seasons.title": "《零之使魔》四季合辑",
+  "helpCenter.resourceNaming.example.seasons.desc": "人工核对时保留了外层「ゼロの使い魔.合集」，里面原有 S1 到 S4 四个来源目录。要得到这样的层级，选择已有的合集目录扫描。工具会在所选目录下生成目标。按四季的原名和首播年份核对，让每季正片及其字幕归入对应目录。",
+  "helpCenter.resourceNaming.example.numbering.title": "《我心里危险的东西》沿用总集数",
+  "helpCenter.resourceNaming.example.numbering.desc": "文件标为 S01E13，官方集目将总第 13 话列为第二季第 1 话。分季建议会把它列在第二季。展开「逐集核对来源」，对照 S02E01、总集号和官网条目。若字幕归属有误，点击「调整这组的文件归属」，在预览中修正后再勾选。",
+  "helpCenter.resourceNaming.example.numbering.link": "查看官方第 13 话说明",
+  "helpCenter.resourceNaming.example.combined.title": "《约战狂三外传》前后篇合在一个文件",
+  "helpCenter.resourceNaming.example.combined.desc": "官方分别上映了前后两篇，这个发行版把两篇收进同一个约 52 分钟的 MKV。核对片长和内容后，保留一个目录，用「前後編」标明两篇都在其中。",
+  "helpCenter.resourceNaming.example.combined.link": "查看官方前后篇上映公告",
+  "helpCenter.resourceNaming.guideCoverage": "首批官方分集表覆盖《我心里危险的东西》《神选（神明选拔）》和《我的英雄学院》。官网暂时不可用时，可用已核验快照。其他作品仍按发布名和作品资料核对。若编号存在歧义，展开来源并手工调整剧集与字幕的归属。字幕放在发行包的 Subs/ 子目录时，选择发行包的父目录扫描，可一起核对字幕。"
+}

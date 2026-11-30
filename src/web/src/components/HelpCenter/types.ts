@@ -16,6 +16,7 @@ export type HelpTopicId =
   | "collectionMemo"
   | "subscription"
   | "acquisition"
+  | "resourceNaming"
   | "bulkModification"
   | "multiDevice"
   | "notices";

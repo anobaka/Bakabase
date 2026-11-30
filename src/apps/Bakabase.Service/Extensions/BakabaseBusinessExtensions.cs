@@ -9,6 +9,7 @@ using Bakabase.InsideWorld.Business.Components.ResourceMove;
 using Bakabase.Service.Components.Workflow.Resources;
 using Bakabase.Service.Components.IdentityLookups;
 using Bakabase.Modules.Acquisition.Extensions;
+using Bakabase.Modules.Acquisition.Renaming;
 using Bakabase.Modules.Collection.Abstractions.Services;
 using Bakabase.Modules.Collection.Extensions;
 using Bakabase.Abstractions.Components.Tracing;
@@ -250,6 +251,12 @@ namespace Bakabase.Service.Extensions
             Components.CloudDownloads.CloudDownloadRegistration.AddCloudDownloads(services);
             services.AddWorkflow<BakabaseDbContext>();
             services.AddAcquisition<BakabaseDbContext>();
+            services.AddSingleton(sp => new ResourceNamingPlanStore(
+                AppDataStorage.Acquisition.GetPath(sp.GetRequiredService<AppService>().AppDataDirectory, "resource-naming")));
+            services.AddScoped<ResourceNamingService>();
+            services.AddScoped<IResourceNamingLibrary, Components.ResourceNaming.ResourceNamingLibrary>();
+            services.AddSingleton<Components.ResourceNaming.AnimeTitleCatalog>();
+            services.AddScoped<IResourceNamingProvider, Components.ResourceNaming.AnimeNamingProvider>();
             Components.Acquisition.Planning.AcquisitionPlanRegistration.AddAcquisitionPlanning(services);
             services.AddCollections<BakabaseDbContext>();
             // The app-layer subclass supplies the two things the module deliberately does not know:

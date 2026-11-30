@@ -51,8 +51,8 @@ public partial class ResourceMoveService(
 
     private static string BuildTaskId(string batchId) => $"MoveResources:{batchId}";
 
-    private static string BuildDestPath(string standardizedDestDir, string sourcePath) =>
-        $"{standardizedDestDir}{InternalOptions.DirSeparator}{Path.GetFileName(sourcePath)}".StandardizePath()!;
+    private static string BuildDestPath(string standardizedDestDir, string sourcePath, string? newName = null) =>
+        $"{standardizedDestDir}{InternalOptions.DirSeparator}{newName ?? Path.GetFileName(sourcePath)}".StandardizePath()!;
 
     /// <summary>
     /// A selected resource sitting under another selected resource moves with its ancestor;
@@ -77,8 +77,25 @@ public partial class ResourceMoveService(
         finally { ControlGate.Release(); }
     }
 
+    public async Task<SingletonResponse<ResourceMoveBatchViewModel>> RenameDirectory(int id, string expectedSource,
+        string destinationParent, string newName, string requestId)
+    {
+        if (string.IsNullOrWhiteSpace(newName) || newName.StartsWith('.') ||
+            Bakabase.Abstractions.Components.FileSystem.FileNameSanitizer.Sanitize(newName) != newName)
+            return SingletonResponseBuilder<ResourceMoveBatchViewModel>.BuildBadRequest("RN_NAME");
+        await ControlGate.WaitAsync();
+        try
+        {
+            return await CreateBatchCore([id], destinationParent, new ResourceMoveRequestOptions
+            {
+                Origin = "resource-naming", IdempotencyKey = requestId, ConflictPolicy = "skip"
+            }, newName, expectedSource.StandardizePath());
+        }
+        finally { ControlGate.Release(); }
+    }
+
     private async Task<SingletonResponse<ResourceMoveBatchViewModel>> CreateBatchCore(int[] resourceIds, string destDir,
-        ResourceMoveRequestOptions options)
+        ResourceMoveRequestOptions options, string? newName = null, string? expectedSource = null)
     {
         var standardizedDestDir = destDir.StandardizePath();
         if (string.IsNullOrEmpty(standardizedDestDir))
@@ -88,6 +105,9 @@ public partial class ResourceMoveService(
         var fingerprint = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
             JsonConvert.SerializeObject(new { ids = resourceIds.Distinct().OrderBy(x => x), dest = standardizedDestDir,
                 options.Origin, options.SourceTabId, options.DestinationId, options.ConflictPolicy }))));
+        if (newName != null)
+            fingerprint += ":" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(new { expectedSource, newName }))));
         if (!string.IsNullOrWhiteSpace(options.IdempotencyKey))
         {
             var existing = await Records.AsNoTracking().FirstOrDefaultAsync(r => r.IdempotencyKey == options.IdempotencyKey);
@@ -102,6 +122,9 @@ public partial class ResourceMoveService(
         var missingIds = resourceIds.Except(resources.Select(r => r.Id)).ToArray();
         if (missingIds.Any()) return SingletonResponseBuilder<ResourceMoveBatchViewModel>.Build(ResponseCode.NotFound,
             localizer.Resource_NotFound(missingIds.First()));
+        if (newName != null && (resources.Count != 1 || resources[0].Path.StandardizePath() != expectedSource ||
+            !Directory.Exists(expectedSource)))
+            return SingletonResponseBuilder<ResourceMoveBatchViewModel>.BuildBadRequest("RN_STALE");
         var topLevel = CollapseNestedSelection(resources);
         var skippedResourceCount = resources.Count(r => !r.HasLocalPath);
         if (!topLevel.Any()) return SingletonResponseBuilder<ResourceMoveBatchViewModel>.BadRequest;
@@ -110,17 +133,17 @@ public partial class ResourceMoveService(
             if (standardizedDestDir.IsPathEqualOrUnder(r.Path))
                 return SingletonResponseBuilder<ResourceMoveBatchViewModel>.Build(ResponseCode.InvalidPayloadOrOperation,
                     localizer.ResourceMove_DestinationInsideSource(r.Path, standardizedDestDir));
-            if (string.Equals(BuildDestPath(standardizedDestDir, r.Path), r.Path.StandardizePath(), StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(BuildDestPath(standardizedDestDir, r.Path, newName), r.Path.StandardizePath(), StringComparison.OrdinalIgnoreCase))
                 return SingletonResponseBuilder<ResourceMoveBatchViewModel>.Build(ResponseCode.InvalidPayloadOrOperation,
                     localizer.ResourceMove_DestinationExists(r.Path));
         }
         var duplicateDestinations = topLevel
-            .GroupBy(r => BuildDestPath(standardizedDestDir, r.Path), StringComparer.OrdinalIgnoreCase)
+            .GroupBy(r => BuildDestPath(standardizedDestDir, r.Path, newName), StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (duplicateDestinations.Count > 0 && options.ConflictPolicy != "skip")
             return SingletonResponseBuilder<ResourceMoveBatchViewModel>.Build(ResponseCode.Conflict, "batchDestination: selected resources share the same destination");
         var sourcePlans = new Dictionary<int, ResourceMoveExecutionPlan>();
-        var preview = await PreviewCore(resourceIds, destDir, sourcePlans);
+        var preview = await PreviewCore(resourceIds, destDir, sourcePlans, newName);
         if (options.ExpectedPreviewFingerprint != null && preview.Data?.PreviewFingerprint != options.ExpectedPreviewFingerprint)
             return SingletonResponseBuilder<ResourceMoveBatchViewModel>.Build(ResponseCode.Conflict, "previewChanged: resource or destination changed; confirm a fresh preview");
         var sourceDenial = preview.Data?.Items.FirstOrDefault(i => i.UnavailableReason != null);
@@ -131,7 +154,7 @@ public partial class ResourceMoveService(
         var records = topLevel.Select(r => new ResourceMoveRecordDbModel
         {
             BatchId = batchId, ResourceId = r.Id, SourcePath = r.Path.StandardizePath()!,
-            DestPath = BuildDestPath(standardizedDestDir, r.Path), Status = ResourceMoveRecordStatus.Pending,
+            DestPath = BuildDestPath(standardizedDestDir, r.Path, newName), Status = ResourceMoveRecordStatus.Pending,
             CreatedAt = now, Origin = options.Origin, SourceTabId = options.SourceTabId,
             SourceTabName = options.SourceTabName, DestinationId = options.DestinationId,
             DestinationName = options.DestinationName, ConflictPolicy = options.ConflictPolicy,
@@ -517,7 +540,7 @@ public partial class ResourceMoveService(
         PreviewCore(resourceIds, destDir);
 
     private async Task<SingletonResponse<ResourceMovePreviewViewModel>> PreviewCore(int[] resourceIds, string destDir,
-        Dictionary<int, ResourceMoveExecutionPlan>? plans = null)
+        Dictionary<int, ResourceMoveExecutionPlan>? plans = null, string? newName = null)
     {
         var standardizedDestDir = destDir.StandardizePath();
         if (string.IsNullOrEmpty(standardizedDestDir))
@@ -540,7 +563,7 @@ public partial class ResourceMoveService(
         var vm = new ResourceMovePreviewViewModel
         {
             SkippedResourceIds = resources.Where(r => !r.HasLocalPath).Select(r => r.Id).ToArray(),
-            DuplicateDestinationPaths = topLevel.GroupBy(r => BuildDestPath(standardizedDestDir, r.Path), StringComparer.OrdinalIgnoreCase)
+            DuplicateDestinationPaths = topLevel.GroupBy(r => BuildDestPath(standardizedDestDir, r.Path, newName), StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1).Select(g => g.Key).ToArray()
         };
         foreach (var resource in resources.Where(r => !r.HasLocalPath))
@@ -552,7 +575,7 @@ public partial class ResourceMoveService(
         var sourceFingerprints = new Dictionary<int, string>();
         foreach (var resource in topLevel)
         {
-            var destPath = BuildDestPath(standardizedDestDir, resource.Path);
+            var destPath = BuildDestPath(standardizedDestDir, resource.Path, newName);
             var item = new ResourceMovePreviewViewModel.Item
             {
                 ResourceId = resource.Id,
