@@ -1,0 +1,39 @@
+[
+  {
+    "os": "windows-latest",
+    "rid": "win-x64",
+    "artifact": "win-x64",
+    "csproj": "Bakabase/src/apps/Bakabase.App/Bakabase.App.csproj",
+    "runtimeMode": "WINFORMS"
+  },
+  {
+    "os": "macos-15-intel",
+    "rid": "osx-x64",
+    "artifact": "osx-x64",
+    "csproj": "Bakabase/src/apps/Bakabase.App/Bakabase.App.csproj",
+    "runtimeMode": "MACOS"
+  },
+  {
+    "os": "macos-15",
+    "rid": "osx-arm64",
+    "artifact": "osx-arm64",
+    "csproj": "Bakabase/src/apps/Bakabase.App/Bakabase.App.csproj",
+    "runtimeMode": "MACOS"
+  },
+  {
+    "os": "ubuntu-latest",
+    "rid": "linux-x64",
+    "artifact": "docker-amd64",
+    "architecture": "amd64",
+    "csproj": "Bakabase/src/apps/Bakabase.Service/Bakabase.Service.csproj",
+    "runtimeMode": "DOCKER"
+  },
+  {
+    "os": "ubuntu-24.04-arm",
+    "rid": "linux-arm64",
+    "artifact": "docker-arm64",
+    "architecture": "arm64",
+    "csproj": "Bakabase/src/apps/Bakabase.Service/Bakabase.Service.csproj",
+    "runtimeMode": "DOCKER"
+  }
+]

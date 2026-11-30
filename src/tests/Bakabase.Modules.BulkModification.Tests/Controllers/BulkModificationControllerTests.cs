@@ -44,36 +44,16 @@ public class BulkModificationControllerTests
     #region Add Endpoint Tests
 
     [TestMethod]
-    public async Task Add_ReturnsOkResponse()
+    public async Task Add_CreatesOneActiveModificationWithDefaults()
     {
         var response = await _controller.Add();
 
-        response.Should().NotBeNull();
         response.Code.Should().Be(0);
-    }
-
-    [TestMethod]
-    public async Task Add_CreatesNewBulkModification()
-    {
-        var beforeCount = (await _service.GetAll()).Count;
-
-        await _controller.Add();
-
-        var afterCount = (await _service.GetAll()).Count;
-        afterCount.Should().Be(beforeCount + 1);
-    }
-
-    [TestMethod]
-    public async Task Add_SetsDefaultValues()
-    {
-        await _controller.Add();
-
         var all = await _service.GetAll();
-        var newest = all.OrderByDescending(x => x.Id).First();
-
-        newest.IsActive.Should().BeTrue();
-        newest.Name.Should().NotBeNullOrEmpty();
-        newest.CreatedAt.Should().BeCloseTo(DateTime.Now, TimeSpan.FromMinutes(1));
+        var created = all.Should().ContainSingle().Which;
+        created.IsActive.Should().BeTrue();
+        created.Name.Should().NotBeNullOrEmpty();
+        created.CreatedAt.Should().BeCloseTo(DateTime.Now, TimeSpan.FromMinutes(1));
     }
 
     #endregion
@@ -92,6 +72,9 @@ public class BulkModificationControllerTests
         response.Should().NotBeNull();
         response.Data.Should().NotBeNull();
         response.Data!.Id.Should().Be(id);
+        response.Data.Name.Should().NotBeNull();
+        response.Data.IsActive.Should().BeTrue();
+        response.Data.CreatedAt.Should().NotBe(default);
     }
 
     [TestMethod]
@@ -108,27 +91,24 @@ public class BulkModificationControllerTests
     #region GetAll Endpoint Tests
 
     [TestMethod]
-    public async Task GetAll_ReturnsAllBulkModifications()
+    public async Task GetAll_ReturnsOneViewModelPerBulkModification()
     {
+        var empty = await _controller.GetAll();
+        empty.Data.Should().BeEmpty();
+
         await _controller.Add();
         await _controller.Add();
         await _controller.Add();
 
         var response = await _controller.GetAll();
 
-        response.Should().NotBeNull();
-        response.Data.Should().NotBeNull();
-        response.Data!.Count.Should().BeGreaterThanOrEqualTo(3);
-    }
-
-    [TestMethod]
-    public async Task GetAll_EmptyDatabase_ReturnsEmptyList()
-    {
-        // Fresh database - might have some items from other tests
-        var response = await _controller.GetAll();
-
-        response.Should().NotBeNull();
-        response.Data.Should().NotBeNull();
+        response.Data.Should().HaveCount(3);
+        response.Data!.Select(vm => vm.Id).Should().OnlyHaveUniqueItems();
+        foreach (var vm in response.Data)
+        {
+            vm.Id.Should().BeGreaterThan(0);
+            vm.Name.Should().NotBeNull();
+        }
     }
 
     #endregion
@@ -254,23 +234,7 @@ public class BulkModificationControllerTests
     #region Duplicate Endpoint Tests
 
     [TestMethod]
-    public async Task Duplicate_CreatesNewCopy()
-    {
-        await _controller.Add();
-        var all = await _service.GetAll();
-        var id = all.First().Id;
-        var beforeCount = all.Count;
-
-        var response = await _controller.Duplicate(id);
-
-        response.Code.Should().Be(0);
-
-        var afterAll = await _service.GetAll();
-        afterAll.Count.Should().Be(beforeCount + 1);
-    }
-
-    [TestMethod]
-    public async Task Duplicate_CopiesProperties()
+    public async Task Duplicate_CreatesOneCopyWithTheOriginalProperties()
     {
         await _controller.Add();
         var all = await _service.GetAll();
@@ -278,9 +242,11 @@ public class BulkModificationControllerTests
         original.Name = "Original to Duplicate";
         await _service.Put(original);
 
-        await _controller.Duplicate(original.Id);
+        var response = await _controller.Duplicate(original.Id);
+        response.Code.Should().Be(0);
 
         var afterAll = await _service.GetAll();
+        afterAll.Count.Should().Be(all.Count + 1);
         var duplicates = afterAll.Where(x => x.Name == "Original to Duplicate").ToList();
         duplicates.Count.Should().Be(2);
         duplicates.Select(x => x.Id).Distinct().Count().Should().Be(2);
@@ -382,43 +348,8 @@ public class BulkModificationControllerTests
 
         var response = await _controller.SearchDiffs(id, searchModel);
 
-        response.Should().NotBeNull();
-        // Empty result is expected when no preview has been run
-    }
-
-    #endregion
-
-    #region Response Format Tests
-
-    [TestMethod]
-    public async Task Get_ResponseContainsExpectedFields()
-    {
-        await _controller.Add();
-        var all = await _service.GetAll();
-        var id = all.First().Id;
-
-        var response = await _controller.Get(id);
-
-        response.Data.Should().NotBeNull();
-        response.Data!.Id.Should().Be(id);
-        response.Data.Name.Should().NotBeNull();
-        response.Data.IsActive.Should().BeTrue();
-        response.Data.CreatedAt.Should().NotBe(default);
-    }
-
-    [TestMethod]
-    public async Task GetAll_ResponseContainsViewModels()
-    {
-        await _controller.Add();
-
-        var response = await _controller.GetAll();
-
-        response.Data.Should().NotBeNull();
-        foreach (var vm in response.Data!)
-        {
-            vm.Id.Should().BeGreaterThan(0);
-            vm.Name.Should().NotBeNull();
-        }
+        response.TotalCount.Should().Be(0);
+        response.Data.Should().BeEmpty();
     }
 
     #endregion

@@ -10,6 +10,14 @@ on:
       ref:
         required: true
         type: string
+      platforms:
+        description: Release platform matrix selected by the caller
+        required: true
+        type: string
+      containers_only:
+        description: Skip the standalone userscript in container validation
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -66,6 +74,7 @@ jobs:
           path: src/web/dist/*
 
   build-tampermonkey:
+    if: ${{ !inputs.containers_only }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -110,34 +119,7 @@ jobs:
       # Retain the other platforms' packages and diagnostics when one RID fails.
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            rid: win-x64
-            artifact: win-x64
-            csproj: Bakabase/src/apps/Bakabase.App/Bakabase.App.csproj
-            runtimeMode: WINFORMS
-          - os: macos-15-intel
-            rid: osx-x64
-            artifact: osx-x64
-            csproj: Bakabase/src/apps/Bakabase.App/Bakabase.App.csproj
-            runtimeMode: MACOS
-          - os: macos-15
-            rid: osx-arm64
-            artifact: osx-arm64
-            csproj: Bakabase/src/apps/Bakabase.App/Bakabase.App.csproj
-            runtimeMode: MACOS
-          - os: ubuntu-latest
-            rid: linux-x64
-            artifact: docker-amd64
-            architecture: amd64
-            csproj: Bakabase/src/apps/Bakabase.Service/Bakabase.Service.csproj
-            runtimeMode: DOCKER
-          - os: ubuntu-24.04-arm
-            rid: linux-arm64
-            artifact: docker-arm64
-            architecture: arm64
-            csproj: Bakabase/src/apps/Bakabase.Service/Bakabase.Service.csproj
-            runtimeMode: DOCKER
+        include: ${{ fromJSON(inputs.platforms) }}
     steps:
       - name: Checkout main repo
         uses: actions/checkout@v4

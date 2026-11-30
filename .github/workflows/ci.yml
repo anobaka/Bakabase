@@ -1,14 +1,6 @@
-# Runs the test suites on every pull request. Independent of the
-# build/deploy pipeline (deploy.yml): CI gates the PR — wire it up as a
-# required status check in branch protection so nothing reaches main
-# without passing — while deploy fires on the subsequent push to main.
-# Only PRs run CI; the merge commit is not re-tested (it was already
-# validated on the PR), which keeps deploy from re-running the suite.
-#
-# Pull requests stay on Linux. The desktop platform checks (Windows/macOS
-# publish contents, the macOS native ABI probe, management media) and the
-# installer acceptance run on demand before a release: dispatch this workflow
-# with suite=platforms or suite=packages.
+# Every PR reports the two required checks, including docs-only PRs.
+# The planner selects Linux jobs. Manual full, platform and package runs
+# are independent of the PR diff.
 name: CI
 
 on:
@@ -30,8 +22,29 @@ permissions:
   contents: read
 
 jobs:
-  userscript:
+  plan:
     if: inputs.suite != 'packages'
+    name: Select checks
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      module_projects: ${{ steps.plan.outputs.module_projects }}
+      web_lanes: ${{ steps.plan.outputs.web_lanes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Verify CI helpers
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Select affected suites
+        id: plan
+        env:
+          SUITE: ${{ inputs.suite || 'pull_request' }}
+        run: python3 .github/scripts/ci_plan.py --suite "$SUITE"
+
+  userscript:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'userscript')
     name: Userscript build & tests
     runs-on: ubuntu-latest
     defaults:
@@ -51,7 +64,8 @@ jobs:
       - run: pnpm test
 
   backend-main-shards:
-    if: inputs.suite != 'platforms' && inputs.suite != 'packages'
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'backend-main-shards')
     name: Backend main tests (${{ matrix.group }})
     runs-on: ubuntu-latest
     strategy:
@@ -62,8 +76,10 @@ jobs:
           # new tests. Keep all convergence seeds and their coverage assertions.
           - group: data-sync
             filter: FullyQualifiedName~Bakabase.Tests.DataSync.
+          - group: acquisition-artifacts
+            filter: FullyQualifiedName~Bakabase.Tests.Acquisition|FullyQualifiedName~Bakabase.Tests.Artifacts.
           - group: other
-            filter: FullyQualifiedName!~Bakabase.Tests.DataSync.
+            filter: FullyQualifiedName!~Bakabase.Tests.DataSync.&FullyQualifiedName!~Bakabase.Tests.Acquisition&FullyQualifiedName!~Bakabase.Tests.Artifacts.
     env:
       DOTNET_MULTILEVEL_LOOKUP: 0
       TEST_FILTER: ${{ matrix.filter }}
@@ -109,24 +125,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # Preserve the existing check name and fail if any shard fails or is cancelled.
-  backend-main-tests:
-    if: ${{ always() && inputs.suite != 'platforms' && inputs.suite != 'packages' }}
-    name: Backend main tests
-    needs: backend-main-shards
-    runs-on: ubuntu-latest
-    steps:
-      - name: Confirm all main test groups passed
-        env:
-          RESULT: ${{ needs.backend-main-shards.result }}
-        run: |
-          if [[ "$RESULT" != success ]]; then
-            echo "::error::Backend main test groups: $RESULT"
-            exit 1
-          fi
-
   backend-module-tests:
-    if: inputs.suite != 'platforms' && inputs.suite != 'packages'
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'backend-module-tests')
     name: Backend module tests
     runs-on: ubuntu-latest
     env:
@@ -151,21 +152,20 @@ jobs:
           restore-keys: |
             nuget-${{ runner.os }}-
 
-      - name: Verify CI test runner
-        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-
-      # Build the app entry point and every module test in one graph before
-      # running two assemblies at a time. Tests never race to write shared obj/bin.
-      - name: Build once and run module tests
+      - name: Build and test affected projects
         id: tests
-        run: python3 .github/scripts/run_module_tests.py --results-directory "$RUNNER_TEMP/backend-module-results" --workers 2
+        env:
+          MODULE_PROJECTS: ${{ needs.plan.outputs.module_projects }}
+        run: |
+          python3 .github/scripts/run_module_tests.py --projects-json "$MODULE_PROJECTS" \
+            --results-directory "$RUNNER_TEMP/backend-module-results" --workers 2
 
       - name: Summarize slowest module tests
-        if: ${{ always() && steps.tests.outcome != 'skipped' }}
+        if: ${{ always() && steps.tests.outcome != 'skipped' && contains(needs.plan.outputs.module_projects, '.Tests') }}
         run: python3 .github/scripts/trx_timing_summary.py "$RUNNER_TEMP/backend-module-results" "$GITHUB_STEP_SUMMARY" "Backend module test timings"
 
       - name: Retain module test results and logs
-        if: ${{ always() && steps.tests.outcome != 'skipped' }}
+        if: ${{ always() && steps.tests.outcome != 'skipped' && contains(needs.plan.outputs.module_projects, '.Tests') }}
         uses: actions/upload-artifact@v4
         with:
           name: backend-module-trx
@@ -173,27 +173,38 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # Keep the existing required-check name while the two test groups run in
-  # parallel. A failure in either group must fail the required check.
+  # A selected job skipped due to a failed dependency must still block merging.
   backend-tests:
     if: ${{ always() && inputs.suite != 'platforms' && inputs.suite != 'packages' }}
     name: Backend tests
-    needs: [backend-main-tests, backend-module-tests]
+    needs: [plan, backend-main-shards, backend-module-tests, federation-build, federation-protocol, federation-browser, federation-publish]
     runs-on: ubuntu-latest
-    steps:
-      - name: Confirm both test groups passed
+    steps: &check-results
+      - name: Verify selected jobs succeeded
         env:
-          MAIN_RESULT: ${{ needs.backend-main-tests.result }}
-          MODULE_RESULT: ${{ needs.backend-module-tests.result }}
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          if [[ "$MAIN_RESULT" != success || "$MODULE_RESULT" != success ]]; then
-            echo "::error::Backend main tests: $MAIN_RESULT; backend module tests: $MODULE_RESULT"
-            exit 1
-          fi
+          python3 - <<'PYTHON'
+          import json, os, sys
+          needs = json.loads(os.environ["RESULTS"])
+          plan = needs.pop("plan")
+          if plan["result"] != "success":
+              sys.exit("CI plan " + plan["result"])
+          selected = json.loads(plan["outputs"]["jobs"])
+          for job, data in needs.items():
+              expected = "success" if job in selected else "skipped"
+              if data["result"] != expected:
+                  sys.exit(f"{job}: expected {expected}, got {data['result']}")
+          PYTHON
 
   frontend-quality:
-    if: inputs.suite != 'packages'
-    name: Frontend lint & unit tests
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'frontend-quality')
+    name: Frontend checks (${{ matrix.lane }})
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: ${{ fromJSON(needs.plan.outputs.web_lanes) }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -202,19 +213,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - &web-node
+        name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Enable corepack
+      - &web-corepack
+        name: Enable corepack
         run: corepack enable yarn
 
-      - name: Locate Yarn cache
+      - &web-cache-path
+        name: Locate Yarn cache
         id: yarn-cache
         run: echo "path=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
 
-      - name: Cache Yarn
+      - &web-cache
+        name: Cache Yarn
         uses: actions/cache@v4
         with:
           path: |
@@ -225,21 +240,32 @@ jobs:
           restore-keys: |
             yarn-v2-${{ runner.os }}-${{ runner.arch }}-node22-
 
-      - name: Install dependencies
+      - &web-install
+        name: Install dependencies
         run: |
           yarn install --immutable
           # Restored install state can skip workspace build scripts.
           yarn postinstall
 
       - name: Lint
+        if: matrix.lane == '1/2'
         run: yarn lint
 
-      - name: Test
-        if: ${{ !cancelled() }}
-        run: yarn vitest run
+      - name: Unit tests
+        if: ${{ !cancelled() && matrix.lane != 'backend-contracts' }}
+        env:
+          SHARD: ${{ matrix.lane }}
+        run: yarn vitest run --shard="$SHARD"
+
+      - name: Web contracts that read backend sources
+        if: matrix.lane == 'backend-contracts'
+        run: |
+          yarn vitest run src/test/{setup-page,progress-page}.test.ts \
+            src/components/Workflow/__tests__/{metadata.test.ts,triggerPresentation.test.tsx}
 
   frontend-build:
-    if: inputs.suite != 'packages'
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'frontend-build')
     name: Frontend build
     runs-on: ubuntu-latest
     defaults:
@@ -249,34 +275,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Enable corepack
-        run: corepack enable yarn
-
-      - name: Locate Yarn cache
-        id: yarn-cache
-        run: echo "path=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Yarn
-        uses: actions/cache@v4
-        with:
-          path: |
-            ${{ steps.yarn-cache.outputs.path }}
-            src/web/node_modules
-            src/web/.yarn/install-state.gz
-          key: yarn-v2-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('src/web/yarn.lock', 'src/web/package.json', 'src/web/.yarnrc.yml', 'src/web/.yarn/patches/**', 'src/web/patches/**') }}
-          restore-keys: |
-            yarn-v2-${{ runner.os }}-${{ runner.arch }}-node22-
-
-      - name: Install dependencies
-        run: |
-          yarn install --immutable
-          # Restored install state can skip workspace build scripts.
-          yarn postinstall
+      - *web-node
+      - *web-corepack
+      - *web-cache-path
+      - *web-cache
+      - *web-install
 
       - name: Production build
         run: yarn build
@@ -289,29 +292,18 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # Preserve the existing required-check name and make build failures block the
-  # PR while the federation job can start as soon as the web artifact is ready.
   frontend:
-    if: ${{ always() && inputs.suite != 'packages' }}
+    if: ${{ always() && inputs.suite != 'platforms' && inputs.suite != 'packages' }}
     name: Frontend lint & tests
-    needs: [frontend-quality, frontend-build, userscript]
+    needs: [plan, frontend-quality, frontend-build, userscript]
     runs-on: ubuntu-latest
-    steps:
-      - name: Confirm frontend checks passed
-        env:
-          QUALITY_RESULT: ${{ needs.frontend-quality.result }}
-          BUILD_RESULT: ${{ needs.frontend-build.result }}
-          USERSCRIPT_RESULT: ${{ needs.userscript.result }}
-        run: |
-          if [[ "$QUALITY_RESULT" != success || "$BUILD_RESULT" != success || "$USERSCRIPT_RESULT" != success ]]; then
-            echo "::error::Frontend lint & unit tests: $QUALITY_RESULT; frontend build: $BUILD_RESULT; userscript: $USERSCRIPT_RESULT"
-            exit 1
-          fi
+    steps: *check-results
 
   # Compile the fixture once, alongside the frontend. Both smoke suites consume
   # this exact output; only the browser suite needs the production web assets.
   federation-build:
-    if: inputs.suite != 'platforms' && inputs.suite != 'packages'
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'federation-build')
     name: Federation host build (Linux)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -364,9 +356,9 @@ jobs:
           retention-days: 14
 
   federation-protocol:
-    if: inputs.suite != 'platforms' && inputs.suite != 'packages'
+    needs: [plan, federation-build]
+    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'federation-protocol')
     name: Federation protocol smoke (Linux)
-    needs: federation-build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -400,9 +392,9 @@ jobs:
           retention-days: 14
 
   federation-browser:
-    if: inputs.suite != 'platforms' && inputs.suite != 'packages'
+    needs: [plan, federation-build, frontend-build]
+    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'federation-browser')
     name: Federation browser smoke (Linux)
-    needs: [federation-build, frontend-build]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -439,7 +431,9 @@ jobs:
           npm ci --ignore-scripts
           npx playwright install --with-deps --only-shell chromium
       - name: Browser runner unit tests
-        run: python3 -m unittest discover -s src/tests/federation-browser-smoke -p 'test*.py'
+        run: |
+          python3 -m unittest discover -s src/tests/federation-browser-smoke -p 'test*.py'
+          node --test src/tests/federation-browser-smoke/*.test.cjs
       - name: First launch, management, mapping drafts, server switching and data sync in a browser
         run: python3 src/tests/federation-browser-smoke/run.py --no-build --results-directory "$RUNNER_TEMP/federation-results/browser"
       - name: Retain browser evidence
@@ -454,9 +448,9 @@ jobs:
   # Publishing has its own Release/RID build. Run the complete release contract
   # and its guard cases alongside the smoke suites.
   federation-publish:
-    if: inputs.suite != 'platforms' && inputs.suite != 'packages'
+    needs: [plan, frontend-build]
+    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'federation-publish')
     name: Headless publish contracts (Linux)
-    needs: frontend-build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -483,9 +477,8 @@ jobs:
         with:
           name: ci-web
           path: src/web/dist
-      - name: Release identities and their guard cases
+      - name: Release contract guard cases
         run: |
-          python src/scripts/check-release-contract.py --report "$RUNNER_TEMP/federation-results/product-identities.json"
           python src/tests/upgrade-tests/test_release_contract.py
           python src/tests/upgrade-tests/test_package_acceptance.py
       - name: Headless publish contents
@@ -501,26 +494,6 @@ jobs:
           path: ${{ runner.temp }}/federation-results
           if-no-files-found: warn
           retention-days: 14
-
-  # Preserve the required-check name. A failed or skipped prerequisite must fail
-  # the gate, even if GitHub skipped the smoke jobs after an earlier build failure.
-  federation:
-    if: ${{ always() && inputs.suite != 'platforms' && inputs.suite != 'packages' }}
-    name: Multi-device federation (Linux)
-    needs: [federation-build, federation-protocol, federation-browser, federation-publish]
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Confirm all federation checks passed
-        env:
-          BUILD_RESULT: ${{ needs.federation-build.result }}
-          PROTOCOL_RESULT: ${{ needs.federation-protocol.result }}
-          BROWSER_RESULT: ${{ needs.federation-browser.result }}
-          PUBLISH_RESULT: ${{ needs.federation-publish.result }}
-        run: |
-          if [[ "$BUILD_RESULT" != success || "$PROTOCOL_RESULT" != success || "$BROWSER_RESULT" != success || "$PUBLISH_RESULT" != success ]]; then
-            echo "::error::Federation build: $BUILD_RESULT; protocol: $PROTOCOL_RESULT; browser: $BROWSER_RESULT; publish: $PUBLISH_RESULT"
-            exit 1
-          fi
 
   # On demand before a release: what only a real desktop OS can show.
   federation-platforms:

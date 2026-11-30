@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AntdMenu from "@/layouts/BasicLayout/components/PageNav/components/AntdMenu";
 import { routesMenuConfig } from "@/components/routesMenuConfig";
-import { ClientMode } from "@/sdk/constants";
+import { DATA_SYNC_ROUTE } from "@/features/data-sync/routes";
+import { ClientMode, RemoteAccessMode } from "@/sdk/constants";
 import { useRemoteAccessStore } from "@/stores/remoteAccess";
 
 /*
@@ -60,21 +61,27 @@ describe("the multi-device menu group", () => {
     const group = routesMenuConfig.find((route) => route.name === "federation.mode");
 
     expect(group?.localNodeOnly).toBeFalsy();
+    expect(group?.pureClientOnly).toBeFalsy();
     expect(group?.children?.map((route) => [route.name, route.path, route.localNodeOnly])).toEqual([
       ["federation.devices.title", "/federation/devices", true],
       ["federation.map.title", "/federation/map", true],
       ["menu.dataSync", "/data-sync", undefined],
       ["menu.otherDevices", "/other-devices", undefined],
     ]);
-    // Moved into the group, not duplicated: every route is registered once, at its old path.
-    const paths = flatten(routesMenuConfig)
-      .map((route) => route.path)
-      .filter((path) => path?.startsWith("/federation"));
+    const dataSync = group?.children?.find((route) => route.name === "menu.dataSync");
 
-    expect(paths).toEqual(["/federation/devices", "/federation/map"]);
-    expect(
-      flatten(routesMenuConfig).filter((route) => route.path === "/other-devices"),
-    ).toHaveLength(1);
+    expect(dataSync).toMatchObject({ path: DATA_SYNC_ROUTE, layout: "basic", menu: true });
+    expect(dataSync?.component).toBeDefined();
+    expect(dataSync?.pureClientOnly).toBeFalsy();
+    // Moved into the group, not duplicated: every route is registered once, at its old path.
+    const paths = flatten(routesMenuConfig).map((route) => route.path);
+
+    expect(paths.filter((path) => path?.startsWith("/federation"))).toEqual([
+      "/federation/devices",
+      "/federation/map",
+    ]);
+    expect(paths.filter((path) => path === DATA_SYNC_ROUTE)).toHaveLength(1);
+    expect(paths.filter((path) => path === "/other-devices")).toHaveLength(1);
     expect(
       routesMenuConfig
         .find((route) => route.name === "menu.tools")
@@ -97,6 +104,7 @@ describe("the multi-device menu group", () => {
 
     expect(await screen.findAllByText("federation.map.title")).not.toHaveLength(0);
     expect(screen.getAllByText("federation.devices.title")).not.toHaveLength(0);
+    expect(screen.getAllByText("menu.dataSync")).not.toHaveLength(0);
     expect(screen.queryAllByText("federation.title")).toHaveLength(0);
     expect(screen.getAllByText("menu.otherDevices")).not.toHaveLength(0);
   });
@@ -120,10 +128,15 @@ describe("the multi-device menu group", () => {
 
   it("keeps data sync but hides management pages in a relay or desktop LAN browser", () => {
     for (const state of [
-      { isLocal: false, clientMode: ClientMode.PureClient },
-      { isLocal: false, clientMode: ClientMode.RemoteBrowser },
+      { clientMode: ClientMode.PureClient, clientHost: "console" as const, serverReachable: true },
+      { clientMode: ClientMode.RemoteBrowser, mode: RemoteAccessMode.Unrestricted },
     ]) {
-      useRemoteAccessStore.setState({ initialized: true, ...state });
+      useRemoteAccessStore.setState({
+        ...initialState,
+        initialized: true,
+        isLocal: false,
+        ...state,
+      });
       render(
         <MemoryRouter>
           <AntdMenu collapsed={false} />

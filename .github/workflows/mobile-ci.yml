@@ -1,13 +1,13 @@
 # Gates PRs that touch the mobile app. Deliberately NOT a required status
 # check: it only triggers on mobile paths, and a path-filtered required check
-# would leave every non-mobile PR pending forever. The desktop pipeline
-# (ci.yml) keeps running on all PRs untouched.
+# would leave every non-mobile PR pending forever.
 name: Mobile CI
 
 on:
   pull_request:
     paths:
-      - "src/apps/mobile/**"
+      - "src/apps/mobile/app/**"
+      - "!src/apps/mobile/app/**/README.md"
       - ".github/workflows/mobile-ci.yml"
   workflow_dispatch:
 
@@ -28,6 +28,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Check whether Android build inputs changed
+        id: android
+        run: |
+          build=true
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && git diff --quiet --no-renames HEAD^1 HEAD -- \
+            . ':(exclude)test' ':(exclude)ios' ':(exclude)analysis_options.yaml' \
+            ':(glob,exclude)**/README.md' ':(top).github/workflows/mobile-ci.yml'; then
+            build=false
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -38,21 +51,28 @@ jobs:
           cache: true
 
       - name: Setup Java
+        if: steps.android.outputs.build == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            src/apps/mobile/app/android/**/*.gradle.kts
+            src/apps/mobile/app/android/**/*.properties
+            src/apps/mobile/app/pubspec.lock
 
       - name: Install dependencies
+        id: deps
         run: flutter pub get
 
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze --no-pub
 
       - name: Test
-        if: ${{ !cancelled() }}
-        run: flutter test
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: flutter test --no-pub
 
       - name: Build debug APK
-        if: ${{ !cancelled() }}
-        run: flutter build apk --debug
+        if: steps.android.outputs.build == 'true'
+        run: flutter build apk --debug --no-pub

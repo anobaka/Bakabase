@@ -10,7 +10,8 @@ on:
       - '.github/workflows/deploy.yml'
       - '.github/workflows/build-validation.yml'
       - '.github/scripts/wait_for_artifact.py'
-      - '.github/scripts/test_wait_for_artifact.py'
+      - '.github/scripts/select_release_validation.py'
+      - '.github/release-platforms.json'
       - 'docker/**'
   workflow_dispatch:
 
@@ -27,34 +28,43 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
-      sha: ${{ steps.version.outputs.sha }}
+      sha: ${{ github.event.pull_request.head.sha || github.sha }}
+      scope: ${{ steps.plan.outputs.scope }}
+      platforms: ${{ steps.plan.outputs.platforms }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+      - name: Select release validation
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 .github/scripts/select_release_validation.py --base "$BASE_SHA" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-dotnet@v4
+        if: steps.plan.outputs.scope != 'compose'
         with:
           global-json-file: ./global.json
       - uses: dotnet/nbgv@v0.4.2
+        if: steps.plan.outputs.scope != 'compose'
         with:
           setAllVars: true
-      - name: Resolve build version and source
+      - name: Resolve build version
+        if: steps.plan.outputs.scope != 'compose'
         id: version
         shell: bash
-        run: |
-          echo "version=$NBGV_CloudBuildNumber" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Verify workflow helpers
-        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+        run: echo "version=$NBGV_CloudBuildNumber" >> "$GITHUB_OUTPUT"
       - name: Verify shared Compose deployment contract
         run: |
-          bash -n docker/compose.sh docker/image.sh docker/source.sh docker/package.sh docker/build.sh
-          python3 docker/test-compose.py -v
+          for script in docker/*.sh; do bash -n "$script"; done
+          for suite in docker/test-*.py; do python3 "$suite" -v; done
 
   build:
     needs: prepare
+    if: needs.prepare.outputs.scope != 'compose'
     uses: ./.github/workflows/_build.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
       ref: ${{ needs.prepare.outputs.sha }}
+      platforms: ${{ needs.prepare.outputs.platforms }}
+      containers_only: ${{ needs.prepare.outputs.scope == 'containers' }}

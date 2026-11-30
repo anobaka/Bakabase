@@ -38,6 +38,7 @@ jobs:
       version: ${{ steps.set-var.outputs.version }}
       is_tag: ${{ steps.set-var.outputs.is_tag }}
       sha: ${{ steps.target.outputs.sha }}
+      platforms: ${{ steps.set-var.outputs.platforms }}
     steps:
       - name: Resolve target commit
         id: target
@@ -67,6 +68,8 @@ jobs:
       - name: Set version and tag info
         id: set-var
         run: |
+          platforms=$(jq -ce . .github/release-platforms.json)
+          echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
           REF="${{ steps.target.outputs.ref }}"
           if [[ "$REF" == refs/tags/* ]]; then
             TAG_NAME="${REF#refs/tags/}"
@@ -100,6 +103,7 @@ jobs:
     with:
       version: ${{ needs.prepare.outputs.version }}
       ref: ${{ needs.prepare.outputs.sha }}
+      platforms: ${{ needs.prepare.outputs.platforms }}
     secrets: inherit
 
   # Attach mobile packages to the desktop release only when the app actually
