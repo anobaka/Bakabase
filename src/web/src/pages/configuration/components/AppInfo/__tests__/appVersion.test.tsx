@@ -3,11 +3,16 @@ import type * as InputComponent from "@/components/bakaui/components/Input";
 import type { BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo } from "@/sdk/Api";
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createInstance } from "i18next";
+import * as ReactI18next from "react-i18next";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AppInfo from "..";
 
+import cnConfiguration from "@/locales/cn/pages/configuration.json";
+import enConfiguration from "@/locales/en/pages/configuration.json";
 import AppUpdateBanner from "@/layouts/BasicLayout/components/AppUpdateBanner";
 import { UpdaterStatus } from "@/sdk/constants";
 import { useAppUpdaterStateStore } from "@/stores/appUpdaterState";
@@ -158,11 +163,13 @@ vi.mock("@/components/bakaui", async () => ({
   Switch: ({
     children,
     isSelected,
+    isDisabled,
     onValueChange,
     "aria-label": label,
   }: {
     children: ReactNode;
     isSelected?: boolean;
+    isDisabled?: boolean;
     onValueChange: (checked: boolean) => void;
     "aria-label": string;
   }) => (
@@ -170,6 +177,7 @@ vi.mock("@/components/bakaui", async () => ({
       <input
         aria-label={label}
         checked={isSelected}
+        disabled={isDisabled}
         role="switch"
         type="checkbox"
         onChange={(event) => onValueChange(event.target.checked)}
@@ -201,7 +209,7 @@ const deferred = <T,>() => {
   return { promise, resolve, reject };
 };
 const Location = () => <output aria-label="route">{useLocation().pathname}</output>;
-const fixture = (query = "版本") => (
+const fixture = (query = "") => (
   <MemoryRouter>
     <AppInfo
       appInfo={{ coreVersion: "2.4.0" }}
@@ -214,6 +222,7 @@ const fixture = (query = "版本") => (
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 BakabaseDesktop/1.0");
   mocks.check.mockResolvedValue({ code: 0, data: versionInfo() });
   mocks.source.mockResolvedValue({ code: 0, data: { supported: false } });
   mocks.download.mockResolvedValue({ code: 0 });
@@ -236,7 +245,10 @@ beforeEach(() => {
     changingSource: false,
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("configuration app versions", () => {
   it("combines current and target versions with accessible icon actions and secondary tools", async () => {
@@ -525,6 +537,75 @@ describe("configuration app versions", () => {
     expect(screen.getByRole("button", { name: key("restartToUpdate") })).not.toBeDisabled();
   });
 
+  it.each(["beta", "receive beta updates", "pre-release", "接收测试版更新", "测试", "渠道"])(
+    "finds only the beta preference when searching %s",
+    async (query) => {
+      mocks.source.mockResolvedValueOnce(sourceInfo());
+      render(fixture(query));
+      expect(await screen.findByRole("switch", { name: key("preReleaseChannel") })).toBeEnabled();
+      await waitFor(() => expect(mocks.source).toHaveBeenCalledOnce());
+      expect(screen.queryByText(key("coreVersion"))).toBeNull();
+      expect(screen.queryByText(feedKey("label"))).toBeNull();
+    },
+  );
+
+  it("uses the saved beta preference and checks for updates only once the change is accepted", async () => {
+    mocks.context.enablePreReleaseChannel = true;
+    mocks.applyPatches.mockImplementationOnce(() => {});
+    render(fixture());
+    await screen.findByText(key("updateAvailable"));
+    const toggle = screen.getByRole("switch", { name: key("preReleaseChannel") });
+
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(mocks.applyPatches).toHaveBeenCalledWith(
+      mocks.patch,
+      { enablePreReleaseChannel: false },
+      expect.any(Function),
+    );
+    expect(mocks.check).toHaveBeenCalledTimes(1);
+    expect(mocks.saveSource).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      status: UpdaterStatus.Running,
+      localRestarting: false,
+      remoteRestarting: false,
+      changingSource: false,
+    },
+    {
+      status: UpdaterStatus.PendingRestart,
+      localRestarting: true,
+      remoteRestarting: false,
+      changingSource: false,
+    },
+    {
+      status: UpdaterStatus.PendingRestart,
+      localRestarting: false,
+      remoteRestarting: true,
+      changingSource: false,
+    },
+    {
+      status: UpdaterStatus.Idle,
+      localRestarting: false,
+      remoteRestarting: false,
+      changingSource: true,
+    },
+  ])(
+    "disables the beta preference while an update, restart, or source change is in progress",
+    async ({ status, localRestarting, remoteRestarting, changingSource }) => {
+      Object.assign(mocks.context, { localRestarting, remoteRestarting, remote: remoteRestarting });
+      useAppUpdaterStateStore.setState({ status, changingSource });
+      render(fixture("beta"));
+      const toggle = await screen.findByRole("switch", { name: key("preReleaseChannel") });
+
+      expect(toggle).toBeDisabled();
+      await userEvent.click(toggle);
+      expect(mocks.applyPatches).not.toHaveBeenCalled();
+    },
+  );
+
   it("rechecks after saving the channel and ignores an older response for the previous channel", async () => {
     const older = deferred<CheckResponse>();
     const newer = deferred<CheckResponse>();
@@ -548,7 +629,7 @@ describe("configuration app versions", () => {
     expect(checkButton()).not.toBeDisabled();
   });
 
-  it.each(["latest", "最新", "beta", "测试", "upgrade", "应用更新", "App updates"])(
+  it.each(["latest", "最新", "upgrade", "应用更新", "App updates"])(
     "finds the update tools using %s",
     async (query) => {
       render(fixture(query));
@@ -598,17 +679,28 @@ describe("desktop update sources", () => {
     const sourceRow = sourceLabel.closest(".grid");
 
     expect(sourceRow).toBeTruthy();
+    const betaRow = screen.getByText(key("preReleaseChannel")).closest(".grid");
+
+    expect(betaRow).toContainElement(
+      screen.getByRole("switch", { name: key("preReleaseChannel") }),
+    );
+    expect(betaRow).not.toBe(versionLabel.closest(".grid"));
     expect(sourceRow).not.toBe(versionLabel.closest(".grid"));
+    expect(sourceRow).not.toBe(betaRow);
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
     expect(sourceRow).toContainElement(screen.getByText(feedKey("official")));
     expect(view.container.innerHTML).not.toContain(official);
     fireEvent.click(screen.getByRole("button", { name: feedKey("change") }));
     const input = screen.getByRole("textbox", { name: feedKey("address") });
 
     expect(input).toHaveValue("");
+    expect(screen.getByRole("note")).toHaveTextContent(feedKey("trustWarning"));
+    expect(input).toHaveAccessibleDescription(expect.stringContaining(feedKey("recoveryHelp")));
     expect(input).not.toHaveAttribute("placeholder", expect.stringMatching(/https?:/i));
     fireEvent.change(input, { target: { value: entered } });
     fireEvent.click(screen.getByRole("button", { name: "common.action.save" }));
     await screen.findByText(feedKey("custom"));
+    expect(screen.queryByRole("note")).toBeNull();
     expect(view.container.innerHTML).not.toContain(entered);
     expect(mocks.saveSource).toHaveBeenCalledWith({ baseUrl: entered }, expect.anything());
     expect(mocks.check).toHaveBeenCalledTimes(2);
@@ -619,6 +711,7 @@ describe("desktop update sources", () => {
     fireEvent.click(screen.getByRole("button", { name: feedKey("change") }));
     expect(screen.getByRole("textbox", { name: feedKey("address") })).toHaveValue("");
     fireEvent.click(screen.getByRole("button", { name: "common.action.cancel" }));
+    expect(screen.queryByRole("note")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: feedKey("reset") }));
     await screen.findByText(feedKey("official"));
     expect(screen.queryByRole("button", { name: feedKey("reset") })).toBeNull();
@@ -638,6 +731,7 @@ describe("desktop update sources", () => {
     render(fixture(query));
     expect(await screen.findByText(feedKey("label"))).toBeVisible();
     expect(screen.queryByText(key("coreVersion"))).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
   });
 
   it("omits the whole row when the local host reports the setting unsupported", async () => {
@@ -744,8 +838,55 @@ describe("desktop update sources", () => {
     mocks.source.mockResolvedValueOnce(sourceInfo(true, true));
     render(fixture("feed"));
     expect(await screen.findByText(feedKey("environment"))).toBeVisible();
+    expect(screen.queryByRole("note")).toBeNull();
     expect(screen.queryByRole("button", { name: feedKey("change") })).toBeNull();
     expect(screen.queryByRole("button", { name: feedKey("reset") })).toBeNull();
+  });
+
+  it.each([
+    ["en", enConfiguration, "root directory", /check for or download updates/i],
+    ["cn", cnConfiguration, "根目录", /检查或下载更新/],
+  ] as const)(
+    "explains the feed directory and official recovery action in %s",
+    async (language, resources, directory, recovery) => {
+      const i18n = createInstance();
+
+      await i18n.init({
+        lng: language,
+        keySeparator: false,
+        resources: { [language]: { translation: resources } },
+      });
+      vi.spyOn(ReactI18next, "useTranslation").mockReturnValue(
+        Object.assign([i18n.t, i18n, true] as [typeof i18n.t, typeof i18n, boolean], {
+          t: i18n.t,
+          i18n,
+          ready: true,
+        }),
+      );
+      mocks.source.mockResolvedValueOnce(sourceInfo());
+      render(fixture("feed"));
+      fireEvent.click(
+        await screen.findByRole("button", { name: resources["configuration.updateSource.change"] }),
+      );
+      const note = screen.getByRole("note");
+
+      expect(note).toHaveTextContent(directory);
+      expect(note).toHaveTextContent(recovery);
+      expect(note).toHaveTextContent(resources["configuration.updateSource.reset"]);
+      expect(note).not.toHaveTextContent(/https?:\/\//i);
+    },
+  );
+
+  it("hides the desktop source from an ordinary browser on the same local server and keeps its beta preference", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 Chrome/120.0 Safari/537.36",
+    );
+    mocks.source.mockResolvedValue(sourceInfo());
+    render(fixture());
+    await screen.findByText(key("updateAvailable"));
+    expect(mocks.source).not.toHaveBeenCalled();
+    expect(screen.queryByText(feedKey("label"))).toBeNull();
+    expect(screen.getByRole("switch", { name: key("preReleaseChannel") })).toBeEnabled();
   });
 
   it.each([
@@ -760,6 +901,7 @@ describe("desktop update sources", () => {
       await screen.findByText(key("updateAvailable"));
       expect(mocks.source).not.toHaveBeenCalled();
       expect(screen.queryByText(feedKey("label"))).toBeNull();
+      expect(screen.getByRole("switch", { name: key("preReleaseChannel") })).toBeEnabled();
     },
   );
 });
