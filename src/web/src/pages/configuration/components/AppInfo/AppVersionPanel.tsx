@@ -17,7 +17,7 @@ import {
   WarningOutlined,
 } from "@ant-design/icons";
 
-import { Button, Popover, Progress, Spinner, Switch, Tooltip } from "@/components/bakaui";
+import { Button, Popover, Progress, Spinner, Tooltip } from "@/components/bakaui";
 import { ChangelogButton } from "@/components/Changelog";
 import ExternalLink from "@/components/ExternalLink";
 import { UpdaterStatus } from "@/sdk/constants";
@@ -89,14 +89,12 @@ interface Props {
   updateErrorKey?: UpdateErrorMessageKey;
   checking: boolean;
   checkErrorKey?: UpdateErrorMessageKey | "configuration.appInfo.failedToGetLatestVersion";
-  enablePreReleaseChannel?: boolean;
   restarting: boolean;
   remoteRestarting: boolean;
   restartUnconfirmed: boolean;
   onCheck: () => void;
   onDownload: () => void;
   onRestart: () => void;
-  onChannelChange: (checked: boolean) => void;
 }
 
 const AppVersionPanel = ({
@@ -107,14 +105,12 @@ const AppVersionPanel = ({
   updateErrorKey,
   checking,
   checkErrorKey,
-  enablePreReleaseChannel,
   restarting,
   remoteRestarting,
   restartUnconfirmed,
   onCheck,
   onDownload,
   onRestart,
-  onChannelChange,
 }: Props) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -352,24 +348,6 @@ const AppVersionPanel = ({
       {restartUnconfirmed && effectiveStatus === UpdaterStatus.PendingRestart && (
         <p className="text-xs text-warning-600">{t("appUpdate.serverRestartUnconfirmed")}</p>
       )}
-      <Tooltip
-        className="max-w-[300px]"
-        color="secondary"
-        content={t("configuration.others.enablePreRelease.tip")}
-        placement="top"
-      >
-        <Switch
-          aria-label={t<string>("configuration.appInfo.preReleaseChannel")}
-          className="self-start"
-          isSelected={enablePreReleaseChannel}
-          size="sm"
-          onValueChange={onChannelChange}
-        >
-          <span className="text-xs text-foreground-500">
-            {t("configuration.appInfo.preReleaseChannel")}
-          </span>
-        </Switch>
-      </Tooltip>
     </div>
   );
 };

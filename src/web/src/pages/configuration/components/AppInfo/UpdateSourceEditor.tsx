@@ -1,7 +1,8 @@
 import type { SettingItem } from "@/pages/configuration/components/SettingsSection";
 import type { BakabaseServiceComponentsAppUpdateSourceView as UpdateSource } from "@/sdk/Api";
 
-import { useEffect, useState } from "react";
+import { WarningOutlined } from "@ant-design/icons";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, Input } from "@/components/bakaui";
@@ -90,6 +91,7 @@ function UpdateSourceEditor({
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<string>();
+  const warningId = useId();
   const fieldFocus = useFocusOnOpen<HTMLInputElement>(draft !== undefined);
   const [saveFailed, setSaveFailed] = useState(false);
   const saving = useAppUpdaterStateStore((state) => state.changingSource);
@@ -156,6 +158,7 @@ function UpdateSourceEditor({
         >
           <Input
             ref={fieldFocus.target}
+            aria-describedby={warningId}
             aria-label={t<string>("configuration.updateSource.address")}
             className="min-w-48 flex-1"
             isDisabled={saving || busy}
@@ -187,9 +190,22 @@ function UpdateSourceEditor({
           >
             {t("common.action.cancel")}
           </Button>
-          <p className="w-full text-xs text-default-500">
-            {t("configuration.updateSource.directoryHelp")}
-          </p>
+          <div
+            className="flex w-full items-start gap-2 rounded-lg bg-warning-50 p-3 text-xs text-warning-800"
+            id={warningId}
+            role="note"
+          >
+            <WarningOutlined aria-hidden className="mt-0.5 shrink-0" />
+            <div className="space-y-1">
+              <p>{t("configuration.updateSource.trustWarning")}</p>
+              <p>{t("configuration.updateSource.directoryHelp")}</p>
+              <p>
+                {t("configuration.updateSource.recoveryHelp", {
+                  action: t("configuration.updateSource.reset"),
+                })}
+              </p>
+            </div>
+          </div>
         </form>
       )}
       {pendingRestart && !busy && !source.environmentOverride && (

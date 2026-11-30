@@ -13,10 +13,12 @@ import { useTranslation } from "react-i18next";
 import AppVersionPanel from "./AppVersionPanel";
 import { useUpdateSourceSetting } from "./UpdateSourceEditor";
 
+import { Switch } from "@/components/bakaui";
 import { startAppUpdate, useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 import { useIsPureClient, useIsRemoteClient, useRemoteAccessStore } from "@/stores/remoteAccess";
 import { useAppOptionsStore } from "@/stores/options";
 import SettingsSection from "@/pages/configuration/components/SettingsSection";
+import { isDesktopAppWindow } from "@/utils/clientSurface";
 import { describeUpdateError } from "@/utils/describeUpdateError";
 import BApi from "@/sdk/BApi";
 import { ClientMode, UpdaterStatus } from "@/sdk/constants";
@@ -50,9 +52,12 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
   const { restarting, restart } = useUpdateRestart();
   const remoteRestart = useRemoteServerUpdateRestart(appUpdaterState.status);
 
+  const updateBusy =
+    appUpdaterState.status === UpdaterStatus.Running ||
+    (isRemoteClient ? remoteRestart.restarting : restarting);
   const updateSourceSetting = useUpdateSourceSetting({
-    localDesktop,
-    busy: appUpdaterState.status === UpdaterStatus.Running || restarting,
+    localDesktop: localDesktop && isDesktopAppWindow(),
+    busy: updateBusy,
     pendingRestart: appUpdaterState.status === UpdaterStatus.PendingRestart,
   });
 
@@ -110,6 +115,7 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
     };
   }, [checkNewAppVersion, appUpdaterState.sourceRevision]);
 
+  const betaLabel = t<string>("configuration.appInfo.preReleaseChannel");
   const items: SettingItem[] = [
     {
       id: "coreVersion",
@@ -126,20 +132,15 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
         "upgrade",
         "release",
         "latest",
-        "beta",
-        "channel",
         "更新",
         "应用更新",
         "版本",
         "最新",
-        "测试",
-        "渠道",
       ],
       render: () => (
         <AppVersionPanel
           checkErrorKey={checkErrorKey}
           checking={checking}
-          enablePreReleaseChannel={appOptions.enablePreReleaseChannel}
           newVersion={newVersion}
           percentage={appUpdaterState.percentage}
           remoteRestarting={isRemoteClient && remoteRestart.restarting}
@@ -148,13 +149,6 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
           status={appUpdaterState.status}
           updateErrorKey={describeUpdateError(appUpdaterState.error)?.messageKey}
           version={appInfo.coreVersion}
-          onChannelChange={(checked) => {
-            applyPatches(
-              BApi.options.patchAppOptions,
-              { enablePreReleaseChannel: checked },
-              () => void checkNewAppVersion(true),
-            );
-          }}
           onCheck={() => void checkNewAppVersion()}
           onDownload={() => void startAppUpdate(t)}
           onRestart={() => {
@@ -164,6 +158,35 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
               restart();
             }
           }}
+        />
+      ),
+    },
+    {
+      id: "preReleaseChannel",
+      label: betaLabel,
+      tip: t<string>("configuration.others.enablePreRelease.tip"),
+      keywords: [
+        "receive beta updates",
+        "beta channel",
+        "pre-release",
+        "prerelease",
+        "接收测试版更新",
+        "测试版本渠道",
+        "预发布",
+      ],
+      render: () => (
+        <Switch
+          aria-label={betaLabel}
+          isDisabled={updateBusy || appUpdaterState.changingSource}
+          isSelected={appOptions.enablePreReleaseChannel}
+          size="sm"
+          onValueChange={(checked) =>
+            applyPatches(
+              BApi.options.patchAppOptions,
+              { enablePreReleaseChannel: checked },
+              () => void checkNewAppVersion(true),
+            )
+          }
         />
       ),
     },
