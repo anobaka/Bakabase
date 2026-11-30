@@ -275,9 +275,16 @@ describe("unified download center", () => {
     expect(mocks.portal).toHaveBeenCalledWith(expect.anything(), { id: 1 });
   });
   it("opens the BT alias destination with the linked task visible and no duplicate parent", async () => {
+    snapshot[1].speedBytesPerSecond = 1024;
+    snapshot[1].status = "running";
+    snapshot[3].speedBytesPerSecond = 2048;
+    snapshot[3].status = "running";
     mount("/downloader?category=general&provider=bt&id=bt%3Achild");
     await screen.findByText("Gallery files");
     expect(rows()).toEqual(["bt:child"]);
+    expect(
+      screen.getByRole("button", { name: "downloadCenter.speed.total 3.0 KiB/s" }),
+    ).toBeVisible();
   });
   it.each(["bt:manual", "bt:child"])(
     "mounts details for %s with actions bound to its common ID",

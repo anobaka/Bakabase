@@ -60,6 +60,7 @@ import GeneralTaskRow from "./components/GeneralTaskRow";
 import GeneralTaskDetailModal from "./components/GeneralTaskDetailModal";
 import CreateDownloadTaskModal from "./components/CreateDownloadTaskModal";
 import DownloadCenterFilters from "./components/DownloadCenterFilters";
+import DownloadSpeed from "./components/DownloadSpeed";
 import useDownloadCenter from "./useDownloadCenter";
 import {
   actionTargetIds,
@@ -89,7 +90,7 @@ export default function DownloaderPage() {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
   const sourceTasks = useDownloadTasksStore((state) => state.tasks);
-  const { tasks, loading, loadFailed, refresh } = useDownloadCenter();
+  const { tasks, speedHistory, loading, loadFailed, refresh } = useDownloadCenter();
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<CenterFilter>(() => readCenterFilter(params));
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -534,6 +535,7 @@ export default function DownloaderPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <DownloadSpeed history={speedHistory} />
           <WorkflowIntegrationHint surface="downloader" />
           <Button size="sm" color="primary" onPress={createTask}>
             <AiOutlinePlusCircle />
