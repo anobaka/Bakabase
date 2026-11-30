@@ -1,0 +1,22 @@
+{
+  "helpCenter.topic.resourceNaming": "Resource folder naming",
+  "helpCenter.resourceNaming.headline": "Organize anime folders by work",
+  "helpCenter.resourceNaming.intro": "Use one folder per season or film. The default template separates the original title, optional translation and attributes with periods. You can choose the fields and their order in a custom template. Videos, subtitles and extras keep their filenames.",
+  "helpCenter.resourceNaming.step.scan.title": "Choose the folder containing the releases",
+  "helpCenter.resourceNaming.step.scan.desc": "Select Anime, choose a naming template and translation language, then click Scan and preview. The translation follows your interface language by default. You can also use original titles only or enable a local model to help identify releases.",
+  "helpCenter.resourceNaming.step.identify.title": "Expand the sources and verify each season",
+  "helpCenter.resourceNaming.step.identify.desc": "Catalogs and models can match the wrong season, film or edition. Check episodes, years and the work entry. To regroup files, open Adjust file assignments and choose the affected source groups. Assign episodes and their subtitles to the same destination, or leave them in place. Blu-ray extras marked S00 can stay with their season. Saving creates a new preview. Review and select the changed groups.",
+  "helpCenter.resourceNaming.step.apply.title": "Review the names and apply the selected groups",
+  "helpCenter.resourceNaming.step.apply.desc": "The preview starts with no groups selected. Compare sources and final targets, edit names or restore suggestions, then select the groups you verified. An editable folder that already matches becomes selectable when you change its name. For queued library moves, open resource move tasks. Handle overlapping library paths in resource management.",
+  "helpCenter.resourceNaming.source": "Before",
+  "helpCenter.resourceNaming.folders": "Resulting work folders",
+  "helpCenter.resourceNaming.example.seasons.title": "Four seasons of The Familiar of Zero",
+  "helpCenter.resourceNaming.example.seasons.desc": "The release had four source folders labelled S1 through S4. Manual review retained the outer folder ゼロの使い魔.合集. To reproduce that layout, select an existing collection folder for scanning. New targets go inside the selected folder. Match each season to its original title and premiere year, keeping its episodes and subtitles together.",
+  "helpCenter.resourceNaming.example.numbering.title": "Continuous numbering in The Dangers in My Heart",
+  "helpCenter.resourceNaming.example.numbering.desc": "The filename says S01E13. The official guide identifies overall episode 13 as the start of season two, so the season suggestion places it under S02E01. Expand the individual matches to compare the filename, overall number and official entry. Use Adjust this group’s file assignments to correct a misplaced subtitle before selecting the group.",
+  "helpCenter.resourceNaming.example.numbering.link": "Read the official episode 13 announcement",
+  "helpCenter.resourceNaming.example.combined.title": "Both parts of Date A Bullet in one file",
+  "helpCenter.resourceNaming.example.combined.desc": "The two parts premiered separately. This release contains both in one MKV of about 52 minutes. Check the runtime and contents, then keep one folder and use 前後編 in its name to show it includes both parts.",
+  "helpCenter.resourceNaming.example.combined.link": "Read the official theatrical release announcement",
+  "helpCenter.resourceNaming.guideCoverage": "The first official guides cover The Dangers in My Heart, KamiErabi GOD.app and My Hero Academia. A verified snapshot can supply evidence while a site is unavailable. Other series still use release names and title catalogs. If the numbering is ambiguous, review the sources and assign episodes and subtitles manually. If subtitles are in a separate Subs/ folder inside a release, scan the parent of the release folder to include them in episode matching."
+}

@@ -6,6 +6,7 @@ import {
   AiOutlineCluster,
   AiOutlineDatabase,
   AiOutlineEdit,
+  AiOutlineForm,
   AiOutlineInbox,
   AiOutlineNotification,
   AiOutlineProfile,
@@ -31,6 +32,7 @@ import PathMarkTopic from "./topics/pathMark";
 import PathMarkConceptDetail from "./topics/pathMark/ConceptDetail";
 import { pathMarkConcepts } from "./topics/pathMark/concepts";
 import ResourceProfileTopic from "./topics/resourceProfile";
+import ResourceNamingTopic from "./topics/resourceNaming";
 import UnmaterializedResourceTopic from "./topics/unmaterializedResource";
 import SubscriptionTopic from "./topics/subscription";
 import SubscriptionConceptDetail from "./topics/subscription/ConceptDetail";
@@ -129,6 +131,12 @@ export const helpTopics: HelpTopicDefinition[] = [
     conceptGroupLabelKey: "helpCenter.acquisition.section.concepts",
     concepts: acquisitionConcepts,
     ConceptContent: AcquisitionConceptDetail,
+  },
+  {
+    id: "resourceNaming",
+    titleKey: "helpCenter.topic.resourceNaming",
+    icon: <AiOutlineForm className="text-lg" />,
+    Content: ResourceNamingTopic,
   },
   {
     id: "multiDevice",

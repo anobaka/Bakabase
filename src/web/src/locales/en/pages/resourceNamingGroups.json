@@ -1,0 +1,19 @@
+{
+  "resourceNaming.groupEditor.title": "Adjust file groups",
+  "resourceNaming.groupEditor.groupsHint": "Choose the source groups to adjust together. Include both seasons when moving files between them.",
+  "resourceNaming.groupEditor.filesHint": "Select episodes, subtitles or extras and assign a destination. Files move only when you apply the updated preview.",
+  "resourceNaming.groupEditor.filterGroups": "Filter source groups",
+  "resourceNaming.groupEditor.filterFiles": "Filter by filename or path",
+  "resourceNaming.groupEditor.destination": "Destination for selected files",
+  "resourceNaming.groupEditor.keep": "Leave in place",
+  "resourceNaming.groupEditor.create": "New work or season folder…",
+  "resourceNaming.groupEditor.newName": "New folder name",
+  "resourceNaming.groupEditor.assign": "Assign {{count}} files",
+  "resourceNaming.groupEditor.pending": "Assign the selected files or clear their selection to continue.",
+  "resourceNaming.groupEditor.selectPage": "Select files on this page",
+  "resourceNaming.groupEditor.fileDestination": "Destination: {{path}}",
+  "resourceNaming.groupEditor.load": "View files in these groups",
+  "resourceNaming.groupEditor.update": "Update preview",
+  "resourceNaming.groupEditor.failed": "Could not update file groups. Retry or scan again.",
+  "resourceNaming.groupEditor.empty": "No matching items."
+}

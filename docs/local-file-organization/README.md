@@ -2,6 +2,8 @@
 
 > 状态：**Pending（挂起）**。设计讨论在身份判定层（04 Consolidate 的等价语义/粒度问题）尚未收敛，决定先落地范围更小、边界清晰的**[文件清洗（File Cleaning Workflow）](../file-cleaning-workflow.html)**——它吸收了本设计 [01 文本处理规则](modules/01-text-processing.md)的方向（SpecialText 用户自定义类型 + FileNameModifier 节点化），并直接构建在现有 Workflow 模块上。恢复讨论时本目录仍是唯一真相源：每个概念只在其归属文档中定义一次，其余文档以链接引用，不做内容复制。
 
+目前可用的「资源文件夹命名」模块有独立的[操作指南](resource-folder-naming.md)，涵盖动画分季、名称核对和执行结果。
+
 ## 目标
 
 把任意混乱的本地目录，按用户可定制的规则整理成结构化媒体库：

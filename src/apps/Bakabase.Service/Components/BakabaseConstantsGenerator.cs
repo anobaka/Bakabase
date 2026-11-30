@@ -5,6 +5,7 @@ using Bakabase.Abstractions.Components.Configuration;
 using Bakabase.Abstractions.Components.Network;
 using System.Text.Json;
 using Bakabase.InsideWorld.Models.Configs;
+using Bakabase.Modules.Acquisition.Renaming;
 using Bakabase.Modules.DataSync.Abstractions;
 using Bakabase.Modules.DataSync.Wire;
 using Bakabase.Modules.ThirdParty.Abstractions.Http;
@@ -41,6 +42,9 @@ namespace Bakabase.Service.Components
             sb.Append(GenerateCloudDownloadSources());
             sb.Append(Environment.NewLine);
             sb.Append(GenerateDataSyncConstants());
+            sb.AppendLine();
+            sb.AppendLine($"export const ResourceNamingTemplateFields = {JsonSerializer.Serialize(ResourceNamingTemplate.Fields)} as const;");
+            sb.AppendLine($"export const ResourceNamingDefaultTemplate = {JsonSerializer.Serialize(ResourceNamingTemplate.Default)} as const;");
             return sb.ToString();
         }
 

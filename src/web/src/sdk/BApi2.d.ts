@@ -11529,6 +11529,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/resource-naming/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetResourceNamingProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource-naming/providers/{providerId}/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetResourceNamingLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource-naming/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewResourceNaming"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource-naming/regroup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RegroupResourceNaming"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource-naming/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApplyResourceNaming"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/resource-processing/jobs": {
         parameters: {
             query?: never;
@@ -17115,6 +17195,86 @@ export interface components {
         };
         "Bakabase.Modules.Acquisition.Models.Input.AcquisitionResumeInputModel": {
             signalJson: string;
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingApplyInput": {
+            rootPath: string;
+            planId: string;
+            items: components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingSelection"][];
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingAssignment": {
+            source: string;
+            targetName?: string;
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingEpisodeGuide": {
+            seriesTitle: string;
+            /** Format: int32 */
+            season: number;
+            /** Format: int32 */
+            firstAbsoluteNumber?: number;
+            /** Format: int32 */
+            lastAbsoluteNumber?: number;
+            episodes: components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingEpisodeMatch"][];
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingEpisodeMatch": {
+            source: string;
+            /** Format: int32 */
+            number: number;
+            /** Format: int32 */
+            absoluteNumber?: number;
+            numbering: string;
+            evidenceUrl: string;
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingItem": {
+            id: string;
+            sources: string[];
+            suggestedName?: string;
+            evidenceUrl?: string;
+            note?: string;
+            status: string;
+            isDirectoryRename: boolean;
+            canRegroup: boolean;
+            episodeGuide?: components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingEpisodeGuide"];
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingMember": {
+            source: string;
+            groupId: string;
+            relativePath: string;
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingOutcome": {
+            id: string;
+            success: boolean;
+            message?: string;
+            batchId?: string;
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingPreview": {
+            planId: string;
+            rootPath: string;
+            items: components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingItem"][];
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingPreviewInput": {
+            rootPath: string;
+            providerId: string;
+            useAi: boolean;
+            includeChineseTitle: boolean;
+            targetLanguage?: string;
+            nameTemplate?: string;
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingRegroupInput": {
+            rootPath: string;
+            planId: string;
+            groupIds: string[];
+            assignments?: components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingAssignment"][];
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingRegroupResult": {
+            members: components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingMember"][];
+            preview?: components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingPreview"];
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingResult": {
+            items: components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingOutcome"][];
+        };
+        "Bakabase.Modules.Acquisition.Renaming.ResourceNamingSelection": {
+            id: string;
+            targetName: string;
         };
         "Bakabase.Modules.Alias.Abstractions.Models.Domain.Alias": {
             text: string;
@@ -24917,6 +25077,24 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Modules.Acquisition.Models.Domain.AcquisitionOptions"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Acquisition.Renaming.ResourceNamingPreview]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingPreview"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Acquisition.Renaming.ResourceNamingRegroupResult]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingRegroupResult"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Acquisition.Renaming.ResourceNamingResult]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingResult"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Bittorrent.Models.BtDownloadJob]": {
             /** Format: int32 */
@@ -48806,6 +48984,139 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Components.Configuration.ResourceMovePanelOptions]"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Components.Configuration.ResourceMovePanelOptions]"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Components.Configuration.ResourceMovePanelOptions]"];
+                };
+            };
+        };
+    };
+    GetResourceNamingProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.String]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.String]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.String]"];
+                };
+            };
+        };
+    };
+    GetResourceNamingLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.String]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.String]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.String]"];
+                };
+            };
+        };
+    };
+    PreviewResourceNaming: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingPreviewInput"];
+                "application/json": components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingPreviewInput"];
+                "text/json": components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingPreviewInput"];
+                "application/*+json": components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingPreviewInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Acquisition.Renaming.ResourceNamingPreview]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Acquisition.Renaming.ResourceNamingPreview]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Acquisition.Renaming.ResourceNamingPreview]"];
+                };
+            };
+        };
+    };
+    RegroupResourceNaming: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingRegroupInput"];
+                "application/json": components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingRegroupInput"];
+                "text/json": components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingRegroupInput"];
+                "application/*+json": components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingRegroupInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Acquisition.Renaming.ResourceNamingRegroupResult]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Acquisition.Renaming.ResourceNamingRegroupResult]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Acquisition.Renaming.ResourceNamingRegroupResult]"];
+                };
+            };
+        };
+    };
+    ApplyResourceNaming: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingApplyInput"];
+                "application/json": components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingApplyInput"];
+                "text/json": components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingApplyInput"];
+                "application/*+json": components["schemas"]["Bakabase.Modules.Acquisition.Renaming.ResourceNamingApplyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Acquisition.Renaming.ResourceNamingResult]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Acquisition.Renaming.ResourceNamingResult]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Acquisition.Renaming.ResourceNamingResult]"];
                 };
             };
         };
