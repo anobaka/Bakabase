@@ -272,10 +272,27 @@ public class PlayItemHandlerTests
         var context = Request("");
         var played = await Playback().PlayAsync(context, 42, DataOrigin.FileSystem, $"/srv/{file}");
         Assert.IsFalse(played);
-        Assert.AreEqual(409, Read(context).Status);
+        var (status, body) = Read(context);
+        Assert.AreEqual(409, status);
+        Assert.AreEqual("PlaybackPathNotMapped", body.GetProperty("reason").GetString());
+        Assert.AreEqual($"/srv/{file}", body.GetProperty("serverPath").GetString());
         Assert.AreEqual(0, _shell.Processes.Count);
         Assert.AreEqual(0, _shell.Launched.Count);
         Assert.AreEqual(0, _upstream.Played.Count);
+    }
+
+    [TestMethod]
+    public async Task ARelayReportsAnUnavailableMappedFileWithoutReturningTheLocalPath()
+    {
+        var local = await WithLibraryAt("/srv");
+        var context = Request("?origin=FileSystem&key=/srv/missing.jpg&includeLocalPath=true");
+        await Play(context);
+        var (status, body) = Read(context);
+        Assert.AreEqual(409, status);
+        Assert.AreEqual("PlaybackMappedFileUnavailable", body.GetProperty("reason").GetString());
+        Assert.AreEqual("/srv/missing.jpg", body.GetProperty("serverPath").GetString());
+        Assert.IsNull(body.GetProperty("localPath").GetString());
+        Assert.IsFalse(body.GetRawText().Contains(local));
     }
 
     [TestMethod]
@@ -355,6 +372,25 @@ public class PlayItemHandlerTests
         Assert.IsTrue(await Playback().PlayAsync(Request(""), 42, DataOrigin.FileSystem, "/srv/cover.jpg"));
         Assert.AreEqual(Path.Combine(folder, "cover.jpg"), _shell.Launched.Single());
         Assert.AreEqual(0, _shell.Processes.Count);
+    }
+
+    [TestMethod]
+    public async Task AMappedImageUsesTheSpellingAccessibleOnThePlayersOwnFilesystem()
+    {
+        var root = await WithLibraryAt("/srv");
+        const string first = "ポフ\u3099";
+        const string second = "フ\u3099ポ";
+        const string image = "cover.jpg";
+        var directory = Directory.CreateDirectory(Path.Combine(root, first, second));
+        var actual = Path.Combine(directory.FullName, image);
+        await File.WriteAllTextAsync(actual, "image");
+
+        var source = string.Join('/', "/srv", first.Normalize(NormalizationForm.FormD),
+            second.Normalize(NormalizationForm.FormC), image);
+        var requested = Path.Combine(root, first.Normalize(NormalizationForm.FormD),
+            second.Normalize(NormalizationForm.FormC), image);
+        Assert.IsTrue(await Playback().PlayAsync(Request(""), 42, DataOrigin.FileSystem, source));
+        Assert.AreEqual(File.Exists(requested) ? requested : actual, _shell.Launched.Single());
     }
 
     [TestMethod]

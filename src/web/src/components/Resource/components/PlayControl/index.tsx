@@ -42,6 +42,8 @@ import { usePlayableItemResolution } from "@/hooks/usePlayableItemResolution";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { useRemoteAccessStore, useUserSideActionsRunHere } from "@/stores/remoteAccess";
 import { useSourceResourceProfile } from "@/features/playback/resourceProfiles";
+import { nativePlaybackError } from "@/features/playback/nativePlaybackError";
+import { reportClientFailure } from "@/core/clientFailures";
 import { useResourceBrowserPlayer } from "@/hooks/useResourceBrowserPlayer";
 import PlayOnThisDevice from "@/components/Resource/components/PlayOnThisDevice";
 import { useOpenResourceDirectory } from "@/hooks/useOpenResourceDirectory";
@@ -175,11 +177,11 @@ const playItemApi = async (
   key: string,
   explicitChoice = false,
 ) =>
-  await api.resource.playResourceItem(resourceId, {
-    origin,
-    key,
-    ...(explicitChoice ? { explicitChoice: true } : {}),
-  });
+  await api.resource.playResourceItem(
+    resourceId,
+    { origin, key, ...(explicitChoice ? { explicitChoice: true } : {}) },
+    { showErrorToast: false },
+  );
 
 export type PlayControlRef = {
   triggerDiscovery: () => void;
@@ -374,6 +376,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
       source_scope: source && !source.isLocal ? "managed" : "local",
     };
     trackAnalyticsEvent("playback_requested", analyticsProperties);
+    let failure: unknown;
     try {
       const rsp = await playItemApi(api, resource.id, item.origin, item.key, explicitChoice);
       trackAnalyticsEvent("playback_handoff", {
@@ -386,15 +389,18 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
           toast(t<string>("resource.playbackActions.steamRequested"));
         else toast.success(t<string>("Opened"));
         afterPlaying?.();
-      } else if (item.origin === DataOrigin.FileSystem) {
-        choosePlayback(item, t("resource.playbackPolicy.nativeFailed"));
+        return;
       }
+      failure = rsp;
     } catch (e) {
       trackAnalyticsEvent("playback_handoff", { ...analyticsProperties, outcome: "failed" });
-      if (item.origin === DataOrigin.FileSystem)
-        choosePlayback(item, t("resource.playbackPolicy.nativeFailed"));
-      else toast.error(String(e));
+      failure = e;
     }
+    if (failure instanceof Response && reportClientFailure(failure, failure)) return;
+    const message =
+      nativePlaybackError(failure, item.key, t) || t<string>("resource.playbackPolicy.nativeFailed");
+    if (item.origin === DataOrigin.FileSystem) choosePlayback(item, message);
+    else toast.error(message);
   };
 
   const playInBrowser = (initialPath?: string) => {

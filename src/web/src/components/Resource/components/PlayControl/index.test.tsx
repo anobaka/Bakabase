@@ -116,6 +116,10 @@ vi.mock("@/components/bakaui", () => ({
   toast: { success: vi.fn(), danger: vi.fn() },
 }));
 
+function expectLastNativePlay(query: { origin: DataOrigin; key: string; explicitChoice?: boolean }) {
+  expect(fixture.native).toHaveBeenLastCalledWith(42, query, { showErrorToast: false });
+}
+
 let portal: PlayControlPortalProps;
 const Portal = (props: PlayControlPortalProps) => {
   portal = props;
@@ -244,7 +248,7 @@ describe("playback routing on the current device", () => {
     expect(fixture.browser).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByText("choose"));
     await act(async () => fixture.portal.mock.calls.at(-1)![1].onPlayNative());
-    expect(fixture.native).toHaveBeenCalledWith(42, {
+    expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       key: resource.path,
       explicitChoice: true,
@@ -276,7 +280,7 @@ describe("playback routing on the current device", () => {
     show();
     expect(fixture.overrideTarget).toHaveBeenCalledWith("server:library", 42);
     await act(async () => fireEvent.click(screen.getByText("main")));
-    expect(fixture.native).toHaveBeenCalledWith(42, {
+    expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       key: resource.path,
       explicitChoice: true,
@@ -315,7 +319,7 @@ describe("playback routing on the current device", () => {
     expect(fixture.native).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("choose"));
     await act(async () => fixture.portal.mock.lastCall![1].onPlayNative());
-    expect(fixture.native).toHaveBeenCalledWith(42, {
+    expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       key: resource.path,
       explicitChoice: true,
@@ -330,17 +334,31 @@ describe("playback routing on the current device", () => {
     fixture.native.mockResolvedValue({ code: 409, message: "Player unavailable" });
     show();
     await act(async () => fireEvent.click(screen.getByText("main")));
-    expect(fixture.native).toHaveBeenCalledWith(42, {
+    expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       key: resource.path,
       explicitChoice: true,
     });
     expect(fixture.portal.mock.lastCall![1]).toMatchObject({
-      unavailableReason: "resource.playbackPolicy.nativeFailed",
+      unavailableReason: "Player unavailable",
       filePath: resource.path,
     });
     expect(fixture.opening).toEqual({ mode: "native" });
     expect(fixture.browser).not.toHaveBeenCalled();
+  });
+
+  it("shows the mapped-file diagnosis in the playback chooser for a rejected SDK response", async () => {
+    fixture.desktop = true;
+    fixture.native.mockRejectedValue(Object.assign(new Response(null, { status: 409 }), {
+      error: { reason: "PlaybackMappedFileUnavailable", localPath: "/mnt/unavailable" },
+    }));
+    show();
+    await act(async () => fireEvent.click(screen.getByText("main")));
+    expectLastNativePlay({ origin: DataOrigin.FileSystem, key: resource.path });
+    expect(fixture.portal.mock.lastCall![1]).toMatchObject({
+      unavailableReason: "resource.playbackPath.localFileUnavailable",
+      filePath: resource.path,
+    });
   });
 
   it.each([
@@ -371,7 +389,7 @@ describe("playback routing on the current device", () => {
       await act(async () => fireEvent.click(screen.getByText("main")));
       expect(storage).not.toHaveBeenCalledWith("bakabase.playback.device.preferences.v1");
       if (desktop) {
-        expect(fixture.native).toHaveBeenCalledWith(42, {
+        expectLastNativePlay({
           origin: DataOrigin.FileSystem,
           key: path,
         });
@@ -438,7 +456,7 @@ describe("playback routing on the current device", () => {
     fixture.desktop = true;
     show();
     await act(async () => fireEvent.click(screen.getByText("main")));
-    expect(fixture.native).toHaveBeenCalledWith(42, {
+    expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       key: resource.path,
     });
@@ -449,7 +467,7 @@ describe("playback routing on the current device", () => {
     show();
     expect(portal.sources[0]!.source).toBe(DataOrigin.Steam);
     await act(async () => fireEvent.click(screen.getByText("main")));
-    expect(fixture.native).toHaveBeenLastCalledWith(42, { origin: DataOrigin.Steam, key: "123" });
+    expectLastNativePlay({ origin: DataOrigin.Steam, key: "123" });
   });
 
   it("honors the source resource profile web mode while retaining the configured-player alternative", async () => {
@@ -473,7 +491,7 @@ describe("playback routing on the current device", () => {
 
     expect(choice.onRememberChoice).toBeUndefined();
     await act(async () => choice.onPlayNative());
-    expect(fixture.native).toHaveBeenCalledWith(42, {
+    expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       explicitChoice: true,
       key: resource.path,
@@ -507,7 +525,7 @@ describe("playback routing on the current device", () => {
       expect(fixture.portal).not.toHaveBeenCalled();
       await act(async () => fireEvent.click(screen.getByText("main")));
       if (desktop)
-        expect(fixture.native).toHaveBeenCalledWith(42, { origin: DataOrigin.Steam, key: "123" });
+        expectLastNativePlay({ origin: DataOrigin.Steam, key: "123" });
       else expect(fixture.native).not.toHaveBeenCalled();
       expect(fixture.browser).not.toHaveBeenCalled();
     },
@@ -521,7 +539,7 @@ describe("playback routing on the current device", () => {
     expect(fixture.native).not.toHaveBeenCalled();
     expect(portal.playbackReady).toBe(true);
     await act(async () => fireEvent.click(screen.getByText("main")));
-    expect(fixture.native).toHaveBeenCalledWith(42, {
+    expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       key: resource.path,
     });
@@ -755,7 +773,7 @@ describe("mixed media and selecting individual videos", () => {
     show(folder);
     fireEvent.click(screen.getByText("main"));
     await act(async () => fireEvent.click(screen.getByText("movie.mkv")));
-    expect(fixture.native).toHaveBeenLastCalledWith(42, {
+    expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       key: mixed[1],
       explicitChoice: true,
@@ -763,7 +781,7 @@ describe("mixed media and selecting individual videos", () => {
     fixture.native.mockClear();
     fireEvent.click(screen.getByText("videos"));
     await act(async () => fixture.portal.mock.lastCall![1].onPlayNative());
-    expect(fixture.native).toHaveBeenLastCalledWith(42, {
+    expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       key: mixed[1],
       explicitChoice: true,
@@ -779,7 +797,7 @@ describe("mixed media and selecting individual videos", () => {
     fireEvent.click(screen.getByText("main"));
     expect(screen.getByText("first.mp4")).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByText("second.mp4")));
-    expect(fixture.native).toHaveBeenCalledWith(42, {
+    expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       key: "/album/second.mp4",
     });
@@ -819,7 +837,7 @@ describe("mixed media and selecting individual videos", () => {
       expect(screen.getByRole("dialog")).toBeInTheDocument();
       expect(fixture.native).not.toHaveBeenCalled();
       await act(async () => fireEvent.click(screen.getByText("movie.mkv")));
-      expect(fixture.native).toHaveBeenCalledWith(42, {
+      expectLastNativePlay({
         origin: DataOrigin.FileSystem,
         key: mixed[1],
       });
@@ -836,7 +854,7 @@ describe("mixed media and selecting individual videos", () => {
       fixture.groups = [fs(paths)];
       show(folder);
       await act(async () => fireEvent.click(screen.getByText("main")));
-      expect(fixture.native).toHaveBeenCalledWith(42, {
+      expectLastNativePlay({
         origin: DataOrigin.FileSystem,
         key: paths[0],
       });
@@ -851,7 +869,7 @@ describe("mixed media and selecting individual videos", () => {
     show(folder);
     expect(portal.sources[0]!.source).toBe(DataOrigin.Steam);
     await act(async () => fireEvent.click(screen.getByText("main")));
-    expect(fixture.native).toHaveBeenCalledWith(42, { origin: DataOrigin.Steam, key: "123" });
+    expectLastNativePlay({ origin: DataOrigin.Steam, key: "123" });
     expect(fixture.browser).not.toHaveBeenCalled();
   });
 
@@ -890,7 +908,7 @@ describe("mixed media and selecting individual videos", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(fixture.native).not.toHaveBeenCalled();
     await act(async () => fireEvent.click(screen.getByText("001.jpg")));
-    expect(fixture.native).toHaveBeenCalledWith(42, {
+    expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       explicitChoice: true,
       key: mixed[0],
@@ -909,7 +927,7 @@ describe("mixed media and selecting individual videos", () => {
     expect(fixture.browser).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByText("movie.mkv")));
-    expect(fixture.native).toHaveBeenCalledWith(42, {
+    expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       explicitChoice: true,
       key: mixed[1],
@@ -959,7 +977,7 @@ describe("mixed media and selecting individual videos", () => {
       );
       if (desktop) {
         await act(async () => choice.onPlayNative());
-        expect(fixture.native).toHaveBeenCalledWith(42, {
+        expectLastNativePlay({
           origin: DataOrigin.FileSystem,
           explicitChoice: true,
           key: mixed[1],
@@ -1039,7 +1057,7 @@ describe("discovery failure remains separate from unavailable playback", () => {
     expect(portal.status).toBe("ready");
     expect(portal.fsDiscoveryStatus).toBe("failed");
     await act(async () => fireEvent.click(screen.getByText("main")));
-    expect(fixture.native).toHaveBeenCalledWith(42, { origin: DataOrigin.Steam, key: "123" });
+    expectLastNativePlay({ origin: DataOrigin.Steam, key: "123" });
     fireEvent.click(screen.getByText("discovery failure"));
     expect(screen.getByText("NAS offline")).toBeTruthy();
     fireEvent.click(screen.getByText("resource.playbackActions.retryDiscovery"));
@@ -1088,7 +1106,7 @@ describe("downloaded external resources use ordinary file playback", () => {
       expect(portal.sources.map((source) => source.source)).toEqual([DataOrigin.FileSystem]);
       await act(async () => fireEvent.click(screen.getByText("main")));
       if (desktop)
-        expect(fixture.native).toHaveBeenCalledWith(42, {
+        expectLastNativePlay({
           origin: DataOrigin.FileSystem,
           key: resource.path,
         });

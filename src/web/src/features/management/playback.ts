@@ -1,7 +1,10 @@
 import type { PlayableItem } from "@/core/models/Resource";
 import type { ManagementSource } from "./api";
 
+import i18n from "i18next";
+
 import envConfig from "@/config/env";
+import { nativePlaybackError } from "@/features/playback/nativePlaybackError";
 
 /** The URL remains bound to the owner and library generation, even after UI navigation. */
 export function managedMediaUrl(source: ManagementSource, resourceId: number, item: PlayableItem) {
@@ -42,7 +45,8 @@ export async function playManagedResource(
 
   if (!response.ok || result?.code) {
     throw new Error(
-      result?.message || result?.error?.message || `${response.status} ${response.statusText}`,
+      nativePlaybackError(result, item.key, i18n.t) ||
+        i18n.t("resource.playbackPolicy.nativeFailed"),
     );
   }
 }

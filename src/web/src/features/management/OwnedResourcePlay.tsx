@@ -197,7 +197,7 @@ function ManagedResourcePlay({
       if (current === generation.current) setDialog(undefined);
     } catch (failure) {
       if (current === generation.current) {
-        setError(String(failure));
+        setError(failure instanceof Error ? failure.message : String(failure));
         setSelected(item);
         setDialog("choose");
       }

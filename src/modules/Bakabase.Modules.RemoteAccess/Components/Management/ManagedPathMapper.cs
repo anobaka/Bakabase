@@ -33,7 +33,7 @@ public sealed record PathMappingResult(string? LocalPath, string? UnmappedServer
 public static class ManagedPathMapper
 {
     /// <summary>
-    /// Maps <paramref name="serverPath"/> through the first mapping that covers it.
+    /// Maps <paramref name="serverPath"/> through the deepest source prefix that covers it.
     /// </summary>
     /// <remarks>
     /// The longest matching prefix wins. Libraries nest — <c>/data</c> and
@@ -41,7 +41,8 @@ public static class ManagedPathMapper
     /// match in list order would make the answer depend on what the user happened to add
     /// first.
     /// </remarks>
-    public static PathMappingResult Map(string? serverPath, IEnumerable<ManagedServerPathMapping> mappings)
+    public static PathMappingResult Map(string? serverPath, IEnumerable<ManagedServerPathMapping> mappings,
+        bool resolveLocalSpelling = false)
     {
         if (string.IsNullOrWhiteSpace(serverPath))
         {
@@ -50,6 +51,10 @@ public static class ManagedPathMapper
 
         ManagedServerPathMapping? best = null;
         string? bestRemainder = null;
+        var bestDepth = -1;
+        var bestExact = false;
+        var ambiguous = false;
+        var pathSegments = Split(serverPath);
 
         foreach (var mapping in mappings)
         {
@@ -58,26 +63,35 @@ public static class ManagedPathMapper
                 continue;
             }
 
-            var remainder = Remainder(serverPath, mapping.ServerPath);
+            var remainder = Remainder(serverPath, pathSegments, mapping.ServerPath, out var depth, out var exact);
 
             if (remainder == null)
             {
                 continue;
             }
 
-            if (best == null || mapping.ServerPath.Length > best.ServerPath.Length)
+            if (depth > bestDepth || depth == bestDepth && exact && !bestExact)
             {
                 best = mapping;
                 bestRemainder = remainder;
+                bestDepth = depth;
+                bestExact = exact;
+                ambiguous = false;
+            }
+            else if (depth == bestDepth && !exact && !bestExact && mapping.LocalPath != best!.LocalPath)
+            {
+                ambiguous = true;
             }
         }
 
-        if (best == null)
+        if (best == null || ambiguous)
         {
             return PathMappingResult.NotMapped(serverPath);
         }
 
-        return PathMappingResult.Ok(Join(best.LocalPath, bestRemainder!));
+        var path = Join(best.LocalPath, bestRemainder!);
+        return PathMappingResult.Ok(resolveLocalSpelling
+            ? MappedPathSpelling.Resolve(path, Join(best.LocalPath, ""), bestRemainder!) : path);
     }
 
     /// <summary>
@@ -89,14 +103,14 @@ public static class ManagedPathMapper
     /// <c>/data/media</c> swallow <c>/data/media-backup/x</c> and send the user's opener
     /// into a directory that has nothing to do with the one they asked for.
     /// </remarks>
-    private static string? Remainder(string path, string prefix)
+    private static string? Remainder(string path, string[] pathSegments, string prefix, out int depth, out bool exact)
     {
+        exact = true;
+        var prefixSegments = Split(prefix);
+        depth = prefixSegments.Length;
         if (prefix == "/")
             return path.StartsWith('/') && !path.StartsWith("//", StringComparison.Ordinal)
                 ? path.TrimStart('/') : null;
-
-        var pathSegments = Split(path);
-        var prefixSegments = Split(prefix);
 
         if (prefixSegments.Length == 0 || pathSegments.Length < prefixSegments.Length)
         {
@@ -109,7 +123,8 @@ public static class ManagedPathMapper
         {
             if (!string.Equals(pathSegments[i], prefixSegments[i], comparison))
             {
-                return null;
+                if (!MappedPathSpelling.CanonicallyEqual(pathSegments[i], prefixSegments[i], comparison)) return null;
+                exact = false;
             }
         }
 

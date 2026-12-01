@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Bakabase.Remoting.Abstractions.Models;
 using Bakabase.Remoting.Components.Paths;
+using Bakabase.Modules.RemoteAccess.Components.Management;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Bakabase.Tests.RemoteAccess;
@@ -83,6 +84,33 @@ public class ClientPathMapperTests
         // whatever the scan happened to see.
         Assert.AreEqual("/mnt/nas/ep01.mkv", Result(@"d:\media\ep01.mkv", Map(@"D:\Media", "/mnt/nas")));
         Assert.AreEqual("/mnt/nas/ep01.mkv", Result(@"D:/MEDIA/ep01.mkv", Map(@"d:\media", "/mnt/nas")));
+    }
+
+    [TestMethod]
+    public void Equivalent_source_prefixes_respect_depth_exact_spelling_and_ambiguity()
+    {
+        const string mixed = "ポフ\u3099";
+        const string exact = "ホ\u309aフ\u3099";
+        const string composed = "ポブ";
+        var parent = Map("/srv", "/parent");
+        var first = Map("/srv/" + mixed, "/first");
+        var second = Map("/srv/" + composed, "/second");
+        var path = $"/srv/{exact}/cover.jpg";
+
+        Assert.AreEqual("/first/cover.jpg", Result(path, parent, first));
+        Assert.IsNull(Result(path, parent, first, second));
+        Assert.AreEqual("/exact/cover.jpg", Result(path, first, second, Map("/srv/" + exact, "/exact")));
+        Assert.AreEqual("/deep/cover.jpg", Result($"/srv/{exact}/book/cover.jpg",
+            first, second, Map($"/srv/{composed}/book", "/deep")));
+    }
+
+    [TestMethod]
+    public void Only_a_unique_canonically_equivalent_entry_is_used_for_a_missing_name()
+    {
+        const string missing = "ホ\u309aフ\u3099";
+        Assert.AreEqual("ポフ\u3099", MappedPathSpelling.FindUniqueName(["other", "ポフ\u3099"], missing));
+        Assert.IsNull(MappedPathSpelling.FindUniqueName(["ポブ", "ポフ\u3099"], missing));
+        Assert.IsNull(MappedPathSpelling.FindUniqueName(["ポプ"], missing));
     }
 
     [TestMethod]

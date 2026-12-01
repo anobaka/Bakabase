@@ -57,7 +57,7 @@ public sealed class LocalPlayback(
     /// to do — the reason it failed is already on the wire and only this method knows it.
     /// </remarks>
     public async Task<bool> PlayAsync(HttpContext context, int resourceId, DataOrigin origin, string key,
-        ResolvedPlayer? selectedPlayer = null, bool explicitChoice = false)
+        ResolvedPlayer? selectedPlayer = null, bool explicitChoice = false, bool includeLocalPath = false)
     {
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -69,7 +69,8 @@ public sealed class LocalPlayback(
 
         var played = origin switch
         {
-            DataOrigin.FileSystem or DataOrigin.Manual => await PlayFileAsync(context, resourceId, key, selectedPlayer, explicitChoice),
+            DataOrigin.FileSystem or DataOrigin.Manual => await PlayFileAsync(context, resourceId, key, selectedPlayer,
+                explicitChoice, includeLocalPath),
             DataOrigin.Steam => await LaunchUriAsync(context, SteamUri(key)),
             DataOrigin.DLsite or DataOrigin.ExHentai => await DownloadOriginAsync(context),
             _ => await UnsupportedAsync(context, origin)
@@ -92,7 +93,7 @@ public sealed class LocalPlayback(
     }
 
     private async Task<bool> PlayFileAsync(HttpContext context, int resourceId, string serverPath,
-        ResolvedPlayer? selectedPlayer, bool explicitChoice)
+        ResolvedPlayer? selectedPlayer, bool explicitChoice, bool includeLocalPath)
     {
         var mapped = ClientPathMapper.Map(serverPath, connection.Server?.PathMappings ?? []);
 
@@ -102,8 +103,18 @@ public sealed class LocalPlayback(
         var onDisk = mapped.Mapped && File.Exists(mapped.LocalPath);
         if (!onDisk && !PlayerFileCapabilities.CanStream(serverPath))
         {
-            await UserMachineResponse.WriteAsync(context, HttpStatusCode.Conflict,
-                "This file needs an accessible local path. Connect its shared folder and configure a path mapping on this device before opening it. HTTP playback is available for audio and video only.");
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                code = StatusCodes.Status409Conflict,
+                reason = mapped.Mapped ? "PlaybackMappedFileUnavailable" : "PlaybackPathNotMapped",
+                message = mapped.Mapped
+                    ? "This device has a mapping for the file but cannot access it. Check the shared folder and file permissions."
+                    : "No path mapping on this device matches the file. Map its source folder to a folder accessible from this device.",
+                serverPath,
+                // The app's own library can show the path it checked. A relay serves the managed device's page.
+                localPath = includeLocalPath ? mapped.LocalPath : null
+            }, context.RequestAborted);
             return false;
         }
         var target = onDisk ? mapped.LocalPath! : loopback.BuildRawFileUrl(serverPath);

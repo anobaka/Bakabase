@@ -90,7 +90,8 @@ public sealed class RemoteConsoleManager : ManagedServerManager, IMainViewSwitch
             ["managedLibraryEpoch"] = libraryEpoch,
             ["explicitChoice"] = explicitChoice ? "true" : "false"
         });
-        await relay.Services.GetRequiredService<LocalPlayback>().PlayAsync(context, resourceId, origin, key);
+        await relay.Services.GetRequiredService<LocalPlayback>().PlayAsync(context, resourceId, origin, key,
+            includeLocalPath: true);
         return new ManagedServerResponse(context.Response.StatusCode, "application/json",
             System.Text.Encoding.UTF8.GetString(output.ToArray()));
     }

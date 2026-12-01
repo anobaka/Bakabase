@@ -117,7 +117,7 @@ const PlayOnThisDevice = ({
     >
       <div className="flex flex-col gap-3">
         {unavailableReason && (
-          <p className="rounded-lg bg-warning-50 p-3 text-sm text-warning-700" role="alert">
+          <p className="break-words rounded-lg bg-warning-50 p-3 text-sm text-warning-700" role="alert">
             {unavailableReason}
           </p>
         )}
