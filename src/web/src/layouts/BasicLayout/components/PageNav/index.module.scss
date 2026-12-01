@@ -13,9 +13,9 @@
 
 .top {
   flex-shrink: 0;
-  padding: 2px 11px 4px 14px;
+  padding-inline: 12px;
   font:
-    23px/1.12 Artypa-Regular,
+    24px/1.12 Artypa-Regular,
     Artypa,
     serif;
   a {
@@ -44,6 +44,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 2px;
+  // Align the first button with the center of the 68px collapsed rail.
+  padding-inline-start: 8px;
   color: hsl(var(--heroui-default-600));
   button {
     color: inherit;
@@ -52,7 +54,7 @@
 .collapsed {
   width: 68px;
   .top {
-    padding: 0 6px 4px;
+    padding-inline: 6px;
   }
   .footer {
     margin-inline: 8px;
@@ -60,5 +62,6 @@
   .opts {
     flex-direction: column;
     gap: 0;
+    padding-inline-start: 0;
   }
 }

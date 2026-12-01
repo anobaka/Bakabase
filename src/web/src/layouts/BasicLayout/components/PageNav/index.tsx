@@ -140,7 +140,7 @@ export default function Navigation() {
       data-page-nav={collapsed ? "collapsed" : "expanded"}
     >
       <div className={styles.top}>
-        <ServerSwitcher brandAction={!collapsed && fold} collapsed={collapsed} />
+        <ServerSwitcher collapsed={collapsed} />
       </div>
       <div className={styles.menu}>
         <MainMenu collapsed={collapsed} />
@@ -151,6 +151,7 @@ export default function Navigation() {
         <div className={styles.opts}>
           {!collapsed && (
             <>
+              {fold}
               {theme}
               {syncIndicator}
             </>
