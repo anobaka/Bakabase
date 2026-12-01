@@ -6,9 +6,12 @@ using Bakabase.InsideWorld.Models.Configs;
 using Bakabase.InsideWorld.Models.Constants.AdditionalItems;
 using Bakabase.Modules.Player.Abstractions.Components;
 using Bakabase.Modules.Player.Services;
+using Bakabase.Service.Controllers;
 using Bakabase.TestKit.Utils;
 using Bootstrap.Components.Configuration.Abstractions;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using System.Text.Json;
 
 namespace Bakabase.Tests;
 
@@ -27,10 +30,12 @@ public sealed class DownloadedResourcePlaybackTests
     private sealed class RecordingLauncher : IBatchPlayProcessLauncher
     {
         public readonly List<(string Executable, string Arguments)> Started = [];
+        public bool FailAfterStart { get; set; }
         public Task LaunchAsync(string executablePath, string arguments, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             Started.Add((executablePath, arguments));
+            if (FailAfterStart) throw new IOException("Player handoff was interrupted.");
             return Task.CompletedTask;
         }
     }
@@ -64,16 +69,58 @@ public sealed class DownloadedResourcePlaybackTests
         return (await Resources.Get(row.Id))!;
     }
 
-    private Task<ResourceProfile> AddProfile(string extension) =>
+    private Task<ResourceProfile> AddProfile(string extension, string executable = "configured-local-opener.exe") =>
         _services.GetRequiredService<IResourceProfileService>().Add("Downloaded files", "{}", null, null,
             new ResourceProfilePlayableFileOptions {Extensions = [extension]},
             new ResourceProfilePlayerOptions
             {
                 Players = [new MediaLibraryPlayer
                 {
-                    ExecutablePath = "configured-local-opener.exe", Extensions = [extension], Command = "--open {0}"
+                    ExecutablePath = executable, Extensions = [extension], Command = "--open {0}"
                 }]
             }, null, 100);
+
+    [TestMethod]
+    [DataRow("foobar2000.exe", false)]
+    [DataRow("configured-local-opener.exe", true)]
+    public async Task LocalPlayItemAllowsFallbackOnlyWhenThePlayerRejectedTheFileBeforeLaunch(
+        string executable, bool failureAfterStart)
+    {
+        var file = Path.Combine(_root, "video.mp4");
+        await File.WriteAllTextAsync(file, "video");
+        var resource = await Resource(ResourceSource.DLsite);
+        await AddProfile("mp4", executable);
+        _launcher.FailAfterStart = failureAfterStart;
+        var controller = new ResourceController(Resources, ffMpegService: null!, resourceOptionsManager: null!,
+            ffMpegInstaller: null!, logger: null!, propertyService: null!, customPropertyService: null!,
+            customPropertyValueService: null!, propertyLocalizer: null!, mediaLibraryV2Service: null!,
+            mappingService: null!, taskManager: null!, fsOptionsManager: null!, scopePreferenceService: null!,
+            resourceMoveGuard: null!, bakabaseLocalizer: null!, resourceProfileService: null!,
+            placeholderResourceService: null!, materializationService: null!, nodeIdentity: null!);
+
+        var response = await controller.PlayItem(resource.Id, DataOrigin.FileSystem, file);
+
+        if (failureAfterStart)
+        {
+            Assert.AreEqual(1, _launcher.Started.Count);
+            Assert.IsNotNull(response.Value);
+            Assert.AreNotEqual(0, response.Value.Code);
+            var body = JsonSerializer.SerializeToElement((object)response.Value, JsonSerializerOptions.Web);
+            Assert.IsFalse(body.TryGetProperty("reason", out _));
+        }
+        else
+        {
+            Assert.AreEqual(0, _launcher.Started.Count);
+            var conflict = (ConflictObjectResult)response.Result!;
+            Assert.AreEqual(409, conflict.StatusCode);
+            var body = JsonSerializer.SerializeToElement(conflict.Value, JsonSerializerOptions.Web);
+            Assert.AreEqual("PlaybackPlayerUnavailable", body.GetProperty("reason").GetString());
+            var random = await controller.PlayRandom();
+            Assert.AreEqual(409, random.Code);
+            Assert.AreEqual(0, _launcher.Started.Count);
+        }
+        Assert.AreEqual(0, (await _services.GetRequiredService<IPlayHistoryService>().GetAll()).Count);
+    }
 
     [TestMethod]
     [DataRow(ResourceSource.DLsite, "exe")]

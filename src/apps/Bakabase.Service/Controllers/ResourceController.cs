@@ -31,6 +31,7 @@ using Bakabase.Modules.Property.Abstractions.Services;
 using Bakabase.Modules.Property.Extensions;
 using Bakabase.Modules.Property.Models.View;
 using Bakabase.Modules.Federation.Identity;
+using Bakabase.Abstractions.Models.View;
 using Bakabase.Modules.Search.Models.Db;
 using Bakabase.Modules.StandardValue;
 using Bakabase.Service.Extensions;
@@ -618,9 +619,18 @@ public partial class ResourceController(
     [RunsOnUserMachine(Reason = "A player starts on the machine you are sitting at.")]
     [HttpGet("{resourceId}/play-item")]
     [SwaggerOperation(OperationId = "PlayResourceItem")]
-    public async Task<BaseResponse> PlayItem(int resourceId, DataOrigin origin, string key, bool explicitChoice = false)
+    public async Task<ActionResult<BaseResponse>> PlayItem(int resourceId, DataOrigin origin, string key, bool explicitChoice = false,
+        string? nativeTransport = null)
     {
-        return await service.PlayItem(resourceId, origin, key);
+        // A managed view's desktop relay consumes this choice. Launching here would use this server's own path.
+        if (nativeTransport != null)
+        {
+            Response.StatusCode = 400;
+            return BaseResponseBuilder.BuildBadRequest("A remote playback method requires a managed resource.");
+        }
+        var result = await service.PlayItem(resourceId, origin, key);
+        if (result is PlaybackUnavailableResponse) return Conflict(result);
+        return result;
     }
 
     [HttpGet("{id}/playable-items")]

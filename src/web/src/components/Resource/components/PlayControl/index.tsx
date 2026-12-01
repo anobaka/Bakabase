@@ -9,6 +9,7 @@ import React, {
   useEffect,
   useImperativeHandle,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,7 +22,8 @@ import { DesktopPlaybackGuide, useDesktopPlaybackGuidanceAvailable } from "./Des
 import {
   pathMediaType,
   summarizePlayablePaths,
-  resolvePlaybackMethod,
+  preferredPlaybackMode,
+  playbackFileConditions,
   type PlaybackChoice,
 } from "./playbackPolicy";
 import { originalSourceActions, sourceActionTarget } from "./sourceActions";
@@ -43,6 +45,14 @@ import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContext
 import { useRemoteAccessStore, useUserSideActionsRunHere } from "@/stores/remoteAccess";
 import { useSourceResourceProfile } from "@/features/playback/resourceProfiles";
 import { nativePlaybackError } from "@/features/playback/nativePlaybackError";
+import { checkPlaybackMapping } from "@/features/playback/checkPlaybackMapping";
+import {
+  availablePlaybackMethods,
+  nativeTransportFor,
+  runPlaybackPriority,
+  usePlaybackPriority,
+  type NativeTransport,
+} from "@/features/playback/playbackPriority";
 import { reportClientFailure } from "@/core/clientFailures";
 import { useResourceBrowserPlayer } from "@/hooks/useResourceBrowserPlayer";
 import PlayOnThisDevice from "@/components/Resource/components/PlayOnThisDevice";
@@ -176,10 +186,16 @@ const playItemApi = async (
   origin: DataOrigin,
   key: string,
   explicitChoice = false,
+  nativeTransport?: NativeTransport,
 ) =>
   await api.resource.playResourceItem(
     resourceId,
-    { origin, key, ...(explicitChoice ? { explicitChoice: true } : {}) },
+    {
+      origin,
+      key,
+      ...(explicitChoice ? { explicitChoice: true } : {}),
+      ...(nativeTransport ? { nativeTransport } : {}),
+    },
     { showErrorToast: false },
   );
 
@@ -196,7 +212,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
   const uiOptionsStore = useUiOptionsStore();
-  const userSideActionsRunHere = useUserSideActionsRunHere();
+  const hasNativeBridge = useUserSideActionsRunHere();
   const appWindow = isDesktopAppWindow();
   const desktopGuidanceAvailable = useDesktopPlaybackGuidanceAvailable();
   const [desktopGuidanceVisible, setDesktopGuidanceVisible] = useState(false);
@@ -205,13 +221,28 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
   const resourceUiOptions = uiOptionsStore.data?.resource;
   const currentServerId = useRemoteAccessStore((state) => state.serverId);
   const managing = useRemoteAccessStore((state) => state.clientMode === ClientMode.PureClient);
+  const nested = managing && !!source && !source.isLocal;
+  const userSideActionsRunHere = hasNativeBridge && !nested;
   const openingTarget =
     source && !source.isLocal
       ? `node:${source.serverId}:${source.libraryEpoch}`
       : currentServerId && (managing || !userSideActionsRunHere)
         ? `server:${currentServerId}`
         : undefined;
-  const opening = useSourceResourceProfile(openingTarget, resource.id);
+  // The relay can use this device's profiles and launchers for its direct owner only.
+  const opening = useSourceResourceProfile(nested ? undefined : openingTarget, resource.id);
+  const priority = usePlaybackPriority();
+  const generation = useRef(0);
+  useEffect(
+    () => () => {
+      generation.current++;
+    },
+    [resource.id, openingTarget],
+  );
+  const playbackConditions = {
+    desktop: appWindow && userSideActionsRunHere,
+    remote: (!!source && !source.isLocal) || managing,
+  };
 
   // Use the playable item resolution hook which handles SSE discovery internally
   const resolution = usePlayableItemResolution(resource);
@@ -292,8 +323,20 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
   const resourceKind = collection.kind;
   const representativePath = fsItems[0]?.key ?? resource.path;
   const openingChoice = opening.choice();
-  const preferredPlayback = resolvePlaybackMethod(openingChoice, userSideActionsRunHere, appWindow);
-  const playbackCaption = opening.unavailable
+  const rulesUnavailable = !nested && (
+    opening.unavailable || (!openingChoice && priority.error && !priority.supportsTransport));
+  const preferredPlayback = preferredPlaybackMode(
+    openingChoice,
+    priority.order,
+    {
+      ...playbackConditions,
+      ...(collection.isMixed
+        ? {}
+        : playbackFileConditions(fsItems[0]?.key ?? (resource.isFile ? resource.path : undefined))),
+    },
+    userSideActionsRunHere,
+  );
+  const playbackCaption = rulesUnavailable
     ? t("resource.playback.chooseMethod")
     : preferredPlayback === "browser"
       ? t(
@@ -370,37 +413,29 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
   );
 
   // Play a PlayableItem via unified PlayItem API (all sources go through resolvers)
-  const playNativeItem = async (item: PlayableItem, explicitChoice = false) => {
+  const launchNativeItem = async (
+    item: PlayableItem,
+    explicitChoice = false,
+    transport?: NativeTransport,
+  ) => {
     const analyticsProperties = {
       playback_mode: "native",
       source_scope: source && !source.isLocal ? "managed" : "local",
     };
     trackAnalyticsEvent("playback_requested", analyticsProperties);
-    let failure: unknown;
+    let rsp;
     try {
-      const rsp = await playItemApi(api, resource.id, item.origin, item.key, explicitChoice);
-      trackAnalyticsEvent("playback_handoff", {
-        ...analyticsProperties,
-        outcome: rsp.code ? "failed" : "success",
-      });
-
-      if (!rsp.code) {
-        if (item.origin === DataOrigin.Steam)
-          toast(t<string>("resource.playbackActions.steamRequested"));
-        else toast.success(t<string>("Opened"));
-        afterPlaying?.();
-        return;
-      }
-      failure = rsp;
+      rsp = await playItemApi(api, resource.id, item.origin, item.key, explicitChoice, transport);
+      if (rsp.code) throw rsp;
     } catch (e) {
       trackAnalyticsEvent("playback_handoff", { ...analyticsProperties, outcome: "failed" });
-      failure = e;
+      throw e;
     }
-    if (failure instanceof Response && reportClientFailure(failure, failure)) return;
-    const message =
-      nativePlaybackError(failure, item.key, t) || t<string>("resource.playbackPolicy.nativeFailed");
-    if (item.origin === DataOrigin.FileSystem) choosePlayback(item, message);
-    else toast.error(message);
+    trackAnalyticsEvent("playback_handoff", { ...analyticsProperties, outcome: "success" });
+    if (item.origin === DataOrigin.Steam)
+      toast(t<string>("resource.playbackActions.steamRequested"));
+    else toast.success(t<string>("Opened"));
+    afterPlaying?.();
   };
 
   const playInBrowser = (initialPath?: string) => {
@@ -411,10 +446,48 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
     void openInBrowserPlayer(resource, initialPath, {
       onOpenAlternative: (path) => choosePlayback({ origin: DataOrigin.FileSystem, key: path }),
       canOpenAlternative: (path) =>
-        userSideActionsRunHere || isNativePlayerMediaType(pathMediaType(path)),
+        !nested && (userSideActionsRunHere || isNativePlayerMediaType(pathMediaType(path))),
     })
       .then(() => afterPlaying?.())
       .catch((e) => toast.error(String(e)));
+  };
+
+  const playNativeItem = async (item: PlayableItem, explicitChoice = false) => {
+    const current = generation.current;
+    try {
+      if (item.origin !== DataOrigin.FileSystem || !priority.supportsTransport) {
+        await launchNativeItem(item, explicitChoice);
+        return;
+      }
+      const methods = availablePlaybackMethods(
+        priority.order,
+        { ...playbackConditions, ...playbackFileConditions(item.key) },
+        explicitChoice,
+      );
+      if (!methods.length) {
+        choosePlayback(item, t("resource.playbackPolicy.preferredUnavailable"));
+        return;
+      }
+      await runPlaybackPriority(methods, async (method) => {
+        if (method === "remoteMapped") {
+          if (managing && currentServerId && (!source || source.isLocal))
+            await checkPlaybackMapping({ kind: "relay", serverId: currentServerId }, item.key);
+          else if (!managing && source && !source.isLocal)
+            await checkPlaybackMapping({ kind: "manager", serverId: source.serverId }, item.key);
+        }
+        if (generation.current !== current) return;
+        if (method === "builtIn") playInBrowser(item.key);
+        else await launchNativeItem(item, explicitChoice, nativeTransportFor(method));
+      });
+    } catch (failure) {
+      if (generation.current !== current) return;
+      if (failure instanceof Response && reportClientFailure(failure, failure)) return;
+      const message =
+        nativePlaybackError(failure, item.key, t) ||
+        t<string>("resource.playbackPolicy.nativeFailed");
+      if (item.origin === DataOrigin.FileSystem) choosePlayback(item, message);
+      else toast.error(message);
+    }
   };
 
   const choosePlayback = (item?: PlayableItem, unavailableReason?: string) => {
@@ -427,7 +500,8 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
       filePath: selectedPath,
       isMixed: !item && collection.isMixed,
       unavailableReason,
-      offerDesktopGuidance: fsDiscoveryStatus === "ready" && (!!item || fsItems.length > 0),
+      allowExternalPlayers: !nested,
+      offerDesktopGuidance: !nested && fsDiscoveryStatus === "ready" && (!!item || fsItems.length > 0),
       onPlayInBrowser: () => playInBrowser(item?.key),
       onPlayVideos:
         !item && videoItems.length > 0 && fsDiscoveryStatus === "ready"
@@ -474,7 +548,12 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
     }
     if (item.origin === DataOrigin.FileSystem) {
       const choice = override ?? openingChoice;
-      const method = resolvePlaybackMethod(choice, userSideActionsRunHere, appWindow);
+      const method = preferredPlaybackMode(
+        choice,
+        priority.order,
+        { ...playbackConditions, ...playbackFileConditions(item.key) },
+        userSideActionsRunHere,
+      );
 
       if (method === "browser") {
         playInBrowser(item.key);
@@ -514,12 +593,12 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
   const handlePlaySource = useCallback(
     (source: DataOrigin, override?: PlaybackChoice) => {
       if (source === DataOrigin.FileSystem) {
-        if (!override && opening.unavailable) {
+        if (!override && rulesUnavailable) {
           setOpeningFailureVisible(true);
 
           return;
         }
-        if (!override && !opening.ready) return;
+        if (!override && (!opening.ready || !priority.ready)) return;
       }
       const items = sourceGroups.get(source) ?? [];
 
@@ -580,6 +659,8 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
       userSideActionsRunHere,
       collection.isMixed,
       appWindow,
+      priority,
+      rulesUnavailable,
       opening.snapshot,
       opening.ready,
       opening.unavailable,
@@ -626,7 +707,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
       )}
       <PortalComponent
         browserPlaybackAvailable={!!resource.path}
-        browserPlaybackIsDefault={!opening.unavailable && preferredPlayback === "browser"}
+        browserPlaybackIsDefault={!rulesUnavailable && preferredPlayback === "browser"}
         discoveryFailed={failedGroups.length > 0}
         fsDiscoveryStatus={fsDiscoveryStatus}
         hasPath={!!resource.path}
@@ -634,14 +715,14 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
         openFolderLabel={folderAction.label}
         originalSourceActions={originalActions}
         playbackCaption={playbackCaption}
-        playbackReady={opening.ready || opening.unavailable}
+        playbackReady={priority.ready && (opening.ready || opening.unavailable)}
         sourceActionLabel={sourceActionLabel}
         sources={orderedSources}
         status={status}
         triggerFsDiscovery={() => resolution.triggerDiscovery(DataOrigin.FileSystem)}
         onChoosePlayback={() => choosePlayback()}
         onDesktopPlaybackGuide={
-          desktopGuidanceAvailable && fsItems.length > 0 && fsDiscoveryStatus === "ready"
+          !nested && desktopGuidanceAvailable && fsItems.length > 0 && fsDiscoveryStatus === "ready"
             ? () => setDesktopGuidanceVisible(true)
             : undefined
         }
@@ -669,7 +750,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
             isLoading={retryingOpening}
             onPress={async () => {
               setRetryingOpening(true);
-              await opening.reload();
+              await Promise.all([opening.reload(), priority.error ? priority.reload() : undefined]);
               setRetryingOpening(false);
               setOpeningFailureVisible(false);
             }}

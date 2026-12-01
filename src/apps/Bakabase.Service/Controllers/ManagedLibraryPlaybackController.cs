@@ -23,7 +23,7 @@ using Swashbuckle.AspNetCore.Annotations;
 namespace Bakabase.Service.Controllers;
 
 public sealed record ManagedLibraryPlayRequest(string LibraryEpoch, int ResourceId, DataOrigin Origin,
-    string Key, bool ExplicitChoice = false);
+    string Key, bool ExplicitChoice = false, string? NativeTransport = null);
 
 public sealed record ManagedLibraryDirectoryRequest(string LibraryEpoch, int ResourceId);
 public sealed record ManagedLibraryBatchRequest(string LibraryEpoch, int[] ResourceIds,
@@ -86,11 +86,14 @@ public sealed class ManagedLibraryPlaybackController(ManagedLibraryService libra
         if (self.Kind != ServerKind.Desktop || !FederationAccessMiddleware.IsLocalCaller(HttpContext))
             throw new FederationAccessException("DesktopRequired", 403,
                 "Use the Bakabase app on this computer to open a local player.");
+        if (request.NativeTransport != null && (request.NativeTransport is not ("mapped" or "http") ||
+            request.Origin is not (DataOrigin.FileSystem or DataOrigin.Manual)))
+            throw new FederationAccessException("InvalidPlaybackTransport", 400, "Choose an available native file playback method.");
         await ValidateCandidateAsync(serverId, request, ct);
         try
         {
             var response = await managed.PlayManagedResourceAsync(serverId, request.ResourceId, request.Origin,
-                request.Key, request.LibraryEpoch, request.ExplicitChoice, ct);
+                request.Key, request.LibraryEpoch, request.ExplicitChoice, ct, request.NativeTransport);
             return new ContentResult {StatusCode = response.StatusCode, ContentType = "application/json; charset=utf-8",
                 Content = response.Body};
         }

@@ -354,6 +354,8 @@
   "resource.playbackActions.steamRequested": "已请求此设备打开 Steam。若未响应，请确认 Steam 已安装并允许浏览器打开应用。",
   "resource.playbackActions.selectSource": "选择要打开的来源",
   "resource.playbackPolicy.nativeFailed": "未能使用所选的本机打开方式。请检查播放器是否可用、文件是否可访问及路径映射，也可以为这次打开选择其他方式。",
+  "resource.playOrder.httpUnsupported": "该文件或所选播放器不支持通过网络链接播放。可以尝试映射路径或内置播放器。",
+  "resource.playOrder.playerUnavailable": "此设备上没有适合该文件和打开方式的播放器。",
   "resource.playbackPath.unmapped": "本机没有匹配此文件的路径映射。请将来源目录映射到本机可访问的文件夹。来源路径：{{path}}",
   "resource.playbackPath.localFileUnavailable": "已匹配路径映射，但本机无法访问文件。请检查文件是否存在、共享目录是否已连接，以及当前账户是否有读取权限。本机路径：{{path}}",
   "resource.playbackPath.mappedFileUnavailable": "已匹配路径映射，但本机无法访问文件。请检查共享目录、文件和读取权限。来源路径：{{path}}",

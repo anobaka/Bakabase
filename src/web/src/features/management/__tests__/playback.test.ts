@@ -47,7 +47,7 @@ describe("owner-bound playback transport", () => {
       .mockResolvedValue(new Response(JSON.stringify({ code: 0 }), { status: 200 }));
 
     vi.stubGlobal("fetch", fetch);
-    await playManagedResource(source, 42, item, true);
+    await playManagedResource(source, 42, item, true, "mapped");
     expect(fetch.mock.calls[0][0]).toBe("/federation/local/management/owner/play");
     const options = fetch.mock.calls[0][1];
 
@@ -58,6 +58,7 @@ describe("owner-bound playback transport", () => {
       origin: item.origin,
       key: item.key,
       explicitChoice: true,
+      nativeTransport: "mapped",
     });
   });
   it.each([200, 409])(

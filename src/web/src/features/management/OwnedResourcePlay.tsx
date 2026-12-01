@@ -12,7 +12,18 @@ import { managedMediaUrl, playManagedResource } from "./playback";
 import { Button, Modal } from "@/components/bakaui";
 import PlayControl from "@/components/Resource/components/PlayControl";
 import { ResourceDetailPlaybackButton } from "@/components/Resource/components/PlayControl/PlaybackButtons";
-import { resolvePlaybackMethod } from "@/components/Resource/components/PlayControl/playbackPolicy";
+import {
+  preferredPlaybackMode,
+  playbackFileConditions,
+} from "@/components/Resource/components/PlayControl/playbackPolicy";
+import {
+  availablePlaybackMethods,
+  nativeTransportFor,
+  runPlaybackPriority,
+  usePlaybackPriority,
+} from "@/features/playback/playbackPriority";
+import { checkPlaybackMapping } from "@/features/playback/checkPlaybackMapping";
+import { nativePlaybackError } from "@/features/playback/nativePlaybackError";
 import { sourceActionTarget } from "@/components/Resource/components/PlayControl/sourceActions";
 import { DesktopPlaybackGuideButton } from "@/components/Resource/components/PlayControl/DesktopPlaybackGuide";
 import { useSourceResourceProfile } from "@/features/playback/resourceProfiles";
@@ -23,9 +34,9 @@ import { selectInitialMediaIndex } from "@/components/MediaPlayer/media";
 import { initialWindowBounds } from "@/components/Window/bounds";
 import { MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY } from "@/components/Window/persistence";
 import { useUiOptionsStore } from "@/stores/options";
-import { useUserSideActionsRunHere } from "@/stores/remoteAccess";
+import { useRemoteAccessStore, useUserSideActionsRunHere } from "@/stores/remoteAccess";
 import { isDesktopAppWindow } from "@/utils/clientSurface";
-import { DataOrigin, IwFsType, ResourceSource } from "@/sdk/constants";
+import { ClientMode, DataOrigin, IwFsType, ResourceSource } from "@/sdk/constants";
 
 const pageSize = 50;
 
@@ -38,6 +49,8 @@ type BrowserFilesPage = {
 };
 const isFileItem = (item: PlayableItem) =>
   item.origin === DataOrigin.FileSystem || item.origin === DataOrigin.Manual;
+const canPreviewItem = (item: PlayableItem) =>
+  isFileItem(item) && playbackFileConditions(item.key).canPreview === true;
 
 /** Local resources retain the original discovery, profile, directory and history flows. */
 export default function OwnedResourcePlay(props: { source: ManagementSource; resource: Resource }) {
@@ -57,10 +70,12 @@ function ManagedResourcePlay({
 }) {
   const { t } = useTranslation();
   const { createWindow } = useBakabaseContext();
-  const nativeAvailable = useUserSideActionsRunHere();
+  const nested = useRemoteAccessStore(state => state.clientMode === ClientMode.PureClient);
+  const bridge = useUserSideActionsRunHere();
+  const nativeAvailable = bridge && !nested;
   const appWindow = isDesktopAppWindow();
   const opening = useSourceResourceProfile(
-    `node:${source.serverId}:${source.libraryEpoch}`,
+    nested ? undefined : `node:${source.serverId}:${source.libraryEpoch}`,
     resource.id,
   );
   const request = useMemo(() => ownerClient(source), [source]);
@@ -77,6 +92,10 @@ function ManagedResourcePlay({
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const [explicitChoice, setExplicitChoice] = useState(false);
   const canLaunch = appWindow && nativeAvailable;
+  const priority = usePlaybackPriority();
+  const conditions = { desktop: canLaunch, remote: true };
+  const rulesUnavailable = !nested && (
+    opening.unavailable || (!opening.choice() && priority.error && !priority.supportsTransport));
 
   useEffect(
     () => () => {
@@ -85,8 +104,40 @@ function ManagedResourcePlay({
     [],
   );
 
+  const openItem = async (
+    item: PlayableItem,
+    nativeOnly: boolean,
+    openInBrowser?: () => void,
+    active: () => boolean = () => true,
+  ) => {
+    if (!priority.supportsTransport || !isFileItem(item)) {
+      await playManagedResource(source, resource.id, item, nativeOnly);
+      return;
+    }
+    const methods = availablePlaybackMethods(
+      priority.order,
+      { ...conditions, ...playbackFileConditions(item.key) },
+      nativeOnly,
+    );
+    if (!methods.length) throw new Error(t("resource.playbackPolicy.preferredUnavailable"));
+    await runPlaybackPriority(methods, async (method) => {
+      if (method === "remoteMapped")
+        await checkPlaybackMapping({ kind: "manager", serverId: source.serverId }, item.key);
+      if (!active()) return;
+      if (method === "builtIn") openInBrowser?.();
+      else
+        await playManagedResource(
+          source,
+          resource.id,
+          item,
+          nativeOnly,
+          nativeTransportFor(method),
+        );
+    });
+  };
+
   const preview = (candidates: PlayableItem[], initial?: PlayableItem) => {
-    const files = candidates.filter(isFileItem);
+    const files = candidates.filter(canPreviewItem);
 
     if (!files.length) {
       setDialog("empty");
@@ -127,7 +178,9 @@ function ManagedResourcePlay({
 
               if (!candidate) throw new Error(t("management.play.fileChanged"));
 
-              return playManagedResource(source, resource.id, candidate, true);
+              return openItem(candidate, true).catch((failure) => {
+                throw new Error(nativePlaybackError(failure, candidate.key, t) || String(failure));
+              });
             }
           : undefined,
       },
@@ -193,11 +246,16 @@ function ManagedResourcePlay({
     setLoading(true);
     setError(undefined);
     try {
-      await playManagedResource(source, resource.id, item, explicit);
+      await openItem(
+        item,
+        explicit,
+        () => preview([item], item),
+        () => generation.current === current,
+      );
       if (current === generation.current) setDialog(undefined);
     } catch (failure) {
       if (current === generation.current) {
-        setError(failure instanceof Error ? failure.message : String(failure));
+        setError(nativePlaybackError(failure, item.key, t) || String(failure));
         setSelected(item);
         setDialog("choose");
       }
@@ -224,10 +282,18 @@ function ManagedResourcePlay({
     setBrowserPage(undefined);
     try {
       const choice = opening.choice();
-      const method = resolvePlaybackMethod(choice, nativeAvailable, appWindow);
+      const method = preferredPlaybackMode(
+        choice,
+        priority.order,
+        {
+          ...conditions,
+          ...(resource.isFile ? playbackFileConditions(resource.path) : {}),
+        },
+        nativeAvailable,
+      );
       let browserFiles: BrowserFilesPage | undefined;
 
-      if (method === "browser" && !opening.unavailable) {
+      if (method === "browser" && !rulesUnavailable) {
         // Browse a bounded page before requesting the potentially huge native-candidate list.
         const response = await request<BrowserFilesPage>("resourceBrowserFiles", {
           id: resource.id,
@@ -278,19 +344,25 @@ function ManagedResourcePlay({
 
         if (page?.items?.length) {
           setBrowserPage(page);
-          if (!opening.unavailable && method === "browser") previewBrowserPage(page);
+          if (
+            !rulesUnavailable &&
+            (method === "browser" || (!choice && priority.supportsTransport))
+          )
+            previewBrowserPage(page);
           else setDialog("choose");
         } else setDialog("empty");
 
         return;
       }
 
-      if (opening.unavailable || method === "ask") {
-        if (opening.unavailable) setError(t("resource.playbackPolicy.rulesUnavailable"));
+      if (rulesUnavailable || method === "ask") {
+        if (rulesUnavailable) setError(t("resource.playbackPolicy.rulesUnavailable"));
         setDialog("choose");
       } else if (method === "browser") {
-        if (candidates.some(isFileItem)) preview(candidates);
-        else await launchCandidates(candidates, false);
+        if (candidates.some(canPreviewItem)) preview(candidates);
+        else if (!candidates.some(isFileItem) || (canLaunch && !choice))
+          await launchCandidates(candidates, false);
+        else setDialog(canLaunch ? "choose" : "empty");
       } else await launchCandidates(candidates, choice?.mode === "native");
     } catch (failure) {
       if (current === generation.current) {
@@ -307,7 +379,9 @@ function ManagedResourcePlay({
       <Button
         isIconOnly
         aria-label={t("common.action.play")}
-        isDisabled={!source.available || (!opening.ready && !opening.unavailable)}
+        isDisabled={
+          !source.available || !priority.ready || (!opening.ready && !opening.unavailable)
+        }
         isLoading={loading}
         size="sm"
         variant="light"
@@ -395,18 +469,21 @@ function ManagedResourcePlay({
         ) : (
           dialog === "choose" && (
             <div className="flex flex-col gap-2">
-              {opening.unavailable && (
+              {rulesUnavailable && (
                 <Button
                   isLoading={loading}
                   onPress={async () => {
-                    await opening.reload();
+                    await Promise.all([
+                      opening.reload(),
+                      priority.error ? priority.reload() : undefined,
+                    ]);
                     setDialog(undefined);
                   }}
                 >
                   {t("resource.playbackPolicy.retryRules")}
                 </Button>
               )}
-              {(items.some(isFileItem) || !!browserPage?.items.length) && (
+              {(items.some(canPreviewItem) || !!browserPage?.items.length) && (
                 <Button
                   color="primary"
                   onPress={() =>
@@ -425,7 +502,7 @@ function ManagedResourcePlay({
                 >
                   {t("resource.playOnThisDevice.desktopPlayer")}
                 </Button>
-              ) : !canLaunch ? (
+              ) : !canLaunch && !nested ? (
                 <DesktopPlaybackGuideButton />
               ) : null}
             </div>

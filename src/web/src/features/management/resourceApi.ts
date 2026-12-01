@@ -402,6 +402,7 @@ export function createResourceApi(
           origin: Number(query.origin?.[0]),
           key: query.key?.[0],
           explicitChoice: query.explicitChoice?.[0] === "true",
+          ...(query.nativeTransport?.[0] ? { nativeTransport: query.nativeTransport[0] } : {}),
         },
         signal: request.signal,
         showErrorToast: request.showErrorToast,

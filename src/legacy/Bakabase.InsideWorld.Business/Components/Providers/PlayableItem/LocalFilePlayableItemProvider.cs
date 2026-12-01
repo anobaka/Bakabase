@@ -161,7 +161,7 @@ public class LocalFilePlayableItemProvider : IPlayableItemProvider
 
         var known = KnownPlayerDefinitions.MatchByExecutable(player.ExecutablePath);
         if (known != null && !PlayerFileCapabilities.SupportsFile(known, file))
-            throw new InvalidOperationException(
+            throw new PlayerSelectionException(
                 $"{known.DisplayName} does not support '{PlayerFileCapabilities.Extension(file)}' files. Choose another application in the resource profile.");
 
         try

@@ -191,9 +191,16 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const suppressNextClickRef = useRef(false);
 
   const resourcesComponentRef = useRef<ResourcesRef | null>();
-  const rearrangeResources = useCallback(() => {
+  // Settings can open from any card or the toolbar. Invalidate cached row heights
+  // after the new layout is rendered, regardless of which entry opened the modal.
+  const cardLayout = JSON.stringify([
+    uiOptions.resource?.inlineDisplayName,
+    uiOptions.resource?.hideResourceBorder,
+    uiOptions.resource?.displayProperties,
+  ]);
+  useEffect(() => {
     resourcesComponentRef.current?.rearrange();
-  }, []);
+  }, [cardLayout]);
 
   const searchActionRef = useRef<(...args: any[]) => Promise<any>>();
   const onSearch = useCallback(async (f: Partial<SearchForm>, newTab: boolean) => {
@@ -1096,7 +1103,6 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const leftPanelContent = (
     <div className="h-full pr-2">
       <FilterPanel
-        rearrangeResources={rearrangeResources}
         reloadResources={reloadResources}
         resourceCount={resources.length}
         searchForm={searchForm}

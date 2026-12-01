@@ -358,6 +358,8 @@
   "resource.playbackActions.steamRequested": "Steam was requested on this device. If nothing happens, check that Steam is installed and allow the browser to open it.",
   "resource.playbackActions.selectSource": "Choose a source to open",
   "resource.playbackPolicy.nativeFailed": "Could not use the selected native opening method. Check the player, file access and path mapping, or choose another method for this playback.",
+  "resource.playOrder.httpUnsupported": "The file or selected player does not support HTTP playback. Try a mapped path or the built-in player.",
+  "resource.playOrder.playerUnavailable": "This device has no player available for this file and opening method.",
   "resource.playbackPath.unmapped": "No path mapping on this device matches the file. Map its source folder to a folder this device can access. Source path: {{path}}",
   "resource.playbackPath.localFileUnavailable": "A mapping matched, but this device cannot access the file. Check that the file exists, the shared folder is connected and your account can read it. Local path: {{path}}",
   "resource.playbackPath.mappedFileUnavailable": "A mapping matched, but this device cannot access the file. Check the shared folder, file and read permissions. Source path: {{path}}",

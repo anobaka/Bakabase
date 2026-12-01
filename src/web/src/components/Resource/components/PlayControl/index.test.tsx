@@ -10,6 +10,8 @@ import { ClientMode, DataOrigin, DataStatus, ResourceSource } from "@/sdk/consta
 import { ResourceOwnerProvider } from "@/features/management/resourceContext";
 
 const fixture = vi.hoisted(() => ({
+  checkMapping: vi.fn(),
+  priority: undefined as ("localNative" | "builtIn" | "remoteMapped" | "remoteHttp")[] | undefined,
   desktop: false,
   appWindow: undefined as boolean | undefined,
   groups: [] as any[],
@@ -52,6 +54,21 @@ vi.mock("@/stores/remoteAccess", () => ({
           : ClientMode.RemoteBrowser,
     }),
 }));
+vi.mock("@/features/playback/checkPlaybackMapping", () => ({
+  checkPlaybackMapping: fixture.checkMapping,
+}));
+vi.mock("@/features/playback/playbackPriority", async () => {
+  const methods = await import("@/features/playback/playbackMethods");
+  return {
+    ...methods,
+    usePlaybackPriority: () => ({
+      order: fixture.priority ?? methods.DEFAULT_PLAYBACK_PRIORITY,
+      ready: true,
+      error: false,
+      supportsTransport: !!fixture.priority,
+    }),
+  };
+});
 vi.mock("@/features/playback/resourceProfiles", () => ({
   useSourceResourceProfile: (target: string | undefined, resourceId: number) => {
     fixture.overrideTarget(target, resourceId);
@@ -116,7 +133,11 @@ vi.mock("@/components/bakaui", () => ({
   toast: { success: vi.fn(), danger: vi.fn() },
 }));
 
-function expectLastNativePlay(query: { origin: DataOrigin; key: string; explicitChoice?: boolean }) {
+function expectLastNativePlay(query: {
+  origin: DataOrigin;
+  key: string;
+  explicitChoice?: boolean;
+}) {
   expect(fixture.native).toHaveBeenLastCalledWith(42, query, { showErrorToast: false });
 }
 
@@ -157,6 +178,8 @@ const show = (value = resource) =>
   render(<PlayControl PortalComponent={Portal} afterPlaying={fixture.after} resource={value} />);
 
 beforeEach(() => {
+  fixture.priority = undefined;
+  fixture.checkMapping.mockReset().mockResolvedValue(undefined);
   vi.clearAllMocks();
   global.ResizeObserver = class {
     observe() {}
@@ -184,6 +207,90 @@ afterEach(() => {
 });
 
 describe("playback routing on the current device", () => {
+  it("keeps a nested resource in the built-in viewer even when native transports come first", async () => {
+    fixture.managing = fixture.desktop = true;
+    fixture.serverId = "direct-owner";
+    fixture.priority = ["remoteMapped", "remoteHttp", "localNative", "builtIn"];
+    const source = { serverId: "nested-owner", libraryEpoch:"epoch", isLocal:false, available:true, name:"Nested owner", contractVersion:1 };
+    render(<ResourceOwnerProvider resourceId={resource.id} source={source}>
+      <PlayControl PortalComponent={Portal} resource={resource} />
+    </ResourceOwnerProvider>);
+    await act(async () => fireEvent.click(screen.getByText("main")));
+    expect(fixture.overrideTarget).toHaveBeenCalledWith(undefined, 42);
+    expect(fixture.browser).toHaveBeenCalledOnce();
+    expect(fixture.native).not.toHaveBeenCalled();
+    expect(fixture.checkMapping).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("choose"));
+    expect(fixture.portal.mock.lastCall![1]).toMatchObject({allowExternalPlayers:false, onPlayNative:undefined});
+  });
+  it.each([
+    { reason: "PlaybackHttpUnsupported", transports: ["http", "mapped"] },
+    { reason: undefined, transports: ["http"] },
+  ])(
+    "runs the relay's preferred transport and retries only a confirmed pre-launch refusal ($reason)",
+    async ({ reason, transports }) => {
+      fixture.desktop = true;
+      fixture.managing = true;
+      fixture.serverId = "owner";
+      fixture.priority = ["remoteHttp", "remoteMapped", "builtIn", "localNative"];
+      const path = "/album/movie.mkv";
+      fixture.groups = [fs([path])];
+      fixture.native.mockRejectedValueOnce(
+        reason ? { error: { reason } } : new Error("Connection lost"),
+      );
+      show({ ...resource, path });
+      await act(async () => fireEvent.click(screen.getByText("main")));
+      expect(fixture.native.mock.calls.map(([, query]) => query.nativeTransport)).toEqual(
+        transports,
+      );
+      if (reason) expect(fixture.after).toHaveBeenCalledOnce();
+      else
+        expect(fixture.portal.mock.lastCall![1]).toMatchObject({
+          unavailableReason: "Connection lost",
+        });
+      expect(fixture.browser).not.toHaveBeenCalled();
+    },
+  );
+
+  it("skips HTTP for an image and tries built-in playback when its mapped file is unavailable", async () => {
+    fixture.desktop = true;
+    fixture.managing = true;
+    fixture.serverId = "owner";
+    fixture.priority = ["remoteHttp", "remoteMapped", "builtIn", "localNative"];
+    fixture.native.mockRejectedValueOnce({ error: { reason: "PlaybackMappedFileUnavailable" } });
+    show();
+    await act(async () => fireEvent.click(screen.getByText("main")));
+    expect(fixture.native.mock.calls.map(([, query]) => query.nativeTransport)).toEqual(["mapped"]);
+    expect(fixture.browser).toHaveBeenCalledOnce();
+  });
+
+  it("skips the mapped launch when the source has no mappings, even with mapping first", async () => {
+    fixture.desktop = fixture.managing = true;
+    fixture.serverId = "owner";
+    fixture.priority = ["remoteMapped", "remoteHttp", "builtIn", "localNative"];
+    fixture.checkMapping.mockRejectedValueOnce({ reason: "PlaybackPathNotMapped" });
+    const path = "/album/movie.mkv";
+    fixture.groups = [fs([path])];
+    show({ ...resource, path });
+    await act(async () => fireEvent.click(screen.getByText("main")));
+    expect(fixture.checkMapping).toHaveBeenCalledWith({ kind: "relay", serverId: "owner" }, path);
+    expect(fixture.native.mock.calls.map(([, query]) => query.nativeTransport)).toEqual(["http"]);
+  });
+
+  it("honors a native-only source profile even when built-in playback is first", async () => {
+    fixture.desktop = true;
+    fixture.managing = true;
+    fixture.serverId = "owner";
+    fixture.opening = { mode: "native" };
+    fixture.priority = ["builtIn", "remoteHttp", "remoteMapped", "localNative"];
+    fixture.native.mockRejectedValueOnce({ error: { reason: "PlaybackMappedFileUnavailable" } });
+    show();
+    await act(async () => fireEvent.click(screen.getByText("main")));
+    expect(fixture.native.mock.calls.map(([, query]) => query.nativeTransport)).toEqual(["mapped"]);
+    expect(fixture.browser).not.toHaveBeenCalled();
+    expect(fixture.portal.mock.lastCall![1]).toMatchObject({ filePath: resource.path });
+  });
+
   it("captures the managed resource owner when creating a detached playback chooser", () => {
     const source = {
       serverId: "owner-a",
@@ -349,9 +456,11 @@ describe("playback routing on the current device", () => {
 
   it("shows the mapped-file diagnosis in the playback chooser for a rejected SDK response", async () => {
     fixture.desktop = true;
-    fixture.native.mockRejectedValue(Object.assign(new Response(null, { status: 409 }), {
-      error: { reason: "PlaybackMappedFileUnavailable", localPath: "/mnt/unavailable" },
-    }));
+    fixture.native.mockRejectedValue(
+      Object.assign(new Response(null, { status: 409 }), {
+        error: { reason: "PlaybackMappedFileUnavailable", localPath: "/mnt/unavailable" },
+      }),
+    );
     show();
     await act(async () => fireEvent.click(screen.getByText("main")));
     expectLastNativePlay({ origin: DataOrigin.FileSystem, key: resource.path });
@@ -524,8 +633,7 @@ describe("playback routing on the current device", () => {
       fireEvent.click(screen.getByText("choose"));
       expect(fixture.portal).not.toHaveBeenCalled();
       await act(async () => fireEvent.click(screen.getByText("main")));
-      if (desktop)
-        expectLastNativePlay({ origin: DataOrigin.Steam, key: "123" });
+      if (desktop) expectLastNativePlay({ origin: DataOrigin.Steam, key: "123" });
       else expect(fixture.native).not.toHaveBeenCalled();
       expect(fixture.browser).not.toHaveBeenCalled();
     },

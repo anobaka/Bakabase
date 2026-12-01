@@ -40,7 +40,6 @@ interface IProps {
    *  can track filter edits live, not wait for the auto-search to fire. */
   onSearchFormLiveChange?: (form: SearchForm) => void;
   reloadResources: (ids: number[]) => any;
-  rearrangeResources?: () => any;
   onSelectAllChange: (selected: boolean, includeNotLoaded?: boolean) => any;
   resourceCount?: number;
   totalFilteredResourceCount?: number;
@@ -60,7 +59,6 @@ const FilterPanel = (props: IProps) => {
     selectedResourceIds,
     onSearch,
     searchForm: propsSearchForm,
-    rearrangeResources,
     onSelectAllChange,
     resourceCount,
     totalFilteredResourceCount,
@@ -239,7 +237,7 @@ const FilterPanel = (props: IProps) => {
             )}
             <MiscellaneousOptions
               className={ToolbarButtonClassName}
-              rearrangeResources={rearrangeResources}
+              sources={sourceContext ? resolveQuerySources(searchForm, sources) : undefined}
             />
           </div>
         </div>

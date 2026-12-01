@@ -9286,7 +9286,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["SetDevicePlaybackMethodPriority"];
         trace?: never;
     };
     "/player/batch-play/resource-snapshot": {
@@ -19002,6 +19002,10 @@ export interface components {
             audio: components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackChoice"];
             video: components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackChoice"];
             other: components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackChoice"];
+            methodPriority?: string[];
+        };
+        "Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackPriorityInputModel": {
+            methodPriority: string[];
         };
         "Bakabase.Modules.Player.Abstractions.Models.Input.BatchPlayCandidatesInputModel": {
             resourceIds: number[];
@@ -22453,6 +22457,7 @@ export interface components {
             origin: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.DataOrigin"];
             key: string;
             explicitChoice: boolean;
+            nativeTransport?: string;
         };
         "Bakabase.Service.Controllers.ManagedMemoNameInput": {
             name: string;
@@ -45049,6 +45054,35 @@ export interface operations {
             };
         };
     };
+    SetDevicePlaybackMethodPriority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackPriorityInputModel"];
+                "application/json": components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackPriorityInputModel"];
+                "text/json": components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackPriorityInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackPriorityInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
     GetBatchPlayResourceSnapshot: {
         parameters: {
             query?: never;
@@ -48160,6 +48194,7 @@ export interface operations {
                 origin?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.DataOrigin"];
                 key?: string;
                 explicitChoice?: boolean;
+                nativeTransport?: string;
             };
             header?: never;
             path: {

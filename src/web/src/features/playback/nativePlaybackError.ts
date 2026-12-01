@@ -15,6 +15,8 @@ export function nativePlaybackError(failure: unknown, requestedPath: string, t: 
     "serverPath" in body && typeof body.serverPath === "string" ? body.serverPath : requestedPath;
 
   if ("reason" in body) {
+    if (body.reason === "PlaybackHttpUnsupported") return t("resource.playOrder.httpUnsupported");
+    if (body.reason === "PlaybackPlayerUnavailable") return t("resource.playOrder.playerUnavailable");
     if (body.reason === "PlaybackPathNotMapped")
       return t("resource.playbackPath.unmapped", { path });
     if (body.reason === "PlaybackMappedFileUnavailable") {

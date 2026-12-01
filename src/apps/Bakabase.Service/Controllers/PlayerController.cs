@@ -55,6 +55,29 @@ namespace Bakabase.Service.Controllers
             }
         }
 
+        [SwaggerOperation(OperationId = "SetDevicePlaybackMethodPriority")]
+        [RunsOnUserMachine(Reason = "Playback method priority belongs to this device.")]
+        [HttpPatch("device-playback/preferences")]
+        [RequestSizeLimit(16 * 1024)]
+        public async Task<BaseResponse> SetDevicePlaybackMethodPriority([FromBody] DevicePlaybackPriorityInputModel model)
+        {
+            if (!ModelState.IsValid || model == null)
+            {
+                Response.StatusCode = 400;
+                return BaseResponseBuilder.BuildBadRequest("Choose each of the four playback methods once.");
+            }
+            try
+            {
+                await devicePlaybackPreferencesStore.SetMethodPriorityAsync(model.MethodPriority, HttpContext.RequestAborted);
+                return BaseResponseBuilder.Ok;
+            }
+            catch (ArgumentException e)
+            {
+                Response.StatusCode = 400;
+                return BaseResponseBuilder.BuildBadRequest(e.Message);
+            }
+        }
+
         /// <summary>
         /// What a selection of resources holds: the playable files of each, and the
         /// players their profiles configure.

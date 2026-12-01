@@ -188,6 +188,7 @@ public static class RelayComposition
 
         services.AddSingleton<IUserMachineHandler, GetDevicePlaybackPreferencesHandler>();
         services.AddSingleton<IUserMachineHandler, SetDevicePlaybackPreferencesHandler>();
+        services.AddSingleton<IUserMachineHandler, SetDevicePlaybackMethodPriorityHandler>();
 
         services.AddSingleton<IUserMachineHandler, BatchPlayCandidatesHandler>();
         services.AddSingleton<IUserMachineHandler, BatchPlayResourcesHandler>();

@@ -127,6 +127,11 @@ public class ManagedNativePlaybackTests
         Assert.IsNull(profiles.SourceId);
 
         await File.WriteAllTextAsync(localFile, "fixture");
+        var wrongTransport = await console.Manager.PlayManagedResourceAsync(owner.ServerId, 42,
+            DataOrigin.FileSystem, sourceFile, "source-epoch", explicitChoice: true, nativeTransport: "http");
+        using var wrongTransportBody = JsonDocument.Parse(wrongTransport.Body);
+        Assert.AreEqual("PlaybackHttpUnsupported", wrongTransportBody.RootElement.GetProperty("reason").GetString());
+        Assert.IsNull(profiles.SourceId);
         // The profile deliberately refuses before any OS launch; no application is started by this test.
         var response = await console.Manager.PlayManagedResourceAsync(owner.ServerId, 42,
             DataOrigin.FileSystem, sourceFile, "source-epoch", explicitChoice: true);

@@ -41,7 +41,11 @@ public sealed class SetDevicePlaybackPreferencesHandler(IDevicePlaybackPreferenc
 
     public string RouteKey => "PUT /player/device-playback/preferences";
 
-    public async Task HandleAsync(HttpContext context, IReadOnlyDictionary<string, string> routeValues)
+    public Task HandleAsync(HttpContext context, IReadOnlyDictionary<string, string> routeValues) =>
+        WriteAsync(context, store, logger, priorityOnly: false);
+
+    internal static async Task WriteAsync(HttpContext context, IDevicePlaybackPreferencesStore store,
+        ILogger logger, bool priorityOnly)
     {
         try
         {
@@ -67,11 +71,21 @@ public sealed class SetDevicePlaybackPreferencesHandler(IDevicePlaybackPreferenc
                 return;
             }
 
-            var preferences = JsonSerializer.Deserialize<DevicePlaybackPreferences>(buffer.AsSpan(0, size),
-                JsonSerializerOptions.Web);
-            ArgumentNullException.ThrowIfNull(preferences);
-            preferences.Validate();
-            await store.WriteAsync(preferences, context.RequestAborted);
+            if (priorityOnly)
+            {
+                var request = JsonSerializer.Deserialize<DevicePlaybackPriorityInputModel>(buffer.AsSpan(0, size), JsonSerializerOptions.Web);
+                ArgumentNullException.ThrowIfNull(request);
+                DevicePlaybackPreferences.ValidateMethodPriority(request.MethodPriority);
+                await store.SetMethodPriorityAsync(request.MethodPriority, context.RequestAborted);
+            }
+            else
+            {
+                var preferences = JsonSerializer.Deserialize<DevicePlaybackPreferences>(buffer.AsSpan(0, size),
+                    JsonSerializerOptions.Web);
+                ArgumentNullException.ThrowIfNull(preferences);
+                preferences.Validate();
+                await store.WriteAsync(preferences, context.RequestAborted);
+            }
             await UserMachineResponse.WriteAsync(context, HttpStatusCode.OK, null);
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { }
@@ -91,4 +105,12 @@ public sealed class SetDevicePlaybackPreferencesHandler(IDevicePlaybackPreferenc
     private static Task TooLargeAsync(HttpContext context) =>
         UserMachineResponse.WriteAsync(context, HttpStatusCode.RequestEntityTooLarge,
             "Device playback preferences are too large.");
+}
+
+public sealed class SetDevicePlaybackMethodPriorityHandler(IDevicePlaybackPreferencesStore store,
+    ILogger<SetDevicePlaybackMethodPriorityHandler> logger) : IUserMachineHandler
+{
+    public string RouteKey => "PATCH /player/device-playback/preferences";
+    public Task HandleAsync(HttpContext context, IReadOnlyDictionary<string, string> routeValues) =>
+        SetDevicePlaybackPreferencesHandler.WriteAsync(context, store, logger, priorityOnly: true);
 }

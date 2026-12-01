@@ -1,6 +1,8 @@
 "use client";
 
 import type { BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions } from "@/sdk/Api";
+import type { ManagementSource } from "@/features/management/api";
+import type { DestroyableProps } from "@/components/bakaui/types";
 import type { PropertyMap } from "@/components/types";
 
 import {
@@ -12,7 +14,7 @@ import {
   PlayCircleOutlined,
   ZoomInOutlined,
 } from "@ant-design/icons";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { AiOutlineFieldNumber, AiOutlineSetting } from "react-icons/ai";
@@ -45,11 +47,12 @@ import { buildLogger } from "@/components/utils";
 import PropertySelector from "@/components/PropertySelector";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import BriefProperty from "@/components/Chips/Property/BriefProperty";
+import PlaybackPrioritySettings from "./PlaybackPrioritySettings";
 import { cssVariableGroups } from "@/cons/uiStyleVariables";
 
 type Props = {
   className?: string;
-  rearrangeResources?: () => any;
+  sources?: readonly ManagementSource[];
 };
 
 const log = buildLogger("MiscellaneousOptions");
@@ -58,7 +61,16 @@ const MinResourceColCount = 3;
 const DefaultResourceColCount = 6;
 const MaxResourceColCount = 12;
 
-const MiscellaneousOptions = ({ rearrangeResources, className }: Props) => {
+type ModalProps = Pick<Props, "sources"> &
+  DestroyableProps & {
+    initialTab?: "general" | "playback";
+  };
+
+export const ResourceSettingsModal = ({
+  sources,
+  initialTab = "general",
+  onDestroyed,
+}: ModalProps) => {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
   const uiOptionsStore = useUiOptionsStore();
@@ -66,7 +78,7 @@ const MiscellaneousOptions = ({ rearrangeResources, className }: Props) => {
   const cssOverwrites = uiStyleOptionsStore.data?.cssVariableOverwrites ?? {};
   const resourceUiOptions = uiOptionsStore.data?.resource;
   const currentColCount = resourceUiOptions?.colCount ?? DefaultResourceColCount;
-  const [propertyMap, setPropertyMap] = useState<PropertyMap>({});
+  const [propertyMap, setPropertyMap] = useState<PropertyMap>();
   const [filterOptionsThreshold, setFilterOptionsThreshold] = useFilterOptionsThreshold();
   // Local slider values for immediate visual feedback during drag
   const [localSliderValues, setLocalSliderValues] = useState<Record<string, number>>({});
@@ -83,29 +95,10 @@ const MiscellaneousOptions = ({ rearrangeResources, className }: Props) => {
     setPropertyMap(ps);
   };
 
-  useEffect(() => {
-    loadProperties();
-  }, []);
-
-  const [visible, setVisible] = useState(false);
-
   const patchOptions = async (
     options: Partial<BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions>,
   ) => {
     await uiOptionsStore.patch({ resource: { ...resourceUiOptions, ...options } });
-  };
-
-  // Toggling these UI options changes the card's rendered height (more rows
-  // of content, border thickness, name area). The virtualized grid caches
-  // measured heights, so without an explicit re-measure the layout would
-  // stay aligned to the *previous* heights until the user scrolled enough
-  // to remount the affected cells. patchAndRearrange triggers a re-measure
-  // pass after the React commit from the option update.
-  const patchAndRearrange = async (
-    options: Partial<BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions>,
-  ) => {
-    await patchOptions(options);
-    rearrangeResources?.();
   };
 
   const renderGeneralTab = () => (
@@ -174,7 +167,7 @@ const MiscellaneousOptions = ({ rearrangeResources, className }: Props) => {
         <Checkbox
           isSelected={resourceUiOptions?.inlineDisplayName}
           size="sm"
-          onValueChange={(checked) => patchAndRearrange({ inlineDisplayName: checked })}
+          onValueChange={(checked) => patchOptions({ inlineDisplayName: checked })}
         >
           <div className={"flex items-center gap-1"}>
             <ImEmbed className={"text-base"} />
@@ -203,7 +196,7 @@ const MiscellaneousOptions = ({ rearrangeResources, className }: Props) => {
         <Checkbox
           isSelected={!!resourceUiOptions?.hideResourceBorder}
           size="sm"
-          onValueChange={(checked) => patchAndRearrange({ hideResourceBorder: checked })}
+          onValueChange={(checked) => patchOptions({ hideResourceBorder: checked })}
         >
           <div className={"flex items-center gap-1"}>
             {t<string>("resource.display.hideResourceBorder")}
@@ -374,7 +367,7 @@ const MiscellaneousOptions = ({ rearrangeResources, className }: Props) => {
                 multiple: true,
                 pool: PropertyPool.All,
                 onSubmit: async (selected) => {
-                  patchAndRearrange({
+                  patchOptions({
                     displayProperties: selected.map((p: any) => ({ id: p.id, pool: p.pool })),
                   });
                 },
@@ -386,7 +379,7 @@ const MiscellaneousOptions = ({ rearrangeResources, className }: Props) => {
         </div>
         <div className={"flex items-center flex-wrap gap-1"}>
           {resourceUiOptions?.displayProperties?.map((p) => {
-            const property = propertyMap[p.pool as PropertyPool]?.[p.id];
+            const property = propertyMap?.[p.pool as PropertyPool]?.[p.id];
 
             if (!property) return null;
 
@@ -399,7 +392,7 @@ const MiscellaneousOptions = ({ rearrangeResources, className }: Props) => {
                   size={"sm"}
                   variant={"light"}
                   onPress={() => {
-                    patchAndRearrange({
+                    patchOptions({
                       displayProperties: resourceUiOptions?.displayProperties?.filter(
                         (pp) => pp.id !== p.id && pp.pool !== p.pool,
                       ),
@@ -493,46 +486,60 @@ const MiscellaneousOptions = ({ rearrangeResources, className }: Props) => {
   );
 
   return (
-    <>
-      <Button
-        isIconOnly
+    <Modal
+      footer={false}
+      size="4xl"
+      title={t<string>("resource.display.title")}
+      defaultVisible
+      onDestroyed={onDestroyed}
+    >
+      <Tabs
+        disableAnimation
+        defaultSelectedKey={initialTab}
         aria-label={t("resource.display.title")}
-        className={className}
-        title={t("resource.display.title")}
-        size={"sm"}
-        variant={"light"}
-        onPress={() => setVisible(true)}
+        onSelectionChange={(tab) => {
+          if (tab === "cover" && !propertyMap) void loadProperties().catch(() => {});
+        }}
       >
-        <AiOutlineSetting className={"text-xl"} />
-      </Button>
-      {visible && (
-        <Modal
-          footer={false}
-          size="4xl"
-          title={t<string>("resource.display.title")}
-          visible={visible}
-          onClose={() => setVisible(false)}
-        >
-          <Tabs disableAnimation>
-            <Tab key="general" title={t<string>("resource.display.tab.general")}>
-              {renderGeneralTab()}
-            </Tab>
-            <Tab key="cover" title={t<string>("resource.display.tab.cover")}>
-              {renderCoverTab()}
-            </Tab>
-            <Tab key="detailLayout" title={t<string>("resource.display.tab.detailLayout")}>
-              {renderDetailLayoutTab()}
-            </Tab>
-            <Tab key="contextMenu" title={t<string>("resource.display.tab.contextMenu")}>
-              {renderContextMenuTab()}
-            </Tab>
-            <Tab key="style" title={t<string>("resource.display.tab.style")}>
-              {renderStyleTab()}
-            </Tab>
-          </Tabs>
-        </Modal>
-      )}
-    </>
+        <Tab key="general" title={t<string>("resource.display.tab.general")}>
+          {renderGeneralTab()}
+        </Tab>
+        <Tab key="playback" title={t<string>("resource.playOrder.tab")}>
+          <PlaybackPrioritySettings sources={sources} />
+        </Tab>
+        <Tab key="cover" title={t<string>("resource.display.tab.cover")}>
+          {renderCoverTab()}
+        </Tab>
+        <Tab key="detailLayout" title={t<string>("resource.display.tab.detailLayout")}>
+          {renderDetailLayoutTab()}
+        </Tab>
+        <Tab key="contextMenu" title={t<string>("resource.display.tab.contextMenu")}>
+          {renderContextMenuTab()}
+        </Tab>
+        <Tab key="style" title={t<string>("resource.display.tab.style")}>
+          {renderStyleTab()}
+        </Tab>
+      </Tabs>
+    </Modal>
+  );
+};
+
+const MiscellaneousOptions = ({ className, sources }: Props) => {
+  const { t } = useTranslation();
+  const { createPortal } = useBakabaseContext();
+
+  return (
+    <Button
+      isIconOnly
+      aria-label={t("resource.display.title")}
+      className={className}
+      title={t("resource.display.title")}
+      size="sm"
+      variant="light"
+      onPress={() => createPortal(ResourceSettingsModal, { sources })}
+    >
+      <AiOutlineSetting className="text-xl" />
+    </Button>
   );
 };
 

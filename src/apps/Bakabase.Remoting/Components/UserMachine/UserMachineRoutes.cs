@@ -57,6 +57,7 @@ public static class UserMachineRoutes
         new("GET", "/tampermonkey/install"),
         new("GET", "/tool/open"),
         new("GET", "/tool/open-file"),
+        new("PATCH", "/player/device-playback/preferences"),
         new("POST", "/aigc/artifacts/{id:int}/open"),
         new("POST", "/dlsite-work/{workId}/launch"),
         // Never forward a request to launch a player through another manager.

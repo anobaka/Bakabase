@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import OwnedResourcePlay from "../OwnedResourcePlay";
 
-import { DataOrigin } from "@/sdk/constants";
+import { ClientMode, DataOrigin } from "@/sdk/constants";
 
 const fixture = vi.hoisted(() => ({
+  checkMapping: vi.fn(),
+  priority: undefined as ("localNative" | "builtIn" | "remoteMapped" | "remoteHttp")[] | undefined,
   request: vi.fn(),
   client: vi.fn(),
   native: vi.fn(),
@@ -15,6 +17,7 @@ const fixture = vi.hoisted(() => ({
   profile: vi.fn(),
   app: false,
   bridge: false,
+  relay: false,
   first: false,
   choice: undefined as { mode: string } | undefined,
   ready: true,
@@ -35,6 +38,21 @@ vi.mock("../playback", async (original) => ({
   ...(await original<any>()),
   playManagedResource: fixture.native,
 }));
+vi.mock("@/features/playback/checkPlaybackMapping", () => ({
+  checkPlaybackMapping: fixture.checkMapping,
+}));
+vi.mock("@/features/playback/playbackPriority", async () => {
+  const methods = await import("@/features/playback/playbackMethods");
+  return {
+    ...methods,
+    usePlaybackPriority: () => ({
+      order: fixture.priority ?? methods.DEFAULT_PLAYBACK_PRIORITY,
+      ready: true,
+      error: false,
+      supportsTransport: !!fixture.priority,
+    }),
+  };
+});
 vi.mock("@/features/playback/resourceProfiles", () => ({
   useSourceResourceProfile: (target: string, id: number) => {
     fixture.profile(target, id);
@@ -47,7 +65,11 @@ vi.mock("@/features/playback/resourceProfiles", () => ({
     };
   },
 }));
-vi.mock("@/stores/remoteAccess", () => ({ useUserSideActionsRunHere: () => fixture.bridge }));
+vi.mock("@/stores/remoteAccess", () => ({
+  useUserSideActionsRunHere: () => fixture.bridge,
+  useRemoteAccessStore: (selector: (state: {clientMode: ClientMode}) => unknown) =>
+    selector({clientMode: fixture.relay ? ClientMode.PureClient : ClientMode.AllInOne}),
+}));
 vi.mock("@/utils/clientSurface", () => ({ isDesktopAppWindow: () => fixture.app }));
 vi.mock("@/stores/options", () => ({
   useUiOptionsStore: (selector: any) =>
@@ -104,9 +126,12 @@ const clickPlay = () =>
   act(async () => fireEvent.click(screen.getByRole("button", { name: "common.action.play" })));
 
 beforeEach(() => {
+  fixture.priority = undefined;
+  fixture.checkMapping.mockReset().mockResolvedValue(undefined);
   vi.clearAllMocks();
   fixture.app = false;
   fixture.bridge = false;
+  fixture.relay = false;
   fixture.first = false;
   fixture.choice = undefined;
   fixture.ready = true;
@@ -123,6 +148,38 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("playback bound to a managed resource owner", () => {
+  it("skips a first-ranked built-in viewer for a directory containing only an executable", async () => {
+    fixture.app = fixture.bridge = true;
+    fixture.priority = ["builtIn", "remoteHttp", "remoteMapped", "localNative"];
+    const executable = {origin: DataOrigin.FileSystem, key: "/album/game.exe"};
+    fixture.request.mockImplementation(async operation => ({code: 0, data:
+      operation === "resourceBrowserFiles" ? {items: [], offset: 0, hasMore: false} : [executable]}));
+    show();
+    await clickPlay();
+    expect(fixture.native).toHaveBeenCalledExactlyOnceWith(source, 42, executable, false, "mapped");
+    expect(fixture.window).not.toHaveBeenCalled();
+  });
+  it("opens a nested owner's files in the built-in viewer without querying that owner's local profiles", async () => {
+    fixture.app = fixture.bridge = fixture.relay = true;
+    fixture.priority = ["remoteMapped", "remoteHttp", "localNative", "builtIn"];
+    show();
+    await clickPlay();
+    expect(fixture.profile).toHaveBeenCalledWith(undefined, 42);
+    expect(fixture.window.mock.calls[0][1].onOpenAlternative).toBeUndefined();
+    expect(fixture.native).not.toHaveBeenCalled();
+    expect(fixture.checkMapping).not.toHaveBeenCalled();
+  });
+  it("uses the selected network transport for owner resources, and never repeats an ambiguous launch", async () => {
+    fixture.bridge = fixture.app = fixture.first = true;
+    fixture.priority = ["remoteHttp", "remoteMapped", "builtIn", "localNative"];
+    fixture.request.mockResolvedValue({ code: 0, data: [files[1]] });
+    fixture.native.mockRejectedValueOnce(new Error("Connection lost"));
+    show();
+    await clickPlay();
+    expect(fixture.native).toHaveBeenCalledExactlyOnceWith(source, 42, files[1], false, "http");
+    expect(fixture.window).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Connection lost");
+  });
   it("keeps the original all-in-one control for local resources", () => {
     show({ ...source, isLocal: true });
     expect(screen.getByText("ordinary local playback")).toBeInTheDocument();

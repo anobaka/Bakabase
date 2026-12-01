@@ -51,6 +51,7 @@ using Bootstrap.Components.Storage;
 using Bootstrap.Components.Tasks;
 using Bootstrap.Extensions;
 using Bootstrap.Models.Constants;
+using Bakabase.Modules.Player.Components;
 using Bootstrap.Models.ResponseModels;
 using CliWrap;
 using DotNext.Collections.Generic;
@@ -2376,6 +2377,10 @@ namespace Bakabase.InsideWorld.Business.Services
             try
             {
                 await playableItemProviderService.PlayAsync(resource, origin, key, CancellationToken.None);
+            }
+            catch (PlayerSelectionException ex)
+            {
+                return new PlaybackUnavailableResponse(ex.Reason, ex.Message);
             }
             catch (Exception ex)
             {

@@ -74,7 +74,8 @@ public sealed class RemoteConsoleManager : ManagedServerManager, IMainViewSwitch
     #region IManagedServerService
 
     public override async Task<ManagedServerResponse> PlayManagedResourceAsync(string serverId, int resourceId,
-        DataOrigin origin, string key, string libraryEpoch, bool explicitChoice = false, CancellationToken ct = default)
+        DataOrigin origin, string key, string libraryEpoch, bool explicitChoice = false, CancellationToken ct = default,
+        string? nativeTransport = null)
     {
         if (resourceId <= 0 || string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(libraryEpoch))
             throw new ArgumentException("A resource, playable item and source library identity are required.");
@@ -90,6 +91,8 @@ public sealed class RemoteConsoleManager : ManagedServerManager, IMainViewSwitch
             ["managedLibraryEpoch"] = libraryEpoch,
             ["explicitChoice"] = explicitChoice ? "true" : "false"
         });
+        if (nativeTransport != null)
+            context.Request.QueryString = context.Request.QueryString.Add("nativeTransport", nativeTransport);
         await relay.Services.GetRequiredService<LocalPlayback>().PlayAsync(context, resourceId, origin, key,
             includeLocalPath: true);
         return new ManagedServerResponse(context.Response.StatusCode, "application/json",

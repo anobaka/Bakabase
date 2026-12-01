@@ -6872,6 +6872,11 @@ export interface BakabaseModulesPlayerAbstractionsModelsDomainDevicePlaybackPref
   audio: BakabaseModulesPlayerAbstractionsModelsDomainDevicePlaybackChoice;
   video: BakabaseModulesPlayerAbstractionsModelsDomainDevicePlaybackChoice;
   other: BakabaseModulesPlayerAbstractionsModelsDomainDevicePlaybackChoice;
+  methodPriority?: string[];
+}
+
+export interface BakabaseModulesPlayerAbstractionsModelsDomainDevicePlaybackPriorityInputModel {
+  methodPriority: string[];
 }
 
 export interface BakabaseModulesPlayerAbstractionsModelsInputBatchPlayCandidatesInputModel {
@@ -10906,6 +10911,7 @@ export interface BakabaseServiceControllersManagedLibraryPlayRequest {
   origin: BakabaseAbstractionsModelsDomainConstantsDataOrigin;
   key: string;
   explicitChoice: boolean;
+  nativeTransport?: string;
 }
 
 export interface BakabaseServiceControllersManagedMemoNameInput {
@@ -20333,6 +20339,7 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
         key?: string;
         /** @default false */
         explicitChoice?: boolean;
+        nativeTransport?: string;
       },
       params: RequestParams = {},
     ) =>
@@ -39664,6 +39671,37 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      * @name setDevicePlaybackPreferencesUrl
      */
     setDevicePlaybackPreferencesUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/player/device-playback/preferences`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Player
+     * @name SetDevicePlaybackMethodPriority
+     * @request PATCH:/player/device-playback/preferences
+     */
+    setDevicePlaybackMethodPriority: (
+      data: BakabaseModulesPlayerAbstractionsModelsDomainDevicePlaybackPriorityInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/player/device-playback/preferences`,
+        method: "PATCH",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for setDevicePlaybackMethodPriority
+     * @name setDevicePlaybackMethodPriorityUrl
+     */
+    setDevicePlaybackMethodPriorityUrl: () => {
       const baseUrl = this.baseUrl || "";
       let path = `/player/device-playback/preferences`;
 
