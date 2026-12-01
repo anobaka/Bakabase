@@ -131,10 +131,12 @@ const setStoredTheme = (theme: UiTheme): void => {
 
 const BakabaseContextProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const optionsData = useAppOptionsStore((s) => s.data);
-  const [receivedStartupOptions, setReceivedStartupOptions] = useState(false);
+  const [startupOptions, setStartupOptions] = useState<"loading" | "received" | "unavailable">(
+    "loading",
+  );
   // A full OptionsChanged notification includes the server-owned version. A local
   // preference patch alone cannot initialize the language or analytics consent.
-  const appOptions = receivedStartupOptions || optionsData.version ? optionsData : undefined;
+  const appOptions = startupOptions === "received" || optionsData.version ? optionsData : undefined;
   const [cachedPreference] = useState(getStoredTheme);
   const confirmedPreference = appOptions ? (appOptions.uiTheme ?? UiTheme.FollowSystem) : undefined;
   const preference = confirmedPreference ?? cachedPreference ?? UiTheme.FollowSystem;
@@ -237,18 +239,28 @@ const BakabaseContextProvider: FC<{ children: ReactNode }> = ({ children }) => {
     let mounted = true;
     const initialOptions = useAppOptionsStore.getState();
 
-    BApi.options.getAppOptions().then((r) => {
-      if (!mounted || r.code || !r.data) return;
-      const current = useAppOptionsStore.getState();
+    BApi.options.getAppOptions().then(
+      (r) => {
+        if (!mounted) return;
+        if (r.code || !r.data) {
+          setStartupOptions("unavailable");
+          return;
+        }
+        const current = useAppOptionsStore.getState();
 
-      if (!current.data.version) {
-        // Complete a partial startup patch, keeping the already confirmed changes.
-        current.update({ ...r.data, ...current.data });
-      } else if (current === initialOptions) {
-        current.update(r.data);
-      }
-      setReceivedStartupOptions(true);
-    });
+        if (!current.data.version) {
+          // Complete a partial startup patch, keeping the already confirmed changes.
+          current.update({ ...r.data, ...current.data });
+        } else if (current === initialOptions) {
+          current.update(r.data);
+        }
+        setStartupOptions("received");
+      },
+      () => {
+        // Restricted browsers can open routes even when server preferences are host-only.
+        if (mounted) setStartupOptions("unavailable");
+      },
+    );
 
     // Ask the server which side of the remote-access gate this browser is on, so
     // actions that run on the host (launching a player, opening a folder) can be
@@ -362,7 +374,7 @@ const BakabaseContextProvider: FC<{ children: ReactNode }> = ({ children }) => {
             <div
               className={`${isDarkMode ? "dark" : "light"} h-[100vh] w-[100vw] text-foreground bg-background`}
             >
-              {appOptions ? (
+              {appOptions || startupOptions === "unavailable" ? (
                 children
               ) : (
                 <div className="w-full h-full flex items-center justify-center">

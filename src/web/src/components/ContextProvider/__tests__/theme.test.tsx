@@ -41,6 +41,16 @@ const response = (uiTheme: UiTheme): OptionsResponse => ({
   },
 });
 
+function renderShell() {
+  render(
+    <MemoryRouter>
+      <BakabaseContextProvider>
+        <ThemeProbe />
+      </BakabaseContextProvider>
+    </MemoryRouter>,
+  );
+}
+
 function start() {
   let finish!: (r: OptionsResponse) => void;
 
@@ -50,13 +60,7 @@ function start() {
         finish = resolve;
       }),
   );
-  render(
-    <MemoryRouter>
-      <BakabaseContextProvider>
-        <ThemeProbe />
-      </BakabaseContextProvider>
-    </MemoryRouter>,
-  );
+  renderShell();
 
   return (preference: UiTheme) => act(async () => finish(response(preference)));
 }
@@ -108,6 +112,29 @@ describe("application theme", () => {
     await load(UiTheme.Light);
     expectTheme("dark");
   });
+
+  it.each(["denied", "no data"] as const)(
+    "renders the route using its cached theme when the startup options are unavailable (%s)",
+    async (result) => {
+      const language = vi.spyOn(i18n, "changeLanguage");
+      vi.mocked(initAnalytics).mockClear();
+      localStorage.setItem("bakabase-theme", String(UiTheme.Dark));
+      const request = vi.spyOn(BApi.options, "getAppOptions");
+
+      if (result === "denied") request.mockRejectedValue({ status: 403 });
+      else request.mockResolvedValue({ code: 1 });
+      renderShell();
+      await screen.findByTestId("shell");
+
+      expectTheme("dark");
+      expect(language).not.toHaveBeenCalled();
+      expect(initAnalytics).not.toHaveBeenCalled();
+
+      act(() => useAppOptionsStore.getState().update(response(UiTheme.Light).data!));
+      expectTheme("light");
+      expect(language).toHaveBeenCalledWith("en");
+    },
+  );
 
   it("completes a theme-only startup update before initializing locale and analytics", async () => {
     const language = vi.spyOn(i18n, "changeLanguage");
