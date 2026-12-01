@@ -3,7 +3,7 @@
 import type { Entry } from "@/core/models/FileExplorer/Entry";
 import type { FileExplorerEntryProps } from "../../FileExplorerEntry";
 
-import { ApartmentOutlined, FileZipOutlined, SendOutlined } from "@ant-design/icons";
+import { LuFileArchive, LuFolderInput, LuFolderTree } from "react-icons/lu";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
@@ -37,7 +37,7 @@ const RightOperations = ({ entry, capabilities }: Props) => {
           passwords={entry.passwordsForDecompressing}
           trigger={
             <Button size={"sm"} variant={"ghost"}>
-              <FileZipOutlined className={"text-sm"} />
+              <LuFileArchive className={"text-sm"} />
               {t<string>("fileExplorer.action.decompress")}
             </Button>
           }
@@ -54,7 +54,7 @@ const RightOperations = ({ entry, capabilities }: Props) => {
             });
           }}
         >
-          <ApartmentOutlined className={"text-sm"} />
+          <LuFolderTree className={"text-sm"} />
           {t<string>("fileExplorer.action.wrap")}
         </Button>
       )}
@@ -75,7 +75,7 @@ const RightOperations = ({ entry, capabilities }: Props) => {
             });
           }}
         >
-          <SendOutlined className={"text-sm"} />
+          <LuFolderInput className={"text-sm"} />
           {t<string>("fileExplorer.action.move")}
         </Button>
       )}

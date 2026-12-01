@@ -344,17 +344,8 @@
       }
     }
 
-    .entry-inline-operations {
-      gap: 1px;
-
-      > * {
-        margin-left: 3px;
-      }
-    }
-
     .entry-right-operations {
-      margin-left: 8px;
-      gap: 3px;
+      gap: 2px;
 
       button {
         height: 26px;

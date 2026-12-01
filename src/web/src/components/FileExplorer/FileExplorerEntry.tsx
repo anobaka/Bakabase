@@ -7,15 +7,13 @@ import type { EditableFileNameRef } from "./components/EditableFileName";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CloseCircleOutlined,
-  EyeOutlined,
-  FileOutlined,
   FolderOpenOutlined,
 } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useUpdate, useUpdateEffect } from "react-use";
 import { List } from "react-virtualized";
-import { AiOutlinePlayCircle } from "react-icons/ai";
-import { BsCollectionPlayFill } from "react-icons/bs";
+import { FiMoreHorizontal, FiPlayCircle } from "react-icons/fi";
+import { LuListVideo } from "react-icons/lu";
 
 import OperationButton from "./components/OperationButton";
 import EditableFileName from "./components/EditableFileName";
@@ -32,7 +30,6 @@ import {
   Entry,
   EntryProperty,
   EntryStatus,
-  IwFsEntryAction,
   MainLineHeight,
 } from "@/core/models/FileExplorer/Entry";
 import { pageChildren } from "@/core/models/FileExplorer/DirectoryPage";
@@ -43,7 +40,7 @@ import { MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY } from "@/components/Window/persist
 import BApi from "@/sdk/BApi";
 import { localizeBTask } from "@/core/bTaskLocalization";
 import "./FileExplorerEntry.scss";
-import { Button, Chip, Modal, Spinner } from "@/components/bakaui";
+import { Button, Modal, Popover, Spinner } from "@/components/bakaui";
 
 import TailingOperations from "./components/TailingOperations";
 import LeftIcon from "./components/LeftIcon";
@@ -67,6 +64,7 @@ export type FileExplorerEntryProps = {
   onChildrenLoaded?: (e: Entry) => void;
   /** Natural row height, independent of the virtual list's current viewport. */
   onContentHeightChange?: (height: number) => void;
+  onRowMount?: (entry: Entry, row: HTMLElement) => void;
   filter?: IEntryFilter;
   expandable?: boolean;
   capabilities?: Capability[];
@@ -94,6 +92,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     capabilities,
     onChildrenLoaded,
     onContentHeightChange,
+    onRowMount,
     onContextMenu = (e, entry) => {},
     onLoadFail = (rsp, entry) => {},
     expandable = true,
@@ -144,7 +143,11 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
   }, [propsEntry]);
 
   // Functions
-  const currentEntryDomRef = useRef<any>();
+  const currentEntryDomRef = useRef<HTMLDivElement | null>(null);
+  const setRowElement = useCallback((element: HTMLDivElement | null) => {
+    currentEntryDomRef.current = element;
+    if (element) onRowMount?.(propsEntry, element);
+  }, [propsEntry, onRowMount]);
   const editableFileNameRef = useRef<EditableFileNameRef>(null);
 
   const initialize = useCallback(async (e: Entry) => {
@@ -169,7 +172,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
           entryRef.current.selected = selected;
           if (selected) {
             log("Focus");
-            currentEntryDomRef.current?.focus();
+            currentEntryDomRef.current?.focus({ preventScroll: true });
           }
           forceUpdate();
         }
@@ -277,41 +280,6 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     initialize(entry).catch((e) => log("Failed to initialize entry", e));
   }, [entry]);
 
-  const renderFileSystemInfo = useCallback(() => {
-    // log('Rendering fs info');
-    const en = entryRef.current;
-
-    if (en.type != IwFsType.Invalid) {
-      const elements: any[] = [];
-
-      if (
-        en.childrenCount != undefined &&
-        en.isDirectoryOrDrive &&
-        en.properties.includes(EntryProperty.ChildrenCount)
-      ) {
-        elements.push(
-          <Chip key="children-count" color={"secondary"} size={"sm"} variant={"light"}>
-            <FileOutlined className={"text-sm"} />
-            {en.childrenCount}
-          </Chip>,
-        );
-      }
-      if (en.size != undefined && Number.isFinite(en.size) && en.size >= 0 && en.properties.includes(EntryProperty.Size)) {
-        elements.push(
-          <Chip key="size" color={"secondary"} size={"sm"} variant={"light"}>
-            {humanFileSize(en.size, false)}
-          </Chip>,
-        );
-      }
-
-      if (elements.length > 0) {
-        return <div className={"flex items-center"}>{elements}</div>;
-      }
-    }
-
-    return;
-  }, []);
-
   // Shallow compare for style objects (faster than deep-diff)
   const shallowStyleEqual = useCallback((a: any, b: any): boolean => {
     if (a === b) return true;
@@ -387,7 +355,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
           afterPlayedFirstFile={afterPlayedFirstFile}
           capabilities={capabilities}
           entry={e}
-          expandable={e.expandable}
+          expandable={expandable}
+          onRowMount={onRowMount}
           filter={filter}
           renderAfterName={renderAfterName}
           renderBeforeRightOperations={renderBeforeRightOperations}
@@ -402,6 +371,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     },
     [
       childrenVersion,
+      expandable,
+      onRowMount,
       onDoubleClick,
       renderAfterName,
       renderBeforeRightOperations,
@@ -583,8 +554,6 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     forceUpdate();
   }, [filter]);
 
-  const { actions } = entryRef.current;
-
   const renderTaskError = useCallback(() => {
     const task = entryRef.current.task && localizeBTask(entryRef.current.task, i18n.language);
 
@@ -716,6 +685,58 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
   // log('entryRef.current.isRoot', entryRef.current.isRoot);
   // log('domRef.current.clientWidth', domRef.current?.clientWidth);
 
+  const count = entry.type !== IwFsType.Invalid && entry.isDirectoryOrDrive &&
+    entry.properties.includes(EntryProperty.ChildrenCount) ? entry.childrenCount : undefined;
+  const bytes = entry.type !== IwFsType.Invalid && entry.properties.includes(EntryProperty.Size) ?
+    entry.size : undefined;
+  const size = bytes != null && Number.isFinite(bytes) && bytes >= 0 ? humanFileSize(bytes, false) : undefined;
+  const rowWidth = entry.parent?.childrenWidth;
+  const useOverflow = rowWidth != null && rowWidth > 0 && rowWidth <= 560 &&
+    !entry.passive && capabilities?.some(c =>
+      ["play", "play-first-file", "decompress", "move", "wrap", "extract", "create-directory"].includes(c));
+  const operationButtons = !entry.passive && (
+    <>
+      <div className="entry-inline-operations">
+        {((entry.childrenCount ?? 0) > 0 || !entry.isDirectoryOrDrive) &&
+          capabilities?.includes("play-first-file") && (
+            <Tooltip content={t<string>("fileExplorer.tip.quickPreviewUsingDefaultApp")}>
+              <OperationButton
+                isIconOnly
+                aria-label={t("fileExplorer.tip.quickPreviewUsingDefaultApp")}
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  playFirstFile();
+                }}
+              >
+                <FiPlayCircle aria-hidden />
+              </OperationButton>
+            </Tooltip>
+          )}
+        {capabilities?.includes("play") && (
+          <Tooltip content={t<string>("fileExplorer.tip.openInMediaPlayer")}>
+            <OperationButton
+              isIconOnly
+              aria-label={t("fileExplorer.tip.openInMediaPlayer")}
+              onPress={(e) => {
+                play(entryRef.current);
+              }}
+            >
+              <LuListVideo aria-hidden />
+            </OperationButton>
+          </Tooltip>
+        )}
+        <TailingOperations
+          capabilities={capabilities}
+          entry={entry}
+          onEnterDirectory={onEnterDirectory}
+        />
+      </div>
+      <div className="entry-right-operations">
+        <RightOperations capabilities={capabilities} entry={entry} />
+      </div>
+    </>
+  );
+
   return (
     <div
       ref={domCallback}
@@ -723,6 +744,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
       style={propsStyle}
       onDoubleClick={(e) => {
         e.stopPropagation();
+        if ((e.target as Element).closest("button, input, [data-row-actions]")) return;
         log("Double clicked", entryRef.current);
         onDoubleClick?.(e, entryRef.current);
       }}
@@ -731,27 +753,18 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
         <div
           className="entry-main-container relative w-full shrink-0 border-b border-[var(--theme-file-processor-entry-divider)]"
           style={{ height: MainLineHeight, minHeight: MainLineHeight, maxHeight: MainLineHeight }}
-          role="button"
-          tabIndex={0}
-          onClick={(e) => {
-            e.stopPropagation();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              e.stopPropagation();
-            }
-          }}
+          role="presentation"
+          onClick={event => event.stopPropagation()}
         >
           {entryRef.current.type == IwFsType.Invalid && (
             <div className="absolute inset-0 z-[2] cursor-not-allowed bg-red-700/10 backdrop-blur-[1px]" />
           )}
           {entryRef.current.task && <TaskOverlay task={entryRef.current.task} />}
           <div
-            ref={(r) => {
-              currentEntryDomRef.current = r;
-            }}
-            className={`entry-main box-content flex items-center justify-between h-6 py-[5px] pl-1 pr-2 relative rounded-md mx-1 border-l-[3px] border-l-transparent transition-all duration-150 ${entryRef.current?.selected ? "selected" : ""} ${entryRef.current.expanded ? "border-b-[var(--theme-border-color)]" : ""} ${isDragOver ? "bg-primary/20 border-l-primary" : ""} ${clipboardStore.paths.includes(entryRef.current.path) ? (clipboardStore.mode === "cut" ? "opacity-50 border-l-warning" : "border-l-success") : ""}`}
+            ref={setRowElement}
+            data-entry-path={entry.path}
+            aria-pressed={entry.selected}
+            className={`entry-main entry-keydown-listener flex items-center relative mx-0.5 rounded-md border-l-2 border-l-transparent ${entry.selected ? "selected" : ""} ${isDragOver ? "bg-primary/20 border-l-primary" : ""} ${clipboardStore.paths.includes(entry.path) ? (clipboardStore.mode === "cut" ? "opacity-50 border-l-warning" : "border-l-success") : ""}`}
             draggable={
               !!capabilities?.includes("move") &&
               !entryRef.current.isDrive &&
@@ -772,6 +785,10 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
+                if ((e.target as Element).closest("button, input, [data-row-actions]")) {
+                  e.stopPropagation();
+                  return;
+                }
                 e.preventDefault();
                 const r = !switchSelective || switchSelective(entryRef.current);
 
@@ -866,24 +883,17 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
               }
             }}
           >
-            <div
-              className={`flex items-center flex-1 overflow-hidden text-sm gap-0.5 ${entry.passive ? "opacity-60" : entry.isDirectoryOrDrive ? "font-medium" : "font-normal opacity-90"}`}
-            >
-              <div className="things-before-name flex items-center">
-                <LeftIcon entry={entryRef.current} expandable={expandable} loading={loading} />
-                {entryRef.current && (
-                  <div
-                    className={`flex items-center justify-center mr-1.5 ${entry.isDirectoryOrDrive ? "w-5 h-5 min-w-5 max-w-5 min-h-5 max-h-5" : "w-4 h-4 min-w-4 max-w-4 min-h-4 max-h-4"}`}
-                  >
-                    <FileSystemEntryIcon
-                      metadataOnly={!!entry.root.directoryPage}
-                      path={entryRef.current.path}
-                      size={entry.isDirectoryOrDrive ? 18 : 16}
-                      type={entry.isDirectoryOrDrive ? IconType.Directory : IconType.Dynamic}
-                    />
-                  </div>
-                )}
-              </div>
+            <div className={`entry-name-block flex min-w-0 flex-1 items-center text-sm ${entry.passive ? "opacity-60" : entry.isDirectoryOrDrive ? "font-medium" : "font-normal"}`}>
+              <LeftIcon entry={entry} expandable={expandable} loading={loading} />
+              <span className="mr-1.5 flex w-5 shrink-0 justify-center">
+                <FileSystemEntryIcon
+                  expanded={entry.expanded}
+                  metadataOnly={!!entry.root.directoryPage}
+                  path={entry.path}
+                  size={entry.isDirectoryOrDrive ? 18 : 16}
+                  type={entry.isDirectoryOrDrive ? IconType.Directory : IconType.Dynamic}
+                />
+              </span>
               <EditableFileName
                 ref={editableFileNameRef}
                 disabled={
@@ -897,84 +907,46 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
                 name={entry.name}
                 path={entry.path}
               />
-              <div className="entry-inline-operations flex items-center [&>*]:whitespace-nowrap [&>*]:flex [&>*]:items-center [&>*]:ml-1.5">
-                {actions.includes(IwFsEntryAction.Play) && capabilities?.includes("play") && (
-                  <OperationButton
-                    isIconOnly
-                    color={"primary"}
-                    onClick={(e) => {
-                      play(entryRef.current);
-                    }}
-                  >
-                    <EyeOutlined className={"text-base"} />
-                  </OperationButton>
-                )}
-                &nbsp;
-                {((entry.childrenCount && entry.childrenCount > 0) || !entry.isDirectoryOrDrive) &&
-                  capabilities?.includes("play-first-file") && (
-                    <Tooltip content={t<string>("fileExplorer.tip.quickPreviewUsingDefaultApp")}>
-                      <OperationButton
-                        isIconOnly
-                        onClick={async (e) => {
-                          e.stopPropagation();
-                          playFirstFile();
-                        }}
-                      >
-                        <AiOutlinePlayCircle className={"text-base"} />
-                      </OperationButton>
-                    </Tooltip>
-                  )}
-                {capabilities?.includes("play") && (
-                  <Tooltip content={t<string>("fileExplorer.tip.openInMediaPlayer")}>
-                    <OperationButton
-                      isIconOnly
-                      color={"success"}
-                      onPress={(e) => {
-                        play(entryRef.current);
-                      }}
-                    >
-                      <BsCollectionPlayFill className={"text-base"} />
-                    </OperationButton>
-                  </Tooltip>
-                )}
-                <TailingOperations
-                  capabilities={capabilities}
-                  entry={entry}
-                  onEnterDirectory={onEnterDirectory}
-                />
-                {renderFileSystemInfo()}
-                {renderTaskError()}
-                {renderAfterName && (
-                  <div
-                    className="ml-1.5"
-                    role="button"
-                    tabIndex={0}
-                    onClick={(e) => e.stopPropagation()}
-                    onContextMenu={(e) => e.stopPropagation()}
-                    onDoubleClick={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => e.stopPropagation()}
-                    onMouseDown={(e) => e.stopPropagation()}
-                  >
-                    {renderAfterName(entry)}
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="entry-right-operations flex items-center justify-end ml-3 gap-1">
-              {renderBeforeRightOperations && (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={(e) => e.stopPropagation()}
-                  onDoubleClick={(e) => e.stopPropagation()}
-                  onKeyDown={(e) => e.stopPropagation()}
-                  onMouseDown={(e) => e.stopPropagation()}
-                >
-                  {renderBeforeRightOperations(entry)}
+              {renderAfterName && (
+                <div role="presentation" className="entry-decoration" onClick={e => e.stopPropagation()}
+                  onContextMenu={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}
+                  onKeyDown={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()}>
+                  {renderAfterName(entry)}
                 </div>
               )}
-              <RightOperations capabilities={capabilities} entry={entryRef.current} />
             </div>
+            {renderTaskError()}
+            {renderBeforeRightOperations && (
+              <div role="presentation" className="entry-decoration" onClick={e => e.stopPropagation()}
+                onDoubleClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
+                onMouseDown={e => e.stopPropagation()}>
+                {renderBeforeRightOperations(entry)}
+              </div>
+            )}
+            {useOverflow ? (
+              <Popover placement="bottom-end" trigger={
+                <OperationButton isIconOnly aria-label={t("fileExplorer.row.actions", { name: entry.name })}>
+                  <FiMoreHorizontal aria-hidden />
+                </OperationButton>
+              }>
+                <div role="presentation" className="file-explorer-action-popover" data-row-actions=""
+                  onClick={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
+                  <div className="break-all px-2 py-1 text-xs text-default-500">{entry.path}</div>
+                  {operationButtons}
+                </div>
+              </Popover>
+            ) : (
+              <div role="presentation" className="entry-operations" data-row-actions="" onClick={e => e.stopPropagation()}
+                onDoubleClick={e => e.stopPropagation()}>
+                {operationButtons}
+              </div>
+            )}
+            {(count != null || size != null) && (
+              <div className="entry-metadata">
+                {count != null && <span>{t("fileExplorer.selection.total", { count })}</span>}
+                {size != null && <span>{size}</span>}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -984,7 +956,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
             className={`children-container flex-1 overflow-hidden ${
               entryRef.current.isRoot
                 ? ""
-                : "pl-[8px] ml-[18px] border-l border-[var(--theme-file-processor-entry-divider)] hover:border-l-primary/50 transition-colors"
+                : "pl-[7px] ml-[18px] border-l border-[var(--theme-file-processor-entry-divider)] hover:border-l-primary/50 transition-colors"
             }`}
           >
             {entryRef.current.childrenHeight > 0 && (

@@ -33,14 +33,14 @@ import { pageChildren, type ExplorerDirectoryPage } from "@/core/models/FileExpl
 import EventListener, { SelectionMode } from "./components/EventListener";
 import ContextMenu from "./components/ContextMenu";
 import { FileSystemTreeEntryCapabilityMap } from "./models";
-import { canDeleteEntry } from "./utils";
+import { adjacentTreeEntry, canDeleteEntry } from "./utils";
 import Shortcuts from "./components/Shortcuts";
 import FileExplorerEntry from "./FileExplorerEntry";
 import DeleteConfirmationModal from "./components/DeleteConfirmationModal";
 import WrapModal from "./components/WrapModal";
 import ExtractModal from "./components/ExtractModal";
 
-import { Entry, MainLineHeight } from "@/core/models/FileExplorer/Entry";
+import { Entry, EntryStatus, MainLineHeight } from "@/core/models/FileExplorer/Entry";
 import { IwFsType } from "@/sdk/constants";
 import BApi from "@/sdk/BApi";
 import { buildLogger, getStandardParentPath, standardizePath } from "@/components/utils";
@@ -126,7 +126,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
       onNavigationStart,
       canNavigateToPath,
       defaultSelectedPath,
-      expandable = false,
+      expandable = true,
       capabilities,
       afterPlayedFirstFile,
       renderAfterName,
@@ -150,6 +150,14 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
 
     const initializedRootRef = useRef<RootEntry>();
     const keyboardScopeRef = useRef<HTMLDivElement>(null);
+    const pendingKeyboardFocus = useRef<Entry>();
+    const focusMountedRow = useCallback((entry: Entry, row: HTMLElement) => {
+      if (pendingKeyboardFocus.current !== entry) return;
+      pendingKeyboardFocus.current = undefined;
+      // Scrolling the virtual list can mount the destination after this key event.
+      if (document.activeElement === keyboardScopeRef.current)
+        row.focus({ preventScroll: true });
+    }, []);
     const initializeSeqRef = useRef(0);
     const acceptedRootRef = useRef<{ model: RootEntry; sequence: number }>();
     const onNavigationStartRef = useRef(onNavigationStart);
@@ -433,6 +441,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
         setSelectedEntries([]);
       }
       setInputValue(root?.path ?? "");
+      pendingKeyboardFocus.current = undefined;
       rootRef.current = root;
       log("root changed", root);
     }, [root]);
@@ -616,7 +625,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
 
     return (
       <div
-        className={`flex min-h-0 flex-col gap-1 ${fitContent ? "" : "h-full max-h-full flex-1"} ${compact ? "file-processor-explorer" : ""}`}
+        className={`flex min-h-0 min-w-0 flex-col gap-1 ${fitContent ? "" : "h-full max-h-full flex-1"} ${compact ? "file-processor-explorer" : ""}`}
       >
         {!directoryPage && <ControlledMenu
           {...menuProps}
@@ -772,38 +781,49 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
                     break;
                   }
                   case "ArrowUp":
-                  case "ArrowDown": {
+                  case "ArrowDown":
+                  case "ArrowLeft":
+                  case "ArrowRight": {
                     if (hasKeyboardModifier(evt)) break;
+                    const horizontal = key === "ArrowLeft" || key === "ArrowRight";
+                    if (horizontal && !expandable) break;
+                    const rowPath = (evt.target as Element).closest<HTMLElement>("[data-entry-path]")?.dataset.entryPath;
+                    const current = rowPath != null ? root.nodeMap[rowPath] :
+                      pendingKeyboardFocus.current ?? selectedEntriesRef.current.at(-1);
+                    let next: Entry | undefined;
                     evt.preventDefault();
-                    const lastSelected =
-                      selectedEntriesRef.current[selectedEntriesRef.current.length - 1];
-                    const parent = lastSelected?.parent ?? rootRef.current;
-
-                    if (parent && parent.filteredChildren.length > 0) {
-                      let currentIndex = lastSelected
-                        ? parent.filteredChildren.indexOf(lastSelected)
-                        : -1;
-
-                      let newIndex: number;
-
-                      if (key === "ArrowUp") {
-                        newIndex =
-                          currentIndex <= 0 ? parent.filteredChildren.length - 1 : currentIndex - 1;
-                      } else {
-                        newIndex =
-                          currentIndex >= parent.filteredChildren.length - 1 ? 0 : currentIndex + 1;
+                    if (key === "ArrowRight") {
+                      if (!current?.expandable || current.status !== EntryStatus.Default) break;
+                      if (!current.expanded) {
+                        current.expand();
+                        break;
                       }
-
-                      const newEntry = parent.filteredChildren[newIndex];
-
-                      if (newEntry) {
-                        for (const se of selectedEntriesRef.current) {
-                          se.select(false);
-                        }
-                        newEntry.select(true);
-                        setSelectedEntries([newEntry]);
-                        parent.ref?.scrollTo(newEntry.path);
+                      next = current.filteredChildren[0];
+                    } else if (key === "ArrowLeft") {
+                      if (current?.expanded) {
+                        current.collapse();
+                        break;
                       }
+                      if (current?.parent !== root) next = current?.parent;
+                    } else {
+                      next = adjacentTreeEntry(root, current, key === "ArrowUp");
+                    }
+                    if (!next) break;
+                    pendingKeyboardFocus.current = next;
+                    keyboardScopeRef.current?.focus({ preventScroll: true });
+                    if (selectable !== "disabled") {
+                      for (const item of selectedEntriesRef.current) if (item !== next) item.select(false);
+                      next.select(true);
+                      selectedEntriesRef.current = [next];
+                      setSelectedEntries([next]);
+                      shiftSelectionStartRef.current = next;
+                    }
+                    next.parent?.ref?.scrollTo(next.path);
+                    const row = next.dom?.querySelector<HTMLElement>(".entry-main");
+                    if (row?.isConnected) {
+                      pendingKeyboardFocus.current = undefined;
+                      row.focus({ preventScroll: true });
+                      row.scrollIntoView?.({ block: "nearest", inline: "nearest" });
                     }
                     break;
                   }
@@ -1070,7 +1090,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
               {t<string>("Recycle bin")}
             </Button>
           )}
-          {keyboard && <Shortcuts capabilities={capabilities} />}
+          {keyboard && <Shortcuts capabilities={capabilities} expandable={expandable} />}
           {/*
             Said once, where the paths are read. Everything in this tree is a path on
             the machine holding the files, and typing one from this computer into the
@@ -1174,6 +1194,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
             contentHeight?.rootId === root.id ? contentHeight.height : MainLineHeight * 6)) } : undefined}>
           <FileExplorerEntry
             key={root.id}
+            onRowMount={focusMountedRow}
             afterPlayedFirstFile={afterPlayedFirstFile}
             capabilities={capabilities}
             entry={root}
@@ -1245,7 +1266,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
             }}
             onDoubleClick={(evt, en) => {
               if (!onDoubleClick || onDoubleClick(evt, en)) {
-                if (en.expandable) {
+                if (expandable && en.expandable) {
                   if (en.expanded) {
                     en.collapse();
                   } else {

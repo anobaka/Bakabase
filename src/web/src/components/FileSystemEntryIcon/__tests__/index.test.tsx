@@ -91,6 +91,18 @@ describe("filesystem icons", () => {
     expect(container.querySelector("svg")).not.toBeNull();
   });
 
+  it("distinguishes open folders and media types when only metadata is available", async () => {
+    const { container, rerender } = await render(<FileSystemEntryIcon metadataOnly size={18} type={IconType.Directory} />);
+    const closed = container.querySelector("svg")!.innerHTML;
+    await rerender(<FileSystemEntryIcon expanded metadataOnly size={18} type={IconType.Directory} />);
+    expect(container.querySelector("svg")!.innerHTML).not.toBe(closed);
+    await rerender(<FileSystemEntryIcon metadataOnly path="/albums/recording.FLAC" size={16} type={IconType.Dynamic} />);
+    expect(container.querySelector("svg")).toHaveClass("entry-icon-media");
+    await rerender(<FileSystemEntryIcon metadataOnly path="/albums/cover.jpg" size={16} type={IconType.Dynamic} />);
+    expect(container.querySelector("svg")).toHaveClass("entry-icon-image");
+    expect(getIconData).not.toHaveBeenCalled();
+  });
+
   it("loads desktop icons once their runtime context is available", async () => {
     useAppContextStore.setState({ bApi2: null });
     getIconData.mockResolvedValue({ code: 0, data: iconData });
