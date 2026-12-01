@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   LuHelpCircle,
@@ -39,9 +39,20 @@ export default function Navigation() {
   const [savingCollapse, setSavingCollapse] = useState(false);
   const [savingTheme, setSavingTheme] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const restoreToggleFocus = useRef(false);
   const syncIndicator = useDataSyncStatusIndicator(collapsed, () => setMoreOpen(false));
 
+  useLayoutEffect(() => {
+    if (restoreToggleFocus.current && !savingCollapse) {
+      restoreToggleFocus.current = false;
+      if (document.activeElement === document.body) {
+        toggleRef.current?.focus({ preventScroll: true });
+      }
+    }
+  }, [collapsed, savingCollapse]);
+
   const toggleCollapsed = async () => {
+    restoreToggleFocus.current = true;
     setSavingCollapse(true);
     try {
       const options = { isMenuCollapsed: !collapsed };
@@ -50,7 +61,6 @@ export default function Navigation() {
       if (!result.code) {
         setMoreOpen(false);
         useUiOptionsStore.getState().update(options);
-        requestAnimationFrame(() => toggleRef.current?.focus({ preventScroll: true }));
       }
     } catch {
       // The API client reports write failures. Keep the current layout available for retry.
