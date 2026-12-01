@@ -81,6 +81,9 @@ export function createDefaultFilterConfig(
 
   return {
     api: {
+      recentScope: JSON.stringify(owner
+        ? [owner.serverId, owner.libraryEpoch]
+        : sources?.map(source => [source.serverId, source.libraryEpoch, source.available])),
       getProperty: async (filter) => {
         if (filter.propertyPool == null || filter.propertyId == null) return undefined;
         const unified = shouldUnifyLibraries(filter);
@@ -185,6 +188,7 @@ export function createDefaultFilterConfig(
             async (source) => {
               const response = await createResourceApi(source).options.getRecentResourceFilters();
 
+              if (response.code) throw new Error(response.message);
               return (response.data ?? []).map((filter) => ({
                 ...filter,
                 owner: { serverId: source.serverId, libraryEpoch: source.libraryEpoch },
@@ -201,6 +205,7 @@ export function createDefaultFilterConfig(
         }
         const response = await api.options.getRecentResourceFilters();
 
+        if (response.code) throw new Error(response.message);
         return (response.data || []).map((filter) => ({
           ...filter,
           ...(owner ? { owner } : {}),

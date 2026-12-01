@@ -7,11 +7,12 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { MdOutlineFilterAltOff } from "react-icons/md";
 
+import { childrenOf as orderedChildren } from "@/components/ResourceFilter/utils/filterTree";
 import { GroupCombinator } from "@/components/ResourceFilter/models";
 import { getOperationDisplay } from "@/components/ResourceFilter/components/Filter/utils";
 import { filterValueToText } from "@/pages/resource/utils/filterValueToText";
 import {
-  effectiveFiltersOf,
+  filterIsEffective,
   groupHasContent,
   hasSearchSummary,
 } from "@/pages/resource/utils/searchSummary";
@@ -30,21 +31,10 @@ const MaxRowsPerGroup = 10;
 const truncate = (text: string) =>
   text.length > MaxValueLength ? `${text.slice(0, MaxValueLength)}…` : text;
 
-type GroupChild =
-  | { kind: "filter"; filter: SearchFilter }
-  | { kind: "group"; group: SearchFilterGroup };
-
-/**
- * A group's rows, in the order they read: own filters first, then subgroups.
- * A filter the user never gave a value to is left out — it doesn't narrow the
- * search, so naming it here would only describe a criterion that never ran.
- */
-const childrenOf = (group: SearchFilterGroup): GroupChild[] => [
-  ...effectiveFiltersOf(group).map((filter) => ({ kind: "filter" as const, filter })),
-  ...(group.groups ?? [])
-    .filter(groupHasContent)
-    .map((child) => ({ kind: "group" as const, group: child })),
-];
+const childrenOf = (group: SearchFilterGroup) =>
+  orderedChildren(group).filter((child) =>
+    child.kind === "filter" ? filterIsEffective(child.node) : groupHasContent(child.node),
+  );
 
 /**
  * One filter rendered as `property operator value`. The three parts are
@@ -106,9 +96,9 @@ const GroupNode = ({ group }: { group: SearchFilterGroup }): React.ReactElement 
           {i > 0 && <span className="shrink-0 text-[10px] text-default-400">{combinator}</span>}
           <div className="min-w-0">
             {child.kind === "filter" ? (
-              <FilterRow filter={child.filter} />
+              <FilterRow filter={child.node} />
             ) : (
-              <GroupNode group={child.group} />
+              <GroupNode group={child.node} />
             )}
           </div>
         </div>
@@ -185,9 +175,9 @@ const SearchSummary = ({ form, loading }: Props) => {
         <Row key={i} label={i === 0 ? t<string>("resource.tab.summary.filters") : rootCombinator}>
           <div className={group?.disabled ? "opacity-40" : ""}>
             {child.kind === "filter" ? (
-              <FilterRow filter={child.filter} />
+              <FilterRow filter={child.node} />
             ) : (
-              <GroupNode group={child.group} />
+              <GroupNode group={child.node} />
             )}
           </div>
         </Row>

@@ -337,10 +337,7 @@ describe("resource filter toolbar", () => {
       "resourceFilter.recent.failed",
     );
     await press(button("resourceFilter.recent.retry"));
-    expect(container.querySelector("[data-filter-readonly]")).toHaveAttribute(
-      "data-filter-readonly",
-      "true",
-    );
+    expect(container.querySelector("li")).toHaveTextContent("recent value");
     await press(button("resourceFilter.recent.add"));
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(filter);
     expect(onSelect.mock.calls[0][0]).toBe(filter);

@@ -11,12 +11,14 @@ import { act } from "react-dom/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import FilterPanel from "..";
-import { requiresAdvancedFilterMode } from "../utils";
 
+import { resourceStatusOptions, setRootStatus } from "../../../utils/resourceStatusFilters";
 import { GroupCombinator } from "@/components/ResourceFilter/models";
-import { FilterDisplayMode, PropertyPool, SearchOperation } from "@/sdk/constants";
+import { PropertyPool, SearchOperation } from "@/sdk/constants";
 
 const state = vi.hoisted(() => ({
+  createPortal: vi.fn(),
+  removeMissing: vi.fn(),
   controller: undefined as ResourceFilterControllerProps | undefined,
   sources: [] as ManagementSource[],
 }));
@@ -25,6 +27,7 @@ vi.mock("@/features/management/resourceSourcesContext", () => ({
 }));
 vi.mock("@/components/bakaui", async () => ({
   ...(await vi.importActual("@heroui/react")),
+  toast: { success: vi.fn(), danger: vi.fn() },
   Popover: (await import("@/components/bakaui/components/Popover")).default,
 }));
 vi.mock("@/components/ResourceFilter", async () => ({
@@ -38,15 +41,17 @@ vi.mock("../OrderSelector", () => ({ default: () => null }));
 vi.mock("../ShortcutsButton", () => ({ default: () => null }));
 vi.mock("../MiscellaneousOptions", () => ({ default: () => null }));
 vi.mock("@/components/Playlist", () => ({ PlaylistCollection: () => null }));
-vi.mock("@/components/Resource/components/CreatePlaceholderResourcesModal", () => ({
-  default: () => null,
-}));
+vi.mock("@/sdk/BApi", async (importOriginal) => {
+  const { default: api } = await importOriginal<typeof import("@/sdk/BApi")>();
+  return {
+    default: {
+      ...api,
+      resource: { ...api.resource, removeFilesMissingResourceRecords: state.removeMissing },
+    },
+  };
+});
 vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
-  useBakabaseContext: () => ({ createPortal: vi.fn() }),
-}));
-vi.mock("@/components/utils.tsx", () => ({
-  buildLogger: () => () => {},
-  useTraceUpdate: () => {},
+  useBakabaseContext: () => ({ createPortal: state.createPortal }),
 }));
 vi.mock("@/hooks/useReferenceValueResourceCounts", () => ({
   ReferenceValueSearchProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -151,7 +156,7 @@ describe("restored resource filter mode", () => {
       const onSearch = vi.fn().mockResolvedValue(undefined);
       const onSearchFormLiveChange = vi.fn();
       await render(searchForm, { onSearch, onSearchFormLiveChange });
-      expect(state.controller!.filterDisplayMode).toBe(FilterDisplayMode.Advanced);
+      expect(state.controller!.editableTree).toBe(true);
       expect(state.controller!.filterGroupsPrefix).toBeUndefined();
       expect(state.controller!.group).toBe(searchForm.group);
       expect(searchForm).toEqual(original);
@@ -169,26 +174,47 @@ describe("restored resource filter mode", () => {
     },
   );
 
-  it("promotes a mounted simple panel when a complex saved query arrives", async () => {
+  it("keeps a restored complex query editable in the same tree", async () => {
     await render(form(structuredClone(plainGroup)));
-    expect(state.controller!.filterDisplayMode).toBe(FilterDisplayMode.Simple);
+    expect(state.controller!.editableTree).toBe(true);
     const restored = form(structuredClone(advancedCases[3][1]));
     const original = structuredClone(restored);
     const onSearch = vi.fn();
     await render(restored, { onSearch });
-    expect(state.controller!.filterDisplayMode).toBe(FilterDisplayMode.Advanced);
+    expect(state.controller!.editableTree).toBe(true);
     expect(state.controller!.group).toBe(restored.group);
     expect(restored).toEqual(original);
     expect(onSearch).not.toHaveBeenCalled();
   });
 
-  it("preserves the user's advanced mode when the restored query needs only simple controls", async () => {
-    await render(form());
-    expect(state.controller!.filterDisplayMode).toBe(FilterDisplayMode.Simple);
-    await act(async () => state.controller!.onFilterDisplayModeChange!(FilterDisplayMode.Advanced));
-    await render(form(structuredClone(plainGroup)));
-    expect(state.controller!.filterDisplayMode).toBe(FilterDisplayMode.Advanced);
-    expect(requiresAdvancedFilterMode(undefined)).toBe(false);
-    expect(requiresAdvancedFilterMode(plainGroup)).toBe(false);
+  it("uses the guarded missing-file cleanup only after confirming the selected local IDs", async () => {
+    const onSearch = vi.fn();
+    await render(form(setRootStatus(undefined, resourceStatusOptions[0], true)), {
+      selectedResourceIds: [7, 9],
+      selectedResourceCount: 2,
+      totalFilteredResourceCount: 51,
+      onSearch,
+    });
+    const remove = host.querySelector<HTMLButtonElement>('[aria-label="resource.review.remove"]')!;
+    await act(async () => remove.click());
+    expect(state.removeMissing).not.toHaveBeenCalled();
+    const confirm = state.createPortal.mock.lastCall![1];
+    state.removeMissing.mockResolvedValueOnce({ code: 0, data: 1 });
+    await act(async () => {
+      await confirm.onOk();
+    });
+    expect(state.removeMissing).toHaveBeenCalledExactlyOnceWith([7, 9]);
+    expect(onSearch).toHaveBeenCalledWith({ page: 1 }, false);
+  });
+
+  it("selects every matching ID with one checkbox and links the plus to library settings", async () => {
+    const onSelectAllChange = vi.fn();
+    await render(form(), { resourceCount: 50, totalFilteredResourceCount: 833, onSelectAllChange });
+    const checkbox = host.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+    expect(checkbox).toHaveAttribute("aria-label", "resource.search.selectAllFiltered");
+    await act(async () => checkbox.click());
+    expect(onSelectAllChange).toHaveBeenCalledWith(true, true);
+    expect(host.querySelector('a[href="#/path-mark-config"]')).not.toBeNull();
+    expect(host.querySelector('a[href*="filesMissing"]')).toBeNull();
   });
 });

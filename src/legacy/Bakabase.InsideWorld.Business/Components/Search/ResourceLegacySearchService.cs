@@ -171,11 +171,12 @@ namespace Bakabase.InsideWorld.Business.Components.Search
                             }
                         }
 
-                        var getValue = SpecificEnumUtils<InternalProperty>.Values.ToDictionary(d => d, d => d switch
+                        var requestedIds = internalPropertyFilters.Select(f => (InternalProperty)f.PropertyId).Distinct();
+                        var getValue = requestedIds.ToDictionary(d => d, d => d switch
                         {
                             InternalProperty.Filename => (Func<Abstractions.Models.Domain.Resource, object?>) (r => r.FileName),
                             InternalProperty.DirectoryPath => r => r.Directory,
-                            InternalProperty.RootPath when candidatesOnly => r => r.Path,
+                            InternalProperty.RootPath => r => r.Path,
                             InternalProperty.CreatedAt => r => r.CreatedAt,
                             // No files, no file times — mirrors the index, which does not record
                             // these for a resource without a path.
@@ -186,11 +187,12 @@ namespace Bakabase.InsideWorld.Business.Components.Search
                             InternalProperty.ParentResource => r => r.ParentId?.ToString(),
                             InternalProperty.PlayedAt => r => r.PlayedAt,
                             InternalProperty.HasLocalPath => r => r.HasLocalPath,
+                            InternalProperty.HasResourceMark => r => r.HasResourceMark,
                             InternalProperty.FilesMissing => r => r.FilesMissing,
                             InternalProperty.CollectionMulti => r => resourceCollectionMap?.GetValueOrDefault(r.Id),
-                            InternalProperty.Source when candidatesOnly => r => r.SourceLinks?
+                            InternalProperty.Source => r => r.SourceLinks?
                                 .Select(link => ((int)link.Source).ToString()).Distinct().ToList(),
-                            InternalProperty.HealthScore when candidatesOnly => r => r.HealthScore,
+                            InternalProperty.HealthScore => r => r.HealthScore,
                             _ => null
                         });
                         context.PropertyValueMap[PropertyPool.Internal] = getValue.Where(x => x.Value != null)

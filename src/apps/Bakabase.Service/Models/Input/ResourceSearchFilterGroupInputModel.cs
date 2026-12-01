@@ -11,5 +11,7 @@ public record
     public SearchCombinator Combinator { get; set; }
     public List<ResourceSearchFilterGroupInputModel>? Groups { get; set; }
     public List<ResourceSearchFilterInputModel>? Filters { get; set; }
+    /// <summary>Display order among sibling filters and groups in a saved query.</summary>
+    public int? Position { get; set; }
     public bool Disabled { get; set; }
 }

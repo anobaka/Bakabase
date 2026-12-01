@@ -839,6 +839,7 @@ export interface BakabaseAbstractionsModelsDomainResource {
   directory?: string;
   path?: string;
   hasLocalPath: boolean;
+  hasResourceMark: boolean;
   filesMissing: boolean;
   displayName?: string;
   /** @format int32 */
@@ -1057,6 +1058,8 @@ export interface BakabaseAbstractionsModelsDomainResourceSearchFilter {
   operation: BakabaseAbstractionsModelsDomainConstantsSearchOperation;
   dbValue?: any;
   property: BakabaseAbstractionsModelsDomainProperty;
+  /** @format int32 */
+  position?: number;
   disabled: boolean;
 }
 
@@ -1065,6 +1068,8 @@ export interface BakabaseAbstractionsModelsDomainResourceSearchFilterGroup {
   combinator: BakabaseAbstractionsModelsDomainConstantsSearchCombinator;
   groups?: BakabaseAbstractionsModelsDomainResourceSearchFilterGroup[];
   filters?: BakabaseAbstractionsModelsDomainResourceSearchFilter[];
+  /** @format int32 */
+  position?: number;
   disabled: boolean;
 }
 
@@ -7374,6 +7379,8 @@ export interface BakabaseModulesSearchModelsDbResourceSearchFilterDbModel {
   /** [1: Equals, 2: NotEquals, 3: Contains, 4: NotContains, 5: StartsWith, 6: NotStartsWith, 7: EndsWith, 8: NotEndsWith, 9: GreaterThan, 10: LessThan, 11: GreaterThanOrEquals, 12: LessThanOrEquals, 13: IsNull, 14: IsNotNull, 15: In, 16: NotIn, 17: Matches, 18: NotMatches] */
   operation?: BakabaseAbstractionsModelsDomainConstantsSearchOperation;
   value?: string;
+  /** @format int32 */
+  position?: number;
   disabled: boolean;
 }
 
@@ -7382,6 +7389,8 @@ export interface BakabaseModulesSearchModelsDbResourceSearchFilterGroupDbModel {
   combinator: BakabaseAbstractionsModelsDomainConstantsSearchCombinator;
   groups?: BakabaseModulesSearchModelsDbResourceSearchFilterGroupDbModel[];
   filters?: BakabaseModulesSearchModelsDbResourceSearchFilterDbModel[];
+  /** @format int32 */
+  position?: number;
   disabled: boolean;
 }
 
@@ -11458,6 +11467,8 @@ export interface BakabaseServiceModelsInputResourceSearchFilterGroupInputModel {
   combinator: BakabaseAbstractionsModelsDomainConstantsSearchCombinator;
   groups?: BakabaseServiceModelsInputResourceSearchFilterGroupInputModel[];
   filters?: BakabaseServiceModelsInputResourceSearchFilterInputModel[];
+  /** @format int32 */
+  position?: number;
   disabled: boolean;
 }
 
@@ -11470,6 +11481,8 @@ export interface BakabaseServiceModelsInputResourceSearchFilterInputModel {
   /** [1: Equals, 2: NotEquals, 3: Contains, 4: NotContains, 5: StartsWith, 6: NotStartsWith, 7: EndsWith, 8: NotEndsWith, 9: GreaterThan, 10: LessThan, 11: GreaterThanOrEquals, 12: LessThanOrEquals, 13: IsNull, 14: IsNotNull, 15: In, 16: NotIn, 17: Matches, 18: NotMatches] */
   operation?: BakabaseAbstractionsModelsDomainConstantsSearchOperation;
   dbValue?: string;
+  /** @format int32 */
+  position?: number;
   disabled: boolean;
 }
 
@@ -12419,6 +12432,8 @@ export interface BakabaseServiceModelsViewResourceSearchFilterGroupViewModel {
   combinator: BakabaseAbstractionsModelsDomainConstantsSearchCombinator;
   groups?: BakabaseServiceModelsViewResourceSearchFilterGroupViewModel[];
   filters?: BakabaseServiceModelsViewResourceSearchFilterViewModel[];
+  /** @format int32 */
+  position?: number;
   disabled: boolean;
 }
 
@@ -12432,6 +12447,8 @@ export interface BakabaseServiceModelsViewResourceSearchFilterViewModel {
   operation?: BakabaseAbstractionsModelsDomainConstantsSearchOperation;
   dbValue?: string;
   bizValue?: string;
+  /** @format int32 */
+  position?: number;
   disabled: boolean;
   availableOperations?: BakabaseAbstractionsModelsDomainConstantsSearchOperation[];
   property?: BakabaseModulesPropertyModelsViewPropertyViewModel;

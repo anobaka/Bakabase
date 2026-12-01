@@ -411,6 +411,9 @@ namespace Bakabase.InsideWorld.Business.Services
 
                 var resourceIds = resources.Select(a => a.Id).ToList();
 
+                var coverage = await GetRequiredService<ResourceMarkCoverage>().ReadAsync(_serviceProvider);
+                foreach (var r in doList) r.HasResourceMark = coverage(r.Path, r.IsFile);
+
                 // Always populate SourceLinks (required for source icon display)
                 using (MiniProfiler.Current.Step("SourceLinks (mandatory)"))
                 {

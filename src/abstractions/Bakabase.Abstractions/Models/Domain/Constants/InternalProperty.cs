@@ -25,4 +25,5 @@ public enum InternalProperty
     CollectionMulti = ResourceProperty.CollectionMulti,
     HasLocalPath = ResourceProperty.HasLocalPath,
     FilesMissing = ResourceProperty.FilesMissing,
+    HasResourceMark = ResourceProperty.HasResourceMark,
 }

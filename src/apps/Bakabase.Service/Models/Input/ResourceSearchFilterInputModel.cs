@@ -13,5 +13,7 @@ public record ResourceSearchFilterInputModel
     /// Serialized
     /// </summary>
     public string? DbValue { get; set; }
+    /// <summary>Display order among sibling filters and groups in a saved query.</summary>
+    public int? Position { get; set; }
     public bool Disabled { get; set; }
 }

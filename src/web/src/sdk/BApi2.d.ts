@@ -13907,6 +13907,7 @@ export interface components {
             readonly directory?: string;
             path?: string;
             readonly hasLocalPath: boolean;
+            hasResourceMark: boolean;
             readonly filesMissing: boolean;
             displayName?: string;
             /** Format: int32 */
@@ -14094,12 +14095,16 @@ export interface components {
             operation: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchOperation"];
             dbValue?: unknown;
             property: components["schemas"]["Bakabase.Abstractions.Models.Domain.Property"];
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         "Bakabase.Abstractions.Models.Domain.ResourceSearchFilterGroup": {
             combinator: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchCombinator"];
             groups?: components["schemas"]["Bakabase.Abstractions.Models.Domain.ResourceSearchFilterGroup"][];
             filters?: components["schemas"]["Bakabase.Abstractions.Models.Domain.ResourceSearchFilter"][];
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         "Bakabase.Abstractions.Models.Domain.ResourceSearchOwner": {
@@ -19335,12 +19340,16 @@ export interface components {
             propertyId?: number;
             operation?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchOperation"];
             value?: string;
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         "Bakabase.Modules.Search.Models.Db.ResourceSearchFilterGroupDbModel": {
             combinator: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchCombinator"];
             groups?: components["schemas"]["Bakabase.Modules.Search.Models.Db.ResourceSearchFilterGroupDbModel"][];
             filters?: components["schemas"]["Bakabase.Modules.Search.Models.Db.ResourceSearchFilterDbModel"][];
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         /**
@@ -22893,6 +22902,8 @@ export interface components {
             combinator: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchCombinator"];
             groups?: components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchFilterGroupInputModel"][];
             filters?: components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchFilterInputModel"][];
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         "Bakabase.Service.Models.Input.ResourceSearchFilterInputModel": {
@@ -22902,6 +22913,8 @@ export interface components {
             propertyId?: number;
             operation?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchOperation"];
             dbValue?: string;
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         "Bakabase.Service.Models.Input.ResourceSearchInputModel": {
@@ -23715,6 +23728,8 @@ export interface components {
             combinator: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchCombinator"];
             groups?: components["schemas"]["Bakabase.Service.Models.View.ResourceSearchFilterGroupViewModel"][];
             filters?: components["schemas"]["Bakabase.Service.Models.View.ResourceSearchFilterViewModel"][];
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         "Bakabase.Service.Models.View.ResourceSearchFilterViewModel": {
@@ -23725,6 +23740,8 @@ export interface components {
             operation?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchOperation"];
             dbValue?: string;
             bizValue?: string;
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
             availableOperations?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchOperation"][];
             property?: components["schemas"]["Bakabase.Modules.Property.Models.View.PropertyViewModel"];

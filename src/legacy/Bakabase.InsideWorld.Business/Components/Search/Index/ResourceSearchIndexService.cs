@@ -10,12 +10,14 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using Bakabase.Abstractions.Components.Events;
+using Bakabase.Abstractions.Extensions;
 using Bakabase.Abstractions.Components.Localization;
 using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
 using Bakabase.InsideWorld.Business.Extensions;
+using Bakabase.InsideWorld.Business.Services;
 using Bakabase.InsideWorld.Business.Models.Db;
 using Bakabase.InsideWorld.Models.Constants;
 using Bakabase.Modules.Property;
@@ -38,6 +40,8 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
     private readonly ILogger<ResourceSearchIndexService> _logger;
     private readonly IBakabaseLocalizer _localizer;
     private readonly ResourceSearchIndex _index = new();
+    // Writers and coverage refreshes own the mutation gate.
+    private Func<string?, bool, bool>? _indexedMarkCoverage;
 
     // Channel for async batch updates
     private readonly Channel<IndexQueueItem> _operationChannel =
@@ -235,6 +239,7 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
             if (!IsReady)
                 throw new InvalidOperationException("The resource search index is not ready for metadata export.");
 
+            await RefreshMarkCoverageAsync(ct);
             var result = new Dictionary<int, IReadOnlyList<ResourceSearchIndexEntry>>();
             long encodedBytes = 2;
             foreach (var id in resourceIds.Distinct())
@@ -604,6 +609,9 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
                 .GetAll(x => resourceIdSet.Contains(x.ResourceId));
             var resourceDbModels = await resourceOrm.GetAllDbModels(x => resourceIdSet.Contains(x.Id));
             var dbResourceMap = resourceDbModels.ToDictionary(r => r.Id, r => r);
+            // Detached metadata exports reflect the committed definitions of this batch.
+            var markCoverage = export == null && _indexedMarkCoverage != null ? _indexedMarkCoverage :
+                await ReadMarkCoverageAsync(scope.ServiceProvider, ct);
             var mediaLibraryMappings = await mediaLibraryResourceMappingService
                 .GetMediaLibraryIdsByResourceIds(resourceIds);
             var collectionMappings = await LoadCollectionMappings(scope.ServiceProvider, resourceIds);
@@ -641,7 +649,7 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
                 if (dbModel != null)
                 {
                     IndexInternalProperties(resourceId, dbModel, mediaLibraryMappings, sourceLinkMappings,
-                        collectionMappings, indexKeys);
+                        collectionMappings, markCoverage(dbModel.Path, dbModel.IsFile), indexKeys);
                 }
 
                 // Index aggregated health score (sourced from the HealthScore module's in-memory cache).
@@ -768,7 +776,7 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
         Dictionary<int, HashSet<int>>? mediaLibraryMappings,
         Dictionary<int, HashSet<ResourceSource>>? sourceLinkMappings,
         Dictionary<int, List<int>>? collectionMappings,
-        HashSet<IndexKey> indexKeys)
+        bool hasResourceMark, HashSet<IndexKey> indexKeys)
     {
         // Filename
         var filename = Path.GetFileName(dbModel.Path);
@@ -797,6 +805,9 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
             sourceLinkMappings?.GetValueOrDefault(resourceId));
         AddToValueIndex(PropertyPool.Internal, (int)InternalProperty.FilesMissing,
             filesMissing.ToString(), resourceId, indexKeys);
+
+        AddToValueIndex(PropertyPool.Internal, (int)InternalProperty.HasResourceMark,
+            hasResourceMark.ToString(), resourceId, indexKeys);
 
         // Created at (range index)
         AddToRangeIndex(PropertyPool.Internal, (int)InternalProperty.CreatedAt,
@@ -1093,6 +1104,7 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
                 .GetRequiredService<IResourceSourceLinkService>();
 
             var allResources = await resourceOrm.GetAll(null, false);
+            _indexedMarkCoverage = await ReadMarkCoverageAsync(scope.ServiceProvider, ct);
             _logger.LogInformation("Loaded {Count} resources in {Ms}ms", allResources.Count, sw.ElapsedMilliseconds);
 
             await ReportProgress(progressCallback, 5, BTaskText.Localize(_localizer, "SearchIndex_LoadedResources", allResources.Count));
@@ -1154,7 +1166,7 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
                 var indexKeys = new HashSet<IndexKey>();
 
                 IndexInternalProperties(resource.Id, resource, mediaLibraryMappings, sourceLinkMappings,
-                    collectionMappings, indexKeys);
+                    collectionMappings, _indexedMarkCoverage(resource.Path, resource.IsFile), indexKeys);
 
                 if (reservedValuesByResource.TryGetValue(resource.Id, out var reserved))
                 {
@@ -1277,6 +1289,13 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
             }
         }
 
+        if (pool == PropertyPool.Internal && propertyId == (int)InternalProperty.HasResourceMark)
+        {
+            if (!await _mutationGate.WaitAsync(0)) return null;
+            try { if (IsReady) await RefreshMarkCoverageAsync(CancellationToken.None); }
+            finally { _mutationGate.Release(); }
+        }
+
         var valueIndex = _index.ValueIndex.GetValueOrDefault(pool)?.GetValueOrDefault(propertyId);
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var valueId in valueIds.Where(id => !string.IsNullOrEmpty(id)).Distinct(StringComparer.Ordinal))
@@ -1339,7 +1358,55 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
             return null;
         }
 
+        if (group.ExtractFilters().Any(f => !f.Disabled && f.PropertyPool == PropertyPool.Internal &&
+            f.PropertyId == (int)InternalProperty.HasResourceMark))
+        {
+            // A collection rule may search while its memberships are being indexed by
+            // the current writer. Let the caller use the full scan if the gate is busy.
+            if (!await _mutationGate.WaitAsync(0)) return null;
+            try
+            {
+                if (!IsReady) return null;
+                await RefreshMarkCoverageAsync(CancellationToken.None);
+                return EvaluateFilterGroup(group);
+            }
+            finally { _mutationGate.Release(); }
+        }
         return EvaluateFilterGroup(group);
+    }
+
+    private static Task<Func<string?, bool, bool>> ReadMarkCoverageAsync(IServiceProvider sp, CancellationToken ct) =>
+        sp.GetRequiredService<ResourceMarkCoverage>().ReadAsync(sp, ct);
+
+    // Mark rules and extension groups can change independently of resources. Recompute just
+    // this posting on the first reader after a definition change, including changes made by
+    // imports. Ordinary searches and unchanged definitions never require a library scan.
+    private async Task RefreshMarkCoverageAsync(CancellationToken ct)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var matches = await ReadMarkCoverageAsync(scope.ServiceProvider, ct);
+        if (ReferenceEquals(matches, _indexedMarkCoverage)) return;
+
+        var records = await scope.ServiceProvider.GetRequiredService<IResourceService>().GetAllDbModels(null, false);
+        const int propertyId = (int)InternalProperty.HasResourceMark;
+        var yes = new IndexKey(PropertyPool.Internal, propertyId, "true");
+        var no = new IndexKey(PropertyPool.Internal, propertyId, "false");
+        var postings = new ConcurrentDictionary<string, HashSet<int>>();
+        ct.ThrowIfCancellationRequested();
+        foreach (var row in records)
+        {
+            if (!_index.ResourceIndexKeys.TryGetValue(row.Id, out var keys)) continue;
+            var covered = matches(row.Path, row.IsFile);
+            var key = covered ? yes : no;
+            keys.Remove(covered ? no : yes);
+            keys.Add(key);
+            postings.GetOrAdd(key.ValueKey, _ => []).Add(row.Id);
+        }
+
+        _index.ValueIndex.GetOrAdd(PropertyPool.Internal, _ => new())[propertyId] = postings;
+        _indexedMarkCoverage = matches;
+        _index.Version++;
+        _index.LastUpdatedAt = DateTime.UtcNow;
     }
 
     private HashSet<int>? EvaluateFilterGroup(ResourceSearchFilterGroup group)

@@ -1,4 +1,5 @@
 using Bakabase.Abstractions.Models.Db;
+using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.InsideWorld.Business;
 using Bakabase.Service.Components.Federation.MetadataReplicas;
 using Microsoft.EntityFrameworkCore;
@@ -110,6 +111,32 @@ public sealed class MetadataSourceJournalTests
         await _db.SaveChangesAsync();
         Assert.AreNotEqual(first.Generation, (await _journal.HeadAsync(default)).Generation);
     }
+    [TestMethod]
+    public async Task Resource_mark_coverage_edits_invalidate_replicas_but_sync_progress_does_not()
+    {
+        var first = await _journal.HeadAsync(default);
+        var mark = new PathMarkDbModel {Path = "/library", Type = PathMarkType.Resource, ConfigJson = "{\"Layer\":1}"};
+        _db.PathMarks.Add(mark);
+        await _db.SaveChangesAsync();
+        var added = await _journal.HeadAsync(default);
+        Assert.AreNotEqual(first.Generation, added.Generation);
+        mark.SyncStatus = PathMarkSyncStatus.Synced;
+        mark.SyncedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        Assert.AreEqual(added, await _journal.HeadAsync(default));
+        mark.ConfigJson = "{\"Layer\":2}";
+        await _db.SaveChangesAsync();
+        var edited = await _journal.HeadAsync(default);
+        Assert.AreNotEqual(added.Generation, edited.Generation);
+        mark.SyncStatus = PathMarkSyncStatus.PendingDelete;
+        await _db.SaveChangesAsync();
+        var retired = await _journal.HeadAsync(default);
+        Assert.AreNotEqual(edited.Generation, retired.Generation);
+        _db.PathMarks.Remove(mark);
+        await _db.SaveChangesAsync();
+        Assert.AreEqual(retired, await _journal.HeadAsync(default));
+    }
+
     [TestMethod]
     public async Task Additive_reference_options_and_property_names_refresh_catalog_without_invalidating_resources()
     {

@@ -3,35 +3,37 @@
 import type { SearchForm } from "@/pages/resource/models";
 
 import { useTranslation } from "react-i18next";
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useUpdateEffect } from "react-use";
 import { AiOutlineExport, AiOutlineFilter, AiOutlinePlus, AiOutlineSearch } from "react-icons/ai";
 import { MdPlaylistPlay } from "react-icons/md";
-import { HistoryOutlined } from "@ant-design/icons";
+import { DeleteOutlined, HistoryOutlined } from "@ant-design/icons";
 
 import OrderSelector from "./OrderSelector";
 import ShortcutsButton from "./ShortcutsButton";
-import { quickImportPath } from "@/pages/path-mark-config/quickImport/routes";
-import { requiresAdvancedFilterMode } from "./utils";
+import { fullPathMarkEditor } from "@/pages/path-mark-config/quickImport/routes";
+import {
+  includesMissingFiles,
+  matchesStatus,
+  resourceStatusOptions,
+  setRootStatus,
+} from "../../utils/resourceStatusFilters";
 import DeviceFilter, { shouldShowDeviceFilter } from "./DeviceFilter";
 
 import { ReferenceValueSearchProvider } from "@/hooks/useReferenceValueResourceCounts";
-import { FilterDisplayMode } from "@/sdk/constants";
+import BApi from "@/sdk/BApi";
 import { PlaylistCollection } from "@/components/Playlist";
-import { Button, Checkbox, Popover, Tooltip } from "@/components/bakaui";
+import { Button, Checkbox, Modal, Popover, Tooltip, toast } from "@/components/bakaui";
 import { useResourceSources } from "@/features/management/resourceSourcesContext";
 import { MetadataSyncStatus } from "@/features/management/MetadataSyncStatus";
 import { normalizeQueryOwner, resolveQuerySources } from "@/features/management/resourceQuery";
 import MiscellaneousOptions from "@/pages/resource/components/FilterPanel/MiscellaneousOptions";
-import CreatePlaceholderResourcesModal from "@/components/Resource/components/CreatePlaceholderResourcesModal";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import { ResourceFilterController, GroupCombinator } from "@/components/ResourceFilter";
-import { buildLogger, useTraceUpdate } from "@/components/utils.tsx";
+import { ResourceFilterController } from "@/components/ResourceFilter";
 
 interface IProps {
   selectedResourceIds?: number[];
   selectedResourceCount?: number;
-  maxResourceColCount?: number;
   searchForm?: SearchForm;
   onSearch?: (form: Partial<SearchForm>, newTab: boolean) => Promise<any>;
   /** Fires on every local search-form change (pre-debounce) so the tab name
@@ -45,9 +47,6 @@ interface IProps {
   onOpenRecentlyPlayed?: () => void;
 }
 
-const MinResourceColCount = 3;
-const DefaultResourceColCount = 6;
-const DefaultMaxResourceColCount = 10;
 const AutoSearchDebounceMs = 1000;
 const ToolbarButtonClassName = "h-7 w-7 min-w-7";
 
@@ -56,11 +55,8 @@ const defaultSearchForm = (): SearchForm => ({
   pageSize: 0,
 });
 
-const log = buildLogger("FilterPanel");
-
 const FilterPanel = (props: IProps) => {
   const {
-    maxResourceColCount = DefaultMaxResourceColCount,
     selectedResourceIds,
     onSearch,
     searchForm: propsSearchForm,
@@ -71,74 +67,22 @@ const FilterPanel = (props: IProps) => {
     onOpenRecentlyPlayed,
   } = props;
 
-  useTraceUpdate(props, "FilterPanel");
-
-  const isFirstRender = useRef(true);
-
-  useEffect(() => {
-    if (isFirstRender.current) {
-      log("🔵 first time render");
-      isFirstRender.current = false;
-    } else {
-      log("🟡 update render");
-    }
-  });
-
   const { t } = useTranslation();
   const sourceContext = useResourceSources();
   const sources = sourceContext?.sources ?? [];
   const selectedCount = props.selectedResourceCount ?? selectedResourceIds?.length ?? 0;
   const { createPortal } = useBakabaseContext();
 
-  const [selectedAll, setSelectedAll] = useState(false);
-
   const [searchForm, setSearchForm] = useState<SearchForm>(
     normalizeQueryOwner(propsSearchForm || defaultSearchForm()),
   );
   const [searching, setSearching] = useState(false);
-  const [filterMode, setFilterMode] = useState<FilterDisplayMode>(() =>
-    requiresAdvancedFilterMode(propsSearchForm?.group)
-      ? FilterDisplayMode.Advanced
-      : FilterDisplayMode.Simple,
-  );
-
-  const [selectingAllFilteredResources, setSelectingAllFilteredResources] = useState(false);
-
-  // Handle mode change - clean up advanced features when switching to Simple mode
-  const handleModeChange = (newMode: FilterDisplayMode) => {
-    if (newMode === FilterDisplayMode.Simple && filterMode === FilterDisplayMode.Advanced) {
-      // When switching from Advanced to Simple:
-      // 1. Remove disabled filters
-      // 2. Remove sub-groups
-      // 3. Reset disabled state on remaining filters
-      const currentGroup = searchForm.group;
-
-      if (currentGroup) {
-        const cleanedFilters = (currentGroup.filters || [])
-          .filter((f) => !f.disabled)
-          .map((f) => ({ ...f, disabled: false }));
-
-        setSearchForm({
-          ...searchForm,
-          group: {
-            ...currentGroup,
-            filters: cleanedFilters,
-            groups: [], // Remove all sub-groups in Simple mode
-            combinator: GroupCombinator.And, // Reset to AND
-            disabled: false,
-          },
-        });
-      }
-    }
-    setFilterMode(newMode);
-  };
+  const [selectingAll, setSelectingAll] = useState(false);
+  const total = totalFilteredResourceCount ?? 0;
+  const allSelected = total > 0 && selectedCount === total;
 
   useUpdateEffect(() => {
     setSearchForm(normalizeQueryOwner(propsSearchForm || defaultSearchForm()));
-    // Restoring a query changes presentation only: never flatten or discard its conditions.
-    if (requiresAdvancedFilterMode(propsSearchForm?.group)) {
-      setFilterMode(FilterDisplayMode.Advanced);
-    }
   }, [propsSearchForm]);
 
   const onSearchFormLiveChange = props.onSearchFormLiveChange;
@@ -146,10 +90,6 @@ const FilterPanel = (props: IProps) => {
   useEffect(() => {
     onSearchFormLiveChange?.(searchForm);
   }, [searchForm, onSearchFormLiveChange]);
-
-  useUpdateEffect(() => {
-    console.log("Search form changed", searchForm);
-  }, [searchForm]);
 
   const search = async (patches: Partial<SearchForm>, newTab: boolean = false) => {
     if (onSearch) {
@@ -189,10 +129,50 @@ const FilterPanel = (props: IProps) => {
 
   useEffect(() => cancelPendingAutoSearch, []);
 
-  console.log("resource page filter panel rerender", searchForm);
+  const changeGroup = (group: NonNullable<SearchForm["group"]>) => {
+    setSearchForm((current) => ({ ...current, group }));
+    scheduleAutoSearch();
+  };
+
+  const confirmMissingCleanup = () => {
+    const ids = [...(selectedResourceIds ?? [])];
+    if (!ids.length || ids.length !== selectedCount) return;
+    createPortal(Modal, {
+      defaultVisible: true,
+      title: t("resource.review.confirm", { count: ids.length }),
+      children: (
+        <>
+          <p>{t("resource.review.keepFiles")}</p>
+          <p className="mt-2">{t("resource.review.missingHint")}</p>
+        </>
+      ),
+      footer: {
+        actions: ["cancel", "ok"],
+        okProps: { color: "danger", children: t("resource.review.confirmRemove") },
+      },
+      onOk: async () => {
+        try {
+          const response = await BApi.resource.removeFilesMissingResourceRecords(ids);
+          if (response.code || response.data == null) throw new Error();
+          toast.success(
+            t("resource.review.removed", {
+              count: response.data,
+              kept: ids.length - response.data,
+            }),
+          );
+          onSelectAllChange(false);
+          await onSearch?.({ page: 1 }, false);
+        } catch {
+          toast.danger(t("resource.review.removeError"));
+          return false;
+        }
+      },
+    });
+  };
 
   return (
     <section
+      data-resource-filter-panel=""
       aria-label={t("resource.search.panelTitle")}
       className="flex h-full min-h-0 min-w-0 flex-col"
     >
@@ -205,19 +185,15 @@ const FilterPanel = (props: IProps) => {
             </span>
           </h2>
           <div className="flex shrink-0 items-center gap-0.5">
-            <Tooltip content={t<string>("resource.unmaterialized.tip")}>
+            <Tooltip content={t<string>("menu.mediaLibrary.setup")}>
               <Button
                 isIconOnly
-                aria-label={t("resource.unmaterialized.action.open")}
+                as="a"
+                href={`#${fullPathMarkEditor()}`}
+                aria-label={t("menu.mediaLibrary.setup")}
                 className={ToolbarButtonClassName}
-                color="default"
                 size="sm"
                 variant="light"
-                onPress={() =>
-                  createPortal(CreatePlaceholderResourcesModal, {
-                    onCreated: () => onSearch?.({}, false),
-                  })
-                }
               >
                 <AiOutlinePlus aria-hidden className="text-lg" />
               </Button>
@@ -271,20 +247,35 @@ const FilterPanel = (props: IProps) => {
 
       {/* Scrollable Filters Area */}
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pr-1">
-        <div className="mb-2 flex flex-wrap gap-2">
-          <Button as="a" href={`#${quickImportPath()}`} size="sm" variant="flat">
-            {t("resource.review.addLocal")}
-          </Button>
-          <Button as="a" href="#/resource?filesMissing=1" size="sm" variant="flat">
-            {t("resource.review.shortcut")}
-          </Button>
-        </div>
         <ReferenceValueSearchProvider search={searchForm}>
           <ResourceFilterController
             autoCreateMediaLibraryFilter
             showRecentFilters
             showTags
-            filterDisplayMode={filterMode}
+            editableTree
+            statusFilters={
+              <fieldset className="space-y-2">
+                <legend className="mb-1 text-xs font-medium text-default-500">
+                  {t("resource.search.rootConditions")}
+                </legend>
+                {resourceStatusOptions.map((option) => (
+                  <Checkbox
+                    key={option.propertyId}
+                    size="sm"
+                    className="flex"
+                    isSelected={
+                      searchForm.group?.filters?.some((filter) => matchesStatus(filter, option)) ??
+                      false
+                    }
+                    onValueChange={(enabled) =>
+                      changeGroup(setRootStatus(searchForm.group, option, enabled))
+                    }
+                  >
+                    {t(option.label)}
+                  </Checkbox>
+                ))}
+              </fieldset>
+            }
             filterGroupsPrefix={
               shouldShowDeviceFilter(sources, searchForm) ? (
                 <DeviceFilter
@@ -306,14 +297,7 @@ const FilterPanel = (props: IProps) => {
             keyword={searchForm.keyword}
             keywordPlaceholder={t<string>("resource.search.placeholder")}
             tags={searchForm.tags}
-            onFilterDisplayModeChange={handleModeChange}
-            onGroupChange={(group) => {
-              setSearchForm({
-                ...searchForm,
-                group,
-              });
-              scheduleAutoSearch();
-            }}
+            onGroupChange={changeGroup}
             onKeywordChange={(keyword) => {
               setSearchForm({
                 ...searchForm,
@@ -331,6 +315,7 @@ const FilterPanel = (props: IProps) => {
                 ...searchForm,
                 tags: tags.length > 0 ? tags : undefined,
               });
+              scheduleAutoSearch();
             }}
           />
         </ReferenceValueSearchProvider>
@@ -356,42 +341,47 @@ const FilterPanel = (props: IProps) => {
       {/* Fixed Bottom Actions */}
       <div className="mt-3 shrink-0 space-y-3 border-t border-default-100 pt-3">
         {/* Selection Info */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Checkbox
-            isSelected={selectedAll && selectedCount > 0}
-            size={"sm"}
-            onValueChange={(isSelected) => {
-              onSelectAllChange(isSelected);
-              setSelectedAll(isSelected);
-            }}
-          >
-            {selectedAll
-              ? t<string>("resource.search.selectedCount", {
-                  count: selectedCount,
-                })
-              : t<string>("resource.search.selectAll")}
-          </Checkbox>
-          {totalFilteredResourceCount != null &&
-            totalFilteredResourceCount > (resourceCount ?? 0) && (
+        <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+          <Tooltip content={t("resource.search.selectAllFiltered", { count: total })}>
+            <Checkbox
+              aria-label={t("resource.search.selectAllFiltered", { count: total })}
+              isDisabled={!total || selectingAll}
+              isIndeterminate={selectedCount > 0 && !allSelected}
+              isSelected={allSelected}
+              size="sm"
+              onValueChange={async () => {
+                setSelectingAll(true);
+                try {
+                  await onSelectAllChange(!allSelected, total > (resourceCount ?? 0));
+                } catch {
+                  toast.danger(t("resource.review.selectionError"));
+                } finally {
+                  setSelectingAll(false);
+                }
+              }}
+            >
+              {selectedCount
+                ? t("resource.search.selectedCount", { count: selectedCount })
+                : t("resource.search.selectAll")}
+            </Checkbox>
+          </Tooltip>
+          {selectedCount > 0 &&
+            selectedCount === selectedResourceIds?.length &&
+            includesMissingFiles(propsSearchForm?.group) && (
               <Button
-                color="primary"
+                isIconOnly
                 size="sm"
                 variant="light"
-                isLoading={selectingAllFilteredResources}
-                onPress={async () => {
-                  setSelectingAllFilteredResources(true);
-                  try {
-                    await onSelectAllChange(true, true);
-                    setSelectedAll(true);
-                  } finally {
-                    setSelectingAllFilteredResources(false);
-                  }
-                }}
+                color="danger"
+                className="h-6 w-6 min-w-6"
+                title={t("resource.review.remove", { count: selectedCount })}
+                aria-label={t("resource.review.remove", { count: selectedCount })}
+                onPress={confirmMissingCleanup}
               >
-                {t("resource.search.selectAllFiltered", { count: totalFilteredResourceCount })}
+                <DeleteOutlined />
               </Button>
             )}
-          <span className="text-xs tabular-nums text-default-500">
+          <span className="ml-auto truncate text-xs tabular-nums text-default-500">
             {t("resource.search.resultCount", {
               loaded: resourceCount ?? 0,
               total: totalFilteredResourceCount ?? 0,

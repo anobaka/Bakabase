@@ -1,11 +1,12 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { SearchFilter } from "../../models";
 import type { ResourceTag } from "@/sdk/constants";
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TbFilterPlus } from "react-icons/tb";
+import { TbAdjustmentsHorizontal, TbFilterPlus } from "react-icons/tb";
 
 import FilterAddPopoverContent from "../FilterAddPopoverContent";
 import { useFilterConfig } from "../../context/FilterContext";
@@ -18,6 +19,8 @@ import { Button, Popover } from "@/components/bakaui";
 import { FilterDisplayMode } from "@/sdk/constants";
 
 export interface FilterPortalProps {
+  editableTree?: boolean;
+  statusFilters?: ReactNode;
   /** Current filter display mode */
   mode: FilterDisplayMode;
   /** Callback to change mode */
@@ -45,6 +48,8 @@ export type ResourceFilterPortalProps = FilterPortalProps;
 
 const FilterPortal = ({
   mode,
+  editableTree = false,
+  statusFilters,
   onModeChange,
   onAddFilter,
   onAddFilterGroup,
@@ -115,7 +120,7 @@ const FilterPortal = ({
 
   return (
     <div className="flex max-w-full flex-wrap items-center gap-2">
-      {mode === FilterDisplayMode.Simple ? (
+      {!editableTree && mode === FilterDisplayMode.Simple ? (
         <Button
           color="primary"
           size="sm"
@@ -131,17 +136,31 @@ const FilterPortal = ({
           placement="bottom-start"
           trigger={
             <Button
+              isIconOnly={editableTree}
+              aria-label={t(
+                editableTree ? "resource.search.options" : "resourceFilter.toolbar.addCondition",
+              )}
+              title={t(
+                editableTree ? "resource.search.options" : "resourceFilter.toolbar.addCondition",
+              )}
               color="primary"
               size="sm"
               variant="flat"
-              startContent={<TbFilterPlus className="text-base" />}
             >
-              {t<string>("resourceFilter.toolbar.addCondition")}
+              {editableTree ? (
+                <TbAdjustmentsHorizontal className="text-lg" />
+              ) : (
+                <>
+                  <TbFilterPlus className="text-base" />
+                  {t<string>("resourceFilter.toolbar.addCondition")}
+                </>
+              )}
             </Button>
           }
           onOpenChange={setPopoverOpen}
         >
           <FilterAddPopoverContent
+            statusFilters={statusFilters}
             selectedTags={selectedTags}
             showRecentFilters={showRecentFilters}
             showTags={showTags}
@@ -153,38 +172,40 @@ const FilterPortal = ({
           />
         </Popover>
       )}
-      <div
-        role="group"
-        aria-label={t<string>("resourceFilter.toolbar.mode")}
-        className="inline-flex items-center rounded-lg bg-default-100/70 p-0.5"
-      >
-        {[FilterDisplayMode.Simple, FilterDisplayMode.Advanced].map((value) => (
-          <Button
-            key={value}
-            aria-pressed={mode === value}
-            size="sm"
-            variant="light"
-            className={`h-7 min-w-0 px-2.5 text-xs ${mode === value ? "bg-content1 font-medium text-foreground shadow-sm" : "text-default-500"}`}
-            title={t<string>(
-              value === FilterDisplayMode.Simple
-                ? "resourceFilter.toolbar.simpleHint"
-                : "resourceFilter.toolbar.advancedHint",
-            )}
-            onPress={() => {
-              if (mode !== value) {
-                setPopoverOpen(false);
-                onModeChange(value);
-              }
-            }}
-          >
-            {t<string>(
-              value === FilterDisplayMode.Simple
-                ? "resourceFilter.toolbar.simple"
-                : "resourceFilter.toolbar.advanced",
-            )}
-          </Button>
-        ))}
-      </div>
+      {!editableTree && (
+        <div
+          role="group"
+          aria-label={t<string>("resourceFilter.toolbar.mode")}
+          className="inline-flex items-center rounded-lg bg-default-100/70 p-0.5"
+        >
+          {[FilterDisplayMode.Simple, FilterDisplayMode.Advanced].map((value) => (
+            <Button
+              key={value}
+              aria-pressed={mode === value}
+              size="sm"
+              variant="light"
+              className={`h-7 min-w-0 px-2.5 text-xs ${mode === value ? "bg-content1 font-medium text-foreground shadow-sm" : "text-default-500"}`}
+              title={t<string>(
+                value === FilterDisplayMode.Simple
+                  ? "resourceFilter.toolbar.simpleHint"
+                  : "resourceFilter.toolbar.advancedHint",
+              )}
+              onPress={() => {
+                if (mode !== value) {
+                  setPopoverOpen(false);
+                  onModeChange(value);
+                }
+              }}
+            >
+              {t<string>(
+                value === FilterDisplayMode.Simple
+                  ? "resourceFilter.toolbar.simple"
+                  : "resourceFilter.toolbar.advanced",
+              )}
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

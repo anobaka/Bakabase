@@ -19,6 +19,8 @@ import PathCheckWarnings from "./components/PathCheckWarnings";
 import usePathMarks from "./hooks/usePathMarks";
 
 import { Button } from "@/components/bakaui";
+import CreatePlaceholderResourcesModal from "@/components/Resource/components/CreatePlaceholderResourcesModal";
+import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import BetaChip from "@/components/Chips/BetaChip";
 import {
   HelpCenterButton,
@@ -32,6 +34,7 @@ const PATH_MARK_ROOT_PATH_KEY = "pathMarkConfig.rootPath";
 const FullPathMarkConfig = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { createPortal } = useBakabaseContext();
   const [searchParams] = useSearchParams();
 
   const { allMarks, loadAllMarks, pathErrorsMap, checkingPaths, retryPathChecks } = usePathMarks();
@@ -99,6 +102,13 @@ const FullPathMarkConfig = () => {
               onPress={() => navigate(quickImportPath({ path: rootPath }))}
             >
               {t("pathMarkConfig.action.useSetupWizard")}
+            </Button>
+            <Button
+              size="sm"
+              variant="light"
+              onPress={() => createPortal(CreatePlaceholderResourcesModal, {})}
+            >
+              {t("resource.unmaterialized.action.open")}
             </Button>
             {/* View all marks button */}
             <Button

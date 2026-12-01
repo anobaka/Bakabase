@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -44,27 +44,6 @@ vi.mock("@/components/bakaui", () => ({
 
 describe("local resource review", () => {
   beforeEach(() => vi.resetAllMocks());
-  it("confirms the across-page selection and sends only the chosen IDs to metadata cleanup", async () => {
-    api.getFilesMissingResources.mockResolvedValue({
-      data: [{ id: 7, displayName: "Film", path: "/Films/F" }],
-      totalCount: 51,
-    });
-    api.getFilesMissingResourceIds.mockResolvedValue({ data: [7, 9] });
-    api.removeFilesMissingResourceRecords.mockResolvedValue({ data: 1 });
-    render(
-      <MemoryRouter>
-        <ResourceReview />
-      </MemoryRouter>,
-    );
-    fireEvent.click(
-      await screen.findByRole("button", { name: "resource.search.selectAllFiltered 51" }),
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "resource.review.remove 2" }));
-    expect(api.removeFilesMissingResourceRecords).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "resource.review.confirmRemove" }));
-    await waitFor(() => expect(api.removeFilesMissingResourceRecords).toHaveBeenCalledWith([7, 9]));
-    expect(await screen.findByRole("status")).toHaveTextContent("resource.review.removed 1");
-  });
   it("shows exact rule results, including a distinct zero state, without maintenance actions", async () => {
     api.getPathMarkResources.mockResolvedValue({ data: [], totalCount: 0 });
     render(

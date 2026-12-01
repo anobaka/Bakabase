@@ -21,6 +21,8 @@ namespace Bakabase.Service.Models.View
         /// Serialized
         /// </summary>
         public string? BizValue { get; set; }
+        /// <summary>Display order among sibling filters and groups in a saved query.</summary>
+        public int? Position { get; set; }
         public bool Disabled { get; set; }
 
         public List<SearchOperation>? AvailableOperations { get; set; }

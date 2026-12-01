@@ -68,5 +68,6 @@ namespace Bakabase.InsideWorld.Models.Constants
         /// </summary>
         HasLocalPath = 30,
         FilesMissing = 31,
+        HasResourceMark = 32,
     }
 }

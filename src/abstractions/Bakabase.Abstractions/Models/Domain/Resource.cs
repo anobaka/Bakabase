@@ -36,6 +36,9 @@ public record Resource
     /// </summary>
     public bool HasLocalPath => !string.IsNullOrEmpty(Path);
 
+    /// <summary>Whether an active resource mark currently matches this path and entry type.</summary>
+    public bool HasResourceMark { get; set; }
+
     public bool FilesMissing => AreFilesMissing(Status, Path, SourceLinks?.Select(link => link.Source));
 
     public static bool AreFilesMissing(ResourceStatus status, string? path, IEnumerable<ResourceSource>? sources) =>

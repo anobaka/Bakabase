@@ -98,6 +98,7 @@ public static class ResourceSearchExtensions
             Operation = model.Operation,
             PropertyId = model.PropertyId,
             PropertyPool = model.PropertyPool,
+            Position = model.Position,
             Disabled = model.Disabled
         };
     }
@@ -109,6 +110,7 @@ public static class ResourceSearchExtensions
             Filters = model.Filters?.Select(f => f.ToDbModel()).ToList(),
             Groups = model.Groups?.Select(g => g.ToDbModel()).ToList(),
             Combinator = model.Combinator,
+            Position = model.Position,
             Disabled = model.Disabled
         };
     }
@@ -147,6 +149,7 @@ public static class ResourceSearchExtensions
                 Property = property,
                 PropertyId = f.PropertyId!.Value,
                 PropertyPool = f.PropertyPool!.Value,
+                Position = f.Position,
                 Disabled = f.Disabled
             };
         }).OfType<ResourceSearchFilter>().ToList();
@@ -161,6 +164,7 @@ public static class ResourceSearchExtensions
                 Combinator = group.Combinator,
                 Filters = filters,
                 Groups = groups,
+                Position = group.Position,
                 Disabled = group.Disabled
 
             };

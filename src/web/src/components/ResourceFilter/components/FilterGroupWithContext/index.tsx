@@ -7,6 +7,7 @@ import type { FilterDisplayMode } from "@/sdk/constants";
 import { useEffect, useMemo, useRef } from "react";
 
 import FilterGroup from "../FilterGroup";
+import EditableFilterTree from "../EditableFilterTree";
 import { FilterProvider, useHasFilterContext } from "../../context/FilterContext";
 import { createDefaultFilterConfig } from "../../presets/DefaultFilterPreset";
 import { GroupCombinator } from "../../models";
@@ -18,6 +19,8 @@ import { PropertyPool, ResourceProperty, SearchOperation } from "@/sdk/constants
 import BApi from "@/sdk/BApi";
 
 export interface FilterGroupWithContextProps {
+  /** Enable mixed-order drag and drop on the resource search page. */
+  editableTree?: boolean;
   /** The root filter group */
   group?: SearchFilterGroup;
   /** Called when the group changes */
@@ -105,6 +108,7 @@ const createInternalPropertyFilter = async (
  */
 const FilterGroupWithContextContent = ({
   group,
+  editableTree,
   onChange,
   filterDisplayMode,
   filterLayout,
@@ -114,23 +118,35 @@ const FilterGroupWithContextContent = ({
   autoCreateMediaLibraryFilter = false,
   isReadonly = false,
 }: Omit<FilterGroupWithContextProps, "config">) => {
-  const autoCreateTriggeredRef = useRef(false);
+  const initialGroup = useRef(group);
+  const defaultsConsumed = useRef(false);
+  const latestChange = useRef(onChange);
+  latestChange.current = onChange;
   const api = useResourceApi();
   const owner = useResourceOwner();
   const sources = useResourceSources()?.sources;
 
   // Auto-create default filters (MediaLibrary + Source) when group is empty
   useEffect(() => {
-    if (!autoCreateMediaLibraryFilter) return;
-    if (autoCreateTriggeredRef.current) return;
-    if (!isGroupEmpty(group)) return;
-
-    autoCreateTriggeredRef.current = true;
+    if (!autoCreateMediaLibraryFilter || isReadonly || defaultsConsumed.current) return;
+    // A restored query or any manual edit takes precedence over an in-flight default.
+    if (
+      group !== initialGroup.current ||
+      !isGroupEmpty(group) ||
+      group?.disabled ||
+      group?.combinator === GroupCombinator.Or
+    ) {
+      defaultsConsumed.current = true;
+      return;
+    }
+    let current = true;
 
     Promise.all([
       createInternalPropertyFilter(ResourceProperty.Source, SearchOperation.In, api),
       createInternalPropertyFilter(ResourceProperty.MediaLibraryV2Multi, SearchOperation.In, api),
     ]).then((filters) => {
+      if (!current) return;
+      defaultsConsumed.current = true;
       const localOwner = owner;
       const validFilters = filters
         .filter((f): f is SearchFilter => f !== null)
@@ -170,10 +186,13 @@ const FilterGroupWithContextContent = ({
           groups: [],
         };
 
-        onChange(newGroup);
+        latestChange.current(newGroup);
       }
     });
-  }, [autoCreateMediaLibraryFilter, group, onChange, api, owner, sources]);
+    return () => {
+      current = false;
+    };
+  }, [autoCreateMediaLibraryFilter, isReadonly, group, api, owner, sources]);
 
   const hasFilters =
     group &&
@@ -185,16 +204,26 @@ const FilterGroupWithContextContent = ({
 
   return (
     <div className={className || undefined}>
-      <FilterGroup
-        isRoot
-        externalNewFilterIndex={externalNewFilterIndex}
-        filterDisplayMode={filterDisplayMode}
-        filterLayout={filterLayout}
-        group={group}
-        isReadonly={isReadonly}
-        onChange={onChange}
-        onExternalNewFilterConsumed={onExternalNewFilterConsumed}
-      />
+      {editableTree && !isReadonly ? (
+        <EditableFilterTree
+          externalNewFilterIndex={externalNewFilterIndex}
+          filterLayout={filterLayout}
+          group={group}
+          onChange={onChange}
+          onExternalNewFilterConsumed={onExternalNewFilterConsumed}
+        />
+      ) : (
+        <FilterGroup
+          isRoot
+          externalNewFilterIndex={externalNewFilterIndex}
+          filterDisplayMode={filterDisplayMode}
+          filterLayout={filterLayout}
+          group={group}
+          isReadonly={isReadonly}
+          onChange={onChange}
+          onExternalNewFilterConsumed={onExternalNewFilterConsumed}
+        />
+      )}
     </div>
   );
 };

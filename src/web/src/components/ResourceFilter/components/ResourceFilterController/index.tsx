@@ -14,6 +14,7 @@ import FilterPortal from "../FilterPortal";
 import FilterGroupWithContext from "../FilterGroupWithContext";
 import { FilterProvider } from "../../context/FilterContext";
 import { createDefaultFilterConfig } from "../../presets/DefaultFilterPreset";
+import { appendItems } from "../../utils/filterTree";
 import { GroupCombinator } from "../../models";
 
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
@@ -27,6 +28,9 @@ export interface ResourceFilterControllerProps {
   config?: FilterConfig;
   /** Hide keyword autocomplete when the host scope is expressed only by filters. */
   showKeyword?: boolean;
+  /** Show a single editable condition tree and a compact toolbar on the resource page. */
+  editableTree?: boolean;
+  statusFilters?: ReactNode;
   /** Current keyword value */
   keyword?: string;
   /** Called when keyword changes */
@@ -120,6 +124,8 @@ export interface ResourceFilterControllerProps {
  */
 const ResourceFilterControllerInner = ({
   showKeyword = true,
+  editableTree = false,
+  statusFilters,
   keyword: externalKeyword,
   onKeywordChange: externalOnKeywordChange,
   onSearch,
@@ -174,19 +180,15 @@ const ResourceFilterControllerInner = ({
         groups: [],
       };
 
-      if (!newGroup.filters) {
-        newGroup.filters = [];
-      }
-
-      // Track the index if we need to auto-trigger property selector
-      if (autoTriggerPropertySelector) {
-        setInternalNewFilterIndex(newGroup.filters.length);
-      }
-
-      newGroup.filters.push(filter);
-      onGroupChange({ ...newGroup });
+      const filters = newGroup.filters ?? [];
+      if (autoTriggerPropertySelector) setInternalNewFilterIndex(filters.length);
+      onGroupChange(
+        editableTree
+          ? appendItems(newGroup, [{ kind: "filter", node: filter }])
+          : { ...newGroup, filters: [...filters, filter] },
+      );
     },
-    [group, onGroupChange],
+    [group, onGroupChange, editableTree],
   );
 
   const addFilters = useCallback(
@@ -198,14 +200,16 @@ const ResourceFilterControllerInner = ({
         groups: [],
       };
 
-      if (!newGroup.filters) {
-        newGroup.filters = [];
-      }
-
-      newGroup.filters.push(...filters);
-      onGroupChange({ ...newGroup });
+      onGroupChange(
+        editableTree
+          ? appendItems(
+              newGroup,
+              filters.map((filter) => ({ kind: "filter", node: { ...filter } })),
+            )
+          : { ...newGroup, filters: [...(newGroup.filters ?? []), ...filters] },
+      );
     },
-    [group, onGroupChange],
+    [group, onGroupChange, editableTree],
   );
 
   const addFilterGroup = useCallback(() => {
@@ -223,13 +227,12 @@ const ResourceFilterControllerInner = ({
       groups: [],
     };
 
-    if (!newGroup.groups) {
-      newGroup.groups = [];
-    }
-    newGroup.groups.push(newSubGroup);
-
-    onGroupChange({ ...newGroup });
-  }, [group, onGroupChange]);
+    onGroupChange(
+      editableTree
+        ? appendItems(newGroup, [{ kind: "group", node: newSubGroup }])
+        : { ...newGroup, groups: [...(newGroup.groups ?? []), newSubGroup] },
+    );
+  }, [group, onGroupChange, editableTree]);
 
   const handleModeChange = useCallback(
     (mode: FilterDisplayMode) => {
@@ -265,7 +268,7 @@ const ResourceFilterControllerInner = ({
     <ResourceKeywordAutocomplete
       isClearable
       aria-label={t<string>("resourceFilter.toolbar.keyword")}
-      className={`min-w-0 ${keywordClassName} ${!keywordContainer && !filterPortalContainer ? "flex-1 basis-52" : ""}`}
+      className={`min-w-0 ${keywordClassName} ${!keywordContainer && !filterPortalContainer ? (editableTree ? "flex-1" : "flex-1 basis-52") : ""}`}
       placeholder={keywordPlaceholder}
       size="sm"
       startContent={<SearchOutlined className="text-base text-default-400" />}
@@ -282,6 +285,8 @@ const ResourceFilterControllerInner = ({
   // Render filter portal
   const filterPortalElement = (
     <FilterPortal
+      editableTree={editableTree}
+      statusFilters={statusFilters}
       currentFilters={group?.filters}
       mode={filterDisplayMode}
       selectedTags={tags}
@@ -298,10 +303,11 @@ const ResourceFilterControllerInner = ({
   // Render filter groups
   const filterGroupElement = (
     <FilterGroupWithContext
+      editableTree={editableTree}
       autoCreateMediaLibraryFilter={autoCreateMediaLibraryFilter}
       className={`min-w-0 ${filterGroupsClassName}`}
       externalNewFilterIndex={newFilterIndex}
-      filterDisplayMode={filterDisplayMode}
+      filterDisplayMode={editableTree ? undefined : filterDisplayMode}
       filterLayout={filterLayout}
       group={group}
       isReadonly={isReadonly}
@@ -344,7 +350,7 @@ const ResourceFilterControllerInner = ({
       {!isReadonly &&
         (shouldRenderKeywordAndFilterPortalTogether ? (
           <div
-            className={`flex min-w-0 flex-wrap items-center gap-2 ${hasFilterGroupContent && !filterGroupsContainer ? "mb-3" : ""}`}
+            className={`flex min-w-0 items-center gap-2 ${editableTree ? "" : "flex-wrap"} ${hasFilterGroupContent && !filterGroupsContainer ? "mb-3" : ""}`}
           >
             {keywordElement}
             {filterPortalElement}

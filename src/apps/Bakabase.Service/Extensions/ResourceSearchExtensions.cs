@@ -109,6 +109,7 @@ public static class ResourceSearchExtensions
             Operation = model.Operation,
             PropertyId = model.PropertyId,
             PropertyPool = model.PropertyPool,
+            Position = model.Position,
             Disabled = model.Disabled
         };
     }
@@ -120,6 +121,7 @@ public static class ResourceSearchExtensions
             Filters = model.Filters?.Select(f => f.ToDbModel()).ToList(),
             Groups = model.Groups?.Select(g => g.ToDbModel()).ToList(),
             Combinator = model.Combinator,
+            Position = model.Position,
             Disabled = model.Disabled
         };
     }
@@ -177,6 +179,7 @@ public static class ResourceSearchExtensions
                 Property = property,
                 PropertyId = f.PropertyId!.Value,
                 PropertyPool = f.PropertyPool!.Value,
+                Position = f.Position,
                 Disabled = f.Disabled
             };
         }).OfType<ResourceSearchFilter>().ToList();
@@ -191,6 +194,7 @@ public static class ResourceSearchExtensions
                 Combinator = group.Combinator,
                 Filters = filters,
                 Groups = groups,
+                Position = group.Position,
                 Disabled = group.Disabled
 
             };
@@ -287,6 +291,7 @@ public static class ResourceSearchExtensions
             PropertyPool = model.PropertyPool,
             Operation = model.Operation,
             DbValue = model.Value,
+            Position = model.Position,
             Disabled = model.Disabled
         };
 
@@ -342,6 +347,7 @@ public static class ResourceSearchExtensions
                 return f.ToViewModel(null, propertyLocalizer);
             }).ToList(),
             Combinator = model.Combinator,
+            Position = model.Position,
             Disabled = model.Disabled
         };
     }
@@ -415,6 +421,7 @@ public static class ResourceSearchExtensions
         return new ResourceSearchFilterGroupViewModel
         {
             Combinator = domainModel.Combinator,
+            Position = domainModel.Position,
             Disabled = domainModel.Disabled,
             Filters = domainModel.Filters?.Select(f => f.ToViewModel(propertyLocalizer)).ToList(),
             Groups = domainModel.Groups?.Select(g => g.ToViewModel(propertyLocalizer)).ToList()
@@ -432,6 +439,7 @@ public static class ResourceSearchExtensions
             PropertyId = domainModel.PropertyId,
             PropertyPool = domainModel.PropertyPool,
             Operation = domainModel.Operation,
+            Position = domainModel.Position,
             Disabled = domainModel.Disabled,
             DbValue = domainModel.DbValue?.SerializeAsStandardValue(valueProperty.Type.GetDbValueType()),
             ValueProperty = valueProperty.ToViewModel(propertyLocalizer),
@@ -534,6 +542,7 @@ public static class ResourceSearchExtensions
         return new ResourceSearchFilterGroupViewModel
         {
             Combinator = domainModel.Combinator,
+            Position = domainModel.Position,
             Disabled = domainModel.Disabled,
             Filters = domainModel.Filters?.Select(f =>
             {
@@ -555,6 +564,7 @@ public static class ResourceSearchExtensions
             PropertyId = domainModel.PropertyId,
             PropertyPool = domainModel.PropertyPool,
             Operation = domainModel.Operation,
+            Position = domainModel.Position,
             Disabled = domainModel.Disabled,
             DbValue = domainModel.DbValue?.SerializeAsStandardValue(valueProperty.Type.GetDbValueType()),
             ValueProperty = valueProperty.ToViewModel(propertyLocalizer),
