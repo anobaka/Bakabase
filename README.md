@@ -143,7 +143,7 @@ services:
 
 ## 开发中的功能
 
-以下功能正在 **2.4.0-beta** 中开发和验证，尚不属于当前正式版。标有 NSFW 的截图使用虚构的成人作品、路径和任务数据，点击可展开。
+以下功能正在 **2.4.0-beta** 中开发和验证，尚不属于当前正式版。截图中的作品名、文件路径和任务数据均为虚构示例。
 
 ### 获取资源
 
@@ -152,13 +152,13 @@ services:
 任务多时，可按下载来源、执行阶段或等待原因筛选，批量预览各任务可用的继续方式。点击页头的速度读数，可以分别查看近五分钟各任务的下载、文件读取和写入速度。[任务筛选与速度曲线 #1691](https://github.com/anobaka/Bakabase/issues/1691)
 
 <details>
-<summary>查看获取任务、继续处理和速度曲线（NSFW · 虚构成人作品）</summary>
+<summary>查看获取任务、继续处理和速度曲线</summary>
 
-![获取资源列表中，一项正在下载，一项等待补充解压密码，一项已完成交付](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/acquisition-tasks-cn.png)
+![获取资源列表中，一项正在下载，一项等待补充解压密码，一项已完成交付](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/20e045b1f81c8873dee0e844f61da48cf70dce6a/imgs/v24/acquisition-tasks-cn.png)
 
-![批量继续处理时，为广播剧选择重新分析，为写真集选择继续当前步骤，提交前可核对预计磁盘占用](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/acquisition-plan-cn.png)
+![批量继续处理时，为《萤火港信号》广播剧选择重新分析，为《纸月邮局》配乐选择继续当前步骤](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/20e045b1f81c8873dee0e844f61da48cf70dce6a/imgs/v24/acquisition-plan-cn.png)
 
-![近五分钟的任务曲线，分别显示下载速度和本地文件读写速度](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/acquisition-throughput-cn.png)
+![近五分钟的任务曲线，分别显示下载速度和本地文件读写速度](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/20e045b1f81c8873dee0e844f61da48cf70dce6a/imgs/v24/acquisition-throughput-cn.png)
 
 </details>
 
@@ -178,11 +178,11 @@ services:
 PikPak 账号空间不足时，转存任务会等待可用空间。原文件下载并校验后，可以按授权设置清理本次任务创建的转存副本。[首批网盘 #1666](https://github.com/anobaka/Bakabase/issues/1666) · [更多下载来源 #1692](https://github.com/anobaka/Bakabase/issues/1692) · [PikPak 空间与副本 #1693](https://github.com/anobaka/Bakabase/issues/1693)
 
 <details>
-<summary>查看下载列表和创建任务窗口（NSFW · 虚构成人作品）</summary>
+<summary>查看下载列表和创建任务窗口</summary>
 
-![下载列表同时显示正在传输的网盘与 BT 任务、已校验的文件和排队中的直链](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/download-center.webp)
+![下载列表同时显示正在传输的网盘与 BT 任务、已校验的文件和排队中的直链](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/20e045b1f81c8873dee0e844f61da48cf70dce6a/imgs/v24/download-center.webp)
 
-![创建下载任务时可切换直链、种子和网盘来源，TeraBox 显示暂不可用](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/download-sources.webp)
+![创建下载任务时可切换直链、种子和网盘来源，TeraBox 显示暂不可用](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/20e045b1f81c8873dee0e844f61da48cf70dce6a/imgs/v24/download-sources.webp)
 
 </details>
 
@@ -191,9 +191,9 @@ PikPak 账号空间不足时，转存任务会等待可用空间。原文件下�
 在侧栏打开「资源文件夹命名」，选一个服务端目录，点击「扫描并预览」。目前支持动画，剧集按季建文件夹，动画电影每部一个文件夹。预览中可以对照来源文件和建议的文件夹名，调整正片、字幕与特典的归属。遇到连续集号跨季的合辑，已收录的官方分集表可供核对。勾选确认的分组后再应用，组内文件保留原名。[操作指南](docs/local-file-organization/resource-folder-naming.md) · [功能记录 #1689](https://github.com/anobaka/Bakabase/issues/1689)
 
 <details>
-<summary>查看动画分季与命名预览（NSFW · 虚构成人动画）</summary>
+<summary>查看动画分季与命名预览</summary>
 
-![两季动画的原文件与目标文件夹名对照，第一季展开了视频和字幕，本次只勾选第二季](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/resource-folder-naming.png)
+![两季动画的原文件与目标文件夹名对照，第一季展开了视频和字幕，本次只勾选第二季](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/20e045b1f81c8873dee0e844f61da48cf70dce6a/imgs/v24/resource-folder-naming.png)
 
 </details>
 
@@ -204,11 +204,11 @@ PikPak 账号空间不足时，转存任务会等待可用空间。原文件下�
 **收集备忘录**适合跟进连载或按期发布的内容。为收集目标标记时间段或单个时间点，附上来源链接和备注。绿色表示已收集，灰色表示尚无收集记录。补齐缺刊后可在时间条上合并区间，或拖动边界修正日期。已授权设备的备忘录和获取任务也会出现在各自的列表中，以颜色标出来源。[时间条操作 #1506](https://github.com/anobaka/Bakabase/issues/1506) · [跨设备查看与编辑 #1694](https://github.com/anobaka/Bakabase/issues/1694)
 
 <details>
-<summary>查看帖子解析与收集时间条（NSFW · 虚构成人作品）</summary>
+<summary>查看帖子解析与收集时间条</summary>
 
-![成人写真帖的解析结果中，正片有两个网盘来源及各自的解压密码，低清试阅单独列出](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/post-parser.png)
+![《风标岛图志》插画集的两个下载来源分别列有解压密码，低清试阅单独成组](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/20e045b1f81c8873dee0e844f61da48cf70dce6a/imgs/v24/post-parser.png)
 
-![收集备忘录用绿色标出已收集区间，九月缺刊的写真月刊在时间条上留有空档](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/collection-memo.png)
+![《风标岛图志》月刊的时间条用绿色标出已收集的月份，九月缺刊处留有空档](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/20e045b1f81c8873dee0e844f61da48cf70dce6a/imgs/v24/collection-memo.png)
 
 </details>
 
