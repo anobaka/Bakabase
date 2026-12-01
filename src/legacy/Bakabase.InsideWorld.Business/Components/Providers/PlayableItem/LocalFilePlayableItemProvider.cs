@@ -86,12 +86,14 @@ public class LocalFilePlayableItemProvider : IPlayableItemProvider
         // still a valid cached result and must not trigger a rescan.
         if (!CacheDisabled && resource.Cache?.CachedTypes.Contains(ResourceCacheType.PlayableFiles) == true)
         {
-            var cachedItems = (resource.Cache.PlayableFilePaths ?? []).Select(p => new Abstractions.Models.Domain.PlayableItem
-            {
-                Origin = DataOrigin.FileSystem,
-                Key = p,
-                DisplayName = Path.GetFileName(p)
-            }).ToList();
+            // Older cache rows preserve filesystem enumeration order.
+            var cachedItems = (resource.Cache.PlayableFilePaths ?? []).OrderByNatural()
+                .Select(p => new Abstractions.Models.Domain.PlayableItem
+                {
+                    Origin = DataOrigin.FileSystem,
+                    Key = p,
+                    DisplayName = Path.GetFileName(p)
+                }).ToList();
 
             return new PlayableItemProviderResult(cachedItems);
         }

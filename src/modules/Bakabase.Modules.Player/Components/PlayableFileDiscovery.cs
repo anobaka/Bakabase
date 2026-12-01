@@ -33,6 +33,6 @@ public static class PlayableFileDiscovery
             if (extensions.Contains(Path.GetExtension(file)) && (regex == null || regex.IsMatch(Path.GetFileName(file))))
                 result.Add(file.StandardizePath()!);
         }
-        return result.ToArray();
+        return result.OrderByNatural().ToArray();
     }
 }
