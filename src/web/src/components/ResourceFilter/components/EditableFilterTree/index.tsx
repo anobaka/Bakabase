@@ -394,6 +394,7 @@ export default function EditableFilterTree({
   return (
     <div
       ref={container}
+      role="presentation"
       onKeyDown={(event) => {
         if (moving && event.key === "Escape") {
           event.preventDefault();

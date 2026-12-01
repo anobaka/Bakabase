@@ -295,15 +295,14 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
     },
   });
   const mainLabel = waiting ? t("resource.playControl.tooltip.discoveringFiles") : mainEntry!.label;
+  const primaryDisabled = waiting || mainEntry?.isDisabled;
 
   return (
-    // Keep nested buttons accessible while the group also opens their keyboard menu.
     <div
       ref={anchorRef}
       aria-label={t("resource.playOnThisDevice.moreOptions")}
       className={`${menuOpen ? "flex" : "hidden"} group-hover/cover:flex group-focus-within/cover:flex has-[[data-open=true]]:flex has-[[data-bakabase-tooltip-open]]:flex [@media(hover:none)]:flex absolute left-0 bottom-0 z-[1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary`}
       role="group"
-      tabIndex={waiting || mainEntry?.isDisabled ? 0 : undefined}
       onBlur={(event) => {
         const next = event.relatedTarget as Node | null;
 
@@ -357,7 +356,7 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
           aria-haspopup="menu"
           aria-label={mainLabel}
           className={buttonClass}
-          isDisabled={waiting || mainEntry?.isDisabled}
+          isDisabled={primaryDisabled}
           onPress={() => {
             closeMenu();
             mainEntry?.onClick();
@@ -379,7 +378,7 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
         aria-expanded={menuOpen}
         aria-haspopup="menu"
         aria-label={t("resource.playOnThisDevice.moreOptions")}
-        className="!p-0 [@media(hover:hover)]:hidden"
+        className={primaryDisabled ? "!p-0" : "!p-0 [@media(hover:hover)]:hidden"}
         size="sm"
         variant="light"
         onPress={() => (menuOpen ? closeMenu() : openMenu())}
@@ -416,11 +415,9 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
           closeMenu();
           if (event.key === "Escape") {
             // Focus restoration must not reopen the just-dismissed menu.
-            const target =
-              waiting || mainEntry?.isDisabled
-                ? anchorRef.current
-                : (anchorRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)") ??
-                  anchorRef.current);
+            const target = anchorRef.current?.querySelector<HTMLButtonElement>(
+              "button:not(:disabled)",
+            );
 
             target?.focus({ preventScroll: true });
             closeMenu();

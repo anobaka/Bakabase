@@ -4,6 +4,7 @@ import type DeviceFilter from "../DeviceFilter";
 import type { ResourceFilterControllerProps } from "@/components/ResourceFilter/components/ResourceFilterController";
 import type { SearchFilterGroup } from "@/components/ResourceFilter/models";
 import type { SearchForm } from "@/pages/resource/models";
+import type BApi from "@/sdk/BApi";
 
 import { HeroUIProvider } from "@heroui/react";
 import { createRoot } from "react-dom/client";
@@ -42,7 +43,7 @@ vi.mock("../ShortcutsButton", () => ({ default: () => null }));
 vi.mock("../MiscellaneousOptions", () => ({ default: () => null }));
 vi.mock("@/components/Playlist", () => ({ PlaylistCollection: () => null }));
 vi.mock("@/sdk/BApi", async (importOriginal) => {
-  const { default: api } = await importOriginal<typeof import("@/sdk/BApi")>();
+  const { default: api } = await importOriginal<{ default: typeof BApi }>();
   return {
     default: {
       ...api,

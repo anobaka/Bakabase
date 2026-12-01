@@ -752,19 +752,18 @@ describe("compact playback alternatives", () => {
         {...props({ status: "loading", fsDiscoveryStatus: "loading", onOpenFolder: open })}
       />,
     );
-    const group = screen.getByRole("group", { name: "resource.playOnThisDevice.moreOptions" });
+    const moreOptions = screen.getByRole("button", { name: "resource.playOnThisDevice.moreOptions" });
 
-    expect(group).toHaveAttribute("tabindex", "0");
-    act(() => group.focus());
-    expect(group).toHaveFocus();
-    fireEvent.keyDown(group, { key: "Tab" });
+    act(() => moreOptions.focus());
+    expect(moreOptions).toHaveFocus();
+    fireEvent.keyDown(moreOptions, { key: "Tab" });
     const folder = screen.getByRole("menuitem", { name: "Open folder" });
 
     await waitFor(() => expect(folder).toHaveFocus());
     fireEvent.keyDown(folder, { key: "Escape" });
     expect(screen.getByRole("menu", { hidden: true })).toHaveClass("szh-menu--state-closed");
-    expect(group).toHaveFocus();
-    fireEvent.keyDown(group, { key: "ArrowDown" });
+    expect(moreOptions).toHaveFocus();
+    fireEvent.keyDown(moreOptions, { key: "ArrowDown" });
     fireEvent.click(screen.getByRole("menuitem", { name: "Open folder" }));
     expect(open).toHaveBeenCalledOnce();
   });

@@ -1,6 +1,6 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, ReactElement, ReactNode } from "react";
 
-import { useState } from "react";
+import { cloneElement, useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -42,11 +42,14 @@ vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
 }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("@/components/bakaui", () => ({
-  Popover: ({ trigger, children }: { trigger: ReactNode; children: ReactNode }) => {
+  Popover: ({ trigger, children }: {
+    trigger: ReactElement<{ onPress?: () => void }>;
+    children: ReactNode;
+  }) => {
     const [open, setOpen] = useState(false);
     return (
       <>
-        <span onClick={() => setOpen(!open)}>{trigger}</span>
+        {cloneElement(trigger, { onPress: () => setOpen((value) => !value) })}
         {open && children}
       </>
     );
