@@ -95,6 +95,7 @@ import enHelpMultiDevice from "@/locales/en/components/helpMultiDevice.json";
 import enHelpDataSync from "@/locales/en/components/helpDataSync.json";
 import enNotices from "@/locales/en/components/notices.json";
 import enNavigationEditor from "@/locales/en/components/navigationEditor.json";
+import enMainNavigation from "@/locales/en/components/mainNavigation.json";
 
 // New modular imports - Chinese
 import cnAcquire from "@/locales/cn/components/acquire.json";
@@ -190,6 +191,7 @@ import cnHelpMultiDevice from "@/locales/cn/components/helpMultiDevice.json";
 import cnHelpDataSync from "@/locales/cn/components/helpDataSync.json";
 import cnNotices from "@/locales/cn/components/notices.json";
 import cnNavigationEditor from "@/locales/cn/components/navigationEditor.json";
+import cnMainNavigation from "@/locales/cn/components/mainNavigation.json";
 
 // Merge all English resources
 const enResources = {
@@ -284,6 +286,7 @@ const enResources = {
   ...enHelpDataSync,
   ...enNotices,
   ...enNavigationEditor,
+  ...enMainNavigation,
 };
 
 // Merge all Chinese resources
@@ -379,6 +382,7 @@ const cnResources = {
   ...cnHelpDataSync,
   ...cnNotices,
   ...cnNavigationEditor,
+  ...cnMainNavigation,
 };
 
 // 只初始化一次，防止热更新或多次 import 时重复初始化

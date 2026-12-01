@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { BellOutlined } from "@ant-design/icons";
+import { LuBell } from "react-icons/lu";
 import { Drawer, DrawerBody, DrawerContent, DrawerFooter, DrawerHeader } from "@heroui/react";
 
 import NotificationItem from "./NotificationItem";
@@ -11,8 +11,6 @@ import { groupByDate } from "./groupByDate";
 
 import { Badge, Button, Spinner } from "@/components/bakaui";
 import { useNotificationsStore } from "@/stores/notifications";
-
-const OptIconStyle = { fontSize: 20 };
 
 const NotificationCenter: React.FC = () => {
   const { t } = useTranslation();
@@ -73,12 +71,14 @@ const NotificationCenter: React.FC = () => {
       <Badge color="danger" content={unreadCount} isInvisible={unreadCount === 0} size="sm">
         <Button
           isIconOnly
+          aria-label={t("notificationCenter.openTooltip")}
+          className="h-8 w-8 min-w-8"
           color="default"
           title={t<string>("notificationCenter.openTooltip")}
           variant="light"
           onPress={handleOpen}
         >
-          <BellOutlined style={OptIconStyle} />
+          <LuBell aria-hidden size={16} />
         </Button>
       </Badge>
 

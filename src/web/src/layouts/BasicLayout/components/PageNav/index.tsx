@@ -1,114 +1,199 @@
 "use client";
 
-import React, { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MenuFoldOutlined, MenuUnfoldOutlined, MoonOutlined, SunOutlined } from "@ant-design/icons";
-import { AiOutlineQuestionCircle } from "react-icons/ai";
+import {
+  LuHelpCircle,
+  LuMoon,
+  LuMoreHorizontal,
+  LuPanelLeftClose,
+  LuPanelLeftOpen,
+  LuSun,
+} from "react-icons/lu";
 
-import AntdMenu from "./components/AntdMenu";
+import MainMenu from "./components/AntdMenu";
 import ServerSwitcher from "./components/ServerSwitcher";
 import styles from "./index.module.scss";
 
 import AppUpdateBanner from "@/layouts/BasicLayout/components/AppUpdateBanner";
 import ResourceUsage from "@/layouts/BasicLayout/components/ResourceUsage";
-import { Button, Divider, Tooltip } from "@/components/bakaui";
+import { Button, Popover } from "@/components/bakaui";
 import { HelpCenterModal } from "@/components/HelpCenter";
+import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import BApi from "@/sdk/BApi";
 import { useAppOptionsStore, useUiOptionsStore } from "@/stores/options";
 import { UiTheme } from "@/sdk/constants";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import NotificationCenter from "@/components/NotificationCenter";
-import DataSyncStatusIndicator from "@/features/data-sync/components/DataSyncStatusIndicator";
+import { useDataSyncStatusIndicator } from "@/features/data-sync/components/DataSyncStatusIndicator";
 
-const OptIconStyle = { fontSize: 20 };
+const iconButton = "h-8 w-8 min-w-8 rounded-md";
+const toolRow = "h-8 w-full justify-start gap-2 rounded-md px-2 text-xs";
 
-const Navigation = () => {
+export default function Navigation() {
   const { t } = useTranslation();
-
-  const appOptions = useAppOptionsStore((state) => state.data);
-  const uiOptionsStore = useUiOptionsStore();
-  const isDarkMode = appOptions.uiTheme == UiTheme.Dark;
-
+  const { isDarkMode } = useBakabaseContext();
+  const collapsed = useUiOptionsStore((s) => !!s.data.isMenuCollapsed);
   const [helpVisible, setHelpVisible] = useState(false);
-  const isCollapsed = uiOptionsStore.data.isMenuCollapsed;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [savingCollapse, setSavingCollapse] = useState(false);
+  const [savingTheme, setSavingTheme] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const syncIndicator = useDataSyncStatusIndicator(collapsed, () => setMoreOpen(false));
+
+  const toggleCollapsed = async () => {
+    setSavingCollapse(true);
+    try {
+      const options = { isMenuCollapsed: !collapsed };
+      const result = await BApi.options.patchUiOptions(options);
+
+      if (!result.code) {
+        setMoreOpen(false);
+        useUiOptionsStore.getState().update(options);
+        requestAnimationFrame(() => toggleRef.current?.focus({ preventScroll: true }));
+      }
+    } catch {
+      // The API client reports write failures. Keep the current layout available for retry.
+    } finally {
+      setSavingCollapse(false);
+    }
+  };
+
+  const toggleTheme = async () => {
+    setSavingTheme(true);
+    try {
+      const options = { uiTheme: isDarkMode ? UiTheme.Light : UiTheme.Dark };
+      const result = await BApi.options.patchAppOptions(options);
+
+      if (!result.code) {
+        useAppOptionsStore.getState().update(options);
+        setMoreOpen(false);
+      }
+    } catch {
+      // Apply the theme only after the preference has been saved.
+    } finally {
+      setSavingTheme(false);
+    }
+  };
+
+  const foldLabel = t(collapsed ? "mainNavigation.expand" : "mainNavigation.collapse");
+  const fold = (
+    <Button
+      ref={toggleRef}
+      isIconOnly
+      aria-expanded={!collapsed}
+      aria-label={foldLabel}
+      className={iconButton}
+      isDisabled={savingCollapse}
+      size="sm"
+      title={foldLabel}
+      variant="light"
+      onPress={toggleCollapsed}
+    >
+      {collapsed ? (
+        <LuPanelLeftOpen aria-hidden size={16} />
+      ) : (
+        <LuPanelLeftClose aria-hidden size={16} />
+      )}
+    </Button>
+  );
+
+  const themeLabel = t(isDarkMode ? "mainNavigation.light" : "mainNavigation.dark");
+  const theme = (
+    <Button
+      aria-label={themeLabel}
+      className={collapsed ? toolRow : iconButton}
+      isDisabled={savingTheme}
+      isIconOnly={!collapsed}
+      size="sm"
+      title={themeLabel}
+      variant="light"
+      onPress={toggleTheme}
+    >
+      {isDarkMode ? <LuSun aria-hidden size={16} /> : <LuMoon aria-hidden size={16} />}
+      {collapsed && themeLabel}
+    </Button>
+  );
+
+  const helpLabel = t("helpCenter.button.tooltip");
+  const help = (
+    <Button
+      aria-label={helpLabel}
+      className={collapsed ? toolRow : iconButton}
+      isIconOnly={!collapsed}
+      size="sm"
+      title={helpLabel}
+      variant="light"
+      onPress={() => {
+        setMoreOpen(false);
+        setHelpVisible(true);
+      }}
+    >
+      <LuHelpCircle aria-hidden size={16} />
+      {collapsed && helpLabel}
+    </Button>
+  );
 
   return (
-    <div className={`${styles.nav} ${isCollapsed ? `${styles.collapsed}` : ""}`}>
+    <aside
+      className={`${styles.nav} ${collapsed ? styles.collapsed : ""}`}
+      data-page-nav={collapsed ? "collapsed" : "expanded"}
+    >
       <div className={styles.top}>
-        {/* The brand always returns to the dashboard; device switching lives below it. */}
-        <ServerSwitcher collapsed={isCollapsed} />
+        <ServerSwitcher brandAction={!collapsed && fold} collapsed={collapsed} />
       </div>
       <div className={styles.menu}>
-        <AntdMenu collapsed={isCollapsed} />
+        <MainMenu collapsed={collapsed} />
       </div>
-      <ResourceUsage collapsed={isCollapsed} />
-      <AppUpdateBanner collapsed={isCollapsed} />
-      <div className={"px-2"}>
-        <Divider orientation={"horizontal"} />
-      </div>
-      <div className={styles.opts}>
-        <Button
-          isIconOnly
-          color={"default"}
-          variant={"light"}
-          onPress={() => {
-            BApi.options
-              .patchAppOptions({
-                uiTheme: isDarkMode ? UiTheme.Light : UiTheme.Dark,
-              })
-              .then(() => {
-                location.reload();
-              });
-          }}
-        >
-          {isDarkMode ? (
-            <SunOutlined style={OptIconStyle} />
-          ) : (
-            <MoonOutlined style={OptIconStyle} />
+      <AppUpdateBanner collapsed={collapsed} />
+      <footer aria-label={t("mainNavigation.tools")} className={styles.footer}>
+        <ResourceUsage collapsed={collapsed} />
+        <div className={styles.opts}>
+          {!collapsed && (
+            <>
+              {theme}
+              {syncIndicator}
+            </>
           )}
-        </Button>
-        <DataSyncStatusIndicator />
-        <NotificationCenter />
-        <LanguageSwitcher />
-        {/*
-          The global doorway into the help center. Every other entry point is
-          contextual (a "?" next to the feature it explains); this one is how you
-          get there when you do not already know which feature you need.
-        */}
-        <Tooltip content={t("helpCenter.button.tooltip")}>
-          <Button
-            isIconOnly
-            aria-label={t<string>("helpCenter.button.tooltip")}
-            color={"default"}
-            variant={"light"}
-            onPress={() => setHelpVisible(true)}
-          >
-            <AiOutlineQuestionCircle style={OptIconStyle} />
-          </Button>
-        </Tooltip>
-        <Button
-          isIconOnly
-          color={"default"}
-          variant={"light"}
-          onPress={() => {
-            uiOptionsStore.patch({
-              isMenuCollapsed: !isCollapsed,
-            });
-          }}
-        >
-          {isCollapsed ? (
-            <MenuUnfoldOutlined style={OptIconStyle} />
+          <NotificationCenter />
+          {collapsed ? (
+            <>
+              <Popover
+                isOpen={moreOpen}
+                placement="right-end"
+                trigger={
+                  <Button
+                    isIconOnly
+                    aria-label={t("mainNavigation.more")}
+                    className={iconButton}
+                    size="sm"
+                    title={t("mainNavigation.more")}
+                    variant="light"
+                  >
+                    <LuMoreHorizontal aria-hidden size={17} />
+                  </Button>
+                }
+                onOpenChange={setMoreOpen}
+              >
+                <div className="flex w-48 flex-col gap-0.5 p-1">
+                  <div className="px-2 pb-1 text-xs font-semibold">{t("mainNavigation.more")}</div>
+                  {theme}
+                  {syncIndicator}
+                  {help}
+                  <LanguageSwitcher presentation="inline" />
+                </div>
+              </Popover>
+              {fold}
+            </>
           ) : (
-            <MenuFoldOutlined style={OptIconStyle} />
+            <>
+              <LanguageSwitcher presentation="icon" />
+              {help}
+            </>
           )}
-        </Button>
-      </div>
-
-      {helpVisible && (
-        <HelpCenterModal visible={helpVisible} onClose={() => setHelpVisible(false)} />
-      )}
-    </div>
+        </div>
+      </footer>
+      {helpVisible && <HelpCenterModal visible onClose={() => setHelpVisible(false)} />}
+    </aside>
   );
-};
-
-export default Navigation;
+}

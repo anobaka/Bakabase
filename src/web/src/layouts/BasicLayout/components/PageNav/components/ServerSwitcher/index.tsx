@@ -43,6 +43,7 @@ export interface SwitcherEntry {
 
 interface Props {
   collapsed: boolean;
+  brandAction?: React.ReactNode;
 }
 
 /** "Manage devices…" lands on the list of managed servers, on this device's own page. */
@@ -59,15 +60,18 @@ const MANAGE_DEVICES_ROUTE = devicesRoute("servers");
  * - anything else — an ordinary browser on another device, or a flavour not yet
  *   identified — keeps only the brand link. None of them has anywhere to switch to.
  */
-const ServerSwitcher: React.FC<Props> = ({ collapsed }) => {
+const ServerSwitcher: React.FC<Props> = ({ collapsed, brandAction }) => {
   const initialized = useRemoteAccessStore((state) => state.initialized);
   const isLocal = useRemoteAccessStore((state) => state.isLocal);
   const clientMode = useRemoteAccessStore((state) => state.clientMode);
   const clientHost = useRemoteAccessStore((state) => state.clientHost);
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <BrandLink collapsed={collapsed} />
+    <div className="flex min-w-0 flex-col">
+      <div className={`flex min-h-12 items-center gap-1 ${collapsed ? "justify-center" : "justify-between"}`}>
+        <BrandLink collapsed={collapsed} />
+        {brandAction}
+      </div>
       {initialized && clientMode === ClientMode.PureClient && clientHost === "console" ? (
         <ConsoleSwitcher collapsed={collapsed} />
       ) : initialized && isLocal && clientMode !== ClientMode.PureClient ? (

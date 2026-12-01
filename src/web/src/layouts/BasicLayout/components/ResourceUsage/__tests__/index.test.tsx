@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from "react";
 
+import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -41,7 +42,15 @@ vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
 }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("@/components/bakaui", () => ({
-  Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
+  Popover: ({ trigger, children }: { trigger: ReactNode; children: ReactNode }) => {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <span onClick={() => setOpen(!open)}>{trigger}</span>
+        {open && children}
+      </>
+    );
+  },
   Button: ({
     children,
     isDisabled,
@@ -199,6 +208,7 @@ describe("resource usage", () => {
 
       await act(async () => {});
       const signal = getUsage.mock.calls[0][0].signal as AbortSignal;
+      fireEvent.click(screen.getByRole("button", { name: "resourceUsage.title" }));
       const hide = screen.getByRole("button", { name: "resourceUsage.hide.label" });
 
       fireEvent.click(hide);
@@ -239,6 +249,7 @@ describe("resource usage", () => {
       else patchOptions.mockRejectedValueOnce(new Error("offline"));
       render(<ResourceUsage />);
       await act(async () => {});
+      fireEvent.click(screen.getByRole("button", { name: "resourceUsage.title" }));
 
       await act(async () =>
         fireEvent.click(screen.getByRole("button", { name: "resourceUsage.hide.label" })),

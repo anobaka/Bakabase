@@ -121,6 +121,7 @@ describe("the multi-device menu group", () => {
         <AntdMenu collapsed={false} />
       </MemoryRouter>,
     );
+    fireEvent.click(screen.getByRole("button", { name: "federation.mode" }));
     expect(screen.getAllByText("federation.devices.title")).not.toHaveLength(0);
     expect(screen.getAllByText("federation.map.title")).not.toHaveLength(0);
     expect(screen.getAllByText("menu.dataSync")).not.toHaveLength(0);
@@ -142,7 +143,7 @@ describe("the multi-device menu group", () => {
           <AntdMenu collapsed={false} />
         </MemoryRouter>,
       );
-      expect(screen.queryAllByText("federation.mode")).not.toHaveLength(0);
+      fireEvent.click(screen.getByRole("button", { name: "federation.mode" }));
       expect(screen.queryAllByText("menu.dataSync")).not.toHaveLength(0);
       expect(screen.queryAllByText("federation.devices.title")).toHaveLength(0);
       cleanup();
