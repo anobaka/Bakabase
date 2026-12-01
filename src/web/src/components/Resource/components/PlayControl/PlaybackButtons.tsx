@@ -16,6 +16,7 @@ import {
 import { AiOutlineFolderOpen, AiOutlinePlayCircle } from "react-icons/ai";
 
 import PlaybackQuickActions from "./PlaybackQuickActions";
+import ContextMenuRow from "../ContextMenuItems/ContextMenuRow";
 
 import "../ContextMenu/index.css";
 
@@ -421,10 +422,9 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
           >
             {dropdownEntries.map((entry) => (
               <MenuItem key={entry.key} onClick={entry.onClick}>
-                <div className="flex items-center gap-2">
-                  <span aria-hidden>{entry.icon}</span>
-                  <span className="min-w-0 break-words">{entry.label}</span>
-                </div>
+                <ContextMenuRow className="break-words" icon={entry.icon}>
+                  {entry.label}
+                </ContextMenuRow>
               </MenuItem>
             ))}
           </ControlledMenu>
