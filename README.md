@@ -10,6 +10,11 @@ Bakabase 帮你管理本地媒体——动画、漫画、音声、本子、电�
 
 - [安装与更新](#安装与更新)
 - [开发中的功能](#开发中的功能)
+  - [获取资源](#获取资源)
+  - [下载中心](#下载中心)
+  - [资源文件夹命名](#资源文件夹命名)
+  - [帖子解析与收集备忘录](#帖子解析与收集备忘录)
+  - [工作区、多设备与日常操作](#工作区多设备与日常操作)
 - [功能](#功能)
   - [数据卡片](#数据卡片)
   - [自定义资源详情布局](#自定义资源详情布局)
@@ -138,7 +143,76 @@ services:
 
 ## 开发中的功能
 
-以下功能正在 **2.4.0-beta** 中开发和验证，尚不属于当前正式版。
+以下功能正在 **2.4.0-beta** 中开发和验证，尚不属于当前正式版。标有 NSFW 的截图使用虚构的成人作品、路径和任务数据，点击可展开。
+
+### 获取资源
+
+集合会标出哪些资源还缺文件，订阅可以定期发现新作品。在「获取资源」中，为作品选择下载来源，核对下载、解压和最终交付的步骤。遇到断线、缺少解压密码或来源失效时，可以查看任务停在哪一步，补充信息后继续。手上已有文件时，也可以交给原任务，接着处理或交付。[获取计划与恢复 #1690](https://github.com/anobaka/Bakabase/issues/1690)
+
+任务多时，可按下载来源、执行阶段或等待原因筛选，批量预览各任务可用的继续方式。点击页头的速度读数，可以分别查看近五分钟各任务的下载、文件读取和写入速度。[任务筛选与速度曲线 #1691](https://github.com/anobaka/Bakabase/issues/1691)
+
+<details>
+<summary>查看获取任务、继续处理和速度曲线（NSFW · 虚构成人作品）</summary>
+
+![获取资源列表中，一项正在下载，一项等待补充解压密码，一项已完成交付](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/acquisition-tasks-cn.png)
+
+![批量继续处理时，为广播剧选择重新分析，为写真集选择继续当前步骤，提交前可核对预计磁盘占用](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/acquisition-plan-cn.png)
+
+![近五分钟的任务曲线，分别显示下载速度和本地文件读写速度](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/acquisition-throughput-cn.png)
+
+</details>
+
+### 下载中心
+
+在「创建任务」中可选择 HTTP(S) 直链、磁链、种子文件或站点下载。列表统一显示进度、速度和剩余时间，点击页头的总下载速度可以查看各任务近五分钟的曲线。[统一下载中心 #1661](https://github.com/anobaka/Bakabase/issues/1661) · [下载速度 #1687](https://github.com/anobaka/Bakabase/issues/1687)
+
+| 来源 | 可以怎样下载 |
+| --- | --- |
+| 百度网盘、Google Drive、GoFile | 从分享链接创建任务。百度还支持从已登录账号的网盘路径下载。 |
+| PikPak | 将公开分享转存到已授权账号后下载原文件，也可通过 rclone 下载账号内的文件或目录。 |
+| Pixeldrain | 支持公开文件、列表和目录，也可通过 rclone 下载已授权账号的 Filesystem 目录。 |
+| OneDrive / SharePoint | 支持公开的 SharePoint 文件夹分享，也可通过 rclone 下载已授权的 OneDrive 或 SharePoint 文档库目录。 |
+| MEGA | 在受管 Linux 环境中，使用带完整解密密钥的公开链接下载文件或文件夹。 |
+| TeraBox | 当前测试版可授权和读取分享文件列表，下载入口仍标为「暂不可用」。 |
+
+PikPak 账号空间不足时，转存任务会等待可用空间。原文件下载并校验后，可以按授权设置清理本次任务创建的转存副本。[首批网盘 #1666](https://github.com/anobaka/Bakabase/issues/1666) · [更多下载来源 #1692](https://github.com/anobaka/Bakabase/issues/1692) · [PikPak 空间与副本 #1693](https://github.com/anobaka/Bakabase/issues/1693)
+
+<details>
+<summary>查看下载列表和创建任务窗口（NSFW · 虚构成人作品）</summary>
+
+![下载列表同时显示正在传输的网盘与 BT 任务、已校验的文件和排队中的直链](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/download-center.webp)
+
+![创建下载任务时可切换直链、种子和网盘来源，TeraBox 显示暂不可用](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/download-sources.webp)
+
+</details>
+
+### 资源文件夹命名
+
+在侧栏打开「资源文件夹命名」，选一个服务端目录，点击「扫描并预览」。目前支持动画，剧集按季建文件夹，动画电影每部一个文件夹。预览中可以对照来源文件和建议的文件夹名，调整正片、字幕与特典的归属。遇到连续集号跨季的合辑，已收录的官方分集表可供核对。勾选确认的分组后再应用，组内文件保留原名。[操作指南](docs/local-file-organization/resource-folder-naming.md) · [功能记录 #1689](https://github.com/anobaka/Bakabase/issues/1689)
+
+<details>
+<summary>查看动画分季与命名预览（NSFW · 虚构成人动画）</summary>
+
+![两季动画的原文件与目标文件夹名对照，第一季展开了视频和字幕，本次只勾选第二季](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/resource-folder-naming.png)
+
+</details>
+
+### 帖子解析与收集备忘录
+
+**帖子解析**会保存正文和回复，并用 AI 从中提取链接、提取码、解压密码和处理步骤。同一份正片的多个下载来源会归到一组，预览图和附加内容可单独选择。核对原文后，可以创建获取任务，也可以直接处理已下载的文件。[内容分组 #1540](https://github.com/anobaka/Bakabase/issues/1540)
+
+**收集备忘录**适合跟进连载或按期发布的内容。为收集目标标记时间段或单个时间点，附上来源链接和备注。绿色表示已收集，灰色表示尚无收集记录。补齐缺刊后可在时间条上合并区间，或拖动边界修正日期。已授权设备的备忘录和获取任务也会出现在各自的列表中，以颜色标出来源。[时间条操作 #1506](https://github.com/anobaka/Bakabase/issues/1506) · [跨设备查看与编辑 #1694](https://github.com/anobaka/Bakabase/issues/1694)
+
+<details>
+<summary>查看帖子解析与收集时间条（NSFW · 虚构成人作品）</summary>
+
+![成人写真帖的解析结果中，正片有两个网盘来源及各自的解压密码，低清试阅单独列出](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/post-parser.png)
+
+![收集备忘录用绿色标出已收集区间，九月缺刊的写真月刊在时间条上留有空档](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/collection-memo.png)
+
+</details>
+
+### 工作区、多设备与日常操作
 
 - **纯服务端与 Docker**：浏览器管理媒体库，提供 ARM64 / AMD64 镜像；源码构建与已发布镜像共用部署配置和数据目录。
 - **初始化与工作区**：选择数据保存目录，导入其他实例并预检、映射旧路径；桌面端支持命名及切换相互隔离的工作区。
@@ -146,9 +220,6 @@ services:
 - **数据同步与冲突处理**：同步自定义属性、选项和扩展名组，集中查看设备、数据类型、进度与记录，并批量处理冲突。
 - **可复用资源规则与跨设备处理**：复用筛选范围，分别配置播放器、可播放文件等规则，指定能访问文件的设备执行增强或可播放文件处理。
 - **浏览器与本机播放**：按客户端能力使用网页或本机播放器，配合路径映射与本机规则打开远端资源，改进混合资源、批量播放和网页播放器操作。
-- **集合、订阅与获取工作流**：追踪已有及缺失资源，发现已支持来源的新增内容，通过可配置工作流衔接下载、解压和文件归置。
-- **帖子解析**：整理帖子正文与下载线索，结合 AI 提取链接、密码和处理指令，审阅后交给获取资源流程继续处理。
-- **收集备忘录**：在时间条上记录收集目标的已收集区间、链接与备注。
 - **日常操作改进**：自定义菜单布局、查看资源占用，改进文件处理、后台任务、下载操作、浏览记录及油猴脚本任务反馈。
 
 **多设备互联预览：媒体分散存放，管理集中在手边。**
