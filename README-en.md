@@ -10,6 +10,11 @@ Bakabase helps you manage your local media — anime, comics, audio dramas, douj
 
 - [Installation and Updates](#installation-and-updates)
 - [Features in Development](#features-in-development)
+  - [Acquire Resources](#acquire-resources)
+  - [Download Center](#download-center)
+  - [Resource Folder Naming](#resource-folder-naming)
+  - [Post Parser and Collection Memo](#post-parser-and-collection-memo)
+  - [Workspaces, Devices and Everyday Tools](#workspaces-devices-and-everyday-tools)
 - [Features](#features)
   - [Data Cards](#data-cards)
   - [Customizable Resource Detail Layout](#customizable-resource-detail-layout)
@@ -138,7 +143,76 @@ Check the displayed version, libraries and directory access afterward. Do not us
 
 ## Features in Development
 
-These features are being developed and tested in **2.4.0-beta** and are not part of the current stable release.
+You can try these features in **2.4.0-beta** ahead of the next stable release. Expand the sections marked NSFW to see the Chinese interface with fictional adult titles, file paths and task data.
+
+### Acquire Resources
+
+Collections show which works are missing files, and subscriptions can check for new releases. In **Acquire Resources**, choose a download source and review the steps for downloading, extracting and delivering the files. If a connection drops, an archive needs a password or a link expires, the task shows where it stopped. Supply what it needs and continue. If you already have the files, give them to the same task for processing or delivery. [Acquisition plans and recovery #1690](https://github.com/anobaka/Bakabase/issues/1690)
+
+Filter tasks by download source, stage or reason for waiting. To resume several tasks, select them and click **Continue** to review the available actions for each one. Click the speed indicator at the top to see each task’s download, file read and file write speeds over the last five minutes. [Task filters and throughput #1691](https://github.com/anobaka/Bakabase/issues/1691)
+
+<details>
+<summary>View acquisition tasks, recovery options and speed charts (NSFW)</summary>
+
+![The acquisition list shows a download in progress, a task waiting for an archive password and a completed delivery](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/acquisition-tasks-cn.png)
+
+![Batch recovery with reanalysis selected for an audio drama, resume selected for a photo collection, and estimated disk usage below](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/acquisition-plan-cn.png)
+
+![Two task charts showing five minutes of download speed and file read and write speeds](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/acquisition-throughput-cn.png)
+
+</details>
+
+### Download Center
+
+Open **Downloads** and select **Create task** to add a direct HTTP(S) link, magnet link, torrent file or site download. The list shows progress, speed and estimated time remaining. Click the total download speed to see each task’s activity over the last five minutes. [Unified download center #1661](https://github.com/anobaka/Bakabase/issues/1661) · [Download speed history #1687](https://github.com/anobaka/Bakabase/issues/1687)
+
+| Source | Download options |
+| --- | --- |
+| Baidu Netdisk, Google Drive, GoFile | Create a task from a share link. Baidu also supports paths in your signed-in account. |
+| PikPak | Save a public share to an authorized account and download the original files. Use rclone to download files or folders already in the account. |
+| Pixeldrain | Download public files, lists or folders. Use rclone to download Filesystem directories from an authorized account. |
+| OneDrive / SharePoint | Download public SharePoint folder shares. Use rclone to download folders from an authorized OneDrive account or SharePoint document library. |
+| MEGA | Download public files or folders with a link that includes the full decryption key. This requires Bakabase’s managed Linux runtime. |
+| TeraBox | The beta can authorize an account and list the files in a share. The download option is marked **Unavailable**. |
+
+If a PikPak account runs low on space, the task waits for enough room to save the share. Once Bakabase has downloaded and verified the original files, it can clean up the copies that task created, according to your account permissions and cleanup settings. [Initial cloud providers #1666](https://github.com/anobaka/Bakabase/issues/1666) · [Additional download sources #1692](https://github.com/anobaka/Bakabase/issues/1692) · [PikPak storage and cleanup #1693](https://github.com/anobaka/Bakabase/issues/1693)
+
+<details>
+<summary>View the download list and task creation dialog (NSFW)</summary>
+
+![Cloud and BitTorrent downloads in progress alongside a verified download and a queued HTTP task](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/download-center.webp)
+
+![The task creation dialog offers direct links, torrents and cloud providers, with TeraBox marked unavailable](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/download-sources.webp)
+
+</details>
+
+### Resource Folder Naming
+
+Open **Resource folder naming** in the sidebar, choose a folder on the server and select **Scan and preview**. The current tool organizes anime series by season and gives each anime film its own folder. Compare source files with the proposed folder names and adjust which videos, subtitles and extras belong together. For releases numbered continuously across seasons, you can check the season boundaries against an official episode guide when one is available. Apply the groups you have reviewed. The files inside keep their original names. [Folder naming guide (Chinese)](docs/local-file-organization/resource-folder-naming.md) · [Resource folder naming #1689](https://github.com/anobaka/Bakabase/issues/1689)
+
+<details>
+<summary>View the season grouping and folder naming preview (NSFW)</summary>
+
+![Two seasons with proposed folder names. Season one is expanded to show its videos and subtitles. Only season two is selected for changes.](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/resource-folder-naming.png)
+
+</details>
+
+### Post Parser and Collection Memo
+
+**Post Parser** saves the post and its replies, then uses AI to extract download links, access codes, archive passwords and processing steps. Mirrors of the same release appear together, while previews and extras can be selected separately. After reviewing the original post, you can create an acquisition task or process files you have already downloaded. [Content grouping #1540](https://github.com/anobaka/Bakabase/issues/1540)
+
+**Collection Memo** helps you track series and periodicals. Mark a time range or a single date and time, and attach a source link and notes. Green shows what you have collected. Gray shows where you have yet to record anything. When you fill a gap, merge the adjoining ranges or drag a boundary to correct its date. Memos and acquisition tasks from authorized devices appear in their respective lists with a color indicating the source device. [Timeline editing #1506](https://github.com/anobaka/Bakabase/issues/1506) · [Cross-device access and editing #1694](https://github.com/anobaka/Bakabase/issues/1694)
+
+<details>
+<summary>View a parsed post and collection timelines (NSFW)</summary>
+
+![A parsed photo collection post with two mirrors and their archive passwords, plus a separate low-resolution preview](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/post-parser.png)
+
+![Collection timelines with green ranges for collected issues and a gap for the missing September issue of a photo series](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v24/collection-memo.png)
+
+</details>
+
+### Workspaces, Devices and Everyday Tools
 
 - **Headless server and Docker**: Manage libraries in a browser, with ARM64 and AMD64 images; source builds and published images share deployment configuration and application data.
 - **Setup and workspaces**: Choose where data is stored, import another installation with path checks and prefix mapping, and name or switch between isolated desktop workspaces.
@@ -146,9 +220,6 @@ These features are being developed and tested in **2.4.0-beta** and are not part
 - **Data sync and conflict review**: Synchronize custom properties, options and extension groups; inspect progress and history by device and data type, and resolve conflicts in batches.
 - **Reusable resource rules and cross-device processing**: Reuse filters, configure player and playable-file rules independently, and select a device with file access to perform enhancement or playable-file processing.
 - **Browser and local playback**: Use web or local players according to client capabilities; path mappings and local rules support remote resources, with improvements to mixed collections, batch playback and web-player controls.
-- **Collections, subscriptions and acquisition workflows**: Track owned and missing resources, discover new items from supported sources, and connect downloading, extraction and file placement through configurable workflows.
-- **Post parsing**: Organize post content and download leads, use AI to extract links, passwords and processing instructions, then review and hand them to an acquisition workflow.
-- **Collection memos**: Record collected time ranges, links and notes on a timeline for each collection target.
 - **Everyday usability**: Customize navigation, monitor resource usage, and improve file processing, background tasks, downloads, browsing history and userscript task feedback.
 
 **Multi-device preview: keep your media anywhere, and manage it together.**
