@@ -10,6 +10,8 @@ import { useFilterConfig } from "../../context/FilterContext";
 import { getOperationDisplay } from "../Filter/utils";
 
 import { Button, Spinner } from "@/components/bakaui";
+import DeviceDot from "@/features/management/DeviceDot";
+import { useResourceOwner } from "@/features/management/resourceContext";
 import { useResourceSources } from "@/features/management/resourceSourcesContext";
 import { filterValueToText } from "@/pages/resource/utils/filterValueToText";
 
@@ -18,7 +20,9 @@ const recentByApi = new WeakMap<FilterApiAdapter, { language: string; rows: Sear
 const RecentFilters = ({ onSelectFilter }: { onSelectFilter?: (filter: SearchFilter) => void }) => {
   const { t, i18n } = useTranslation();
   const { api } = useFilterConfig();
-  const sources = useResourceSources()?.sources;
+  const scopedOwner = useResourceOwner();
+  const sources = useResourceSources()?.sources ?? [];
+  const owners = scopedOwner ? [...sources, scopedOwner] : sources;
   const language = i18n.language;
   const scope = api.recentScope ?? api;
   const latestApi = useRef(api);
@@ -88,20 +92,19 @@ const RecentFilters = ({ onSelectFilter }: { onSelectFilter?: (filter: SearchFil
       {!!rows?.length && (
         <ul className="max-h-64 min-w-0 overflow-y-auto divide-y divide-default-100">
           {rows.map((filter, index) => {
-            const owner =
-              filter.owner &&
-              (sources?.find(
-                (source) =>
-                  source.serverId === filter.owner?.serverId &&
-                  source.libraryEpoch === filter.owner.libraryEpoch,
-              )?.name ??
-                filter.owner.serverId);
+            const owner = filter.owner;
+            const source =
+              owner &&
+              owners.find(
+                (s) => s.serverId === owner.serverId && s.libraryEpoch === owner.libraryEpoch,
+              );
             const name = filter.property?.name || t("resourceFilter.condition.unknownProperty");
             const value = filterValueToText(filter) || filter.bizValue || filter.dbValue;
             return (
               <li
                 key={JSON.stringify([
                   filter.owner?.serverId,
+                  filter.owner?.libraryEpoch,
                   filter.propertyPool,
                   filter.propertyId,
                   filter.operation,
@@ -110,12 +113,10 @@ const RecentFilters = ({ onSelectFilter }: { onSelectFilter?: (filter: SearchFil
                 ])}
                 className="grid grid-cols-[minmax(0,1fr)_4rem_minmax(0,1.2fr)_1.75rem] items-center gap-1.5 py-1 text-xs"
               >
-                <span className="min-w-0 break-words font-medium">
-                  {name}
-                  {owner && (
-                    <small className="block truncate text-default-500" title={owner}>
-                      {owner}
-                    </small>
+                <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                  <span className="min-w-0 break-words">{name}</span>
+                  {owner && !source?.isLocal && (
+                    <DeviceDot focusable isSource name={source?.name} serverId={owner.serverId} />
                   )}
                 </span>
                 <span className="break-words text-default-500">
