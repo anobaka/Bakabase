@@ -102,6 +102,17 @@ public class PlayRandomResourceTests
     }
 
     [TestMethod]
+    public async Task PickRandomPlayableItem_SelectsFirstPageOfCachedGalleryInNaturalOrder()
+    {
+        var resource = (await _resourceService.AddAll([new ResourceDbModel { Path = _testRoot, IsFile = false }])).Single();
+        await AddCacheRow(resource.Id, Path.Combine(_testRoot, "759.jpg"), Path.Combine(_testRoot, "1.jpg"));
+
+        var pick = await _resourceService.PickRandomPlayableItem();
+
+        pick!.Key.Should().Be(Path.Combine(_testRoot, "1.jpg"));
+    }
+
+    [TestMethod]
     public async Task PlayRandomResource_IgnoresCacheRowsWhoseResourceIsGone()
     {
         // One live resource plus a dangling cache row of the shape an older build left

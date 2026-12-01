@@ -93,6 +93,18 @@ public sealed class CoverDiscoveryTests
     }
 
     [TestMethod]
+    public async Task Discover_FilenameAscending_PicksFirstImageInNaturalOrder()
+    {
+        Touch("10.jpg");
+        Touch("2.jpg");
+
+        var result = await Discover(_dir);
+
+        Assert.IsNotNull(result);
+        Assert.AreEqual("2.jpg", Path.GetFileName(result.Path));
+    }
+
+    [TestMethod]
     public async Task Discover_SingleImageFilePath_ReturnsThatFile()
     {
         Touch("picture.png");

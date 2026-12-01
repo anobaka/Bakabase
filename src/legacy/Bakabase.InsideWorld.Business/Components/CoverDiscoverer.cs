@@ -75,7 +75,7 @@ public class CoverDiscoverer(ILoggerFactory loggerFactory, FfMpegService ffMpegS
                         files = files.OrderByDescending(a => a.LastWriteTime).ToArray();
                         break;
                     case CoverSelectOrder.FilenameAscending:
-                    default:
+                        files = files.OrderByNatural(a => a.FullName.StandardizePath()).ToArray();
                         break;
                 }
             }

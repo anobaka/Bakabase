@@ -98,7 +98,7 @@ public sealed class LocalFilePlayableItemProviderCacheTests
             .GetByKey(resourceId, true);
 
     [TestMethod]
-    public async Task CacheHit_ReturnsCachedPaths_WithoutRescanning()
+    public async Task CacheHit_ReturnsCachedPathsInNaturalOrder_WithoutRescanning()
     {
         // Directory is empty; a rescan would find nothing. The cached path proves the
         // cache branch was taken.
@@ -106,13 +106,14 @@ public sealed class LocalFilePlayableItemProviderCacheTests
         resource.Cache = new ResourceFileSystemCache
         {
             CachedTypes = [ResourceCacheType.PlayableFiles],
-            PlayableFilePaths = ["/elsewhere/cached.mp4"]
+            PlayableFilePaths = ["/elsewhere/759.jpg", "/elsewhere/10.jpg", "/elsewhere/2.jpg", "/elsewhere/1.jpg"]
         };
 
         var result = await Provider().GetPlayableItemsAsync(resource, CancellationToken.None);
 
-        Assert.AreEqual(1, result.Items.Count);
-        Assert.AreEqual("/elsewhere/cached.mp4", result.Items[0].Key);
+        CollectionAssert.AreEqual(
+            new[] { "/elsewhere/1.jpg", "/elsewhere/2.jpg", "/elsewhere/10.jpg", "/elsewhere/759.jpg" },
+            result.Items.Select(item => item.Key).ToArray());
     }
 
     [TestMethod]
@@ -136,14 +137,15 @@ public sealed class LocalFilePlayableItemProviderCacheTests
     }
 
     [TestMethod]
-    public async Task NoCache_DiscoversFromFilesystem()
+    public async Task NoCache_DiscoversMatchingFilesInNaturalOrder()
     {
-        var resource = await SeedResource("Movie", "a.mp4", "b.mp4", "c.txt");
-        await AddPlayableProfile("mp4");
+        var resource = await SeedResource("Gallery", "759.jpg", "10.jpg", "1.jpg", "2.jpg", "notes.txt");
+        await AddPlayableProfile("jpg");
 
         var result = await Provider().GetPlayableItemsAsync(resource, CancellationToken.None);
 
-        Assert.AreEqual(2, result.Items.Count);
+        CollectionAssert.AreEqual(new[] { "1.jpg", "2.jpg", "10.jpg", "759.jpg" },
+            result.Items.Select(item => Path.GetFileName(item.Key)).ToArray());
     }
 
     [TestMethod]

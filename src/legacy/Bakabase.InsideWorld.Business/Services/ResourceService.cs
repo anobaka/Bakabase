@@ -1301,7 +1301,7 @@ namespace Bakabase.InsideWorld.Business.Services
 
                     var file = cache.PlayableFilePaths
                         ?.DeserializeAsStandardValue<List<string>>(StandardValueType.ListString)
-                        ?.FirstOrDefault();
+                        ?.OrderByNatural().FirstOrDefault();
                     if (file != null)
                     {
                         return new PlayableItemPick(cache.ResourceId, DataOrigin.FileSystem, file);
