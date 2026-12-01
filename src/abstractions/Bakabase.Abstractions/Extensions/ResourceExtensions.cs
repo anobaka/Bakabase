@@ -71,6 +71,7 @@ namespace Bakabase.Abstractions.Extensions
                     resource.SourceLinks?.Select(l => l.Source.ToString()).Distinct().ToList()
                 ),
                 InternalProperty.HasLocalPath => (resource.HasLocalPath, resource.HasLocalPath),
+                InternalProperty.HasResourceMark => (resource.HasResourceMark, resource.HasResourceMark),
                 InternalProperty.FilesMissing => (resource.FilesMissing, resource.FilesMissing),
                 InternalProperty.CollectionMulti => (
                     resource.Collections?.Select(c => c.Id.ToString()).ToList(),

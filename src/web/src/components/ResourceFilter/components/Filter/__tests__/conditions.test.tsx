@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { FilterConfig, SearchFilter, SearchFilterGroup } from "../../../models";
 import type { IProperty } from "@/components/Property/models";
 
+import { useState } from "react";
 import { act } from "react-dom/test-utils";
 import { createRoot, type Root } from "react-dom/client";
 import { HeroUIProvider } from "@heroui/react";
@@ -9,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Filter from "..";
 import FilterGroup from "../../FilterGroup";
+import EditableFilterTree from "../../EditableFilterTree";
 import PropertyField from "../PropertyField";
 import { FilterProvider } from "../../../context/FilterContext";
 import { GroupCombinator } from "../../../models";
@@ -416,5 +418,39 @@ describe("filter groups", () => {
     expect(document.body).toHaveTextContent("resourceFilter.group.matchAll");
     expect(document.querySelector("button, [role=button], [tabindex='0']")).toBeNull();
     expect(changed).not.toHaveBeenCalled();
+  });
+});
+
+describe("unified filter editor", () => {
+  it("moves a condition into another group through the keyboard-accessible controls and keeps it editable", async () => {
+    const changed = vi.fn();
+    function Editor() {
+      const [value, setValue] = useState<SearchFilterGroup>({
+        ...group(),
+        groups: [{ ...group([]), combinator: GroupCombinator.Or }],
+      });
+      return (
+        <EditableFilterTree
+          group={value}
+          filterLayout="vertical"
+          onChange={(next) => {
+            setValue(next);
+            changed(next);
+          }}
+        />
+      );
+    }
+    await render(<Editor />);
+    await click(button("resourceFilter.tree.move"));
+    const sections = host.querySelectorAll("section");
+    await click(sections[1].querySelector('[aria-label="resourceFilter.tree.atEnd"]')!);
+    expect(changed.mock.lastCall![0].filters).toEqual([]);
+    expect(changed.mock.lastCall![0].groups[0].filters[0]).toMatchObject({
+      propertyId: 1,
+      dbValue: "original",
+    });
+    await click(button("Edit value 1"));
+    expect(changed.mock.lastCall![0].groups[0].filters[0].dbValue).toBe("next-db");
+    expect(host.querySelector('[aria-label="resourceFilter.tree.cancelMove"]')).toBeNull();
   });
 });

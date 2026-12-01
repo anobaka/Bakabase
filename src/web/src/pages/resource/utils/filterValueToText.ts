@@ -15,7 +15,7 @@ import { getBizValueType } from "@/components/Property/PropertySystem";
  */
 export function filterValueToText(filter: SearchFilter): string {
   if (!filter.bizValue) return "";
-  const type = filter.property?.type;
+  const type = filter.valueProperty?.type ?? filter.property?.type;
 
   if (type == undefined) return "";
 

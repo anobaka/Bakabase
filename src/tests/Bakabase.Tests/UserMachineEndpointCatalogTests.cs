@@ -40,6 +40,7 @@ public class UserMachineEndpointCatalogTests
         "GET /gui/url",
         "GET /player/device-playback/preferences",
         "PUT /player/device-playback/preferences",
+        "PATCH /player/device-playback/preferences",
         "GET /player/playlist/{playlistId:int}/batch-play/candidates",
         "GET /player/resource-profile",
         "GET /resource/directory",

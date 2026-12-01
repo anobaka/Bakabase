@@ -66,8 +66,10 @@ const ServerSwitcher: React.FC<Props> = ({ collapsed }) => {
   const clientHost = useRemoteAccessStore((state) => state.clientHost);
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <BrandLink collapsed={collapsed} />
+    <div className="flex min-w-0 flex-col">
+      <div className="flex h-[60px] items-center justify-center">
+        <BrandLink collapsed={collapsed} />
+      </div>
       {initialized && clientMode === ClientMode.PureClient && clientHost === "console" ? (
         <ConsoleSwitcher collapsed={collapsed} />
       ) : initialized && isLocal && clientMode !== ClientMode.PureClient ? (
@@ -358,7 +360,7 @@ export const SwitcherView: React.FC<{
 
   return (
     <div
-      className={`flex min-w-0 items-center gap-1 font-sans ${collapsed ? "flex-col" : ""}`}
+      className={`mb-1 flex min-w-0 items-center gap-1 font-sans ${collapsed ? "flex-col" : ""}`}
       data-testid="server-switcher"
     >
       <Dropdown

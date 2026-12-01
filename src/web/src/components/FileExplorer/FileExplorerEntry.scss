@@ -1,45 +1,112 @@
-/* Minimal styles for complex pseudo-selectors that Tailwind can't handle */
-
 .tree-entry {
   .entry-main {
-    /* Hover state with :has() exclusion - prevents hover effect when hovering child buttons */
-    &:hover:not(:has(.item:hover)):not(:has(button:hover)) {
-      background-color: var(--theme-file-processor-entry-background-color-hover);
-      box-shadow: var(--theme-file-processor-entry-shadow-hover);
+    box-sizing: border-box;
+    height: 34px;
+    padding: 0 6px 0 3px;
+    transition: background-color 120ms ease, border-color 120ms ease;
+
+    &:hover {
+      background: hsl(var(--heroui-default-100) / .7);
     }
 
-    /* Selected state with higher specificity */
     &.selected {
-      background-color: var(--theme-file-processor-entry-background-color-selected) !important;
-      border-left-color: var(--theme-file-processor-entry-border-left-selected) !important;
-      box-shadow: var(--theme-file-processor-entry-shadow-selected) !important;
+      background: hsl(var(--heroui-primary) / .1);
+      border-left-color: hsl(var(--heroui-primary));
     }
 
-    /* Active state with button exclusion */
-    &:active:not(:has(button:active)) {
-      transform: scale(0.995);
+    &:focus-visible {
+      outline: 1px solid hsl(var(--heroui-primary) / .65);
+      outline-offset: -1px;
     }
   }
 
-  /* Children container expand animation and tree line styling */
+  .entry-disclosure {
+    width: 26px;
+    min-width: 26px;
+    height: 28px;
+    padding: 0;
+    border-radius: 5px;
+    color: hsl(var(--heroui-default-600));
+    opacity: 1;
+  }
+
+  .entry-name-block {
+    overflow: hidden;
+    max-height: 34px;
+  }
+
+  .entry-decoration:not(:empty) {
+    margin-left: 5px;
+    flex-shrink: 0;
+  }
+
+  .entry-operations, .entry-inline-operations, .entry-right-operations,
+  .entry-metadata {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 2px;
+  }
+
+  .entry-inline-operations button {
+    width: 24px;
+    min-width: 24px;
+    height: 26px;
+    padding: 0;
+    color: hsl(var(--heroui-default-600));
+
+    svg { width: 15px; height: 15px; }
+  }
+
+  .entry-right-operations button {
+    min-width: 0;
+    height: 26px;
+    padding: 0 6px;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .entry-metadata {
+    justify-content: flex-end;
+    gap: 6px;
+    margin-left: 6px;
+    min-width: 5ch;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: hsl(var(--heroui-default-600));
+  }
+
   .children-container {
-    animation: expandIn 150ms ease-out;
-    transition: border-color 150ms ease;
+    border-left-color: hsl(var(--heroui-default-200));
   }
 
-  /* Hover highlight for parent-child relationship */
   &:hover > .children-container {
-    border-left-color: hsl(var(--heroui-primary) / 0.4);
+    border-left-color: hsl(var(--heroui-primary) / .35);
   }
 }
 
-@keyframes expandIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
+.file-explorer-action-popover {
+  padding: 3px;
+  max-width: min(320px, calc(100vw - 24px));
+
+  button {
+    display: flex;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 28px;
+    padding: 4px 8px;
+    border: 0;
+    white-space: normal;
+    text-align: left;
+    font-size: 12px;
     opacity: 1;
-    transform: translateY(0);
+  }
+
+  .entry-inline-operations button::after {
+    content: attr(aria-label);
   }
 }

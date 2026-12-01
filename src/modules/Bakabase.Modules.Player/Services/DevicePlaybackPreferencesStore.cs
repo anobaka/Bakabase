@@ -37,16 +37,7 @@ public sealed class DevicePlaybackPreferencesStore(IOptions<PlayerModuleOptions>
             await gate.WaitAsync(ct);
             try
             {
-                if (!File.Exists(path)) return DevicePlaybackPreferences.CreateDefault();
-
-                await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
-                    FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous);
-                if (stream.Length > MaximumFileSize) return DevicePlaybackPreferences.CreateDefault();
-
-                var preferences = await JsonSerializer.DeserializeAsync<DevicePlaybackPreferences>(stream, Json, ct);
-                if (preferences == null) return DevicePlaybackPreferences.CreateDefault();
-                preferences.Validate();
-                return preferences;
+                return await ReadFileAsync(path, ct);
             }
             finally
             {
@@ -61,10 +52,42 @@ public sealed class DevicePlaybackPreferencesStore(IOptions<PlayerModuleOptions>
         }
     }
 
-    public async Task WriteAsync(DevicePlaybackPreferences preferences, CancellationToken ct = default)
+    private static async Task<DevicePlaybackPreferences> ReadFileAsync(string path, CancellationToken ct)
+    {
+        if (!File.Exists(path)) return DevicePlaybackPreferences.CreateDefault();
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous);
+        if (stream.Length > MaximumFileSize) throw new JsonException("Playback preferences are too large.");
+        var preferences = await JsonSerializer.DeserializeAsync<DevicePlaybackPreferences>(stream, Json, ct)
+            ?? throw new JsonException("Playback preferences are missing.");
+        preferences.Validate();
+        return preferences.MethodPriority == null
+            ? preferences with { MethodPriority = DevicePlaybackPreferences.DefaultMethodPriority() }
+            : preferences;
+    }
+
+    public Task WriteAsync(DevicePlaybackPreferences preferences, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(preferences);
         preferences.Validate();
+        return UpdateAsync(async path =>
+        {
+            if (preferences.MethodPriority != null) return preferences;
+            // Legacy PUTs replace the five choices they know and preserve the same device's order.
+            try { return preferences with { MethodPriority = (await ReadFileAsync(path, ct)).MethodPriority }; }
+            catch (Exception e) when (e is JsonException or ArgumentException)
+            { return preferences with { MethodPriority = DevicePlaybackPreferences.DefaultMethodPriority() }; }
+        }, ct);
+    }
+
+    public Task SetMethodPriorityAsync(string[] order, CancellationToken ct = default)
+    {
+        DevicePlaybackPreferences.ValidateMethodPriority(order);
+        return UpdateAsync(async path => (await ReadFileAsync(path, ct)) with { MethodPriority = order }, ct);
+    }
+
+    private async Task UpdateAsync(Func<string, Task<DevicePlaybackPreferences>> update, CancellationToken ct)
+    {
         var path = ResolvePath() ??
                    throw new InvalidOperationException("The device playback preferences location is unavailable.");
         var gate = FileGates.GetOrAdd(path, _ => new SemaphoreSlim(1, 1));
@@ -73,6 +96,7 @@ public sealed class DevicePlaybackPreferencesStore(IOptions<PlayerModuleOptions>
         string? temporary = null;
         try
         {
+            var preferences = await update(path);
             var directory = Path.GetDirectoryName(path)!;
             Directory.CreateDirectory(directory);
             temporary = Path.Combine(directory, $".{FileName}.{Guid.NewGuid():N}.tmp");

@@ -30,6 +30,27 @@ public sealed class SavedSearchReadTests
     }
 
     [TestMethod]
+    public async Task A_saved_query_round_trips_mixed_filter_and_group_positions()
+    {
+        var options = new StubOptions<ResourceOptions>(new());
+        var controller = Controller(options, new RecordingProperties());
+        var saved = await controller.SaveNewSearch(new()
+        {
+            Search = new() {Group = new()
+            {
+                Combinator = SearchCombinator.And,
+                Filters = [new() {Position = 1, Disabled = true}],
+                Groups = [new() {Position = 0, Combinator = SearchCombinator.Or}]
+            }}
+        });
+        var restored = (await controller.GetSavedSearch(saved.Data!.Id)).Data!.Search.Group!;
+        Assert.AreEqual(0, restored.Groups!.Single().Position);
+        Assert.AreEqual(1, restored.Filters!.Single().Position);
+        Assert.AreEqual(SearchCombinator.Or, restored.Groups.Single().Combinator);
+        Assert.IsTrue(restored.Filters.Single().Disabled);
+    }
+
+    [TestMethod]
     public async Task A_batch_resolves_properties_once_and_preserves_order_names_and_display_modes()
     {
         var options = new StubOptions<ResourceOptions>(new()

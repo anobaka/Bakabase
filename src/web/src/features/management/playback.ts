@@ -1,7 +1,11 @@
 import type { PlayableItem } from "@/core/models/Resource";
 import type { ManagementSource } from "./api";
+import type { NativeTransport } from "@/features/playback/playbackPriority";
+
+import i18n from "i18next";
 
 import envConfig from "@/config/env";
+import { nativePlaybackError } from "@/features/playback/nativePlaybackError";
 
 /** The URL remains bound to the owner and library generation, even after UI navigation. */
 export function managedMediaUrl(source: ManagementSource, resourceId: number, item: PlayableItem) {
@@ -21,6 +25,7 @@ export async function playManagedResource(
   resourceId: number,
   item: PlayableItem,
   explicitChoice = false,
+  nativeTransport?: NativeTransport,
 ) {
   const response = await fetch(
     `${envConfig.apiEndpoint}/federation/local/management/${encodeURIComponent(source.serverId)}/play`,
@@ -34,6 +39,7 @@ export async function playManagedResource(
         origin: item.origin,
         key: item.key,
         explicitChoice,
+        nativeTransport,
       }),
       signal: AbortSignal.timeout(30_000),
     },
@@ -41,8 +47,12 @@ export async function playManagedResource(
   const result = await response.json().catch(() => undefined);
 
   if (!response.ok || result?.code) {
-    throw new Error(
-      result?.message || result?.error?.message || `${response.status} ${response.statusText}`,
+    throw Object.assign(
+      new Error(
+        nativePlaybackError(result, item.key, i18n.t) ||
+          i18n.t("resource.playbackPolicy.nativeFailed"),
+      ),
+      { reason: result?.reason, serverPath: result?.serverPath, localPath: result?.localPath },
     );
   }
 }

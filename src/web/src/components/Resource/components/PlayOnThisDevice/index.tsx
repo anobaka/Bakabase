@@ -41,6 +41,7 @@ type Props = DestroyableProps & {
   /** The desktop/relay's existing configured-player action, never a browser URI handler. */
   onPlayNative?: () => void;
   unavailableReason?: string;
+  allowExternalPlayers?: boolean;
   /** Only offer guidance after an actual file candidate has been discovered. */
   offerDesktopGuidance?: boolean;
 };
@@ -55,6 +56,7 @@ const PlayOnThisDevice = ({
   onPlayNative,
   onDestroyed,
   unavailableReason,
+  allowExternalPlayers = true,
   offerDesktopGuidance = false,
 }: Props) => {
   const inheritedApi = useResourceApi();
@@ -117,7 +119,7 @@ const PlayOnThisDevice = ({
     >
       <div className="flex flex-col gap-3">
         {unavailableReason && (
-          <p className="rounded-lg bg-warning-50 p-3 text-sm text-warning-700" role="alert">
+          <p className="break-words rounded-lg bg-warning-50 p-3 text-sm text-warning-700" role="alert">
             {unavailableReason}
           </p>
         )}
@@ -160,7 +162,7 @@ const PlayOnThisDevice = ({
             {t("resource.playOnThisDevice.desktopPlayer")}
           </Button>
         ) : (
-          !isMixed &&
+          allowExternalPlayers && !isMixed &&
           nativePlaybackSupported && (
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">

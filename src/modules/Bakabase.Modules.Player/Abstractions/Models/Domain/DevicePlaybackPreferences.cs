@@ -33,6 +33,11 @@ public sealed record DevicePlaybackPreferences
     [JsonProperty(Required = Required.Always)]
     public required DevicePlaybackChoice Other { get; init; }
 
+    /// <summary>Ordered device-local methods. Older clients may omit this field when saving.</summary>
+    public string[]? MethodPriority { get; init; }
+
+    public static string[] DefaultMethodPriority() => ["localNative", "remoteMapped", "remoteHttp", "builtIn"];
+
     public static DevicePlaybackPreferences CreateDefault() => new()
     {
         Version = 1,
@@ -40,7 +45,8 @@ public sealed record DevicePlaybackPreferences
         Text = new DevicePlaybackChoice { Mode = "automatic" },
         Audio = new DevicePlaybackChoice { Mode = "automatic" },
         Video = new DevicePlaybackChoice { Mode = "automatic" },
-        Other = new DevicePlaybackChoice { Mode = "automatic" }
+        Other = new DevicePlaybackChoice { Mode = "automatic" },
+        MethodPriority = DefaultMethodPriority()
     };
 
     /// <summary>Only bounded identifiers are stored here: no executable, command,
@@ -55,6 +61,13 @@ public sealed record DevicePlaybackPreferences
         ValidateChoice(Audio, nameof(Audio));
         ValidateChoice(Video, nameof(Video));
         ValidateChoice(Other, nameof(Other));
+        if (MethodPriority != null) ValidateMethodPriority(MethodPriority);
+    }
+
+    public static void ValidateMethodPriority(string[]? order)
+    {
+        if (order is not {Length: 4} || !new HashSet<string>(DefaultMethodPriority()).SetEquals(order))
+            throw new ArgumentException("Choose each of the four playback methods once.");
     }
 
     private static void ValidateChoice(DevicePlaybackChoice? choice, string name)
@@ -66,6 +79,15 @@ public sealed record DevicePlaybackPreferences
             (id.Length is < 1 or > 64 || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-'))))
             throw new ArgumentException("A native player must be identified by its simple scheme ID.");
     }
+}
+
+[JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record DevicePlaybackPriorityInputModel
+{
+    [System.Text.Json.Serialization.JsonRequired]
+    [JsonProperty(Required = Required.Always)]
+    public required string[] MethodPriority { get; init; }
 }
 
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]

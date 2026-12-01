@@ -16,7 +16,7 @@ import React, {
 import { useTranslation } from "react-i18next";
 import { usePrevious, useUpdate } from "react-use";
 import { FolderOpenOutlined } from "@ant-design/icons";
-import {quickImportPath} from "@/pages/path-mark-config/quickImport/routes";
+import isEqual from "lodash/isEqual";
 
 import Resources from "./Resources";
 import FilterPanel from "./FilterPanel";
@@ -191,9 +191,16 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const suppressNextClickRef = useRef(false);
 
   const resourcesComponentRef = useRef<ResourcesRef | null>();
-  const rearrangeResources = useCallback(() => {
+  // Settings can open from any card or the toolbar. Invalidate cached row heights
+  // after the new layout is rendered, regardless of which entry opened the modal.
+  const cardLayout = JSON.stringify([
+    uiOptions.resource?.inlineDisplayName,
+    uiOptions.resource?.hideResourceBorder,
+    uiOptions.resource?.displayProperties,
+  ]);
+  useEffect(() => {
     resourcesComponentRef.current?.rearrange();
-  }, []);
+  }, [cardLayout]);
 
   const searchActionRef = useRef<(...args: any[]) => Promise<any>>();
   const onSearch = useCallback(async (f: Partial<SearchForm>, newTab: boolean) => {
@@ -333,7 +340,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
 
       if (
         target.closest(
-          ".szh-menu, [role='dialog'], [role='menu'], .bakaui-modal, [data-resource-move-panel]",
+          ".szh-menu, [role='dialog'], [role='menu'], .bakaui-modal, [data-resource-move-panel], [data-resource-filter-panel]",
         )
       ) {
         return;
@@ -589,7 +596,13 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       if (searchingRef.current && renderMode !== "replace") {
         return;
       }
-      if (renderMode === "replace") invalidatePendingSelection();
+      if (renderMode === "replace") {
+        invalidatePendingSelection();
+        const fields = ["group", "keyword", "deviceIds", "owner", "tags"] as const;
+        if (replaceSearchCriteria || fields.some(key => key in partialForm && !isEqual(partialForm[key], searchFormRef.current?.[key]))) {
+          updateSelectedIds([]);
+        }
+      }
 
       const attempt = ++searchAttemptRef.current;
       searchingRef.current = true;
@@ -1090,7 +1103,6 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const leftPanelContent = (
     <div className="h-full pr-2">
       <FilterPanel
-        rearrangeResources={rearrangeResources}
         reloadResources={reloadResources}
         resourceCount={resources.length}
         searchForm={searchForm}
@@ -1294,11 +1306,10 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
                   <FolderOpenOutlined className="text-2xl text-default-400" />
                   <h2 className="text-lg font-medium">{t("resource.empty.title")}</h2>
                 </div>
-                <p className="text-sm text-default-500">{t("quickImport.emptyHint")}</p>
+                <p className="text-sm text-default-500">{t("resource.empty.checkCriteriaDesc")}</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button as={Link} href={`#${quickImportPath()}`} color="primary" size="sm">{t("quickImport.entry")}</Button>
                   <Button size="sm" variant="flat" onPress={() => search({page:1},"replace",true)}>{t("resource.empty.resetCriteria")}</Button>
-                  <Button as={Link} href="#/path-mark-config" size="sm" variant="light">{t("quickImport.fullEditor")}</Button>
+                  <Button as={Link} href="#/path-mark-config" size="sm" variant="light">{t("menu.mediaLibrary.setup")}</Button>
                 </div>
               </CardBody>
             </Card>

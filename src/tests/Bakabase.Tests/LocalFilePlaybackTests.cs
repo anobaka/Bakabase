@@ -6,6 +6,7 @@ using Bakabase.Abstractions.Services;
 using Bakabase.InsideWorld.Business.Components.Providers.PlayableItem;
 using Bakabase.InsideWorld.Business.Components.Resource.Components.Player;
 using Bakabase.Modules.Player.Abstractions.Components;
+using Bakabase.Modules.Player.Components;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Bakabase.Tests;
@@ -113,7 +114,7 @@ public class LocalFilePlaybackTests
     public async Task AKnownAudioOnlyPlayerCannotBeForcedToOpenVideoByAProfile()
     {
         Configure(new MediaLibraryPlayer {ExecutablePath = "foobar2000.exe", Extensions = [".mp4"]});
-        await Assert.ThrowsExactlyAsync<InvalidOperationException>(Play);
+        await Assert.ThrowsExactlyAsync<PlayerSelectionException>(Play);
         Assert.AreEqual(0, _launcher.Started.Count);
         Assert.AreEqual(0, _default.Opened.Count);
     }

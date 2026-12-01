@@ -213,7 +213,8 @@ public class ManagedServerManager : IManagedServerService, IUpstreamIdentityVeri
     }
 
     public virtual Task<ManagedServerResponse> PlayManagedResourceAsync(string serverId, int resourceId, DataOrigin origin,
-        string key, string libraryEpoch, bool explicitChoice = false, CancellationToken ct = default) =>
+        string key, string libraryEpoch, bool explicitChoice = false, CancellationToken ct = default,
+        string? nativeTransport = null) =>
         throw new NotSupportedException("This host has no desktop player.");
 
     public virtual Task<ManagedServerResponse> OpenManagedResourceDirectoryAsync(string serverId, int resourceId,

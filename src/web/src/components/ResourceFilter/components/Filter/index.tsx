@@ -2,6 +2,7 @@
 
 "use strict";
 
+import type { ReactNode } from "react";
 import type { SearchFilter } from "../../models";
 
 import { useEffect, useState } from "react";
@@ -45,6 +46,10 @@ interface IProps {
   layout?: FilterLayout;
   /** Hide the built-in disable/delete buttons (when host renders its own) */
   hideInternalActions?: boolean;
+  /** Inline values with independently editable property and operation controls. */
+  inlineValueEditor?: boolean;
+  leadingControl?: ReactNode;
+  trailingControl?: ReactNode;
 }
 
 const log = buildLogger("Filter");
@@ -61,6 +66,9 @@ const Filter = ({
   filterDisplayMode,
   layout = "horizontal",
   hideInternalActions,
+  inlineValueEditor,
+  leadingControl,
+  trailingControl,
 }: IProps) => {
   const config = useFilterConfig();
   const { t } = useTranslation();
@@ -99,6 +107,7 @@ const Filter = ({
 
   // Keep the existing operation visible in both modes; Simple opens inline value editors.
   const isSimpleMode = filterDisplayMode === FilterDisplayMode.Simple;
+  const editInline = inlineValueEditor || isSimpleMode;
   const isVertical = layout === "vertical";
 
   // One-shot: open property selector for filters added by the user.
@@ -205,9 +214,11 @@ const Filter = ({
 
   const handlePropertySelect = (property: any, availableOperations: SearchOperation[]) => {
     // In Simple mode, use the predefined operation based on property type
+    const preferred =
+      editInline && property.type ? getSimpleFilterOperation(property.type) : undefined;
     const operation =
-      isSimpleMode && property.type
-        ? getSimpleFilterOperation(property.type)
+      preferred !== undefined && availableOperations.includes(preferred)
+        ? preferred
         : availableOperations[0];
 
     const nf: SearchFilter = {
@@ -315,13 +326,13 @@ const Filter = ({
         operation: filter.operation,
         // In Simple mode, always show editing UI (isEditing: true)
         // In Advanced mode, don't pass isEditing (keep undefined) to allow click-to-edit
-        isEditing: isSimpleMode && !isReadonly ? true : undefined,
+        isEditing: editInline && !isReadonly ? true : undefined,
       },
     );
 
     // For compact value types in Simple mode (editing mode), constrain the input width
     // In display mode (Advanced mode without isEditing), no width constraint needed
-    if (isSimpleMode && isCompactValueType(filter.property?.type)) {
+    if (editInline && isCompactValueType(filter.property?.type)) {
       const propertyType = filter.property?.type;
       // Date/DateTime/Time need more width than Number/Rating/Percentage/Boolean
       const isDateTimeType =
@@ -346,7 +357,7 @@ const Filter = ({
   };
 
   // In Simple mode, compact value types (Number, Rating, Percentage, Boolean) use single row
-  const isCompact = isSimpleMode && isCompactValueType(filter.property?.type);
+  const isCompact = editInline && isCompactValueType(filter.property?.type);
   const useVerticalLayout = isVertical && !isCompact;
   const actionsVisible = !isReadonly && !hideInternalActions;
 
@@ -356,6 +367,7 @@ const Filter = ({
     >
       <div className={`min-w-0 flex-1 ${filter.disabled ? "opacity-60" : ""}`}>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          {leadingControl}
           <PropertyField
             isReadonly={isReadonly || isSimpleMode}
             property={
@@ -386,8 +398,12 @@ const Filter = ({
       </div>
       {actionsVisible && (
         <div className="flex shrink-0 items-center gap-0.5">
-          <DisableButton disabled={filter.disabled} onToggle={toggleDisabled} />
-          <DeleteButton onDelete={onRemove} />
+          {trailingControl ?? (
+            <>
+              <DisableButton disabled={filter.disabled} onToggle={toggleDisabled} />
+              <DeleteButton onDelete={onRemove} />
+            </>
+          )}
         </div>
       )}
       {useVerticalLayout && (

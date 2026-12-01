@@ -18,13 +18,13 @@ import {
   shiftModifierLabel,
 } from "@/core/keyboard";
 
-type Props = Pick<FileExplorerEntryProps, "capabilities"> & {
+type Props = Pick<FileExplorerEntryProps, "capabilities" | "expandable"> & {
   className?: string;
 };
 
 const log = buildLogger("Shortcuts");
 
-const Shortcuts = ({ capabilities, className }: Props) => {
+const Shortcuts = ({ capabilities, className, expandable }: Props) => {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
 
@@ -54,6 +54,13 @@ const Shortcuts = ({ capabilities, className }: Props) => {
       });
     }
 
+    if (expandable) {
+      result.push(
+        { label: t("fileExplorer.shortcut.expandOrChild"), shortcut: "→" },
+        { label: t("fileExplorer.shortcut.collapseOrParent"), shortcut: "←" },
+      );
+    }
+
     // Add navigation shortcuts (always available)
     result.push(
       { label: t<string>("fileExplorer.shortcut.selectPrevious"), shortcut: "↑" },
@@ -66,7 +73,7 @@ const Shortcuts = ({ capabilities, className }: Props) => {
     );
 
     return result;
-  }, [capabilities, t]);
+  }, [capabilities, expandable, t]);
 
   const openModal = () => {
     createPortal(Modal, {

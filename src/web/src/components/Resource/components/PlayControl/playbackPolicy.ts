@@ -1,6 +1,11 @@
 import { MediaType } from "@/sdk/constants";
 import { getEntryMediaType } from "@/components/MediaPlayer/media";
 import { IwFsType } from "@/sdk/constants";
+import {
+  availablePlaybackMethods,
+  type PlaybackConditions,
+  type PlaybackMethod,
+} from "@/features/playback/playbackMethods";
 
 /** Classification only: these kinds do not carry saved playback policies. */
 export type PlaybackKind = "image" | "text" | "audio" | "video" | "other";
@@ -29,6 +34,12 @@ export const playbackKindForType = (type: MediaType): PlaybackKind =>
   )[type] ?? "other";
 export const playbackKindForPath = (path?: string | null): PlaybackKind =>
   playbackKindForType(pathMediaType(path));
+
+export function playbackFileConditions(path?: string) {
+  if (!path) return {};
+  const kind = playbackKindForPath(path);
+  return { canStream: kind === "audio" || kind === "video", canPreview: kind !== "other" };
+}
 export const playbackKindForPaths = (paths: string[]): PlaybackKind => {
   const kinds = new Set(paths.map(playbackKindForPath));
 
@@ -66,3 +77,16 @@ export const resolvePlaybackMethod = (
 
   return choice.mode;
 };
+
+/** Source-profile choices win; automatic playback follows the viewing device's order. */
+export function preferredPlaybackMode(
+  choice: PlaybackChoice | undefined,
+  order: readonly PlaybackMethod[],
+  conditions: PlaybackConditions,
+  nativeAvailable: boolean,
+) {
+  if (choice || !conditions.desktop)
+    return resolvePlaybackMethod(choice, nativeAvailable, conditions.desktop);
+  const first = availablePlaybackMethods(order, conditions, false)[0];
+  return first === "builtIn" ? "browser" : first ? "native" : "ask";
+}

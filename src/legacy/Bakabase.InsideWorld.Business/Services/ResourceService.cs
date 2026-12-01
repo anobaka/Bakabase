@@ -51,6 +51,7 @@ using Bootstrap.Components.Storage;
 using Bootstrap.Components.Tasks;
 using Bootstrap.Extensions;
 using Bootstrap.Models.Constants;
+using Bakabase.Modules.Player.Components;
 using Bootstrap.Models.ResponseModels;
 using CliWrap;
 using DotNext.Collections.Generic;
@@ -410,6 +411,9 @@ namespace Bakabase.InsideWorld.Business.Services
                 }
 
                 var resourceIds = resources.Select(a => a.Id).ToList();
+
+                var coverage = await GetRequiredService<ResourceMarkCoverage>().ReadAsync(_serviceProvider);
+                foreach (var r in doList) r.HasResourceMark = coverage(r.Path, r.IsFile);
 
                 // Always populate SourceLinks (required for source icon display)
                 using (MiniProfiler.Current.Step("SourceLinks (mandatory)"))
@@ -2373,6 +2377,10 @@ namespace Bakabase.InsideWorld.Business.Services
             try
             {
                 await playableItemProviderService.PlayAsync(resource, origin, key, CancellationToken.None);
+            }
+            catch (PlayerSelectionException ex)
+            {
+                return new PlaybackUnavailableResponse(ex.Reason, ex.Message);
             }
             catch (Exception ex)
             {

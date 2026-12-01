@@ -16,7 +16,8 @@ public static class ClientPathMapper
 {
     public static PathMappingResult Map(string? serverPath, IEnumerable<ClientPathMapping> mappings)
     {
-        var mapped = ManagedPathMapper.Map(serverPath, mappings.Select(m => new ManagedServerPathMapping(m.ServerPath, m.LocalPath)));
+        var mapped = ManagedPathMapper.Map(serverPath,
+            mappings.Select(m => new ManagedServerPathMapping(m.ServerPath, m.LocalPath)), resolveLocalSpelling: true);
         return new(mapped.LocalPath, mapped.UnmappedServerPath);
     }
 }

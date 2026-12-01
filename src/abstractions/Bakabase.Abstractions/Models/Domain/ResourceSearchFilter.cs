@@ -10,5 +10,7 @@ public record ResourceSearchFilter
     public SearchOperation Operation { get; set; }
     public object? DbValue { get; set; }
     public Property Property { get; set; } = null!;
+    /// <summary>Display order among sibling filters and groups in a saved query.</summary>
+    public int? Position { get; set; }
     public bool Disabled { get; set; }
 }

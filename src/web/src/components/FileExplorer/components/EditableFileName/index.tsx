@@ -207,7 +207,8 @@ const EditableText = forwardRef<EditableFileNameRef, Props>((props, ref) => {
           }
         }
       }}
-      className={`min-w-0 ${editing ? "flex-1" : ""}`}
+      className="min-w-0 flex-1"
+      title={editing ? undefined : displayName ?? value}
       role={editing ? undefined : "button"}
       tabIndex={editing ? -1 : 0}
       onKeyDown={(e) => enterEditingModeKeyDownHandler(e.nativeEvent)}

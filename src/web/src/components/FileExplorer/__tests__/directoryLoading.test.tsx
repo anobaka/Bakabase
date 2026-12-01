@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import FileExplorerEntry from "../FileExplorerEntry";
+import { adjacentTreeEntry } from "../utils";
 
 import { pageChildren } from "@/core/models/FileExplorer/DirectoryPage";
 import RootEntry from "@/core/models/FileExplorer/RootEntry";
@@ -64,6 +65,7 @@ vi.mock("@/components/bakaui", () => ({
   Button: ({ children, onPress }: { children: ReactNode; onPress?: () => void }) => (
     <button onClick={onPress}>{children}</button>
   ),
+  Popover: ({ trigger }: { trigger: ReactNode }) => trigger,
   Chip: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   Tooltip: ({ children }: { children: ReactNode }) => children,
   Modal: () => null,
@@ -146,6 +148,26 @@ afterEach(() => {
   useUserStorageStore.setState({ settings: undefined });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("moves through visible nested rows in reading order and skips collapsed or filtered children", () => {
+  const root = new RootEntry("/library", false, false);
+  const first = new Entry({ ...directory("/library/season", "season"), parent: root, expanded: true });
+  const hidden = new Entry({ ...directory("/library/season/hidden", "hidden"), parent: first });
+  const track = new Entry({ path: "/library/season/track", name: "track", parent: first });
+  const last = new Entry({ path: "/library/z", name: "z", parent: root });
+
+  first.children = [hidden, track];
+  root.children = [first, last];
+  root.patchFilter({ custom: child => child !== hidden });
+  expect(adjacentTreeEntry(root, first, false)).toBe(track);
+  expect(adjacentTreeEntry(root, track, false)).toBe(last);
+  expect(adjacentTreeEntry(root, last, true)).toBe(track);
+  expect(adjacentTreeEntry(root, track, true)).toBe(first);
+  first.expanded = false;
+  expect(adjacentTreeEntry(root, first, false)).toBe(last);
+  expect(adjacentTreeEntry(root, last, true)).toBe(first);
+  expect(adjacentTreeEntry(root, last, false)).toBe(last);
 });
 
 describe("directory listing initialization", () => {

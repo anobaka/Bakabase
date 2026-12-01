@@ -14,7 +14,6 @@ import chalk from "chalk";
 import { Time } from "@internationalized/date";
 import dayjs from "dayjs";
 
-import { UiTheme } from "@/sdk/constants";
 import BusinessConstants from "@/components/BusinessConstants";
 
 export const convertDurationToTime = (duration: Duration): Time => {
@@ -806,25 +805,6 @@ export function joinWithEscapeChar(
     )
     .join(separator);
 }
-
-export const getUiTheme = (uiTheme?: UiTheme) => {
-  let theme: UiTheme = uiTheme ?? UiTheme.FollowSystem;
-
-  if (theme == UiTheme.FollowSystem) {
-    // Check if we're in browser environment
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches
-    ) {
-      theme = UiTheme.Dark;
-    } else {
-      theme = UiTheme.Light;
-    }
-  }
-
-  return theme;
-};
 
 export const buildUntitledLabel = (
   translation: string,

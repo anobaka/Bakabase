@@ -1,111 +1,150 @@
 "use client";
 
-import type { SearchFilter } from "../../models";
+import type { FilterApiAdapter, SearchFilter } from "../../models";
 
 import { useTranslation } from "react-i18next";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 
 import { useFilterConfig } from "../../context/FilterContext";
-import Filter from "../Filter";
+import { getOperationDisplay } from "../Filter/utils";
 
 import { Button, Spinner } from "@/components/bakaui";
+import DeviceDot from "@/features/management/DeviceDot";
+import { useResourceOwner } from "@/features/management/resourceContext";
+import { useResourceSources } from "@/features/management/resourceSourcesContext";
+import { filterValueToText } from "@/pages/resource/utils/filterValueToText";
 
-interface IProps {
-  onSelectFilter?: (filter: SearchFilter) => void;
-}
+const recentByApi = new WeakMap<FilterApiAdapter, { language: string; rows: SearchFilter[] }>();
 
-const RecentFilters = ({ onSelectFilter }: IProps) => {
-  const { t } = useTranslation();
-  const config = useFilterConfig();
-  const [recentFilters, setRecentFilters] = useState<SearchFilter[]>([]);
-  const [loading, setLoading] = useState(true);
+const RecentFilters = ({ onSelectFilter }: { onSelectFilter?: (filter: SearchFilter) => void }) => {
+  const { t, i18n } = useTranslation();
+  const { api } = useFilterConfig();
+  const scopedOwner = useResourceOwner();
+  const sources = useResourceSources()?.sources ?? [];
+  const owners = scopedOwner ? [...sources, scopedOwner] : sources;
+  const language = i18n.language;
+  const scope = api.recentScope ?? api;
+  const latestApi = useRef(api);
+  latestApi.current = api;
+  const [result, setResult] = useState<{
+    scope: typeof scope;
+    language: string;
+    rows: SearchFilter[];
+  }>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
+  const cached = recentByApi.get(api);
+  const rows =
+    result?.scope === scope && result.language === language
+      ? result.rows
+      : cached?.language === language
+        ? cached.rows
+        : undefined;
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const sourceApi = latestApi.current;
     setFailed(false);
-    void config.api
+    void sourceApi
       .getRecentFilters()
       .then((filters) => {
-        if (active) setRecentFilters(filters ?? []);
+        if (!active) return;
+        const rows = filters ?? [];
+        recentByApi.set(sourceApi, { language, rows });
+        setResult({ scope, language, rows });
       })
       .catch(() => {
         if (active) setFailed(true);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [config.api, retry]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center gap-2 py-3 text-xs text-default-400" role="status">
-        <Spinner size="sm" />
-        {t<string>("resourceFilter.recent.loading")}
-      </div>
-    );
-  }
-
-  if (failed) {
-    return (
-      <div
-        className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs text-default-500"
-        role="alert"
-      >
-        <span>{t<string>("resourceFilter.recent.failed")}</span>
-        <Button
-          size="sm"
-          variant="light"
-          startContent={<ReloadOutlined />}
-          onPress={() => setRetry((value) => value + 1)}
-        >
-          {t<string>("resourceFilter.recent.retry")}
-        </Button>
-      </div>
-    );
-  }
-
-  if (recentFilters.length === 0) {
-    return (
-      <p className="py-2 text-xs leading-relaxed text-default-400">
-        {t<string>("resourceFilter.recent.empty")}
-      </p>
-    );
-  }
+  }, [scope, language, retry]);
 
   return (
-    <div className="flex max-h-64 min-w-0 flex-col gap-1.5 overflow-y-auto">
-      {recentFilters.map((filter, index) => (
+    <div className="min-w-0">
+      {failed && (
         <div
-          key={index}
-          className="flex min-w-0 items-center gap-2 rounded-lg bg-default-50 px-2 py-1.5"
+          className="flex items-center justify-between gap-2 text-xs text-default-500"
+          role="alert"
         >
-          <div className="min-w-0 flex-1 overflow-x-auto">
-            <Filter isReadonly removeBackground filter={filter} />
-          </div>
+          {t("resourceFilter.recent.failed")}
           <Button
-            isIconOnly
-            aria-label={t<string>("resourceFilter.recent.add")}
-            className="shrink-0"
-            color="primary"
             size="sm"
             variant="light"
-            onPress={() => onSelectFilter?.(filter)}
+            startContent={<ReloadOutlined />}
+            onPress={() => setRetry((n) => n + 1)}
           >
-            <PlusOutlined className="text-sm" />
+            {t("resourceFilter.recent.retry")}
           </Button>
         </div>
-      ))}
+      )}
+      {!rows && !failed && (
+        <div className="flex items-center gap-2 py-2 text-xs text-default-500" role="status">
+          <Spinner size="sm" />
+          {t("resourceFilter.recent.loading")}
+        </div>
+      )}
+      {rows?.length === 0 && (
+        <p className="py-2 text-xs text-default-500">{t("resourceFilter.recent.empty")}</p>
+      )}
+      {!!rows?.length && (
+        <ul className="max-h-64 min-w-0 overflow-y-auto divide-y divide-default-100">
+          {rows.map((filter, index) => {
+            const owner = filter.owner;
+            const source =
+              owner &&
+              owners.find(
+                (s) => s.serverId === owner.serverId && s.libraryEpoch === owner.libraryEpoch,
+              );
+            const name = filter.property?.name || t("resourceFilter.condition.unknownProperty");
+            const value = filterValueToText(filter) || filter.bizValue || filter.dbValue;
+            return (
+              <li
+                key={JSON.stringify([
+                  filter.owner?.serverId,
+                  filter.owner?.libraryEpoch,
+                  filter.propertyPool,
+                  filter.propertyId,
+                  filter.operation,
+                  filter.dbValue,
+                  index,
+                ])}
+                className="grid grid-cols-[minmax(0,1fr)_4rem_minmax(0,1.2fr)_1.75rem] items-center gap-1.5 py-1 text-xs"
+              >
+                <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                  <span className="min-w-0 break-words">{name}</span>
+                  {owner && !source?.isLocal && (
+                    <DeviceDot focusable isSource name={source?.name} serverId={owner.serverId} />
+                  )}
+                </span>
+                <span className="break-words text-default-500">
+                  {filter.operation != null &&
+                    getOperationDisplay(filter.operation, filter.property?.type, t)}
+                </span>
+                <span className="line-clamp-2 break-all" title={value}>
+                  {value}
+                </span>
+                <Button
+                  isIconOnly
+                  aria-label={t("resourceFilter.recent.add")}
+                  title={t("resourceFilter.recent.add")}
+                  className="h-7 w-7 min-w-7"
+                  color="primary"
+                  size="sm"
+                  variant="light"
+                  onPress={() => onSelectFilter?.(filter)}
+                >
+                  <PlusOutlined />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 };
-
-RecentFilters.displayName = "RecentFilters";
 
 export default RecentFilters;

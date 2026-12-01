@@ -57,7 +57,7 @@ public sealed class LocalPlayback(
     /// to do — the reason it failed is already on the wire and only this method knows it.
     /// </remarks>
     public async Task<bool> PlayAsync(HttpContext context, int resourceId, DataOrigin origin, string key,
-        ResolvedPlayer? selectedPlayer = null, bool explicitChoice = false)
+        ResolvedPlayer? selectedPlayer = null, bool explicitChoice = false, bool includeLocalPath = false)
     {
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -66,10 +66,19 @@ public sealed class LocalPlayback(
         }
 
         explicitChoice |= context.Request.Query["explicitChoice"] == "true";
+        var nativeTransport = context.Request.Query.TryGetValue("nativeTransport", out var requested)
+            ? requested.ToString() : null;
+        if (nativeTransport != null && (nativeTransport is not ("mapped" or "http") ||
+            origin is not (DataOrigin.FileSystem or DataOrigin.Manual)))
+        {
+            await UserMachineResponse.WriteAsync(context, HttpStatusCode.BadRequest, "Choose an available native file playback method.");
+            return false;
+        }
 
         var played = origin switch
         {
-            DataOrigin.FileSystem or DataOrigin.Manual => await PlayFileAsync(context, resourceId, key, selectedPlayer, explicitChoice),
+            DataOrigin.FileSystem or DataOrigin.Manual => await PlayFileAsync(context, resourceId, key, selectedPlayer,
+                explicitChoice, includeLocalPath, nativeTransport),
             DataOrigin.Steam => await LaunchUriAsync(context, SteamUri(key)),
             DataOrigin.DLsite or DataOrigin.ExHentai => await DownloadOriginAsync(context),
             _ => await UnsupportedAsync(context, origin)
@@ -92,21 +101,36 @@ public sealed class LocalPlayback(
     }
 
     private async Task<bool> PlayFileAsync(HttpContext context, int resourceId, string serverPath,
-        ResolvedPlayer? selectedPlayer, bool explicitChoice)
+        ResolvedPlayer? selectedPlayer, bool explicitChoice, bool includeLocalPath, string? nativeTransport)
     {
-        var mapped = ClientPathMapper.Map(serverPath, connection.Server?.PathMappings ?? []);
+        var canStream = PlayerFileCapabilities.CanStream(serverPath);
+        if (nativeTransport == "http" && !canStream)
+            return await UnavailableAsync(context, "PlaybackHttpUnsupported", "Only audio and video files can be sent to a player over HTTP.");
+        var mapped = nativeTransport == "http" ? null : ClientPathMapper.Map(serverPath, connection.Server?.PathMappings ?? []);
 
         // A mapped file that is actually there beats streaming it back from the server
         // it already lives on. Mapped-but-missing means a stale mount, and streaming is
         // the honest fallback there too.
-        var onDisk = mapped.Mapped && File.Exists(mapped.LocalPath);
-        if (!onDisk && !PlayerFileCapabilities.CanStream(serverPath))
+        var onDisk = mapped?.Mapped == true && File.Exists(mapped.LocalPath);
+        if (!onDisk && mapped != null && (nativeTransport == "mapped" || !canStream))
         {
-            await UserMachineResponse.WriteAsync(context, HttpStatusCode.Conflict,
-                "This file needs an accessible local path. Connect its shared folder and configure a path mapping on this device before opening it. HTTP playback is available for audio and video only.");
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            await context.Response.WriteAsJsonAsync(new
+            {
+                code = StatusCodes.Status409Conflict,
+                reason = mapped.Mapped ? "PlaybackMappedFileUnavailable" : "PlaybackPathNotMapped",
+                message = mapped.Mapped
+                    ? "This device has a mapping for the file but cannot access it. Check the shared folder and file permissions."
+                    : "No path mapping on this device matches the file. Map its source folder to a folder accessible from this device.",
+                serverPath,
+                // The app's own library can show the path it checked. A relay serves the managed device's page.
+                localPath = includeLocalPath ? mapped.LocalPath : null
+            }, context.RequestAborted);
             return false;
         }
-        var target = onDisk ? mapped.LocalPath! : loopback.BuildRawFileUrl(serverPath);
+        var target = onDisk ? mapped!.LocalPath! : loopback.BuildRawFileUrl(serverPath);
+        if (!onDisk && context.Request.Query["managedLibraryEpoch"].FirstOrDefault() is {Length: > 0} epoch)
+            target += "&managedLibraryEpoch=" + Uri.EscapeDataString(epoch);
 
         ResolvedPlayer player;
         try
@@ -125,12 +149,13 @@ public sealed class LocalPlayback(
                 explicitChoice: explicitChoice);
             if (player.SupportedExtensions != null &&
                 !player.SupportedExtensions.Contains(PlayerFileCapabilities.Extension(serverPath), StringComparer.OrdinalIgnoreCase))
-                throw new InvalidOperationException("The selected player does not support this file type. Choose another application.");
+                throw new PlayerSelectionException("The selected player does not support this file type. Choose another application.");
             if (!onDisk && selectedPlayer != null && player.IsSystemDefault)
-                throw new InvalidOperationException("The system default application needs a local file path. Configure a path mapping or choose a player that supports HTTP media.");
+                throw new PlayerSelectionException("The system default application needs a local file path. Configure a path mapping or choose a player that supports HTTP media.", httpUnsupported: true);
             if (!onDisk && !player.IsSystemDefault && !player.SupportsHttp)
-                throw new InvalidOperationException("The selected player cannot open HTTP media. Configure a path mapping or choose another player.");
+                throw new PlayerSelectionException("The selected player cannot open HTTP media. Configure a path mapping or choose another player.", httpUnsupported: true);
         }
+        catch (PlayerSelectionException e) { return await UnavailableAsync(context, e.Reason, e.Message); }
         catch (Exception e) when (e is InvalidOperationException or HttpRequestException or System.Text.Json.JsonException or IOException)
         {
             await UserMachineResponse.WriteAsync(context, HttpStatusCode.Conflict, e.Message);
@@ -147,13 +172,11 @@ public sealed class LocalPlayback(
 
             if (installed == null)
             {
-                await UserMachineResponse.WriteAsync(context, HttpStatusCode.NotImplemented,
+                return await UnavailableAsync(context, "PlaybackPlayerUnavailable",
                     $"'{serverPath}' is not on this computer, so it would have to be streamed — and no player " +
                     "Bakabase can recognise is installed here to stream it into. Either map that library " +
                     "to a folder on this computer under This computer → Path mapping, or install one of " +
-                    $"{string.Join(", ", KnownPlayerDefinitions.All.Select(d => d.DisplayName))}.");
-
-                return false;
+                    $"{string.Join(", ", KnownPlayerDefinitions.All.Select(d => d.DisplayName))}.", HttpStatusCode.NotImplemented);
             }
 
             player = installed;
@@ -182,6 +205,14 @@ public sealed class LocalPlayback(
 
             return false;
         }
+    }
+
+    private static async Task<bool> UnavailableAsync(HttpContext context, string reason, string message,
+        HttpStatusCode status = HttpStatusCode.Conflict)
+    {
+        context.Response.StatusCode = (int)status;
+        await context.Response.WriteAsJsonAsync(new {code = (int)status, reason, message}, context.RequestAborted);
+        return false;
     }
 
     private async Task<bool> LaunchUriAsync(HttpContext context, string? uri)

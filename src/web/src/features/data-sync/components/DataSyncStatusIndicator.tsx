@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { AiOutlineSync } from "react-icons/ai";
+import { LuRefreshCw } from "react-icons/lu";
 
 import { DATA_SYNC_ROUTE, dataSyncRestoreRoute } from "../routes";
 import { useDataSyncWindow } from "../hooks/useDataSyncWindow";
@@ -25,7 +25,7 @@ export const INDICATOR_REFRESH_MS = 60_000;
  * every minute, and the hub's status pushes in between. While this device waits for a decision
  * after a restore, a click opens the restore panel.
  */
-export default function DataSyncStatusIndicator() {
+export function useDataSyncStatusIndicator(withLabel = false, onNavigate?: () => void) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const reachable = useDataSyncWindow();
@@ -69,41 +69,53 @@ export default function DataSyncStatusIndicator() {
       }
     >
       <Button
-        isIconOnly
         aria-label={label}
-        className="relative"
+        className={
+          withLabel ? "h-8 w-full justify-start gap-2 px-2 text-xs" : "relative h-8 w-8 min-w-8"
+        }
         color="default"
         data-level={status.level}
         data-testid="data-sync-indicator"
+        isIconOnly={!withLabel}
         variant="light"
-        onPress={() => navigate(restorePending ? dataSyncRestoreRoute : DATA_SYNC_ROUTE)}
+        onPress={() => {
+          onNavigate?.();
+          navigate(restorePending ? dataSyncRestoreRoute : DATA_SYNC_ROUTE);
+        }}
       >
-        <AiOutlineSync aria-hidden style={{ fontSize: 20 }} />
-        <span
-          aria-hidden
-          className={`absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full ring-2 ring-background ${toneDot[line.tone]}`}
-          data-testid="data-sync-indicator-dot"
-          data-tone={line.tone}
-        />
-        {status.openItems > 0 && (
+        <span className="relative inline-flex shrink-0 p-0.5">
+          <LuRefreshCw aria-hidden size={16} />
           <span
             aria-hidden
-            className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-warning px-1 text-[10px] font-semibold leading-4 text-warning-foreground"
-            data-testid="data-sync-indicator-count"
-          >
-            {status.openItems > 99 ? "99+" : status.openItems}
-          </span>
-        )}
-        {status.peersNeedingDecisions > 0 && (
-          <span
-            aria-hidden
-            className="absolute -left-0.5 -top-0.5 min-w-4 rounded-full border border-warning bg-background px-1 text-[10px] font-semibold leading-[14px] text-warning-700 dark:text-warning"
-            data-testid="data-sync-indicator-elsewhere"
-          >
-            {status.peersNeedingDecisions > 99 ? "99+" : status.peersNeedingDecisions}
-          </span>
-        )}
+            className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-1 ring-background ${toneDot[line.tone]}`}
+            data-testid="data-sync-indicator-dot"
+            data-tone={line.tone}
+          />
+          {status.openItems > 0 && (
+            <span
+              aria-hidden
+              className="absolute -right-2 -top-2 min-w-3 rounded-full bg-warning px-0.5 text-[9px] font-semibold leading-3 text-warning-foreground"
+              data-testid="data-sync-indicator-count"
+            >
+              {status.openItems > 99 ? "99+" : status.openItems}
+            </span>
+          )}
+          {status.peersNeedingDecisions > 0 && (
+            <span
+              aria-hidden
+              className="absolute -left-2 -top-2 min-w-3 rounded-full border border-warning bg-background px-0.5 text-[9px] font-semibold leading-3 text-warning-700 dark:text-warning"
+              data-testid="data-sync-indicator-elsewhere"
+            >
+              {status.peersNeedingDecisions > 99 ? "99+" : status.peersNeedingDecisions}
+            </span>
+          )}
+        </span>
+        {withLabel && t("menu.dataSync")}
       </Button>
     </Tooltip>
   );
+}
+
+export default function DataSyncStatusIndicator() {
+  return useDataSyncStatusIndicator();
 }

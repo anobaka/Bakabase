@@ -359,6 +359,7 @@ describe("original resource UI owner-scoped SDK", () => {
       origin: 2,
       key: "/nas/movie.mkv",
       explicitChoice: true,
+      nativeTransport: "http",
     });
     expect(request.mock.calls[0][0]).toMatchObject({
       path: "/federation/local/management/b/play",
@@ -369,6 +370,7 @@ describe("original resource UI owner-scoped SDK", () => {
         origin: 2,
         key: "/nas/movie.mkv",
         explicitChoice: true,
+        nativeTransport: "http",
       },
     });
   });

@@ -233,6 +233,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("unified ordinary media-library filter", () => {
+  it("late default property requests do not replace manual edits or recreate removed conditions", async () => {
+    let finish!: (value: unknown) => void;
+    const pending = new Promise((resolve) => {
+      finish = resolve;
+    });
+    state.request.mockImplementation(async () => pending);
+    const view = (group?: SearchFilterGroup) => (
+      <FilterGroupWithContext autoCreateMediaLibraryFilter group={group} onChange={state.changed} />
+    );
+    const { rerender } = render(view());
+    await waitFor(() => expect(state.request).toHaveBeenCalled());
+    rerender(view({ combinator: 2, disabled: true, filters: [] }));
+    rerender(view());
+    await act(async () => finish({ code: 0, data: [property()] }));
+    expect(state.changed).not.toHaveBeenCalled();
+  });
+
   it("auto-created default has one picker and writes owner-qualified choices", async () => {
     render(<Defaults sources={[local, remote]} />);
     await screen.findByRole("button", { name: "Remote librarydevice" });

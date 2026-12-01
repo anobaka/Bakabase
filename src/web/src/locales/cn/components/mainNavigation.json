@@ -1,0 +1,15 @@
+{
+  "mainNavigation.pages": "主菜单",
+  "mainNavigation.search": "查找菜单",
+  "mainNavigation.placeholder": "输入菜单名称…",
+  "mainNavigation.matches": "匹配页面",
+  "mainNavigation.empty": "没有匹配的页面",
+  "mainNavigation.keys": "↑ ↓ 选择　↵ 打开　Esc 关闭",
+  "mainNavigation.collapse": "收起主菜单",
+  "mainNavigation.expand": "展开主菜单",
+  "mainNavigation.more": "更多工具",
+  "mainNavigation.light": "切换浅色主题",
+  "mainNavigation.dark": "切换深色主题",
+  "mainNavigation.language": "界面语言",
+  "mainNavigation.tools": "导航工具"
+}

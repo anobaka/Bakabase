@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.InsideWorld.Business;
 using Microsoft.EntityFrameworkCore;
 
@@ -56,12 +57,40 @@ public sealed class MetadataSourceJournal(BakabaseDbContext db, MetadataSourceJo
                     await InstallAsync(table, "ResourceId", ct);
             foreach (var table in GlobalTables)
                 if (tables.ContainsKey(table)) await InstallAsync(table, null, ct);
+            await InstallResourceMarkTriggersAsync(ct);
             foreach (var (kind, table) in MetadataSummaryProjection.Tables)
                 await InstallSummaryTriggersAsync(kind, table, ct);
             await transaction.CommitAsync(ct);
             initialization.Initialized = true;
         }
         finally { initialization.Gate.Release(); }
+    }
+
+    // Mark coverage is a derived posting. A changed rule (especially a nested boundary)
+    // can alter many rows. Ordinary sync progress writes do not change coverage.
+    private async Task InstallResourceMarkTriggersAsync(CancellationToken ct)
+    {
+        static string Active(string row) =>
+            $"({row}.Type={(int)PathMarkType.Resource} AND {row}.IsDeleted=0 AND {row}.SyncStatus<>{(int)PathMarkSyncStatus.PendingDelete})";
+        var old = Active("OLD");
+        var current = Active("NEW");
+        foreach (var (operation, condition) in new[]
+                 {
+                     ("INSERT", current), ("DELETE", old),
+                     ("UPDATE", $"{old}<>{current} OR ({current} AND (OLD.Path IS NOT NEW.Path OR OLD.ConfigJson IS NOT NEW.ConfigJson))")
+                 })
+        {
+            await db.Database.ExecuteSqlRawAsync($"""
+                CREATE TRIGGER IF NOT EXISTS "metadata_resource_mark_{operation}" AFTER {operation} ON PathMarks
+                WHEN {condition}
+                BEGIN
+                    UPDATE MetadataSourceClocks SET Revision=Revision+1 WHERE Id=1;
+                    INSERT INTO MetadataSourceChanges (ResourceId,Revision)
+                    SELECT -1,Revision FROM MetadataSourceClocks WHERE Id=1
+                    ON CONFLICT(ResourceId) DO UPDATE SET Revision=excluded.Revision;
+                END;
+                """, ct);
+        }
     }
 
     private async Task InstallSummaryTriggersAsync(string kind, string table, CancellationToken ct)
@@ -142,7 +171,7 @@ public sealed class MetadataSourceJournal(BakabaseDbContext db, MetadataSourceJo
                 Catalog = db.MetadataSourceChanges.Where(r => r.ResourceId == 0).Select(r => (long?) r.Revision).FirstOrDefault() ?? 0,
                 Structure = db.MetadataSourceChanges.Where(r => r.ResourceId == -1).Select(r => (long?) r.Revision).FirstOrDefault() ?? 0})
             .SingleAsync(ct);
-        var generation = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"metadata-v4-summary-edits:{head.Generation}:{head.Structure}"))).ToLowerInvariant();
+        var generation = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"metadata-v5-resource-mark-coverage:{head.Generation}:{head.Structure}"))).ToLowerInvariant();
         return new(generation, head.Revision, head.Catalog);
     }
 

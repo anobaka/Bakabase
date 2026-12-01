@@ -3,7 +3,10 @@
 import React, { useEffect, useState } from "react";
 import i18n from "i18next";
 import _ from "lodash";
-import { MdFolder, MdInsertDriveFile, MdImage, MdAudiotrack, MdMovie, MdDescription, MdFolderZip } from "react-icons/md";
+import {
+  LuFile, LuFileArchive, LuFileAudio2, LuFileImage, LuFileSpreadsheet, LuFileText,
+  LuFileVideo2, LuFolder, LuFolderOpen,
+} from "react-icons/lu";
 
 import "./index.scss";
 
@@ -21,6 +24,7 @@ type Props = {
   disableCache?: boolean;
   /** Use the filename and folder metadata alone, including for historical files. */
   metadataOnly?: boolean;
+  expanded?: boolean;
 };
 
 const buildCacheKey = (type: IconType, path?: string): string | undefined => {
@@ -76,7 +80,7 @@ const loadIcon = (cacheKey: string, type: IconType, path?: string): Promise<stri
   return request;
 };
 
-const FileSystemEntryIcon = ({ path, type, size = 14, disableCache, metadataOnly }: Props) => {
+const FileSystemEntryIcon = ({ path, type, size = 14, disableCache, metadataOnly, expanded }: Props) => {
   const cacheKey = buildCacheKey(type, path);
   const iconCache = useIconsStore((state) =>
     cacheKey === undefined ? undefined : (state.icons[cacheKey] as string | null | undefined),
@@ -116,10 +120,26 @@ const FileSystemEntryIcon = ({ path, type, size = 14, disableCache, metadataOnly
 
   const suffix = path?.split(/[\\/]/).at(-1)?.match(/\.([^.]+)$/)?.[1].toLowerCase();
   const mediaType = suffix ? ExtensionMediaTypes["." + suffix] : undefined;
-  const fallback = mediaType === MediaType.Image ? MdImage : mediaType === MediaType.Video ? MdMovie :
-    mediaType === MediaType.Audio ? MdAudiotrack : mediaType === MediaType.Text ? MdDescription :
-    suffix && ["zip", "7z", "rar", "gz", "tar", "bz2", "xz"].includes(suffix) ? MdFolderZip : MdInsertDriveFile;
-  const FileIcon = metadataOnly ? fallback : MdInsertDriveFile;
+  let Glyph = LuFile;
+  let tone = "text-default-500";
+
+  if (type === IconType.Directory) {
+    Glyph = expanded ? LuFolderOpen : LuFolder;
+    tone = "entry-icon-folder";
+  } else if (mediaType === MediaType.Image) {
+    Glyph = LuFileImage;
+    tone = "entry-icon-image";
+  } else if (mediaType === MediaType.Audio || mediaType === MediaType.Video) {
+    Glyph = mediaType === MediaType.Audio ? LuFileAudio2 : LuFileVideo2;
+    tone = "entry-icon-media";
+  } else if (suffix === "csv" || suffix === "tsv") {
+    Glyph = LuFileSpreadsheet;
+  } else if (mediaType === MediaType.Text || suffix === "md" || suffix === "pdf") {
+    Glyph = LuFileText;
+  } else if (suffix && ["zip", "7z", "rar", "gz", "tar", "bz2", "xz"].includes(suffix)) {
+    Glyph = LuFileArchive;
+    tone = "entry-icon-archive";
+  }
   return (
     <div
       className={"file-system-entry-icon"}
@@ -132,20 +152,13 @@ const FileSystemEntryIcon = ({ path, type, size = 14, disableCache, metadataOnly
     >
       {canLoadIcon && iconImgData ? (
         <img alt={""} src={iconImgData} />
-      ) : type == IconType.Directory ? (
-        <MdFolder
-          style={{
-            color: "#ccc",
-            fontSize: size,
-          }}
-        />
       ) : (
-        <FileIcon
-          style={{
-            color: "#ccc",
-            fontSize: size,
-          }}
-          title={metadataOnly && suffix ? suffix.toUpperCase() : i18n.t<string>("Unknown file type")}
+        <Glyph
+          aria-hidden={type === IconType.Directory || undefined}
+          className={tone}
+          size={size}
+          strokeWidth={1.75}
+          title={type === IconType.Directory ? undefined : suffix?.toUpperCase() || i18n.t<string>("Unknown file type")}
         />
       )}
     </div>

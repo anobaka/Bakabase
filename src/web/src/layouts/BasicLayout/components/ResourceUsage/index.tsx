@@ -6,7 +6,7 @@ import { LuActivity, LuCpu, LuEyeOff, LuHardDrive, LuMemoryStick } from "react-i
 
 import { formatUsageBytes, formatUsageUpdatedAt } from "./formatUsage";
 
-import { Button, Modal, Tooltip } from "@/components/bakaui";
+import { Button, Modal, Popover } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import BApi from "@/sdk/BApi";
 import { useUiOptionsStore } from "@/stores/options";
@@ -127,72 +127,73 @@ export default function ResourceUsage({ collapsed }: { collapsed?: boolean }) {
     },
   ];
   const title = unavailable ? t("resourceUsage.unavailable") : t("resourceUsage.title");
-  const details = (
-    <div className="max-w-64 space-y-2 p-1 text-xs">
-      <div className="font-medium">{title}</div>
-      {metrics.map(({ label, value, hint }) => (
-        <div key={label}>
-          <div className="flex justify-between gap-5">
-            <span>{label}</span>
-            <span className="tabular-nums">{value}</span>
-          </div>
-          <div className="mt-0.5 text-foreground-400">{hint}</div>
-        </div>
-      ))}
-    </div>
-  );
-
-  if (collapsed)
-    return (
-      <Tooltip content={details} placement="right">
-        <button
-          aria-label={title}
-          className="mx-auto my-2 rounded-lg p-2 text-foreground-400 outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          type="button"
-        >
-          <LuActivity aria-hidden size={18} />
-        </button>
-      </Tooltip>
-    );
 
   return (
-    <section
-      aria-label={t<string>("resourceUsage.title")}
-      className="mx-3 mb-2 shrink-0 rounded-xl border border-default-200/50 bg-default-100/40 px-3 py-2"
-    >
-      <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium text-foreground-400">
-        <LuActivity aria-hidden size={12} />
-        <span className="min-w-0 flex-1">{title}</span>
-        <Tooltip content={t("resourceUsage.hide.label")} placement="right">
+    <section aria-label={t("resourceUsage.title")} className="shrink-0">
+      <Popover
+        placement={collapsed ? "right-end" : "top"}
+        trigger={
           <Button
-            isIconOnly
-            aria-label={t("resourceUsage.hide.label")}
-            className="-my-1 -mr-1 h-7 min-h-7 w-7 min-w-7 text-foreground-400"
-            isDisabled={hiding}
-            isLoading={hiding}
+            aria-label={title}
+            className={
+              collapsed
+                ? "mx-auto flex h-8 w-8 min-w-8 text-default-600"
+                : "flex h-7 w-full min-w-0 justify-between gap-1 px-1 text-[10px] font-normal tabular-nums text-default-600"
+            }
+            isIconOnly={collapsed}
             size="sm"
+            title={title}
             variant="light"
-            onPress={() => void hide()}
           >
-            <LuEyeOff aria-hidden size={14} />
+            {collapsed ? (
+              <LuActivity aria-hidden size={16} />
+            ) : unavailable ? (
+              <>
+                <LuActivity aria-hidden size={13} />
+                <span className="mr-auto">{title}</span>
+              </>
+            ) : (
+              metrics.map(({ label, value, Icon }) => (
+                <span key={label} className="inline-flex min-w-0 items-center gap-1">
+                  <Icon aria-hidden className="shrink-0" size={13} />
+                  <span className="truncate">{value}</span>
+                </span>
+              ))
+            )}
           </Button>
-        </Tooltip>
-      </div>
-      <div className="space-y-1">
-        {metrics.map(({ label, value, Icon, hint }) => (
-          <Tooltip key={label} content={hint} placement="right">
-            <button
-              className="flex w-full items-center gap-2 rounded text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              tabIndex={0}
-              type="button"
+        }
+      >
+        <div className="w-60 max-w-full space-y-2 p-1.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium">{title}</span>
+            <Button
+              isIconOnly
+              aria-label={t("resourceUsage.hide.label")}
+              className="h-6 w-6 min-w-6"
+              isDisabled={hiding}
+              isLoading={hiding}
+              size="sm"
+              title={t("resourceUsage.hide.label")}
+              variant="light"
+              onPress={() => void hide()}
             >
-              <Icon aria-hidden className="text-foreground-400" size={13} />
-              <span className="text-foreground-500">{label}</span>
-              <span className="ml-auto tabular-nums text-foreground-700">{value}</span>
-            </button>
-          </Tooltip>
-        ))}
-      </div>
+              <LuEyeOff aria-hidden size={14} />
+            </Button>
+          </div>
+          {metrics.map(({ label, value, hint, Icon }) => (
+            <div key={label}>
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-1.5">
+                  <Icon aria-hidden size={13} />
+                  {label}
+                </span>
+                <span className="tabular-nums">{value}</span>
+              </div>
+              <div className="mt-0.5 text-default-500">{hint}</div>
+            </div>
+          ))}
+        </div>
+      </Popover>
     </section>
   );
 }

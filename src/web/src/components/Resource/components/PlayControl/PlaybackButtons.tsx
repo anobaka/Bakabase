@@ -11,17 +11,20 @@ import {
   MoreOutlined,
   PlayCircleOutlined,
   QuestionCircleOutlined,
+  SettingOutlined,
   VideoCameraOutlined,
 } from "@ant-design/icons";
 import { AiOutlineFolderOpen, AiOutlinePlayCircle } from "react-icons/ai";
 
 import PlaybackQuickActions from "./PlaybackQuickActions";
+import ContextMenuRow from "../ContextMenuItems/ContextMenuRow";
 
 import "../ContextMenu/index.css";
 
 import { Button, Tooltip } from "@/components/bakaui";
 import { SteamIcon } from "@/components/SourceIcons";
 import { DataOrigin } from "@/sdk/constants";
+import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 
 /** Render a DataOrigin-specific icon for playable items */
 const renderSourceIcon = (origin: DataOrigin, className: string): React.ReactNode => {
@@ -58,7 +61,7 @@ const renderPlayButtonMainIcon = (origin: DataOrigin, className: string): React.
 
 type MenuEntry = {
   key: string;
-  type: "source" | "openFolder" | "notFound" | "desktopGuide" | "videos" | "original";
+  type: "source" | "openFolder" | "notFound" | "desktopGuide" | "videos" | "original" | "settings";
   source?: DataOrigin;
   icon: React.ReactNode;
   label: string;
@@ -91,6 +94,7 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
     originalSourceActions,
   } = props;
   const { t } = useTranslation();
+  const { createPortal } = useBakabaseContext();
 
   const fsTriggeredRef = React.useRef(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -278,16 +282,27 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
   const dropdownEntries = (waiting ? entries : entries.slice(1)).filter((entry) =>
     waiting ? entry.type !== "source" && !entry.isDisabled : !entry.isDisabled,
   );
+  dropdownEntries.push({
+    key: "settings",
+    type: "settings",
+    icon: <SettingOutlined />,
+    label: t("resource.playOrder.menu"),
+    onClick: async () => {
+      const { ResourceSettingsModal } = await import(
+        "@/pages/resource/components/FilterPanel/MiscellaneousOptions"
+      );
+      createPortal(ResourceSettingsModal, { initialTab: "playback" });
+    },
+  });
   const mainLabel = waiting ? t("resource.playControl.tooltip.discoveringFiles") : mainEntry!.label;
+  const primaryDisabled = waiting || mainEntry?.isDisabled;
 
   return (
-    // Keep nested buttons accessible while the group also opens their keyboard menu.
     <div
       ref={anchorRef}
       aria-label={t("resource.playOnThisDevice.moreOptions")}
       className={`${menuOpen ? "flex" : "hidden"} group-hover/cover:flex group-focus-within/cover:flex has-[[data-open=true]]:flex has-[[data-bakabase-tooltip-open]]:flex [@media(hover:none)]:flex absolute left-0 bottom-0 z-[1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary`}
       role="group"
-      tabIndex={(waiting || mainEntry?.isDisabled) && dropdownEntries.length > 0 ? 0 : undefined}
       onBlur={(event) => {
         const next = event.relatedTarget as Node | null;
 
@@ -296,17 +311,12 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
       onFocus={(event) => {
         // Pointer hover never moves focus. Keyboard focus reveals the alternatives,
         // then ArrowDown or Tab enters their ordinary keyboard-navigable menu.
-        if (
-          dropdownEntries.length &&
-          !pointerFocus.current &&
-          event.currentTarget.contains(event.target)
-        )
-          openMenu();
+        if (!pointerFocus.current && event.currentTarget.contains(event.target)) openMenu();
       }}
       onKeyDownCapture={(event) => {
         // HeroUI's Tooltip/Button consumes keydown during bubbling. Capture
         // the menu keys first, while leaving the primary Enter/Space action intact.
-        if (!dropdownEntries.length || !event.currentTarget.contains(event.target as Node)) return;
+        if (!event.currentTarget.contains(event.target as Node)) return;
         if (event.key === "Escape" && menuOpen) {
           event.preventDefault();
           event.stopPropagation();
@@ -324,7 +334,7 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
         pointerFocus.current = true;
       }}
       onPointerEnter={(event) => {
-        if (event.pointerType === "mouse" && dropdownEntries.length) openMenu();
+        if (event.pointerType === "mouse") openMenu();
       }}
       onPointerLeave={(event) => {
         if (event.pointerType === "mouse") scheduleClose();
@@ -341,12 +351,12 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
       >
         <Button
           isIconOnly
-          aria-controls={dropdownEntries.length ? actionsId : undefined}
-          aria-expanded={dropdownEntries.length ? menuOpen : undefined}
-          aria-haspopup={dropdownEntries.length ? "menu" : undefined}
+          aria-controls={actionsId}
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
           aria-label={mainLabel}
           className={buttonClass}
-          isDisabled={waiting || mainEntry?.isDisabled}
+          isDisabled={primaryDisabled}
           onPress={() => {
             closeMenu();
             mainEntry?.onClick();
@@ -362,74 +372,66 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
         </Button>
       </Tooltip>
 
-      {dropdownEntries.length > 0 && (
-        <>
-          <Button
-            isIconOnly
-            aria-controls={actionsId}
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            aria-label={t("resource.playOnThisDevice.moreOptions")}
-            className="!p-0 [@media(hover:hover)]:hidden"
-            size="sm"
-            variant="light"
-            onPress={() => (menuOpen ? closeMenu() : openMenu())}
-          >
-            <MoreOutlined className="text-lg" />
-          </Button>
-          <ControlledMenu
-            ref={menuRef}
-            portal
-            align="start"
-            anchorRef={anchorRef}
-            aria-label={t("resource.playOnThisDevice.moreOptions")}
-            boundingBoxPadding="8"
-            captureFocus={keyboardMenu}
-            containerProps={{
-              onPointerEnter: cancelClose,
-              onPointerLeave: (event) => {
-                if (event.pointerType === "mouse") scheduleClose();
-              },
-            }}
-            direction="right"
-            id={actionsId}
-            menuClassName="resource-context-menu !w-max !min-w-44 !max-w-[min(320px,calc(100vw-16px))] !rounded-lg !p-1"
-            menuItemFocus={keyboardMenu ? firstMenuItem : undefined}
-            offsetX={4}
-            overflow="auto"
-            state={menuOpen ? "open" : "closed"}
-            viewScroll="close"
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-            }}
-            onClose={(event) => {
-              closeMenu();
-              if (event.key === "Escape") {
-                // Focus restoration must not reopen the just-dismissed menu.
-                const target =
-                  waiting || mainEntry?.isDisabled
-                    ? anchorRef.current
-                    : (anchorRef.current?.querySelector<HTMLButtonElement>(
-                        "button:not(:disabled)",
-                      ) ?? anchorRef.current);
+      <Button
+        isIconOnly
+        aria-controls={actionsId}
+        aria-expanded={menuOpen}
+        aria-haspopup="menu"
+        aria-label={t("resource.playOnThisDevice.moreOptions")}
+        className={primaryDisabled ? "!p-0" : "!p-0 [@media(hover:hover)]:hidden"}
+        size="sm"
+        variant="light"
+        onPress={() => (menuOpen ? closeMenu() : openMenu())}
+      >
+        <MoreOutlined className="text-lg" />
+      </Button>
+      <ControlledMenu
+        ref={menuRef}
+        portal
+        align="start"
+        anchorRef={anchorRef}
+        aria-label={t("resource.playOnThisDevice.moreOptions")}
+        boundingBoxPadding="8"
+        captureFocus={keyboardMenu}
+        containerProps={{
+          onPointerEnter: cancelClose,
+          onPointerLeave: (event) => {
+            if (event.pointerType === "mouse") scheduleClose();
+          },
+        }}
+        direction="right"
+        id={actionsId}
+        menuClassName="resource-context-menu !w-max !min-w-44 !max-w-[min(320px,calc(100vw-16px))] !rounded-lg !p-1"
+        menuItemFocus={keyboardMenu ? firstMenuItem : undefined}
+        offsetX={4}
+        overflow="auto"
+        state={menuOpen ? "open" : "closed"}
+        viewScroll="close"
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onClose={(event) => {
+          closeMenu();
+          if (event.key === "Escape") {
+            // Focus restoration must not reopen the just-dismissed menu.
+            const target = anchorRef.current?.querySelector<HTMLButtonElement>(
+              "button:not(:disabled)",
+            );
 
-                target?.focus({ preventScroll: true });
-                closeMenu();
-              }
-            }}
-          >
-            {dropdownEntries.map((entry) => (
-              <MenuItem key={entry.key} onClick={entry.onClick}>
-                <div className="flex items-center gap-2">
-                  <span aria-hidden>{entry.icon}</span>
-                  <span className="min-w-0 break-words">{entry.label}</span>
-                </div>
-              </MenuItem>
-            ))}
-          </ControlledMenu>
-        </>
-      )}
+            target?.focus({ preventScroll: true });
+            closeMenu();
+          }
+        }}
+      >
+        {dropdownEntries.map((entry) => (
+          <MenuItem key={entry.key} onClick={entry.onClick}>
+            <ContextMenuRow className="break-words" icon={entry.icon}>
+              {entry.label}
+            </ContextMenuRow>
+          </MenuItem>
+        ))}
+      </ControlledMenu>
     </div>
   );
 };

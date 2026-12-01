@@ -19,6 +19,8 @@ namespace Bakabase.Modules.Search.Models.Db
         // /// Redundancy 
         // /// </summary>
         // public StandardValueType? ValueType { get; set; }
+        /// <summary>Display order among sibling filters and groups in a saved query.</summary>
+        public int? Position { get; set; }
         public bool Disabled { get; set; }
     }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { SearchFilter } from "../../models";
 import type { ResourceTag } from "@/sdk/constants";
 
@@ -14,6 +15,7 @@ import { resourceTags } from "@/sdk/constants";
 import { getEnumKey } from "@/i18n";
 
 export interface FilterAddPopoverContentProps {
+  statusFilters?: ReactNode;
   /** Called when adding a new empty filter */
   onAddFilter: (autoTriggerPropertySelector?: boolean) => void;
   /** Called when adding a filter group */
@@ -35,6 +37,7 @@ export interface FilterAddPopoverContentProps {
 }
 
 const FilterAddPopoverContent = ({
+  statusFilters,
   onAddFilter,
   onAddFilterGroup,
   onSelectFilters,
@@ -49,17 +52,10 @@ const FilterAddPopoverContent = ({
 
   return (
     <div className="w-80 max-w-[calc(100vw-2rem)] max-h-[75vh] space-y-4 overflow-y-auto p-2">
-      <div>
-        <h3 className="text-sm font-semibold">
-          {t<string>("resourceFilter.toolbar.addCondition")}
-        </h3>
-        <p className="mt-1 text-xs leading-relaxed text-default-500">
-          {t<string>("resourceFilter.add.description")}
-        </p>
-      </div>
+      <h3 className="text-sm font-semibold">{t<string>("resourceFilter.toolbar.addCondition")}</h3>
       <div className="grid grid-cols-2 gap-2">
         <Button
-          className="h-auto min-h-16 items-start justify-start whitespace-normal px-3 py-2.5 text-left"
+          className="h-8 justify-start px-2.5"
           size="sm"
           variant="flat"
           onPress={() => {
@@ -67,16 +63,13 @@ const FilterAddPopoverContent = ({
             onAddFilter(true);
           }}
         >
-          <FilterOutlined className="mt-0.5 shrink-0 text-base text-primary" />
+          <FilterOutlined className="shrink-0 text-base text-primary" />
           <span className="min-w-0">
             <span className="block font-medium">{t<string>("resourceFilter.filter")}</span>
-            <span className="mt-1 block text-xs leading-relaxed text-default-500">
-              {t<string>("resourceFilter.add.conditionHint")}
-            </span>
           </span>
         </Button>
         <Button
-          className="h-auto min-h-16 items-start justify-start whitespace-normal px-3 py-2.5 text-left"
+          className="h-8 justify-start px-2.5"
           size="sm"
           variant="flat"
           onPress={() => {
@@ -84,15 +77,13 @@ const FilterAddPopoverContent = ({
             onAddFilterGroup();
           }}
         >
-          <AppstoreOutlined className="mt-0.5 shrink-0 text-base text-primary" />
+          <AppstoreOutlined className="shrink-0 text-base text-primary" />
           <span className="min-w-0">
             <span className="block font-medium">{t<string>("resourceFilter.filterGroup")}</span>
-            <span className="mt-1 block text-xs leading-relaxed text-default-500">
-              {t<string>("resourceFilter.add.groupHint")}
-            </span>
           </span>
         </Button>
       </div>
+      {statusFilters}
       {showTags && onTagsChange && (
         <section>
           <h4 className="mb-2 text-xs font-medium text-default-500">

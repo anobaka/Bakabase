@@ -1,52 +1,67 @@
 .nav {
-  height: 100vh;
-  width: 248px;
-  flex-shrink: 0;
-  background-color: var(--theme-block-background);
-  border-top-right-radius: 14px;
-  border-bottom-right-radius: 14px;
   display: flex;
-  margin-right: 10px;
-  box-shadow:
-    rgba(50, 50, 93, 0.25) 0px 2px 5px -1px,
-    rgba(0, 0, 0, 0.3) 0px 1px 3px -1px;
   flex-direction: column;
-  &.collapsed {
-    width: 68px;
+  flex-shrink: 0;
+  width: 248px;
+  height: 100vh;
+  height: 100dvh;
+  margin-inline-end: 10px;
+  color: hsl(var(--heroui-foreground));
+  background: hsl(var(--heroui-content1));
+  border-inline-end: 1px solid hsl(var(--heroui-default-200));
+}
 
-    .opts {
-      flex-direction: column;
-      gap: 10px;
-    }
+.top {
+  flex-shrink: 0;
+  padding-inline: 12px;
+  font:
+    24px/1.12 Artypa-Regular,
+    Artypa,
+    serif;
+  a {
+    color: inherit;
   }
+  button {
+    flex-shrink: 0;
+  }
+}
+
+.menu {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.footer {
+  flex-shrink: 0;
+  margin: 0 10px;
+  border-top: 1px solid hsl(var(--heroui-default-200));
+  padding: 5px 0 7px;
+}
+.opts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  // Align the first button with the center of the 68px collapsed rail.
+  padding-inline-start: 8px;
+  color: hsl(var(--heroui-default-600));
+  button {
+    color: inherit;
+  }
+}
+.collapsed {
+  width: 68px;
   .top {
-    border-bottom: 1px solid var(--theme-border-accent);
-    padding: 20px 15px;
-    font-size: 24px;
-    font-family: Artypa-Regular, Artypa, serif !important;
-    font-weight: 400;
-    color: var(--theme-text);
-    line-height: 31px;
-    text-align: center;
-
-    &:active {
-      text-decoration: none;
-    }
+    padding-inline: 6px;
   }
-
-  .menu {
-    width: 100%;
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
+  .footer {
+    margin-inline: 8px;
   }
-
   .opts {
-    margin: 10px 4px;
-    display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 0;
-    justify-content: center;
-    align-items: center;
+    padding-inline-start: 0;
   }
 }

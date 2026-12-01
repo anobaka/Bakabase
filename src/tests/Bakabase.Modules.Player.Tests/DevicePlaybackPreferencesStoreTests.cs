@@ -38,7 +38,7 @@ public class DevicePlaybackPreferencesStoreTests
     [TestMethod]
     public async Task Missing_file_returns_automatic_defaults_without_creating_any_directory()
     {
-        (await Store().ReadAsync()).Should().Be(DevicePlaybackPreferences.CreateDefault());
+        (await Store().ReadAsync()).Should().BeEquivalentTo(DevicePlaybackPreferences.CreateDefault());
         Directory.Exists(_root).Should().BeFalse();
     }
 
@@ -46,7 +46,7 @@ public class DevicePlaybackPreferencesStoreTests
     public async Task An_unconfigured_host_reads_defaults_and_never_writes_to_a_fallback_directory()
     {
         var store = new DevicePlaybackPreferencesStore(Options.Create(new PlayerModuleOptions()));
-        (await store.ReadAsync()).Should().Be(DevicePlaybackPreferences.CreateDefault());
+        (await store.ReadAsync()).Should().BeEquivalentTo(DevicePlaybackPreferences.CreateDefault());
         Func<Task> write = () => store.WriteAsync(Preferences());
         await write.Should().ThrowAsync<InvalidOperationException>();
         Directory.Exists(_root).Should().BeFalse();
@@ -57,12 +57,12 @@ public class DevicePlaybackPreferencesStoreTests
     {
         var first = Store();
         var second = Store();
-        (await first.ReadAsync()).Should().Be(DevicePlaybackPreferences.CreateDefault());
+        (await first.ReadAsync()).Should().BeEquivalentTo(DevicePlaybackPreferences.CreateDefault());
         await second.WriteAsync(Preferences());
-        (await first.ReadAsync()).Should().Be(Preferences());
+        (await first.ReadAsync()).Should().BeEquivalentTo(Preferences());
         var changed = Preferences("mpv");
         await first.WriteAsync(changed);
-        (await second.ReadAsync()).Should().Be(changed);
+        (await second.ReadAsync()).Should().BeEquivalentTo(changed);
 
         var json = JsonNode.Parse(await File.ReadAllTextAsync(FilePath))!;
         json["version"]!.GetValue<int>().Should().Be(1);
@@ -98,8 +98,35 @@ public class DevicePlaybackPreferencesStoreTests
         var original = kind == "invalid-json" ? "{not json" :
             kind == "too-large" ? new string(' ', 20 * 1024) : document.ToJsonString();
         await File.WriteAllTextAsync(FilePath, original);
-        (await Store().ReadAsync()).Should().Be(DevicePlaybackPreferences.CreateDefault());
+        (await Store().ReadAsync()).Should().BeEquivalentTo(DevicePlaybackPreferences.CreateDefault());
         (await File.ReadAllTextAsync(FilePath)).Should().Be(original);
+    }
+
+    [TestMethod]
+    public async Task Legacy_choices_and_priority_only_updates_preserve_each_other()
+    {
+        var store = Store();
+        var legacy = Preferences() with {MethodPriority = null};
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        var document = JsonSerializer.SerializeToNode(legacy, JsonSerializerOptions.Web)!.AsObject();
+        document.Remove("methodPriority");
+        await File.WriteAllTextAsync(FilePath, document.ToJsonString());
+        (await store.ReadAsync()).MethodPriority.Should().Equal("localNative", "remoteMapped", "remoteHttp", "builtIn");
+
+        string[] priority = ["builtIn", "remoteHttp", "remoteMapped", "localNative"];
+        await Task.WhenAll(Store().SetMethodPriorityAsync(priority), store.WriteAsync(legacy with
+        { Video = new DevicePlaybackChoice {Mode = "ask"} }));
+        var saved = await Store().ReadAsync();
+        saved.MethodPriority.Should().Equal(priority);
+        saved.Video.Mode.Should().Be("ask");
+        saved.Audio.NativeSchemeId.Should().Be("vlc");
+        foreach (string[] invalid in new string[][] {[], ["other", "builtIn", "remoteHttp", "remoteMapped"],
+                     ["builtIn", "builtIn", "remoteHttp", "remoteMapped"]})
+        {
+            Func<Task> write = () => store.SetMethodPriorityAsync(invalid);
+            await write.Should().ThrowAsync<ArgumentException>();
+        }
+        (await store.ReadAsync()).MethodPriority.Should().Equal(priority);
     }
 
     [DataTestMethod]
@@ -171,7 +198,7 @@ public class DevicePlaybackPreferencesStoreTests
         await Task.WhenAll(writers);
         var final = await stores[0].ReadAsync();
         foreach (var store in stores)
-            (await store.ReadAsync()).Should().Be(final);
+            (await store.ReadAsync()).Should().BeEquivalentTo(final);
         Directory.GetFiles(_root, "*.tmp", SearchOption.AllDirectories).Should().BeEmpty();
     }
 
@@ -183,7 +210,7 @@ public class DevicePlaybackPreferencesStoreTests
         await store.WriteAsync(Preferences("old-root"));
         var oldContents = await File.ReadAllTextAsync(destination);
         destination = Path.Combine(_root, "relocated", "configs", DevicePlaybackPreferencesStore.FileName);
-        (await store.ReadAsync()).Should().Be(DevicePlaybackPreferences.CreateDefault());
+        (await store.ReadAsync()).Should().BeEquivalentTo(DevicePlaybackPreferences.CreateDefault());
         await store.WriteAsync(Preferences("new-root"));
         (await store.ReadAsync()).Video.NativeSchemeId.Should().Be("new-root");
         (await File.ReadAllTextAsync(FilePath)).Should().Be(oldContents);
@@ -198,7 +225,7 @@ public class DevicePlaybackPreferencesStoreTests
         cancellation.Cancel();
         Func<Task> write = () => store.WriteAsync(Preferences("new"), cancellation.Token);
         await write.Should().ThrowAsync<OperationCanceledException>();
-        (await store.ReadAsync()).Should().Be(Preferences());
+        (await store.ReadAsync()).Should().BeEquivalentTo(Preferences());
         Directory.GetFiles(_root, "*.tmp", SearchOption.AllDirectories).Should().BeEmpty();
     }
 
@@ -211,9 +238,9 @@ public class DevicePlaybackPreferencesStoreTests
         cancellation.Cancel();
         Func<Task> read = () => store.ReadAsync(cancellation.Token);
         await read.Should().ThrowAsync<OperationCanceledException>();
-        (await Store().ReadAsync().WaitAsync(TimeSpan.FromSeconds(5))).Should().Be(Preferences());
+        (await Store().ReadAsync().WaitAsync(TimeSpan.FromSeconds(5))).Should().BeEquivalentTo(Preferences());
         await Store().WriteAsync(Preferences("updated")).WaitAsync(TimeSpan.FromSeconds(5));
-        (await store.ReadAsync()).Should().Be(Preferences("updated"));
+        (await store.ReadAsync()).Should().BeEquivalentTo(Preferences("updated"));
     }
 
     [TestMethod]
@@ -221,10 +248,10 @@ public class DevicePlaybackPreferencesStoreTests
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         await File.WriteAllTextAsync(FilePath, "{invalid");
-        (await Store().ReadAsync()).Should().Be(DevicePlaybackPreferences.CreateDefault());
+        (await Store().ReadAsync()).Should().BeEquivalentTo(DevicePlaybackPreferences.CreateDefault());
         (await File.ReadAllTextAsync(FilePath)).Should().Be("{invalid");
         await Store().WriteAsync(Preferences()).WaitAsync(TimeSpan.FromSeconds(5));
-        (await Store().ReadAsync()).Should().Be(Preferences());
+        (await Store().ReadAsync()).Should().BeEquivalentTo(Preferences());
     }
 
     [TestMethod]

@@ -3,6 +3,7 @@ using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
 using Bakabase.Modules.RemoteAccess.Abstractions.Models;
 using Bakabase.Remoting.Components.Connection;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -102,14 +103,38 @@ public class ManagedNativePlaybackTests
             services.AddSingleton<ISourceResourceProfilePlaybackService>(profiles));
         await using var owner = await FakeServer.StartAsync("owner", "Owner", 46900);
         await console.AddManagedAsync(owner);
-        var localFile = Path.Combine(console.Root, "movie.mp4");
-        await File.WriteAllTextAsync(localFile, "fixture");
+        // Reuse the same relay across the mapping edit. A picture cannot fall back
+        // to an HTTP player, so reaching the profile below requires the actual file.
+        const string sourceFile = "/library/picture.jpg";
+        var unmapped = await console.Manager.PlayManagedResourceAsync(owner.ServerId, 42,
+            DataOrigin.FileSystem, sourceFile, "source-epoch", explicitChoice: true);
+        Assert.AreEqual(409, unmapped.StatusCode);
+        using var unmappedBody = JsonDocument.Parse(unmapped.Body);
+        Assert.AreEqual("PlaybackPathNotMapped", unmappedBody.RootElement.GetProperty("reason").GetString());
+        Assert.AreEqual(sourceFile, unmappedBody.RootElement.GetProperty("serverPath").GetString());
+        Assert.IsNull(profiles.SourceId);
+
+        var localFile = Path.Combine(console.Root, "picture.jpg");
         await console.Manager.SetPathMappingsAsync(owner.ServerId,
             [new ManagedServerPathMapping("/library", console.Root)]);
+        var unavailable = await console.Manager.PlayManagedResourceAsync(owner.ServerId, 42,
+            DataOrigin.FileSystem, sourceFile, "source-epoch", explicitChoice: true);
+        Assert.AreEqual(409, unavailable.StatusCode);
+        using var unavailableBody = JsonDocument.Parse(unavailable.Body);
+        Assert.AreEqual("PlaybackMappedFileUnavailable", unavailableBody.RootElement.GetProperty("reason").GetString());
+        Assert.AreEqual(sourceFile, unavailableBody.RootElement.GetProperty("serverPath").GetString());
+        Assert.AreEqual(localFile, unavailableBody.RootElement.GetProperty("localPath").GetString());
+        Assert.IsNull(profiles.SourceId);
 
+        await File.WriteAllTextAsync(localFile, "fixture");
+        var wrongTransport = await console.Manager.PlayManagedResourceAsync(owner.ServerId, 42,
+            DataOrigin.FileSystem, sourceFile, "source-epoch", explicitChoice: true, nativeTransport: "http");
+        using var wrongTransportBody = JsonDocument.Parse(wrongTransport.Body);
+        Assert.AreEqual("PlaybackHttpUnsupported", wrongTransportBody.RootElement.GetProperty("reason").GetString());
+        Assert.IsNull(profiles.SourceId);
         // The profile deliberately refuses before any OS launch; no application is started by this test.
         var response = await console.Manager.PlayManagedResourceAsync(owner.ServerId, 42,
-            DataOrigin.FileSystem, "/library/movie.mp4", "source-epoch", explicitChoice: true);
+            DataOrigin.FileSystem, sourceFile, "source-epoch", explicitChoice: true);
 
         Assert.AreEqual(409, response.StatusCode);
         StringAssert.Contains(response.Body, "local resource profiles");

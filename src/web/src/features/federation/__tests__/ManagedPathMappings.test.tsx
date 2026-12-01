@@ -299,6 +299,27 @@ describe("managed mapping tree and drafts", () => {
     ],
     ["/media/a\\b", [{ serverPath: "/", localPath: "/root" }], "/root/media/a\\b"],
     ["/media", [{ serverPath: "/media", localPath: "   " }], undefined],
+    [
+      "/media/ホ\u309Aフ\u3099/cover.jpg",
+      [{ serverPath: "/media/ポブ", localPath: "Z:\\Books" }],
+      "Z:\\Books\\cover.jpg",
+    ],
+    [
+      "/media/ポブ/cover.jpg",
+      [
+        { serverPath: "/media/ホ\u309Aフ\u3099", localPath: "/decomposed" },
+        { serverPath: "/media/ポブ", localPath: "/composed" },
+      ],
+      "/composed/cover.jpg",
+    ],
+    [
+      "/media/ポフ\u3099/cover.jpg",
+      [
+        { serverPath: "/media/ホ\u309Aフ\u3099", localPath: "/decomposed" },
+        { serverPath: "/media/ポブ", localPath: "/composed" },
+      ],
+      undefined,
+    ],
   ])(
     "previews %s using segment boundaries, longest prefix and target separators",
     (path, mappings, expected) => {

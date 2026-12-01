@@ -16,6 +16,7 @@ export enum GroupCombinator {
  * 通用筛选器类型
  */
 export type SearchFilter = {
+  position?: number;
   owner?: FilterOwner;
   propertyId?: number;
   propertyPool?: PropertyPool;
@@ -32,6 +33,7 @@ export type SearchFilter = {
  * 通用筛选器分组类型
  */
 export type SearchFilterGroup = {
+  position?: number;
   groups?: SearchFilterGroup[];
   filters?: SearchFilter[];
   combinator: GroupCombinator;
@@ -42,6 +44,8 @@ export type SearchFilterGroup = {
  * API 适配器接口 - 抽象 API 调用
  */
 export interface FilterApiAdapter {
+  /** Identity and availability of the sources providing recent conditions. */
+  recentScope?: string;
   /**
    * 获取属性可用的操作列表
    */

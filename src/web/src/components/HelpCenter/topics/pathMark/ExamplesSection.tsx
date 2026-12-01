@@ -73,7 +73,7 @@ const ExamplesSection = ({ onNavigate }: HelpTopicContentProps) => {
                   variant="flat"
                   onPress={() => onNavigate(quickImportPath())}
                 >
-                  {t("helpCenter.localResource.action.preview")}
+                  {t("pathMarkConfig.action.useSetupWizard")}
                 </Button>
               )}
             </div>

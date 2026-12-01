@@ -3,13 +3,7 @@
 import type { Entry } from "@/core/models/FileExplorer/Entry";
 import type { FileExplorerEntryProps } from "../../FileExplorerEntry";
 
-import {
-  FolderAddOutlined,
-  FolderOpenOutlined,
-  LoginOutlined,
-  SyncOutlined,
-  UploadOutlined,
-} from "@ant-design/icons";
+import { LuFolderOpen, LuFolderPlus, LuLogIn, LuRefreshCw, LuUpload } from "react-icons/lu";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
@@ -42,8 +36,7 @@ const TailingOperations = (props: Props) => {
   const isExtractable =
     capabilities?.includes("extract") &&
     entry.isDirectory &&
-    entry.childrenCount &&
-    entry.childrenCount > 0;
+    (entry.childrenCount ?? 0) > 0;
 
   return (
     <>
@@ -51,6 +44,7 @@ const TailingOperations = (props: Props) => {
         <OperationButton
           isIconOnly
           aria-label={t("fileExplorer.contextMenu.openInFileManager")}
+          title={t("fileExplorer.contextMenu.openInFileManager")}
           onClick={(e) => {
             e.stopPropagation();
             BApi.tool.openFileOrDirectory({
@@ -59,7 +53,7 @@ const TailingOperations = (props: Props) => {
             });
           }}
         >
-          <FolderOpenOutlined className={"text-base"} />
+          <LuFolderOpen className={"text-base"} />
         </OperationButton>
       )}
       {entry.isDirectoryOrDrive &&
@@ -76,7 +70,7 @@ const TailingOperations = (props: Props) => {
                 onEnterDirectory(entry.path);
               }}
             >
-              <LoginOutlined className={"text-base"} />
+              <LuLogIn className={"text-base"} />
             </Button>
           </Tooltip>
         )}
@@ -87,6 +81,7 @@ const TailingOperations = (props: Props) => {
         >
           <Button
             isIconOnly
+            aria-label={t("fileExplorer.tip.extractChildrenToParent")}
             className={"w-auto h-auto p-1 min-w-fit opacity-60 hover:opacity-100"}
             variant={"light"}
             onClick={(e) => {
@@ -96,7 +91,7 @@ const TailingOperations = (props: Props) => {
               });
             }}
           >
-            <UploadOutlined className={"text-base"} />
+            <LuUpload className={"text-base"} />
           </Button>
         </Tooltip>
       )}
@@ -107,6 +102,7 @@ const TailingOperations = (props: Props) => {
         >
           <Button
             isIconOnly
+            aria-label={t("fileExplorer.contextMenu.createNewFolder")}
             className={"w-auto h-auto p-1 min-w-fit opacity-60 hover:opacity-100"}
             variant={"light"}
             onClick={(e) => {
@@ -116,18 +112,20 @@ const TailingOperations = (props: Props) => {
               });
             }}
           >
-            <FolderAddOutlined className={"text-base"} />
+            <LuFolderPlus className={"text-base"} />
           </Button>
         </Tooltip>
       )}
       {entry.isDirectoryOrDrive && (
         <OperationButton
           isIconOnly
-          onClick={(e) => {
+          aria-label={t("fileExplorer.row.refresh")}
+          title={t("fileExplorer.row.refresh")}
+          onClick={() => {
             entry.ref?.expand(true);
           }}
         >
-          <SyncOutlined className={"text-base"} />
+          <LuRefreshCw className={"text-base"} />
         </OperationButton>
       )}
     </>

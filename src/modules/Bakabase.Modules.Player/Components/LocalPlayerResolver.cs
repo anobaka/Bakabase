@@ -4,6 +4,13 @@ using Bakabase.Modules.Player.Abstractions.Models.Domain;
 
 namespace Bakabase.Modules.Player.Components;
 
+/// <summary>The proposed player cannot be used. No launch has been attempted.</summary>
+public sealed class PlayerSelectionException(string message, bool httpUnsupported = false)
+    : InvalidOperationException(message)
+{
+    public string Reason => httpUnsupported ? "PlaybackHttpUnsupported" : "PlaybackPlayerUnavailable";
+}
+
 /// <param name="ExecutablePath">Null means "let the OS decide".</param>
 /// <param name="CommandTemplate">The user's argument template, e.g. <c>"{0}" --fullscreen</c>.</param>
 public sealed record ResolvedPlayer(string? ExecutablePath, string? CommandTemplate)
@@ -53,10 +60,10 @@ public sealed class LocalPlayerResolver(IPlayerExecutableLocator locator)
         var chosen = PlayerFileCapabilities.SelectConfigured(options, fileNameOrPath);
         if (chosen == null) return ResolvedPlayer.SystemDefault;
         if (string.IsNullOrWhiteSpace(chosen.ExecutablePath))
-            throw new InvalidOperationException("The local resource profile has no application path.");
+            throw new PlayerSelectionException("The local resource profile has no application path.");
         var supportsHttp = PlayerFileCapabilities.SupportsHttp(chosen);
         if (requireHttp && !supportsHttp)
-            throw new InvalidOperationException("The local resource profile's application cannot open HTTP media. Configure a path mapping or enable HTTP support for that application.");
+            throw new PlayerSelectionException("The local resource profile's application cannot open HTTP media. Configure a path mapping or enable HTTP support for that application.", httpUnsupported: true);
         return new ResolvedPlayer(chosen.ExecutablePath, chosen.Command)
         {
             SupportsHttp = supportsHttp,
@@ -86,7 +93,7 @@ public sealed class LocalPlayerResolver(IPlayerExecutableLocator locator)
             // machine, so trying it is at best a failure and at worst a launch of
             // something unrelated that happens to live there.
             if (explicitChoice)
-                throw new InvalidOperationException("The configured player cannot be identified on this device. Choose an installed local player or the system default application.");
+                throw new PlayerSelectionException("The configured player cannot be identified on this device. Choose an installed local player or the system default application.");
             return ResolvedPlayer.SystemDefault;
         }
 
@@ -98,7 +105,7 @@ public sealed class LocalPlayerResolver(IPlayerExecutableLocator locator)
 
         var supportsHttp = PlayerFileCapabilities.SupportsHttp(chosen, known);
         if (requireHttp && !supportsHttp)
-            throw new InvalidOperationException($"{known.DisplayName} is configured not to open HTTP media. Map the file to an accessible local folder, or choose a player that supports HTTP media.");
+            throw new PlayerSelectionException($"{known.DisplayName} is configured not to open HTTP media. Map the file to an accessible local folder, or choose a player that supports HTTP media.", httpUnsupported: true);
 
         var here = locator.Locate(known).FirstOrDefault();
 
@@ -114,18 +121,18 @@ public sealed class LocalPlayerResolver(IPlayerExecutableLocator locator)
     public ResolvedPlayer ResolveKnown(string playerId, string fileNameOrPath, bool requireHttp = false)
     {
         var known = KnownPlayerDefinitions.All.FirstOrDefault(d => d.Id == playerId) ??
-                    throw new InvalidOperationException("The selected player is not available. Choose another local player.");
+                    throw new PlayerSelectionException("The selected player is not available. Choose another local player.");
         if (!PlayerFileCapabilities.SupportsFile(known, fileNameOrPath)) throw UnsupportedFile(known, fileNameOrPath);
         if (requireHttp && (!known.SupportsHttp || !PlayerFileCapabilities.CanStream(fileNameOrPath)))
-            throw new InvalidOperationException($"{known.DisplayName} cannot open this file through HTTP. Map an accessible local folder first.");
+            throw new PlayerSelectionException($"{known.DisplayName} cannot open this file through HTTP. Map an accessible local folder first.", httpUnsupported: true);
         var here = locator.Locate(known).FirstOrDefault() ?? throw NotInstalled(known);
         return ResolveAt(known, here, null);
     }
 
-    private static InvalidOperationException NotInstalled(KnownPlayerDefinition known) =>
+    private static PlayerSelectionException NotInstalled(KnownPlayerDefinition known) =>
         new($"{known.DisplayName} is not installed on this device. Install it or choose another player.");
 
-    private static InvalidOperationException UnsupportedFile(KnownPlayerDefinition known, string path) =>
+    private static PlayerSelectionException UnsupportedFile(KnownPlayerDefinition known, string path) =>
         new($"{known.DisplayName} does not support '{PlayerFileCapabilities.Extension(path)}' files. Choose another application or the system default.");
 
     private static ResolvedPlayer ResolveAt(KnownPlayerDefinition known, string executable, string? template) =>

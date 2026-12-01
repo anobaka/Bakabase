@@ -155,6 +155,100 @@ public sealed class ResourceHasLocalPathSearchTests
     }
 
     [TestMethod]
+    public async Task MarkCoverageUsesCurrentRulesWithAndWithoutAnIndexAndAcrossPages()
+    {
+        await Seed("alpha", "beta");
+        var resources = _sp.GetRequiredService<IResourceService>();
+        var marks = _sp.GetRequiredService<IPathMarkService>();
+        var original = (await marks.GetAll()).Single();
+        var rows = await resources.GetAll();
+        var alpha = rows.Single(r => r.FileName == "alpha").Id;
+        var beta = rows.Single(r => r.FileName == "beta").Id;
+        var external = rows.Single(r => !r.HasLocalPath).Id;
+        var markProperty = (await _sp.GetRequiredService<IPropertyService>().GetProperties(PropertyPool.Internal))
+            .Single(p => p.Id == (int) InternalProperty.HasResourceMark);
+        var noMark = new ResourceSearchFilter
+        {
+            PropertyPool = PropertyPool.Internal, PropertyId = markProperty.Id, Property = markProperty,
+            Operation = SearchOperation.Equals, DbValue = false
+        };
+        CollectionAssert.AreEquivalent(new[] {external}, await SearchIds(noMark));
+        await RebuildIndex();
+        CollectionAssert.AreEquivalent(new[] {external}, await SearchIds(noMark));
+
+        await marks.Add(new PathMark { Path = Path.Combine(_testRoot, "beta"), Type = PathMarkType.Resource,
+            ConfigJson = JsonConvert.SerializeObject(new ResourceMarkConfig { MatchMode = PathMatchMode.Layer, Layer = 0 }) });
+        await marks.SoftDelete(original.Id);
+        // No resource has been removed or reindexed, and both still have a PathMark source link.
+        // The remaining mark covers only beta; the original's stale effects must not claim alpha.
+        var search = SearchWith(noMark);
+        search.PageSize = 1;
+        var first = await resources.Search(search);
+        Assert.AreEqual(2, first.TotalCount);
+        search.PageIndex = 2;
+        var second = await resources.Search(search);
+        CollectionAssert.AreEquivalent(new[] {alpha, external}, first.Data.Concat(second.Data).Select(r => r.Id).ToArray());
+        CollectionAssert.AreEquivalent(new[] {alpha, external}, await resources.GetAllIds(search));
+
+        search.Group!.Groups = [new ResourceSearchFilterGroup
+        {
+            Combinator = SearchCombinator.Or, Filters = [HasLocalPathFilter(SearchOperation.Equals, true)]
+        }];
+        CollectionAssert.AreEquivalent(new[] {alpha}, await resources.GetAllIds(search));
+        var exporter = (IResourceSearchIndexExportService)_sp.GetRequiredService<IResourceSearchIndexService>();
+        var exported = await exporter.ReadIndexEntriesAsync([alpha, beta]);
+        Assert.AreEqual("false", exported[alpha].Single(p => p.Pool == PropertyPool.Internal && p.PropertyId == markProperty.Id).ValueKey);
+        Assert.AreEqual("true", exported[beta].Single(p => p.Pool == PropertyPool.Internal && p.PropertyId == markProperty.Id).ValueKey);
+    }
+
+    [TestMethod]
+    public async Task CoverageTracksExtensionGroupAndNestedBoundaryChangesWithoutScanningFiles()
+    {
+        var marks = _sp.GetRequiredService<IPathMarkService>();
+        var groups = _sp.GetRequiredService<IExtensionGroupService>();
+        var resources = _sp.GetRequiredService<IResourceService>();
+        var extension = await groups.Add(new("Video", [".mp4"]));
+        var dir = Path.Combine(_testRoot, "season");
+        await resources.AddOrPutRange(new[] {"video.mp4", "notes.txt"}.Select(name => new Resource
+        {
+            Path = Path.Combine(dir, name), IsFile = true, FileCreatedAt = DateTime.Now, FileModifiedAt = DateTime.Now
+        }).ToList());
+        await marks.Add(new PathMark { Path = _testRoot, Type = PathMarkType.Resource,
+            ConfigJson = JsonConvert.SerializeObject(new ResourceMarkConfig
+            {
+                MatchMode = PathMatchMode.Layer, Layer = 2, FsTypeFilter = PathFilterFsType.File,
+                ExtensionGroupIds = [extension.Id]
+            })});
+        var markProperty = (await _sp.GetRequiredService<IPropertyService>().GetProperties(PropertyPool.Internal))
+            .Single(p => p.Id == (int)InternalProperty.HasResourceMark);
+        var filter = new ResourceSearchFilter { Property = markProperty, PropertyPool = markProperty.Pool,
+            PropertyId = markProperty.Id, Operation = SearchOperation.Equals, DbValue = true };
+        var rows = await resources.GetAll();
+        var video = rows.Single(r => r.FileName == "video.mp4").Id;
+        var note = rows.Single(r => r.FileName == "notes.txt").Id;
+        await RebuildIndex();
+        CollectionAssert.AreEquivalent(new[] {video}, await SearchIds(filter));
+        await groups.Put(extension.Id, new("Video", [".txt"]));
+        CollectionAssert.AreEquivalent(new[] {note}, await SearchIds(filter));
+
+        var boundary = await marks.Add(new PathMark {Path = dir, Type = PathMarkType.Resource,
+            ConfigJson = JsonConvert.SerializeObject(new ResourceMarkConfig
+            {
+                MatchMode = PathMatchMode.Layer, Layer = 1, IsResourceBoundary = true,
+                FsTypeFilter = PathFilterFsType.File, Extensions = [".mp4"]
+            })});
+        CollectionAssert.AreEquivalent(new[] {video}, await SearchIds(filter));
+        using (ResourceMetadataReadScope.Enter([video, note]))
+        {
+            var exported = await ((IResourceSearchIndexExportService)_sp.GetRequiredService<IResourceSearchIndexService>())
+                .ReadIndexEntriesAsync([video, note]);
+            Assert.AreEqual("false", exported[note].Single(p => p.Pool == PropertyPool.Internal && p.PropertyId == markProperty.Id).ValueKey);
+        }
+        await marks.HardDelete(boundary.Id);
+        CollectionAssert.AreEquivalent(new[] {note}, await SearchIds(filter));
+    }
+
+    [TestMethod]
     public async Task PathLessResource_IsPersistedWithoutPath()
     {
         await Seed("alpha", "beta");

@@ -39,6 +39,7 @@ public class DevicePlaybackPreferencesRouteTests
         "audio":{"mode":"native","nativeSchemeId":"device-vlc"},
         "video":{"mode":"ask"},"other":{"mode":"automatic"}}
         """;
+    private const string Priority = """{"methodPriority":["builtIn","remoteHttp","remoteMapped","localNative"]}""";
 
     private static readonly JsonSerializerOptions JsonOptions = new() {PropertyNameCaseInsensitive = true};
 
@@ -60,6 +61,12 @@ public class DevicePlaybackPreferencesRouteTests
             Writes++;
             _saved = JsonSerializer.Serialize(preferences, JsonOptions);
             return Task.CompletedTask;
+        }
+        public Task SetMethodPriorityAsync(string[] order, CancellationToken ct = default)
+        {
+            DevicePlaybackPreferences.ValidateMethodPriority(order);
+            var current = JsonSerializer.Deserialize<DevicePlaybackPreferences>(_saved, JsonOptions)!;
+            return WriteAsync(current with { MethodPriority = order }, ct);
         }
     }
 
@@ -116,6 +123,9 @@ public class DevicePlaybackPreferencesRouteTests
         return body.GetProperty("data").Clone();
     }
 
+    private static string? PayloadFor(HttpMethod method) =>
+        method == HttpMethod.Patch ? Priority : method == HttpMethod.Put ? Choices : null;
+
     private static void AssertChoices(JsonElement data)
     {
         Assert.AreEqual(1, data.GetProperty("version").GetInt32());
@@ -125,6 +135,31 @@ public class DevicePlaybackPreferencesRouteTests
         Assert.AreEqual("device-vlc", data.GetProperty("audio").GetProperty("nativeSchemeId").GetString());
         Assert.AreEqual("ask", data.GetProperty("video").GetProperty("mode").GetString());
         Assert.AreEqual("automatic", data.GetProperty("other").GetProperty("mode").GetString());
+    }
+
+    [TestMethod]
+    public async Task The_priority_patch_edits_the_same_device_from_its_window_and_its_relay()
+    {
+        var store = new RecordingStore();
+        await using var host = await StartService(store, new PlaybackSources());
+        await using var console = await ConsoleHarness.StartAsync(services: services =>
+            services.AddSingleton<IDevicePlaybackPreferencesStore>(store));
+        await using var server = await FakeServer.StartAsync("priority", "Priority", 49190);
+        await console.AddManagedAsync(server);
+        var port = ConsoleHarness.PortOf((await console.Manager.OpenAsync(server.ServerId, null))!.Url);
+        using var saved = await host.SendAsync(HttpMethod.Put, Route, "same-origin", host.Origin, Choices);
+        Assert.AreEqual(HttpStatusCode.OK, saved.StatusCode);
+        using var patched = await SendRelay(port, HttpMethod.Patch, Priority);
+        Assert.AreEqual(HttpStatusCode.OK, patched.StatusCode, await patched.Content.ReadAsStringAsync());
+        using var read = await host.SendAsync(HttpMethod.Get, Route, "same-origin", host.Origin);
+        var data = await SuccessData(read);
+        AssertChoices(data);
+        Assert.AreEqual("builtIn", data.GetProperty("methodPriority")[0].GetString());
+        using var changed = await host.SendAsync(HttpMethod.Patch, Route, "same-origin", host.Origin, Priority);
+        Assert.AreEqual(HttpStatusCode.OK, changed.StatusCode);
+        using var invalid = await SendRelay(port, HttpMethod.Patch, """{"methodPriority":["remoteHttp"]}""");
+        Assert.AreEqual(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.IsFalse(server.Requests.Any(r => r.Path == Route));
     }
 
     [TestMethod]
@@ -163,9 +198,9 @@ public class DevicePlaybackPreferencesRouteTests
         var sources = new PlaybackSources();
         await using var host = await StartService(store, sources, ServerKind.Headless);
         host.Remote.Mode = RemoteAccessMode.Unrestricted;
-        foreach (var method in new[] {HttpMethod.Get, HttpMethod.Put})
+        foreach (var method in new[] {HttpMethod.Get, HttpMethod.Put, HttpMethod.Patch})
         {
-            using var request = host.Request(method, Route, json: method == HttpMethod.Put ? Choices : null);
+            using var request = host.Request(method, Route, json: PayloadFor(method));
             if (remote) request.Headers.Add(ServiceGateHost.RemoteIpHeader, LanAddress);
             using var response = await host.SendAsync(request);
             Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode, await response.Content.ReadAsStringAsync());
@@ -201,9 +236,9 @@ public class DevicePlaybackPreferencesRouteTests
             credentials = (await devices.PairWithCodeAsync(code.Code, "Laptop", RemoteDevicePlatform.Windows)).Credentials!;
         }
 
-        foreach (var method in new[] {HttpMethod.Get, HttpMethod.Put})
+        foreach (var method in new[] {HttpMethod.Get, HttpMethod.Put, HttpMethod.Patch})
         {
-            var payload = method == HttpMethod.Put ? Choices : null;
+            var payload = PayloadFor(method);
             using var request = host.Request(method, Route, json: payload);
             request.Headers.Add(ServiceGateHost.RemoteIpHeader, LanAddress);
             if (credentials != null)
@@ -236,10 +271,10 @@ public class DevicePlaybackPreferencesRouteTests
     {
         var store = new RecordingStore();
         await using var host = await StartService(store, new PlaybackSources());
-        foreach (var method in new[] {HttpMethod.Get, HttpMethod.Put})
+        foreach (var method in new[] {HttpMethod.Get, HttpMethod.Put, HttpMethod.Patch})
         {
             using var response = await host.SendAsync(method, Route, site, origin,
-                method == HttpMethod.Put ? Choices : null);
+                PayloadFor(method));
             Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode, await response.Content.ReadAsStringAsync());
             Assert.AreEqual(nameof(RemoteAccessDenialReason.HostOnly),
                 response.Headers.GetValues("X-Bakabase-Remote-Access").Single());

@@ -24,7 +24,8 @@ public interface IManagedServerService
 
     /// <summary>Desktop-only native opening using this device's resource profiles and path mappings.</summary>
     Task<ManagedServerResponse> PlayManagedResourceAsync(string serverId, int resourceId, DataOrigin origin,
-        string key, string libraryEpoch, bool explicitChoice = false, CancellationToken ct = default) =>
+        string key, string libraryEpoch, bool explicitChoice = false, CancellationToken ct = default,
+        string? nativeTransport = null) =>
         throw new NotSupportedException("This host has no desktop player.");
 
     Task<ManagedServerResponse> OpenManagedResourceDirectoryAsync(string serverId, int resourceId,

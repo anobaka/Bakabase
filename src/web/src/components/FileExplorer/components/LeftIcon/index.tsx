@@ -2,7 +2,8 @@
 
 import type { Entry, EntryError } from "@/core/models/FileExplorer/Entry";
 
-import { LoadingOutlined, RightOutlined, WarningOutlined } from "@ant-design/icons";
+import { LoadingOutlined, WarningOutlined } from "@ant-design/icons";
+import { FiChevronRight } from "react-icons/fi";
 import React, { useCallback } from "react";
 
 import OperationButton from "../OperationButton";
@@ -27,6 +28,8 @@ const LeftIcon = ({ loading, entry, expandable }: Props) => {
               <OperationButton
                 isIconOnly
                 aria-label={entry.name}
+                className="entry-disclosure"
+                onDoubleClick={event => event.stopPropagation()}
                 aria-expanded={entry.expanded}
                 onClick={() => {
                   if (entry.expanded) {
@@ -36,8 +39,11 @@ const LeftIcon = ({ loading, entry, expandable }: Props) => {
                   }
                 }}
               >
-                <RightOutlined
-                  className={`text-xs transition-transform duration-200 ease-out ${
+                <FiChevronRight
+                  aria-hidden
+                  size={16}
+                  strokeWidth={2.4}
+                  className={`motion-safe:transition-transform motion-safe:duration-150 ${
                     entry.expanded ? "rotate-90" : "rotate-0"
                   }`}
                 />
@@ -70,7 +76,7 @@ const LeftIcon = ({ loading, entry, expandable }: Props) => {
   }, [entry, entry.expanded, entry.status, loading, expandable]);
 
   return (
-    <div className="w-5 h-5 min-w-5 max-w-5 min-h-5 max-h-5 flex items-center justify-center mr-1.5">
+    <div className="flex h-7 w-[26px] shrink-0 items-center justify-center">
       {renderInner()}
     </div>
   );

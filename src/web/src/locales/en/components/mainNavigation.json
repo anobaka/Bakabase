@@ -1,0 +1,15 @@
+{
+  "mainNavigation.pages": "Main navigation",
+  "mainNavigation.search": "Find a page",
+  "mainNavigation.placeholder": "Enter a page name…",
+  "mainNavigation.matches": "Matching pages",
+  "mainNavigation.empty": "No matching pages",
+  "mainNavigation.keys": "↑ ↓ Select　↵ Open　Esc Close",
+  "mainNavigation.collapse": "Collapse main menu",
+  "mainNavigation.expand": "Expand main menu",
+  "mainNavigation.more": "More tools",
+  "mainNavigation.light": "Switch to light theme",
+  "mainNavigation.dark": "Switch to dark theme",
+  "mainNavigation.language": "Interface language",
+  "mainNavigation.tools": "Navigation tools"
+}

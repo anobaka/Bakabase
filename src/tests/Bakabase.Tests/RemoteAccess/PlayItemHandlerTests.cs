@@ -272,10 +272,69 @@ public class PlayItemHandlerTests
         var context = Request("");
         var played = await Playback().PlayAsync(context, 42, DataOrigin.FileSystem, $"/srv/{file}");
         Assert.IsFalse(played);
-        Assert.AreEqual(409, Read(context).Status);
+        var (status, body) = Read(context);
+        Assert.AreEqual(409, status);
+        Assert.AreEqual("PlaybackPathNotMapped", body.GetProperty("reason").GetString());
+        Assert.AreEqual($"/srv/{file}", body.GetProperty("serverPath").GetString());
         Assert.AreEqual(0, _shell.Processes.Count);
         Assert.AreEqual(0, _shell.Launched.Count);
         Assert.AreEqual(0, _upstream.Played.Count);
+    }
+
+    [TestMethod]
+    public async Task ARelayReportsAnUnavailableMappedFileWithoutReturningTheLocalPath()
+    {
+        var local = await WithLibraryAt("/srv");
+        var context = Request("?origin=FileSystem&key=/srv/missing.jpg&includeLocalPath=true");
+        await Play(context);
+        var (status, body) = Read(context);
+        Assert.AreEqual(409, status);
+        Assert.AreEqual("PlaybackMappedFileUnavailable", body.GetProperty("reason").GetString());
+        Assert.AreEqual("/srv/missing.jpg", body.GetProperty("serverPath").GetString());
+        Assert.IsNull(body.GetProperty("localPath").GetString());
+        Assert.IsFalse(body.GetRawText().Contains(local));
+    }
+
+    [TestMethod]
+    public async Task Explicit_managed_transports_never_substitute_one_another()
+    {
+        _locator.Installed["Vlc"] = "vlc.exe";
+        var root = await WithLibraryAt("/srv");
+        var noLocal = Request("?nativeTransport=mapped");
+        Assert.IsFalse(await Playback().PlayAsync(noLocal, 42, DataOrigin.FileSystem, "/srv/movie.mp4"));
+        Assert.AreEqual("PlaybackMappedFileUnavailable", Read(noLocal).Body.GetProperty("reason").GetString());
+        var file = Path.Combine(root, "movie.mp4");
+        await File.WriteAllTextAsync(file, "media");
+        Assert.IsTrue(await Playback().PlayAsync(Request("?nativeTransport=mapped"), 42,
+            DataOrigin.FileSystem, "/srv/movie.mp4"));
+        Assert.AreEqual(file, _shell.Launched.Single());
+        Assert.IsTrue(await Playback().PlayAsync(Request("?nativeTransport=http&managedLibraryEpoch=epoch-a"), 42,
+            DataOrigin.FileSystem, "/srv/movie.mp4"));
+        var stream = _shell.Processes.Single();
+        Assert.AreEqual("vlc.exe", stream.Executable);
+        StringAssert.Contains(stream.Arguments, "http://127.0.0.1:34568/file/raw?fullname=%2Fsrv%2Fmovie.mp4&managedLibraryEpoch=epoch-a");
+        var nonMedia = Request("?nativeTransport=http");
+        await File.WriteAllTextAsync(Path.Combine(root, "cover.jpg"), "image");
+        Assert.IsFalse(await Playback().PlayAsync(nonMedia, 42, DataOrigin.FileSystem, "/srv/cover.jpg"));
+        Assert.AreEqual("PlaybackHttpUnsupported", Read(nonMedia).Body.GetProperty("reason").GetString());
+        Assert.AreEqual(2, _upstream.Played.Count);
+    }
+
+    [TestMethod]
+    public async Task Bad_transports_and_profile_read_failures_cannot_trigger_another_automatic_launch()
+    {
+        foreach (var query in new[] {"?nativeTransport=other", "?nativeTransport=mapped&nativeTransport=http"})
+        {
+            var invalid = Request(query);
+            Assert.IsFalse(await Playback().PlayAsync(invalid, 42, DataOrigin.FileSystem, "/srv/movie.mp4"));
+            Assert.AreEqual(400, Read(invalid).Status);
+        }
+        _upstream.PlayerOptionsFailure = new HttpRequestException("Cannot read player configuration.");
+        var failure = Request("?nativeTransport=http");
+        Assert.IsFalse(await Playback().PlayAsync(failure, 42, DataOrigin.FileSystem, "/srv/movie.mp4"));
+        Assert.IsFalse(Read(failure).Body.TryGetProperty("reason", out _));
+        Assert.AreEqual(0, _shell.Processes.Count);
+        Assert.AreEqual(0, _shell.Launched.Count);
     }
 
     [TestMethod]
@@ -355,6 +414,25 @@ public class PlayItemHandlerTests
         Assert.IsTrue(await Playback().PlayAsync(Request(""), 42, DataOrigin.FileSystem, "/srv/cover.jpg"));
         Assert.AreEqual(Path.Combine(folder, "cover.jpg"), _shell.Launched.Single());
         Assert.AreEqual(0, _shell.Processes.Count);
+    }
+
+    [TestMethod]
+    public async Task AMappedImageUsesTheSpellingAccessibleOnThePlayersOwnFilesystem()
+    {
+        var root = await WithLibraryAt("/srv");
+        const string first = "ポフ\u3099";
+        const string second = "フ\u3099ポ";
+        const string image = "cover.jpg";
+        var directory = Directory.CreateDirectory(Path.Combine(root, first, second));
+        var actual = Path.Combine(directory.FullName, image);
+        await File.WriteAllTextAsync(actual, "image");
+
+        var source = string.Join('/', "/srv", first.Normalize(NormalizationForm.FormD),
+            second.Normalize(NormalizationForm.FormC), image);
+        var requested = Path.Combine(root, first.Normalize(NormalizationForm.FormD),
+            second.Normalize(NormalizationForm.FormC), image);
+        Assert.IsTrue(await Playback().PlayAsync(Request(""), 42, DataOrigin.FileSystem, source));
+        Assert.AreEqual(File.Exists(requested) ? requested : actual, _shell.Launched.Single());
     }
 
     [TestMethod]

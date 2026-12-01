@@ -104,7 +104,7 @@ const ComparisonResultGroup = ({
       const resourceMap = new Map((r.data || []).map((res) => [res.id, res]));
       const sortedResources = pageIds
         .map((id) => resourceMap.get(id))
-        .filter((res): res is ResourceModel => res !== undefined);
+        .filter((res) => res !== undefined);
 
       setResources(sortedResources);
     } finally {

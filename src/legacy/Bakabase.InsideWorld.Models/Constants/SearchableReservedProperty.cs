@@ -23,5 +23,6 @@ public enum SearchableReservedProperty
 	Name = ResourceProperty.Name,
 	HasLocalPath = ResourceProperty.HasLocalPath,
     FilesMissing = ResourceProperty.FilesMissing,
+    HasResourceMark = ResourceProperty.HasResourceMark,
 	CollectionMulti = ResourceProperty.CollectionMulti
 }

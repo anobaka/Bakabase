@@ -9286,7 +9286,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["SetDevicePlaybackMethodPriority"];
         trace?: never;
     };
     "/player/batch-play/resource-snapshot": {
@@ -13907,6 +13907,7 @@ export interface components {
             readonly directory?: string;
             path?: string;
             readonly hasLocalPath: boolean;
+            hasResourceMark: boolean;
             readonly filesMissing: boolean;
             displayName?: string;
             /** Format: int32 */
@@ -14094,12 +14095,16 @@ export interface components {
             operation: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchOperation"];
             dbValue?: unknown;
             property: components["schemas"]["Bakabase.Abstractions.Models.Domain.Property"];
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         "Bakabase.Abstractions.Models.Domain.ResourceSearchFilterGroup": {
             combinator: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchCombinator"];
             groups?: components["schemas"]["Bakabase.Abstractions.Models.Domain.ResourceSearchFilterGroup"][];
             filters?: components["schemas"]["Bakabase.Abstractions.Models.Domain.ResourceSearchFilter"][];
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         "Bakabase.Abstractions.Models.Domain.ResourceSearchOwner": {
@@ -18997,6 +19002,10 @@ export interface components {
             audio: components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackChoice"];
             video: components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackChoice"];
             other: components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackChoice"];
+            methodPriority?: string[];
+        };
+        "Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackPriorityInputModel": {
+            methodPriority: string[];
         };
         "Bakabase.Modules.Player.Abstractions.Models.Input.BatchPlayCandidatesInputModel": {
             resourceIds: number[];
@@ -19335,12 +19344,16 @@ export interface components {
             propertyId?: number;
             operation?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchOperation"];
             value?: string;
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         "Bakabase.Modules.Search.Models.Db.ResourceSearchFilterGroupDbModel": {
             combinator: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchCombinator"];
             groups?: components["schemas"]["Bakabase.Modules.Search.Models.Db.ResourceSearchFilterGroupDbModel"][];
             filters?: components["schemas"]["Bakabase.Modules.Search.Models.Db.ResourceSearchFilterDbModel"][];
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         /**
@@ -22444,6 +22457,7 @@ export interface components {
             origin: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.DataOrigin"];
             key: string;
             explicitChoice: boolean;
+            nativeTransport?: string;
         };
         "Bakabase.Service.Controllers.ManagedMemoNameInput": {
             name: string;
@@ -22893,6 +22907,8 @@ export interface components {
             combinator: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchCombinator"];
             groups?: components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchFilterGroupInputModel"][];
             filters?: components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchFilterInputModel"][];
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         "Bakabase.Service.Models.Input.ResourceSearchFilterInputModel": {
@@ -22902,6 +22918,8 @@ export interface components {
             propertyId?: number;
             operation?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchOperation"];
             dbValue?: string;
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         "Bakabase.Service.Models.Input.ResourceSearchInputModel": {
@@ -23715,6 +23733,8 @@ export interface components {
             combinator: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchCombinator"];
             groups?: components["schemas"]["Bakabase.Service.Models.View.ResourceSearchFilterGroupViewModel"][];
             filters?: components["schemas"]["Bakabase.Service.Models.View.ResourceSearchFilterViewModel"][];
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
         };
         "Bakabase.Service.Models.View.ResourceSearchFilterViewModel": {
@@ -23725,6 +23745,8 @@ export interface components {
             operation?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchOperation"];
             dbValue?: string;
             bizValue?: string;
+            /** Format: int32 */
+            position?: number;
             disabled: boolean;
             availableOperations?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.SearchOperation"][];
             property?: components["schemas"]["Bakabase.Modules.Property.Models.View.PropertyViewModel"];
@@ -45032,6 +45054,35 @@ export interface operations {
             };
         };
     };
+    SetDevicePlaybackMethodPriority: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackPriorityInputModel"];
+                "application/json": components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackPriorityInputModel"];
+                "text/json": components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackPriorityInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackPriorityInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
     GetBatchPlayResourceSnapshot: {
         parameters: {
             query?: never;
@@ -48143,6 +48194,7 @@ export interface operations {
                 origin?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.DataOrigin"];
                 key?: string;
                 explicitChoice?: boolean;
+                nativeTransport?: string;
             };
             header?: never;
             path: {

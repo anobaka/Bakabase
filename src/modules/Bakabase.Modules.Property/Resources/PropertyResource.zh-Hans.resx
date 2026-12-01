@@ -246,6 +246,9 @@
   <data name="BuiltinPropertyName_CollectionMulti" xml:space="preserve">
     <value>集合</value>
   </data>
+  <data name="BuiltinPropertyName_HasResourceMark" xml:space="preserve">
+    <value>有资源标记</value>
+  </data>
   <data name="BuiltinPropertyName_FilesMissing" xml:space="preserve">
     <value>文件缺失</value>
   </data>

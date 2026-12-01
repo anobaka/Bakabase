@@ -15,6 +15,8 @@ import ResourceSearchPanel from "../components/ResourceSearchPanel";
 import { FilterProvider } from "../context/FilterContext";
 import { GroupCombinator } from "../models";
 
+import { ResourceSourcesProvider } from "@/features/management/resourceSourcesContext";
+import { useUiOptionsStore } from "@/stores/options";
 import {
   FilterDisplayMode,
   PropertyPool,
@@ -337,10 +339,7 @@ describe("resource filter toolbar", () => {
       "resourceFilter.recent.failed",
     );
     await press(button("resourceFilter.recent.retry"));
-    expect(container.querySelector("[data-filter-readonly]")).toHaveAttribute(
-      "data-filter-readonly",
-      "true",
-    );
+    expect(container.querySelector("li")).toHaveTextContent("recent value");
     await press(button("resourceFilter.recent.add"));
     expect(onSelect).toHaveBeenCalledExactlyOnceWith(filter);
     expect(onSelect.mock.calls[0][0]).toBe(filter);
@@ -367,6 +366,58 @@ describe("resource filter toolbar", () => {
     expect(container).toHaveTextContent("resourceFilter.recent.empty");
     await act(async () => resolveOld([{ disabled: false, dbValue: "stale filter" }]));
     expect(container).not.toHaveTextContent("stale filter");
+  });
+
+  it("marks only foreign recent conditions inline and keeps their original library identity", async () => {
+    const local = {
+      serverId: "here",
+      libraryEpoch: "a",
+      name: "This machine",
+      isLocal: true,
+      available: true,
+      contractVersion: 1,
+    };
+    const remote = { ...local, serverId: "peer", name: "Media server", isLocal: false };
+    const previousLibrary = { serverId: local.serverId, libraryEpoch: "previous" };
+    const filters = [undefined, local, remote, previousLibrary].map((owner) => ({
+      disabled: false,
+      property: numberProperty,
+      owner,
+      propertyId: 7,
+      dbValue: "17",
+    }));
+    const onSelect = vi.fn();
+    vi.mocked(state.config!.api.getRecentFilters).mockResolvedValue(filters);
+    await render(
+      <ResourceSourcesProvider
+        value={{ sources: [local, remote], loading: false, refresh: vi.fn() }}
+      >
+        <RecentFilters onSelectFilter={onSelect} />
+      </ResourceSourcesProvider>,
+    );
+    const rows = Array.from(container.querySelectorAll("li"));
+    expect(rows).toHaveLength(4);
+    expect(rows[0]!.querySelector('[role="img"][tabindex]')).toBeNull();
+    expect(rows[1]!.querySelector('[role="img"][tabindex]')).toBeNull();
+    const remoteDot = rows[2]!.querySelector<HTMLElement>('[role="img"][tabindex="0"]');
+    expect(remoteDot).toBeInTheDocument();
+    expect(rows[2]!.firstElementChild).toContainElement(remoteDot);
+    expect(rows[2]).not.toHaveTextContent(remote.name);
+    expect(rows[3]!.querySelector('[role="img"][tabindex="0"]')).toBeInTheDocument();
+    const initialColors = useUiOptionsStore.getState().data.deviceColors;
+    try {
+      await act(async () =>
+        useUiOptionsStore.getState().update({ deviceColors: { peer: "#26a4b2" } }),
+      );
+      expect(remoteDot).toHaveStyle({ backgroundColor: "#26a4b2" });
+      expect(state.config!.api.getRecentFilters).toHaveBeenCalledTimes(1);
+      await press(button("resourceFilter.recent.add", rows[2]));
+      expect(onSelect.mock.calls[0][0]).toBe(filters[2]);
+      await press(button("resourceFilter.recent.add", rows[3]));
+      expect(onSelect.mock.calls[1][0].owner).toEqual(previousLibrary);
+    } finally {
+      await act(async () => useUiOptionsStore.getState().update({ deviceColors: initialColors }));
+    }
   });
 
   it("removes a special-tag chip without changing the keyword or group", async () => {

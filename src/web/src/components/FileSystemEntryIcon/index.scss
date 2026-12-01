@@ -8,3 +8,17 @@
     max-height: 100%;
   }
 }
+
+.file-system-entry-icon {
+  .entry-icon-folder { color: #a27126; fill: #fae7be; }
+  .entry-icon-image { color: #427d70; }
+  .entry-icon-media { color: #54719b; }
+  .entry-icon-archive { color: #89648c; }
+}
+
+.dark .file-system-entry-icon {
+  .entry-icon-folder { color: #d6b16d; fill: #554529; }
+  .entry-icon-image { color: #8fceba; }
+  .entry-icon-media { color: #a0bce4; }
+  .entry-icon-archive { color: #d2a5d5; }
+}

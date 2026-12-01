@@ -3,6 +3,7 @@
  * DbValue is serialized string format
  */
 export type SearchFilterInputModel = {
+  position?: number;
   owner?: { serverId: string; libraryEpoch: string };
   propertyPool?: number;
   propertyId?: number;
@@ -15,6 +16,7 @@ export type SearchFilterInputModel = {
  * Filter group input model for API calls
  */
 export type SearchFilterGroupInputModel = {
+  position?: number;
   combinator: number;
   groups?: SearchFilterGroupInputModel[];
   filters?: SearchFilterInputModel[];
@@ -35,6 +37,7 @@ export type ResourceSearchInputModel = {
 
 // Generic filter type that accepts both frontend SearchFilter and backend response format
 type FilterLike = {
+  position?: number;
   owner?: { serverId: string; libraryEpoch: string };
   propertyPool?: number;
   propertyId?: number;
@@ -45,6 +48,7 @@ type FilterLike = {
 
 // Generic filter group type that accepts both formats
 type FilterGroupLike = {
+  position?: number;
   combinator?: number;
   groups?: FilterGroupLike[];
   filters?: FilterLike[];
@@ -60,6 +64,7 @@ export const toFilterInputModel = (filter: FilterLike): SearchFilterInputModel =
     ...(filter.owner
       ? { owner: { serverId: filter.owner.serverId, libraryEpoch: filter.owner.libraryEpoch } }
       : {}),
+    ...(filter.position != null ? { position: filter.position } : {}),
     propertyPool: filter.propertyPool,
     propertyId: filter.propertyId,
     operation: filter.operation,
@@ -73,6 +78,7 @@ export const toFilterInputModel = (filter: FilterLike): SearchFilterInputModel =
  */
 export const toFilterGroupInputModel = (group: FilterGroupLike): SearchFilterGroupInputModel => {
   return {
+    ...(group.position != null ? { position: group.position } : {}),
     combinator: group.combinator ?? 1,
     groups: group.groups?.map(toFilterGroupInputModel),
     filters: group.filters?.map(toFilterInputModel),
