@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuLayoutGrid, LuList } from "react-icons/lu";
 
@@ -14,11 +15,16 @@ export default function ExplorerViewMenu({ view, onChange }: {
   onChange: (view: ExplorerView) => void;
 }) {
   const { t } = useTranslation();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [dialog, setDialog] = useState<HTMLElement>();
   const current = view === "list" ? modes[0] : modes[1];
   const label = t("fileExplorer.view.choose", { view: t(current.label) });
 
   return (
-    <Dropdown disableAnimation placement="bottom-end">
+    <Dropdown disableAnimation placement="bottom-end" triggerRef={trigger} portalContainer={dialog}
+      onOpenChange={open => {
+        if (open) setDialog(trigger.current?.closest<HTMLElement>('dialog, [role="dialog"]') ?? undefined);
+      }}>
       <DropdownTrigger>
         <Button isIconOnly size="sm" radius="sm" variant="light" className="shrink-0"
           aria-label={label} title={label}>

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import FileExplorer from "../FileExplorer";
+import { Modal } from "@/components/bakaui";
 import PlayableFilePicker from "@/components/Resource/components/PlayControl/PlayableFilePicker";
 import { MainLineHeight } from "@/core/models/FileExplorer/Entry";
 import { ResourceOwnerProvider } from "@/features/management/resourceContext";
@@ -70,18 +71,23 @@ it("browses a supplied thumbnail grid and plays the exact owner's file without f
   const user = userEvent.setup();
   const picker = () => render(
     <ResourceOwnerProvider resourceId={42} source={owner}>
-      <PlayableFilePicker items={items} resourceDirectory={album} resourceId={42} onPlay={onPlay} />
+      <Modal defaultVisible disableAnimation footer={false} title="Choose a playable file">
+        <PlayableFilePicker items={items} resourceDirectory={album} resourceId={42} onPlay={onPlay} />
+      </Modal>
     </ResourceOwnerProvider>,
   );
   const view = picker();
   expect(await screen.findByRole("button", { name: "preview.jpg" })).toBeVisible();
   const viewButton = screen.getByRole("button", { name: "fileExplorer.view.choose" });
   await user.click(viewButton);
-  expect(screen.getByRole("menuitemradio", { name: "fileExplorer.view.list" })).toBeChecked();
-  await user.click(screen.getByRole("menuitemradio", { name: "fileExplorer.view.thumbnails" }));
+  const dialog = screen.getByRole("dialog", { name: "Choose a playable file" });
+  const menu = within(dialog).getByRole("menu");
+  expect(menu.closest('[aria-hidden="true"]')).toBeNull();
+  expect(within(menu).getByRole("menuitemradio", { name: "fileExplorer.view.list" })).toBeChecked();
+  await user.click(within(menu).getByRole("menuitemradio", { name: "fileExplorer.view.thumbnails" }));
 
   const card = (name: string) => waitFor(() => {
-    const grid = view.container.querySelector<HTMLElement>("[data-thumbnail-grid]")!;
+    const grid = dialog.querySelector<HTMLElement>("[data-thumbnail-grid]")!;
     return within(grid).getByRole("button", { name });
   });
   const folder = await card("Vol 2");
