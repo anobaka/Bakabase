@@ -1505,6 +1505,7 @@ export interface BakabaseAbstractionsModelsViewResourceDeletionOutcome {
   reviewChanged: boolean;
   selectionChanged: boolean;
   recoveryPaths?: string[];
+  keptFiles?: BakabaseAbstractionsModelsViewResourceDeletionReviewItem[];
 }
 
 export interface BakabaseAbstractionsModelsViewResourceDeletionReview {
@@ -1512,6 +1513,7 @@ export interface BakabaseAbstractionsModelsViewResourceDeletionReview {
   items: BakabaseAbstractionsModelsViewResourceDeletionReviewItem[];
   selectionChanged: boolean;
   recordOnlyRevision?: string;
+  directFileRevision?: string;
 }
 
 export interface BakabaseAbstractionsModelsViewResourceDeletionReviewItem {

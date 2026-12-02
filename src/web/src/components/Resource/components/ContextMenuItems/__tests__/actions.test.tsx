@@ -132,12 +132,16 @@ describe("resource context menu actions", () => {
       const [, confirmation] = mocks.createPortal.mock.calls[0]!;
 
       expect(confirmation.footer.okProps.color).toBe("danger");
+      expect(confirmation.keepOpenOnFalse).toBe(true);
       if (deleteFiles) confirmation.children.props.onDeleteFilesChange(true);
+      mocks.bulkDeleteResources.mockResolvedValueOnce({ code: 409, message: "Resource is moving" });
+      expect(await confirmation.onOk()).toBe(false);
+      expect(mocks.onResourcesDeleted).not.toHaveBeenCalled();
       await act(async () => confirmation.onOk());
-      expect(mocks.bulkDeleteResources).toHaveBeenCalledExactlyOnceWith({
-        ids: [11, 42],
-        deleteFiles,
-      });
+      expect(mocks.bulkDeleteResources).toHaveBeenLastCalledWith(
+        { ids: [11, 42], deleteFiles },
+        { showErrorToast: true },
+      );
       expect(mocks.onResourcesDeleted).toHaveBeenCalledExactlyOnceWith([11, 42]);
     },
   );

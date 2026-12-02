@@ -72,21 +72,34 @@ public class ReviewedResourceDeletionTests
     }
 
     [TestMethod]
-    public async Task RechecksRetainedResourcesAndTreeBeforeWriting()
+    public async Task DirectFileConfirmationUsesNewDatabaseOwnersWithoutRequiringAnotherReview()
     {
         var dir = Directory.CreateDirectory(Path.Combine(_root, "directory")).FullName;
         var file = Path.Combine(dir, "a.bin");
         await File.WriteAllTextAsync(file, "one");
         int id = await Add(dir, false);
-        var input = new ReviewedResourceDeletionInput { Ids = [id], DeleteFiles = true };
-        var before = await Service.PreviewAsync(input, default);
-        before.Items.Single().Action.Should().Be("directory");
-        await File.WriteAllTextAsync(Path.Combine(dir, "b.bin"), "two");
-        (await Service.ApplyAsync(input with { Revision = before.Revision }, default)).ReviewChanged.Should().BeTrue();
-        var refreshed = await Service.PreviewAsync(input, default);
+        var input = new ReviewedResourceDeletionInput { Ids = [id] };
+        var review = await Service.PreviewAsync(input, default);
         await Add(file);
-        (await Service.ApplyAsync(input with { Revision = refreshed.Revision }, default)).ReviewChanged.Should().BeTrue();
-        Directory.GetFiles(dir).Should().HaveCount(2);
+        var result = await Service.ApplyAsync(input with { DeleteFiles = true, Revision = review.DirectFileRevision }, default);
+        result.ReviewChanged.Should().BeFalse();
+        result.DeletedIds.Should().Equal(id);
+        result.KeptFiles!.Single().Reason.Should().Be("shared");
+        File.Exists(file).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task OneRecordPreviewAuthorizesCurrentDirectoryContentsWithoutInventoryingThem()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(_root, "folder")).FullName;
+        int id = await Add(dir, false);
+        var input = new ReviewedResourceDeletionInput {Ids = [id]};
+        var review = await Service.PreviewAsync(input, default);
+        await File.WriteAllTextAsync(Path.Combine(dir, "new-after-opening"), "also selected by directory");
+        var result = await Service.ApplyAsync(input with {DeleteFiles = true, Revision = review.DirectFileRevision}, default);
+        result.DeletedIds.Should().Equal(id);
+        result.ReviewChanged.Should().BeFalse();
+        Directory.Exists(dir).Should().BeFalse();
     }
 
     [TestMethod]
@@ -98,30 +111,6 @@ public class ReviewedResourceDeletionTests
         int album = await Add(dir, false), page = await Add(file);
         (await Confirm(true, album, page)).Should().BeEquivalentTo([album, page]);
         Directory.Exists(dir).Should().BeFalse();
-    }
-
-    [TestMethod]
-    public async Task UnixRecoveryRestoresNonemptyDirectoriesAndNeverOverwritesAnOccupiedName()
-    {
-        if (OperatingSystem.IsWindows()) Assert.Inconclusive("Unix recovery names use renameat.");
-        var folder = Directory.CreateDirectory(Path.Combine(_root, "album")).FullName;
-        var file = Path.Combine(folder, "unreviewed");
-        await File.WriteAllTextAsync(file, "retain contents");
-        // Only the directory name was approved; rmdir must refuse and restore a nonempty directory.
-        var directory = ReviewedDeletionNode.Read(folder);
-        Action remove = () => ReviewedDeletionNode.RemoveUnixTree(folder, [directory]);
-        remove.Should().Throw<IOException>();
-        (await File.ReadAllTextAsync(file)).Should().Be("retain contents");
-        Directory.EnumerateDirectories(_root, ".bakabase-recovery-*").Should().BeEmpty();
-
-        // Exercise the no-replacement recovery primitive with two already-existing names.
-        var held = Path.Combine(_root, "held");
-        await File.WriteAllTextAsync(held, "recoverable");
-        var exception = Assert.ThrowsException<ReviewedDeletionRecoveryException>(() =>
-            ReviewedDeletionNode.RestoreUnixOrReport(-1, held, -1, file, held, new IOException()));
-        exception.RecoveryPath.Should().Be(held);
-        (await File.ReadAllTextAsync(file)).Should().Be("retain contents");
-        (await File.ReadAllTextAsync(exception.RecoveryPath)).Should().Be("recoverable");
     }
 
     [TestMethod]
@@ -177,13 +166,13 @@ public class ReviewedResourceDeletionTests
         await db.SaveChangesAsync();
 
         int[] selected = wholeGroup ? [keeper, candidate] : [keeper];
-        var input = new ReviewedResourceDeletionInput { Ids = selected, DeleteFiles = true,
+        var input = new ReviewedResourceDeletionInput { Ids = selected,
             ComparisonGroups = [new(18, group.Id, keeper, selected)] };
         var preview = await Service.PreviewAsync(input, default);
         preview.SelectionChanged.Should().BeFalse();
-        preview.Items.Should().HaveCount(selected.Length).And.OnlyContain(item => item.Action == "file");
+        preview.Items.Should().HaveCount(selected.Length).And.OnlyContain(item => item.Action == "record");
         var outcome = await Service.ApplyAsync(input with {
-            DeleteFiles = deleteFiles, Revision = deleteFiles ? preview.Revision : preview.RecordOnlyRevision
+            DeleteFiles = deleteFiles, Revision = deleteFiles ? preview.DirectFileRevision : preview.Revision
         }, default);
         outcome.DeletedIds.Should().BeEquivalentTo(selected);
         outcome.FailedIds.Should().BeEmpty();
@@ -203,11 +192,12 @@ public class ReviewedResourceDeletionTests
         var missing = await Add(Path.Combine(_root, "offline"));
         const int absent = int.MaxValue;
         var input = new ReviewedResourceDeletionInput { Ids = [id, missing, absent], DeleteFiles = true };
-        var preview = await Service.PreviewAsync(input, default);
-        preview.Items.Select(i => i.Action).Should().BeEquivalentTo(["keep", "missing", "absent"]);
         var legacy = new ReviewedResourceDeletion(_services.GetRequiredService<BakabaseDbContext>(),
             new TestPolicy(_ => throw new AssertFailedException("Record-only operations must not inspect any files.")),
             _services.GetRequiredService<ResourceMoveGuard>(), _services);
+        var preview = await legacy.PreviewAsync(input, default);
+        // A legacy disk preview reports the stored type without asking whether that file still exists.
+        preview.Items.Select(i => i.Action).Should().BeEquivalentTo(["keep", "file", "absent"]);
         var recordInput = input with { DeleteFiles = false };
         (await legacy.PreviewAsync(recordInput, default)).Revision.Should().Be(preview.RecordOnlyRevision);
 
@@ -253,79 +243,63 @@ public class ReviewedResourceDeletionTests
     }
 
     [TestMethod]
-    public void ProtectionIndexAvoidsDiskForKnownNamesAndStopsOnceAnAliasProvesOwnership()
+    public async Task DirectFileTokenCannotBeReusedAfterAPathOrRecordedTypeChange()
     {
-        var retainedFile = Path.Combine(_root, "kept", "photo");
-        var target = Path.Combine(_root, "same-object");
-        var unneeded = Path.Combine(_root, "unrelated-storage");
-        var reads = new List<string>();
-        var index = new ReviewedDeletionPaths(default, path =>
-        {
-            if (path.StartsWith(unneeded, StringComparison.Ordinal)) Assert.Fail("Unrelated storage was probed.");
-            reads.Add(path);
-            return new ReviewedDeletionNode(path, path != retainedFile && path != target,
-                path == retainedFile || path == target ? "same-file-id" : path);
-        });
-        index.Add(retainedFile);
-        for (var i = 0; i < 70_000; i++) index.Add(Path.Combine(unneeded, i.ToString()));
-        index.ProtectionReason(retainedFile).Should().Be("shared");
-        index.ProtectionReason(Path.GetDirectoryName(retainedFile)!).Should().Be("shared");
-        reads.Should().BeEmpty();
-        index.ProtectionReason(target).Should().Be("shared");
-        reads.Should().OnlyHaveUniqueItems();
-    }
-
-    [TestMethod]
-    public void CancellingPhysicalOwnershipProofStopsBeforeReadingAnotherRetainedLocation()
-    {
-        using var stop = new CancellationTokenSource();
-        var first = Path.Combine(_root, "first");
-        var next = Path.Combine(_root, "next");
-        var index = new ReviewedDeletionPaths(stop.Token, path =>
-        {
-            if (path == first) stop.Cancel();
-            if (path == next) Assert.Fail("Continued inspecting storage after cancellation.");
-            return new ReviewedDeletionNode(path, false, path);
-        });
-        index.Add(first);
-        index.Add(next);
-        Action inspect = () => index.ProtectionReason(Path.Combine(_root, "candidate"));
-        inspect.Should().Throw<OperationCanceledException>();
-    }
-
-    [TestMethod]
-    public async Task DiskPreparationAllowsOtherWritersAndRefusesNewlyRetainedPathsAtCommit()
-    {
-        var file = Path.Combine(_root, "choice");
-        await File.WriteAllTextAsync(file, "must survive");
-        var id = await Add(file);
-        var input = new ReviewedResourceDeletionInput { Ids = [id], DeleteFiles = true };
-        var preview = await Service.PreviewAsync(input, default);
+        var path = Path.Combine(_root, "book");
+        await File.WriteAllTextAsync(path, "book");
+        var id = await Add(path);
         var db = _services.GetRequiredService<BakabaseDbContext>();
-        var added = false;
-        var policy = new TestPolicy(path =>
-        {
-            if (path != file || added) return;
-            Assert.IsNull(db.Database.CurrentTransaction, "Filesystem planning must not hold the SQLite write transaction.");
-            using var writer = _services.CreateScope();
-            var other = writer.ServiceProvider.GetRequiredService<BakabaseDbContext>();
-            other.ResourcesV2.Add(new ResourceDbModel {Path = file, IsFile = true});
-            other.SaveChanges();
-            added = true;
-        });
-        var deletion = new ReviewedResourceDeletion(db, policy, _services.GetRequiredService<ResourceMoveGuard>(), _services);
-        var outcome = await deletion.ApplyAsync(input with { Revision = preview.Revision }, default);
-        added.Should().BeTrue();
-        outcome.ReviewChanged.Should().BeTrue();
-        outcome.DeletedIds.Should().BeEmpty();
-        (await File.ReadAllTextAsync(file)).Should().Be("must survive");
-        (await db.ResourcesV2.CountAsync(r => r.Path == file)).Should().Be(2);
+        var input = new ReviewedResourceDeletionInput {Ids = [id]};
+        var review = await Service.PreviewAsync(input, default);
+        await db.ResourcesV2.Where(r => r.Id == id).ExecuteUpdateAsync(s => s.SetProperty(r => r.IsFile, false));
+        var files = input with {DeleteFiles = true, Revision = review.DirectFileRevision};
+        (await Service.ApplyAsync(files, default)).ReviewChanged.Should().BeTrue();
+        await db.ResourcesV2.Where(r => r.Id == id).ExecuteUpdateAsync(s => s.SetProperty(r => r.IsFile, true)
+            .SetProperty(r => r.Path, path + ".other"));
+        (await Service.ApplyAsync(files, default)).ReviewChanged.Should().BeTrue();
+        File.Exists(path).Should().BeTrue();
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ConflictingSelectedTypesKeepThePathRegardlessOfRecordOrder(bool firstIsFile)
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(_root, "shared-name")).FullName;
+        var content = Path.Combine(dir, "keep");
+        await File.WriteAllTextAsync(content, "untouched");
+        var first = await Add(dir, firstIsFile);
+        var second = await Add(dir, !firstIsFile);
+        var input = new ReviewedResourceDeletionInput {Ids = [first, second]};
+        var preview = await Service.PreviewAsync(input, default);
+        var result = await Service.ApplyAsync(input with {DeleteFiles = true, Revision = preview.DirectFileRevision}, default);
+        result.DeletedIds.Should().BeEquivalentTo(input.Ids);
+        result.KeptFiles.Should().HaveCount(2).And.OnlyContain(item => item.Reason == "conflictingTypes");
+        (await File.ReadAllTextAsync(content)).Should().Be("untouched");
+    }
+
+    [TestMethod]
+    public async Task SingleCallBulkDeleteRefusesAllWhenOneFileIsShared()
+    {
+        var shared = Path.Combine(_root, "shared");
+        var independent = Path.Combine(_root, "independent");
+        await File.WriteAllTextAsync(shared, "s");
+        await File.WriteAllTextAsync(independent, "i");
+        var owned = await Add(independent);
+        var duplicate = await Add(shared);
+        await Add(shared);
+        var result = await Service.DeleteBulkFilesAsync([owned, duplicate], default);
+        result.KeptFiles!.Single().Id.Should().Be(duplicate);
+        result.DeletedIds.Should().BeEmpty();
+        File.Exists(independent).Should().BeTrue();
+        (await Service.DeleteBulkFilesAsync([owned], default)).DeletedIds.Should().Equal(owned);
+        File.Exists(independent).Should().BeFalse();
     }
 
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task RetainedHardLinkProtectsASelectedFileOrContainingDirectory(bool selectDirectory)
+    public async Task RemovingASelectedHardLinkLeavesTheOtherNamedEntryIntact(bool selectDirectory)
     {
         var album = Directory.CreateDirectory(Path.Combine(_root, "album")).FullName;
         var selected = Path.Combine(album, "source");
@@ -335,39 +309,11 @@ public class ReviewedResourceDeletionTests
         else Assert.AreEqual(0, LinkUnix(selected, retained));
         var id = await Add(selectDirectory ? album : selected, file: !selectDirectory);
         await Add(retained);
-        var input = new ReviewedResourceDeletionInput {Ids = [id], DeleteFiles = true};
+        var input = new ReviewedResourceDeletionInput {Ids = [id]};
         var preview = await Service.PreviewAsync(input, default);
-        preview.Items.Single().Reason.Should().Be("shared");
-        (await Service.ApplyAsync(input with {Revision = preview.Revision}, default)).DeletedIds.Should().Equal(id);
-        File.Exists(selected).Should().BeTrue();
-        File.Exists(retained).Should().BeTrue();
-    }
-
-    [TestMethod]
-    public void MissingNamesAndNonDirectoryParentsHaveNoIdentityButAccessErrorsRemainErrors()
-    {
-        var dir = Directory.CreateDirectory(Path.Combine(_root, "private")).FullName;
-        var file = Path.Combine(dir, "file");
-        File.WriteAllText(file, "private");
-        Assert.IsNull(ReviewedDeletionNode.TryRead(Path.Combine(dir, "missing")));
-        if (OperatingSystem.IsWindows()) return;
-        Assert.IsNull(ReviewedDeletionNode.TryRead(Path.Combine(file, "not-a-directory")));
-        var original = File.GetUnixFileMode(dir);
-        try
-        {
-            File.SetUnixFileMode(dir, UnixFileMode.None);
-            try { _ = File.GetAttributes(file); }
-            catch (UnauthorizedAccessException)
-            {
-                Assert.ThrowsException<IOException>(() => ReviewedDeletionNode.TryRead(file));
-                var index = new ReviewedDeletionPaths(default);
-                index.Add(file);
-                var candidate = Path.Combine(_root, "candidate");
-                File.WriteAllText(candidate, "candidate");
-                Assert.AreEqual("unsafe", index.ProtectionReason(candidate));
-            }
-        }
-        finally { File.SetUnixFileMode(dir, original); }
+        (await Service.ApplyAsync(input with {DeleteFiles = true, Revision = preview.DirectFileRevision}, default)).DeletedIds.Should().Equal(id);
+        File.Exists(selected).Should().BeFalse();
+        (await File.ReadAllTextAsync(retained)).Should().Be("two names");
     }
 
     [DllImport("kernel32.dll", EntryPoint = "CreateHardLinkW", CharSet = CharSet.Unicode)]
@@ -418,20 +364,18 @@ public class ReviewedResourceDeletionTests
     }
 
     [TestMethod]
-    public async Task SymlinksAndRetainedAliasesProtectTheTarget()
+    public async Task DirectDeletionDoesNotFollowASymlinkedParentToUserFiles()
     {
         if (OperatingSystem.IsWindows()) Assert.Inconclusive("Creating symlinks requires elevation on this host.");
         var real = Directory.CreateDirectory(Path.Combine(_root, "real")).FullName;
         var content = Path.Combine(real, "file");
         await File.WriteAllTextAsync(content, "keep");
         var alias = Directory.CreateSymbolicLink(Path.Combine(_root, "alias"), real);
-        var retained = await Add(Path.Combine(alias.FullName, "file"));
-        var id = await Add(real, false);
-        var viaAlias = await Service.PreviewAsync(new() { Ids = [id], DeleteFiles = true }, default);
-        viaAlias.Items.Single().Action.Should().Be("keep");
-        var link = await Add(alias.FullName, false);
-        var selected = new ReviewedResourceDeletionInput { Ids = [id, link, retained], DeleteFiles = true };
-        (await Service.PreviewAsync(selected, default)).Items.Single(x => x.Id == link).Action.Should().Be("keep");
+        var id = await Add(Path.Combine(alias.FullName, "file"));
+        var input = new ReviewedResourceDeletionInput {Ids = [id]};
+        var preview = await Service.PreviewAsync(input, default);
+        var result = await Service.ApplyAsync(input with {DeleteFiles = true, Revision = preview.DirectFileRevision}, default);
+        result.FailedIds.Should().Equal(id);
         (await File.ReadAllTextAsync(content)).Should().Be("keep");
     }
 }

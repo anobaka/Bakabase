@@ -719,14 +719,9 @@ public partial class ResourceController(
         // never left the client (issue #1098).
         if (model.DeleteFiles)
         {
-            // Older HTTP clients send one command. Only carry it out when the whole selection is eligible.
-            var input = new ReviewedResourceDeletionInput {Ids = model.Ids, DeleteFiles = true};
-            var review = await deletion.PreviewAsync(input, ct);
-            if (review.Items.Any(i => i.Action is "keep" or "locked"))
+            var result = await deletion.DeleteBulkFilesAsync(model.Ids, ct);
+            if (result.KeptFiles is {Length: > 0})
                 return BaseResponseBuilder.Build(ResponseCode.Conflict, "Some paths are protected. Review the selection before deleting.");
-            var result = await deletion.ApplyAsync(input with {Revision = review.Revision}, ct);
-            if (result.RecoveryPaths is {Length: > 0})
-                return BaseResponseBuilder.Build(ResponseCode.Conflict, $"Recover retained contents at: {string.Join(", ", result.RecoveryPaths)}");
             if (result.ReviewChanged || result.FailedIds.Length != 0)
                 return BaseResponseBuilder.Build(ResponseCode.Conflict, "Deletion was not completed. Refresh and review the selection.");
         }

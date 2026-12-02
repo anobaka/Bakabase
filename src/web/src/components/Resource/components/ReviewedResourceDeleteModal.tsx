@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button, Modal, Pagination, toast } from "@/components/bakaui";
+import { extractErrorMessage } from "@/components/utils";
 import BApi from "@/sdk/BApi";
 import DeleteResourceConfirmContent from "./DeleteResourceConfirmContent";
 
@@ -22,40 +23,52 @@ type Props = DestroyableProps & {
 type Review = NonNullable<
   Awaited<ReturnType<typeof BApi.resource.previewResourceDeletion>>["data"]
 >;
+type Item = Review["items"][number];
+type Receipt = {
+  removed: number;
+  kept: number;
+  failedIds: number[];
+  issues: Item[];
+  recoveryPaths: string[];
+};
 const pageSize = 25;
 
-function recordAction(action: string) {
-  return action === "locked" || action === "absent" ? action : "record";
-}
-
-function sameRecords(records: Review, files: Review) {
-  if (files.recordOnlyRevision) return files.recordOnlyRevision === records.revision;
-  // Older servers provide one revision per intent. Compare the complete displayed selection.
+function PathList({ items }: { items: Item[] }) {
+  const { t } = useTranslation();
+  const [page, setPage] = useState(1);
+  const pages = Math.ceil(items.length / pageSize);
   return (
-    records.items.length === files.items.length &&
-    records.items.every((item, index) => {
-      const other = files.items[index];
-      return (
-        item.id === other.id &&
-        item.path === other.path &&
-        item.action === recordAction(other.action)
-      );
-    })
+    <section className="mt-4 min-w-0">
+      <h3 className="mb-2 text-sm font-medium">{t("resource.deleteReview.paths")}</h3>
+      <ul className="max-h-[50dvh] min-w-0 overflow-y-auto rounded-lg border border-divider px-3 sm:max-h-[56dvh]">
+        {items.slice((page - 1) * pageSize, page * pageSize).map((item) => {
+          let message: string | undefined;
+          if (item.action === "keep")
+            message = "resource.deleteReview.keep." + (item.reason || "unsafe");
+          else if (item.action === "locked" || item.action === "absent")
+            message = "resource.deleteReview." + item.action;
+          else if (item.action === "failed") message = "resource.deleteReview.retainedRecord";
+          return (
+            <li
+              key={item.id}
+              className="min-w-0 border-b border-divider py-2 text-sm last:border-none"
+            >
+              <p
+                className="select-text whitespace-pre-wrap leading-5 [overflow-wrap:anywhere]"
+                dir="auto"
+              >
+                {item.path || t("resource.deleteReview.noPath", { id: item.id })}
+              </p>
+              {message && <p className="mt-1 text-xs text-warning">{t(message)}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      {pages > 1 && (
+        <Pagination className="mt-2" page={page} total={pages} size="sm" onChange={setPage} />
+      )}
+    </section>
   );
-}
-
-async function loadReview(
-  ids: number[],
-  comparisonGroups: Props["comparisonGroups"],
-  deleteFiles: boolean,
-  signal: AbortSignal,
-) {
-  const response = await BApi.resource.previewResourceDeletion(
-    { ids, deleteFiles, comparisonGroups },
-    { signal, showErrorToast: false },
-  );
-  if (response.code || !response.data) throw new Error(response.message);
-  return response.data;
 }
 
 export default function ReviewedResourceDeleteModal({
@@ -68,219 +81,133 @@ export default function ReviewedResourceDeleteModal({
   const { t } = useTranslation();
   const [visible, setVisible] = useState(true);
   const [remaining, setRemaining] = useState(() => [...new Set(ids)]);
-  // A modal represents one selection even if its host re-renders with equivalent arrays.
+  // Keep this confirmation bound to the selection that opened it, across host refreshes.
   const [originalGroups] = useState(() =>
     comparisonGroups?.map((group) => ({ ...group, resourceIds: [...group.resourceIds] })),
   );
   const [deleteFiles, setDeleteFiles] = useState(false);
-  const [records, setRecords] = useState<Review>();
-  const [files, setFiles] = useState<Review>();
-  const [failedReview, setFailedReview] = useState<Review>();
+  const [review, setReview] = useState<Review>();
+  const [receipt, setReceipt] = useState<Receipt>();
   const [attempt, setAttempt] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [fileCheckFailed, setFileCheckFailed] = useState(false);
-  const [requireUpdatedList, setRequireUpdatedList] = useState(false);
-  const [recoveryPaths, setRecoveryPaths] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [waiting, setWaiting] = useState(false);
-  const [page, setPage] = useState(1);
-  const previews = useRef<{ controller: AbortController; filesRequested: boolean }>();
-  const pendingConfirm = useRef<(ready: Review) => void>();
-  const mutationStarted = useRef(false);
-
+  const inFlight = useRef(false);
   const guards = useMemo(() => {
-    if (!originalGroups) return undefined;
-    const pendingIds = new Set(remaining);
+    const selected = new Set(remaining);
     return originalGroups
-      .map((group) => ({
+      ?.map((group) => ({
         ...group,
-        resourceIds: group.resourceIds.filter((id) => pendingIds.has(id)),
+        resourceIds: group.resourceIds.filter((id) => selected.has(id)),
       }))
       .filter((group) => group.resourceIds.length);
   }, [originalGroups, remaining]);
 
-  function cancelPending() {
-    pendingConfirm.current = undefined;
-    setWaiting(false);
-  }
-
-  function close() {
-    if (mutationStarted.current) return;
-    cancelPending();
-    previews.current?.controller.abort();
-    setVisible(false);
-  }
-
   function changedGroup() {
-    cancelPending();
-    previews.current?.controller.abort();
-    onSelectionChanged?.();
     toast.warning(t("resource.deleteReview.selectionChanged"));
+    onSelectionChanged?.();
     setVisible(false);
   }
-
-  function refresh(requireFileList = false) {
-    cancelPending();
-    previews.current?.controller.abort();
-    setRecords(undefined);
-    setFiles(undefined);
-    setFailedReview(undefined);
-    setRequireUpdatedList(requireFileList);
-    setAttempt((value) => value + 1);
+  function reload() {
+    setReview(undefined);
+    setAttempt((n) => n + 1);
   }
 
   useEffect(() => {
-    if (failedReview || !visible) return;
+    if (!visible || receipt) return;
     const controller = new AbortController();
-    previews.current = { controller, filesRequested: false };
     setLoadFailed(false);
-    setFileCheckFailed(false);
-    setPage(1);
-    loadReview(remaining, guards, false, controller.signal)
+    BApi.resource
+      .previewResourceDeletion(
+        { ids: remaining, deleteFiles: false, comparisonGroups: guards },
+        { signal: controller.signal, showErrorToast: false },
+      )
       .then((response) => {
         if (controller.signal.aborted) return;
-        if (response.selectionChanged) changedGroup();
-        else setRecords(response);
+        if (response.code || !response.data) throw new Error(response.message);
+        if (response.data.selectionChanged) {
+          changedGroup();
+          return;
+        }
+        if (!response.data.directFileRevision) setDeleteFiles(false);
+        setReview(response.data);
       })
       .catch(() => {
         if (!controller.signal.aborted) setLoadFailed(true);
       });
-    return () => {
-      controller.abort();
-      pendingConfirm.current = undefined;
-    };
-  }, [remaining, guards, attempt, failedReview, visible]);
+    return () => controller.abort();
+  }, [visible, receipt, remaining, guards, attempt]);
 
-  useEffect(() => {
-    const session = previews.current;
-    if (
-      !deleteFiles ||
-      !records ||
-      failedReview ||
-      fileCheckFailed ||
-      !session ||
-      session.filesRequested ||
-      session.controller.signal.aborted
-    )
-      return;
-    session.filesRequested = true;
-    const signal = session.controller.signal;
-    loadReview(remaining, guards, true, signal)
-      .then((response) => {
-        if (!signal.aborted) setFiles(response);
-      })
-      .catch(() => {
-        if (!signal.aborted) {
-          cancelPending();
-          setFileCheckFailed(true);
-        }
-      });
-    // Keep one file check for this selection across checkbox toggles. Closing or replacing
-    // the review aborts it through the owning metadata request's controller.
-  }, [deleteFiles, records, failedReview, fileCheckFailed, remaining, guards]);
-
-  useEffect(() => {
-    if (!deleteFiles || !records || !files || previews.current?.controller.signal.aborted) return;
-    if (files.selectionChanged) {
-      changedGroup();
-      return;
+  const revision = deleteFiles ? review?.directFileRevision : review?.revision;
+  async function confirm() {
+    if (receipt) {
+      if (receipt.failedIds.length) {
+        setRemaining(receipt.failedIds);
+        setReceipt(undefined);
+        setNotice("");
+        reload();
+      }
+      return false;
     }
-    if (!sameRecords(records, files)) {
-      cancelPending();
-      setNotice(t("resource.deleteReview.changed"));
-      if (files.recordOnlyRevision) {
-        setRecords({
-          ...files,
-          revision: files.recordOnlyRevision,
-          items: files.items.map((item) => ({ ...item, action: recordAction(item.action) })),
-        });
-      } else if (requireUpdatedList) {
-        // A legacy server can only prove consistency by matching the displayed rows.
-        // Keep the records-only option available when the paths continue changing.
-        setFiles(undefined);
-        setFileCheckFailed(true);
-      } else refresh(true);
-      return;
-    }
-    const send = pendingConfirm.current;
-    if (send) {
-      cancelPending();
-      send(files);
-    }
-  }, [deleteFiles, records, files, waiting, requireUpdatedList]);
-
-  async function submit(review: Review, withFiles: boolean) {
-    if (mutationStarted.current || previews.current?.controller.signal.aborted) return;
-    mutationStarted.current = true;
-    if (!withFiles) previews.current?.controller.abort();
+    if (!review || !revision || inFlight.current) return false;
+    inFlight.current = true;
     setSubmitting(true);
     try {
       const response = await BApi.resource.applyReviewedResourceDeletion(
-        {
-          ids: remaining,
-          deleteFiles: withFiles,
-          comparisonGroups: guards,
-          revision: review.revision,
-        },
+        { ids: remaining, deleteFiles, comparisonGroups: guards, revision },
         { showErrorToast: false },
       );
-      if (response.code || !response.data) throw new Error();
-      const { reviewChanged, deletedIds, failedIds, recoveryPaths: recovered } = response.data;
-      if (recovered?.length) setRecoveryPaths((old) => [...new Set([...old, ...recovered])]);
-      if (response.data.selectionChanged) {
+      if (response.code || !response.data) throw new Error(response.message);
+      const outcome = response.data;
+      if (outcome.selectionChanged) {
         changedGroup();
-        return;
+        return true;
       }
-      if (reviewChanged) {
+      if (outcome.reviewChanged) {
         setNotice(t("resource.deleteReview.changed"));
-        refresh(withFiles);
-        return;
+        reload();
+        return false;
       }
-      if (deletedIds?.length) {
-        onDeleted(deletedIds);
-        toast.success(t("resource.deleteReview.deleted", { count: deletedIds.length }));
-      }
-      if (failedIds?.length) {
+      const deletedIds = outcome.deletedIds ?? [];
+      const failedIds = outcome.failedIds ?? [];
+      const keptFiles = outcome.keptFiles ?? [];
+      const recoveryPaths = outcome.recoveryPaths ?? [];
+      if (deletedIds.length) onDeleted(deletedIds);
+      if (keptFiles.length || failedIds.length || recoveryPaths.length) {
         const failed = new Set(failedIds);
-        previews.current?.controller.abort();
-        setFailedReview({ ...review, items: review.items.filter((item) => failed.has(item.id)) });
-        setNotice(t("resource.deleteReview.failed", { count: failedIds.length }));
-        setRecords(undefined);
-        setFiles(undefined);
-        setRemaining(failedIds);
-        return;
+        const unresolved = review.items
+          .filter((item) => failed.has(item.id))
+          .map((item) => ({ ...item, action: item.action === "locked" ? "locked" : "failed" }));
+        setReceipt({
+          removed: deletedIds.length,
+          kept: keptFiles.length,
+          failedIds,
+          issues: [...keptFiles, ...unresolved],
+          recoveryPaths,
+        });
+        return false;
       }
-      previews.current?.controller.abort();
+      toast.success(t("resource.deleteReview.deleted", { count: deletedIds.length }));
       setVisible(false);
-    } catch {
-      setNotice(t("resource.deleteReview.notConfirmed"));
-      refresh(withFiles);
+      return true;
+    } catch (error) {
+      setNotice(
+        [t("resource.deleteReview.notConfirmed"), extractErrorMessage(error)]
+          .filter(Boolean)
+          .join(" "),
+      );
+      reload();
+      return false;
     } finally {
-      mutationStarted.current = false;
+      inFlight.current = false;
       setSubmitting(false);
     }
   }
 
-  function confirm() {
-    if (!records || failedReview || mutationStarted.current || pendingConfirm.current) return false;
-    if (!deleteFiles) void submit(records, false);
-    else if (files && !files.selectionChanged && sameRecords(records, files))
-      void submit(files, true);
-    else if (!files && !requireUpdatedList && !fileCheckFailed) {
-      // Freeze the explicitly confirmed IDs/group/mode. Unchecking or dismissing clears this
-      // callback before a late file check can send the mutation.
-      pendingConfirm.current = (ready) => void submit(ready, true);
-      setWaiting(true);
-    }
-    // Keep the dialog cancellable while waiting; only an actual mutation locks it.
-    return false;
-  }
-
-  const checkingFiles = !!records && deleteFiles && !files && !fileCheckFailed && !failedReview;
-  const list = failedReview ?? (deleteFiles && files && !files.selectionChanged ? files : records);
-  const items = list?.items ?? [];
-  const pages = Math.ceil(items.length / pageSize);
+  const unsupported = !!review && !review.directFileRevision;
+  const close = () => {
+    if (!inFlight.current) setVisible(false);
+  };
   return (
     <Modal
       size="5xl"
@@ -294,143 +221,90 @@ export default function ReviewedResourceDeleteModal({
       isDismissable={!submitting}
       isKeyboardDismissDisabled={submitting}
       keepOpenOnFalse
-      title={t("resource.contextMenu.deleteCountResources", { count: remaining.length })}
       onDestroyed={onDestroyed}
+      title={
+        receipt
+          ? t("resource.deleteReview.result")
+          : t("resource.contextMenu.deleteCountResources", { count: remaining.length })
+      }
       onOk={confirm}
       footer={{
-        actions: ["cancel", "ok"],
+        actions: receipt && !receipt.failedIds.length ? ["cancel"] : ["cancel", "ok"],
         cancelProps: { isDisabled: submitting },
         okProps: {
-          color: "danger",
+          color: receipt ? "primary" : "danger",
           children: t(
-            submitting
-              ? "resource.deleteReview.applying"
-              : waiting
-                ? "resource.deleteReview.waiting"
+            receipt
+              ? "resource.deleteReview.reviewFailed"
+              : submitting
+                ? "resource.deleteReview.applying"
                 : "common.action.delete",
           ),
-          isLoading: waiting || submitting,
           isDisabled:
-            !records ||
-            waiting ||
             submitting ||
-            (deleteFiles && (fileCheckFailed || (requireUpdatedList && !files))) ||
-            !items.some((item) => item.action !== "locked"),
+            (!receipt && (!revision || !review?.items.some((item) => item.action !== "locked"))),
         },
       }}
     >
-      <DeleteResourceConfirmContent
-        deleteFiles={deleteFiles}
-        isDisabled={submitting}
-        onDeleteFilesChange={(value) => {
-          if (!value) cancelPending();
-          setDeleteFiles(value);
-        }}
-      >
-        {notice && (
-          <p role="alert" className="mt-2 text-sm text-warning">
-            {notice}
-          </p>
-        )}
-        {recoveryPaths.length > 0 && (
-          <div role="status" className="mt-2 rounded-lg border border-warning p-2 text-sm">
-            <p>{t("resource.deleteReview.recovery")}</p>
-            <ul>
-              {recoveryPaths.map((path) => (
-                <li key={path} className="select-text break-all">
-                  {path}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {failedReview && (
-          <Button className="mt-2" size="sm" variant="flat" onPress={() => refresh()}>
-            {t("resource.deleteReview.retry")}
-          </Button>
-        )}
-        {checkingFiles && (
-          <p role="status" className="mt-2 text-sm text-default-500">
-            {t(
-              waiting ? "resource.deleteReview.confirmedCheck" : "resource.deleteReview.fileCheck",
-            )}
-          </p>
-        )}
-        {fileCheckFailed && deleteFiles && !failedReview && (
-          <div role="alert" className="mt-2 text-sm text-warning">
-            {t("resource.deleteReview.fileCheckFailed")}
-            <Button
-              size="sm"
-              variant="light"
-              onPress={() => {
-                if (requireUpdatedList) refresh(true);
-                else {
-                  if (previews.current) previews.current.filesRequested = false;
-                  setFileCheckFailed(false);
-                }
-              }}
-            >
-              {t("common.action.retry")}
-            </Button>
-          </div>
-        )}
-        {!list ? (
-          <div role="status" className="mt-3 text-sm">
-            {t(
-              loadFailed ? "resource.deleteReview.failedPreview" : "resource.deleteReview.loading",
-            )}
-            {loadFailed && (
-              <Button size="sm" variant="light" onPress={() => refresh()}>
-                {t("resource.deleteReview.retry")}
-              </Button>
+      {receipt ? (
+        <>
+          <div role="status" className="space-y-1 text-sm">
+            <p>{t("resource.deleteReview.deleted", { count: receipt.removed })}</p>
+            {receipt.kept > 0 && <p>{t("resource.deleteReview.kept", { count: receipt.kept })}</p>}
+            {receipt.failedIds.length > 0 && (
+              <p className="text-warning">
+                {t("resource.deleteReview.failed", { count: receipt.failedIds.length })}
+              </p>
             )}
           </div>
-        ) : (
-          <section className="mt-4 min-w-0">
-            <h3 className="mb-2 text-sm font-medium">{t("resource.deleteReview.paths")}</h3>
-            <ul className="max-h-[50dvh] min-w-0 overflow-y-auto rounded-lg border border-divider px-3 sm:max-h-[56dvh]">
-              {items.slice((page - 1) * pageSize, page * pageSize).map((item) => {
-                const action = item.action;
-                return (
-                  <li
-                    key={item.id}
-                    className="min-w-0 border-b border-divider py-2.5 text-sm last:border-none"
-                  >
-                    <p
-                      className="select-text whitespace-pre-wrap leading-5 [overflow-wrap:anywhere]"
-                      dir="auto"
-                    >
-                      {item.path || t("resource.deleteReview.noPath", { id: item.id })}
-                    </p>
-                    <p
-                      className={
-                        !failedReview && (action === "file" || action === "directory")
-                          ? "mt-0.5 text-xs text-danger"
-                          : "mt-0.5 text-xs text-default-500"
-                      }
-                    >
-                      {t(
-                        !failedReview &&
-                          deleteFiles &&
-                          !files &&
-                          item.action === "record" &&
-                          item.path
-                          ? "resource.deleteReview.conditionalFile"
-                          : failedReview
-                            ? "resource.deleteReview.retainedRecord"
-                            : `resource.deleteReview.${action === "keep" ? "keep." + item.reason : action}`,
-                      )}
-                    </p>
+          {receipt.recoveryPaths.length > 0 && (
+            <div className="rounded-lg border border-warning px-3 py-2 text-sm">
+              <p>{t("resource.deleteReview.recovery")}</p>
+              <ul>
+                {receipt.recoveryPaths.map((path) => (
+                  <li className="select-text [overflow-wrap:anywhere]" key={path}>
+                    {path}
                   </li>
-                );
-              })}
-            </ul>
-            {pages > 1 && (
-              <Pagination className="mt-2" page={page} total={pages} size="sm" onChange={setPage} />
-            )}
-          </section>
-        )}
-      </DeleteResourceConfirmContent>
+                ))}
+              </ul>
+            </div>
+          )}
+          {receipt.issues.length > 0 && <PathList items={receipt.issues} />}
+        </>
+      ) : (
+        <DeleteResourceConfirmContent
+          deleteFiles={deleteFiles}
+          isDisabled={submitting || unsupported}
+          onDeleteFilesChange={setDeleteFiles}
+        >
+          {unsupported && (
+            <p className="mt-2 text-sm text-default-500">
+              {t("resource.deleteReview.unsupported")}
+            </p>
+          )}
+          {notice && (
+            <p role="alert" className="mt-2 text-sm text-warning">
+              {notice}
+            </p>
+          )}
+          {review ? (
+            <PathList items={review.items} />
+          ) : (
+            <div role="status" className="mt-3 text-sm">
+              {t(
+                loadFailed
+                  ? "resource.deleteReview.failedPreview"
+                  : "resource.deleteReview.loading",
+              )}
+              {loadFailed && (
+                <Button size="sm" variant="light" onPress={reload}>
+                  {t("common.action.retry")}
+                </Button>
+              )}
+            </div>
+          )}
+        </DeleteResourceConfirmContent>
+      )}
     </Modal>
   );
 }

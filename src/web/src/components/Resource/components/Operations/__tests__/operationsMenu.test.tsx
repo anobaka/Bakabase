@@ -179,14 +179,23 @@ describe("independent cover aggregate menu and shortcuts", () => {
   });
 
   it("keeps deletion behind confirmation and passes the user's file-deletion choice", async () => {
-    show();
+    const onDeleted = vi.fn();
+    render(<Operations resource={resource} onResourcesDeleted={onDeleted} />);
     fireEvent.click(screen.getByRole("menuitem", { name: "common.action.delete" }));
     expect(state.bulkDelete).not.toHaveBeenCalled();
     const options = state.createPortal.mock.calls[0][1];
 
     expect(options.footer.actions).toEqual(["cancel", "ok"]);
+    expect(options.keepOpenOnFalse).toBe(true);
     options.children.props.onDeleteFilesChange(true);
+    state.bulkDelete.mockResolvedValueOnce({ code: 409, message: "Resource is moving" });
+    expect(await options.onOk()).toBe(false);
+    expect(onDeleted).not.toHaveBeenCalled();
     await options.onOk();
-    expect(state.bulkDelete).toHaveBeenCalledWith({ ids: [123], deleteFiles: true });
+    expect(state.bulkDelete).toHaveBeenCalledWith(
+      { ids: [123], deleteFiles: true },
+      { showErrorToast: true },
+    );
+    expect(onDeleted).toHaveBeenCalledExactlyOnceWith([123]);
   });
 });

@@ -14519,12 +14519,14 @@ export interface components {
             reviewChanged: boolean;
             selectionChanged: boolean;
             recoveryPaths?: string[];
+            keptFiles?: components["schemas"]["Bakabase.Abstractions.Models.View.ResourceDeletionReviewItem"][];
         };
         "Bakabase.Abstractions.Models.View.ResourceDeletionReview": {
             revision: string;
             items: components["schemas"]["Bakabase.Abstractions.Models.View.ResourceDeletionReviewItem"][];
             selectionChanged: boolean;
             recordOnlyRevision?: string;
+            directFileRevision?: string;
         };
         "Bakabase.Abstractions.Models.View.ResourceDeletionReviewItem": {
             /** Format: int32 */

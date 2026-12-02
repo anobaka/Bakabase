@@ -22,25 +22,30 @@ vi.mock("@/components/bakaui", () => ({
     footer,
     onOk,
     onClose,
+    title,
   }: {
+    title: string;
     visible: boolean;
     children: ReactNode;
     footer: {
+      actions: string[];
       okProps: { children: string; isDisabled: boolean };
       cancelProps: { isDisabled: boolean };
     };
-    onOk: () => boolean;
+    onOk: () => boolean | Promise<boolean>;
     onClose: () => void;
   }) =>
     visible && (
-      <div role="dialog">
+      <div role="dialog" aria-label={title}>
         {children}
         <button disabled={footer.cancelProps.isDisabled} onClick={onClose}>
           close
         </button>
-        <button disabled={footer.okProps.isDisabled} onClick={() => void onOk()}>
-          {footer.okProps.children}
-        </button>
+        {footer.actions.includes("ok") && (
+          <button disabled={footer.okProps.isDisabled} onClick={() => void onOk()}>
+            {footer.okProps.children}
+          </button>
+        )}
       </div>
     ),
   Checkbox: ({
@@ -73,264 +78,236 @@ vi.mock("@/components/bakaui", () => ({
 
 const path = "/volume/library/" + "Long folder name/".repeat(12) + "cover.jpg";
 const ids = [31, 32];
-const comparisonGroups = [{ planId: 4, groupId: 8, keeperResourceId: 30, resourceIds: ids }];
-const review = {
-  revision: "disk-1",
-  recordOnlyRevision: "records-1",
-  items: [
-    { id: 31, path, action: "file" },
-    { id: 32, path: "/shared", action: "keep", reason: "shared" },
-  ],
-};
-const metadata = {
-  revision: "records-1",
-  items: review.items.map((item) => ({ id: item.id, path: item.path, action: "record" })),
-};
-function deferred<T = unknown>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<T>((ok, fail) => {
-    resolve = ok;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
+const groups = [{ planId: 4, groupId: 8, keeperResourceId: 30, resourceIds: ids }];
+const items = [
+  { id: 31, path, action: "record" },
+  { id: 32, path: "/shared/cover.jpg", action: "record" },
+];
+const review = { revision: "records-token", directFileRevision: "direct-files-token", items };
+const ok = (data: unknown) => ({ code: 0, data });
 const remove = () => screen.getByRole("button", { name: "common.action.delete" });
 const choice = () => screen.getByRole("checkbox");
-const intents = () => api.preview.mock.calls.map(([input]) => input.deleteFiles);
-const ok = (data: unknown) => ({ code: 0, data });
+function deferred<T = unknown>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 beforeEach(() => {
-  api.preview
-    .mockReset()
-    .mockImplementation(({ deleteFiles }) => Promise.resolve(ok(deleteFiles ? review : metadata)));
+  api.preview.mockReset().mockResolvedValue(ok(review));
   api.apply.mockReset().mockResolvedValue(ok({ deletedIds: ids, failedIds: [] }));
 });
 afterEach(cleanup);
 
-it("opens and confirms records without a filesystem request, across host re-renders", async () => {
+it.each([false, true])(
+  "sends only the metadata preview, then immediately applies the chosen mode (files %s)",
+  async (files) => {
+    const user = userEvent.setup(),
+      onDeleted = vi.fn();
+    const modal = render(
+      <ReviewedResourceDeleteModal ids={ids} onDeleted={onDeleted} comparisonGroups={groups} />,
+    );
+    await screen.findByText(path);
+    modal.rerender(
+      <ReviewedResourceDeleteModal
+        ids={[...ids]}
+        onDeleted={onDeleted}
+        comparisonGroups={groups.map((g) => ({ ...g }))}
+      />,
+    );
+    const rows = screen.getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual(items.map((item) => item.path));
+    const choiceControl = choice();
+    await user.click(choiceControl);
+    await user.click(choiceControl);
+    if (files) await user.click(choiceControl);
+    expect(rows.map((row) => row.textContent)).toEqual(items.map((item) => item.path));
+    expect(screen.queryAllByText("resource.deleteReview.permanentWarning")).toHaveLength(
+      files ? 1 : 0,
+    );
+    expect(api.preview).toHaveBeenCalledExactlyOnceWith(
+      { ids, comparisonGroups: groups, deleteFiles: false },
+      expect.anything(),
+    );
+    await user.click(remove());
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(ids));
+    expect(api.apply).toHaveBeenCalledExactlyOnceWith(
+      {
+        ids,
+        comparisonGroups: groups,
+        deleteFiles: files,
+        revision: files ? "direct-files-token" : "records-token",
+      },
+      expect.anything(),
+    );
+    expect(api.preview).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("preserves explicit selections including the keeper when deleting the whole group", async () => {
   const user = userEvent.setup(),
+    all = [30, ...ids],
+    allGroups = [{ ...groups[0], resourceIds: all }],
     onDeleted = vi.fn();
-  const modal = render(
-    <ReviewedResourceDeleteModal
-      ids={ids}
-      onDeleted={onDeleted}
-      comparisonGroups={comparisonGroups}
-    />,
+  api.preview.mockResolvedValue(
+    ok({ ...review, items: [{ id: 30, path: "/keeper", action: "record" }, ...items] }),
   );
-  await screen.findByText(path);
-  modal.rerender(
-    <ReviewedResourceDeleteModal
-      ids={[...ids]}
-      comparisonGroups={comparisonGroups.map((g) => ({ ...g }))}
-      onDeleted={onDeleted}
-    />,
-  );
-  expect(screen.getAllByText("resource.deleteReview.record")).toHaveLength(2);
-  await user.click(remove());
-  await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(ids));
-  expect(intents()).toEqual([false]);
-  expect(api.apply).toHaveBeenCalledExactlyOnceWith(
-    { ids, deleteFiles: false, comparisonGroups, revision: "records-1" },
-    expect.anything(),
-  );
-});
-
-it("checks files on demand and reuses a pending check across checkbox toggles and confirmation", async () => {
-  const user = userEvent.setup(),
-    onDeleted = vi.fn(),
-    disk = deferred();
-  api.preview.mockImplementation(({ deleteFiles }) =>
-    deleteFiles ? disk.promise : Promise.resolve(ok(metadata)),
-  );
+  api.apply.mockResolvedValue(ok({ deletedIds: all, failedIds: [] }));
   render(
-    <ReviewedResourceDeleteModal
-      ids={ids}
-      onDeleted={onDeleted}
-      comparisonGroups={comparisonGroups}
-    />,
+    <ReviewedResourceDeleteModal ids={all} comparisonGroups={allGroups} onDeleted={onDeleted} />,
   );
-  await screen.findByText(path);
+  await screen.findByText("/keeper");
   await user.click(choice());
-  await user.click(choice());
-  await user.click(choice());
-  expect(intents()).toEqual([false, true]);
-  expect(screen.getByText(path)).toBeVisible();
   await user.click(remove());
-  expect(screen.getByText("resource.deleteReview.confirmedCheck")).toBeVisible();
-  expect(choice()).toBeEnabled();
-  expect(api.apply).not.toHaveBeenCalled();
-  await act(async () => disk.resolve(ok(review)));
-  await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(ids));
-  expect(api.apply).toHaveBeenCalledExactlyOnceWith(
-    { ids, deleteFiles: true, comparisonGroups, revision: "disk-1" },
-    expect.anything(),
-  );
+  expect(api.apply.mock.lastCall?.[0]).toEqual({
+    ids: all,
+    comparisonGroups: allGroups,
+    revision: review.directFileRevision,
+    deleteFiles: true,
+  });
+  expect(onDeleted).toHaveBeenCalledWith(all);
 });
 
-it("withdraws an already-confirmed file deletion when the checkbox is cleared", async () => {
-  const user = userEvent.setup(),
-    disk = deferred(),
-    actual = deferred();
-  api.preview.mockImplementation(({ deleteFiles }) =>
-    deleteFiles ? disk.promise : Promise.resolve(ok(metadata)),
-  );
-  api.apply.mockReturnValue(actual.promise);
-  render(<ReviewedResourceDeleteModal ids={ids} onDeleted={vi.fn()} />);
+it("allows cancelling after choosing file deletion, and locks dismissal only while apply is running", async () => {
+  const user = userEvent.setup();
+  const first = render(<ReviewedResourceDeleteModal ids={ids} onDeleted={vi.fn()} />);
   await screen.findByText(path);
   await user.click(choice());
-  await user.click(remove());
-  await user.click(choice());
-  expect(api.apply).not.toHaveBeenCalled();
-  await user.click(remove());
-  expect(api.apply.mock.lastCall?.[0]).toMatchObject({ deleteFiles: false, revision: "records-1" });
-  expect(api.preview.mock.calls[1][1].signal.aborted).toBe(true);
-  await act(async () => disk.resolve(ok(review)));
-  expect(api.apply).toHaveBeenCalledTimes(1);
-  expect(choice()).toBeDisabled();
-  expect(screen.getByRole("button", { name: "close" })).toBeDisabled();
-  await act(async () => actual.resolve(ok({ deletedIds: ids })));
-});
-
-it("closing while a confirmed file check is in progress aborts the preview without sending apply", async () => {
-  const user = userEvent.setup(),
-    disk = deferred();
-  api.preview.mockImplementation(({ deleteFiles }) =>
-    deleteFiles ? disk.promise : Promise.resolve(ok(metadata)),
-  );
-  render(<ReviewedResourceDeleteModal ids={ids} onDeleted={vi.fn()} />);
-  await screen.findByText(path);
-  await user.click(choice());
-  await user.click(remove());
   await user.click(screen.getByRole("button", { name: "close" }));
   expect(screen.queryByRole("dialog")).toBeNull();
-  await act(async () => disk.resolve(ok(review)));
   expect(api.apply).not.toHaveBeenCalled();
-  expect(api.preview.mock.calls[1][1].signal.aborted).toBe(true);
-});
-
-it("keeps metadata-only deletion available when the disk check fails", async () => {
-  const user = userEvent.setup(),
-    disk = deferred();
-  api.preview.mockImplementation(({ deleteFiles }) =>
-    deleteFiles ? disk.promise : Promise.resolve(ok(metadata)),
-  );
+  first.unmount();
+  const pending = deferred();
+  api.apply.mockReturnValueOnce(pending.promise);
   render(<ReviewedResourceDeleteModal ids={ids} onDeleted={vi.fn()} />);
   await screen.findByText(path);
   await user.click(choice());
   await user.click(remove());
-  await act(async () => disk.reject(new Error("network share unavailable")));
-  expect(screen.getByText("resource.deleteReview.fileCheckFailed")).toBeVisible();
-  expect(remove()).toBeDisabled();
-  await user.click(choice());
-  await user.click(remove());
-  expect(api.apply.mock.lastCall?.[0]).toMatchObject({ revision: "records-1", deleteFiles: false });
-  expect(intents()).toEqual([false, true]);
-});
-
-it("retains the choice made while metadata loads and shows protected file actions", async () => {
-  const user = userEvent.setup(),
-    records = deferred();
-  api.preview.mockImplementation(({ deleteFiles }) =>
-    deleteFiles ? Promise.resolve(ok(review)) : records.promise,
+  expect(choice()).toBeDisabled();
+  expect(screen.getByRole("button", { name: "close" })).toBeDisabled();
+  await act(async () =>
+    pending.resolve(ok({ deletedIds: ids, keptFiles: null, recoveryPaths: null })),
   );
-  render(<ReviewedResourceDeleteModal ids={ids} onDeleted={vi.fn()} />);
-  await user.click(choice());
-  expect(intents()).toEqual([false]);
-  expect(remove()).toBeDisabled();
-  await act(async () => records.resolve(ok(metadata)));
-  expect(await screen.findByText("resource.deleteReview.keep.shared")).toBeVisible();
-  expect(screen.getByText("resource.deleteReview.file")).toBeVisible();
-  await user.click(choice());
-  await user.click(choice());
-  expect(intents()).toEqual([false, true]);
-});
-
-it("requires a fresh decision when an early file confirmation no longer matches the displayed paths", async () => {
-  const user = userEvent.setup(),
-    disk = deferred();
-  api.preview.mockImplementation(({ deleteFiles }) =>
-    deleteFiles ? disk.promise : Promise.resolve(ok(metadata)),
-  );
-  render(<ReviewedResourceDeleteModal ids={ids} onDeleted={vi.fn()} />);
-  await screen.findByText(path);
-  await user.click(choice());
-  await user.click(remove());
-  const current = {
-    ...review,
-    revision: "disk-2",
-    recordOnlyRevision: "records-2",
-    items: review.items.map((i) => ({ ...i, path: "/renamed/" + i.id })),
-  };
-  await act(async () => disk.resolve(ok(current)));
-  expect(await screen.findByText("resource.deleteReview.changed")).toBeVisible();
-  expect(screen.getByText("/renamed/31")).toBeVisible();
-  expect(api.apply).not.toHaveBeenCalled();
-  await user.click(remove());
-  expect(api.apply.mock.lastCall?.[0]).toMatchObject({ revision: "disk-2", deleteFiles: true });
-});
-
-it("does not automatically reapply after the mutation endpoint reports a stale disk revision", async () => {
-  const user = userEvent.setup(),
-    nextDisk = deferred();
-  api.apply.mockResolvedValueOnce(ok({ reviewChanged: true }));
-  api.preview
-    .mockResolvedValueOnce(ok(metadata))
-    .mockResolvedValueOnce(ok(review))
-    .mockResolvedValueOnce(ok(metadata))
-    .mockReturnValueOnce(nextDisk.promise);
-  render(<ReviewedResourceDeleteModal ids={ids} onDeleted={vi.fn()} />);
-  await screen.findByText(path);
-  await user.click(choice());
-  await screen.findByText("resource.deleteReview.file");
-  await user.click(remove());
-  expect(await screen.findByText("resource.deleteReview.changed")).toBeVisible();
-  expect(remove()).toBeDisabled();
-  await act(async () => nextDisk.resolve(ok({ ...review, revision: "disk-2" })));
-  expect(intents()).toEqual([false, true, false, true]);
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(api.apply).toHaveBeenCalledTimes(1);
-  await user.click(remove());
-  expect(api.apply.mock.lastCall?.[0]).toMatchObject({ revision: "disk-2", deleteFiles: true });
 });
 
-it("does not send an early confirmation when the server finds a changed comparison group", async () => {
+it("shows only pre-existing exceptions on the list, and actual retained disk paths after applying", async () => {
   const user = userEvent.setup(),
-    disk = deferred(),
-    onSelectionChanged = vi.fn();
-  api.preview.mockImplementation(({ deleteFiles }) =>
-    deleteFiles ? disk.promise : Promise.resolve(ok(metadata)),
+    onDeleted = vi.fn();
+  api.preview.mockResolvedValue(
+    ok({ ...review, items: [...items, { id: 33, path: "/moved", action: "locked" }] }),
   );
+  api.apply.mockResolvedValue(
+    ok({
+      deletedIds: ids,
+      failedIds: [],
+      keptFiles: [{ id: 32, path: items[1].path, action: "keep", reason: "shared" }],
+    }),
+  );
+  render(<ReviewedResourceDeleteModal ids={[31, 32, 33]} onDeleted={onDeleted} />);
+  await screen.findByText("resource.deleteReview.locked");
+  await user.click(choice());
+  await user.click(remove());
+  await screen.findByRole("dialog", { name: "resource.deleteReview.result" });
+  expect(screen.getByText("resource.deleteReview.kept")).toBeVisible();
+  expect(screen.getByText("resource.deleteReview.keep.shared")).toBeVisible();
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getByText(items[1].path)).toBeVisible();
+  expect(screen.queryByText(path)).toBeNull();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "common.action.delete" })).toBeNull();
+  expect(onDeleted).toHaveBeenCalledWith(ids);
+});
+
+it("retains failed paths and recovery locations; retry reopens only unfinished records", async () => {
+  const user = userEvent.setup(),
+    onDeleted = vi.fn();
+  api.apply.mockResolvedValueOnce(
+    ok({ deletedIds: [31], failedIds: [32], recoveryPaths: ["/recovered-b"] }),
+  );
+  api.preview
+    .mockResolvedValueOnce(ok(review))
+    .mockResolvedValueOnce(ok({ ...review, items: [items[1]] }));
+  render(<ReviewedResourceDeleteModal ids={ids} onDeleted={onDeleted} comparisonGroups={groups} />);
+  await screen.findByText(path);
+  await user.click(choice());
+  await user.click(remove());
+  await screen.findByText("/recovered-b");
+  expect(screen.getByText("resource.deleteReview.retainedRecord")).toBeVisible();
+  expect(onDeleted).toHaveBeenCalledExactlyOnceWith([31]);
+  await user.click(screen.getByRole("button", { name: "resource.deleteReview.reviewFailed" }));
+  await screen.findByText(items[1].path);
+  expect(remove()).toBeEnabled();
+  expect(api.apply).toHaveBeenCalledTimes(1);
+  expect(api.preview.mock.lastCall?.[0]).toEqual({
+    ids: [32],
+    deleteFiles: false,
+    comparisonGroups: [{ ...groups[0], resourceIds: [32] }],
+  });
+});
+
+it("requires a real new decision on changed records and stops on a dissolved group", async () => {
+  const user = userEvent.setup(),
+    onSelectionChanged = vi.fn();
+  api.apply
+    .mockResolvedValueOnce(ok({ reviewChanged: true }))
+    .mockResolvedValueOnce(ok({ selectionChanged: true }));
+  api.preview
+    .mockResolvedValueOnce(ok(review))
+    .mockResolvedValueOnce(
+      ok({
+        ...review,
+        directFileRevision: "new-token",
+        items: [{ ...items[0], path: "/new-path" }, items[1]],
+      }),
+    );
   render(
     <ReviewedResourceDeleteModal
       ids={ids}
-      comparisonGroups={comparisonGroups}
       onDeleted={vi.fn()}
+      comparisonGroups={groups}
       onSelectionChanged={onSelectionChanged}
     />,
   );
   await screen.findByText(path);
   await user.click(choice());
   await user.click(remove());
-  await act(async () => disk.resolve(ok({ selectionChanged: true, revision: "", items: [] })));
+  await screen.findByText("/new-path");
+  expect(screen.getByText("resource.deleteReview.changed")).toBeVisible();
+  expect(api.apply).toHaveBeenCalledTimes(1);
+  expect(api.preview.mock.calls.map(([v]) => v.deleteFiles)).toEqual([false, false]);
+  await user.click(remove());
+  expect(api.apply.mock.lastCall?.[0]).toMatchObject({ revision: "new-token", deleteFiles: true });
   expect(onSelectionChanged).toHaveBeenCalledOnce();
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(api.apply).not.toHaveBeenCalled();
 });
 
-it("binds the early confirmation to the same paths on older servers without recordOnlyRevision", async () => {
+it("shows the server error on an unsuccessful apply and leaves confirmation available after reloading", async () => {
   const user = userEvent.setup(),
-    disk = deferred();
-  api.preview.mockImplementation(({ deleteFiles }) =>
-    deleteFiles ? disk.promise : Promise.resolve(ok(metadata)),
-  );
+    onDeleted = vi.fn();
+  api.apply.mockResolvedValueOnce({ code: 503, message: "storage is offline" });
+  render(<ReviewedResourceDeleteModal ids={ids} onDeleted={onDeleted} />);
+  await screen.findByText(path);
+  await user.click(remove());
+  expect(await screen.findByRole("alert")).toHaveTextContent("storage is offline");
+  await waitFor(() => expect(remove()).toBeEnabled());
+  expect(onDeleted).not.toHaveBeenCalled();
+  expect(api.preview.mock.calls.map(([v]) => v.deleteFiles)).toEqual([false, false]);
+});
+
+it("keeps record removal available on older servers without attempting a disk preview", async () => {
+  const user = userEvent.setup();
+  api.preview.mockResolvedValue(ok({ ...review, directFileRevision: undefined }));
   render(<ReviewedResourceDeleteModal ids={ids} onDeleted={vi.fn()} />);
   await screen.findByText(path);
-  await user.click(choice());
+  expect(choice()).toBeDisabled();
+  expect(screen.getByText("resource.deleteReview.unsupported")).toBeVisible();
   await user.click(remove());
-  await act(async () => disk.resolve(ok({ ...review, recordOnlyRevision: undefined })));
-  expect(intents()).toEqual([false, true]);
   expect(api.apply.mock.lastCall?.[0]).toMatchObject({
-    ids,
-    deleteFiles: true,
-    revision: "disk-1",
+    deleteFiles: false,
+    revision: review.revision,
   });
+  expect(api.preview).toHaveBeenCalledTimes(1);
 });

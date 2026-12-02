@@ -102,6 +102,7 @@ const Operations = ({
 
     createPortal(Modal, {
       defaultVisible: true,
+      keepOpenOnFalse: true,
       title: t<string>("resource.contextMenu.deleteResource"),
       children: (
         <DeleteResourceConfirmContent
@@ -119,10 +120,11 @@ const Operations = ({
         },
       },
       onOk: async () => {
-        await BApi.resource.bulkDeleteResources({
-          ids: [resource.id],
-          deleteFiles,
-        });
+        const response = await BApi.resource.bulkDeleteResources(
+          { ids: [resource.id], deleteFiles },
+          { showErrorToast: true },
+        );
+        if (response.code !== 0) return false;
         // Prune the card from the list. reload?.() only re-fetches this single
         // resource, which now returns nothing, leaving the deleted card visible.
         onResourcesDeleted?.([resource.id]);

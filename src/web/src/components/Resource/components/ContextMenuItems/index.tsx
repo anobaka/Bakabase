@@ -540,6 +540,7 @@ const ContextMenuItems = ({
 
           createPortal(Modal, {
             defaultVisible: true,
+            keepOpenOnFalse: true,
             title: t<string>("resource.contextMenu.deleteCountResources", {
               count: selectedResourceIds.length,
             }),
@@ -556,7 +557,11 @@ const ContextMenuItems = ({
               okProps: { color: "danger", children: t<string>("common.action.delete") },
             },
             onOk: async () => {
-              await BApi.resource.bulkDeleteResources({ ids: selectedResourceIds, deleteFiles });
+              const response = await BApi.resource.bulkDeleteResources(
+                { ids: selectedResourceIds, deleteFiles },
+                { showErrorToast: true },
+              );
+              if (response.code !== 0) return false;
               onResourcesDeleted?.(selectedResourceIds);
             },
           });
