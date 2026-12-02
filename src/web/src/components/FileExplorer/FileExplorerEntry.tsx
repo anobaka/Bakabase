@@ -18,6 +18,7 @@ import { LuListVideo } from "react-icons/lu";
 import OperationButton from "./components/OperationButton";
 import EditableFileName from "./components/EditableFileName";
 import RightOperations from "./components/RightOperations";
+import DirectoryEntryButton from "./components/DirectoryEntryButton";
 
 import { Tooltip, toast } from "@/components/bakaui";
 import { BTaskStatus, IconType, IwFsType } from "@/sdk/constants";
@@ -74,6 +75,8 @@ export type FileExplorerEntryProps = {
   onLoadFail?: (rsp: { code?: number; message?: string }, entry: Entry) => void;
 
   afterPlayedFirstFile?: (entry: Entry) => void;
+  onActivateFile?: (relativePath: string) => void;
+  fileActionIcon?: React.ReactNode;
 
   // Render props for custom decorations
   renderAfterName?: (entry: Entry) => React.ReactNode;
@@ -97,6 +100,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     onLoadFail = (rsp, entry) => {},
     expandable = true,
     afterPlayedFirstFile,
+    onActivateFile,
+    fileActionIcon,
     renderAfterName,
     renderBeforeRightOperations,
     onEnterDirectory,
@@ -340,19 +345,33 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
         EntryStatus[e.status],
       );
 
-      // Use shallow compare instead of deep-diff for better performance
+      // Supplied files have one fixed-height action. Only directories need the
+      // recursive entry lifecycle, children viewport and resize observers.
+      if (onActivateFile && !e.isDirectoryOrDrive) {
+        return (
+          <DirectoryEntryButton
+            key={e.id}
+            expanded={false}
+            fileActionIcon={fileActionIcon}
+            isDirectory={false}
+            name={e.name}
+            path={e.path}
+            style={style}
+            onPress={() => onActivateFile(e.path)}
+          />
+        );
+      }
+      // Preserve the style identity for recursively rendered rows.
       const prevStyle = childrenStylesRef.current[e.path];
-
       if (!shallowStyleEqual(prevStyle, style)) {
         childrenStylesRef.current[e.path] = { ...style, id: uuidv4() };
       }
-
-      const s = childrenStylesRef.current[e.path];
-
       return (
         <MemoFileExplorerEntry
           key={e.id}
           afterPlayedFirstFile={afterPlayedFirstFile}
+          onActivateFile={onActivateFile}
+          fileActionIcon={fileActionIcon}
           capabilities={capabilities}
           entry={e}
           expandable={expandable}
@@ -360,7 +379,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
           filter={filter}
           renderAfterName={renderAfterName}
           renderBeforeRightOperations={renderBeforeRightOperations}
-          style={s}
+          style={childrenStylesRef.current[e.path]}
           switchSelective={switchSelective}
           onContextMenu={onContextMenu}
           onDoubleClick={onDoubleClick}
@@ -379,6 +398,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
       shallowStyleEqual,
       log,
       afterPlayedFirstFile,
+      onActivateFile,
+      fileActionIcon,
       capabilities,
       filter,
       switchSelective,
@@ -425,9 +446,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
 
       log(`Recalculated children size: ${newWidth}x${newHeight}`);
 
-      for (let i = 0; i < entryRef.current.filteredChildren.length; i++) {
-        virtualListRef.current?.recomputeRowHeights(i);
-      }
+      // react-virtualized invalidates all offsets from this index onward.
+      virtualListRef.current?.recomputeRowHeights(0);
 
       forceUpdate();
     }
@@ -482,6 +502,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
               // A large directory has its own pagination controls when entered. Never
               // silently show an incomplete subtree as the contents of the directory.
               if (listing.childCount > listing.entries.length) {
+                if (!source.onNavigate) throw new Error(t("fileExplorer.directory.loadFailed"));
                 source.onNavigate(requestedEntry.path);
                 return false;
               }
@@ -749,7 +770,22 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
         onDoubleClick?.(e, entryRef.current);
       }}
     >
-      {!entryRef.current.isRoot && (
+      {!entryRef.current.isRoot && onActivateFile && (
+        <DirectoryEntryButton
+          expanded={entry.expanded}
+          fileActionIcon={fileActionIcon}
+          fileCount={entry.fileCount}
+          isDirectory={entry.isDirectoryOrDrive}
+          name={entry.name}
+          path={entry.path}
+          onPress={() => {
+            if (!entry.isDirectoryOrDrive) onActivateFile(entry.path);
+            else if (entry.expanded) collapse();
+            else void expand();
+          }}
+        />
+      )}
+      {!entryRef.current.isRoot && !onActivateFile && (
         <div
           className="entry-main-container relative w-full shrink-0 border-b border-[var(--theme-file-processor-entry-divider)]"
           style={{ height: MainLineHeight, minHeight: MainLineHeight, maxHeight: MainLineHeight }}
@@ -972,6 +1008,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
                   }
                 }}
                 height={entryRef.current.childrenHeight}
+                estimatedRowSize={MainLineHeight}
                 overscanRowCount={VIRTUAL_LIST_OVERSCAN_ROW_COUNT}
                 renderHash={hashRef.current}
                 rowCount={entryRef.current.filteredChildren.length}

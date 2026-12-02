@@ -2,7 +2,7 @@
 
 import type { PlayableItem, Resource as ResourceModel } from "@/core/models/Resource";
 
-import { FolderOutlined, PlayCircleOutlined, VideoCameraOutlined } from "@ant-design/icons";
+import { PlayCircleOutlined, VideoCameraOutlined } from "@ant-design/icons";
 import React, {
   forwardRef,
   useCallback,
@@ -18,6 +18,7 @@ import toast from "react-hot-toast";
 import { isNativePlayerMediaType } from "../PlayOnThisDevice/playerSchemes";
 
 import NoPlayableFilesModal from "./NoPlayableFilesModal";
+import PlayableFilePicker from "./PlayableFilePicker";
 import { DesktopPlaybackGuide, useDesktopPlaybackGuidanceAvailable } from "./DesktopPlaybackGuide";
 import {
   pathMediaType,
@@ -28,10 +29,8 @@ import {
 } from "./playbackPolicy";
 import { originalSourceActions, sourceActionTarget } from "./sourceActions";
 
-import { Button, Chip, Modal } from "@/components/bakaui";
-import { splitPathIntoSegments, standardizePath } from "@/components/utils";
+import { Button, Modal } from "@/components/bakaui";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
-import BusinessConstants from "@/components/BusinessConstants";
 import {
   ClientMode,
   DataOrigin,
@@ -113,62 +112,6 @@ type Props = {
   afterPlaying?: () => any;
 };
 
-type Directory = {
-  relativePath: string;
-  groups: Group[];
-};
-
-type Group = {
-  extension: string;
-  files: File[];
-  showAll?: boolean;
-};
-
-type File = {
-  name: string;
-  path: string;
-};
-
-const splitIntoDirs = (paths: string[], prefix?: string): Directory[] => {
-  const groups: Directory[] = [];
-  const stdPrefix = standardizePath(prefix) ?? "";
-
-  for (const path of paths) {
-    const stdPath = standardizePath(path)!;
-    const relativePath = stdPath.replace(stdPrefix, "");
-    const segments = splitPathIntoSegments(relativePath);
-    const relativeDir = segments
-      .slice(0, segments.length - 1)
-      .join(BusinessConstants.pathSeparator);
-    let dir = groups.find((g) => g.relativePath == relativeDir);
-
-    if (!dir) {
-      dir = {
-        relativePath: relativeDir,
-        groups: [],
-      };
-      groups.push(dir);
-    }
-    const extension = segments[segments.length - 1]!.split(".").pop()!;
-    let group = dir.groups.find((g) => g.extension == extension);
-
-    if (!group) {
-      group = {
-        extension,
-        files: [],
-      };
-      dir.groups.push(group);
-    }
-    group.files.push({
-      name: segments[segments.length - 1]!,
-      path,
-    });
-  }
-
-  return groups;
-};
-
-const DefaultVisibleFileCount = 5;
 const VideoSelectionPageSize = 50;
 
 /**
@@ -247,7 +190,6 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
   // Use the playable item resolution hook which handles SSE discovery internally
   const resolution = usePlayableItemResolution(resource);
 
-  const [dirs, setDirs] = useState<Directory[]>();
   const [modalVisible, setModalVisible] = useState(false);
   const [discoveryFailureVisible, setDiscoveryFailureVisible] = useState(false);
   const [openingFailureVisible, setOpeningFailureVisible] = useState(false);
@@ -383,20 +325,8 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
     return fsDiscoveryStatus === "idle" ? "idle" : "not-found";
   }, [effectiveGroups, fsDiscoveryStatus]);
 
-  // Update dirs from filesystem playable files
   useEffect(() => {
-    const fsPaths = playableItems
-      .filter((i) => i.origin === DataOrigin.FileSystem)
-      .map((i) => i.key);
-
-    if (fsPaths.length > 0 && !resource.isFile) {
-      setDirs(splitIntoDirs(fsPaths, resource.path));
-    }
-  }, [playableItems, resource.isFile, resource.path]);
-
-  // Reset dirs when resource changes
-  useEffect(() => {
-    setDirs(undefined);
+    setModalVisible(false);
     setModalSource(null);
     setModalPlaybackOverride(undefined);
     setVideoSelectionVisible(false);
@@ -634,17 +564,6 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
         return;
       }
 
-      // Show modal filtered to this source
-      if (source === DataOrigin.FileSystem && !resource.isFile) {
-        const fsItems = sourceGroups.get(DataOrigin.FileSystem) ?? [];
-
-        if (fsItems.length > 0) {
-          const fsPaths = fsItems.map((i) => i.key);
-          const computedDirs = splitIntoDirs(fsPaths, resource.path);
-
-          setDirs(computedDirs);
-        }
-      }
       setModalSource(source);
       setModalPlaybackOverride(selectedChoice);
       setModalVisible(true);
@@ -652,8 +571,6 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
     [
       sourceGroups,
       resourceUiOptions?.autoSelectFirstPlayableFile,
-      resource.path,
-      resource.isFile,
       preferredPlayback,
       openingChoice,
       userSideActionsRunHere,
@@ -860,78 +777,15 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
           setModalPlaybackOverride(undefined);
         }}
       >
-        {/* FileSystem source: directory-grouped file list */}
-        {isFileSystemModal && (
-          <div className={"flex flex-col gap-2 pb-2 overflow-y-auto max-h-[60vh]"}>
-            {dirs?.map((d) => {
-              return (
-                <div key={d.relativePath}>
-                  {dirs.length > 1 && (
-                    <div className={"flex items-center"}>
-                      <FolderOutlined className={"text-base"} />
-                      <Chip radius={"sm"} size={"sm"} variant={"light"}>
-                        {d.relativePath}
-                      </Chip>
-                    </div>
-                  )}
-                  <div className={"flex gap-1 flex-col"}>
-                    {d.groups.map((g) => {
-                      const showCount = g.showAll
-                        ? g.files.length
-                        : Math.min(DefaultVisibleFileCount, g.files.length);
-
-                      return (
-                        <div key={g.extension} className={"flex flex-wrap items-center gap-1"}>
-                          {d.groups.length > 1 && (
-                            <Chip radius={"sm"} size={"sm"} variant={"flat"}>
-                              {g.extension}
-                            </Chip>
-                          )}
-                          {g.files.slice(0, showCount).map((file) => {
-                            return (
-                              <Button
-                                key={file.path}
-                                className={"whitespace-break-spaces py-2 h-auto text-left"}
-                                radius={"sm"}
-                                size={"sm"}
-                                onPress={() => {
-                                  playItem(
-                                    { origin: DataOrigin.FileSystem, key: file.path },
-                                    modalPlaybackOverride,
-                                  );
-                                  setModalVisible(false);
-                                }}
-                              >
-                                <PlayCircleOutlined className={"text-base"} />
-                                <span className={"break-all overflow-hidden text-ellipsis"}>
-                                  {file.name}
-                                </span>
-                              </Button>
-                            );
-                          })}
-                          {g.files.length > DefaultVisibleFileCount && !g.showAll && (
-                            <Button
-                              color={"primary"}
-                              size={"sm"}
-                              variant={"light"}
-                              onPress={() => {
-                                g.showAll = true;
-                                setDirs([...dirs]);
-                              }}
-                            >
-                              {t<string>("resource.playControl.modal.showAllFiles", {
-                                count: g.files.length,
-                              })}
-                            </Button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+        {modalVisible && isFileSystemModal && (
+          <PlayableFilePicker
+            items={fsItems}
+            resourceDirectory={resource.isFile ? undefined : resource.path}
+            onPlay={(item) => {
+              void playItem(item, modalPlaybackOverride);
+              setModalVisible(false);
+            }}
+          />
         )}
 
         {/* Non-FileSystem source items */}

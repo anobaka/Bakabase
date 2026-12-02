@@ -8,8 +8,15 @@ import PlayControl, { type PlayControlPortalProps } from ".";
 
 import { ClientMode, DataOrigin, DataStatus, ResourceSource } from "@/sdk/constants";
 import { ResourceOwnerProvider } from "@/features/management/resourceContext";
+import type { ExplorerDirectorySource } from "@/core/models/FileExplorer/DirectoryPage";
+
+type PickerProps = {
+  directoryPage: ExplorerDirectorySource;
+  onActivateFile: (relativePath: string) => void;
+};
 
 const fixture = vi.hoisted(() => ({
+  explorer: vi.fn<(props: PickerProps) => void>(),
   checkMapping: vi.fn(),
   priority: undefined as ("localNative" | "builtIn" | "remoteMapped" | "remoteHttp")[] | undefined,
   desktop: false,
@@ -110,10 +117,18 @@ vi.mock("@/sdk/BApi", () => ({
     file: { getRawFileUrl: () => "/file/raw" },
   },
 }));
-vi.mock("@/components/BusinessConstants", () => ({ default: { pathSeparator: "/" } }));
-vi.mock("@/components/utils", () => ({
-  standardizePath: (path: string) => path,
-  splitPathIntoSegments: (path: string) => path.split("/"),
+vi.mock("@/components/FileExplorer/FileExplorer", () => ({
+  default: (props: PickerProps) => {
+    fixture.explorer(props);
+    return props.directoryPage.entries.map(row => {
+      const name = row.name ?? row.relativePath.split("/").at(-1);
+      return row.isDirectory ? <span key={row.relativePath}>{name}</span> : (
+        <button key={row.relativePath} onClick={() => props.onActivateFile(row.relativePath)}>
+          {name}
+        </button>
+      );
+    });
+  },
 }));
 vi.mock("@/components/bakaui", () => ({
   Modal: ({ children, visible }: any) => (visible ? <div role="dialog">{children}</div> : null),
@@ -123,6 +138,7 @@ vi.mock("@/components/bakaui", () => ({
     </button>
   ),
   Chip: ({ children }: any) => <span>{children}</span>,
+  Spinner: () => <span role="status" />,
   Checkbox: () => null,
   Select: () => null,
   Tooltip: ({ children }: any) => children,
@@ -132,6 +148,11 @@ vi.mock("@/components/bakaui", () => ({
   DropdownItem: ({ children, onPress }: any) => <button onClick={onPress}>{children}</button>,
   toast: { success: vi.fn(), danger: vi.fn() },
 }));
+
+async function selectFile(name: string) {
+  const file = await screen.findByRole("button", { name });
+  await act(async () => fireEvent.click(file));
+}
 
 function expectLastNativePlay(query: {
   origin: DataOrigin;
@@ -879,7 +900,7 @@ describe("mixed media and selecting individual videos", () => {
     fixture.groups = [fs(mixed)];
     show(folder);
     fireEvent.click(screen.getByText("main"));
-    await act(async () => fireEvent.click(screen.getByText("movie.mkv")));
+    await selectFile("movie.mkv");
     expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       key: mixed[1],
@@ -902,12 +923,47 @@ describe("mixed media and selecting individual videos", () => {
     fixture.groups = [fs(["/album/first.mp4", "/album/second.mp4"])];
     show({ ...folder, path: undefined });
     fireEvent.click(screen.getByText("main"));
-    expect(screen.getByText("first.mp4")).toBeInTheDocument();
-    await act(async () => fireEvent.click(screen.getByText("second.mp4")));
+    expect(await screen.findByRole("button", { name: "first.mp4" })).toBeVisible();
+    await selectFile("second.mp4");
     expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       key: "/album/second.mp4",
     });
+  });
+
+  it("opens the selected folder's namesake file with its original UNC path and player override", async () => {
+    fixture.desktop = fixture.managing = true;
+    fixture.serverId = "library";
+    fixture.opening = { mode: "ask" };
+    const album = "\\\\nas\\media\\Album";
+    const selected = album + "\\Disc 2\\Extras\\001.JPG";
+    fixture.groups = [fs([
+      album + "\\preview.jpg",
+      album + "\\Disc 1\\001.JPG",
+      album + "\\Disc 2\\002.jpg",
+      selected,
+    ])];
+    show({ ...folder, path: album });
+    fireEvent.click(screen.getByText("main"));
+    expect(fixture.explorer).not.toHaveBeenCalled();
+    await act(async () => fixture.portal.mock.lastCall![1].onPlayNative());
+    expect(await screen.findByRole("button", { name: "preview.jpg" })).toBeVisible();
+    expect(screen.queryByText("001.JPG")).toBeNull();
+
+    const { directoryPage, onActivateFile } = fixture.explorer.mock.lastCall![0];
+    expect(directoryPage.entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ relativePath: "Disc 1", isDirectory: true, fileCount: 1 }),
+      expect.objectContaining({ relativePath: "Disc 2", isDirectory: true, fileCount: 2 }),
+    ]));
+    const signal = new AbortController().signal;
+    const disc = await directoryPage.loadChildren("Disc 2", signal);
+    const extras = disc.entries.find(row => row.isDirectory)!;
+    expect(extras.fileCount).toBe(1);
+    const nested = await directoryPage.loadChildren(extras.relativePath, signal);
+    expect(nested.entries).toHaveLength(1);
+    await act(async () => onActivateFile(nested.entries[0]!.relativePath));
+    expectLastNativePlay({ origin: DataOrigin.FileSystem, key: selected, explicitChoice: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it.each([{ paths: mixed }, { paths: [...mixed].reverse() }])(
@@ -943,7 +999,7 @@ describe("mixed media and selecting individual videos", () => {
       fireEvent.click(screen.getByText("main"));
       expect(screen.getByRole("dialog")).toBeInTheDocument();
       expect(fixture.native).not.toHaveBeenCalled();
-      await act(async () => fireEvent.click(screen.getByText("movie.mkv")));
+      await selectFile("movie.mkv");
       expectLastNativePlay({
         origin: DataOrigin.FileSystem,
         key: mixed[1],
@@ -1014,7 +1070,7 @@ describe("mixed media and selecting individual videos", () => {
     await act(async () => choice.onPlayNative());
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(fixture.native).not.toHaveBeenCalled();
-    await act(async () => fireEvent.click(screen.getByText("001.jpg")));
+    await selectFile("001.jpg");
     expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       explicitChoice: true,
@@ -1033,7 +1089,7 @@ describe("mixed media and selecting individual videos", () => {
     fireEvent.click(screen.getByText("main"));
     expect(fixture.browser).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    await act(async () => fireEvent.click(screen.getByText("movie.mkv")));
+    await selectFile("movie.mkv");
     expectLastNativePlay({
       origin: DataOrigin.FileSystem,
       explicitChoice: true,

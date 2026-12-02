@@ -29,7 +29,7 @@ import { useTranslation } from "react-i18next";
 import { ControlledMenu, useMenuState } from "@szhsin/react-menu";
 import _ from "lodash";
 
-import { pageChildren, type ExplorerDirectoryPage } from "@/core/models/FileExplorer/DirectoryPage";
+import { pageChildren, type ExplorerDirectoryPage, type ExplorerDirectorySource } from "@/core/models/FileExplorer/DirectoryPage";
 import EventListener, { SelectionMode } from "./components/EventListener";
 import ContextMenu from "./components/ContextMenu";
 import { FileSystemTreeEntryCapabilityMap } from "./models";
@@ -106,13 +106,17 @@ export type FileExplorerRef = {
   clearSelection: () => void;
 };
 
-const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { directoryPage?: ExplorerDirectoryPage }>(
+type FileActivationProps = Pick<FileExplorerEntryProps, "onActivateFile" | "fileActionIcon">;
+
+const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileActivationProps & { directoryPage?: ExplorerDirectorySource }>(
   (
     {
       rootPath,
       appearance = "default",
       maxContentHeight,
       directoryPage,
+      onActivateFile,
+      fileActionIcon,
       toolbarContent,
       locationNotice,
       rootPaths,
@@ -922,7 +926,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
             }}
           />
         )}
-        <div
+        {!onActivateFile && <div
           className={
             compact
               ? "file-explorer-toolbar flex shrink-0 items-center gap-0.5"
@@ -955,7 +959,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
             title={t("fileExplorer.navigation.parent")}
             variant={"light"}
             onPress={() => {
-              if (canGoToParent && parentPath !== undefined) enterDirectory(parentPath);
+              if (canGoToParent && parentPath !== undefined) enterDirectory?.(parentPath);
             }}
           >
             <ArrowUpOutlined className={"text-base"} />
@@ -968,7 +972,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
               size="sm"
               title={t(directoryPage ? "workflow.processing.inputFiles.root" : "fileExplorer.storage.locations")}
               variant="light"
-              onPress={() => directoryPage ? enterDirectory("") : void initialize()}
+              onPress={() => directoryPage ? enterDirectory?.("") : void initialize()}
             >
               <HomeOutlined className="text-base" />
             </Button>
@@ -1103,7 +1107,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
                 {t<string>("fileExplorer.tip.pathsAreOnTheServer")}
               </span>
             ))}
-        </div>
+        </div>}
         {compact && (
           <div className="file-explorer-commandbar flex min-h-7 shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
             <div className="flex shrink-0 items-center gap-2 text-xs text-foreground-400">
@@ -1196,6 +1200,8 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
             key={root.id}
             onRowMount={focusMountedRow}
             afterPlayedFirstFile={afterPlayedFirstFile}
+            onActivateFile={onActivateFile}
+            fileActionIcon={fileActionIcon}
             capabilities={capabilities}
             entry={root}
             onContentHeightChange={fitContent ? height => {
@@ -1284,11 +1290,30 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & { dir
 );
 
 FilesystemExplorer.displayName = "FilesystemExplorer";
-const FileExplorer = forwardRef<FileExplorerRef, FileExplorerProps | { recordedDirectory: ExplorerDirectoryPage; maxContentHeight?: number }>(
-  (props, ref) => "recordedDirectory" in props
-    ? <FilesystemExplorer key="recorded" ref={ref} directoryPage={props.recordedDirectory} maxContentHeight={props.maxContentHeight} selectable="disabled" keyboard={false} watchChanges={false} expandable capabilities={["enter-directory"]} />
-    : <FilesystemExplorer {...props} ref={ref} />,
-);
+type SuppliedDirectoryProps = (
+  | { recordedDirectory: ExplorerDirectoryPage }
+  | { directoryPage: ExplorerDirectorySource; onActivateFile: (relativePath: string) => void; fileActionIcon?: React.ReactNode }
+) & { maxContentHeight?: number };
+
+const FileExplorer = forwardRef<FileExplorerRef, FileExplorerProps | SuppliedDirectoryProps>((props, ref) => {
+  if ("selectable" in props) return <FilesystemExplorer {...props} ref={ref} />;
+  const picker = "directoryPage" in props;
+  return (
+    <FilesystemExplorer
+      key={picker ? "picker" : "recorded"}
+      ref={ref}
+      directoryPage={picker ? props.directoryPage : props.recordedDirectory}
+      fileActionIcon={picker ? props.fileActionIcon : undefined}
+      onActivateFile={picker ? props.onActivateFile : undefined}
+      maxContentHeight={props.maxContentHeight}
+      selectable="disabled"
+      keyboard={false}
+      watchChanges={false}
+      expandable
+      capabilities={picker ? undefined : ["enter-directory"]}
+    />
+  );
+});
 FileExplorer.displayName = "FileExplorer";
 
 export default FileExplorer;

@@ -29,7 +29,6 @@
   "resource.playControl.noPlayableFiles.matchingProfiles": "匹配的资源扩展：",
   "resource.playControl.noPlayableFiles.noMatchingProfiles": "未找到匹配的资源扩展",
   "resource.playControl.modal.selectFileTitle": "请选择要播放的文件",
-  "resource.playControl.modal.showAllFiles": "显示全部 {{count}} 个文件",
   "resource.playControl.modal.loadAllFiles": "加载全部文件",
   "resource.playControl.modal.autoSelectFirstFile": "当存在多个可播放文件时自动选择第一个",
   "resource.playControl.toast.autoSelectEnabled": "已启用自动选择第一个可播放文件。您可以在资源页面设置中更改此选项。",

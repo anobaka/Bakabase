@@ -117,6 +117,7 @@
   "fileExplorer.shortcut.expandOrChild": "展开或移到第一个子项",
   "fileExplorer.shortcut.collapseOrParent": "收起或返回父目录",
   "fileExplorer.row.actions": "{{name}} 的操作",
+  "fileExplorer.row.fileCount": "{{count}} 个文件",
   "fileExplorer.row.refresh": "刷新目录",
   "fileExplorer.shortcut.selectPrevious": "选择上一个",
   "fileExplorer.shortcut.selectNext": "选择下一个",
