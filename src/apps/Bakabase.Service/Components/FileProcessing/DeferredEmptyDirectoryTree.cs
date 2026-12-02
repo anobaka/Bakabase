@@ -1,3 +1,4 @@
+using Bakabase.Abstractions.Components.FileSystem;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -260,14 +261,11 @@ internal static partial class DeferredEmptyDirectoryTree
         var buffer = IntPtr.Zero;
         try
         {
-            // .NET 10 owns its readdir buffer inside the directory stream. Earlier
-            // runtimes need a caller-owned buffer for the reentrant entry point.
-            var usesStreamBuffer = Environment.Version.Major >= 10;
-            var size = usesStreamBuffer ? 0 : GetBufferSize();
-            if (!usesStreamBuffer) buffer = Marshal.AllocHGlobal(Math.Max(1, size));
+            var size = UnixDirectoryEntries.GetBufferSize();
+            if (size > 0) buffer = Marshal.AllocHGlobal(size);
             while (true)
             {
-                var result = usesStreamBuffer ? ReadDir(stream, out var entry) : ReadDirR(stream, buffer, size, out entry);
+                var result = UnixDirectoryEntries.Read(stream, buffer, size, out var entry);
                 if (result == -1) yield break;
                 if (result != 0 || entry.Name == IntPtr.Zero) throw new PendingTree();
                 var name = entry.NameLength < 0 ? Marshal.PtrToStringUTF8(entry.Name) : Marshal.PtrToStringUTF8(entry.Name, entry.NameLength);
@@ -315,8 +313,6 @@ internal static partial class DeferredEmptyDirectoryTree
     private static (long Device, long Inode) Identity(int fd) =>
         FStat(fd, out var s) == 0 && s.Ino != 0 && (s.Mode & 0xF000) == 0x4000 ? (s.Dev, s.Ino) : throw new PendingTree();
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct DirectoryEntry { internal IntPtr Name; internal int NameLength, Kind; }
     [DllImport("libc", EntryPoint = "openat", SetLastError = true)]
     private static extern int OpenAt(int parent, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, int flags);
     [DllImport("libc", EntryPoint = "unlinkat", SetLastError = true)]
@@ -327,12 +323,6 @@ internal static partial class DeferredEmptyDirectoryTree
     private static extern IntPtr FdOpenDir(int fd);
     [DllImport("libc", EntryPoint = "closedir")]
     private static extern int CloseDir(IntPtr dir);
-    [DllImport("System.Native", EntryPoint = "SystemNative_GetReadDirRBufferSize")]
-    private static extern int GetBufferSize();
-    [DllImport("System.Native", EntryPoint = "SystemNative_ReadDirR")]
-    private static extern int ReadDirR(IntPtr dir, IntPtr buffer, int size, out DirectoryEntry entry);
-    [DllImport("System.Native", EntryPoint = "SystemNative_ReadDir")]
-    private static extern int ReadDir(IntPtr dir, out DirectoryEntry entry);
     [DllImport("System.Native", EntryPoint = "SystemNative_FStat")]
     private static extern int FStat(nint fd, out FileStatus status);
 }

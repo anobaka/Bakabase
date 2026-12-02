@@ -13,6 +13,7 @@ using Bakabase.Abstractions.Models.View;
 using Bakabase.Infrastructures.Components.App;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Bakabase.InsideWorld.Business.Services;
 
@@ -143,6 +144,7 @@ public sealed class ReviewedResourceDeletion(BakabaseDbContext db, IUserStorageP
             var targets = review.Items.Where(i => i.Action is "file" or "directory").ToArray();
             // Coalesce only exact spellings: distinct names can coexist on a case-sensitive volume.
             var completed = new Dictionary<string, (bool Directory, bool Succeeded)>(StringComparer.Ordinal);
+            var loggedNativeFailure = false;
             foreach (var item in targets.OrderBy(i => i.Path!.Length))
             {
                 var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(item.Path!));
@@ -162,6 +164,18 @@ public sealed class ReviewedResourceDeletion(BakabaseDbContext db, IUserStorageP
                             success = true;
                         }
                         catch (Exception error) when (ResourceDeletionPaths.IsPathError(error)) { success = false; }
+                        catch (Exception error) when (error is EntryPointNotFoundException or DllNotFoundException or BadImageFormatException)
+                        {
+                            // A missing native operation can be specific to directories. Keep this record and
+                            // still commit the records for any other paths actually removed in the batch.
+                            success = false;
+                            if (!loggedNativeFailure)
+                            {
+                                services.GetService<ILogger<ReviewedResourceDeletion>>()?.LogError(error,
+                                    "Native resource deletion is unavailable on .NET {Runtime} for resource {ResourceId}.", Environment.Version, item.Id);
+                                loggedNativeFailure = true;
+                            }
+                        }
                     }
                     completed[path] = (item.Action == "directory", success);
                 }

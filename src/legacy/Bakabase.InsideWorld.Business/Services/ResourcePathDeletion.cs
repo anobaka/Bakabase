@@ -40,18 +40,6 @@ internal static class ResourcePathDeletion
     private static extern nint OpenDirectoryStream(int descriptor);
     [DllImport("System.Native", EntryPoint = "SystemNative_CloseDir")]
     private static extern int CloseDirectoryStream(nint stream);
-    [DllImport("System.Native", EntryPoint = "SystemNative_GetReadDirRBufferSize")]
-    private static extern int DirectoryBufferSize();
-    [DllImport("System.Native", EntryPoint = "SystemNative_ReadDirR")]
-    private static extern int ReadDirectory(nint stream, nint buffer, int size, out DirectoryEntry entry);
-
-    // .NET's System.Native directory entry ABI is the same on Linux and Darwin.
-    [StructLayout(LayoutKind.Sequential)]
-    private struct DirectoryEntry
-    {
-        internal nint Name;
-        internal int NameLength, Type;
-    }
 
     private static int DirectoryFlags()
     {
@@ -116,7 +104,7 @@ internal static class ResourcePathDeletion
     private static void DeleteUnixDirectory(int parent, nint name, int flags)
     {
         var frames = new Stack<DirectoryFrame>();
-        var size = DirectoryBufferSize();
+        var size = UnixDirectoryEntries.GetBufferSize();
         var removeDir = OperatingSystem.IsMacOS() ? 0x80 : 0x200; // AT_REMOVEDIR
         void Enter(int directory, nint child)
         {
@@ -141,7 +129,7 @@ internal static class ResourcePathDeletion
             Enter(parent, name);
             while (frames.TryPeek(out var frame))
             {
-                var result = ReadDirectory(frame.Stream, frame.Buffer, size, out var entry);
+                var result = UnixDirectoryEntries.Read(frame.Stream, frame.Buffer, size, out var entry);
                 if (result == -1)
                 {
                     Unlink(frame.Parent, frame.Name, removeDir);
@@ -149,12 +137,13 @@ internal static class ResourcePathDeletion
                     continue;
                 }
                 if (result != 0) throw IoError(result);
+                if (entry.Name == 0) throw new IOException("Could not read the directory entry name.");
                 // Use native names without decoding arbitrary Unix filename bytes. A parent's
                 // name buffer stays valid until its child has been removed and the next entry is read.
                 if (Marshal.ReadByte(entry.Name) == '.' && (Marshal.ReadByte(entry.Name, 1) == 0 ||
                     (Marshal.ReadByte(entry.Name, 1) == '.' && Marshal.ReadByte(entry.Name, 2) == 0))) continue;
-                if (entry.Type == 4) Enter(frame.Descriptor, entry.Name); // DT_DIR
-                else if (entry.Type != 0) Unlink(frame.Descriptor, entry.Name, 0);
+                if (entry.Kind == 4) Enter(frame.Descriptor, entry.Name); // DT_DIR
+                else if (entry.Kind != 0) Unlink(frame.Descriptor, entry.Name, 0);
                 else if (UnlinkAt(frame.Descriptor, entry.Name, 0) != 0) // DT_UNKNOWN on some network filesystems
                 {
                     var error = Marshal.GetLastPInvokeError();

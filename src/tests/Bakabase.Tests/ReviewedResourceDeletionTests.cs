@@ -9,6 +9,10 @@ using Bakabase.Abstractions.Components.FileSystem;
 using Bakabase.Abstractions.Components.ResourceMove;
 using Bakabase.InsideWorld.Business;
 using Bakabase.Modules.Comparison.Models.Db;
+using Bakabase.Modules.Comparison.Abstractions.Services;
+using Bakabase.Modules.Comparison.Models.Domain.Constants;
+using Bakabase.Abstractions.Models.Domain.Constants;
+using Bootstrap.Components.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Input;
@@ -341,6 +345,81 @@ public class ReviewedResourceDeletionTests
         result.FailedIds.Should().Equal(second);
         File.Exists(a).Should().BeFalse(); File.Exists(b).Should().BeTrue();
         (await _services.GetRequiredService<IResourceService>().Get(second)).Should().NotBeNull();
+    }
+
+    [TestMethod]
+    [DataRow("none")]
+    [DataRow("io")]
+    [DataRow("entry-point")]
+    [DataRow("library")]
+    [DataRow("image")]
+    public async Task DeleteEightComparisonCandidatesCommitsOnlySuccessfulDiskRemovals(string fault)
+    {
+        var rows = new List<ResourceDbModel>();
+        var keep = Directory.CreateDirectory(Path.Combine(_root, "keep")).FullName;
+        var drop = Directory.CreateDirectory(Path.Combine(_root, "drop")).FullName;
+        for (var i = 0; i < 8; i++)
+        {
+            var name = $"Album{i}";
+            foreach (var side in new[] {keep, drop})
+            {
+                var path = Path.Combine(side, name);
+                // The success case removes eight directories. Failure cases mix files and directories,
+                // including a successful file before the failing fourth candidate.
+                var isFile = fault != "none" && i % 2 == 0;
+                if (isFile) File.WriteAllText(path, name);
+                else File.WriteAllText(Path.Combine(Directory.CreateDirectory(path).FullName, "page.txt"), name);
+                rows.Add(new ResourceDbModel {Path = path, IsFile = isFile});
+            }
+        }
+
+        var resources = _services.GetRequiredService<IResourceService>();
+        var records = (await resources.AddAll(rows)).ToDictionary(r => r.Id);
+        var comparison = _services.GetRequiredService<IComparisonService>();
+        var plan = await comparison.CreatePlanAsync(new() {
+            Name = "Matching albums", Threshold = 100,
+            Rules = [new() {PropertyPool = PropertyPool.Internal, PropertyId = (int)InternalProperty.Filename,
+                Mode = ComparisonMode.StrictEqual, Weight = 1}]
+        });
+        await comparison.ExecuteComparisonAsync(plan.Id, (_, _) => Task.CompletedTask, new PauseToken(), default);
+        var groups = (await comparison.SearchResultGroupsAsync(plan.Id, new())).Data!;
+        groups.Should().HaveCount(8);
+        var guards = groups.Select(group =>
+        {
+            var members = group.Members!.Select(m => records[m.ResourceId]).ToArray();
+            members.Should().HaveCount(2);
+            var keeper = members.Single(r => Path.GetDirectoryName(r.Path) == keep).Id;
+            var candidate = members.Single(r => r.Id != keeper).Id;
+            return new ResourceDeletionComparisonGroup(plan.Id, group.Id, keeper, [candidate]);
+        }).ToArray();
+        var ids = guards.SelectMany(g => g.ResourceIds).ToArray();
+        var failingPath = Path.Combine(drop, "Album3");
+        var policy = new TestPolicy(path =>
+        {
+            if (path != failingPath || fault == "none") return;
+            throw fault switch {
+                "io" => new IOException("Directory is busy."),
+                "entry-point" => new EntryPointNotFoundException("Directory entry point unavailable."),
+                "library" => new DllNotFoundException("Directory library unavailable."),
+                "image" => new BadImageFormatException("Incompatible directory library."),
+                _ => new AssertFailedException()
+            };
+        });
+        var db = _services.GetRequiredService<BakabaseDbContext>();
+        var service = new ReviewedResourceDeletion(db, policy, _services.GetRequiredService<ResourceMoveGuard>(), _services);
+        var input = new ReviewedResourceDeletionInput {Ids = ids, ComparisonGroups = guards};
+        var review = await service.PreviewAsync(input, default);
+        review.Items.Should().HaveCount(8);
+        var outcome = await service.ApplyAsync(input with {DeleteFiles = true, Revision = review.DirectFileRevision}, default);
+
+        var failures = ids.Where(id => fault != "none" && records[id].Path == failingPath).ToArray();
+        outcome.FailedIds.Should().BeEquivalentTo(failures);
+        outcome.DeletedIds.Should().BeEquivalentTo(ids.Except(failures));
+        var survivors = guards.Select(g => g.KeeperResourceId).Concat(failures).ToHashSet();
+        (await db.ResourcesV2.Select(r => r.Id).ToArrayAsync()).Should().BeEquivalentTo(survivors);
+        foreach (var (id, row) in records) Path.Exists(row.Path).Should().Be(survivors.Contains(id));
+        var remaining = (await comparison.SearchResultGroupsAsync(plan.Id, new())).Data!;
+        remaining.Select(g => g.Id).Should().BeEquivalentTo(guards.Where(g => g.ResourceIds.Intersect(failures).Any()).Select(g => g.GroupId));
     }
 
     [TestMethod]
