@@ -14513,6 +14513,16 @@ export interface components {
             /** Format: int32 */
             alreadyCollectedCount: number;
         };
+        "Bakabase.Abstractions.Models.View.ResourceDeletionFailure": {
+            /** Format: int32 */
+            id: number;
+            reason: string;
+            operation?: string;
+            /** Format: int32 */
+            nativeCode?: number;
+            nativeDomain?: string;
+            nativeMessage?: string;
+        };
         "Bakabase.Abstractions.Models.View.ResourceDeletionOutcome": {
             deletedIds: number[];
             failedIds: number[];
@@ -14520,6 +14530,7 @@ export interface components {
             selectionChanged: boolean;
             recoveryPaths?: string[];
             keptFiles?: components["schemas"]["Bakabase.Abstractions.Models.View.ResourceDeletionReviewItem"][];
+            failedItems?: components["schemas"]["Bakabase.Abstractions.Models.View.ResourceDeletionFailure"][];
         };
         "Bakabase.Abstractions.Models.View.ResourceDeletionReview": {
             revision: string;

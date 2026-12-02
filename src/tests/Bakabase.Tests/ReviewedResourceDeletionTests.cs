@@ -1,6 +1,9 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Text.Json;
+using Bakabase.Abstractions.Exceptions;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -343,6 +346,7 @@ public class ReviewedResourceDeletionTests
         var result = await deletion.ApplyAsync(input with { Revision = review.Revision }, default);
         result.DeletedIds.Should().Equal(first);
         result.FailedIds.Should().Equal(second);
+        result.FailedItems!.Single().Reason.Should().Be("permissionDenied");
         File.Exists(a).Should().BeFalse(); File.Exists(b).Should().BeTrue();
         (await _services.GetRequiredService<IResourceService>().Get(second)).Should().NotBeNull();
     }
@@ -414,12 +418,165 @@ public class ReviewedResourceDeletionTests
 
         var failures = ids.Where(id => fault != "none" && records[id].Path == failingPath).ToArray();
         outcome.FailedIds.Should().BeEquivalentTo(failures);
+        if (failures.Length == 0) outcome.FailedItems.Should().BeNullOrEmpty();
+        else
+        {
+            var detail = outcome.FailedItems!.Single();
+            detail.Id.Should().Be(failures[0]);
+            detail.Reason.Should().Be(fault == "io" ? "ioError" : "unsupported");
+        }
         outcome.DeletedIds.Should().BeEquivalentTo(ids.Except(failures));
         var survivors = guards.Select(g => g.KeeperResourceId).Concat(failures).ToHashSet();
         (await db.ResourcesV2.Select(r => r.Id).ToArrayAsync()).Should().BeEquivalentTo(survivors);
         foreach (var (id, row) in records) Path.Exists(row.Path).Should().Be(survivors.Contains(id));
         var remaining = (await comparison.SearchResultGroupsAsync(plan.Id, new())).Data!;
         remaining.Select(g => g.Id).Should().BeEquivalentTo(guards.Where(g => g.ResourceIds.Intersect(failures).Any()).Select(g => g.GroupId));
+    }
+
+    [TestMethod]
+    [DataRow(1, 1, 5, "permissionDenied")]
+    [DataRow(13, 13, 5, "permissionDenied")]
+    [DataRow(30, 30, 19, "readOnly")]
+    [DataRow(16, 16, 32, "inUse")]
+    [DataRow(39, 66, 145, "directoryNotEmpty")]
+    public void NativeReasonsExposeOnlyTheCodeAndSystemText(int linux, int mac, int windows, string expected)
+    {
+        var code = OperatingSystem.IsWindows() ? windows : OperatingSystem.IsMacOS() ? mac : linux;
+        var detail = ResourceDeletionErrors.Describe(12, new ResourceDeletionPathException("ioError", "rmdir",
+            new Win32Exception(code, "sensitive-path-from-a-provider")));
+        detail.Id.Should().Be(12);
+        detail.Reason.Should().Be(expected);
+        detail.Operation.Should().Be("rmdir");
+        detail.NativeCode.Should().Be(code);
+        detail.NativeDomain.Should().Be(OperatingSystem.IsWindows() ? "win32" : "errno");
+        detail.NativeMessage.Should().Be(new Win32Exception(code).Message);
+        JsonSerializer.Serialize(detail).Should().NotContain("sensitive-path-from-a-provider");
+    }
+
+    [TestMethod]
+    public async Task ExistingComparisonGroupRemovesRecordsForGenuinelyAbsentFilesAndDirectoriesOnHealthyStorage()
+    {
+        var mount = Directory.CreateDirectory(Path.Combine(_root, "mounted")).FullName;
+        var app = Directory.CreateDirectory(Path.Combine(_root, "data")).FullName;
+        var kept = Path.Combine(mount, "keeper");
+        var file = Path.Combine(mount, "book.jpg");
+        var directory = Path.Combine(mount, "album");
+        File.WriteAllText(kept, "keeper");
+        File.WriteAllText(file, "gone");
+        Directory.CreateDirectory(directory);
+        int keeper = await Add(kept), fileId = await Add(file), directoryId = await Add(directory, false);
+        var db = _services.GetRequiredService<BakabaseDbContext>();
+        var group = new ComparisonResultGroupDbModel { PlanId = 34, MemberCount = 3 };
+        db.ComparisonResultGroups.Add(group);
+        await db.SaveChangesAsync();
+        foreach (var id in new[]{keeper, fileId, directoryId})
+            db.ComparisonResultGroupMembers.Add(new() {GroupId = group.Id, ResourceId = id, IsSuggestedPrimary = id == keeper});
+        foreach (var id in new[]{fileId, directoryId})
+            db.ComparisonResultPairs.Add(new() {GroupId = group.Id, Resource1Id = keeper, Resource2Id = id, TotalScore = 99});
+        await db.SaveChangesAsync();
+
+        File.Delete(file);
+        Directory.Delete(directory);
+        var mountInfo = "1 0 0:1 / / rw - overlay overlay rw\n2 1 8:1 /source " +
+            mount.Replace(" ", "\\040") + " rw - virtiofs virtiofs rw";
+        var policy = new UserStoragePolicy(!OperatingSystem.IsWindows(), () => mountInfo, () => app, () => null);
+        policy.IsPathAllowed(file).Should().BeTrue();
+        policy.IsPathAllowed(directory).Should().BeTrue();
+        var deletion = new ReviewedResourceDeletion(db, policy, _services.GetRequiredService<ResourceMoveGuard>(), _services);
+        var input = new ReviewedResourceDeletionInput {Ids = [fileId, directoryId],
+            ComparisonGroups = [new(group.PlanId, group.Id, keeper, [fileId, directoryId])]};
+        var preview = await deletion.PreviewAsync(input, default);
+        var result = await deletion.ApplyAsync(input with {DeleteFiles = true, Revision = preview.DirectFileRevision}, default);
+        result.SelectionChanged.Should().BeFalse();
+        result.ReviewChanged.Should().BeFalse();
+        result.FailedIds.Should().BeEmpty();
+        result.FailedItems.Should().BeNullOrEmpty();
+        result.DeletedIds.Should().BeEquivalentTo(input.Ids);
+        (await db.ResourcesV2.Select(r => r.Id).ToArrayAsync()).Should().Equal(keeper);
+        (await db.ComparisonResultGroups.AnyAsync(g => g.Id == group.Id)).Should().BeFalse();
+        File.ReadAllText(kept).Should().Be("keeper");
+    }
+
+    [TestMethod]
+    public async Task FailedRecordCanBeExplicitlyRemovedWithoutFilesAfterItsOriginalGroupSplits()
+    {
+        var keeperPath = Path.Combine(_root, "keeper");
+        var bridgePath = Path.Combine(_root, "bridge");
+        var waiting = Directory.CreateDirectory(Path.Combine(_root, "waiting")).FullName;
+        File.WriteAllText(keeperPath, "keep");
+        File.WriteAllText(bridgePath, "selected");
+        var marker = Path.Combine(waiting, ".smbdeleteAAA12344.4");
+        File.WriteAllText(marker, "untouched by record-only action");
+        int keeper = await Add(keeperPath), bridge = await Add(bridgePath), pending = await Add(waiting, false);
+        var db = _services.GetRequiredService<BakabaseDbContext>();
+        var group = new ComparisonResultGroupDbModel {PlanId = 44, MemberCount = 3};
+        db.ComparisonResultGroups.Add(group);
+        await db.SaveChangesAsync();
+        foreach (var id in new[]{keeper, bridge, pending})
+            db.ComparisonResultGroupMembers.Add(new() {GroupId = group.Id, ResourceId = id, IsSuggestedPrimary = id == keeper});
+        db.ComparisonResultPairs.AddRange(
+            new ComparisonResultPairDbModel {GroupId = group.Id, Resource1Id = keeper, Resource2Id = bridge},
+            new ComparisonResultPairDbModel {GroupId = group.Id, Resource1Id = bridge, Resource2Id = pending});
+        await db.SaveChangesAsync();
+
+        var input = new ReviewedResourceDeletionInput {Ids = [bridge, pending],
+            ComparisonGroups = [new(group.PlanId, group.Id, keeper, [bridge, pending])]};
+        var deletion = new ReviewedResourceDeletion(db, new TestPolicy(path =>
+        {
+            if (path == waiting) throw new ResourceDeletionPathException("pendingShareDelete", "rmdir");
+        }), _services.GetRequiredService<ResourceMoveGuard>(), _services);
+        var preview = await deletion.PreviewAsync(input, default);
+        var partial = await deletion.ApplyAsync(input with {DeleteFiles = true, Revision = preview.DirectFileRevision}, default);
+        partial.DeletedIds.Should().Equal(bridge);
+        partial.FailedIds.Should().Equal(pending);
+        partial.FailedItems!.Single().Reason.Should().Be("pendingShareDelete");
+        Assert.IsFalse(await db.ComparisonResultGroups.AnyAsync(g => g.Id == group.Id));
+
+        var guardedRetry = new ReviewedResourceDeletionInput {Ids = partial.FailedIds,
+            ComparisonGroups = [new(group.PlanId, group.Id, keeper, partial.FailedIds)]};
+        (await deletion.PreviewAsync(guardedRetry, default)).SelectionChanged.Should().BeTrue();
+        var recordOnly = new ReviewedResourceDeletionInput {Ids = partial.FailedIds};
+        var fresh = await deletion.PreviewAsync(recordOnly, default);
+        fresh.Items.Single().Path.Should().Be(waiting);
+        var removed = await deletion.ApplyAsync(recordOnly with {Revision = fresh.Revision}, default);
+        removed.DeletedIds.Should().Equal(pending);
+        removed.FailedIds.Should().BeEmpty();
+        File.Exists(marker).Should().BeTrue();
+        (await db.ResourcesV2.Select(r => r.Id).ToListAsync()).Should().Equal(keeper);
+        File.Exists(keeperPath).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void AConfirmedShareTombstoneKeepsItsClassifiedCauseAndNativeError()
+    {
+        var code = OperatingSystem.IsWindows() ? 145 : OperatingSystem.IsMacOS() ? 66 : 39;
+        var detail = ResourceDeletionErrors.Describe(123, new ResourceDeletionPathException("pendingShareDelete", "rmdir",
+            new Win32Exception(code)));
+        detail.Reason.Should().Be("pendingShareDelete");
+        detail.Operation.Should().Be("rmdir");
+        detail.NativeCode.Should().Be(code);
+    }
+
+    [TestMethod]
+    public async Task FailureOfContainingDirectoryReturnsTheSameReasonForEachAffectedRecord()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(_root, "unavailable")).FullName;
+        var file = Path.Combine(dir, "photo");
+        File.WriteAllText(file, "kept");
+        var directoryId = await Add(dir, false);
+        var fileId = await Add(file);
+        var policy = new TestPolicy(_ => throw new UserStoragePathException("private-other-mount", mountUnavailable: true));
+        var deletion = new ReviewedResourceDeletion(_services.GetRequiredService<BakabaseDbContext>(), policy,
+            _services.GetRequiredService<ResourceMoveGuard>(), _services);
+        var input = new ReviewedResourceDeletionInput {Ids = [directoryId, fileId]};
+        var review = await deletion.PreviewAsync(input, default);
+        var outcome = await deletion.ApplyAsync(input with {DeleteFiles = true, Revision = review.DirectFileRevision}, default);
+        outcome.DeletedIds.Should().BeEmpty();
+        outcome.FailedIds.Should().BeEquivalentTo(input.Ids);
+        outcome.FailedItems!.Select(f => f.Id).Should().BeEquivalentTo(input.Ids);
+        outcome.FailedItems.Should().OnlyContain(item => item.Reason == "storageUnavailable" && item.Operation == "checkStorage");
+        JsonSerializer.Serialize(outcome).Should().NotContain("private-other-mount");
+        File.Exists(file).Should().BeTrue();
     }
 
     [TestMethod]
@@ -436,6 +593,7 @@ public class ReviewedResourceDeletionTests
         locked.Items.Single().Action.Should().Be("locked");
         var result = await deletion.ApplyAsync(input with { Revision = locked.Revision }, default);
         result.FailedIds.Should().Equal(id);
+        result.FailedItems!.Single().Reason.Should().Be("locked");
         guard.Release("move");
         (await deletion.ApplyAsync(input with { Revision = locked.Revision }, default)).ReviewChanged.Should().BeTrue();
         var review = await deletion.PreviewAsync(input, default);

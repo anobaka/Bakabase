@@ -3,10 +3,18 @@ import type { DestroyableProps } from "@/components/bakaui/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button, Modal, Pagination, toast } from "@/components/bakaui";
+import { Button, Modal, toast } from "@/components/bakaui";
 import { extractErrorMessage } from "@/components/utils";
 import BApi from "@/sdk/BApi";
 import DeleteResourceConfirmContent from "./DeleteResourceConfirmContent";
+import FailedRecordsConfirmation from "./FailedResourceRecordsConfirmation";
+import {
+  PathList,
+  ReceiptIssues,
+  type Review,
+  type Item,
+  type Issue,
+} from "./ResourceDeletionPaths";
 
 type Props = DestroyableProps & {
   ids: number[];
@@ -20,57 +28,39 @@ type Props = DestroyableProps & {
   onDeleted: (ids: number[]) => void;
 };
 
-type Review = NonNullable<
-  Awaited<ReturnType<typeof BApi.resource.previewResourceDeletion>>["data"]
->;
-type Item = Review["items"][number];
 type Receipt = {
   removed: number;
   kept: number;
   failedIds: number[];
-  issues: Item[];
+  issues: Issue[];
+  recordOnlyTargets: Item[];
   recoveryPaths: string[];
+  groupsChanged?: boolean;
+  retryError?: string;
 };
-const pageSize = 25;
 
-function PathList({ items }: { items: Item[] }) {
-  const { t } = useTranslation();
-  const [page, setPage] = useState(1);
-  const pages = Math.ceil(items.length / pageSize);
-  return (
-    <section className="mt-4 min-w-0">
-      <h3 className="mb-2 text-sm font-medium">{t("resource.deleteReview.paths")}</h3>
-      <ul className="max-h-[50dvh] min-w-0 overflow-y-auto rounded-lg border border-divider px-3 sm:max-h-[56dvh]">
-        {items.slice((page - 1) * pageSize, page * pageSize).map((item) => {
-          let message: string | undefined;
-          if (item.action === "keep")
-            message = "resource.deleteReview.keep." + (item.reason || "unsafe");
-          else if (item.action === "locked" || item.action === "absent")
-            message = "resource.deleteReview." + item.action;
-          else if (item.action === "failed") message = "resource.deleteReview.retainedRecord";
-          return (
-            <li
-              key={item.id}
-              className="min-w-0 border-b border-divider py-2 text-sm last:border-none"
-            >
-              <p
-                className="select-text whitespace-pre-wrap leading-5 [overflow-wrap:anywhere]"
-                dir="auto"
-              >
-                {item.path || t("resource.deleteReview.noPath", { id: item.id })}
-              </p>
-              {message && <p className="mt-1 text-xs text-warning">{t(message)}</p>}
-            </li>
-          );
-        })}
-      </ul>
-      {pages > 1 && (
-        <Pagination className="mt-2" page={page} total={pages} size="sm" onChange={setPage} />
-      )}
-    </section>
-  );
-}
-
+const failureReasons = new Set([
+  "locked",
+  "storageDenied",
+  "storageUnavailable",
+  "storageBoundary",
+  "typeChanged",
+  "unsafePath",
+  "permissionDenied",
+  "readOnly",
+  "inUse",
+  "directoryNotEmpty",
+  "pendingShareDelete",
+  "unsupported",
+  "ioError",
+]);
+const keptReasons = new Set([
+  "shared",
+  "conflictingTypes",
+  "typeChanged",
+  "identityUnavailable",
+  "unsafe",
+]);
 export default function ReviewedResourceDeleteModal({
   ids,
   onDeleted,
@@ -88,11 +78,13 @@ export default function ReviewedResourceDeleteModal({
   const [deleteFiles, setDeleteFiles] = useState(false);
   const [review, setReview] = useState<Review>();
   const [receipt, setReceipt] = useState<Receipt>();
+  const [recordTargets, setRecordTargets] = useState<Item[]>();
   const [attempt, setAttempt] = useState(0);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
+  const retryReceipt = useRef<Receipt>();
   const guards = useMemo(() => {
     const selected = new Set(remaining);
     return originalGroups
@@ -104,9 +96,16 @@ export default function ReviewedResourceDeleteModal({
   }, [originalGroups, remaining]);
 
   function changedGroup() {
-    toast.warning(t("resource.deleteReview.selectionChanged"));
     onSelectionChanged?.();
-    setVisible(false);
+    if (retryReceipt.current) {
+      // A successful sibling can dissolve a group or remove its keeper.
+      // Preserve the receipt when the original selection is no longer valid.
+      setReceipt({ ...retryReceipt.current, groupsChanged: true, retryError: undefined });
+      retryReceipt.current = undefined;
+    } else {
+      toast.warning(t("resource.deleteReview.selectionChanged"));
+      setVisible(false);
+    }
   }
   function reload() {
     setReview(undefined);
@@ -116,7 +115,7 @@ export default function ReviewedResourceDeleteModal({
   useEffect(() => {
     if (!visible || receipt) return;
     const controller = new AbortController();
-    setLoadFailed(false);
+    setLoadError(null);
     BApi.resource
       .previewResourceDeletion(
         { ids: remaining, deleteFiles: false, comparisonGroups: guards },
@@ -132,8 +131,18 @@ export default function ReviewedResourceDeleteModal({
         if (!response.data.directFileRevision) setDeleteFiles(false);
         setReview(response.data);
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setLoadFailed(true);
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        const message = extractErrorMessage(error);
+        if (retryReceipt.current) {
+          setReceipt({
+            ...retryReceipt.current,
+            retryError: [t("resource.deleteReview.failedPreview"), message]
+              .filter(Boolean)
+              .join(" "),
+          });
+          retryReceipt.current = undefined;
+        } else setLoadError(message);
       });
     return () => controller.abort();
   }, [visible, receipt, remaining, guards, attempt]);
@@ -141,7 +150,8 @@ export default function ReviewedResourceDeleteModal({
   const revision = deleteFiles ? review?.directFileRevision : review?.revision;
   async function confirm() {
     if (receipt) {
-      if (receipt.failedIds.length) {
+      if (receipt.failedIds.length && !receipt.groupsChanged) {
+        retryReceipt.current = receipt;
         setRemaining(receipt.failedIds);
         setReceipt(undefined);
         setNotice("");
@@ -161,7 +171,7 @@ export default function ReviewedResourceDeleteModal({
       const outcome = response.data;
       if (outcome.selectionChanged) {
         changedGroup();
-        return true;
+        return false;
       }
       if (outcome.reviewChanged) {
         setNotice(t("resource.deleteReview.changed"));
@@ -174,15 +184,40 @@ export default function ReviewedResourceDeleteModal({
       const recoveryPaths = outcome.recoveryPaths ?? [];
       if (deletedIds.length) onDeleted(deletedIds);
       if (keptFiles.length || failedIds.length || recoveryPaths.length) {
-        const failed = new Set(failedIds);
-        const unresolved = review.items
-          .filter((item) => failed.has(item.id))
-          .map((item) => ({ ...item, action: item.action === "locked" ? "locked" : "failed" }));
+        const records = new Map(review.items.map((item) => [item.id, item]));
+        const failures = new Map(outcome.failedItems?.map((failure) => [failure.id, failure]));
+        const issues: Issue[] = keptFiles.map((item) => ({
+          item,
+          reasonKey:
+            "resource.deleteReview.keep." +
+            (item.reason && keptReasons.has(item.reason) ? item.reason : "unsafe"),
+        }));
+        const recordOnlyTargets: Item[] = [];
+        for (const id of failedIds) {
+          const item = records.get(id) ?? { id, action: "failed" };
+          const failure = failures.get(id);
+          if (
+            deleteFiles &&
+            records.has(id) &&
+            item.action === "record" &&
+            failure?.reason !== "locked"
+          )
+            recordOnlyTargets.push(item);
+          const cause =
+            failure && failureReasons.has(failure.reason)
+              ? failure.reason
+              : item.action === "locked"
+                ? "locked"
+                : "unknown";
+          issues.push({ item, reasonKey: "resource.deleteReview.failure." + cause, failure });
+        }
+        retryReceipt.current = undefined;
         setReceipt({
           removed: deletedIds.length,
           kept: keptFiles.length,
           failedIds,
-          issues: [...keptFiles, ...unresolved],
+          issues,
+          recordOnlyTargets,
           recoveryPaths,
         });
         return false;
@@ -204,107 +239,175 @@ export default function ReviewedResourceDeleteModal({
     }
   }
 
+  function recordsRemoved(removed: number[], skipped: Issue[]) {
+    onDeleted(removed);
+    toast.success(t("resource.deleteReview.recordsOnlyDone", { count: removed.length }));
+    if (!receipt) return;
+    const done = new Set(removed);
+    const excluded = new Map(skipped.map((issue) => [issue.item.id, issue]));
+    const outstanding = receipt.failedIds.filter((id) => !done.has(id));
+    if (!outstanding.length && !receipt.kept && !receipt.recoveryPaths.length) {
+      setVisible(false);
+      return;
+    }
+    setReceipt({
+      ...receipt,
+      removed: receipt.removed + removed.length,
+      failedIds: outstanding,
+      issues: receipt.issues
+        .filter((issue) => !done.has(issue.item.id))
+        .map((issue) => excluded.get(issue.item.id) ?? issue),
+      recordOnlyTargets: receipt.recordOnlyTargets.filter(
+        (item) => !done.has(item.id) && !excluded.has(item.id),
+      ),
+    });
+  }
+
   const unsupported = !!review && !review.directFileRevision;
   const close = () => {
     if (!inFlight.current) setVisible(false);
   };
   return (
-    <Modal
-      size="5xl"
-      classNames={{
-        base: "w-[calc(100%-1rem)] max-h-[calc(100dvh-1rem)] sm:w-[calc(100%-3rem)] sm:max-h-[88dvh]",
-        body: "min-w-0 px-4 sm:px-6",
-      }}
-      visible={visible}
-      onClose={close}
-      hideCloseButton={submitting}
-      isDismissable={!submitting}
-      isKeyboardDismissDisabled={submitting}
-      keepOpenOnFalse
-      onDestroyed={onDestroyed}
-      title={
-        receipt
-          ? t("resource.deleteReview.result")
-          : t("resource.contextMenu.deleteCountResources", { count: remaining.length })
-      }
-      onOk={confirm}
-      footer={{
-        actions: receipt && !receipt.failedIds.length ? ["cancel"] : ["cancel", "ok"],
-        cancelProps: { isDisabled: submitting },
-        okProps: {
-          color: receipt ? "primary" : "danger",
-          children: t(
-            receipt
-              ? "resource.deleteReview.reviewFailed"
-              : submitting
-                ? "resource.deleteReview.applying"
-                : "common.action.delete",
-          ),
-          isDisabled:
-            submitting ||
-            (!receipt && (!revision || !review?.items.some((item) => item.action !== "locked"))),
-        },
-      }}
-    >
-      {receipt ? (
-        <>
-          <div role="status" className="space-y-1 text-sm">
-            <p>{t("resource.deleteReview.deleted", { count: receipt.removed })}</p>
-            {receipt.kept > 0 && <p>{t("resource.deleteReview.kept", { count: receipt.kept })}</p>}
-            {receipt.failedIds.length > 0 && (
-              <p className="text-warning">
-                {t("resource.deleteReview.failed", { count: receipt.failedIds.length })}
+    <>
+      <Modal
+        size="5xl"
+        classNames={{
+          base: "w-[calc(100%-1rem)] max-h-[calc(100dvh-1rem)] sm:w-[calc(100%-3rem)] sm:max-h-[88dvh]",
+          body: "min-w-0 px-4 sm:px-6",
+        }}
+        visible={visible}
+        onClose={close}
+        hideCloseButton={submitting}
+        isDismissable={!submitting}
+        isKeyboardDismissDisabled={submitting}
+        keepOpenOnFalse
+        onDestroyed={onDestroyed}
+        title={
+          receipt
+            ? t("resource.deleteReview.result")
+            : t("resource.contextMenu.deleteCountResources", { count: remaining.length })
+        }
+        onOk={confirm}
+        footer={{
+          actions:
+            receipt && (!receipt.failedIds.length || receipt.groupsChanged)
+              ? ["cancel"]
+              : ["cancel", "ok"],
+          cancelProps: {
+            isDisabled: submitting,
+            children: receipt?.groupsChanged
+              ? t("resource.deleteReview.returnToResults")
+              : undefined,
+          },
+          okProps: {
+            color: receipt ? "primary" : "danger",
+            children: t(
+              receipt
+                ? deleteFiles
+                  ? "resource.deleteReview.retryFileDeletion"
+                  : "resource.deleteReview.reviewFailed"
+                : submitting
+                  ? "resource.deleteReview.applying"
+                  : "common.action.delete",
+            ),
+            isDisabled:
+              submitting ||
+              (!receipt && (!revision || !review?.items.some((item) => item.action !== "locked"))),
+          },
+        }}
+      >
+        {receipt ? (
+          <>
+            <div role="status" className="space-y-1 text-sm">
+              {receipt.removed > 0 && (
+                <p>{t("resource.deleteReview.deleted", { count: receipt.removed })}</p>
+              )}
+              {receipt.kept > 0 && (
+                <p>{t("resource.deleteReview.kept", { count: receipt.kept })}</p>
+              )}
+              {receipt.failedIds.length > 0 && (
+                <p className="text-warning">
+                  {t("resource.deleteReview.failed", { count: receipt.failedIds.length })}
+                </p>
+              )}
+            </div>
+            {receipt.recordOnlyTargets.length > 0 && (
+              <Button
+                className="w-fit"
+                size="sm"
+                variant="bordered"
+                onPress={() => setRecordTargets(receipt.recordOnlyTargets)}
+              >
+                {t("resource.deleteReview.recordsOnlyTitle")}
+              </Button>
+            )}
+            {receipt.retryError && (
+              <p role="alert" className="text-sm text-warning">
+                {receipt.retryError}
               </p>
             )}
-          </div>
-          {receipt.recoveryPaths.length > 0 && (
-            <div className="rounded-lg border border-warning px-3 py-2 text-sm">
-              <p>{t("resource.deleteReview.recovery")}</p>
-              <ul>
-                {receipt.recoveryPaths.map((path) => (
-                  <li className="select-text [overflow-wrap:anywhere]" key={path}>
-                    {path}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {receipt.issues.length > 0 && <PathList items={receipt.issues} />}
-        </>
-      ) : (
-        <DeleteResourceConfirmContent
-          deleteFiles={deleteFiles}
-          isDisabled={submitting || unsupported}
-          onDeleteFilesChange={setDeleteFiles}
-        >
-          {unsupported && (
-            <p className="mt-2 text-sm text-default-500">
-              {t("resource.deleteReview.unsupported")}
-            </p>
-          )}
-          {notice && (
-            <p role="alert" className="mt-2 text-sm text-warning">
-              {notice}
-            </p>
-          )}
-          {review ? (
-            <PathList items={review.items} />
-          ) : (
-            <div role="status" className="mt-3 text-sm">
-              {t(
-                loadFailed
-                  ? "resource.deleteReview.failedPreview"
-                  : "resource.deleteReview.loading",
-              )}
-              {loadFailed && (
-                <Button size="sm" variant="light" onPress={reload}>
-                  {t("common.action.retry")}
-                </Button>
-              )}
-            </div>
-          )}
-        </DeleteResourceConfirmContent>
+            {receipt.groupsChanged && (
+              <p role="alert" className="text-sm text-warning">
+                {t("resource.deleteReview.retryGroupChanged")}
+              </p>
+            )}
+            {receipt.recoveryPaths.length > 0 && (
+              <div className="rounded-lg border border-warning px-3 py-2 text-sm">
+                <p>{t("resource.deleteReview.recovery")}</p>
+                <ul>
+                  {receipt.recoveryPaths.map((path) => (
+                    <li className="select-text [overflow-wrap:anywhere]" key={path}>
+                      {path}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {receipt.issues.length > 0 && <ReceiptIssues issues={receipt.issues} />}
+          </>
+        ) : (
+          <DeleteResourceConfirmContent
+            deleteFiles={deleteFiles}
+            isDisabled={submitting || unsupported}
+            onDeleteFilesChange={setDeleteFiles}
+          >
+            {unsupported && (
+              <p className="mt-2 text-sm text-default-500">
+                {t("resource.deleteReview.unsupported")}
+              </p>
+            )}
+            {notice && (
+              <p role="alert" className="mt-2 text-sm text-warning">
+                {notice}
+              </p>
+            )}
+            {review ? (
+              <PathList items={review.items} confirmation />
+            ) : (
+              <div role="status" className="mt-3 text-sm">
+                {t(
+                  loadError !== null
+                    ? "resource.deleteReview.failedPreview"
+                    : "resource.deleteReview.loading",
+                )}
+                {loadError && <span> {loadError}</span>}
+                {loadError !== null && (
+                  <Button size="sm" variant="light" onPress={reload}>
+                    {t("common.action.retry")}
+                  </Button>
+                )}
+              </div>
+            )}
+          </DeleteResourceConfirmContent>
+        )}
+      </Modal>
+      {recordTargets && (
+        <FailedRecordsConfirmation
+          targets={recordTargets}
+          onRemoved={recordsRemoved}
+          onClose={() => setRecordTargets(undefined)}
+        />
       )}
-    </Modal>
+    </>
   );
 }

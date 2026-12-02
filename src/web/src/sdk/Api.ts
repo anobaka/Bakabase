@@ -1499,6 +1499,17 @@ export interface BakabaseAbstractionsModelsViewQuickImportReceipt {
   alreadyCollectedCount: number;
 }
 
+export interface BakabaseAbstractionsModelsViewResourceDeletionFailure {
+  /** @format int32 */
+  id: number;
+  reason: string;
+  operation?: string;
+  /** @format int32 */
+  nativeCode?: number;
+  nativeDomain?: string;
+  nativeMessage?: string;
+}
+
 export interface BakabaseAbstractionsModelsViewResourceDeletionOutcome {
   deletedIds: number[];
   failedIds: number[];
@@ -1506,6 +1517,7 @@ export interface BakabaseAbstractionsModelsViewResourceDeletionOutcome {
   selectionChanged: boolean;
   recoveryPaths?: string[];
   keptFiles?: BakabaseAbstractionsModelsViewResourceDeletionReviewItem[];
+  failedItems?: BakabaseAbstractionsModelsViewResourceDeletionFailure[];
 }
 
 export interface BakabaseAbstractionsModelsViewResourceDeletionReview {

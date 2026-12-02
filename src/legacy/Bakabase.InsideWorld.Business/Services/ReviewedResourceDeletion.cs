@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -130,9 +131,10 @@ public sealed class ReviewedResourceDeletion(BakabaseDbContext db, IUserStorageP
             if (string.IsNullOrEmpty(input.Revision) || input.Revision != expected) return new([], [], true);
         }
         var kept = review.Items.Where(i => i.Action == "keep").ToArray();
-        var failed = review.Items.Where(i => i.Action == "locked").Select(i => i.Id).ToHashSet();
-        if (!requireRevision && (kept.Length > 0 || failed.Count > 0))
-            return new([], failed.ToArray(), false, KeptFiles: kept);
+        var failures = review.Items.Where(i => i.Action == "locked")
+            .ToDictionary(i => i.Id, i => new ResourceDeletionFailure(i.Id, "locked"));
+        if (!requireRevision && (kept.Length > 0 || failures.Count > 0))
+            return new([], failures.Keys.ToArray(), false, KeptFiles: kept, FailedItems: failures.Values.ToArray());
 
         var reservation = $"resource-delete-{Guid.NewGuid():N}";
         var affected = review.Items.Where(i => i.Action is not ("locked" or "absent")).ToList();
@@ -143,32 +145,34 @@ public sealed class ReviewedResourceDeletion(BakabaseDbContext db, IUserStorageP
             ct.ThrowIfCancellationRequested();
             var targets = review.Items.Where(i => i.Action is "file" or "directory").ToArray();
             // Coalesce only exact spellings: distinct names can coexist on a case-sensitive volume.
-            var completed = new Dictionary<string, (bool Directory, bool Succeeded)>(StringComparer.Ordinal);
+            var completed = new Dictionary<string, (bool Directory, ResourceDeletionFailure? Failure)>(StringComparer.Ordinal);
             var loggedNativeFailure = false;
             foreach (var item in targets.OrderBy(i => i.Path!.Length))
             {
                 var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(item.Path!));
-                bool success;
-                if (completed.TryGetValue(path, out var previous)) success = previous.Succeeded;
+                ResourceDeletionFailure? failure = null;
+                if (completed.TryGetValue(path, out var previous)) failure = previous.Failure;
                 else
                 {
                     var parent = Path.GetDirectoryName(path);
                     while (parent != null && !(completed.TryGetValue(parent, out previous) && previous.Directory))
                         parent = Path.GetDirectoryName(parent);
-                    if (parent != null) success = previous.Succeeded;
+                    if (parent != null) failure = previous.Failure;
                     else
                     {
                         try
                         {
                             ResourcePathDeletion.Delete(path, item.Action == "file", storage);
-                            success = true;
                         }
-                        catch (Exception error) when (ResourceDeletionPaths.IsPathError(error)) { success = false; }
+                        catch (Exception error) when (ResourceDeletionPaths.IsPathError(error) || error is Win32Exception)
+                        {
+                            failure = ResourceDeletionErrors.Describe(item.Id, error);
+                        }
                         catch (Exception error) when (error is EntryPointNotFoundException or DllNotFoundException or BadImageFormatException)
                         {
                             // A missing native operation can be specific to directories. Keep this record and
                             // still commit the records for any other paths actually removed in the batch.
-                            success = false;
+                            failure = ResourceDeletionErrors.Describe(item.Id, error);
                             if (!loggedNativeFailure)
                             {
                                 services.GetService<ILogger<ReviewedResourceDeletion>>()?.LogError(error,
@@ -177,17 +181,27 @@ public sealed class ReviewedResourceDeletion(BakabaseDbContext db, IUserStorageP
                             }
                         }
                     }
-                    completed[path] = (item.Action == "directory", success);
+                    completed[path] = (item.Action == "directory", failure);
                 }
-                if (!success) failed.Add(item.Id);
+                if (failure != null) failures[item.Id] = failure with { Id = item.Id };
             }
 
             // A client disconnect after a file removal must not interrupt the corresponding database cleanup.
-            var deleted = review.Items.Select(i => i.Id).Except(failed).ToArray();
+            var deleted = review.Items.Select(i => i.Id).Except(failures.Keys).ToArray();
             await ResourceRecordCleanup.DeleteWithinTransaction(db, deleted, CancellationToken.None);
             await transaction.CommitAsync(CancellationToken.None);
             ResourceRecordCleanup.PublishCommitted(services, deleted);
-            return new(deleted, failed.Order().ToArray(), false, KeptFiles: kept.Length > 0 ? kept : null);
+            var failedItems = failures.Values.OrderBy(f => f.Id).ToArray();
+            if (failedItems.Length != 0)
+            {
+                var logger = services.GetService<ILogger<ReviewedResourceDeletion>>();
+                foreach (var group in failedItems.GroupBy(f => (f.Reason, f.Operation, f.NativeDomain, f.NativeCode)))
+                    logger?.LogWarning(
+                        "Resource deletion retained {Count} records. Reason {Reason}, operation {Operation}, native {Domain} {Code}; first resource {ResourceId}.",
+                        group.Count(), group.Key.Reason, group.Key.Operation, group.Key.NativeDomain, group.Key.NativeCode, group.First().Id);
+            }
+            return new(deleted, failedItems.Select(f => f.Id).ToArray(), false, KeptFiles: kept.Length > 0 ? kept : null,
+                FailedItems: failedItems.Length > 0 ? failedItems : null);
         }
         finally { moves.Release(reservation); }
     }
