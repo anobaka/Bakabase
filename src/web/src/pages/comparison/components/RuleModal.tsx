@@ -14,7 +14,6 @@ import { PropertyPool, ComparisonMode, NullValueBehavior } from "@/sdk/constants
 
 export interface RuleWithProperty extends ComparisonRuleInputModel {
   property?: IProperty;
-  normalize?: boolean;
   parameter?: ModeParameter;
 }
 
@@ -88,6 +87,10 @@ const RuleModal = ({ rule, isOpen, onClose, onSave }: RuleModalProps) => {
 
     const result: RuleWithProperty = {
       order: rule?.order ?? 0,
+      propertyValueScope:
+        rule?.propertyId === config.property!.id && rule?.propertyPool === config.property!.pool
+          ? rule.propertyValueScope
+          : undefined,
       propertyPool: config.property!.pool,
       propertyId: config.property!.id,
       property: config.property,

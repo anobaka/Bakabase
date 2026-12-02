@@ -1,219 +1,328 @@
-"use client";
-
-import type { ComparisonResultGroupViewModel } from "@/sdk/constants";
 import type { Resource as ResourceModel } from "@/core/models/Resource";
-
+import type { Group, GroupReview, Plan } from "./reviewSelection";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  StarFilled,
-  EyeInvisibleOutlined,
-  EyeOutlined,
-  NodeIndexOutlined,
-} from "@ant-design/icons";
-import { useCallback, useEffect, useState } from "react";
-
+import { LuCheck, LuChevronDown, LuChevronUp, LuEye, LuEyeOff, LuNetwork } from "react-icons/lu";
+import { Button, Checkbox, Pagination } from "@/components/bakaui";
+import { humanFileSize } from "@/components/utils";
+import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
+import ResourceDetailModal from "@/components/Resource/components/DetailModal";
+import ResourceContextMenu from "@/components/Resource/components/ContextMenu";
+import ResourceCover from "@/components/Resource/components/ResourceCover";
+import PlayControl, { type PlayControlRef } from "@/components/Resource/components/PlayControl";
+import { ResourceCardPlaybackButton } from "@/components/Resource/components/PlayControl/PlaybackButtons";
 import ComparisonNetworkGraph from "./ComparisonNetworkGraph";
+import ComparisonMatchDetails from "./ComparisonMatchDetails";
 
-import {
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  Chip,
-  Pagination,
-  Spinner,
-  Tooltip,
-} from "@/components/bakaui";
-import BApi from "@/sdk/BApi";
-import Resource from "@/components/Resource";
-import { ResourceAdditionalItem } from "@/sdk/constants";
+export const memberPageSize = 50;
+export const compactGroupSize = 3;
 
-interface ComparisonResultGroupProps {
-  planId: number;
-  group: ComparisonResultGroupViewModel;
-  threshold: number;
-  onHiddenChange?: (hidden: boolean) => void;
+interface Props {
+  plan: Plan;
+  group: Group;
+  review: GroupReview;
+  revision: number;
+  scores?: Map<number, number>;
+  resources: ReadonlyMap<number, ResourceModel>;
+  expanded: boolean;
+  page: number;
+  rows: number[];
+  onExpand: () => void;
+  onPage: (page: number) => void;
+  onManual: (id: number, checked: boolean) => void;
+  onKeeper: (id: number) => void;
+  onSelectCandidates: () => void;
+  onSelectAll: () => void;
+  onHide: () => Promise<void>;
+  onRefresh: () => void;
+  onDelete: (id: number) => void;
 }
 
-const RESOURCES_PAGE_SIZE = 50;
-
-const ComparisonResultGroup = ({
-  planId,
-  group,
-  threshold,
-  onHiddenChange,
-}: ComparisonResultGroupProps) => {
-  const { t } = useTranslation();
-
-  const [resources, setResources] = useState<ResourceModel[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [allResourceIds, setAllResourceIds] = useState<number[]>([]);
-  const [primaryResourceId, setPrimaryResourceId] = useState<number | null>(null);
-  const [showNetworkGraph, setShowNetworkGraph] = useState(false);
-
-  // Load all resource IDs for this group
-  const loadResourceIds = useCallback(async () => {
-    const r = await BApi.comparison.getComparisonResultGroupResourceIds(planId, group.id!);
-    const ids = r.data || [];
-
-    setAllResourceIds(ids);
-
-    // Get group details to find primary resource
-    const groupDetail = await BApi.comparison.getComparisonResultGroup(planId, group.id!);
-    const members = groupDetail.data?.members || [];
-    const primary = members.find((m) => m.isSuggestedPrimary);
-
-    if (primary) {
-      setPrimaryResourceId(primary.resourceId);
-    }
-  }, [planId, group.id]);
-
-  // Load resources for current page
-  const loadResources = useCallback(async () => {
-    if (allResourceIds.length === 0) return;
-
-    setLoading(true);
-    try {
-      // Sort IDs to put primary first
-      const sortedIds = [...allResourceIds].sort((a, b) => {
-        if (a === primaryResourceId) return -1;
-        if (b === primaryResourceId) return 1;
-
-        return 0;
-      });
-
-      // Get IDs for current page
-      const startIdx = (page - 1) * RESOURCES_PAGE_SIZE;
-      const endIdx = Math.min(startIdx + RESOURCES_PAGE_SIZE, sortedIds.length);
-      const pageIds = sortedIds.slice(startIdx, endIdx);
-
-      if (pageIds.length === 0) {
-        setResources([]);
-
-        return;
-      }
-
-      // Fetch resources by IDs
-      const r = await BApi.resource.getResourcesByKeys({
-        ids: pageIds,
-        additionalItems: ResourceAdditionalItem.All,
-      });
-
-      // Sort resources to match the order of pageIds (primary first)
-      const resourceMap = new Map((r.data || []).map((res) => [res.id, res]));
-      const sortedResources = pageIds
-        .map((id) => resourceMap.get(id))
-        .filter((res) => res !== undefined);
-
-      setResources(sortedResources);
-    } finally {
-      setLoading(false);
-    }
-  }, [allResourceIds, page, primaryResourceId]);
-
-  useEffect(() => {
-    loadResourceIds();
-  }, [loadResourceIds]);
-
-  useEffect(() => {
-    if (allResourceIds.length > 0) {
-      loadResources();
-    }
-  }, [allResourceIds, loadResources]);
-
-  const totalPages = Math.ceil(allResourceIds.length / RESOURCES_PAGE_SIZE);
-
-  const handleHide = async () => {
-    await BApi.comparison.hideComparisonResultGroup(planId, group.id!);
-    onHiddenChange?.(true);
-  };
-
-  const handleUnhide = async () => {
-    await BApi.comparison.unhideComparisonResultGroup(planId, group.id!);
-    onHiddenChange?.(false);
-  };
-
-  // Use isHidden from API response, with fallback for type safety
-  const isHidden = (group as any).isHidden ?? false;
-
+function ResourcePreview({ item, onRefresh }: { item: ResourceModel; onRefresh: () => void }) {
+  const { createPortal } = useBakabaseContext();
+  const playback = useRef<PlayControlRef>(null);
   return (
-    <Card className="bg-default-50">
-      <CardHeader className="flex items-center justify-between pb-2">
-        <div className="flex items-center gap-2">
-          <span className="font-medium">
-            {t("comparison.label.group")} #{group.id}
+    <div
+      className="comparison-cover group/cover"
+      onPointerEnter={() => playback.current?.triggerDiscovery()}
+    >
+      <ResourceCover
+        resource={item}
+        showBiggerOnHover={false}
+        disableMediaPreviewer
+        disableCarousel
+        onClick={() =>
+          createPortal(ResourceDetailModal, {
+            id: item.id,
+            initialResource: item,
+            onRemoved: onRefresh,
+            onDestroyed: onRefresh,
+          })
+        }
+      />
+      {item.hasLocalPath && (
+        <PlayControl ref={playback} resource={item} PortalComponent={ResourceCardPlaybackButton} />
+      )}
+    </div>
+  );
+}
+
+export default function ComparisonResultGroup({
+  plan,
+  group,
+  review,
+  revision,
+  scores,
+  resources,
+  expanded,
+  rows,
+  page,
+  onExpand,
+  onPage,
+  onManual,
+  onKeeper,
+  onSelectCandidates,
+  onSelectAll,
+  onHide,
+  onRefresh,
+  onDelete,
+}: Props) {
+  const { t } = useTranslation();
+  const { createPortal } = useBakabaseContext();
+  const [graph, setGraph] = useState(false);
+  const [pairId, setPairId] = useState<number>();
+  const [hiding, setHiding] = useState(false);
+  const large = review.members.length > compactGroupSize;
+  const titleOf = (id: number) => {
+    const item = resources.get(id);
+    return item?.displayName || item?.fileName || "#" + id;
+  };
+  const members = useMemo(
+    () => new Map(group.members?.map((member) => [member.resourceId, member])),
+    [group.members],
+  );
+  const count = review.members.length;
+  return (
+    <section
+      className="comparison-group"
+      data-group-id={group.id}
+      data-large={large}
+      data-hidden={group.isHidden}
+      aria-label={titleOf(review.keeper)}
+    >
+      <header className="comparison-group-heading">
+        <div className="comparison-group-title">
+          <strong title={titleOf(review.keeper)}>{titleOf(review.keeper)}</strong>
+          <span>
+            {t("comparison.review.items", { count })}
+            {review.selected.size > 0 &&
+              " · " + t("comparison.review.selected", { count: review.selected.size })}
           </span>
-          <Chip color="primary" size="sm" variant="flat">
-            {group.memberCount} {t("comparison.label.resources")}
-          </Chip>
         </div>
-        <div className="flex items-center gap-1">
-          <Tooltip content={t("comparison.action.viewNetworkGraph")}>
-            <Button isIconOnly size="sm" variant="light" onPress={() => setShowNetworkGraph(true)}>
-              <NodeIndexOutlined className="text-lg" />
+        <div className="comparison-group-tools">
+          <Button
+            size="sm"
+            variant="light"
+            isDisabled={group.isHidden || !scores?.size}
+            onPress={onSelectCandidates}
+          >
+            {t("comparison.review.selectGroup")}
+          </Button>
+          <Button size="sm" variant="light" isDisabled={group.isHidden} onPress={onSelectAll}>
+            {t("comparison.review.selectAll")}
+          </Button>
+          <Button
+            size="sm"
+            isIconOnly
+            variant="light"
+            title={t("comparison.action.viewNetworkGraph")}
+            aria-label={t("comparison.action.viewNetworkGraph")}
+            onPress={() => setGraph(true)}
+          >
+            <LuNetwork />
+          </Button>
+          <Button
+            size="sm"
+            isIconOnly
+            variant="light"
+            isDisabled={hiding}
+            aria-label={t(
+              group.isHidden ? "comparison.action.unhideGroup" : "comparison.action.hideGroup",
+            )}
+            title={t(
+              group.isHidden ? "comparison.action.unhideGroup" : "comparison.action.hideGroup",
+            )}
+            onPress={async () => {
+              setHiding(true);
+              try {
+                await onHide();
+              } finally {
+                setHiding(false);
+              }
+            }}
+          >
+            {group.isHidden ? <LuEye /> : <LuEyeOff />}
+          </Button>
+          {large && (
+            <Button
+              size="sm"
+              variant="light"
+              isIconOnly
+              aria-expanded={expanded}
+              aria-label={t(expanded ? "comparison.review.collapse" : "comparison.review.expand", {
+                count,
+              })}
+              onPress={onExpand}
+            >
+              {expanded ? <LuChevronUp /> : <LuChevronDown />}
             </Button>
-          </Tooltip>
-          {isHidden ? (
-            <Tooltip content={t("comparison.action.unhideGroup")}>
-              <Button isIconOnly size="sm" variant="light" onPress={handleUnhide}>
-                <EyeOutlined className="text-lg" />
-              </Button>
-            </Tooltip>
-          ) : (
-            <Tooltip content={t("comparison.action.hideGroup")}>
-              <Button isIconOnly size="sm" variant="light" onPress={handleHide}>
-                <EyeInvisibleOutlined className="text-lg" />
-              </Button>
-            </Tooltip>
           )}
         </div>
-      </CardHeader>
-      <CardBody className="pt-0">
-        {loading ? (
-          <div className="flex items-center justify-center h-32">
-            <Spinner size="sm" />
-          </div>
-        ) : resources.length === 0 ? (
-          <div className="text-sm text-default-400 py-4">{t("comparison.empty.noResources")}</div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-10 gap-2">
-              {resources.map((resource) => (
-                <div key={resource.id} className="relative">
-                  {/* Primary indicator */}
-                  {resource.id === primaryResourceId && (
-                    <Tooltip content={t("comparison.label.primaryResource")}>
-                      <div className="absolute top-2 left-2 z-10 bg-warning-500 rounded-full w-5 h-5 flex items-center justify-center shadow-md">
-                        <StarFilled className="text-white text-[10px]" />
-                      </div>
-                    </Tooltip>
-                  )}
-                  <Resource disableCoverClick={false} resource={resource} />
+      </header>
+      {expanded && (
+        <>
+          {rows.map((id) => {
+            const item = resources.get(id);
+            const member = members.get(id);
+            const keeper = id === review.keeper;
+            const score = scores?.get(id);
+            const size = member?.sizeBytes;
+            const row = (
+              <div
+                key={id}
+                className="comparison-resource-row"
+                data-resource-id={id}
+                data-selected={review.selected.has(id)}
+              >
+                <Checkbox
+                  size="sm"
+                  aria-label={t("comparison.review.selectResource", { name: titleOf(id) })}
+                  isSelected={review.selected.has(id)}
+                  isDisabled={group.isHidden || !item}
+                  onValueChange={(checked) => onManual(id, checked)}
+                />
+                {item ? (
+                  <ResourcePreview item={item} onRefresh={onRefresh} />
+                ) : (
+                  <span className="comparison-cover" aria-hidden />
+                )}
+                <div className="comparison-resource-name">
+                  <Button
+                    size="sm"
+                    variant="light"
+                    className="comparison-title-button"
+                    isDisabled={!item}
+                    title={titleOf(id)}
+                    onPress={() =>
+                      createPortal(ResourceDetailModal, {
+                        id,
+                        initialResource: item,
+                        onRemoved: onRefresh,
+                        onDestroyed: onRefresh,
+                      })
+                    }
+                  >
+                    {titleOf(id)}
+                  </Button>
+                  {item?.path && <span title={item.path}>{item.path}</span>}
+                  <small>
+                    {size == null ? t("comparison.review.sizeUnknown") : humanFileSize(size)}
+                    {member?.preferenceScore != null &&
+                      " · " +
+                        t("comparison.review.preferenceScore", {
+                          score: +member.preferenceScore.toFixed(1),
+                        })}
+                  </small>
                 </div>
-              ))}
-            </div>
-
-            {/* Pagination within group */}
-            {totalPages > 1 && (
-              <div className="flex justify-center">
-                <Pagination page={page} size="sm" total={totalPages} onChange={setPage} />
+                <div className="comparison-row-decisions">
+                  {keeper ? (
+                    <span className="comparison-keeper">
+                      <LuCheck />
+                      {t(
+                        member?.isSuggestedPrimary
+                          ? "comparison.review.suggestedKeeper"
+                          : "comparison.review.keeper",
+                      )}
+                    </span>
+                  ) : (
+                    <>
+                      {score !== undefined ? (
+                        <Button
+                          size="sm"
+                          variant="light"
+                          className="comparison-score"
+                          aria-label={t("comparison.review.inspectScore", {
+                            name: titleOf(id),
+                            score: +score.toFixed(1),
+                          })}
+                          onPress={() => setPairId(id)}
+                        >
+                          {t("comparison.review.direct", { score: +score.toFixed(1) })}
+                        </Button>
+                      ) : (
+                        <span>{scores ? t("comparison.review.indirect") : "—"}</span>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="light"
+                        isDisabled={group.isHidden || !item}
+                        onPress={() => onKeeper(id)}
+                      >
+                        {t("comparison.review.setKeeper")}
+                      </Button>
+                    </>
+                  )}
+                </div>
               </div>
-            )}
-          </div>
-        )}
-      </CardBody>
-
-      {/* Network Graph Modal */}
-      <ComparisonNetworkGraph
-        groupId={group.id!}
-        isOpen={showNetworkGraph}
-        planId={planId}
-        threshold={threshold}
-        onClose={() => setShowNetworkGraph(false)}
-      />
-    </Card>
+            );
+            return item ? (
+              <ResourceContextMenu
+                key={id}
+                contextResource={item}
+                selectedResources={[item]}
+                selectedResourceIds={[id]}
+                deleteDisabled={group.isHidden}
+                onDeleteRequested={() => onDelete(id)}
+                onSelectedResourcesChanged={onRefresh}
+                onResourcesDeleted={onRefresh}
+              >
+                {row}
+              </ResourceContextMenu>
+            ) : (
+              row
+            );
+          })}
+          {count > memberPageSize && (
+            <Pagination
+              size="sm"
+              total={Math.ceil(count / memberPageSize)}
+              page={page}
+              onChange={onPage}
+              aria-label={t("comparison.review.memberPage")}
+            />
+          )}
+        </>
+      )}
+      {graph && (
+        <ComparisonNetworkGraph
+          isOpen
+          groupId={group.id}
+          planId={plan.id}
+          onClose={() => setGraph(false)}
+        />
+      )}
+      {pairId !== undefined && pairId !== review.keeper && members.has(pairId) && (
+        <ComparisonMatchDetails
+          key={review.keeper + "/" + pairId}
+          plan={plan}
+          groupId={group.id}
+          keeper={review.keeper}
+          resourceId={pairId}
+          revision={revision}
+          names={new Map([review.keeper, pairId].map((id) => [id, titleOf(id)]))}
+          onClose={() => setPairId(undefined)}
+        />
+      )}
+    </section>
   );
-};
-
-export default ComparisonResultGroup;
+}

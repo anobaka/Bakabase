@@ -71,6 +71,30 @@ describe("server path availability", () => {
     expect(result.current.pathErrorsMap.size).toBe(0);
   });
 
+  it("retains the checked file type and groups Windows spelling variants without merging POSIX names", async () => {
+    api.getAll.mockResolvedValue({
+      code: 0,
+      data: [
+        { ...mark, path: "C:/Album/Cover.jpg", priority: 2 },
+        { ...mark, id: 2, path: "c:/ALBUM/cover.jpg", priority: 1 },
+        { ...mark, id: 3, path: "/Album/Cover.jpg" },
+        { ...mark, id: 4, path: "/Album/cover.jpg" },
+      ],
+    });
+    api.entry.mockResolvedValue({ code: 0, data: { type: IwFsType.Image } });
+    const { result } = renderHook(() => usePathMarks());
+    await waitFor(() => expect(result.current.pathExistsMap.size).toBe(3));
+    const groups = result.current.getGroupedMarks();
+    expect(groups).toHaveLength(3);
+    expect(groups[0]).toMatchObject({
+      path: "C:/Album/Cover.jpg",
+      fsType: IwFsType.Image,
+      exists: true,
+    });
+    expect(groups[0].marks.map((mark) => mark.id)).toEqual([2, 1]);
+    expect(api.entry).toHaveBeenCalledTimes(3);
+  });
+
   it("does not issue unused existence probes for the tree decoration hook", async () => {
     const { result } = renderHook(() => usePathMarks({ checkExistence: false }));
 

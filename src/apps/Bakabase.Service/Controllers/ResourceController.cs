@@ -688,9 +688,24 @@ public partial class ResourceController(
         return new SingletonResponse<PlayableItemPick?>(await service.PickRandomPlayableItem());
     }
 
+    [HttpPost("bulk-delete/preview")]
+    [SwaggerOperation(OperationId = "PreviewResourceDeletion")]
+    public async Task<SingletonResponse<ResourceDeletionReview>> PreviewResourceDeletion(
+        [FromBody] ReviewedResourceDeletionInput input,
+        [FromServices] Bakabase.InsideWorld.Business.Services.ReviewedResourceDeletion deletion, CancellationToken ct)
+        => new(await deletion.PreviewAsync(input, ct));
+
+    [HttpPost("bulk-delete/apply")]
+    [SwaggerOperation(OperationId = "ApplyReviewedResourceDeletion")]
+    public async Task<SingletonResponse<ResourceDeletionOutcome>> ApplyReviewedResourceDeletion(
+        [FromBody] ReviewedResourceDeletionInput input,
+        [FromServices] Bakabase.InsideWorld.Business.Services.ReviewedResourceDeletion deletion, CancellationToken ct)
+        => new(await deletion.ApplyAsync(input, ct));
+
     [HttpPost("bulk-delete")]
     [SwaggerOperation(OperationId = "BulkDeleteResources")]
-    public async Task<BaseResponse> BulkDelete([FromBody] BulkDeleteResourcesInputModel model)
+    public async Task<BaseResponse> BulkDelete([FromBody] BulkDeleteResourcesInputModel model,
+        [FromServices] Bakabase.InsideWorld.Business.Services.ReviewedResourceDeletion deletion, CancellationToken ct)
     {
         var lockedId = resourceMoveGuard.FirstLockedResourceId(model.Ids);
         if (lockedId.HasValue)
@@ -702,7 +717,15 @@ public partial class ResourceController(
         // Previously DELETE /resource/ids?ids=... — for selections in the tens
         // of thousands the URL outgrew browser/Kestrel limits and the request
         // never left the client (issue #1098).
-        await service.DeleteByKeys(model.Ids, model.DeleteFiles);
+        if (model.DeleteFiles)
+        {
+            var result = await deletion.DeleteBulkFilesAsync(model.Ids, ct);
+            if (result.KeptFiles is {Length: > 0})
+                return BaseResponseBuilder.Build(ResponseCode.Conflict, "Some paths are protected. Review the selection before deleting.");
+            if (result.ReviewChanged || result.FailedIds.Length != 0)
+                return BaseResponseBuilder.Build(ResponseCode.Conflict, "Deletion was not completed. Refresh and review the selection.");
+        }
+        else await service.DeleteByKeys(model.Ids);
         return BaseResponseBuilder.Ok;
     }
 

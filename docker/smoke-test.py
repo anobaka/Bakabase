@@ -194,6 +194,36 @@ def verify_frontend(base):
         raise RuntimeError("The shared setup page is missing its embedded language support")
 
 
+def verify_directory_deletion(base, media):
+    target = media / "remove-me"
+    (target / "nested").mkdir(parents=True)
+    (target / "nested" / "entry.txt").write_text("disposable")
+    sibling = media / "keep-me.txt"
+    sibling.write_text("keep")
+
+    def post(path, body):
+        response = json.loads(request(base, path, body))
+        if response.get("code") != 0:
+            raise RuntimeError(f"Directory deletion smoke {path} failed: {response}")
+        return response["data"]
+
+    item, = post("/resource/placeholder", {"items": [{"title": "Directory deletion smoke fixture"}]})
+    resource_id = item.get("resourceId")
+    if not item.get("created") or not resource_id:
+        raise RuntimeError(f"Could not create the disposable resource: {item}")
+    path = "/media-smoke/remove-me"
+    linked = post(f"/resource/{resource_id}/materialize", {"path": path})
+    if not linked["materialized"] or linked["path"] != path:
+        raise RuntimeError(f"Could not bind the disposable directory: {linked}")
+    review = post("/resource/bulk-delete/preview", {"ids": [resource_id], "deleteFiles": False})
+    result = post("/resource/bulk-delete/apply", {
+        "ids": [resource_id], "deleteFiles": True, "revision": review["directFileRevision"],
+    })
+    if (result.get("deletedIds") != [resource_id] or result.get("failedIds") or result.get("keptFiles")
+            or target.exists() or sibling.read_text() != "keep"):
+        raise RuntimeError(f"Directory deletion did not remove exactly the chosen resource: {result}")
+
+
 def verify_native_components(container, base, data, architecture):
     # Leave imported Windows components in place; discovery must use the native
     # system tools without renaming or trying to execute these old copies.
@@ -541,7 +571,9 @@ def main():
         raise RuntimeError(f"Expected {args.architecture}, got {actual}")
 
     with tempfile.TemporaryDirectory(prefix="bakabase-docker-") as directory:
-        data = Path(directory)
+        data, media = Path(directory) / "appdata", Path(directory) / "media"
+        data.mkdir()
+        media.mkdir()
         marker = data / "mount-persistence.txt"
         expected = uuid.uuid4().hex
         device_id = None
@@ -552,8 +584,9 @@ def main():
                 # its own fixture on Linux, as well as on Docker for macOS.
                 docker("run", "-d", "--name", container,
                        "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
-                       "--mount", f"type=bind,source={directory},target=/data",
-                       "--mount", f"type=bind,source={directory},target=/same-data,readonly",
+                       "--mount", f"type=bind,source={data},target=/data",
+                       "--mount", f"type=bind,source={data},target=/same-data,readonly",
+                       "--mount", f"type=bind,source={media},target=/media-smoke",
                        "-p", "127.0.0.1::34567", args.image)
                 port = json.loads(docker("inspect", container))[0]["NetworkSettings"]["Ports"]["34567/tcp"][0]["HostPort"]
                 base = f"http://127.0.0.1:{port}"
@@ -563,6 +596,7 @@ def main():
                 info = wait_for_app(container, base, args.timeout)
                 if iteration == 0:
                     verify_native_components(container, base, data, args.architecture)
+                    verify_directory_deletion(base, media)
                 if args.version and info["coreVersion"] != args.version:
                     raise RuntimeError(f"Expected version {args.version}, got {info['coreVersion']}")
                 if args.runtime_version:
@@ -607,7 +641,7 @@ def main():
                 docker("rm", "-f", container, check=False)
         verify_import(args.image, data, args.timeout)
         verify_worker_failure(args.image, data, args.timeout)
-        print(f"PASS: {args.architecture}; first-run setup, fixed data path, HTTP/UI, SQLite, persistent bind mount, read-only import and monitoring across pairing changes")
+        print(f"PASS: {args.architecture}; first-run setup, fixed data path, HTTP/UI, SQLite, native directory deletion, persistent bind mount, read-only import and monitoring across pairing changes")
 
 
 if __name__ == "__main__":

@@ -36,6 +36,7 @@ public static class ResourceRecordCleanup
         await db.ResourceMatchSuggestions.Where(x => ids.Contains(x.ResourceId) || ids.Contains(x.CandidateResourceId)).ExecuteDeleteAsync(ct);
         await db.Set<AcquisitionTaskDbModel>().Where(x => x.ResourceId.HasValue && ids.Contains(x.ResourceId.Value)).ExecuteDeleteAsync(ct);
         await db.ResourceCaches.Where(x => ids.Contains(x.ResourceId)).ExecuteDeleteAsync(ct);
+        await Bakabase.Modules.Comparison.Services.ComparisonResultCleanup.RemoveResourcesAsync(db, ids, ct);
         await db.ResourcesV2.Where(x => ids.Contains(x.Id)).ExecuteDeleteAsync(ct);
     }
 

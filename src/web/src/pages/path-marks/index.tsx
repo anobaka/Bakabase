@@ -1,15 +1,18 @@
 "use client";
 
-import type { BakabaseAbstractionsModelsDomainPathMark } from "@/sdk/Api";
-import type { ChildPathInfo } from "./components/TransferMarksModal";
+import type { ChildPathInfo } from "./components/DeleteMarksConfirmationModal";
+import type { ExplorerEntry } from "@/components/FileExplorer";
 import type { PendingSyncButtonRef } from "@/pages/path-mark-config/components/PendingSyncButton";
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { AiOutlineWarning, AiOutlineControl } from "react-icons/ai";
+import { AiOutlineWarning, AiOutlineControl, AiOutlineFolder } from "react-icons/ai";
 
-import PathTree from "./components/PathTree";
+import { FileExplorer } from "@/components/FileExplorer";
+import { useMarkCatalog } from "./useMarkCatalog";
+import { isCatalogDescendant } from "./catalog";
+import CatalogPathActions from "./components/CatalogPathActions";
 import PathConfigModal from "./components/PathConfigModal";
 import DeleteMarksConfirmationModal from "./components/DeleteMarksConfirmationModal";
 
@@ -17,7 +20,7 @@ import usePathMarks from "@/pages/path-mark-config/hooks/usePathMarks";
 import PathCheckWarnings from "@/pages/path-mark-config/components/PathCheckWarnings";
 import PathMarkSettingsButton from "@/pages/path-mark-config/components/PathMarkSettingsButton";
 import PendingSyncButton from "@/pages/path-mark-config/components/PendingSyncButton";
-import CopyMarksSidebar from "@/pages/path-mark-config/components/CopyMarksSidebar";
+import { usePathMarkExplorer } from "@/pages/path-mark-config/hooks/usePathMarkExplorer";
 import {
   HelpCenterButton,
   HelpCenterModal,
@@ -25,9 +28,8 @@ import {
   useFirstRunHelp,
 } from "@/components/HelpCenter";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import { Button, toast, Modal, Spinner, Switch } from "@/components/bakaui";
+import { Button, toast, Spinner, Switch } from "@/components/bakaui";
 import BetaChip from "@/components/Chips/BetaChip";
-import DeletePathMarkModal from "@/pages/path-mark-config/components/DeletePathMarkModal";
 import BApi from "@/sdk/BApi";
 
 const PathMarksPage = () => {
@@ -39,94 +41,44 @@ const PathMarksPage = () => {
   const [showOnlyInvalid, setShowOnlyInvalid] = useState(false);
 
   const {
+    allMarks,
     loading,
     checkingPaths,
     loadAllMarks,
-    getGroupedMarksFiltered,
     getGroupedMarks,
-    getInvalidPathsCount,
     pathErrorsMap,
     retryPathChecks,
   } = usePathMarks();
   const pendingSyncButtonRef = useRef<PendingSyncButtonRef>(null);
 
   const allGroups = useMemo(() => getGroupedMarks(), [getGroupedMarks]);
-  const groups = useMemo(
-    () => getGroupedMarksFiltered(showOnlyInvalid),
-    [getGroupedMarksFiltered, showOnlyInvalid],
+  const invalidGroups = useMemo(
+    () => allGroups.filter((group) => group.exists === false),
+    [allGroups],
   );
-  const invalidPathsCount = useMemo(() => getInvalidPathsCount(), [getInvalidPathsCount]);
+  const invalidPathsCount = invalidGroups.length;
+  const groups = showOnlyInvalid && invalidPathsCount > 0 ? invalidGroups : allGroups;
 
-  // Refresh pending sync count
-  const refreshPendingSyncCount = useCallback(() => {
+  const groupsByPath = useMemo(
+    () => new Map(allGroups.map((group) => [group.path, group])),
+    [allGroups],
+  );
+  const catalog = useMarkCatalog(groups);
+  const onChanged = useCallback(() => {
     pendingSyncButtonRef.current?.refresh();
-  }, []);
+    return loadAllMarks();
+  }, [loadAllMarks]);
 
-  const handleSaveMark = useCallback(
-    async (
-      path: string,
-      newMark: BakabaseAbstractionsModelsDomainPathMark,
-      oldMark?: BakabaseAbstractionsModelsDomainPathMark,
-    ) => {
-      try {
-        const oldMarkId = oldMark?.id;
-
-        if (oldMarkId) {
-          await BApi.pathMark.updatePathMark(oldMarkId, {
-            ...newMark,
-            path,
-          });
-        } else {
-          await BApi.pathMark.addPathMark({
-            ...newMark,
-            path,
-          });
-        }
-
-        toast.success(t(oldMark ? "pathMarks.success.markUpdated" : "pathMarks.success.markAdded"));
-        loadAllMarks();
-        refreshPendingSyncCount();
-      } catch (error) {
-        console.error("Failed to save mark", error);
-        toast.danger(t("pathMarks.error.saveMark"));
-      }
-    },
-    [t, loadAllMarks, refreshPendingSyncCount],
-  );
-
-  const handleDeleteMark = useCallback(
-    (_path: string, mark: BakabaseAbstractionsModelsDomainPathMark) => {
-      if (!mark.id) return;
-      createPortal(DeletePathMarkModal, {
-        mark,
-        onChanged: () => {
-          loadAllMarks();
-          refreshPendingSyncCount();
-        },
-      });
-    },
-    [createPortal, loadAllMarks, refreshPendingSyncCount],
-  );
-
-  // Handle configure sub-path marks (open config modal for valid paths)
   const handleConfigureSubPathMarks = useCallback(
-    (path: string) => {
-      createPortal(PathConfigModal, {
-        path,
-        onMarksChanged: () => {
-          loadAllMarks();
-          refreshPendingSyncCount();
-        },
-      });
-    },
-    [createPortal, loadAllMarks, refreshPendingSyncCount],
+    (path: string) => createPortal(PathConfigModal, { path, onMarksChanged: onChanged }),
+    [createPortal, onChanged],
   );
 
   // Handle delete all marks on a path
   const handleDeletePathMarks = useCallback(
     (path: string) => {
       // Find marks for this path
-      const group = allGroups.find((g) => g.path === path);
+      const group = groupsByPath.get(path);
       const marks = group?.marks || [];
 
       if (marks.length === 0) {
@@ -136,15 +88,8 @@ const PathMarksPage = () => {
       }
 
       // Find child paths with marks
-      const normalizedPath = path.replace(/\\/g, "/").toLowerCase();
       const childPaths: ChildPathInfo[] = allGroups
-        .filter((g) => {
-          if (g.path === path) return false; // Exclude the main path itself
-          const normalizedChildPath = g.path.replace(/\\/g, "/").toLowerCase();
-
-          // Check if it's a child path
-          return normalizedChildPath.startsWith(normalizedPath + "/");
-        })
+        .filter((g) => isCatalogDescendant(path, g.path))
         .map((g) => ({
           path: g.path,
           marks: g.marks,
@@ -156,75 +101,80 @@ const PathMarksPage = () => {
         childPaths,
         onConfirm: async (includeChildPaths: boolean, removeEffects: boolean) => {
           try {
-            // Delete main path marks
-            for (const mark of marks) {
-              if (mark.id) {
-                await BApi.pathMark.softDeletePathMark(mark.id, { removeEffects });
-              }
+            const toRemove = includeChildPaths
+              ? [...marks, ...childPaths.flatMap((child) => child.marks)]
+              : marks;
+            let totalCount = 0;
+            for (const mark of toRemove) {
+              if (mark.id == null) continue;
+              const response = await BApi.pathMark.softDeletePathMark(mark.id, { removeEffects });
+              if (response.code) throw new Error(response.message);
+              totalCount++;
             }
-
-            // Delete child path marks if selected
-            if (includeChildPaths && childPaths.length > 0) {
-              for (const child of childPaths) {
-                for (const mark of child.marks) {
-                  if (mark.id) {
-                    await BApi.pathMark.softDeletePathMark(mark.id, { removeEffects });
-                  }
-                }
-              }
-            }
-
-            const totalCount =
-              marks.length +
-              (includeChildPaths ? childPaths.reduce((sum, c) => sum + c.marks.length, 0) : 0);
 
             toast.success(
               t(removeEffects ? "resourceRule.pendingTotal" : "pathMarks.success.deletedCount", {
                 count: totalCount,
               }),
             );
-            loadAllMarks();
-            refreshPendingSyncCount();
           } catch (error) {
             console.error("Failed to delete marks", error);
             toast.danger(t("pathMarks.error.deleteMarks"));
+          } finally {
+            void onChanged();
           }
         },
       });
     },
-    [createPortal, allGroups, t, loadAllMarks, refreshPendingSyncCount],
+    [createPortal, allGroups, groupsByPath, t, onChanged],
   );
 
-  // Handle pasting marks to a path
-  const handlePasteMarks = useCallback(
-    async (path: string, marks: BakabaseAbstractionsModelsDomainPathMark[]) => {
-      try {
-        for (const mark of marks) {
-          await BApi.pathMark.addPathMark({
-            path,
-            type: mark.type,
-            configJson: mark.configJson,
-            priority: mark.priority,
-            expiresInSeconds: mark.expiresInSeconds,
-          } as BakabaseAbstractionsModelsDomainPathMark);
-        }
-
-        toast.success(t("pathMarks.success.pastedCount", { count: marks.length }));
-        loadAllMarks();
-        refreshPendingSyncCount();
-      } catch (error) {
-        console.error("Failed to paste marks", error);
-        toast.danger(t("pathMarks.error.pasteMarks"));
-      }
+  const canConfigurePath = useCallback(
+    (path: string) => {
+      const group = groupsByPath.get(path);
+      return group?.exists !== false && (!group || group.marks.some((mark) => !!mark.path));
     },
-    [t, loadAllMarks, refreshPendingSyncCount],
+    [groupsByPath],
   );
+
+  const renderPathActions = useCallback(
+    (path: string) => (
+      <CatalogPathActions
+        path={path}
+        group={groupsByPath.get(path)}
+        canConfigure={canConfigurePath(path)}
+        onConfigure={handleConfigureSubPathMarks}
+        onDelete={handleDeletePathMarks}
+        onChanged={onChanged}
+      />
+    ),
+    [groupsByPath, canConfigurePath, handleConfigureSubPathMarks, handleDeletePathMarks, onChanged],
+  );
+  const explorer = usePathMarkExplorer({
+    allMarks,
+    onChanged,
+    canConfigurePath,
+    renderPathActions,
+    resolvePath: catalog.resolvePath,
+  });
+  const getEntryBadges = (entry: ExplorerEntry) => {
+    const badges = explorer.getEntryBadges(entry);
+    if (catalog.index.nodes.get(entry.path)?.group?.exists !== false) return badges;
+    return [
+      {
+        id: "missing-path",
+        label: t<string>("pathMarks.label.invalid"),
+        tone: "danger" as const,
+      },
+      ...badges,
+    ];
+  };
 
   return (
     <div className="path-marks-page h-full flex flex-col">
       <div className="flex flex-col gap-4 p-2 flex-1 min-h-0">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 className="text-xl font-semibold">{t("pathMarks.title")}</h2>
             <BetaChip />
@@ -232,7 +182,7 @@ const PathMarksPage = () => {
           </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Configure marks button */}
             <Button
               size="sm"
@@ -272,37 +222,37 @@ const PathMarksPage = () => {
               <span className="text-sm text-default-600">
                 {t("pathMarks.label.showOnlyInvalid")}
               </span>
-              <Switch isSelected={showOnlyInvalid} size="sm" onValueChange={setShowOnlyInvalid} />
+              <Switch
+                aria-label={t("pathMarks.label.showOnlyInvalid")}
+                isSelected={showOnlyInvalid}
+                size="sm"
+                onValueChange={setShowOnlyInvalid}
+              />
             </div>
           </div>
         )}
 
-        {/* Content */}
-        <div className="overflow-hidden flex-1 min-h-0 flex">
-          {/* Tree container */}
-          <div className="flex-1 min-w-0 overflow-auto border border-default-200 rounded-lg p-2">
-            {loading ? (
-              <div className="flex items-center justify-center h-full">
-                <Spinner size="lg" />
-              </div>
-            ) : (
-              <PathTree
-                groups={groups}
-                onConfigureSubPathMarks={handleConfigureSubPathMarks}
-                onDeleteMark={handleDeleteMark}
-                onDeletePathMarks={handleDeletePathMarks}
-                onPasteMarks={handlePasteMarks}
-                onResourceChangeSaved={() => {
-                  loadAllMarks();
-                  refreshPendingSyncCount();
-                }}
-                onSaveMark={handleSaveMark}
-              />
-            )}
-          </div>
-
-          {/* Copy Marks Sidebar */}
-          <CopyMarksSidebar />
+        <div className="flex-1 min-h-0 min-w-0 overflow-hidden rounded-lg border border-default-200">
+          {loading ? (
+            <div className="flex items-center justify-center h-full">
+              <Spinner size="lg" />
+            </div>
+          ) : !groups.length ? (
+            <div className="flex flex-col items-center justify-center h-full text-default-500">
+              <AiOutlineFolder className="text-4xl mb-2" />
+              <p>{t("pathMarks.empty.noPathMarks")}</p>
+              <p className="text-sm">{t("pathMarks.empty.goToConfigPage")}</p>
+            </div>
+          ) : (
+            <FileExplorer
+              {...explorer}
+              selectable="multiple"
+              folderThumbnails
+              virtualDirectory={catalog.source}
+              getThumbnailUrl={catalog.getThumbnailUrl}
+              getEntryBadges={getEntryBadges}
+            />
+          )}
         </div>
 
         {/* Resource profile config hint */}

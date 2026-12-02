@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 
 const STORAGE_KEY = "bakabase-filter-options-threshold";
 
@@ -9,7 +9,7 @@ export const DEFAULT_FILTER_OPTIONS_THRESHOLD = 30;
  * This is a static function that can be called outside of React components
  */
 export const getFilterOptionsThreshold = (): number => {
-  if (typeof window === "undefined" || typeof localStorage === "undefined") {
+  if (typeof window === "undefined") {
     return DEFAULT_FILTER_OPTIONS_THRESHOLD;
   }
 
@@ -33,17 +33,17 @@ export const getFilterOptionsThreshold = (): number => {
 /**
  * Set the filter options threshold to localStorage
  */
-export const setFilterOptionsThreshold = (value: number): void => {
-  if (typeof window === "undefined" || typeof localStorage === "undefined") {
-    return;
-  }
+export const setFilterOptionsThreshold = (value: number): boolean => {
+  if (typeof window === "undefined" || !Number.isSafeInteger(value) || value < 1) return false;
 
   try {
     localStorage.setItem(STORAGE_KEY, value.toString());
     // Dispatch a custom event so other components can react to the change
     window.dispatchEvent(new CustomEvent("filter-options-threshold-change", { detail: value }));
+    return true;
   } catch (error) {
     console.warn("Failed to save filter options threshold to localStorage:", error);
+    return false;
   }
 };
 
@@ -59,7 +59,7 @@ export const setFilterOptionsThreshold = (value: number): void => {
  * // threshold defaults to 30
  * // Use setThreshold(50) to change it
  */
-export const useFilterOptionsThreshold = (): [number, (value: number) => void] => {
+export const useFilterOptionsThreshold = (): [number, (value: number) => boolean] => {
   const [threshold, setThresholdState] = useState<number>(getFilterOptionsThreshold);
 
   // Listen for changes from other components
@@ -75,14 +75,7 @@ export const useFilterOptionsThreshold = (): [number, (value: number) => void] =
     };
   }, []);
 
-  const setThreshold = useCallback((value: number) => {
-    if (value > 0) {
-      setThresholdState(value);
-      setFilterOptionsThreshold(value);
-    }
-  }, []);
-
-  return [threshold, setThreshold];
+  return [threshold, setFilterOptionsThreshold];
 };
 
 export default useFilterOptionsThreshold;

@@ -318,6 +318,7 @@ export class Entry {
 
   name: string;
   meaningfulName?: string = undefined;
+  fileCount?: number;
   size?: number = undefined;
   ext?: string = undefined;
   creationTime?: Date = undefined;
@@ -326,7 +327,6 @@ export class Entry {
   treeCache: { [path: string]: Entry } = {};
 
   // directoryCount?: number = undefined;
-  // fileCount?: number = undefined;
 
   // duration?: number = undefined;
 
@@ -473,17 +473,14 @@ export class Entry {
 
     let height = 0;
 
-    if (this.filteredChildren?.length > 0 && this.expanded) {
+    if (this.expanded) {
       for (const te of this.filteredChildren) {
         height += te.totalHeight;
+        if (height >= DefaultMaxChildrenHeight) return DefaultMaxChildrenHeight;
       }
     }
 
-    const maxChildrenHeight = this.isRoot
-      ? (ref.dom?.parentElement?.clientHeight ?? 0)
-      : DefaultMaxChildrenHeight;
-
-    return Math.min(maxChildrenHeight, height);
+    return height;
   }
 
   get totalHeight(): number {

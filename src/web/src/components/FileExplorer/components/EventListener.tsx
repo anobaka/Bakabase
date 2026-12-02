@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { isExplorerBadgeTarget } from "../entryPresentation";
 
 import {
   isDeleteShortcut,
@@ -27,7 +28,7 @@ export function ignoresExplorerShortcut(event: KeyboardEvent, scope: HTMLElement
   const target = event.target;
   return !scope || !(target instanceof Element) || !scope.contains(target) ||
     target.closest("[data-file-explorer-keyboard-scope]") !== scope ||
-    event.defaultPrevented || event.isComposing || event.keyCode === 229 || isEditableTarget(target) ||
+    event.defaultPrevented || event.isComposing || event.keyCode === 229 || isEditableTarget(target) || isExplorerBadgeTarget(target) ||
     !!target.closest("[role='menu'], [role='menuitem'], .szh-menu") ||
     target.closest("[role='dialog']") !== scope.closest("[role='dialog']");
 }
@@ -71,10 +72,15 @@ const EventListener = (props: Props) => {
   };
 
   const onClick = useCallback((evt: MouseEvent) => {
+    if (isExplorerBadgeTarget(evt.target)) return;
     propsRef.current.onClick?.(evt);
   }, []);
 
   const updateSelectionMode = useCallback((event: KeyboardEvent | MouseEvent) => {
+    if (isExplorerBadgeTarget(event.target)) return;
+    const scope = propsRef.current.scopeRef;
+    if (scope && (!(event.target instanceof Element) ||
+      event.target.closest("[data-file-explorer-keyboard-scope]") !== scope.current)) return;
     changeSelectionMode(
       event.shiftKey
         ? SelectionMode.Shift
@@ -87,6 +93,7 @@ const EventListener = (props: Props) => {
   const resetSelectionMode = useCallback(() => changeSelectionMode(SelectionMode.Normal), []);
 
   const onKeyDown = useCallback((e: KeyboardEvent) => {
+    if (isExplorerBadgeTarget(e.target)) return;
     updateSelectionMode(e);
     const scope = propsRef.current.scopeRef;
     if (scope ? ignoresExplorerShortcut(e, scope.current) : shouldIgnoreGlobalShortcut(e)) return;

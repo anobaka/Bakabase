@@ -45,6 +45,8 @@ export interface FilterGroupWithContextProps {
    * Defaults to false.
    */
   autoCreateMediaLibraryFilter?: boolean;
+  /** Allows editors to display default filters without treating initialization as a user change. */
+  onInitializeGroup?: (group: SearchFilterGroup) => void;
   /** Readonly mode - hides all action buttons and makes filters readonly */
   isReadonly?: boolean;
 }
@@ -116,12 +118,13 @@ const FilterGroupWithContextContent = ({
   onExternalNewFilterConsumed,
   className = "",
   autoCreateMediaLibraryFilter = false,
+  onInitializeGroup,
   isReadonly = false,
 }: Omit<FilterGroupWithContextProps, "config">) => {
   const initialGroup = useRef(group);
   const defaultsConsumed = useRef(false);
-  const latestChange = useRef(onChange);
-  latestChange.current = onChange;
+  const latestChange = useRef(onInitializeGroup ?? onChange);
+  latestChange.current = onInitializeGroup ?? onChange;
   const api = useResourceApi();
   const owner = useResourceOwner();
   const sources = useResourceSources()?.sources;

@@ -2,16 +2,24 @@ using System.Reflection;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
+using Bakabase.InsideWorld.Business;
 using Bakabase.InsideWorld.Business.Services;
 using Bakabase.InsideWorld.Models.Constants.Aos;
 using Bakabase.Modules.Comparison.Abstractions.Services;
 using Bakabase.Modules.Comparison.Models.Domain;
 using Bakabase.Modules.Comparison.Models.Domain.Constants;
 using Bakabase.Modules.Comparison.Models.Input;
+using Bakabase.Modules.Comparison.Extensions;
 using Bakabase.TestKit.Utils;
 using Bootstrap.Components.Tasks;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
+using Bakabase.Modules.Property.Abstractions.Components;
+using Bakabase.Modules.Property.Abstractions.Services;
+using ComparisonApi = Bakabase.Service.Extensions.ComparisonExtensions;
+using ServiceInput = Bakabase.Service.Models.Input;
+using ServiceView = Bakabase.Service.Models.View;
 
 namespace Bakabase.Modules.Comparison.Tests;
 
@@ -172,6 +180,142 @@ public sealed class ComparisonServiceTests
         Assert.AreEqual("after", fetched!.Value.Plan.Name);
         Assert.AreEqual(90, fetched.Value.Plan.Threshold, Delta);
         Assert.AreEqual(1, fetched.Value.Rules.Count);
+    }
+
+    [TestMethod]
+    public async Task UpdatePlan_AllFieldsAndReorderingPreserveUnchangedRuleIdsAcrossRetries()
+    {
+        var first = FilenameRuleInput(weight: 4) with {Parameter = """{"one":1,"two":2}"""};
+        var second = FilenameRuleInput(weight: 2);
+        var plan = await _service.CreatePlanAsync(new() {Name = "original", Rules = [first, second]});
+        var originalIds = plan.Rules.Select(rule => rule.Id).ToArray();
+        var weights = new List<ComparisonPreferenceWeight> {new(ComparisonPreferenceDimension.Size, 70)};
+        var patch = new ComparisonPlanPatchInputModel
+        {
+            Name = "edited", Search = new ResourceSearch {Tags = [ResourceTag.Pinned]}, Threshold = 74,
+            Rules = [second, first with {Parameter = """{ "two":2,"one":1}"""}, FilenameRuleInput(weight: 9)],
+            PreferenceWeights = weights,
+        };
+
+        await _service.UpdatePlanAsync(plan.Id, patch);
+        var edited = (await _service.GetPlanDbModelAsync(plan.Id))!.Value;
+        Assert.AreEqual("edited", edited.Plan.Name);
+        Assert.AreEqual(74d, edited.Plan.Threshold);
+        CollectionAssert.AreEqual(new[] {ResourceTag.Pinned},
+            JsonConvert.DeserializeObject<Bakabase.Modules.Search.Models.Db.ResourceSearchDbModel>(edited.Plan.SearchJson!)!.Tags);
+        CollectionAssert.AreEqual(weights, edited.Plan.GetPreferenceWeights());
+        var ids = edited.Rules.Select(rule => rule.Id).ToArray();
+        Assert.AreEqual(originalIds[1], ids[0]);
+        Assert.AreEqual(originalIds[0], ids[1]);
+        Assert.IsFalse(originalIds.Contains(ids[2]));
+        CollectionAssert.AreEqual(new[] {0, 1, 2}, edited.Rules.Select(rule => rule.Order).ToArray());
+
+        await _service.UpdatePlanAsync(plan.Id, patch);
+        await _service.UpdatePlanAsync(plan.Id, new() {PreferenceWeights = ComparisonPreferenceWeight.Defaults()});
+        var final = (await _service.GetPlanDbModelAsync(plan.Id))!.Value;
+        CollectionAssert.AreEqual(ids, final.Rules.Select(r => r.Id).ToArray());
+        CollectionAssert.AreEqual(ComparisonPreferenceWeight.Defaults(), final.Plan.GetPreferenceWeights());
+        Assert.AreEqual(edited.Plan.SearchJson, final.Plan.SearchJson);
+        Assert.AreEqual(edited.Plan.Name, final.Plan.Name);
+        Assert.AreEqual(edited.Plan.Threshold, final.Plan.Threshold);
+        var list = (await _service.GetAllPlanDbModelsAsync()).Single(p => p.Plan.Id == plan.Id);
+        CollectionAssert.AreEqual(ids, list.Rules.Select(rule => rule.Id).ToArray());
+    }
+
+    [TestMethod]
+    public async Task FailingRuleWriteRollsBackFieldsAndRulesAndAllowsRetryInSameScope()
+    {
+        var plan = await _service.CreatePlanAsync(new() { Name = "before", Threshold = 41,
+            Search = new ResourceSearch { Tags = [ResourceTag.Pinned] }, Rules = [FilenameRuleInput(weight: 2)] });
+        var before = (await _service.GetPlanDbModelAsync(plan.Id))!.Value;
+        var db = _sp.GetRequiredService<BakabaseDbContext>();
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TRIGGER FailComparisonRuleInsert BEFORE INSERT ON ComparisonRules WHEN NEW.Weight = 8
+            BEGIN SELECT RAISE(ABORT, 'simulated rule write failure'); END;
+            """);
+        var draft = new ComparisonPlanPatchInputModel { Name = "retry", Threshold = 85, Search = new ResourceSearch(),
+            PreferenceWeights = [new(ComparisonPreferenceDimension.Size, 100)], Rules = [FilenameRuleInput(weight: 8)] };
+        try
+        {
+            await Assert.ThrowsExceptionAsync<DbUpdateException>(() => _service.UpdatePlanAsync(plan.Id, draft));
+        }
+        finally { await db.Database.ExecuteSqlRawAsync("DROP TRIGGER FailComparisonRuleInsert"); }
+
+        var unchanged = (await _service.GetPlanDbModelAsync(plan.Id))!.Value;
+        Assert.AreEqual(before.Plan, unchanged.Plan);
+        CollectionAssert.AreEqual(before.Rules, unchanged.Rules);
+        await _service.UpdatePlanAsync(plan.Id, draft);
+        var retried = (await _service.GetPlanDbModelAsync(plan.Id))!.Value;
+        Assert.AreEqual("retry", retried.Plan.Name);
+        Assert.AreEqual(8, retried.Rules.Single().Weight);
+        Assert.AreNotEqual(before.Rules.Single().Id, retried.Rules.Single().Id);
+    }
+
+    [TestMethod]
+    public async Task KeywordsRoundTripSeparatelyFromFiltersAndCanBeReplacedOrCleared()
+    {
+        await SeedResources(("kept-a", ["Mango", "Apple"]), ("kept-b", ["Mango", "Apple"]), ("excluded", ["Mango", "Apple"]));
+        var properties = _sp.GetRequiredService<IPropertyService>();
+        var localizer = _sp.GetRequiredService<IPropertyLocalizer>();
+        var resources = _sp.GetRequiredService<IResourceService>();
+        var create = new ServiceInput.ComparisonPlanCreateInputModel
+        {
+            Name = "Keyword plan", Rules = [FilenameRuleInput()],
+            Search = new ServiceInput.ResourceSearchInputModel {Keyword = "Mango"}
+        };
+        var plan = await _service.CreatePlanAsync(await ComparisonApi.ToModuleInputModel(create, properties));
+        var explicitGroup = new ServiceInput.ResourceSearchFilterGroupInputModel
+        {
+            Combinator = SearchCombinator.And, Filters = [new() { PropertyPool = PropertyPool.Internal,
+                PropertyId = (int)InternalProperty.DirectoryPath, Operation = SearchOperation.Contains, DbValue = "kept-" }]
+        };
+
+        async Task<ServiceView.ResourceSearchViewModel> ReadSavedQuery()
+        {
+            var saved = (await _service.GetPlanDbModelAsync(plan.Id))!.Value;
+            var view = await ComparisonApi.ToServiceViewModel(
+                saved.Plan, saved.Rules.Select(r => r.ToViewModel()).ToList(), properties, localizer, resources);
+            return view.Search!;
+        }
+        async Task SetSearch(string? keyword, ServiceInput.ResourceSearchFilterGroupInputModel? group)
+        {
+            var patch = new ServiceInput.ComparisonPlanPatchInputModel { Search = new() {Keyword = keyword, Group = group} };
+            await _service.UpdatePlanAsync(plan.Id, await ComparisonApi.ToModuleInputModel(patch, properties));
+        }
+        async Task<string[]> MatchedPaths()
+        {
+            await ExecutePlan(plan.Id);
+            var groups = (await _service.SearchResultGroupsAsync(plan.Id, new())).Data!;
+            var ids = groups.SelectMany(g => g.Members!).Select(m => m.ResourceId).ToArray();
+            return (await resources.GetByKeys(ids)).Select(r => Path.GetRelativePath(_testRoot, r.Path!).Replace('\\', '/')).ToArray();
+        }
+
+        var saved = await ReadSavedQuery();
+        Assert.AreEqual("Mango", saved.Keyword);
+        Assert.IsNull(saved.Group);
+        CollectionAssert.AreEquivalent(new[] {"kept-a/Mango", "kept-b/Mango", "excluded/Mango"}, await MatchedPaths());
+
+        await SetSearch("Apple", explicitGroup);
+        saved = await ReadSavedQuery();
+        Assert.AreEqual("Apple", saved.Keyword);
+        Assert.AreEqual((int)InternalProperty.DirectoryPath, saved.Group!.Filters!.Single().PropertyId);
+        Assert.IsFalse(saved.Group.Groups?.Any() == true);
+        CollectionAssert.AreEquivalent(new[] {"kept-a/Apple", "kept-b/Apple"}, await MatchedPaths());
+
+        await SetSearch(null, explicitGroup);
+        saved = await ReadSavedQuery();
+        Assert.IsNull(saved.Keyword);
+        Assert.AreEqual((int)InternalProperty.DirectoryPath, saved.Group!.Filters!.Single().PropertyId);
+        CollectionAssert.AreEquivalent(new[] {"kept-a/Apple", "kept-b/Apple", "kept-a/Mango", "kept-b/Mango"}, await MatchedPaths());
+
+        // An old plan with a filename condition contains no evidence that it was originally typed as a keyword.
+        explicitGroup.Filters![0].PropertyId = (int)InternalProperty.Filename;
+        explicitGroup.Filters[0].DbValue = "Apple";
+        await SetSearch(null, explicitGroup);
+        saved = await ReadSavedQuery();
+        Assert.IsNull(saved.Keyword);
+        Assert.AreEqual("Apple", saved.Group!.Filters!.Single().DbValue);
+        CollectionAssert.AreEquivalent(new[] {"kept-a/Apple", "kept-b/Apple", "excluded/Apple"}, await MatchedPaths());
     }
 
     [TestMethod]
@@ -339,6 +483,37 @@ public sealed class ComparisonServiceTests
         var memberIds = await _service.GetResultGroupResourceIdsAsync(results.Data![0].Id);
         Assert.AreEqual(2, memberIds.Count);
         Assert.AreEqual(2, memberIds.Distinct().Count());
+    }
+
+    [TestMethod]
+    public async Task InterruptedRerunKeepsOldSnapshotAndDeletionWhileScoringCannotResurrectMembers()
+    {
+        await SeedResources(("one", ["Dup"]), ("two", ["Dup"]), ("three", ["Dup"]));
+        var plan = await _service.CreatePlanAsync(new ComparisonPlanCreateInputModel
+        {
+            Name = "rerun", Threshold = 90, Rules = [FilenameRuleInput()]
+        });
+        await ExecutePlan(plan.Id);
+        var original = (await _service.SearchResultGroupsAsync(plan.Id, new())).Data!.Single();
+        Assert.AreEqual(3, original.MemberCount);
+        using var cancel = new CancellationTokenSource();
+        await Assert.ThrowsExceptionAsync<OperationCanceledException>(async () =>
+            await _service.ExecuteComparisonAsync(plan.Id, (_, _) => { cancel.Cancel(); return Task.CompletedTask; },
+                new PauseToken(), cancel.Token));
+        var retained = (await _service.SearchResultGroupsAsync(plan.Id, new())).Data!.Single();
+        Assert.AreEqual(original.Id, retained.Id);
+        Assert.AreEqual(3, retained.MemberCount);
+
+        var removed = original.Members!.First().ResourceId;
+        await _service.ExecuteComparisonAsync(plan.Id, async (_, _) =>
+        {
+            using var other = _sp.CreateScope();
+            await other.ServiceProvider.GetRequiredService<IResourceService>().DeleteByKeys([removed]);
+        }, new PauseToken(), CancellationToken.None);
+        var current = (await _service.SearchResultGroupsAsync(plan.Id, new())).Data!.Single();
+        Assert.AreEqual(2, current.MemberCount);
+        Assert.IsFalse(current.Members!.Any(m => m.ResourceId == removed));
+        Assert.AreEqual(1, (await _service.GetResultGroupPairsAsync(current.Id)).TotalCount);
     }
 
     [TestMethod]

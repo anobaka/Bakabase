@@ -47,12 +47,12 @@ const MarkDescription = ({ mark, className, label, priority }: Props) => {
       let typeLabel = label || "";
 
       // For property marks, append property name
-      if (mark.type === PathMarkType.Property && mark.property?.name) {
+      if (label && mark.type === PathMarkType.Property && mark.property?.name) {
         typeLabel = `${typeLabel}:${mark.property.name}`;
       }
 
       // For media library marks with fixed value, append library name
-      if (mark.type === PathMarkType.MediaLibrary) {
+      if (label && mark.type === PathMarkType.MediaLibrary) {
         const valueType = config.valueType ?? PropertyValueType.Fixed;
 
         const libraries = mark.mediaLibraries ?? (mark.mediaLibrary ? [mark.mediaLibrary] : []);

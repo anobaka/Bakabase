@@ -1,26 +1,56 @@
 import { Entry, EntryProperty } from "./Entry";
 import { IwFsType } from "@/sdk/constants";
 
+export interface DirectoryListingEntry {
+  relativePath: string;
+  isDirectory: boolean;
+  /** Display label when the source uses opaque segments for its relative paths. */
+  name?: string;
+  length?: number | null;
+  fileCount?: number;
+  /** Indexed sources can supply children up front, including unavailable paths. */
+  children?: readonly DirectoryListingEntry[];
+  expanded?: boolean;
+}
+
 export interface DirectoryListing {
-  entries: readonly { relativePath: string; isDirectory: boolean; length?: number | null }[];
+  entries: readonly DirectoryListingEntry[];
   childCount: number;
 }
 
 /** Read-only entries supplied by the caller. Paths are relative keys in this one source. */
-export interface ExplorerDirectoryPage {
+export interface ExplorerDirectorySource {
   directory: string;
+  /** Human-readable names when keys are opaque. */
+  directoryLabel?: string;
+  rootLabel?: string;
+  parentDirectory?: string;
   entries: DirectoryListing["entries"];
-  onNavigate: (directory: string) => void;
   loadChildren: (directory: string, signal: AbortSignal) => Promise<DirectoryListing>;
+  onNavigate?: (directory: string) => void;
 }
 
-export function pageChildren(parent: Entry, entries: DirectoryListing["entries"]) {
-  return entries.map(row => new Entry({
-    parent,
-    name: row.relativePath.slice(row.relativePath.lastIndexOf("/") + 1),
-    path: row.relativePath,
-    type: row.isDirectory ? IwFsType.Directory : IwFsType.Unknown,
-    size: row.length ?? undefined,
-    properties: [EntryProperty.Size],
-  }));
+/** Paged sources open a directory separately when its first listing is incomplete. */
+export interface ExplorerDirectoryPage extends ExplorerDirectorySource {
+  onNavigate: (directory: string) => void;
+}
+
+export function pageChildren(parent: Entry, entries: DirectoryListing["entries"], previous?: Readonly<Record<string, Entry>>): Entry[] {
+  return entries.map(row => {
+    const entry = new Entry({
+      parent,
+      name: row.name ?? row.relativePath.slice(row.relativePath.lastIndexOf("/") + 1),
+      path: row.relativePath,
+      type: row.isDirectory ? IwFsType.Directory : IwFsType.Unknown,
+      size: row.length ?? undefined,
+      fileCount: row.fileCount,
+      properties: [EntryProperty.Size],
+    });
+    if (row.children) {
+      entry.children = pageChildren(entry, row.children, previous);
+      entry.expanded = previous?.[entry.path]?.expanded ?? row.expanded ?? false;
+      entry.expireFilteredChildren();
+    }
+    return entry;
+  });
 }

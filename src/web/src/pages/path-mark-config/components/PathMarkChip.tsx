@@ -25,7 +25,6 @@ import {
   Tooltip,
   CircularProgress,
   formatDuration,
-  Checkbox,
   Button,
   toast,
 } from "@/components/bakaui";
@@ -36,11 +35,6 @@ import BApi from "@/sdk/BApi";
 
 export interface PathMarkChipProps {
   mark: BakabaseAbstractionsModelsDomainPathMark;
-  onClick?: () => void;
-  onContextMenu?: () => void;
-  selectable?: boolean;
-  selected?: boolean;
-  onSelectionChange?: (selected: boolean) => void;
   /** Allow long descriptions to wrap in bounded confirmation cards. */
   wrapContent?: boolean;
 }
@@ -133,15 +127,7 @@ const getMarkTypeColor = (type?: number) => {
   }
 };
 
-const PathMarkChip = ({
-  mark: propMark,
-  onClick,
-  onContextMenu,
-  selectable,
-  selected,
-  onSelectionChange,
-  wrapContent = false,
-}: PathMarkChipProps) => {
+const PathMarkChip = ({ mark: propMark, wrapContent = false }: PathMarkChipProps) => {
   const { t } = useTranslation();
   const [syncing, setSyncing] = useState(false);
 
@@ -182,24 +168,11 @@ const PathMarkChip = ({
 
   const chipContent = (
     <Chip
-      className={`cursor-pointer hover:opacity-80 ${isPendingDelete ? "line-through opacity-50" : ""} ${wrapContent ? "h-auto min-h-6 min-w-0 max-w-full whitespace-normal py-1" : ""}`}
+      className={`${isPendingDelete ? "line-through opacity-50" : ""} ${wrapContent ? "h-auto min-h-6 min-w-0 max-w-full whitespace-normal py-1" : ""}`}
       classNames={wrapContent ? { content: "min-w-0 whitespace-normal" } : undefined}
-      color={color as any}
+      color={color}
       size="sm"
       variant="flat"
-      onClick={() => {
-        if (selectable) {
-          onSelectionChange?.(!selected);
-        } else if (!isPendingDelete && onClick) {
-          onClick();
-        }
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        if (!selectable && !isPendingDelete && onContextMenu) {
-          onContextMenu();
-        }
-      }}
     >
       <div
         className={`flex gap-1 text-xs ${wrapContent ? "min-w-0 max-w-full items-start [&>svg]:mt-0.5 [&>svg]:shrink-0" : "items-center"}`}
@@ -215,15 +188,6 @@ const PathMarkChip = ({
     </Chip>
   );
 
-  if (selectable) {
-    return (
-      <div className="flex items-center gap-1">
-        <Checkbox isSelected={selected} size="sm" onValueChange={onSelectionChange} />
-        {chipContent}
-      </div>
-    );
-  }
-
   // Can sync if mark has an id and is not already syncing/running
   const canSync = mark.id && !syncing && !isMarkSyncing && !isPendingDelete;
 
@@ -231,7 +195,6 @@ const PathMarkChip = ({
     <Tooltip
       content={
         <div className="flex flex-col gap-1">
-          <span>{t("pathMarkConfig.tip.clickToEditRightClickDelete")}</span>
           {mark.syncStatus !== undefined && (
             <span className="text-xs opacity-80">
               {getSyncStatusTooltip(mark.syncStatus, t)}

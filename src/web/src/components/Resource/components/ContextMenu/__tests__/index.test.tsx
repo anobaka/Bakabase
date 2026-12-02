@@ -73,6 +73,46 @@ describe("resource context menu entry", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   });
 
+  it("keeps a resource menu in the nearest modal focus scope until an action is selected", async () => {
+    render(<div role="dialog" aria-label="Plan">
+      <section role="dialog" aria-label="Duplicate groups">
+        <ResourceContextMenu contextResource={{ id: 42, displayName: "Example" }} selectedResourceIds={[42]}>
+          <span>Resource cover</span>
+        </ResourceContextMenu>
+      </section>
+    </div>);
+    const dialog = screen.getByRole("dialog", { name: "Duplicate groups" });
+    fireEvent.contextMenu(screen.getByRole("group"), { clientX: 180, clientY: 110 });
+    const menu = await screen.findByRole("menu");
+    expect(menu.closest('[role="dialog"]')).toBe(dialog);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open folder" }));
+    expect(mocks.activate).toHaveBeenCalledOnce();
+    expect(dialog).toBeInTheDocument();
+  });
+
+  it("consumes Escape before the parent dialog's dismiss handler", async () => {
+    const dismiss = vi.fn();
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Simulate the containing dialog's bubbling Escape dismissal.
+    render(<div role="dialog" onKeyDown={event => { if (event.key === "Escape") dismiss(); }}>
+      <ResourceContextMenu selectedResourceIds={[42]}><span>Resource</span></ResourceContextMenu>
+    </div>);
+    const trigger = screen.getByRole("group");
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "F10", shiftKey: true });
+    // Escape can arrive before focus transfers to the first item.
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(dismiss).not.toHaveBeenCalled();
+    fireEvent.keyDown(trigger, { key: "F10", shiftKey: true });
+    const item = await screen.findByRole("menuitem", { name: "Open folder" });
+    await waitFor(() => expect(item).toHaveFocus());
+    fireEvent.keyDown(item, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    expect(dismiss).not.toHaveBeenCalled();
+    expect(trigger).toHaveFocus();
+    fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(dismiss).toHaveBeenCalledOnce();
+  });
+
   it.each([{ key: "ContextMenu" }, { key: "F10", shiftKey: true }])(
     "supports $key and returns focus to the resource on Escape",
     async (key) => {

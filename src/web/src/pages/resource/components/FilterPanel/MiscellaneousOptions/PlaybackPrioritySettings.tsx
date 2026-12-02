@@ -30,11 +30,13 @@ import {
 } from "react-icons/lu";
 
 import { Button } from "@/components/bakaui";
+import { useResourceSettingsFeedback } from "./resourceSettingsState";
 import { clientApi } from "@/core/clientApi";
 import { managedServerApi } from "@/features/federation/serverApi";
 import { PATH_MAPPINGS_SAVED_EVENT } from "@/features/federation/managedPathMappingTarget";
 import { useResourceOwner } from "@/features/management/resourceContext";
 import {
+  DEFAULT_PLAYBACK_PRIORITY,
   playbackMethodAvailability,
   usePlaybackPriority,
 } from "@/features/playback/playbackPriority";
@@ -80,7 +82,7 @@ function PriorityRow({
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex min-w-0 items-center gap-2 rounded-lg border border-divider px-2 py-2 ${isDragging ? "relative z-10 bg-content2" : "bg-content1"}`}
+      className={`behavior-priority-row ${isDragging ? "z-10 bg-content2" : ""}`}
     >
       <Button
         ref={setActivatorNodeRef}
@@ -107,20 +109,18 @@ function PriorityRow({
       <Icon
         aria-hidden
         size={17}
-        className={available ? "shrink-0 text-primary" : "shrink-0 text-default-400"}
+        className={`behavior-method-icon shrink-0 ${available ? "text-primary" : "text-default-400"}`}
       />
       <div className={`min-w-0 flex-1 ${available ? "" : "text-default-500"}`}>
         <span className="text-sm font-medium">{label}</span>
         {!available && (
-          <span className="ml-2 text-xs text-default-500">
-            {t("resource.playOrder.unavailable")}
-          </span>
+          <span className="behavior-unavailable">{t("resource.playOrder.unavailable")}</span>
         )}
         <p className="m-0 mt-0.5 text-xs leading-5 text-default-500">
           {t(`resource.playOrder.${method}.description`)}
         </p>
       </div>
-      <div className="flex shrink-0 flex-col sm:flex-row">
+      <div className="behavior-order-controls">
         <Button
           isIconOnly
           size="sm"
@@ -211,6 +211,7 @@ export default function PlaybackPrioritySettings({
   }, [desktop, remote, relay, mappingKey, remoteIds]);
 
   const priority = usePlaybackPriority();
+  const feedback = useResourceSettingsFeedback();
   const [pending, setPending] = useState<PlaybackMethod[]>();
   const saving = useRef(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -219,22 +220,13 @@ export default function PlaybackPrioritySettings({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const move = async (from: number, to: number) => {
-    if (
-      !priority.ready ||
-      saving.current ||
-      from < 0 ||
-      to < 0 ||
-      to >= order.length ||
-      from === to
-    )
-      return;
-    const next = arrayMove([...order], from, to);
+  const save = async (next: PlaybackMethod[]) => {
+    if (!priority.ready || saving.current) return;
     saving.current = true;
     setPending(next);
     setSaveFailed(false);
     try {
-      await priority.save(next);
+      await feedback(priority.save(next));
     } catch {
       setSaveFailed(true);
     } finally {
@@ -242,13 +234,26 @@ export default function PlaybackPrioritySettings({
       setPending(undefined);
     }
   };
+  const move = (from: number, to: number) => {
+    if (from >= 0 && to >= 0 && to < order.length && from !== to)
+      void save(arrayMove([...order], from, to));
+  };
+  const atDefault = order.every((method, index) => method === DEFAULT_PLAYBACK_PRIORITY[index]);
 
   return (
-    <section aria-label={t("resource.playOrder.title")} className="flex flex-col gap-3 py-1">
-      <div>
-        <h3 className="m-0 text-base font-semibold">{t("resource.playOrder.title")}</h3>
-        <p className="m-0 mt-1 text-sm text-default-600">{t("resource.playOrder.description")}</p>
+    <section aria-label={t("resource.playOrder.title")}>
+      <div className="behavior-section-heading">
+        <h3>{t("resource.settings.playback.order")}</h3>
+        <Button
+          size="sm"
+          variant="flat"
+          isDisabled={!priority.ready || !!pending || atDefault}
+          onPress={() => void save([...DEFAULT_PLAYBACK_PRIORITY])}
+        >
+          {t("resource.settings.playback.restore")}
+        </Button>
       </div>
+      <p className="behavior-setting-hint">{t("resource.playOrder.description")}</p>
       {priority.error && (
         <div role="alert" className="text-sm text-danger">
           {t("resource.playOrder.loadError")}{" "}
@@ -279,7 +284,7 @@ export default function PlaybackPrioritySettings({
         }}
       >
         <SortableContext items={[...order]} strategy={verticalListSortingStrategy}>
-          <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
+          <ol className="m-0 mt-2 flex list-none flex-col p-0">
             {order.map((method, index) => (
               <PriorityRow
                 key={method}

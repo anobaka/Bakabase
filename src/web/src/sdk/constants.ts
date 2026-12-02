@@ -1708,6 +1708,24 @@ export const PathMarkSyncStatusLabel: Record<PathMarkSyncStatus, string> = {
   [PathMarkSyncStatus.PendingDelete]: 'PendingDelete'
 };
 
+export enum PathMarkTransferResult {
+  Applied = 0,
+  AlreadyPresent = 1,
+  SourceChanged = 2
+}
+
+export const pathMarkTransferResults = [
+  { label: 'Applied', value: PathMarkTransferResult.Applied },
+  { label: 'AlreadyPresent', value: PathMarkTransferResult.AlreadyPresent },
+  { label: 'SourceChanged', value: PathMarkTransferResult.SourceChanged }
+] as const;
+
+export const PathMarkTransferResultLabel: Record<PathMarkTransferResult, string> = {
+  [PathMarkTransferResult.Applied]: 'Applied',
+  [PathMarkTransferResult.AlreadyPresent]: 'AlreadyPresent',
+  [PathMarkTransferResult.SourceChanged]: 'SourceChanged'
+};
+
 export enum PathMarkType {
   Resource = 1,
   Property = 2,
@@ -5219,6 +5237,21 @@ export const propertyValueMatchPolicies = [
 export const PropertyValueMatchPolicyLabel: Record<PropertyValueMatchPolicy, string> = {
   [PropertyValueMatchPolicy.MatchOnly]: 'MatchOnly',
   [PropertyValueMatchPolicy.AutoCreateOptions]: 'AutoCreateOptions'
+};
+
+export enum ComparisonPreferenceDimension {
+  MetadataCoverage = 1,
+  Size = 2
+}
+
+export const comparisonPreferenceDimensions = [
+  { label: 'MetadataCoverage', value: ComparisonPreferenceDimension.MetadataCoverage },
+  { label: 'Size', value: ComparisonPreferenceDimension.Size }
+] as const;
+
+export const ComparisonPreferenceDimensionLabel: Record<ComparisonPreferenceDimension, string> = {
+  [ComparisonPreferenceDimension.MetadataCoverage]: 'MetadataCoverage',
+  [ComparisonPreferenceDimension.Size]: 'Size'
 };
 
 export enum ComparisonMode {

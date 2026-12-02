@@ -3754,6 +3754,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/comparison/plan/{planId}/results/direct-matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GetComparisonDirectMatches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comparison/plan/{planId}/results/{groupId}/direct-pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetComparisonDirectPair"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/comparison/plan/{planId}/results/{groupId}/hide": {
         parameters: {
             query?: never;
@@ -8889,6 +8921,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/path-mark/{id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TransferPathMark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/path-mark/{id}/resource-change/preview": {
         parameters: {
             query?: never;
@@ -10995,6 +11043,38 @@ export interface paths {
         get: operations["PickRandomPlayableItem"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource/bulk-delete/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewResourceDeletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource/bulk-delete/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApplyReviewedResourceDeletion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13509,6 +13589,12 @@ export interface components {
         "Bakabase.Abstractions.Models.Domain.Constants.PathMarkSyncStatus": 0 | 1 | 2 | 3 | 4;
         /**
          * Format: int32
+         * @description [0: Applied, 1: AlreadyPresent, 2: SourceChanged]
+         * @enum {integer}
+         */
+        "Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult": 0 | 1 | 2;
+        /**
+         * Format: int32
          * @description [1: Resource, 2: Property, 3: MediaLibrary]
          * @enum {integer}
          */
@@ -14275,6 +14361,15 @@ export interface components {
         "Bakabase.Abstractions.Models.Input.RefreshResourcesCacheInputModel": {
             ids: number[];
         };
+        "Bakabase.Abstractions.Models.Input.ResourceDeletionComparisonGroup": {
+            /** Format: int32 */
+            planId: number;
+            /** Format: int32 */
+            groupId: number;
+            /** Format: int32 */
+            keeperResourceId: number;
+            resourceIds: number[];
+        };
         "Bakabase.Abstractions.Models.Input.ResourceMarkChangePreview": {
             revision: string;
             retired: components["schemas"]["Bakabase.Abstractions.Models.Input.RetiredResourceRecord"][];
@@ -14333,6 +14428,12 @@ export interface components {
             id: number;
             path: string;
             protected: boolean;
+        };
+        "Bakabase.Abstractions.Models.Input.ReviewedResourceDeletionInput": {
+            ids: number[];
+            deleteFiles: boolean;
+            comparisonGroups?: components["schemas"]["Bakabase.Abstractions.Models.Input.ResourceDeletionComparisonGroup"][];
+            revision?: string;
         };
         "Bakabase.Abstractions.Models.Input.ThirdPartyContentTrackerDailyHistoryInputModel": {
             domainKey: string;
@@ -14411,6 +14512,39 @@ export interface components {
             matchedPathCount: number;
             /** Format: int32 */
             alreadyCollectedCount: number;
+        };
+        "Bakabase.Abstractions.Models.View.ResourceDeletionFailure": {
+            /** Format: int32 */
+            id: number;
+            reason: string;
+            operation?: string;
+            /** Format: int32 */
+            nativeCode?: number;
+            nativeDomain?: string;
+            nativeMessage?: string;
+        };
+        "Bakabase.Abstractions.Models.View.ResourceDeletionOutcome": {
+            deletedIds: number[];
+            failedIds: number[];
+            reviewChanged: boolean;
+            selectionChanged: boolean;
+            recoveryPaths?: string[];
+            keptFiles?: components["schemas"]["Bakabase.Abstractions.Models.View.ResourceDeletionReviewItem"][];
+            failedItems?: components["schemas"]["Bakabase.Abstractions.Models.View.ResourceDeletionFailure"][];
+        };
+        "Bakabase.Abstractions.Models.View.ResourceDeletionReview": {
+            revision: string;
+            items: components["schemas"]["Bakabase.Abstractions.Models.View.ResourceDeletionReviewItem"][];
+            selectionChanged: boolean;
+            recordOnlyRevision?: string;
+            directFileRevision?: string;
+        };
+        "Bakabase.Abstractions.Models.View.ResourceDeletionReviewItem": {
+            /** Format: int32 */
+            id: number;
+            path?: string;
+            action: string;
+            reason?: string;
         };
         "Bakabase.Abstractions.Models.View.ResourceMoveBatchCounts": {
             /** Format: int32 */
@@ -17581,6 +17715,7 @@ export interface components {
             id: number;
             name: string;
             search?: components["schemas"]["Bakabase.Abstractions.Models.Domain.ResourceSearch"];
+            preferenceWeights: components["schemas"]["Bakabase.Modules.Comparison.Models.Domain.ComparisonPreferenceWeight"][];
             /** Format: double */
             threshold: number;
             rules: components["schemas"]["Bakabase.Modules.Comparison.Models.Domain.ComparisonRule"][];
@@ -17588,6 +17723,17 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             lastRunAt?: string;
+        };
+        /**
+         * Format: int32
+         * @description [1: MetadataCoverage, 2: Size]
+         * @enum {integer}
+         */
+        "Bakabase.Modules.Comparison.Models.Domain.ComparisonPreferenceDimension": 1 | 2;
+        "Bakabase.Modules.Comparison.Models.Domain.ComparisonPreferenceWeight": {
+            dimension: components["schemas"]["Bakabase.Modules.Comparison.Models.Domain.ComparisonPreferenceDimension"];
+            /** Format: int32 */
+            weight: number;
         };
         "Bakabase.Modules.Comparison.Models.Domain.ComparisonRule": {
             /** Format: int32 */
@@ -17623,6 +17769,12 @@ export interface components {
          * @enum {integer}
          */
         "Bakabase.Modules.Comparison.Models.Domain.Constants.NullValueBehavior": 0 | 1 | 2;
+        "Bakabase.Modules.Comparison.Models.Input.ComparisonKeeperInputModel": {
+            /** Format: int32 */
+            groupId: number;
+            /** Format: int32 */
+            keeperResourceId: number;
+        };
         "Bakabase.Modules.Comparison.Models.Input.ComparisonRuleInputModel": {
             /** Format: int32 */
             order: number;
@@ -17641,6 +17793,19 @@ export interface components {
             oneNullBehavior: components["schemas"]["Bakabase.Modules.Comparison.Models.Domain.Constants.NullValueBehavior"];
             bothNullBehavior: components["schemas"]["Bakabase.Modules.Comparison.Models.Domain.Constants.NullValueBehavior"];
         };
+        "Bakabase.Modules.Comparison.Models.View.ComparisonDirectMatchViewModel": {
+            /** Format: int32 */
+            resourceId: number;
+            /** Format: double */
+            totalScore: number;
+        };
+        "Bakabase.Modules.Comparison.Models.View.ComparisonDirectMatchesViewModel": {
+            /** Format: int32 */
+            groupId: number;
+            /** Format: int32 */
+            keeperResourceId: number;
+            matches: components["schemas"]["Bakabase.Modules.Comparison.Models.View.ComparisonDirectMatchViewModel"][];
+        };
         "Bakabase.Modules.Comparison.Models.View.ComparisonResultGroupMemberViewModel": {
             /** Format: int32 */
             id: number;
@@ -17648,6 +17813,10 @@ export interface components {
             groupId: number;
             /** Format: int32 */
             resourceId: number;
+            /** Format: int64 */
+            sizeBytes?: number;
+            /** Format: double */
+            preferenceScore?: number;
             isSuggestedPrimary: boolean;
         };
         "Bakabase.Modules.Comparison.Models.View.ComparisonResultGroupViewModel": {
@@ -22707,6 +22876,7 @@ export interface components {
         "Bakabase.Service.Models.Input.ComparisonPlanCreateInputModel": {
             name: string;
             search?: components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchInputModel"];
+            preferenceWeights?: components["schemas"]["Bakabase.Modules.Comparison.Models.Domain.ComparisonPreferenceWeight"][];
             /** Format: double */
             threshold: number;
             rules: components["schemas"]["Bakabase.Modules.Comparison.Models.Input.ComparisonRuleInputModel"][];
@@ -22714,6 +22884,7 @@ export interface components {
         "Bakabase.Service.Models.Input.ComparisonPlanPatchInputModel": {
             name?: string;
             search?: components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchInputModel"];
+            preferenceWeights?: components["schemas"]["Bakabase.Modules.Comparison.Models.Domain.ComparisonPreferenceWeight"][];
             /** Format: double */
             threshold?: number;
             rules?: components["schemas"]["Bakabase.Modules.Comparison.Models.Input.ComparisonRuleInputModel"][];
@@ -23196,6 +23367,7 @@ export interface components {
             id: number;
             name: string;
             search?: components["schemas"]["Bakabase.Service.Models.View.ResourceSearchViewModel"];
+            preferenceWeights: components["schemas"]["Bakabase.Modules.Comparison.Models.Domain.ComparisonPreferenceWeight"][];
             /** Format: double */
             threshold: number;
             rules: components["schemas"]["Bakabase.Modules.Comparison.Models.View.ComparisonRuleViewModel"][];
@@ -24121,6 +24293,12 @@ export interface components {
             message?: string;
             data?: components["schemas"]["Bakabase.Modules.Collection.Abstractions.Models.Domain.ResourceCollection"][];
         };
+        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Comparison.Models.View.ComparisonDirectMatchesViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.Comparison.Models.View.ComparisonDirectMatchesViewModel"][];
+        };
         "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.DataCard.Abstractions.Models.Domain.DataCardType]": {
             /** Format: int32 */
             code: number;
@@ -24691,6 +24869,12 @@ export interface components {
             message?: string;
             data: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.InitializationContentType"];
         };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult"];
+        };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.DLsiteWorkLaunchTarget]": {
             /** Format: int32 */
             code: number;
@@ -24810,6 +24994,18 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Abstractions.Models.View.QuickImportReceipt"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.ResourceDeletionOutcome]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Abstractions.Models.View.ResourceDeletionOutcome"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.ResourceDeletionReview]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Abstractions.Models.View.ResourceDeletionReview"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.ResourceMoveBatchDetailViewModel]": {
             /** Format: int32 */
@@ -25338,6 +25534,12 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Modules.Comparison.Models.View.ComparisonResultGroupViewModel"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Comparison.Models.View.ComparisonResultPairViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.Comparison.Models.View.ComparisonResultPairViewModel"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.DataCard.Abstractions.Models.Domain.DataCardInitialDataPreview]": {
             /** Format: int32 */
@@ -33892,6 +34094,65 @@ export interface operations {
                     "text/plain": components["schemas"]["Bakabase.Modules.Comparison.Models.View.ComparisonResultPairsResponse"];
                     "application/json": components["schemas"]["Bakabase.Modules.Comparison.Models.View.ComparisonResultPairsResponse"];
                     "text/json": components["schemas"]["Bakabase.Modules.Comparison.Models.View.ComparisonResultPairsResponse"];
+                };
+            };
+        };
+    };
+    GetComparisonDirectMatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Modules.Comparison.Models.Input.ComparisonKeeperInputModel"][];
+                "application/json": components["schemas"]["Bakabase.Modules.Comparison.Models.Input.ComparisonKeeperInputModel"][];
+                "text/json": components["schemas"]["Bakabase.Modules.Comparison.Models.Input.ComparisonKeeperInputModel"][];
+                "application/*+json": components["schemas"]["Bakabase.Modules.Comparison.Models.Input.ComparisonKeeperInputModel"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Comparison.Models.View.ComparisonDirectMatchesViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Comparison.Models.View.ComparisonDirectMatchesViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Comparison.Models.View.ComparisonDirectMatchesViewModel]"];
+                };
+            };
+        };
+    };
+    GetComparisonDirectPair: {
+        parameters: {
+            query?: {
+                keeperResourceId?: number;
+                resourceId?: number;
+            };
+            header?: never;
+            path: {
+                planId: number;
+                groupId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Comparison.Models.View.ComparisonResultPairViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Comparison.Models.View.ComparisonResultPairViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Comparison.Models.View.ComparisonResultPairViewModel]"];
                 };
             };
         };
@@ -44353,6 +44614,34 @@ export interface operations {
             };
         };
     };
+    TransferPathMark: {
+        parameters: {
+            query?: {
+                sourcePath?: string;
+                destinationPath?: string;
+                copy?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult]"];
+                };
+            };
+        };
+    };
     PreviewResourceMarkChange: {
         parameters: {
             query?: never;
@@ -48305,6 +48594,64 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.PlayableItemPick]"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.PlayableItemPick]"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.PlayableItemPick]"];
+                };
+            };
+        };
+    };
+    PreviewResourceDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Abstractions.Models.Input.ReviewedResourceDeletionInput"];
+                "application/json": components["schemas"]["Bakabase.Abstractions.Models.Input.ReviewedResourceDeletionInput"];
+                "text/json": components["schemas"]["Bakabase.Abstractions.Models.Input.ReviewedResourceDeletionInput"];
+                "application/*+json": components["schemas"]["Bakabase.Abstractions.Models.Input.ReviewedResourceDeletionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.ResourceDeletionReview]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.ResourceDeletionReview]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.ResourceDeletionReview]"];
+                };
+            };
+        };
+    };
+    ApplyReviewedResourceDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Abstractions.Models.Input.ReviewedResourceDeletionInput"];
+                "application/json": components["schemas"]["Bakabase.Abstractions.Models.Input.ReviewedResourceDeletionInput"];
+                "text/json": components["schemas"]["Bakabase.Abstractions.Models.Input.ReviewedResourceDeletionInput"];
+                "application/*+json": components["schemas"]["Bakabase.Abstractions.Models.Input.ReviewedResourceDeletionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.ResourceDeletionOutcome]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.ResourceDeletionOutcome]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.ResourceDeletionOutcome]"];
                 };
             };
         };

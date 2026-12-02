@@ -254,7 +254,7 @@
     border-radius: 8px;
     background: hsl(var(--heroui-default-100) / 0.45);
 
-    > button {
+    > button, .file-explorer-view-tools > button {
       min-width: 28px;
       height: 28px;
       min-height: 28px;

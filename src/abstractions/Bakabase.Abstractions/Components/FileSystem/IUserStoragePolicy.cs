@@ -9,6 +9,9 @@ public interface IUserStoragePolicy
     void EnsurePathAllowed(string path, UserStoragePurpose purpose = UserStoragePurpose.UserFiles);
     /// <summary>Checks a directory entry before moving, renaming or deleting the whole directory.</summary>
     void EnsureTreeMutationAllowed(string path);
+    /// <summary>Whether an absolute tree includes a storage root or is inside a protected read-only root.</summary>
+    bool IntersectsDeletionBoundary(string fullPath) =>
+        UserStoragePolicy.IntersectsNativeOrConfiguredRoot(fullPath, GetRoots());
 }
 
 public enum UserStoragePurpose

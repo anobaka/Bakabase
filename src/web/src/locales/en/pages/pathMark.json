@@ -1,1 +1,8 @@
-{}
+{
+  "pathMark.transfer.samePath": "Choose a different path.",
+  "pathMark.transfer.copied": "Copied the mark to {{path}}",
+  "pathMark.transfer.moved": "Moved the mark to {{path}}",
+  "pathMark.transfer.alreadyPresent": "{{path}} already has this mark.",
+  "pathMark.transfer.sourceChanged": "This mark was moved or removed. Select it again.",
+  "pathMark.transfer.failed": "Could not transfer the mark. Try again."
+}

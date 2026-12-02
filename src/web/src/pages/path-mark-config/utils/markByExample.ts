@@ -1,3 +1,5 @@
+import { markPathKey } from "./markPathKey";
+
 /**
  * Marking by example: you point at one folder you already have and say "everything at this level
  * is a resource", instead of working out which layer number that is.
@@ -29,18 +31,12 @@ export const normalizePath = (path: string): string => {
  * is the backend's, not a new one.
  */
 export const layerBetween = (rootPath: string, samplePath: string): number | null => {
-  const root = segmentsOf(rootPath);
-  const sample = segmentsOf(samplePath);
+  const root = markPathKey(rootPath);
+  const sample = markPathKey(samplePath);
+  const prefix = root.endsWith("/") ? root : root + "/";
+  if (!sample.startsWith(prefix) || root === sample) return null;
 
-  if (sample.length <= root.length) return null;
-
-  for (let i = 0; i < root.length; i++) {
-    // Case-insensitively, because the same folder is spelled both ways on Windows and a mismatch
-    // here would silently offer no ancestors at all.
-    if (root[i].toLowerCase() !== sample[i].toLowerCase()) return null;
-  }
-
-  return sample.length - root.length;
+  return segmentsOf(sample).length - segmentsOf(root).length;
 };
 
 /** One place the mark could go, and what its layer would be. */
@@ -66,13 +62,18 @@ export const markByExampleCandidates = (
 ): MarkByExampleCandidate[] => {
   const segments = segmentsOf(samplePath);
   const normalized = normalizePath(samplePath);
+  const isUnc = normalized.startsWith("//");
   const isWindows = /^[a-z]:$/i.test(segments[0] ?? "");
   const candidates: MarkByExampleCandidate[] = [];
 
-  // Down to 1, not 0: the sample's own folder is not somewhere a mark about the sample can go.
-  for (let depth = segments.length - 1; depth >= 1; depth--) {
+  // A UNC share is the outermost usable anchor; its server is not a folder.
+  for (let depth = segments.length - 1; depth >= (isUnc ? 2 : 1); depth--) {
     const joined = segments.slice(0, depth).join("/");
-    const rootPath = isWindows ? joined : `/${joined}`;
+    const rootPath = isWindows
+      ? depth === 1
+        ? `${joined}/`
+        : joined
+      : (isUnc ? "//" : "/") + joined;
     const layer = layerBetween(rootPath, normalized);
 
     if (layer == null) continue;

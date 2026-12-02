@@ -1,5 +1,5 @@
 import type { IEntryFilter } from "@/core/models/FileExplorer/Entry";
-import type { ExplorerDirectoryPage } from "./DirectoryPage";
+import type { ExplorerDirectorySource } from "./DirectoryPage";
 import type { BTask } from "@/core/models/BTask";
 
 import diff from "deep-diff";
@@ -420,7 +420,7 @@ class RootEntry extends Entry {
     path?: string,
     showHiddenFiles: boolean = false,
     private watchChanges: boolean | "poll" = true,
-    readonly directoryPage?: ExplorerDirectoryPage,
+    readonly directoryPage?: ExplorerDirectorySource,
   ) {
     super({ path });
     this.root = this;

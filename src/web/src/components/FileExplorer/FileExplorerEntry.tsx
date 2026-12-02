@@ -1,7 +1,10 @@
 "use client";
 import type { IEntryFilter } from "@/core/models/FileExplorer/Entry";
+import type { ExplorerRowPresentation } from "./entryPresentation";
+import { entryDropHandlers, isExplorerBadgeTarget } from "./entryPresentation";
+import { thumbnailEntry } from "./thumbnailSource";
+import EntryBadges from "./components/EntryBadges";
 import type { Capability } from "./models";
-import type { BakabaseInsideWorldBusinessComponentsFileExplorerIwFsEntry } from "@/sdk/Api";
 import type { EditableFileNameRef } from "./components/EditableFileName";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -15,9 +18,11 @@ import { List } from "react-virtualized";
 import { FiMoreHorizontal, FiPlayCircle } from "react-icons/fi";
 import { LuListVideo } from "react-icons/lu";
 
+import useExplorerPlayback from "./useExplorerPlayback";
 import OperationButton from "./components/OperationButton";
 import EditableFileName from "./components/EditableFileName";
 import RightOperations from "./components/RightOperations";
+import DirectoryEntryButton from "./components/DirectoryEntryButton";
 
 import { Tooltip, toast } from "@/components/bakaui";
 import { BTaskStatus, IconType, IwFsType } from "@/sdk/constants";
@@ -35,8 +40,6 @@ import {
 import { pageChildren } from "@/core/models/FileExplorer/DirectoryPage";
 import { buildLogger, humanFileSize, standardizePath, uuidv4 } from "@/components/utils";
 import FileSystemEntryIcon from "@/components/FileSystemEntryIcon";
-import MediaPlayer from "@/components/MediaPlayer";
-import { MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY } from "@/components/Window/persistence";
 import BApi from "@/sdk/BApi";
 import { localizeBTask } from "@/core/bTaskLocalization";
 import "./FileExplorerEntry.scss";
@@ -54,7 +57,7 @@ import { useUserStorageStore } from "@/stores/userStorage";
 const VIRTUAL_LIST_OVERSCAN_ROW_COUNT = 5;
 const RESIZE_DEBOUNCE_MS = 100;
 
-export type FileExplorerEntryProps = {
+export type FileExplorerEntryProps = ExplorerRowPresentation & {
   entry: Entry;
   onDoubleClick?: (event: React.MouseEvent, entry: Entry) => void;
   /*
@@ -74,6 +77,10 @@ export type FileExplorerEntryProps = {
   onLoadFail?: (rsp: { code?: number; message?: string }, entry: Entry) => void;
 
   afterPlayedFirstFile?: (entry: Entry) => void;
+  onActivateFile?: (relativePath: string) => void;
+  fileActionIcon?: React.ReactNode;
+  /** The grid consumes the root model directly, bypassing recursive list rows. */
+  externalChildren?: boolean;
 
   // Render props for custom decorations
   renderAfterName?: (entry: Entry) => React.ReactNode;
@@ -97,6 +104,10 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     onLoadFail = (rsp, entry) => {},
     expandable = true,
     afterPlayedFirstFile,
+    onActivateFile,
+    fileActionIcon,
+    externalChildren,
+    getEntryBadges, getEntryHighlight, getEntryDropProps, onInspectEntry,
     renderAfterName,
     renderBeforeRightOperations,
     onEnterDirectory,
@@ -106,7 +117,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
 
   // Use global clipboard store for visual indicators
   const clipboardStore = useFileExplorerClipboardStore();
-  const { createPortal, createWindow } = useBakabaseContext();
+  const { createPortal } = useBakabaseContext();
+  const { play, playFirstFile } = useExplorerPlayback(capabilities, afterPlayedFirstFile);
 
   const [entry, setEntry] = useState(propsEntry);
   const storageRootLabel = useUserStorageStore((state) =>
@@ -115,6 +127,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
       : undefined,
   );
   const entryRef = useRef(entry);
+  const dragStartedOnBadge = useRef(false);
+  const boundRef = useRef<Entry["ref"]>();
   const mountedRef = useRef(true);
 
   // Memoize logger to avoid recreation on each render
@@ -196,9 +210,10 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
       setLoading: (value) => {
         if (mountedRef.current) setLoading(value);
       },
-      playFirstFile,
+      playFirstFile: () => playFirstFile(e),
       beginRename: () => editableFileNameRef.current?.beginRename(),
     };
+    boundRef.current = e.ref;
     e.recalculateChildrenWidth();
 
     log(
@@ -269,6 +284,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     return () => {
       mountedRef.current = false;
       childrenRequest.current?.abort();
+      if (entryRef.current.ref === boundRef.current) entryRef.current.ref = undefined;
       entryRef.current.dispose().catch((cause) => log("Failed to dispose entry", cause));
       clearTimeout(resizeDebounceRef.current);
       resizeObserver.disconnect();
@@ -340,27 +356,43 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
         EntryStatus[e.status],
       );
 
-      // Use shallow compare instead of deep-diff for better performance
+      // Supplied files have one fixed-height action. Only directories need the
+      // recursive entry lifecycle, children viewport and resize observers.
+      if (onActivateFile && !e.isDirectoryOrDrive) {
+        return (
+          <DirectoryEntryButton
+            key={e.id}
+            expanded={false}
+            fileActionIcon={fileActionIcon}
+            isDirectory={false}
+            name={e.name}
+            path={e.path}
+            style={style}
+            onPress={() => onActivateFile(e.path)}
+          />
+        );
+      }
+      // Preserve the style identity for recursively rendered rows.
       const prevStyle = childrenStylesRef.current[e.path];
-
       if (!shallowStyleEqual(prevStyle, style)) {
         childrenStylesRef.current[e.path] = { ...style, id: uuidv4() };
       }
-
-      const s = childrenStylesRef.current[e.path];
-
       return (
         <MemoFileExplorerEntry
           key={e.id}
           afterPlayedFirstFile={afterPlayedFirstFile}
+          onActivateFile={onActivateFile}
+          fileActionIcon={fileActionIcon}
           capabilities={capabilities}
           entry={e}
           expandable={expandable}
           onRowMount={onRowMount}
           filter={filter}
+          getEntryBadges={getEntryBadges} getEntryDropProps={getEntryDropProps}
+          getEntryHighlight={getEntryHighlight} onInspectEntry={onInspectEntry}
           renderAfterName={renderAfterName}
           renderBeforeRightOperations={renderBeforeRightOperations}
-          style={s}
+          style={childrenStylesRef.current[e.path]}
           switchSelective={switchSelective}
           onContextMenu={onContextMenu}
           onDoubleClick={onDoubleClick}
@@ -376,9 +408,12 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
       onDoubleClick,
       renderAfterName,
       renderBeforeRightOperations,
+      getEntryBadges, getEntryHighlight, getEntryDropProps, onInspectEntry,
       shallowStyleEqual,
       log,
       afterPlayedFirstFile,
+      onActivateFile,
+      fileActionIcon,
       capabilities,
       filter,
       switchSelective,
@@ -396,6 +431,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
   }, []);
 
   const virtualListRef = useRef<List | null>(null);
+  const lastListInstance = useRef<List | null>(null);
+  const listScrollTop = useRef(0);
 
   /**
    * Height of only one row will cause the full-re-rendering of the list, so we do not need to render a specific child.
@@ -425,9 +462,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
 
       log(`Recalculated children size: ${newWidth}x${newHeight}`);
 
-      for (let i = 0; i < entryRef.current.filteredChildren.length; i++) {
-        virtualListRef.current?.recomputeRowHeights(i);
-      }
+      // react-virtualized invalidates all offsets from this index onward.
+      virtualListRef.current?.recomputeRowHeights(0);
 
       forceUpdate();
     }
@@ -440,6 +476,10 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
   useEffect(() => {
     contentHeightChanged.current?.(entryRef.current.filteredChildren.reduce((height, child) => height + child.totalHeight, 0));
   }, [entry, childrenVersion, loading, initializing]);
+
+  useEffect(() => {
+    if (externalChildren && entry.children) onChildrenLoaded?.(entry);
+  }, [entry, childrenVersion, externalChildren]);
 
   const collapse = useCallback(() => {
     if (entryRef.current.expanded) {
@@ -482,6 +522,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
               // A large directory has its own pagination controls when entered. Never
               // silently show an incomplete subtree as the contents of the directory.
               if (listing.childCount > listing.entries.length) {
+                if (!source.onNavigate) throw new Error(t("fileExplorer.directory.loadFailed"));
                 source.onNavigate(requestedEntry.path);
                 return false;
               }
@@ -584,93 +625,6 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     return;
   }, [createPortal, t, i18n.language]);
 
-  const play = useCallback((entry: Entry) => {
-    // MediaPlayer now handles directories and compressed files internally
-    // by auto-expanding them when there's a single entry of that type
-    const mediaEntry: BakabaseInsideWorldBusinessComponentsFileExplorerIwFsEntry = {
-      path: entry.path,
-      name: entry.name,
-      meaningfulName: entry.meaningfulName || entry.name,
-      ext: entry.ext,
-      type: entry.type,
-      passwordsForDecompressing: entry.passwordsForDecompressing || [],
-    };
-
-    log("Play", mediaEntry);
-
-    createWindow(
-      MediaPlayer,
-      {
-        entries: [mediaEntry],
-        defaultActiveIndex: 0,
-      },
-      {
-        title: entry.meaningfulName || entry.name,
-        persistenceKey: MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY,
-        persistent: true,
-      },
-    );
-  }, []);
-
-  const playFirstFile = useCallback(async () => {
-    if (
-      !(
-        ((entryRef.current.childrenCount && entryRef.current.childrenCount > 0) ||
-          !entryRef.current.isDirectoryOrDrive) &&
-        capabilities?.includes("play-first-file")
-      )
-    ) {
-      return;
-    }
-
-    const rsp = await BApi.file.getFirstFileByExtension({
-      path: entryRef.current.path,
-    });
-    const files = rsp.data ?? [];
-
-    if (files.length == 0) {
-      toast.danger(t<string>("fileExplorer.error.noFilesUnderPath"));
-    } else {
-      if (files.length == 1) {
-        await BApi.tool.openFile({ path: files[0] });
-        afterPlayedFirstFile?.(entryRef.current);
-      } else {
-        const modal = createPortal(Modal, {
-          size: "lg",
-          defaultVisible: true,
-          title: t("fileExplorer.modal.multipleFileTypesFound"),
-          children: (
-            <div className="flex flex-col gap-2">
-              <div>{t<string>("fileExplorer.tip.pleaseSelectOneToOpen")}</div>
-              <div className="flex flex-wrap gap-1">
-                {files.map((x) => {
-                  const segments = x.split(".");
-
-                  return (
-                    <Tooltip key={x} className="max-w-[600px]" content={x}>
-                      <Button
-                        onPress={async () => {
-                          await BApi.tool.openFile({ path: x });
-                          afterPlayedFirstFile?.(entryRef.current);
-                          modal.destroy();
-                        }}
-                      >
-                        {segments[segments.length - 1]}
-                      </Button>
-                    </Tooltip>
-                  );
-                })}
-              </div>
-            </div>
-          ),
-          footer: {
-            actions: ["cancel"],
-          },
-        });
-      }
-    }
-  }, [capabilities, t, createPortal, afterPlayedFirstFile]);
-
   // log('Rendering', 'children width', entryRef.current.childrenWidth, domRef.current?.clientWidth, domRef.current, entryRef.current);
   // log(132132321, entryRef.current.task);
   // {entryRef.current.expanded &&
@@ -690,6 +644,10 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
   const bytes = entry.type !== IwFsType.Invalid && entry.properties.includes(EntryProperty.Size) ?
     entry.size : undefined;
   const size = bytes != null && Number.isFinite(bytes) && bytes >= 0 ? humanFileSize(bytes, false) : undefined;
+  const displayEntry = thumbnailEntry(entry);
+  const badges = !entry.isRoot && !entry.passive ? getEntryBadges?.(displayEntry) : undefined;
+  const highlight = !entry.isRoot && getEntryHighlight?.(displayEntry);
+  const drop = !entry.isRoot && !entry.passive ? entryDropHandlers(getEntryDropProps?.(displayEntry)) : undefined;
   const rowWidth = entry.parent?.childrenWidth;
   const useOverflow = rowWidth != null && rowWidth > 0 && rowWidth <= 560 &&
     !entry.passive && capabilities?.some(c =>
@@ -705,7 +663,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
                 aria-label={t("fileExplorer.tip.quickPreviewUsingDefaultApp")}
                 onClick={async (e) => {
                   e.stopPropagation();
-                  playFirstFile();
+                  void playFirstFile(entry);
                 }}
               >
                 <FiPlayCircle aria-hidden />
@@ -749,7 +707,22 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
         onDoubleClick?.(e, entryRef.current);
       }}
     >
-      {!entryRef.current.isRoot && (
+      {!entryRef.current.isRoot && onActivateFile && (
+        <DirectoryEntryButton
+          expanded={entry.expanded}
+          fileActionIcon={fileActionIcon}
+          fileCount={entry.fileCount}
+          isDirectory={entry.isDirectoryOrDrive}
+          name={entry.name}
+          path={entry.path}
+          onPress={() => {
+            if (!entry.isDirectoryOrDrive) onActivateFile(entry.path);
+            else if (entry.expanded) collapse();
+            else void expand();
+          }}
+        />
+      )}
+      {!entryRef.current.isRoot && !onActivateFile && (
         <div
           className="entry-main-container relative w-full shrink-0 border-b border-[var(--theme-file-processor-entry-divider)]"
           style={{ height: MainLineHeight, minHeight: MainLineHeight, maxHeight: MainLineHeight }}
@@ -763,6 +736,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
           <div
             ref={setRowElement}
             data-entry-path={entry.path}
+            data-highlighted={highlight || undefined}
             aria-pressed={entry.selected}
             className={`entry-main entry-keydown-listener flex items-center relative mx-0.5 rounded-md border-l-2 border-l-transparent ${entry.selected ? "selected" : ""} ${isDragOver ? "bg-primary/20 border-l-primary" : ""} ${clipboardStore.paths.includes(entry.path) ? (clipboardStore.mode === "cut" ? "opacity-50 border-l-warning" : "border-l-success") : ""}`}
             draggable={
@@ -772,6 +746,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
             }
             role="button"
             tabIndex={0}
+            onPointerDownCapture={event => { dragStartedOnBadge.current = isExplorerBadgeTarget(event.target); }}
+            onMouseDownCapture={event => { dragStartedOnBadge.current = isExplorerBadgeTarget(event.target); }}
             onClick={() => {
               const r = !switchSelective || switchSelective(entryRef.current);
 
@@ -784,6 +760,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
               }
             }}
             onKeyDown={(e) => {
+              if (isExplorerBadgeTarget(e.target)) return;
               if (e.key === "Enter" || e.key === " ") {
                 if ((e.target as Element).closest("button, input, [data-row-actions]")) {
                   e.stopPropagation();
@@ -813,10 +790,14 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
               }
               onContextMenu(e, entryRef.current);
             }}
-            onDragLeave={() => {
+            onDragEnter={drop?.onDragEnter}
+            onDragLeave={e => {
+              drop?.onDragLeave?.(e);
               setIsDragOver(false);
             }}
             onDragOver={(e) => {
+              drop?.onDragOver?.(e);
+              if (e.defaultPrevented) return;
               e.stopPropagation();
               if (
                 capabilities?.includes("move") &&
@@ -833,6 +814,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
             onDragStart={(e) => {
               e.stopPropagation();
               if (
+                dragStartedOnBadge.current ||
                 !capabilities?.includes("move") ||
                 entryRef.current.isDrive ||
                 entryRef.current.passive
@@ -844,6 +826,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
               e.dataTransfer.effectAllowed = "copyMove";
             }}
             onDrop={(e) => {
+              drop?.onDrop?.(e);
+              if (e.defaultPrevented) return;
               e.preventDefault();
               e.stopPropagation();
               setIsDragOver(false);
@@ -907,6 +891,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
                 name={entry.name}
                 path={entry.path}
               />
+              {highlight && <span className="explorer-list-highlight">{highlight}</span>}
+              {badges && <EntryBadges entry={displayEntry} badges={badges} onInspectEntry={onInspectEntry} />}
               {renderAfterName && (
                 <div role="presentation" className="entry-decoration" onClick={e => e.stopPropagation()}
                   onContextMenu={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}
@@ -950,7 +936,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
           </div>
         </div>
       )}
-      {entryRef.current.expanded &&
+      {entryRef.current.expanded && !(externalChildren && entry.children) &&
         (entryRef.current.filteredChildren?.length > 0 ? (
           <div
             className={`children-container flex-1 overflow-hidden ${
@@ -965,6 +951,10 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
                   log("VirtualList ref", r);
                   virtualListRef.current = r;
                   if (r) {
+                    if (lastListInstance.current !== r && listScrollTop.current > 0) {
+                      r.scrollToPosition?.(listScrollTop.current);
+                    }
+                    lastListInstance.current = r;
                     if (pendingRenderingRef.current) {
                       pendingRenderingRef.current = false;
                       triggerChildrenLoaded();
@@ -972,6 +962,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
                   }
                 }}
                 height={entryRef.current.childrenHeight}
+                onScroll={({ scrollTop }) => { listScrollTop.current = scrollTop; }}
+                estimatedRowSize={MainLineHeight}
                 overscanRowCount={VIRTUAL_LIST_OVERSCAN_ROW_COUNT}
                 renderHash={hashRef.current}
                 rowCount={entryRef.current.filteredChildren.length}

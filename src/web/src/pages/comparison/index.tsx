@@ -9,6 +9,7 @@ import {
   DeleteOutlined,
   EditOutlined,
   PlusOutlined,
+  SaveOutlined,
   PlayCircleOutlined,
   CopyOutlined,
   ClearOutlined,
@@ -17,6 +18,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { AiOutlineInbox } from "react-icons/ai";
 
+import { afterSave, dirtyFields, planPatch, validWeights, type PlanEdits } from "./planEdits";
+import { GroupCombinator, type SearchFilterGroup } from "@/components/ResourceFilter/models";
+import PreferenceWeights from "./components/PreferenceWeights";
 import ComparisonResults from "./components/ComparisonResults";
 import RuleModal from "./components/RuleModal";
 import RuleDemonstrator from "./components/RuleDemonstrator";
@@ -44,9 +48,9 @@ import { BTaskStatus } from "@/sdk/constants";
 import BetaChip from "@/components/Chips/BetaChip";
 import { ResourceFilterController } from "@/components/ResourceFilter";
 import { FilterDisplayMode, PropertyPool } from "@/sdk/constants";
-import { EditableValue } from "@/components/EditableValue";
 
 type ComparisonPlan = BakabaseServiceModelsViewComparisonPlanViewModel;
+const terminalStatuses = new Set([BTaskStatus.Completed, BTaskStatus.Error, BTaskStatus.Cancelled]);
 
 const ComparisonPage = () => {
   const { t } = useTranslation();
@@ -55,7 +59,27 @@ const ComparisonPage = () => {
 
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const [plans, setPlans] = useState<ComparisonPlan[]>();
+  const [loadFailed, setLoadFailed] = useState(false);
   const isFirstLoad = useRef(true);
+  const loadVersion = useRef(0);
+  const [drafts, setDrafts] = useState<Record<number, PlanEdits>>({});
+  const awaitingRun = useRef(new Map<number, string | undefined>());
+  const snapshotReady = useBTasksStore((state) => state.initialized);
+  const previousReady = useRef(snapshotReady);
+  const [defaultGroups, setDefaultGroups] = useState<Record<number, SearchFilterGroup>>({});
+  const [properties, setProperties] = useState<IProperty[]>([]);
+  const locked = useRef(new Set<number>());
+  const [pending, setPending] = useState<Record<number, "save" | "run">>({});
+  const edit = (id: number, changes: PlanEdits) => {
+    const saved = plans?.find((plan) => plan.id === id);
+    if (!saved) return;
+    // A reverted edit must stop masking later server updates. Preserve in-flight edits until the save resolves.
+    const saveInFlight = locked.current.has(id);
+    setDrafts((previous) => {
+      const next = { ...previous[id], ...changes };
+      return { ...previous, [id]: saveInFlight ? next : dirtyFields(saved, next) };
+    });
+  };
 
   // Helper to get task status for a plan from BTask store
   const getTaskForPlan = useCallback(
@@ -72,15 +96,23 @@ const ComparisonPage = () => {
   const [editingRule, setEditingRule] = useState<RuleWithProperty | undefined>();
   const [editingRuleIndex, setEditingRuleIndex] = useState<number>(-1);
   const [editingPlanId, setEditingPlanId] = useState<number | null>(null);
-  const [planRulesWithProperties, setPlanRulesWithProperties] = useState<
-    Map<number, RuleWithProperty[]>
-  >(new Map());
-
   const loadAllPlans = useCallback(async () => {
-    const r = await BApi.comparison.getAllComparisonPlans();
-    const items = r.data || [];
-
+    const version = ++loadVersion.current;
+    const r = await BApi.comparison.getAllComparisonPlans().catch(() => undefined);
+    if (version !== loadVersion.current) return;
+    setLoadFailed(!r || !!r.code);
+    if (!r || r.code) return;
+    const items = r.data ?? [];
     setPlans(items);
+    setDrafts((previous) => {
+      const next: Record<number, PlanEdits> = {};
+      for (const plan of items) {
+        const changes = previous[plan.id];
+        if (changes)
+          next[plan.id] = locked.current.has(plan.id) ? changes : dirtyFields(plan, changes);
+      }
+      return next;
+    });
     if (isFirstLoad.current) {
       setExpandedKeys(items.map((p) => p.id!.toString()));
       isFirstLoad.current = false;
@@ -88,36 +120,56 @@ const ComparisonPage = () => {
   }, []);
 
   useEffect(() => {
-    loadAllPlans();
-  }, []);
+    void loadAllPlans();
+    let active = true;
+    void BApi.property
+      .getPropertiesByPool(PropertyPool.All)
+      .then((response) => {
+        if (active && !response.code) setProperties((response.data ?? []) as IProperty[]);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [loadAllPlans]);
 
-  // Reload plans when any comparison task completes to get updated lastRunAt and resultGroupCount
-  const prevTasksRef = useRef<Map<string, number>>(new Map());
-
+  const lastTasks = useRef(new Map<string, string>());
   useEffect(() => {
-    const comparisonTasks = bTasks.filter((t) => t.id.startsWith("Comparison:"));
-    const currentStatuses = new Map(comparisonTasks.map((t) => [t.id, t.status]));
-    const prevStatuses = prevTasksRef.current;
-
-    // Check if any task transitioned to a terminal state (Completed, Error, Cancelled)
-    const terminalStates = [BTaskStatus.Completed, BTaskStatus.Error, BTaskStatus.Cancelled];
-    let shouldReload = false;
-
-    for (const [taskId, status] of currentStatuses) {
-      const prevStatus = prevStatuses.get(taskId);
-
-      if (prevStatus !== undefined && prevStatus !== status && terminalStates.includes(status)) {
-        shouldReload = true;
-        break;
-      }
+    const previous = lastTasks.current;
+    const current = new Map<string, string>();
+    let refresh = false;
+    const acknowledged: number[] = [];
+    const newSnapshot = snapshotReady && !previousReady.current;
+    previousReady.current = snapshotReady;
+    for (const task of bTasks.filter((t) => t.id.startsWith("Comparison:"))) {
+      const id = Number(task.id.slice("Comparison:".length));
+      const run = task.createdAt;
+      const stamp = run + "/" + task.status;
+      current.set(task.id, stamp);
+      const active = !terminalStatuses.has(task.status);
+      const newRun = awaitingRun.current.has(id) && (awaitingRun.current.get(id) !== run || active);
+      if (newRun) acknowledged.push(id);
+      if (!active && previous.get(task.id) !== stamp && (previous.has(task.id) || newRun))
+        refresh = true;
     }
-
-    prevTasksRef.current = currentStatuses;
-
-    if (shouldReload) {
-      loadAllPlans();
+    if (newSnapshot) {
+      for (const id of awaitingRun.current.keys())
+        if (!current.has("Comparison:" + id)) {
+          acknowledged.push(id);
+          refresh = true;
+        }
     }
-  }, [bTasks, loadAllPlans]);
+    lastTasks.current = current;
+    if (acknowledged.length) {
+      for (const id of acknowledged) awaitingRun.current.delete(id);
+      setPending((previous) => {
+        const next = { ...previous };
+        for (const id of acknowledged) if (next[id] === "run") delete next[id];
+        return next;
+      });
+    }
+    if (refresh) void loadAllPlans();
+  }, [bTasks, pending, snapshotReady, loadAllPlans]);
 
   const handleAdd = () => {
     let nameInput = "";
@@ -173,11 +225,7 @@ const ComparisonPage = () => {
           toast.error(t("comparison.error.nameRequired"));
           throw new Error(t("comparison.error.nameRequired"));
         }
-        await BApi.comparison.updateComparisonPlan(plan.id!, {
-          name: nameInput.trim(),
-        });
-        await loadAllPlans();
-        toast.success(t("common.success.saved"));
+        edit(plan.id, { name: nameInput.trim() });
       },
       children: (
         <div className="flex flex-col gap-4">
@@ -193,56 +241,6 @@ const ComparisonPage = () => {
       ),
     });
   };
-
-  // Load rules with property info for a plan
-  const loadRulesWithProperties = useCallback(async (plan: ComparisonPlan) => {
-    if (!plan.rules || plan.rules.length === 0) {
-      setPlanRulesWithProperties((prev) => {
-        const newMap = new Map(prev);
-
-        newMap.set(plan.id!, []);
-
-        return newMap;
-      });
-
-      return [];
-    }
-
-    const allPropertiesResponse = await BApi.property.getPropertiesByPool(PropertyPool.All);
-    const allProperties = (allPropertiesResponse.data || []) as IProperty[];
-
-    const rulesWithProperties: RuleWithProperty[] = plan.rules.map((r) => {
-      const property = allProperties.find(
-        (p) => p.id === r.propertyId && p.pool === r.propertyPool,
-      );
-
-      return {
-        order: r.order!,
-        propertyPool: r.propertyPool!,
-        propertyId: r.propertyId!,
-        propertyValueScope: r.propertyValueScope,
-        mode: r.mode!,
-        normalize: (r as any).normalize ?? false,
-        parameter: r.parameter,
-        weight: r.weight!,
-        isVeto: r.isVeto!,
-        vetoThreshold: r.vetoThreshold!,
-        oneNullBehavior: r.oneNullBehavior!,
-        bothNullBehavior: r.bothNullBehavior!,
-        property,
-      };
-    });
-
-    setPlanRulesWithProperties((prev) => {
-      const newMap = new Map(prev);
-
-      newMap.set(plan.id!, rulesWithProperties);
-
-      return newMap;
-    });
-
-    return rulesWithProperties;
-  }, []);
 
   // Open rule modal to add a new rule
   const handleAddRule = (plan: ComparisonPlan) => {
@@ -260,105 +258,83 @@ const ComparisonPage = () => {
     setRuleModalOpen(true);
   };
 
-  // Save rule (add or update)
-  const handleSaveRule = async (rule: RuleWithProperty) => {
-    if (!editingPlanId) return;
-
-    const plan = plans?.find((p) => p.id === editingPlanId);
-
-    if (!plan) return;
-
-    const currentRules = planRulesWithProperties.get(editingPlanId) || [];
-    let newRules: RuleWithProperty[];
-
-    if (editingRuleIndex >= 0) {
-      // Update existing rule
-      newRules = [...currentRules];
-      newRules[editingRuleIndex] = { ...rule, order: editingRuleIndex };
-    } else {
-      // Add new rule
-      newRules = [...currentRules, { ...rule, order: currentRules.length }];
-    }
-
-    // Convert to input model (remove property field)
-    const inputRules = newRules.map(({ property, ...rest }) => rest);
-
-    await BApi.comparison.updateComparisonPlan(plan.id!, {
-      name: plan.name,
-      threshold: plan.threshold,
-      rules: inputRules,
-      search: plan.search,
-    });
-
-    await loadAllPlans();
-    // Reload rules with properties
-    const updatedPlan = (await BApi.comparison.getAllComparisonPlans()).data?.find(
-      (p) => p.id === editingPlanId,
-    );
-
-    if (updatedPlan) {
-      await loadRulesWithProperties(updatedPlan as ComparisonPlan);
-    }
-    toast.success(t("common.success.saved"));
+  const handleSaveRule = (rule: RuleWithProperty) => {
+    const saved = plans?.find((plan) => plan.id === editingPlanId);
+    if (!saved) return;
+    const rules = [...(drafts[saved.id]?.rules ?? saved.rules)];
+    const index = editingRuleIndex < 0 ? rules.length : editingRuleIndex;
+    const { property, ...input } = rule;
+    rules[index] = {
+      ...input,
+      id: rules[index]?.id ?? 0,
+      order: index,
+      normalize: input.normalize ?? false,
+      propertyName: property?.name,
+    };
+    if (property && !properties.some((p) => p.id === property.id && p.pool === property.pool))
+      setProperties((list) => [...list, property]);
+    edit(saved.id, { rules });
   };
 
-  // Delete a rule
-  const handleDeleteRule = async (plan: ComparisonPlan, index: number) => {
-    const currentRules = planRulesWithProperties.get(plan.id!) || [];
-    const newRules = currentRules.filter((_, i) => i !== index);
-
-    // Reorder
-    newRules.forEach((r, i) => (r.order = i));
-
-    // Convert to input model
-    const inputRules = newRules.map(({ property, ...rest }) => rest);
-
-    await BApi.comparison.updateComparisonPlan(plan.id!, {
-      name: plan.name,
-      threshold: plan.threshold,
-      rules: inputRules,
-      search: plan.search,
+  const handleDeleteRule = (plan: ComparisonPlan, index: number) => {
+    edit(plan.id, {
+      rules: plan.rules.filter((_, i) => i !== index).map((rule, order) => ({ ...rule, order })),
     });
-
-    await loadAllPlans();
-    // Reload rules with properties
-    const updatedPlan = (await BApi.comparison.getAllComparisonPlans()).data?.find(
-      (p) => p.id === plan.id,
-    );
-
-    if (updatedPlan) {
-      await loadRulesWithProperties(updatedPlan as ComparisonPlan);
-    }
-    toast.success(t("common.success.saved"));
   };
 
-  // Update filters inline (like BulkModification)
-  const handleFilterChange = useCallback(async (plan: ComparisonPlan, updatedSearch: any) => {
-    // Update local state immediately
-    setPlans((prev) => prev?.map((p) => (p.id === plan.id ? { ...p, search: updatedSearch } : p)));
-    // Save to server
-    await BApi.comparison.updateComparisonPlan(plan.id!, {
-      name: plan.name,
-      threshold: plan.threshold,
-      rules: plan.rules || [],
-      search: updatedSearch,
-    });
-  }, []);
-
-  // Update threshold inline
-  const handleThresholdChange = useCallback(async (plan: ComparisonPlan, newThreshold: number) => {
-    // Update local state immediately
-    setPlans((prev) =>
-      prev?.map((p) => (p.id === plan.id ? { ...p, threshold: newThreshold } : p)),
-    );
-    // Save to server
-    await BApi.comparison.updateComparisonPlan(plan.id!, {
-      name: plan.name,
-      threshold: newThreshold,
-      rules: plan.rules || [],
-      search: plan.search,
-    });
-  }, []);
+  const handleMainAction = async (saved: ComparisonPlan) => {
+    const id = saved.id;
+    if (locked.current.has(id) || awaitingRun.current.has(id)) return;
+    const snapshot = dirtyFields(saved, drafts[id] ?? {});
+    const changes = planPatch(saved, snapshot);
+    const saving = Object.keys(changes).length > 0;
+    const task = getTaskForPlan(id);
+    if (task && !terminalStatuses.has(task.status)) return;
+    if (
+      saving
+        ? !validWeights(snapshot.preferenceWeights ?? saved.preferenceWeights)
+        : !saved.rules.length
+    )
+      return;
+    locked.current.add(id);
+    if (!saving) awaitingRun.current.set(id, task?.createdAt);
+    setPending((previous) => ({ ...previous, [id]: saving ? "save" : "run" }));
+    try {
+      if (saving) {
+        const result = await BApi.comparison.updateComparisonPlan(id, changes, {
+          showErrorToast: false,
+        });
+        if (result.code) throw new Error(result.message);
+        // A background list request started before this save can still carry its old definition.
+        ++loadVersion.current;
+        setPlans((previous) =>
+          previous?.map((plan) => (plan.id === id ? { ...plan, ...snapshot } : plan)),
+        );
+        setDrafts((previous) => ({ ...previous, [id]: afterSave(previous[id] ?? {}, snapshot) }));
+        toast.success(t("common.success.saved"));
+        void loadAllPlans();
+      } else {
+        const result = await BApi.comparison.executeComparisonPlan(id, { showErrorToast: false });
+        if (result.code) throw new Error(result.message);
+        toast.success(t("comparison.success.taskStarted"));
+      }
+    } catch (error) {
+      if (!saving) awaitingRun.current.delete(id);
+      else setDrafts((previous) => ({ ...previous, [id]: dirtyFields(saved, previous[id] ?? {}) }));
+      toast.error(
+        (error instanceof Error && error.message) ||
+          t(saving ? "comparison.plan.saveFailed" : "comparison.error.taskFailed"),
+      );
+    } finally {
+      locked.current.delete(id);
+      if (saving || !awaitingRun.current.has(id))
+        setPending((previous) => {
+          const next = { ...previous };
+          delete next[id];
+          return next;
+        });
+    }
+  };
 
   const handleDelete = (plan: ComparisonPlan) => {
     createPortal(Modal, {
@@ -376,21 +352,6 @@ const ComparisonPage = () => {
     await BApi.comparison.duplicateComparisonPlan(plan.id!);
     loadAllPlans();
     toast.success(t("comparison.success.duplicated"));
-  };
-
-  const handleExecute = async (plan: ComparisonPlan) => {
-    try {
-      const r = await BApi.comparison.executeComparisonPlan(plan.id!);
-
-      if (r.code === 0) {
-        toast.success(t("comparison.success.taskStarted"));
-        // Task status will be updated automatically via SignalR -> BTask store
-      } else {
-        toast.error(r.message || t("comparison.error.taskFailed"));
-      }
-    } catch (e: any) {
-      toast.error(e.message || t("comparison.error.taskFailed"));
-    }
   };
 
   const handleClearResults = async (plan: ComparisonPlan) => {
@@ -412,6 +373,7 @@ const ComparisonPage = () => {
       size: "7xl",
       title: plan.name,
       footer: false,
+      onClose: () => void loadAllPlans(),
       children: <ComparisonResults plan={plan} />,
     });
   };
@@ -430,9 +392,6 @@ const ComparisonPage = () => {
   );
 
   const renderAccordionTitle = (plan: ComparisonPlan) => {
-    const task = getTaskForPlan(plan.id!);
-    const isRunning = task?.status === BTaskStatus.Running;
-
     return (
       <div className="flex items-center justify-between w-full">
         {/* Left section: Name & Stats */}
@@ -441,9 +400,6 @@ const ComparisonPage = () => {
           <Chip size="sm" variant="flat">
             {t("comparison.label.ruleCount", { count: plan.rules?.length || 0 })}
           </Chip>
-          {isRunning && (
-            <Progress className="w-24" color="primary" size="sm" value={task?.percentage || 0} />
-          )}
           <Chip className="text-default-400" size="sm" variant="light">
             {t("comparison.label.createdAt")}: {plan.createdAt}
           </Chip>
@@ -529,9 +485,34 @@ const ComparisonPage = () => {
               setExpandedKeys(Array.from(keys).map((x) => x as string));
             }}
           >
-            {plans.map((plan) => {
-              const task = getTaskForPlan(plan.id!);
-              const isRunning = task?.status === BTaskStatus.Running;
+            {plans.map((saved) => {
+              const draft = drafts[saved.id] ?? {};
+              const plan = { ...saved, ...draft };
+              const dirty = Object.keys(planPatch(saved, draft)).length > 0;
+              const task = getTaskForPlan(plan.id);
+              const active = !!task && !terminalStatuses.has(task.status);
+              const group = plan.search?.group;
+              const visibleGroup =
+                group?.filters?.length ||
+                group?.groups?.length ||
+                group?.disabled ||
+                group?.combinator === GroupCombinator.Or
+                  ? group
+                  : (defaultGroups[plan.id] ?? group);
+              const percentage = Math.max(0, Math.min(100, Math.round(task?.percentage ?? 0)));
+              const runningLabel =
+                task?.status === BTaskStatus.Running
+                  ? t("comparison.plan.progress", { percentage })
+                  : task?.status === BTaskStatus.NotStarted
+                    ? t("comparison.plan.queued")
+                    : task?.status === BTaskStatus.WaitingForInput
+                      ? t("comparison.plan.waiting")
+                      : task && active
+                        ? t("floatingAssistant.status." + BTaskStatus[task.status].toLowerCase())
+                        : "";
+              const busy = pending[plan.id];
+              const updateSearch = (changes: Partial<NonNullable<ComparisonPlan["search"]>>) =>
+                edit(plan.id, { search: { page: 1, pageSize: 100, ...plan.search, ...changes } });
 
               return (
                 <AccordionItem key={plan.id!.toString()} title={renderAccordionTitle(plan)}>
@@ -551,18 +532,22 @@ const ComparisonPage = () => {
                           autoCreateMediaLibraryFilter={true}
                           defaultFilterDisplayMode={FilterDisplayMode.Simple}
                           filterLayout="vertical"
-                          group={plan.search?.group}
+                          keyword={plan.search?.keyword ?? ""}
+                          onKeywordChange={(keyword) => updateSearch({ keyword })}
+                          group={visibleGroup}
+                          onInitializeGroup={(group) =>
+                            setDefaultGroups((previous) => ({ ...previous, [plan.id]: group }))
+                          }
                           tags={plan.search?.tags}
                           onGroupChange={(group) => {
-                            const updatedSearch = { ...plan.search, group };
-
-                            handleFilterChange(plan, updatedSearch);
+                            setDefaultGroups((previous) => {
+                              const next = { ...previous };
+                              delete next[plan.id];
+                              return next;
+                            });
+                            updateSearch({ group });
                           }}
-                          onTagsChange={(tags) => {
-                            const updatedSearch = { ...plan.search, tags };
-
-                            handleFilterChange(plan, updatedSearch);
-                          }}
+                          onTagsChange={(tags) => updateSearch({ tags })}
                         />
                       </CardBody>
                     </Card>
@@ -588,19 +573,13 @@ const ComparisonPage = () => {
                       </CardHeader>
                       <CardBody className="pt-0">
                         {(() => {
-                          const rulesWithProps = planRulesWithProperties.get(plan.id!);
-
-                          // Load rules if not loaded
-                          if (rulesWithProps === undefined && (plan.rules?.length ?? 0) > 0) {
-                            loadRulesWithProperties(plan);
-
-                            return (
-                              <div className="text-sm text-default-400 py-2">
-                                {t("common.state.loading")}
-                              </div>
-                            );
-                          }
-                          if (!rulesWithProps || rulesWithProps.length === 0) {
+                          const rulesWithProps = plan.rules.map((rule) => ({
+                            ...rule,
+                            property: properties.find(
+                              (p) => p.id === rule.propertyId && p.pool === rule.propertyPool,
+                            ),
+                          }));
+                          if (rulesWithProps.length === 0) {
                             return (
                               <div className="text-sm text-default-400 py-2">
                                 {t("comparison.empty.noRules")}
@@ -649,63 +628,83 @@ const ComparisonPage = () => {
                             <span className="text-sm text-default-500">
                               {t("comparison.label.threshold")}:
                             </span>
-                            <EditableValue<
-                              number,
-                              { value?: number; onValueChange?: (v: number) => void },
-                              { value?: number; isReadOnly?: boolean; onClick?: () => void }
-                            >
-                              Editor={({ value, onValueChange }) => (
-                                <NumberInput
-                                  className="w-24"
-                                  endContent={<span className="text-default-400">%</span>}
-                                  max={100}
-                                  min={0}
-                                  size="sm"
-                                  step={1}
-                                  value={value}
-                                  onValueChange={(v) => onValueChange?.(v ?? 80)}
-                                />
-                              )}
-                              Viewer={({ value, onClick }) => (
-                                <Chip
-                                  className="cursor-pointer hover:bg-default-200"
-                                  size="sm"
-                                  variant="flat"
-                                  onClick={onClick}
-                                >
-                                  {value}%
-                                </Chip>
-                              )}
-                              trigger="viewer"
-                              value={plan.threshold ?? 80}
-                              onSubmit={(v) => handleThresholdChange(plan, v ?? 80)}
+                            <NumberInput
+                              aria-label={t("comparison.label.threshold")}
+                              className="w-28"
+                              size="sm"
+                              endContent={<span className="text-default-400">%</span>}
+                              min={0}
+                              max={100}
+                              step={1}
+                              value={plan.threshold}
+                              onValueChange={(value) => edit(plan.id, { threshold: value })}
                             />
                           </div>
                         </div>
+                        <PreferenceWeights
+                          weights={plan.preferenceWeights}
+                          onChange={(preferenceWeights) => edit(plan.id, { preferenceWeights })}
+                        />
                         <ScoringExplanation
                           className="p-3 bg-default-100 rounded-lg"
                           mode="inline"
                         />
                         <div className="flex items-center gap-3">
                           <Tooltip
-                            content={
-                              !plan.rules?.length
-                                ? t("comparison.description.executeDisabledNoRules")
-                                : undefined
-                            }
-                            isDisabled={!!plan.rules?.length}
+                            content={t("comparison.description.executeDisabledNoRules")}
+                            isDisabled={dirty || active || !!plan.rules.length}
                           >
                             <span>
                               <Button
-                                color="success"
-                                isDisabled={isRunning || !plan.rules?.length}
+                                color={dirty || active ? "primary" : "success"}
+                                variant={active ? "flat" : "solid"}
+                                className={`relative min-w-28 overflow-hidden ${active ? "data-[disabled=true]:opacity-100" : ""}`}
+                                isDisabled={
+                                  active ||
+                                  !!busy ||
+                                  (dirty
+                                    ? !validWeights(plan.preferenceWeights) ||
+                                      !Number.isFinite(plan.threshold) ||
+                                      plan.threshold < 0 ||
+                                      plan.threshold > 100
+                                    : !plan.rules.length)
+                                }
+                                isLoading={!!busy && !active}
                                 size="sm"
-                                startContent={<PlayCircleOutlined />}
-                                onPress={() => handleExecute(plan)}
+                                startContent={
+                                  active || busy ? undefined : dirty ? (
+                                    <SaveOutlined />
+                                  ) : (
+                                    <PlayCircleOutlined />
+                                  )
+                                }
+                                onPress={() => void handleMainAction(saved)}
                               >
-                                {plan.lastRunAt
-                                  ? t("comparison.action.reExecute")
-                                  : t("comparison.action.execute")}
+                                {active ? (
+                                  <>
+                                    <span className="relative z-10">{runningLabel}</span>
+                                    <Progress
+                                      aria-label={t("comparison.plan.progressLabel")}
+                                      value={percentage}
+                                      className="pointer-events-none absolute inset-x-0 bottom-0"
+                                      classNames={{
+                                        track: "h-1 bg-primary/20",
+                                        indicator: "bg-primary",
+                                      }}
+                                      isIndeterminate={task.status === BTaskStatus.NotStarted}
+                                    />
+                                  </>
+                                ) : busy === "run" ? (
+                                  t("comparison.plan.queued")
+                                ) : dirty ? (
+                                  t("common.action.save")
+                                ) : (
+                                  t(
+                                    plan.lastRunAt
+                                      ? "comparison.action.reExecute"
+                                      : "comparison.action.execute",
+                                  )
+                                )}
                               </Button>
                             </span>
                           </Tooltip>
@@ -714,7 +713,7 @@ const ComparisonPage = () => {
                               color="warning"
                               size="sm"
                               variant="flat"
-                              onPress={() => handleViewResults(plan)}
+                              onPress={() => handleViewResults(saved)}
                             >
                               {t("comparison.action.viewGroups", { count: plan.resultGroupCount })}
                             </Button>
@@ -735,7 +734,11 @@ const ComparisonPage = () => {
         )
       ) : (
         <div className="flex items-center justify-center min-h-[400px]">
-          <Spinner size="lg" />
+          {loadFailed ? (
+            <Button onPress={() => void loadAllPlans()}>{t("common.action.retry")}</Button>
+          ) : (
+            <Spinner size="lg" />
+          )}
         </div>
       )}
 

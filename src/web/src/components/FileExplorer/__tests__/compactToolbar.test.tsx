@@ -168,6 +168,7 @@ vi.mock("@/components/bakaui", async () => {
   const { Button } = await import("@/components/bakaui/components/Button");
 
   return {
+    ...await import("@/components/bakaui/components/Dropdown"),
     Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
     Chip: ({ children }: { children: ReactNode }) => <span>{children}</span>,
     Button,
@@ -223,6 +224,9 @@ describe("compact file processor toolbar", () => {
     const props = { rootPath: "/media", selectable: "disabled" as const, keyboard: false };
     const view = render(<FileExplorer {...props} maxContentHeight={70} />);
     await screen.findByRole("button", { name: "alpha" });
+    const viewMenu = screen.getByRole("button", { name: "fileExplorer.view.choose" });
+    expect(["menu", "true"]).toContain(viewMenu.getAttribute("aria-haspopup"));
+    expect(screen.queryByRole("button", { name: "fileExplorer.label.shortcuts" })).toBeNull();
     const viewport = () => screen.getByTestId("entries").parentElement!;
     await waitFor(() => expect(viewport()).toHaveStyle({ height: "70px" }));
     view.rerender(<FileExplorer {...props} maxContentHeight={200} />);
@@ -395,6 +399,9 @@ describe("compact file processor toolbar", () => {
 
     await screen.findByRole("button", { name: "alpha" });
     expect(screen.getByText("Execution location")).toBeInTheDocument();
+    const viewMenu = screen.getByRole("button", { name: "fileExplorer.view.choose" });
+    expect(viewMenu.closest(".file-explorer-toolbar")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "fileExplorer.label.shortcuts" })).toBeNull();
     expect(screen.getByRole("button", { name: "AI tools" })).toBeInTheDocument();
     expect(screen.queryByText("fileExplorer.tip.pathsAreOnTheServer")).toBeNull();
     expect(screen.getByRole("textbox", { name: "fileExplorer.navigation.path" })).toHaveValue(
@@ -567,6 +574,7 @@ describe("compact file processor toolbar", () => {
       // Toolbar controls own their focus; file operations require the file list.
       select.mockClear();
       const shortcuts = screen.getByRole("button", { name: "fileExplorer.label.shortcuts" });
+      expect(shortcuts.previousElementSibling).toBe(screen.getByRole("button", { name: "fileExplorer.view.choose" }));
 
       shortcuts.focus();
       expect(shortcuts).toHaveFocus();

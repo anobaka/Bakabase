@@ -126,6 +126,7 @@ namespace Bakabase.Service.Extensions
             services.AddScoped<FullMemoryCacheResourceService<BakabaseDbContext, ResourceDbModel, int>>();
             services.AddScoped<IResourceLegacySearchService, ResourceLegacySearchService>();
             services.AddScoped<IResourceService, ResourceService>();
+            services.AddScoped<ReviewedResourceDeletion>();
             services.AddSingleton<Bakabase.Abstractions.Components.ResourceMove.ResourceMoveGuard>();
             services.AddSingleton<Bakabase.InsideWorld.Business.Components.ResourceMove.ResourceMovePanelSettings>();
             services.AddSingleton<Bakabase.Abstractions.Components.ResourceMove.IResourceMovePanelSettings>(sp =>

@@ -317,6 +317,32 @@ public sealed class UserStoragePolicyTests
     }
 
     [TestMethod]
+    public void DeletionChecksOnlyTheTargetMountWithoutListingOrProbingDisconnectedShares()
+    {
+        var nested = Directory.CreateDirectory(Path.Combine(_media, "nested", "mount")).FullName;
+        var readsOnOtherShare = 0;
+        var policy = new UserStoragePolicy(true,
+            () => Mounts((_media, "ext4", "rw"), (nested, "ext4", "ro"), (_outside, "cifs", "rw")),
+            () => _data, () => null, path =>
+            {
+                if (path == _outside)
+                {
+                    Interlocked.Increment(ref readsOnOtherShare);
+                    throw new IOException("Disconnected share");
+                }
+                return File.GetAttributes(path);
+            });
+
+        var file = Path.Combine(_media, "album", "cover.jpg");
+        policy.EnsureTreeMutationAllowed(file);
+        Assert.IsFalse(policy.IntersectsDeletionBoundary(file));
+        Assert.IsTrue(policy.IntersectsDeletionBoundary(_media));
+        Assert.IsTrue(policy.IntersectsDeletionBoundary(Path.GetDirectoryName(nested)!));
+        Assert.IsTrue(policy.IntersectsDeletionBoundary(Path.Combine(nested, "image.jpg")));
+        Assert.AreEqual(0, readsOnOtherShare);
+    }
+
+    [TestMethod]
     public void SlowRootListingHasOneBoundedWaitAndDoesNotProbeRootTwiceWhilePending()
     {
         var clock = new StorageClock();
