@@ -59,7 +59,18 @@ it("uses the working directory, file selection and commands in both views", asyn
   const card = (name: string) => waitFor(() => within(container.querySelector<HTMLElement>("[data-thumbnail-grid]")!)
     .getByRole("button", {name}));
   await screen.findByText("cover.jpg");
-  await user.click(screen.getByRole("button", {name:"fileExplorer.view.thumbnails"}));
+  const viewMenu = screen.getByRole("button", {name: "fileExplorer.view.choose"});
+  expect(viewMenu.nextElementSibling).toBe(screen.getByRole("button", {name: "fileExplorer.label.shortcuts"}));
+  act(() => viewMenu.focus());
+  await user.keyboard("[Enter]");
+  expect(screen.getByRole("menuitemradio", {name: "fileExplorer.view.list"})).toBeChecked();
+  await user.keyboard("[Escape]");
+  await waitFor(() => expect(viewMenu).toHaveFocus());
+  const switchView = async (label: string) => {
+    await user.click(viewMenu);
+    await user.click(screen.getByRole("menuitemradio", {name: label}));
+  };
+  await user.keyboard("[ArrowDown][End][Enter]");
   const cover = await card("cover.jpg");
   await user.click(cover);
   expect(selected).toHaveBeenLastCalledWith([expect.objectContaining({path:"/library/cover.jpg"})]);
@@ -84,11 +95,11 @@ it("uses the working directory, file selection and commands in both views", asyn
   await user.click(within(crumbs).getByRole("button", {name: "fileExplorer.navigation.parent"}));
   await waitFor(async () => expect(await card("Album")).toHaveAttribute("aria-pressed", "true"));
   const calls = mocks.list.mock.calls.length;
-  await user.click(screen.getByRole("button", {name:"fileExplorer.view.list"}));
+  await switchView("fileExplorer.view.list");
   expect(await screen.findByText("note.txt")).toBeVisible();
   expect(mocks.list).toHaveBeenCalledTimes(calls);
   fireEvent.doubleClick(container.querySelector('[data-entry-path="/library/Album"]')!);
   await user.click(await screen.findByText("inside.jpg"));
-  await user.click(screen.getByRole("button", {name:"fileExplorer.view.thumbnails"}));
+  await switchView("fileExplorer.view.thumbnails");
   await waitFor(async () => expect(await card("inside.jpg")).toHaveAttribute("aria-pressed", "true"));
 });

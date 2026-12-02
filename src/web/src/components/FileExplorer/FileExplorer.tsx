@@ -28,7 +28,6 @@ import {
 import { useTranslation } from "react-i18next";
 import { ControlledMenu, useMenuState } from "@szhsin/react-menu";
 import _ from "lodash";
-import { LuLayoutGrid, LuList } from "react-icons/lu";
 
 import { pageChildren, type ExplorerDirectoryPage, type ExplorerDirectorySource } from "@/core/models/FileExplorer/DirectoryPage";
 import EventListener, { SelectionMode } from "./components/EventListener";
@@ -36,6 +35,7 @@ import ContextMenu from "./components/ContextMenu";
 import { FileSystemTreeEntryCapabilityMap } from "./models";
 import { adjacentTreeEntry, canDeleteEntry } from "./utils";
 import Shortcuts from "./components/Shortcuts";
+import ExplorerViewMenu from "./components/ExplorerViewMenu";
 import FileExplorerEntry from "./FileExplorerEntry";
 import DeleteConfirmationModal from "./components/DeleteConfirmationModal";
 import WrapModal from "./components/WrapModal";
@@ -742,23 +742,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
       }
       view.update({ view: mode });
     };
-    const viewSwitch = (
-      <div className="ml-auto inline-flex shrink-0 gap-0.5 rounded-md bg-default-100 p-0.5"
-        role="group" onClick={event => event.stopPropagation()}>
-        {(["list", "grid"] as const).map(mode => {
-          const label = t(mode === "list" ? "fileExplorer.view.list" : "fileExplorer.view.thumbnails");
-          return (
-            <Button key={mode} aria-label={label} aria-pressed={view.view === mode}
-              className="h-7 min-w-0 gap-1 px-2 text-xs" size="sm" title={label}
-              color={view.view === mode ? "primary" : "default"} variant={view.view === mode ? "flat" : "light"}
-              onPress={() => changeView(mode)}>
-              {mode === "list" ? <LuList aria-hidden size={15} /> : <LuLayoutGrid aria-hidden size={15} />}
-              {label}
-            </Button>
-          );
-        })}
-      </div>
-    );
+    const viewMenu = <ExplorerViewMenu view={view.view} onChange={changeView} />;
 
     return (
       <div
@@ -1074,7 +1058,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
           className={
             compact
               ? "file-explorer-toolbar flex shrink-0 items-center gap-0.5"
-              : "flex shrink-0 items-center bg-default-100 dark:bg-default-50"
+              : "flex min-w-0 shrink-0 flex-wrap items-center bg-default-100 dark:bg-default-50"
           }
         >
           {!directoryPage && <Button
@@ -1143,7 +1127,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
 
           <Input
             aria-label={t("fileExplorer.navigation.path")}
-            className={compact ? "file-explorer-path min-w-0 flex-1" : "grow"}
+            className={compact ? "file-explorer-path min-w-0 flex-1" : "min-w-32 flex-1"}
             classNames={{
               inputWrapper:
                 "bg-transparent shadow-none data-[hover=true]:bg-default-200 group-data-[focus=true]:bg-default-200",
@@ -1183,7 +1167,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
           />
           <Input
             aria-label={t("fileExplorer.navigation.filter")}
-            className={compact ? "file-explorer-filter" : "w-1/4"}
+            className={compact ? "file-explorer-filter" : "w-1/4 min-w-20"}
             classNames={{
               inputWrapper:
                 "bg-transparent shadow-none data-[hover=true]:bg-default-200 group-data-[focus=true]:bg-default-200",
@@ -1239,7 +1223,10 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
               {t<string>("Recycle bin")}
             </Button>
           )}
-          {keyboard && <Shortcuts capabilities={capabilities} expandable={expandable} />}
+          <div className="file-explorer-view-tools flex shrink-0 items-center">
+            {viewMenu}
+            {keyboard && <Shortcuts capabilities={capabilities} expandable={expandable} />}
+          </div>
           {/*
             Said once, where the paths are read. Everything in this tree is a path on
             the machine holding the files, and typing one from this computer into the
@@ -1248,7 +1235,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
           */}
           {locationNotice ??
             (!directoryPage && filesAreElsewhere && (
-              <span className="shrink-0 text-xs text-foreground-400 px-2">
+              <span className="max-w-full text-xs text-foreground-400 px-2">
                 {t<string>("fileExplorer.tip.pathsAreOnTheServer")}
               </span>
             ))}
@@ -1324,15 +1311,15 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
             {t(storage?.roots.length ? "fileExplorer.storage.help" : "fileExplorer.storage.empty")}
           </p>
         )}
-        <div className="flex min-w-0 shrink-0 items-center gap-1">
-          {onActivateFile && !grid && directoryPage?.directory && (
+        {onActivateFile && <div className="flex min-w-0 shrink-0 items-center justify-end gap-1">
+          {!grid && directoryPage?.directory && (
             <Button aria-label={t("fileExplorer.navigation.parent")} size="sm" variant="light"
-              className="h-7 max-w-full min-w-0 gap-1 px-2 text-xs" onPress={() => void navigateGrid(parentPath ?? "")}>
+              className="mr-auto h-7 max-w-full min-w-0 gap-1 px-2 text-xs" onPress={() => void navigateGrid(parentPath ?? "")}>
               <ArrowUpOutlined aria-hidden /><span className="truncate">{directoryPage.directory}</span>
             </Button>
           )}
-          {viewSwitch}
-        </div>
+          {viewMenu}
+        </div>}
         {/* Keep the viewport independent of virtual rows, which derive their height from it. */}
         <div
           ref={keyboardScopeRef}

@@ -1,4 +1,6 @@
 {
+  "fileExplorer.view.choose": "Change view, currently {{view}}",
+  "fileExplorer.view.menu": "View mode",
   "fileExplorer.view.list": "List view",
   "fileExplorer.view.thumbnails": "Thumbnail view",
   "fileExplorer.thumbnails.folders": "Folders",

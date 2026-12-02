@@ -1,4 +1,6 @@
 {
+  "fileExplorer.view.choose": "切换视图，当前为{{view}}",
+  "fileExplorer.view.menu": "视图模式",
   "fileExplorer.view.list": "列表视图",
   "fileExplorer.view.thumbnails": "缩略图视图",
   "fileExplorer.thumbnails.folders": "目录",

@@ -39,7 +39,7 @@ vi.mock("react-i18next", async importOriginal => ({
 beforeEach(() => {
   filesystemRequest.mockClear();
   localStorage.clear();
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal("matchMedia", () => ({
     matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {},
   }));
@@ -75,7 +75,10 @@ it("browses a supplied thumbnail grid and plays the exact owner's file without f
   );
   const view = picker();
   expect(await screen.findByRole("button", { name: "preview.jpg" })).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "fileExplorer.view.thumbnails" }));
+  const viewButton = screen.getByRole("button", { name: "fileExplorer.view.choose" });
+  await user.click(viewButton);
+  expect(screen.getByRole("menuitemradio", { name: "fileExplorer.view.list" })).toBeChecked();
+  await user.click(screen.getByRole("menuitemradio", { name: "fileExplorer.view.thumbnails" }));
 
   const card = (name: string) => waitFor(() => {
     const grid = view.container.querySelector<HTMLElement>("[data-thumbnail-grid]")!;
@@ -97,8 +100,8 @@ it("browses a supplied thumbnail grid and plays the exact owner's file without f
   view.unmount();
 
   picker();
-  const thumbnailMode = await screen.findByRole("button", { name: "fileExplorer.view.thumbnails" });
-  expect(thumbnailMode).toHaveAttribute("aria-pressed", "true");
+  await user.click(await screen.findByRole("button", { name: "fileExplorer.view.choose" }));
+  expect(screen.getByRole("menuitemradio", { name: "fileExplorer.view.thumbnails" })).toBeChecked();
   expect(filesystemRequest).not.toHaveBeenCalled();
 });
 
@@ -119,7 +122,8 @@ it("keeps a mobile folder choice across discovery refreshes and resets when the 
   const view = render(picker(42, "library-a", "first.jpg"));
   const card = (name: string) => waitFor(() =>
     within(view.container.querySelector<HTMLElement>("[data-thumbnail-grid]")!).getByRole("button", { name }));
-  await user.click(await screen.findByRole("button", { name: "fileExplorer.view.thumbnails" }));
+  await user.click(await screen.findByRole("button", { name: "fileExplorer.view.choose" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "fileExplorer.view.thumbnails" }));
   await user.click(await screen.findByRole("button", { name: "fileExplorer.thumbnails.showFolders" }));
   const overlay = await screen.findByRole("dialog");
   await user.click(await within(overlay).findByRole("button", { name: "Vol 2" }));
