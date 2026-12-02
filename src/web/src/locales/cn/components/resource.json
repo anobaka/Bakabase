@@ -1,4 +1,10 @@
 {
+  "resource.deleteReview.fileCheck": "正在检查共享路径和文件状态。现在点击删除，检查完成后会永久删除允许处理的文件或目录内容。",
+  "resource.deleteReview.confirmedCheck": "已确认，正在等待磁盘检查。此时仍可关闭弹窗或取消勾选以撤回。",
+  "resource.deleteReview.fileCheckFailed": "未能检查磁盘路径。可以重试，或取消勾选后只删记录。",
+  "resource.deleteReview.conditionalFile": "可安全删除时永久删除磁盘文件或目录内容",
+  "resource.deleteReview.waiting": "等待磁盘检查",
+  "resource.deleteReview.applying": "正在删除…",
   "resource.deleteReview.retainedRecord": "未完成 · 资源记录已保留",
   "resource.deleteReview.recovery": "部分文件已保留在以下恢复位置。可以复制路径，在服务器上查看。",
   "resource.deleteReview.permanentWarning": "标为永久删除的文件和目录将从服务器磁盘删除，无法从回收站恢复。",

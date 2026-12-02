@@ -124,6 +124,30 @@ public sealed class UserStoragePolicy : IUserStoragePolicy
             throw new UserStoragePathException($"The application data directory and its parent folders cannot be moved, renamed or deleted. {path}");
     }
 
+    public bool IntersectsDeletionBoundary(string fullPath)
+    {
+        if (!IsRestricted) return IntersectsNativeOrConfiguredRoot(fullPath, []);
+        // The kernel mount table includes disconnected and nested mounts. Do not ask the
+        // storage chooser to probe every network share just to check one deletion target.
+        var snapshot = ReadSnapshot();
+        if (snapshot.Mounts.Count == 0) return true;
+        return snapshot.Mounts.Any(m => Within(m.Path, fullPath) || Within(m.ResolvedPath, fullPath) ||
+            m.Allowed && m.ReadOnly && (Within(fullPath, m.Path) || Within(fullPath, m.ResolvedPath)));
+    }
+
+    internal static bool IntersectsNativeOrConfiguredRoot(string fullPath, IEnumerable<UserStorageRoot> configured)
+    {
+        static bool WithinRoot(string path, string root)
+        {
+            var relative = Path.GetRelativePath(root, path);
+            return relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                && !Path.IsPathRooted(relative);
+        }
+        return Path.GetDirectoryName(fullPath) == null ||
+            DriveInfo.GetDrives().Any(drive => WithinRoot(drive.RootDirectory.FullName, fullPath)) ||
+            configured.Any(root => WithinRoot(root.Path, fullPath) || root.ReadOnly == true && WithinRoot(fullPath, root.Path));
+    }
+
     private bool TryAppDataBoundary(UserStoragePurpose purpose, out string? lexical, out string? resolved)
     {
         lexical = resolved = null;

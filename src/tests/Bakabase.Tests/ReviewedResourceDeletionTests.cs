@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Bakabase.Abstractions.Components.FileSystem;
@@ -252,15 +253,138 @@ public class ReviewedResourceDeletionTests
     }
 
     [TestMethod]
+    public void ProtectionIndexAvoidsDiskForKnownNamesAndStopsOnceAnAliasProvesOwnership()
+    {
+        var retainedFile = Path.Combine(_root, "kept", "photo");
+        var target = Path.Combine(_root, "same-object");
+        var unneeded = Path.Combine(_root, "unrelated-storage");
+        var reads = new List<string>();
+        var index = new ReviewedDeletionPaths(default, path =>
+        {
+            if (path.StartsWith(unneeded, StringComparison.Ordinal)) Assert.Fail("Unrelated storage was probed.");
+            reads.Add(path);
+            return new ReviewedDeletionNode(path, path != retainedFile && path != target,
+                path == retainedFile || path == target ? "same-file-id" : path);
+        });
+        index.Add(retainedFile);
+        for (var i = 0; i < 70_000; i++) index.Add(Path.Combine(unneeded, i.ToString()));
+        index.ProtectionReason(retainedFile).Should().Be("shared");
+        index.ProtectionReason(Path.GetDirectoryName(retainedFile)!).Should().Be("shared");
+        reads.Should().BeEmpty();
+        index.ProtectionReason(target).Should().Be("shared");
+        reads.Should().OnlyHaveUniqueItems();
+    }
+
+    [TestMethod]
+    public void CancellingPhysicalOwnershipProofStopsBeforeReadingAnotherRetainedLocation()
+    {
+        using var stop = new CancellationTokenSource();
+        var first = Path.Combine(_root, "first");
+        var next = Path.Combine(_root, "next");
+        var index = new ReviewedDeletionPaths(stop.Token, path =>
+        {
+            if (path == first) stop.Cancel();
+            if (path == next) Assert.Fail("Continued inspecting storage after cancellation.");
+            return new ReviewedDeletionNode(path, false, path);
+        });
+        index.Add(first);
+        index.Add(next);
+        Action inspect = () => index.ProtectionReason(Path.Combine(_root, "candidate"));
+        inspect.Should().Throw<OperationCanceledException>();
+    }
+
+    [TestMethod]
+    public async Task DiskPreparationAllowsOtherWritersAndRefusesNewlyRetainedPathsAtCommit()
+    {
+        var file = Path.Combine(_root, "choice");
+        await File.WriteAllTextAsync(file, "must survive");
+        var id = await Add(file);
+        var input = new ReviewedResourceDeletionInput { Ids = [id], DeleteFiles = true };
+        var preview = await Service.PreviewAsync(input, default);
+        var db = _services.GetRequiredService<BakabaseDbContext>();
+        var added = false;
+        var policy = new TestPolicy(path =>
+        {
+            if (path != file || added) return;
+            Assert.IsNull(db.Database.CurrentTransaction, "Filesystem planning must not hold the SQLite write transaction.");
+            using var writer = _services.CreateScope();
+            var other = writer.ServiceProvider.GetRequiredService<BakabaseDbContext>();
+            other.ResourcesV2.Add(new ResourceDbModel {Path = file, IsFile = true});
+            other.SaveChanges();
+            added = true;
+        });
+        var deletion = new ReviewedResourceDeletion(db, policy, _services.GetRequiredService<ResourceMoveGuard>(), _services);
+        var outcome = await deletion.ApplyAsync(input with { Revision = preview.Revision }, default);
+        added.Should().BeTrue();
+        outcome.ReviewChanged.Should().BeTrue();
+        outcome.DeletedIds.Should().BeEmpty();
+        (await File.ReadAllTextAsync(file)).Should().Be("must survive");
+        (await db.ResourcesV2.CountAsync(r => r.Path == file)).Should().Be(2);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task RetainedHardLinkProtectsASelectedFileOrContainingDirectory(bool selectDirectory)
+    {
+        var album = Directory.CreateDirectory(Path.Combine(_root, "album")).FullName;
+        var selected = Path.Combine(album, "source");
+        var retained = Path.Combine(_root, "alias");
+        await File.WriteAllTextAsync(selected, "two names");
+        if (OperatingSystem.IsWindows()) Assert.IsTrue(LinkWindows(retained, selected, IntPtr.Zero));
+        else Assert.AreEqual(0, LinkUnix(selected, retained));
+        var id = await Add(selectDirectory ? album : selected, file: !selectDirectory);
+        await Add(retained);
+        var input = new ReviewedResourceDeletionInput {Ids = [id], DeleteFiles = true};
+        var preview = await Service.PreviewAsync(input, default);
+        preview.Items.Single().Reason.Should().Be("shared");
+        (await Service.ApplyAsync(input with {Revision = preview.Revision}, default)).DeletedIds.Should().Equal(id);
+        File.Exists(selected).Should().BeTrue();
+        File.Exists(retained).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void MissingNamesAndNonDirectoryParentsHaveNoIdentityButAccessErrorsRemainErrors()
+    {
+        var dir = Directory.CreateDirectory(Path.Combine(_root, "private")).FullName;
+        var file = Path.Combine(dir, "file");
+        File.WriteAllText(file, "private");
+        Assert.IsNull(ReviewedDeletionNode.TryRead(Path.Combine(dir, "missing")));
+        if (OperatingSystem.IsWindows()) return;
+        Assert.IsNull(ReviewedDeletionNode.TryRead(Path.Combine(file, "not-a-directory")));
+        var original = File.GetUnixFileMode(dir);
+        try
+        {
+            File.SetUnixFileMode(dir, UnixFileMode.None);
+            try { _ = File.GetAttributes(file); }
+            catch (UnauthorizedAccessException)
+            {
+                Assert.ThrowsException<IOException>(() => ReviewedDeletionNode.TryRead(file));
+                var index = new ReviewedDeletionPaths(default);
+                index.Add(file);
+                var candidate = Path.Combine(_root, "candidate");
+                File.WriteAllText(candidate, "candidate");
+                Assert.AreEqual("unsafe", index.ProtectionReason(candidate));
+            }
+        }
+        finally { File.SetUnixFileMode(dir, original); }
+    }
+
+    [DllImport("kernel32.dll", EntryPoint = "CreateHardLinkW", CharSet = CharSet.Unicode)]
+    private static extern bool LinkWindows(string target, string source, IntPtr reserved);
+    [DllImport("libc", EntryPoint = "link")]
+    private static extern int LinkUnix(string source, string target);
+
+    [TestMethod]
     public async Task PartialDiskFailureKeepsAffectedRecordAndReportsOnlyConfirmedDeletions()
     {
         string a = Path.Combine(_root, "a"), b = Path.Combine(_root, "b");
         await File.WriteAllTextAsync(a, "delete"); await File.WriteAllTextAsync(b, "keep");
         int first = await Add(a), second = await Add(b);
-        int visits = 0;
+        var db = _services.GetRequiredService<BakabaseDbContext>();
         var policy = new TestPolicy(path =>
         {
-            if (path == b && ++visits == 3) throw new UnauthorizedAccessException();
+            if (path == b && db.Database.CurrentTransaction != null) throw new UnauthorizedAccessException();
         });
         var deletion = new ReviewedResourceDeletion(_services.GetRequiredService<BakabaseDbContext>(), policy,
             _services.GetRequiredService<ResourceMoveGuard>(), _services);

@@ -29,37 +29,65 @@ internal sealed record ReviewedDeletionTree(string Root, List<ReviewedDeletionNo
     internal static bool IsPathError(Exception e) =>
         e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException;
 
-    internal static ReviewedDeletionTree Capture(string path, IUserStoragePolicy storage, CancellationToken ct)
+    internal static ReviewedDeletionNode? InspectRoot(string path, IUserStoragePolicy storage, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         if (!Path.IsPathFullyQualified(path) || path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Contains(".."))
             throw new InvalidDataException("An absolute, unambiguous path is required.");
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         storage.EnsureTreeMutationAllowed(full);
         ArtifactManifestFiles.RejectLinks(full);
-        var mounts = DriveInfo.GetDrives().Select(d => Path.TrimEndingDirectorySeparator(d.RootDirectory.FullName));
-        if (Path.GetDirectoryName(full) == null || mounts.Any(m => ReviewedDeletionPaths.Within(m, full)) ||
-            storage.GetRoots().Any(m => ReviewedDeletionPaths.Within(m.Path, full) ||
-                m.ReadOnly == true && ReviewedDeletionPaths.Within(full, m.Path)))
+        if (storage.IntersectsDeletionBoundary(full))
             throw new InvalidDataException("The path includes a storage boundary.");
-        var nodes = new List<ReviewedDeletionNode>();
-        try { _ = File.GetAttributes(full); }
-        catch (FileNotFoundException) { return new(full, nodes, ""); }
-        catch (DirectoryNotFoundException) { return new(full, nodes, ""); }
+        ct.ThrowIfCancellationRequested();
+        return ReviewedDeletionNode.TryRead(full);
+    }
 
+    internal static ReviewedDeletionTree Capture(string path, IUserStoragePolicy storage, CancellationToken ct)
+    {
+        var root = InspectRoot(path, storage, ct);
+        return root == null ? new(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)), [], "") : Inventory(root, ct);
+    }
+
+    // The path may have been replaced while other resource references were being checked.
+    internal static ReviewedDeletionTree Capture(ReviewedDeletionNode root, IUserStoragePolicy storage, CancellationToken ct)
+    {
+        if (InspectRoot(root.Path, storage, ct) != root)
+            throw new IOException("The selected entry changed during preparation.");
+        return Inventory(root, ct);
+    }
+
+    private static ReviewedDeletionTree Inventory(ReviewedDeletionNode root, CancellationToken ct)
+    {
+        var nodes = new List<ReviewedDeletionNode>();
         var pending = new Stack<string>();
-        pending.Push(full);
-        while (pending.TryPop(out var current))
+        var node = root;
+        while (true)
         {
             ct.ThrowIfCancellationRequested();
-            ArtifactManifestFiles.RejectLinks(current);
-            var node = ReviewedDeletionNode.Read(current);
             nodes.Add(node);
-            if (!node.Directory) continue;
-            foreach (var entry in Directory.EnumerateFileSystemEntries(current).OrderDescending(StringComparer.Ordinal))
-                pending.Push(entry);
+            if (node.Directory)
+            {
+                var children = new List<string>();
+                foreach (var child in Directory.EnumerateFileSystemEntries(node.Path))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    children.Add(child);
+                }
+                children.Sort(StringComparer.Ordinal);
+                for (var i = children.Count - 1; i >= 0; i--) pending.Push(children[i]);
+            }
+            if (!pending.TryPop(out var next)) break;
+            ct.ThrowIfCancellationRequested();
+            ArtifactManifestFiles.RejectLinks(next);
+            node = ReviewedDeletionNode.Read(next);
         }
-        var stamp = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(nodes)));
-        return new(full, nodes, stamp);
+        // Keep the existing revision format without allocating another copy of a large inventory.
+        using var hash = SHA256.Create();
+        using var sink = new CryptoStream(Stream.Null, hash, CryptoStreamMode.Write);
+        JsonSerializer.Serialize(sink, nodes);
+        sink.FlushFinalBlock();
+        return new(root.Path, nodes, Convert.ToHexString(hash.Hash!));
     }
 
     internal void Delete(IUserStoragePolicy storage)
@@ -95,7 +123,7 @@ internal sealed record ReviewedDeletionNode(string Path, bool Directory, string 
         internal ulong Volume, Low, High;
     }
 
-    [DllImport("System.Native", EntryPoint = "SystemNative_LStat")]
+    [DllImport("System.Native", EntryPoint = "SystemNative_LStat", SetLastError = true)]
     private static extern int LStat([MarshalAs(UnmanagedType.LPUTF8Str)] string name, out UnixStatus status);
     [DllImport("System.Native", EntryPoint = "SystemNative_FStat")]
     private static extern int FStat(SafeFileHandle fd, out UnixStatus status);
@@ -149,11 +177,19 @@ internal sealed record ReviewedDeletionNode(string Path, bool Directory, string 
             new(path, false, $"{id}:{s.SizeHigh}:{s.SizeLow}:{s.Modified}");
     }
 
-    internal static ReviewedDeletionNode Read(string path)
+    internal static ReviewedDeletionNode Read(string path) => TryRead(path) ?? throw Changed();
+
+    // Only missing names/parents are absence. Permission, network and identity failures must protect the path.
+    internal static ReviewedDeletionNode? TryRead(string path)
     {
         if (!OperatingSystem.IsWindows())
-            return LStat(path, out var s) == 0 ? Unix(path, s) : throw Changed();
+        {
+            if (LStat(path, out var status) == 0) return Unix(path, status);
+            if (Marshal.GetLastPInvokeError() is 2 or 20) return null; // ENOENT / ENOTDIR on Linux and Darwin
+            throw Changed();
+        }
         using var handle = WinHandle(path, 0x80, FileShare.ReadWrite | FileShare.Delete);
+        if (handle.IsInvalid && Marshal.GetLastPInvokeError() is 2 or 3) return null; // FILE_NOT_FOUND / PATH_NOT_FOUND
         return Windows(path, handle);
     }
 

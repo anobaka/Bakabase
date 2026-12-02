@@ -21,7 +21,8 @@ public sealed class ReviewedResourceDeletion(BakabaseDbContext db, IUserStorageP
     ResourceMoveGuard moves, IServiceProvider services)
 {
     private sealed record Row(int Id, string? Path, bool IsFile);
-    private sealed record Plan(ResourceDeletionReview Review, Dictionary<string, ReviewedDeletionTree> Trees);
+    private sealed record DatabaseSnapshot(List<Row> Rows, HashSet<int> Locked, string? AppDataRoot);
+    private sealed record Plan(ResourceDeletionReview Review, Dictionary<string, ReviewedDeletionTree> Trees, DatabaseSnapshot? Database = null);
 
     public async Task<ResourceDeletionReview> PreviewAsync(ReviewedResourceDeletionInput input, CancellationToken ct)
     {
@@ -52,68 +53,104 @@ public sealed class ReviewedResourceDeletion(BakabaseDbContext db, IUserStorageP
             g.ResourceIds.All(id => membership.Contains((g.GroupId,id))));
     }
 
+    private async Task<DatabaseSnapshot> ReadSnapshot(int[] ids, bool disk, CancellationToken ct)
+    {
+        var records = db.ResourcesV2.AsNoTracking();
+        records = disk ? records.Where(r => ids.Contains(r.Id) || (r.Path != null && r.Path != ""))
+            : records.Where(r => ids.Contains(r.Id));
+        var rows = await records.OrderBy(r => r.Id).Select(r => new Row(r.Id, r.Path, r.IsFile)).ToListAsync(ct);
+        var requested = ids.ToHashSet();
+        var locked = moves.GetLockedResourceIds();
+        locked.IntersectWith(requested);
+        var lockedPaths = moves.GetLockedPaths();
+        if (lockedPaths.Length != 0)
+            foreach (var row in rows.Where(r => requested.Contains(r.Id) && r.Path != null))
+                if (lockedPaths.Any(p => ReviewedDeletionPaths.Within(row.Path!, p) || ReviewedDeletionPaths.Within(p, row.Path!)))
+                    locked.Add(row.Id);
+        return new(rows, locked, disk ? services.GetService<AppService>()?.AppDataDirectory : null);
+    }
+
     private async Task<Plan> PlanAsync(ReviewedResourceDeletionInput input, CancellationToken ct)
     {
         var ids = input.Ids.Distinct().Order().ToArray();
         var requested = ids.ToHashSet();
         if (input.ComparisonGroups is { } guards && !await StillInReviewedGroups(guards, requested, ct))
             return new(new("", [], SelectionChanged: true), new());
-        var records = db.ResourcesV2.AsNoTracking();
-        // Metadata-only confirmations never enumerate or stat user files.
-        if (!input.DeleteFiles) records = records.Where(r => ids.Contains(r.Id));
-        var rows = await records.Select(r => new Row(r.Id, r.Path, r.IsFile)).ToListAsync(ct);
-        var selected = rows.Where(r => requested.Contains(r.Id)).ToDictionary(r => r.Id);
-        var locked = moves.GetLockedResourceIds();
-        var lockedPaths = moves.GetLockedPaths();
-        foreach (var row in rows.Where(r => r.Path != null && lockedPaths.Any(p =>
-                     ReviewedDeletionPaths.Within(r.Path!, p) || ReviewedDeletionPaths.Within(p, r.Path!))))
-            locked.Add(row.Id);
-        var retained = new ReviewedDeletionPaths();
-        if (input.DeleteFiles) retained.Add(services.GetService<AppService>()?.AppDataDirectory);
-        if (input.DeleteFiles)
-            foreach (var row in rows.Where(r => !requested.Contains(r.Id) || locked.Contains(r.Id)))
-                retained.Add(row.Path);
-        var items = new List<ResourceDeletionReviewItem>();
+        var snapshot = await ReadSnapshot(ids, input.DeleteFiles, ct);
+        var selected = snapshot.Rows.Where(row => requested.Contains(row.Id)).ToDictionary(row => row.Id);
+        var items = ids.Select(id => selected.TryGetValue(id, out var row)
+            ? new ResourceDeletionReviewItem(id, row.Path, snapshot.Locked.Contains(id) ? "locked" : "record")
+            : new ResourceDeletionReviewItem(id, null, "absent")).ToList();
         var trees = new Dictionary<string, ReviewedDeletionTree>(StringComparer.Ordinal);
-        foreach (var id in ids)
+        if (input.DeleteFiles && items.Any(i => i.Action == "record" && !string.IsNullOrEmpty(i.Path)))
         {
-            ct.ThrowIfCancellationRequested();
-            if (!selected.TryGetValue(id, out var row))
+            var retained = new ReviewedDeletionPaths(ct);
+            retained.Add(snapshot.AppDataRoot);
+            foreach (var row in snapshot.Rows)
             {
-                items.Add(new(id, null, "absent"));
-                continue;
+                ct.ThrowIfCancellationRequested();
+                if (!requested.Contains(row.Id) || snapshot.Locked.Contains(row.Id)) retained.Add(row.Path);
             }
-            string action = "record";
-            string? reason = null;
-            if (locked.Contains(id)) action = "locked";
-            else if (input.DeleteFiles && row.Path is { Length: > 0 } path)
+
+            // Check the selected roots before inspecting any unrelated retained path or enumerating a tree.
+            var roots = new Dictionary<string, ReviewedDeletionNode?>(StringComparer.Ordinal);
+            for (var i = 0; i < items.Count; i++)
             {
-                if (retained.ProtectionReason(path) is { } protection) (action, reason) = ("keep", protection);
-                else
+                ct.ThrowIfCancellationRequested();
+                var item = items[i];
+                if (item.Action != "record" || item.Path is not {Length: > 0} path) continue;
+                try
                 {
-                    try
+                    if (retained.KnownProtection(path) is { } reason)
+                        items[i] = item with { Action = "keep", Reason = reason };
+                    else
                     {
-                        if (!trees.TryGetValue(path, out var tree))
-                            trees[path] = tree = ReviewedDeletionTree.Capture(path, storage, ct);
-                        if (tree.Nodes.Count == 0) action = "missing";
-                        else if (tree.Nodes[0].Directory != row.IsFile) action = row.IsFile ? "file" : "directory";
-                        else (action, reason) = ("keep", "typeChanged");
-                    }
-                    catch (Exception error) when (ReviewedDeletionTree.IsPathError(error))
-                    {
-                        (action, reason) = ("keep", error is ReviewedDeletionIdentityUnavailableException ? "identityUnavailable" : "unsafe");
+                        if (!roots.TryGetValue(path, out var root))
+                            roots[path] = root = ReviewedDeletionTree.InspectRoot(path, storage, ct);
+                        items[i] = root == null ? item with {Action = "missing"} :
+                            root.Directory == selected[item.Id].IsFile ? item with {Action = "keep", Reason = "typeChanged"} :
+                            item with {Action = root.Directory ? "directory" : "file"};
                     }
                 }
+                catch (Exception error) when (ReviewedDeletionTree.IsPathError(error))
+                {
+                    items[i] = item with { Action = "keep", Reason = ReviewedDeletionPaths.UnverifiedReason(error) };
+                }
+                if (items[i].Action == "keep") retained.Add(path);
             }
-            items.Add(new(id, row.Path, action, reason));
+
+            // A selected unverified child also protects its parent and siblings nested beneath a protected folder.
+            // Only prospective disk targets need physical alias proof and a contents inventory.
+            bool addedProtection;
+            do
+            {
+                addedProtection = false;
+                for (var i = 0; i < items.Count; i++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var item = items[i];
+                    if (item.Action is not ("file" or "directory")) continue;
+                    var path = item.Path!;
+                    var reason = retained.ProtectionReason(path);
+                    if (reason == null)
+                    {
+                        try
+                        {
+                            if (!trees.TryGetValue(path, out var tree))
+                                trees[path] = tree = ReviewedDeletionTree.Capture(roots[path]!, storage, ct);
+                            if (!retained.IncludesSharedEntry(tree)) continue;
+                            reason = "shared";
+                        }
+                        catch (Exception error) when (ReviewedDeletionTree.IsPathError(error))
+                        { reason = ReviewedDeletionPaths.UnverifiedReason(error); }
+                    }
+                    items[i] = item with { Action = "keep", Reason = reason };
+                    retained.Add(path);
+                    addedProtection = true;
+                }
+            } while (addedProtection);
         }
-        // A selected, unverified alias or a mismatched record may refer to another selected
-        // path. Honor every promise to keep disk contents even when both rows were selected.
-        foreach (var item in items.Where(i => i.Action == "keep")) retained.Add(item.Path);
-        for (var i = 0; i < items.Count; i++)
-            if (items[i].Action is "file" or "directory" && retained.ProtectionReason(items[i].Path!) is { } reason)
-                items[i] = items[i] with { Action = "keep", Reason = reason };
-        return new(new(Revision(input.DeleteFiles, input.ComparisonGroups, items, trees), items), trees);
+        return new(new(Revision(input.DeleteFiles, input.ComparisonGroups, items, trees), items), trees, snapshot);
     }
 
     // Keep the serialized property names and ordering stable for existing one-mode clients.
@@ -127,12 +164,24 @@ public sealed class ReviewedResourceDeletion(BakabaseDbContext db, IUserStorageP
 
     public async Task<ResourceDeletionOutcome> ApplyAsync(ReviewedResourceDeletionInput input, CancellationToken ct)
     {
-        // SQLite's immediate write transaction prevents concurrent changes to the set of retained records.
+        // Prepare the physical evidence without blocking writers on slow storage. The final write transaction
+        // compares the complete ownership snapshot before using it. The trees also recheck disk identity at removal.
+        var diskPlan = input.DeleteFiles ? await PlanAsync(input, ct) : null;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var plan = await PlanAsync(input, ct);
+        var plan = diskPlan ?? await PlanAsync(input, ct);
         if (plan.Review.SelectionChanged) return new([], [], false, SelectionChanged: true);
         if (string.IsNullOrEmpty(input.Revision) || input.Revision != plan.Review.Revision)
             return new([], [], true);
+        if (diskPlan != null)
+        {
+            var ids = input.Ids.Distinct().ToArray();
+            if (input.ComparisonGroups is { } groups && !await StillInReviewedGroups(groups, ids.ToHashSet(), ct))
+                return new([], [], false, SelectionChanged: true);
+            var current = await ReadSnapshot(ids, true, ct);
+            var approved = diskPlan.Database!;
+            if (current.AppDataRoot != approved.AppDataRoot || !current.Rows.SequenceEqual(approved.Rows) || !current.Locked.SetEquals(approved.Locked))
+                return new([], [], true);
+        }
         var items = plan.Review.Items;
         var targets = items.Where(i => i.Action is "file" or "directory")
             .Select(i => i.Path!).Distinct(StringComparer.Ordinal).OrderBy(p => p.Length).ToList();
@@ -174,20 +223,26 @@ public sealed class ReviewedResourceDeletion(BakabaseDbContext db, IUserStorageP
 }
 
 /// <summary>Index both logical and resolved locations. A retained resource can own the target or live beneath it.</summary>
-internal sealed class ReviewedDeletionPaths
+internal sealed class ReviewedDeletionPaths(CancellationToken ct, Func<string, ReviewedDeletionNode?>? readEntry = null)
 {
     internal static StringComparer Comparer => OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
     private readonly SortedSet<string> paths = new(Comparer);
-    private readonly Dictionary<string, string> resolved = new(Comparer);
+    private readonly Queue<string> pending = new();
+    // Physical lookups must preserve case on case-sensitive APFS volumes and Windows directories.
+    private readonly HashSet<string> scheduled = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> resolved = new(StringComparer.Ordinal);
     private readonly HashSet<string> retainedObjects = [];
     private readonly HashSet<string> retainedAncestors = [];
-    private readonly Dictionary<string,string?> identities = new(Comparer);
+    private readonly HashSet<string> indexedParents = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> identities = new(StringComparer.Ordinal);
+    private readonly Func<string, ReviewedDeletionNode?> read = readEntry ?? ReviewedDeletionNode.TryRead;
     private string? uncertainReason;
 
     private string? Identity(string path)
     {
+        ct.ThrowIfCancellationRequested();
         if (identities.TryGetValue(path, out var known)) return known;
-        return identities[path] = File.Exists(path) || Directory.Exists(path) ? ReviewedDeletionNode.Read(path).Version : null;
+        return identities[path] = read(path)?.Version;
     }
 
     internal static bool Within(string path, string parent)
@@ -200,14 +255,28 @@ internal sealed class ReviewedDeletionPaths
 
     private string Resolve(string path)
     {
+        ct.ThrowIfCancellationRequested();
         if (resolved.TryGetValue(path, out var known)) return known;
         var parent = Path.GetDirectoryName(path);
-        var location = parent == null ? path : Path.Combine(Resolve(parent), Path.GetFileName(path));
-        var info = new FileInfo(location);
-        if (info.LinkTarget != null) location = info.ResolveLinkTarget(true)?.FullName ?? throw new IOException();
+        var physicalParent = parent == null ? null : Resolve(parent);
+        var location = physicalParent == null ? path : Path.Combine(physicalParent, Path.GetFileName(path));
+        // If a parent is absent, its descendants cannot be additional disk aliases in this pass.
+        if (physicalParent != null && Identity(physicalParent) == null) identities[location] = null;
+        else
+        {
+            try { _ = Identity(location); }
+            catch (Exception error) when (ReviewedDeletionTree.IsPathError(error))
+            {
+                // The no-follow identity reader rejects links. Resolve them explicitly; never treat other errors as absence.
+                var info = new FileInfo(location);
+                if (info.LinkTarget == null) throw;
+                location = info.ResolveLinkTarget(true)?.FullName ?? throw new IOException();
+            }
+        }
         return resolved[path] = location;
     }
 
+    // Index the names of all retained records without opening any of them.
     internal void Add(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)) return;
@@ -215,31 +284,69 @@ internal sealed class ReviewedDeletionPaths
         {
             var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
             paths.Add(full);
-            var physical = Resolve(full);
-            paths.Add(physical);
-            if (Identity(physical) is { } direct) retainedObjects.Add(direct);
-            for (var parent = Path.GetDirectoryName(physical); parent != null; parent = Path.GetDirectoryName(parent))
-                if (Identity(parent) is { } ancestor) retainedAncestors.Add(ancestor);
+            if (scheduled.Add(full)) pending.Enqueue(full);
         }
-        catch (Exception e) when (ReviewedDeletionTree.IsPathError(e)) { uncertainReason ??= UnverifiedReason(e); }
+        catch (Exception error) when (ReviewedDeletionTree.IsPathError(error)) { uncertainReason ??= UnverifiedReason(error); }
     }
 
-    private static string UnverifiedReason(Exception error) =>
+    internal static string UnverifiedReason(Exception error) =>
         error is ReviewedDeletionIdentityUnavailableException ? "identityUnavailable" : "unsafe";
 
-    internal string? ProtectionReason(string path)
+    internal string? KnownProtection(string path)
     {
         if (uncertainReason != null) return uncertainReason;
-        if (!Path.IsPathFullyQualified(path)) return null; // the tree capture rejects this as unsafe
+        if (!Path.IsPathFullyQualified(path)) return null;
         try
         {
             var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
             for (var ancestor = full; ancestor != null; ancestor = Path.GetDirectoryName(ancestor))
-                if (paths.Contains(ancestor) || Identity(Resolve(ancestor)) is { } id && retainedObjects.Contains(id)) return "shared";
-            if (Identity(Resolve(full)) is { } self && retainedAncestors.Contains(self)) return "shared";
-            var prefix = full + Path.DirectorySeparatorChar;
+                if (paths.Contains(ancestor)) return "shared";
+            var prefix = Path.EndsInDirectorySeparator(full) ? full : full + Path.DirectorySeparatorChar;
             return paths.GetViewBetween(prefix, prefix + char.MaxValue).Min != null ? "shared" : null;
         }
-        catch (Exception e) when (ReviewedDeletionTree.IsPathError(e)) { return UnverifiedReason(e); }
+        catch (Exception error) when (ReviewedDeletionTree.IsPathError(error)) { return UnverifiedReason(error); }
+    }
+
+    // A retained record can point to a hard link of a file inside the selected directory.
+    internal bool IncludesSharedEntry(ReviewedDeletionTree tree)
+    {
+        foreach (var node in tree.Nodes)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (retainedObjects.Contains(node.Version) || (node.Directory && retainedAncestors.Contains(node.Version))) return true;
+        }
+        return false;
+    }
+
+    internal string? ProtectionReason(string path)
+    {
+        if (KnownProtection(path) is { } reason) return reason;
+        try
+        {
+            var target = Resolve(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
+            var ownId = Identity(target);
+            var ancestorIds = new HashSet<string>();
+            for (var ancestor = target; ancestor != null; ancestor = Path.GetDirectoryName(ancestor))
+                if (Identity(ancestor) is { } id) ancestorIds.Add(id);
+
+            // Stop as soon as an alias proves that the target must stay. Other candidates reuse
+            // the facts already gathered and continue the same queue only if they still need proof.
+            while (!ancestorIds.Overlaps(retainedObjects) && (ownId == null || !retainedAncestors.Contains(ownId)))
+            {
+                if (!pending.TryDequeue(out var retained)) return null;
+                var physical = Resolve(retained);
+                paths.Add(physical);
+                if (Identity(physical) is { } direct) retainedObjects.Add(direct);
+                for (var parent = Path.GetDirectoryName(physical); parent != null && indexedParents.Add(parent); parent = Path.GetDirectoryName(parent))
+                    if (Identity(parent) is { } id) retainedAncestors.Add(id);
+                if (Within(target, physical) || Within(physical, target)) return "shared";
+            }
+            return "shared";
+        }
+        catch (Exception error) when (ReviewedDeletionTree.IsPathError(error))
+        {
+            // While collecting facts about a retained path, uncertainty applies to the remaining targets too.
+            return uncertainReason ??= UnverifiedReason(error);
+        }
     }
 }

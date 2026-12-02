@@ -1,4 +1,10 @@
 {
+  "resource.deleteReview.fileCheck": "Checking shared paths and file status. Select Delete to permanently remove eligible files and folder contents after the check.",
+  "resource.deleteReview.confirmedCheck": "Confirmed. Waiting for the disk check. Close this dialog or clear the checkbox to withdraw.",
+  "resource.deleteReview.fileCheckFailed": "The disk paths could not be checked. Retry, or clear the checkbox to remove records only.",
+  "resource.deleteReview.conditionalFile": "Permanently remove the file or folder contents if safe",
+  "resource.deleteReview.waiting": "Waiting for disk check",
+  "resource.deleteReview.applying": "Deleting…",
   "resource.deleteReview.retainedRecord": "Incomplete · resource record kept",
   "resource.deleteReview.recovery": "Files were kept at these recovery paths. Copy the paths to locate them on the server.",
   "resource.deleteReview.permanentWarning": "Files and folders marked for permanent deletion will be removed from the server disk and cannot be recovered from the recycle bin.",
