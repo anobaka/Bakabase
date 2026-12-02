@@ -133,6 +133,7 @@
   "fileExplorer.shortcut.expandOrChild": "Expand or go to the first child",
   "fileExplorer.shortcut.collapseOrParent": "Collapse or go to the parent",
   "fileExplorer.row.actions": "Actions for {{name}}",
+  "fileExplorer.row.fileCount": "{{count}} files",
   "fileExplorer.row.fileCount_one": "{{count}} file",
   "fileExplorer.row.fileCount_other": "{{count}} files",
   "fileExplorer.row.refresh": "Refresh directory",

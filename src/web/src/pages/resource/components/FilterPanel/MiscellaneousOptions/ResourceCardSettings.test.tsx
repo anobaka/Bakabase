@@ -1,3 +1,5 @@
+import type * as ReactI18next from "react-i18next";
+
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -11,7 +13,7 @@ import type { BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions as Reso
 vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({ useBakabaseContext: () => ({ createPortal: vi.fn() }) }));
 vi.mock("@/components/PropertySelector", () => ({ default: () => null }));
 vi.mock("react-i18next", async original => ({
-  ...await original<typeof import("react-i18next")>(),
+  ...await original<typeof ReactI18next>(),
   useTranslation: () => ({
     t: (key: string, args?: { name?: string }) => args?.name ? `${key} ${args.name}` : key,
   }),

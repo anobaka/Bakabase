@@ -1,3 +1,6 @@
+import type * as BApiModule from "@/sdk/BApi";
+import type * as ComponentUtils from "@/components/utils";
+
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -8,7 +11,7 @@ import { useUserStorageStore } from "@/stores/userStorage";
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), move: vi.fn(), createPortal: vi.fn() }));
 vi.mock("@/sdk/BApi", async importOriginal => {
-  const { default: api } = await importOriginal<typeof import("@/sdk/BApi")>();
+  const { default: api } = await importOriginal<typeof BApiModule>();
   return { default: { ...api, file: { ...api.file,
     checkPathIsFile: async () => ({data: false}), getIwFsInfo: async () => ({data: {}}),
     getChildrenIwFsInfo: mocks.list, moveEntries: mocks.move,
@@ -55,7 +58,7 @@ vi.mock("@/components/FolderSelector", () => ({ default: () => null }));
 vi.mock("../components/WrapModal", () => ({ default: () => null }));
 vi.mock("../components/ExtractModal", () => ({ default: () => null }));
 vi.mock("@/components/utils", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/components/utils")>()), buildLogger: () => () => {},
+  ...(await importOriginal<typeof ComponentUtils>()), buildLogger: () => () => {},
 }));
 beforeEach(() => {
   localStorage.clear();
@@ -147,7 +150,7 @@ it.each([
   const user = userEvent.setup();
   const edit = vi.fn();
   const escape = vi.fn();
-  const { container } = render(<div onKeyDown={event => { if (event.key === "Escape") escape(); }}>
+  const { container } = render(<div role="presentation" onKeyDown={event => { if (event.key === "Escape") escape(); }}>
     <FileExplorer rootPath="/library" defaultView={view} watchChanges={false} selectable="multiple"
       capabilities={["select", "multi-select", "rename", "delete", "move"]}
       getEntryBadges={entry => entry.name === "Album" ? [

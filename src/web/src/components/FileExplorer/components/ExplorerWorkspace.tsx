@@ -53,7 +53,7 @@ export default function ExplorerWorkspace({
     <div ref={workspace} className="explorer-workspace" data-narrow={narrow}>
       <div className="explorer-workspace-browser">{children}</div>
       {narrow ? <>
-        <div className="explorer-inspector-strip" onClick={event => event.stopPropagation()}>
+        <div role="presentation" className="explorer-inspector-strip" onClick={event => event.stopPropagation()}>
           <span>{title}</span>
           <Button size="sm" variant="light" aria-haspopup="dialog" onPress={() => onOpenChange(true)}>
             <LuPanelRight aria-hidden />{label}
@@ -62,7 +62,10 @@ export default function ExplorerWorkspace({
         {open && <Modal size="lg" visible placement="bottom" footer={false} title={label} onClose={() => onOpenChange(false)}>
           <div className="explorer-inspector-mobile">{content}</div>
         </Modal>}
-      </> : <aside className="explorer-inspector" aria-label={label} onClick={event => event.stopPropagation()}>{content}</aside>}
+      </> : (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The inspector is a click boundary for the explorer's window-level deselection listener.
+        <aside className="explorer-inspector" aria-label={label} onClick={event => event.stopPropagation()}>{content}</aside>
+      )}
     </div>
   );
 }

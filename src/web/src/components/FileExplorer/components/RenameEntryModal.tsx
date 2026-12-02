@@ -19,7 +19,9 @@ export default function RenameEntryModal({ entry, onRenamed, onDestroyed }: Dest
         if (response.code) return false;
         onRenamed();
       }}>
-      <Input autoFocus aria-label={t("fileExplorer.contextMenu.rename")} value={name} onValueChange={setName}
+      <Input
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- Opening Rename explicitly focuses the filename for editing.
+        autoFocus aria-label={t("fileExplorer.contextMenu.rename")} value={name} onValueChange={setName}
         onFocus={event => {
           const extension = entry.isDirectoryOrDrive ? -1 : entry.name.lastIndexOf(".");
           event.target.setSelectionRange(0, extension > 0 ? extension : entry.name.length);

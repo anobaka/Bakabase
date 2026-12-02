@@ -1468,7 +1468,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
             onEnterDirectory={enterDirectory}
           />
           {view.gridMounted && (
-            <div hidden={!grid || !root.children} className={fitContent ? "w-full" : "absolute inset-0"}
+            <div role="presentation" hidden={!grid || !root.children} className={fitContent ? "w-full" : "absolute inset-0"}
               onClick={event => event.stopPropagation()}>
               <ThumbnailBrowser
                 folderThumbnails={folderThumbnails}

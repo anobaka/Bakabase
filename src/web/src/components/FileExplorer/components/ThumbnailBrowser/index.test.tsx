@@ -1,3 +1,6 @@
+import type * as ReactVirtualized from "react-virtualized";
+import type * as Bakaui from "@/components/bakaui";
+
 import { useState, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,14 +9,14 @@ import type { AutoSizerProps } from "react-virtualized";
 import ThumbnailBrowser, { defaultThumbnailSize, type ThumbnailBrowserProps, type ThumbnailEntry } from ".";
 
 vi.mock("react-virtualized", async importOriginal => ({
-  ...(await importOriginal<typeof import("react-virtualized")>()),
+  ...(await importOriginal<typeof ReactVirtualized>()),
   AutoSizer: ({ children }: AutoSizerProps) => children({ width: 520, height: 260 }),
 }));
 vi.mock("@/components/FileSystemEntryIcon", () => ({
   default: ({ path }: { path: string }) => <span data-testid="file-icon">{path}</span>,
 }));
 vi.mock("@/components/bakaui", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/components/bakaui")>()),
+  ...(await importOriginal<typeof Bakaui>()),
   Modal: ({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) =>
     <div role="dialog" aria-label={title}><button onClick={onClose}>close</button>{children}</div>,
 }));

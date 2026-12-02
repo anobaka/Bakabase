@@ -17,7 +17,8 @@ import {
 } from "react-icons/lu";
 
 import { Button, Chip, Radio, RadioGroup } from "@/components/bakaui";
-import { PathMarkSyncStatus, PathMarkType } from "@/sdk/constants";
+import type { PathMarkType } from "@/sdk/constants";
+import { PathMarkSyncStatus } from "@/sdk/constants";
 import MarkDescription from "./MarkDescription";
 import AddMarkDropdown from "./AddMarkDropdown";
 
@@ -62,6 +63,7 @@ function InspectorRule({ mark, actions }: { mark: PathMark; actions: Actions }) 
       <div className="flex items-center justify-between gap-1">
         <span
           className="inline-flex min-w-0 max-w-full items-center gap-1"
+          role="presentation"
           data-explorer-badges=""
           draggable={!!badge.onDragStart}
           onPointerDown={event => event.stopPropagation()}

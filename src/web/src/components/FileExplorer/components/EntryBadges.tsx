@@ -14,7 +14,7 @@ export default function EntryBadges({ entry, badges, onInspectEntry }: Props) {
   if (!badges.length) return null;
   const overflow = badges.length - 2;
   return (
-    <div className="explorer-entry-badges" data-explorer-badges=""
+    <div role="presentation" className="explorer-entry-badges" data-explorer-badges=""
       onPointerDown={stop} onPointerUp={stop} onMouseDown={stop} onMouseUp={stop}
       onClick={stop} onDoubleClick={stop} onContextMenu={stop} onDragEnd={stop}
       onDragStart={event => {

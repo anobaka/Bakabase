@@ -16,7 +16,8 @@ import PropertyModal from "@/components/PropertyModal";
 import PropertyPoolIcon from "./components/PropertyPoolIcon";
 import { Button, Modal, Tooltip } from "@/components/bakaui";
 import { useResourceApi } from "@/features/management/resourceContext";
-import { PropertyPool, PropertyType } from "@/sdk/constants";
+import type { PropertyType } from "@/sdk/constants";
+import { PropertyPool } from "@/sdk/constants";
 import PropertyTypeIcon from "@/components/Property/components/PropertyTypeIcon";
 
 type Props = {

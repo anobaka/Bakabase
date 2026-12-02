@@ -92,6 +92,7 @@ describe("resource context menu entry", () => {
 
   it("consumes Escape before the parent dialog's dismiss handler", async () => {
     const dismiss = vi.fn();
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Simulate the containing dialog's bubbling Escape dismissal.
     render(<div role="dialog" onKeyDown={event => { if (event.key === "Escape") dismiss(); }}>
       <ResourceContextMenu selectedResourceIds={[42]}><span>Resource</span></ResourceContextMenu>
     </div>);

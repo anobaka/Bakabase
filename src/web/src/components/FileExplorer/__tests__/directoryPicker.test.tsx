@@ -1,3 +1,7 @@
+import type * as BApiModule from "@/sdk/BApi";
+import type * as ComponentUtils from "@/components/utils";
+import type * as ReactI18next from "react-i18next";
+
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -12,7 +16,7 @@ import { DataOrigin } from "@/sdk/constants";
 
 const filesystemRequest = vi.hoisted(() => vi.fn());
 vi.mock("@/sdk/BApi", async importOriginal => {
-  const { default: api } = await importOriginal<typeof import("@/sdk/BApi")>();
+  const { default: api } = await importOriginal<typeof BApiModule>();
   return { default: { ...api, file: new Proxy({}, { get: () => filesystemRequest }) } };
 });
 vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
@@ -26,11 +30,11 @@ vi.mock("../components/ExtractModal", () => ({ default: () => null }));
 vi.mock("@/components/FolderSelector", () => ({ default: () => null }));
 vi.mock("@/components/MediaPlayer", () => ({ default: () => null }));
 vi.mock("@/components/utils", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/components/utils")>()),
+  ...(await importOriginal<typeof ComponentUtils>()),
   buildLogger: () => () => {},
 }));
 vi.mock("react-i18next", async importOriginal => ({
-  ...(await importOriginal<typeof import("react-i18next")>()),
+  ...(await importOriginal<typeof ReactI18next>()),
   useTranslation: () => ({
     t: (key: string, options?: { count: number }) =>
       key === "fileExplorer.row.fileCount" ? `${options?.count} files` : key,
