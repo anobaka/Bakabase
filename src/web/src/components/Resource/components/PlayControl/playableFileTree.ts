@@ -1,6 +1,10 @@
 import type { DirectoryListing } from "@/core/models/FileExplorer/DirectoryPage";
 import type { PlayableItem } from "@/core/models/Resource";
 
+import { pathMediaType } from "./playbackPolicy";
+
+import { MediaType } from "@/sdk/constants";
+
 type Row = DirectoryListing["entries"][number];
 type Folder = { row: Row & { fileCount: number }; children: Row[] };
 
@@ -57,6 +61,7 @@ export function buildPlayableFileTree(items: readonly PlayableItem[], resourceDi
   const directories = new Map<string, Folder>();
   const root: Row[] = [];
   const itemsByPath = new Map<string, PlayableItem>();
+  const thumbnailPaths = new Map<string, string>();
   for (const { item, parts } of candidates) {
     const names = parts.slice(commonDepth);
     // For multiple roots, keep each volume/share as one visible folder.
@@ -64,6 +69,8 @@ export function buildPlayableFileTree(items: readonly PlayableItem[], resourceDi
     const relativePath = keys.join("/");
     if (itemsByPath.has(relativePath)) continue;
     itemsByPath.set(relativePath, item);
+    const isImage = pathMediaType(item.key) === MediaType.Image;
+    if (isImage) thumbnailPaths.set(relativePath, item.key);
     let children = root;
     let directory = "";
     for (let i = 0; i < keys.length - 1; i++) {
@@ -76,6 +83,8 @@ export function buildPlayableFileTree(items: readonly PlayableItem[], resourceDi
         children.push(row);
       }
       folder.row.fileCount++;
+      // Use the first discovered image under this folder, including nested images.
+      if (isImage && !thumbnailPaths.has(directory)) thumbnailPaths.set(directory, item.key);
       children = folder.children;
     }
     children.push({
@@ -89,5 +98,5 @@ export function buildPlayableFileTree(items: readonly PlayableItem[], resourceDi
     const entries = directory === "" ? root : directories.get(directory)?.children ?? [];
     return { entries, childCount: entries.length };
   };
-  return { itemsByPath, listing };
+  return { itemsByPath, thumbnailPaths, listing };
 }

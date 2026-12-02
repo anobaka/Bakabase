@@ -18,6 +18,7 @@ import {
   DownOutlined,
   FolderAddOutlined,
   FolderOpenOutlined,
+  PlayCircleOutlined,
   GroupOutlined,
   LoginOutlined,
   MergeOutlined,
@@ -52,6 +53,10 @@ type Props = {
   renderExtraContextMenuItems?: (entries: Entry[]) => React.ReactNode;
   onChangeWorkingDirectory?: (path: string) => void | Promise<void>;
   onEntriesDeleted?: () => void;
+  onRename?: (entry: Entry) => void;
+  treeActions?: boolean;
+  onPlay?: (entry: Entry) => void;
+  onPlayFirstFile?: (entry: Entry) => void;
 } & Pick<FileExplorerEntryProps, "capabilities">;
 
 type Item = {
@@ -67,6 +72,9 @@ const ContextMenu = ({
   renderExtraContextMenuItems,
   onChangeWorkingDirectory,
   onEntriesDeleted,
+  onRename,
+  treeActions = true,
+  onPlay, onPlayFirstFile,
 }: Props) => {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
@@ -83,6 +91,17 @@ const ContextMenu = ({
     const collapsableEntries = selectedEntries.filter((x) => x.expandable && x.expanded);
     const directoryEntries = selectedEntries.filter((e) => e.type == IwFsType.Directory);
     const deletableEntries = selectedEntries.filter(canDeleteEntry);
+    if (selectedEntries.length === 1 && !selectedEntries[0].passive) {
+      const entry = selectedEntries[0];
+      if (onPlay && capabilities?.includes("play")) items.push({
+        icon: <PlayCircleOutlined />, label: t("fileExplorer.tip.openInMediaPlayer"),
+        onClick: () => onPlay(entry),
+      });
+      if (onPlayFirstFile && capabilities?.includes("play-first-file")) items.push({
+        icon: <PlayCircleOutlined />, label: t("fileExplorer.tip.quickPreviewUsingDefaultApp"),
+        onClick: () => onPlayFirstFile(entry),
+      });
+    }
 
     if (
       capabilities?.includes("rename") &&
@@ -94,7 +113,7 @@ const ContextMenu = ({
       items.push({
         icon: <MdDriveFileRenameOutline className={"text-base"} />,
         label: t<string>("fileExplorer.contextMenu.rename"),
-        onClick: () => selectedEntries[0].ref?.beginRename(),
+        onClick: () => onRename ? onRename(selectedEntries[0]) : selectedEntries[0].ref?.beginRename(),
       });
     }
 
@@ -146,7 +165,7 @@ const ContextMenu = ({
       });
     }
 
-    if (expandableEntries.length > 0) {
+    if (treeActions && expandableEntries.length > 0) {
       items.push({
         icon: <DownOutlined className={"text-base"} />,
         label: t<string>(
@@ -162,7 +181,7 @@ const ContextMenu = ({
       });
     }
 
-    if (collapsableEntries.length > 0) {
+    if (treeActions && collapsableEntries.length > 0) {
       items.push({
         icon: <UpOutlined className={"text-base"} />,
         label: t<string>(

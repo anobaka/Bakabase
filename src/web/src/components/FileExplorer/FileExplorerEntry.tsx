@@ -1,7 +1,6 @@
 "use client";
 import type { IEntryFilter } from "@/core/models/FileExplorer/Entry";
 import type { Capability } from "./models";
-import type { BakabaseInsideWorldBusinessComponentsFileExplorerIwFsEntry } from "@/sdk/Api";
 import type { EditableFileNameRef } from "./components/EditableFileName";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -15,6 +14,7 @@ import { List } from "react-virtualized";
 import { FiMoreHorizontal, FiPlayCircle } from "react-icons/fi";
 import { LuListVideo } from "react-icons/lu";
 
+import useExplorerPlayback from "./useExplorerPlayback";
 import OperationButton from "./components/OperationButton";
 import EditableFileName from "./components/EditableFileName";
 import RightOperations from "./components/RightOperations";
@@ -36,8 +36,6 @@ import {
 import { pageChildren } from "@/core/models/FileExplorer/DirectoryPage";
 import { buildLogger, humanFileSize, standardizePath, uuidv4 } from "@/components/utils";
 import FileSystemEntryIcon from "@/components/FileSystemEntryIcon";
-import MediaPlayer from "@/components/MediaPlayer";
-import { MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY } from "@/components/Window/persistence";
 import BApi from "@/sdk/BApi";
 import { localizeBTask } from "@/core/bTaskLocalization";
 import "./FileExplorerEntry.scss";
@@ -77,6 +75,8 @@ export type FileExplorerEntryProps = {
   afterPlayedFirstFile?: (entry: Entry) => void;
   onActivateFile?: (relativePath: string) => void;
   fileActionIcon?: React.ReactNode;
+  /** The grid consumes the root model directly, bypassing recursive list rows. */
+  externalChildren?: boolean;
 
   // Render props for custom decorations
   renderAfterName?: (entry: Entry) => React.ReactNode;
@@ -102,6 +102,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     afterPlayedFirstFile,
     onActivateFile,
     fileActionIcon,
+    externalChildren,
     renderAfterName,
     renderBeforeRightOperations,
     onEnterDirectory,
@@ -111,7 +112,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
 
   // Use global clipboard store for visual indicators
   const clipboardStore = useFileExplorerClipboardStore();
-  const { createPortal, createWindow } = useBakabaseContext();
+  const { createPortal } = useBakabaseContext();
+  const { play, playFirstFile } = useExplorerPlayback(capabilities, afterPlayedFirstFile);
 
   const [entry, setEntry] = useState(propsEntry);
   const storageRootLabel = useUserStorageStore((state) =>
@@ -120,6 +122,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
       : undefined,
   );
   const entryRef = useRef(entry);
+  const boundRef = useRef<Entry["ref"]>();
   const mountedRef = useRef(true);
 
   // Memoize logger to avoid recreation on each render
@@ -201,9 +204,10 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
       setLoading: (value) => {
         if (mountedRef.current) setLoading(value);
       },
-      playFirstFile,
+      playFirstFile: () => playFirstFile(e),
       beginRename: () => editableFileNameRef.current?.beginRename(),
     };
+    boundRef.current = e.ref;
     e.recalculateChildrenWidth();
 
     log(
@@ -274,6 +278,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     return () => {
       mountedRef.current = false;
       childrenRequest.current?.abort();
+      if (entryRef.current.ref === boundRef.current) entryRef.current.ref = undefined;
       entryRef.current.dispose().catch((cause) => log("Failed to dispose entry", cause));
       clearTimeout(resizeDebounceRef.current);
       resizeObserver.disconnect();
@@ -417,6 +422,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
   }, []);
 
   const virtualListRef = useRef<List | null>(null);
+  const lastListInstance = useRef<List | null>(null);
+  const listScrollTop = useRef(0);
 
   /**
    * Height of only one row will cause the full-re-rendering of the list, so we do not need to render a specific child.
@@ -460,6 +467,10 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
   useEffect(() => {
     contentHeightChanged.current?.(entryRef.current.filteredChildren.reduce((height, child) => height + child.totalHeight, 0));
   }, [entry, childrenVersion, loading, initializing]);
+
+  useEffect(() => {
+    if (externalChildren && entry.children) onChildrenLoaded?.(entry);
+  }, [entry, childrenVersion, externalChildren]);
 
   const collapse = useCallback(() => {
     if (entryRef.current.expanded) {
@@ -605,93 +616,6 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     return;
   }, [createPortal, t, i18n.language]);
 
-  const play = useCallback((entry: Entry) => {
-    // MediaPlayer now handles directories and compressed files internally
-    // by auto-expanding them when there's a single entry of that type
-    const mediaEntry: BakabaseInsideWorldBusinessComponentsFileExplorerIwFsEntry = {
-      path: entry.path,
-      name: entry.name,
-      meaningfulName: entry.meaningfulName || entry.name,
-      ext: entry.ext,
-      type: entry.type,
-      passwordsForDecompressing: entry.passwordsForDecompressing || [],
-    };
-
-    log("Play", mediaEntry);
-
-    createWindow(
-      MediaPlayer,
-      {
-        entries: [mediaEntry],
-        defaultActiveIndex: 0,
-      },
-      {
-        title: entry.meaningfulName || entry.name,
-        persistenceKey: MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY,
-        persistent: true,
-      },
-    );
-  }, []);
-
-  const playFirstFile = useCallback(async () => {
-    if (
-      !(
-        ((entryRef.current.childrenCount && entryRef.current.childrenCount > 0) ||
-          !entryRef.current.isDirectoryOrDrive) &&
-        capabilities?.includes("play-first-file")
-      )
-    ) {
-      return;
-    }
-
-    const rsp = await BApi.file.getFirstFileByExtension({
-      path: entryRef.current.path,
-    });
-    const files = rsp.data ?? [];
-
-    if (files.length == 0) {
-      toast.danger(t<string>("fileExplorer.error.noFilesUnderPath"));
-    } else {
-      if (files.length == 1) {
-        await BApi.tool.openFile({ path: files[0] });
-        afterPlayedFirstFile?.(entryRef.current);
-      } else {
-        const modal = createPortal(Modal, {
-          size: "lg",
-          defaultVisible: true,
-          title: t("fileExplorer.modal.multipleFileTypesFound"),
-          children: (
-            <div className="flex flex-col gap-2">
-              <div>{t<string>("fileExplorer.tip.pleaseSelectOneToOpen")}</div>
-              <div className="flex flex-wrap gap-1">
-                {files.map((x) => {
-                  const segments = x.split(".");
-
-                  return (
-                    <Tooltip key={x} className="max-w-[600px]" content={x}>
-                      <Button
-                        onPress={async () => {
-                          await BApi.tool.openFile({ path: x });
-                          afterPlayedFirstFile?.(entryRef.current);
-                          modal.destroy();
-                        }}
-                      >
-                        {segments[segments.length - 1]}
-                      </Button>
-                    </Tooltip>
-                  );
-                })}
-              </div>
-            </div>
-          ),
-          footer: {
-            actions: ["cancel"],
-          },
-        });
-      }
-    }
-  }, [capabilities, t, createPortal, afterPlayedFirstFile]);
-
   // log('Rendering', 'children width', entryRef.current.childrenWidth, domRef.current?.clientWidth, domRef.current, entryRef.current);
   // log(132132321, entryRef.current.task);
   // {entryRef.current.expanded &&
@@ -726,7 +650,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
                 aria-label={t("fileExplorer.tip.quickPreviewUsingDefaultApp")}
                 onClick={async (e) => {
                   e.stopPropagation();
-                  playFirstFile();
+                  void playFirstFile(entry);
                 }}
               >
                 <FiPlayCircle aria-hidden />
@@ -986,7 +910,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
           </div>
         </div>
       )}
-      {entryRef.current.expanded &&
+      {entryRef.current.expanded && !(externalChildren && entry.children) &&
         (entryRef.current.filteredChildren?.length > 0 ? (
           <div
             className={`children-container flex-1 overflow-hidden ${
@@ -1001,6 +925,10 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
                   log("VirtualList ref", r);
                   virtualListRef.current = r;
                   if (r) {
+                    if (lastListInstance.current !== r && listScrollTop.current > 0) {
+                      r.scrollToPosition?.(listScrollTop.current);
+                    }
+                    lastListInstance.current = r;
                     if (pendingRenderingRef.current) {
                       pendingRenderingRef.current = false;
                       triggerChildrenLoaded();
@@ -1008,6 +936,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
                   }
                 }}
                 height={entryRef.current.childrenHeight}
+                onScroll={({ scrollTop }) => { listScrollTop.current = scrollTop; }}
                 estimatedRowSize={MainLineHeight}
                 overscanRowCount={VIRTUAL_LIST_OVERSCAN_ROW_COUNT}
                 renderHash={hashRef.current}

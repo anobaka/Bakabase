@@ -28,6 +28,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { ControlledMenu, useMenuState } from "@szhsin/react-menu";
 import _ from "lodash";
+import { LuLayoutGrid, LuList } from "react-icons/lu";
 
 import { pageChildren, type ExplorerDirectoryPage, type ExplorerDirectorySource } from "@/core/models/FileExplorer/DirectoryPage";
 import EventListener, { SelectionMode } from "./components/EventListener";
@@ -39,9 +40,14 @@ import FileExplorerEntry from "./FileExplorerEntry";
 import DeleteConfirmationModal from "./components/DeleteConfirmationModal";
 import WrapModal from "./components/WrapModal";
 import ExtractModal from "./components/ExtractModal";
+import ThumbnailBrowser, { type ThumbnailEntry } from "./components/ThumbnailBrowser";
+import useExplorerView, { type ExplorerView } from "./useExplorerView";
+import { thumbnailChildren, thumbnailEntry } from "./thumbnailSource";
+import RenameEntryModal from "./components/RenameEntryModal";
+import useExplorerPlayback from "./useExplorerPlayback";
 
 import { Entry, EntryStatus, MainLineHeight } from "@/core/models/FileExplorer/Entry";
-import { IwFsType } from "@/sdk/constants";
+import { ExtensionMediaTypes, IwFsType, MediaType } from "@/sdk/constants";
 import BApi from "@/sdk/BApi";
 import { buildLogger, getStandardParentPath, standardizePath } from "@/components/utils";
 import { useFileExplorerClipboardStore } from "@/stores/fileExplorerClipboard";
@@ -51,7 +57,7 @@ import { Button, Chip, Input, Tooltip, toast } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import FolderSelector from "@/components/FolderSelector";
 import { useIsRemoteClient, useUserSideActionsRunHere } from "@/stores/remoteAccess";
-import { hasKeyboardModifier, matchesPrimaryShortcut } from "@/core/keyboard";
+import { hasKeyboardModifier, isPrimaryModifierPressed, matchesPrimaryShortcut } from "@/core/keyboard";
 import {
   useUserStorageStore,
   isInsideStorageRoots,
@@ -60,6 +66,7 @@ import {
 } from "@/stores/userStorage";
 
 export type FileExplorerProps = {
+  defaultView?: ExplorerView;
   /** Opt-in page layout; shared folder pickers retain their existing presentation. */
   appearance?: "default" | "compact";
   /** Opt-in inline preview: fit visible rows up to this list height (px). Default fills its parent. */
@@ -107,16 +114,22 @@ export type FileExplorerRef = {
 };
 
 type FileActivationProps = Pick<FileExplorerEntryProps, "onActivateFile" | "fileActionIcon">;
+type SourceProps = FileActivationProps & {
+  directoryPage?: ExplorerDirectorySource;
+  getThumbnailUrl?: (relativePath: string) => string | null | undefined;
+};
 
-const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileActivationProps & { directoryPage?: ExplorerDirectorySource }>(
+const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & SourceProps>(
   (
     {
       rootPath,
+      defaultView = "list",
       appearance = "default",
       maxContentHeight,
-      directoryPage,
+      directoryPage: suppliedPage,
       onActivateFile,
       fileActionIcon,
+      getThumbnailUrl,
       toolbarContent,
       locationNotice,
       rootPaths,
@@ -140,6 +153,13 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
     ref,
   ) => {
     const { t } = useTranslation();
+    const view = useExplorerView(onActivateFile ? "picker" : suppliedPage ? "recorded" : "filesystem", defaultView);
+    const grid = view.view === "grid";
+    const playback = useExplorerPlayback(capabilities, afterPlayedFirstFile);
+    const [openedPage, setOpenedPage] = useState<{ source: ExplorerDirectorySource; page: ExplorerDirectorySource }>();
+    const pageRequest = useRef<AbortController>();
+    useEffect(() => () => pageRequest.current?.abort(), [suppliedPage]);
+    const directoryPage = openedPage && openedPage.source === suppliedPage ? openedPage.page : suppliedPage;
     const compact = appearance === "compact";
     const forceUpdate = useUpdate();
     const { createPortal } = useBakabaseContext();
@@ -188,6 +208,9 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
     const [contentHeight, setContentHeight] = useState<{ rootId: string; height: number }>();
     const fitContent = maxContentHeight != null && Number.isFinite(maxContentHeight) && maxContentHeight > 0;
     const renderedRootRef = useRef(root);
+    const anchorRoot = useRef<RootEntry>();
+    const gridNavigation = useRef(false);
+    const [gridRootPath, setGridRootPath] = useState(rootPath ?? suppliedPage?.directory ?? "");
 
     renderedRootRef.current = root;
     const [inputValue, setInputValue] = useState(rootPath ?? "");
@@ -197,6 +220,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
 
     const selectionModeRef = useRef<SelectionMode>(SelectionMode.Normal);
     const shiftSelectionStartRef = useRef<Entry>();
+    const selectionsByDirectory = useRef(new Map<string, string[]>());
 
     // Use global store for clipboard state
     const clipboardStore = useFileExplorerClipboardStore();
@@ -372,13 +396,17 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
 
         log("initialize", finalPath, historyRootPathsRef.current);
 
-        acceptRoot(
-          new RootEntry(
-            finalPath || undefined,
-            showHiddenFilesRef.current,
-            watchChangesRef.current,
-          ),
-        );
+        const group = gridNavigation.current && finalPath && anchorRoot.current?.nodeMap[finalPath];
+        const curated = group && group.passive && group.children;
+        const nextRoot = new RootEntry(finalPath || undefined, showHiddenFilesRef.current,
+          curated ? false : watchChangesRef.current);
+        if (curated) {
+          nextRoot.children = curated.map(child => new Entry({
+            path: child.path, name: child.name, type: child.type, parent: nextRoot, properties: [],
+          }));
+          nextRoot.expireFilteredChildren();
+        }
+        acceptRoot(nextRoot);
       } catch (cause) {
         if (superseded()) return;
         setNavigationError(storageError(cause, t).message);
@@ -401,7 +429,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
 
     // Listen for rootPath changes from parent
     useUpdateEffect(() => {
-      if (!directoryPage) initialize(rootPath);
+      if (!directoryPage && standardizePath(rootPath) !== rootRef.current?.path) initialize(rootPath);
     }, [rootPath]);
 
     useUpdateEffect(() => {
@@ -449,6 +477,15 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
       rootRef.current = root;
       log("root changed", root);
     }, [root]);
+
+    useEffect(() => {
+      if (!root) return;
+      if (!anchorRoot.current || (!gridNavigation.current && !suppliedPage)) {
+        anchorRoot.current = root;
+        setGridRootPath(suppliedPage ? "" : root.path ?? "");
+      }
+      gridNavigation.current = false;
+    }, [root, suppliedPage]);
 
     useUpdateEffect(() => {
       historyRootPathsRef.current = historyRootPaths;
@@ -559,8 +596,11 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
 
             const buildPreorderTraversal = (entry: Entry, result: Entry[]) => {
               result.push(entry);
-              if (entry.expanded && entry.filteredChildren) {
-                for (const child of entry.filteredChildren) {
+              if ((entry === endParent || !grid && entry.expanded) && entry.filteredChildren) {
+                // The grid has separate folder and file sections even for an interleaved source.
+                const children = grid ? [...entry.filteredChildren.filter(child => child.isDirectoryOrDrive),
+                  ...entry.filteredChildren.filter(child => !child.isDirectoryOrDrive)] : entry.filteredChildren;
+                for (const child of children) {
                   buildPreorderTraversal(child, result);
                 }
               }
@@ -595,8 +635,56 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
 
         return true;
       },
-      [selectable],
+      [grid, selectable],
     );
+
+    const filtered = root?.filteredChildren;
+    const gridEntries = useMemo(() => view.gridMounted ? filtered?.map(thumbnailEntry) ?? [] : [],
+      [filtered, view.gridMounted]);
+    const loadThumbnailChildren = useCallback((path: string, signal: AbortSignal) => {
+      const current = rootRef.current;
+      if (!current || canNavigateToPathRef.current?.(path) === false) return Promise.resolve([]);
+      return thumbnailChildren(path, signal, current, anchorRoot.current, suppliedPage);
+    }, [suppliedPage]);
+    const previewUrl = useCallback((row: ThumbnailEntry) => {
+      if (suppliedPage) return getThumbnailUrl?.(row.path);
+      if (row.isDirectory) return;
+      const entry = rootRef.current?.nodeMap[row.path];
+      const ext = row.name.match(/\.[^./\\]+$/)?.[0].toLowerCase();
+      if (entry?.type === IwFsType.Image || (ext && ExtensionMediaTypes[ext] === MediaType.Image))
+        return BApi.tool.getThumbnailUrl({ path: row.path, w: 320, h: 320 });
+    }, [getThumbnailUrl, suppliedPage]);
+
+    const navigateGrid = async (path: string, event?: React.MouseEvent, addToHistory = true) => {
+      if (!root || path === (root.path ?? "") || canNavigateToPath?.(path) === false) return;
+      const clicked = root.nodeMap[path];
+      if (event && clicked && onDoubleClick?.(event, clicked) === false) return;
+      const previous = selectedEntries.map(item => item.path);
+      if (!previous.length && event && clicked?.isDirectoryOrDrive && selectable !== "disabled") previous.push(path);
+      selectionsByDirectory.current.set(root.path ?? "", previous);
+      gridNavigation.current = !!suppliedPage || !gridRootPath || path === gridRootPath ||
+        path.startsWith(gridRootPath.replace(/\/+$/, "") + "/");
+      if (!suppliedPage) {
+        await initialize(path || undefined, addToHistory);
+        return;
+      }
+      if (suppliedPage.onNavigate) {
+        suppliedPage.onNavigate(path);
+        return;
+      }
+      pageRequest.current?.abort();
+      const request = new AbortController();
+      pageRequest.current = request;
+      try {
+        const entries = path === suppliedPage.directory ? suppliedPage.entries :
+          (await suppliedPage.loadChildren(path, request.signal)).entries;
+        if (request.signal.aborted) return;
+        setNavigationError(undefined);
+        setOpenedPage({ source: suppliedPage, page: { ...suppliedPage, directory: path, entries } });
+      } catch (error) {
+        if (!request.signal.aborted) setNavigationError(storageError(error, t).message);
+      }
+    };
 
     if ((!directoryPage && !storage) || !root) {
       return (
@@ -617,7 +705,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
       parentPath !== undefined && !!storage && isInsideStorageRoots(parentPath, storage) &&
       canNavigateToPath?.(parentPath) !== false;
     const storageOverview = !directoryPage && storage?.isRestricted && !root.path && !rootPaths?.length;
-    const enterDirectory = directoryPage ? directoryPage.onNavigate : initialize;
+    const enterDirectory = grid ? navigateGrid : directoryPage ? directoryPage.onNavigate : initialize;
 
     const filteredChildrenCount = root.filteredChildren.length ?? 0;
     const childrenCount = root.childrenCount ?? 0;
@@ -626,6 +714,51 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
       selectedEntriesRef.current = [];
       setSelectedEntries([]);
     };
+    const renameGridEntry = (entry: Entry) => {
+      if (!capabilities?.includes("rename") || entry.isDrive || entry.passive || entry.type === IwFsType.Invalid) return;
+      createPortal(RenameEntryModal, { entry, onRenamed: () => {
+        clearDeletedSelection();
+        root.expand(true);
+      } });
+    };
+    const openContextMenu = (evt: React.MouseEvent, entry: Entry) => {
+      evt.preventDefault();
+      evt.stopPropagation();
+      if (directoryPage || entry.passive) return;
+      const rect = evt.currentTarget.getBoundingClientRect();
+      setAnchorPoint({ x: evt.clientX || rect.left, y: evt.clientY || rect.bottom });
+      contextMenuEntryRef.current = entry;
+      toggleMenu(true);
+    };
+    const changeView = (mode: ExplorerView) => {
+      if (mode === view.view) return;
+      if (mode === "grid") {
+        const parent = selectedEntriesRef.current.at(-1)?.parent;
+        if (parent && parent !== root) {
+          selectionsByDirectory.current.set(parent.path,
+            selectedEntriesRef.current.filter(item => item.parent === parent).map(item => item.path));
+          void navigateGrid(parent.path);
+        }
+      }
+      view.update({ view: mode });
+    };
+    const viewSwitch = (
+      <div className="ml-auto inline-flex shrink-0 gap-0.5 rounded-md bg-default-100 p-0.5"
+        role="group" onClick={event => event.stopPropagation()}>
+        {(["list", "grid"] as const).map(mode => {
+          const label = t(mode === "list" ? "fileExplorer.view.list" : "fileExplorer.view.thumbnails");
+          return (
+            <Button key={mode} aria-label={label} aria-pressed={view.view === mode}
+              className="h-7 min-w-0 gap-1 px-2 text-xs" size="sm" title={label}
+              color={view.view === mode ? "primary" : "default"} variant={view.view === mode ? "flat" : "light"}
+              onPress={() => changeView(mode)}>
+              {mode === "list" ? <LuList aria-hidden size={15} /> : <LuLayoutGrid aria-hidden size={15} />}
+              {label}
+            </Button>
+          );
+        })}
+      </div>
+    );
 
     return (
       <div
@@ -651,8 +784,12 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
             renderExtraContextMenuItems={renderExtraContextMenuItems}
             root={root}
             selectedEntries={selectedEntries}
-            onChangeWorkingDirectory={initialize}
+            onChangeWorkingDirectory={enterDirectory}
             onEntriesDeleted={clearDeletedSelection}
+            onRename={grid ? renameGridEntry : undefined}
+            treeActions={!grid}
+            onPlay={grid ? playback.play : undefined}
+            onPlayFirstFile={grid ? playback.playFirstFile : undefined}
           />
         </ControlledMenu>}
         {keyboard && (
@@ -685,6 +822,12 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
             onKeyDown={(key, evt) => {
               log("event listener", "key down", key, evt);
               key = key.length === 1 ? key.toLowerCase() : key;
+              if (grid && key === "F2" && selectedEntriesRef.current.length === 1) {
+                evt.preventDefault();
+                renameGridEntry(selectedEntriesRef.current[0]);
+                return;
+              }
+              if (grid && (key.startsWith("Arrow") || key === "Enter")) return;
               const c = !hasKeyboardModifier(evt)
                 ? (_.keys(FileSystemTreeEntryCapabilityMap).find(
                     (k) => FileSystemTreeEntryCapabilityMap[k as Capability].shortcut?.key == key,
@@ -742,7 +885,8 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
                       break;
                     case "play-first-file":
                       if (selectedEntriesRef.current.length == 1) {
-                        selectedEntriesRef.current[0].ref?.playFirstFile();
+                        if (grid) void playback.playFirstFile(selectedEntriesRef.current[0]);
+                        else selectedEntriesRef.current[0].ref?.playFirstFile();
                       }
                       break;
                   }
@@ -945,7 +1089,8 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
               const newRoot = historyRootPathsRef.current.pop();
 
               setHistoryRootPaths([...historyRootPathsRef.current]);
-              initialize(newRoot, false);
+              if (grid) void navigateGrid(newRoot ?? "", undefined, false);
+              else void initialize(newRoot, false);
             }}
           >
             <ArrowLeftOutlined className={"text-base"} />
@@ -1179,6 +1324,15 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
             {t(storage?.roots.length ? "fileExplorer.storage.help" : "fileExplorer.storage.empty")}
           </p>
         )}
+        <div className="flex min-w-0 shrink-0 items-center gap-1">
+          {onActivateFile && !grid && directoryPage?.directory && (
+            <Button aria-label={t("fileExplorer.navigation.parent")} size="sm" variant="light"
+              className="h-7 max-w-full min-w-0 gap-1 px-2 text-xs" onPress={() => void navigateGrid(parentPath ?? "")}>
+              <ArrowUpOutlined aria-hidden /><span className="truncate">{directoryPage.directory}</span>
+            </Button>
+          )}
+          {viewSwitch}
+        </div>
         {/* Keep the viewport independent of virtual rows, which derive their height from it. */}
         <div
           ref={keyboardScopeRef}
@@ -1187,17 +1341,19 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
           role="region"
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- File shortcuts are scoped to this viewport when it has focus.
           tabIndex={keyboard ? 0 : undefined}
-          className={`min-h-0 overflow-hidden outline-none ${fitContent ? "shrink-0" : "flex-1"} ${compact ? "file-explorer-list" : ""}`}
+          className={`relative min-h-0 overflow-hidden outline-none ${fitContent ? "shrink-0" : "flex-1"} ${compact ? "file-explorer-list" : ""}`}
           onPointerDownCapture={event => {
             if (keyboard && event.target instanceof Element &&
               !event.target.closest("input, textarea, select, button, a, [role='button'], [contenteditable]")) {
               event.currentTarget.focus({ preventScroll: true });
             }
           }}
-          style={fitContent ? { height: Math.min(maxContentHeight!, Math.max(MainLineHeight,
+          style={fitContent && !grid ? { height: Math.min(maxContentHeight!, Math.max(MainLineHeight,
             contentHeight?.rootId === root.id ? contentHeight.height : MainLineHeight * 6)) } : undefined}>
           <FileExplorerEntry
             key={root.id}
+            externalChildren={grid}
+            style={grid && root.children ? { display: "none" } : undefined}
             onRowMount={focusMountedRow}
             afterPlayedFirstFile={afterPlayedFirstFile}
             onActivateFile={onActivateFile}
@@ -1255,21 +1411,18 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
                 }
               }
               if (initializedRootRef.current !== root) {
+                const previous = grid ? selectionsByDirectory.current.get(root.path ?? "") : undefined;
+                if (previous?.length) {
+                  const restored = root.filteredChildren.filter(item => previous.includes(item.path));
+                  restored.forEach(item => item.select(true));
+                  setSelectedEntries(restored);
+                }
                 initializedRootRef.current = root;
                 onInitialized?.(root?.path);
               }
               forceUpdate();
             }}
-            onContextMenu={(evt, entry) => {
-              evt.preventDefault();
-              if (directoryPage) return;
-              setAnchorPoint({
-                x: evt.clientX,
-                y: evt.clientY,
-              });
-              contextMenuEntryRef.current = entry;
-              toggleMenu(true);
-            }}
+            onContextMenu={openContextMenu}
             onDoubleClick={(evt, en) => {
               if (!onDoubleClick || onDoubleClick(evt, en)) {
                 if (expandable && en.expandable) {
@@ -1283,6 +1436,52 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & FileA
             }}
             onEnterDirectory={enterDirectory}
           />
+          {view.gridMounted && (
+            <div hidden={!grid || !root.children} className={fitContent ? "w-full" : "absolute inset-0"}
+              onClick={event => event.stopPropagation()}>
+              <ThumbnailBrowser
+                active={grid}
+                rootPath={gridRootPath}
+                rootLabel={!directoryPage && gridRootPath ? gridRootPath : undefined}
+                directory={root.path ?? ""}
+                entries={gridEntries}
+                loadChildren={loadThumbnailChildren}
+                getThumbnailUrl={previewUrl}
+                size={view.size}
+                maxContentHeight={maxContentHeight}
+                onSizeChange={size => view.update({ size })}
+                onNavigate={(path, event) => { void navigateGrid(path, event); }}
+                selectedPaths={selectedEntries.map(entry => entry.path)}
+                singleClickActivation={!!onActivateFile || !!directoryPage}
+                onActivate={onActivateFile ?? (onDoubleClick ? (path, event) => {
+                  const item = root.nodeMap[path];
+                  if (item && event) onDoubleClick(event, item);
+                } : undefined)}
+                onSelect={selectable === "disabled" ? undefined : (path, event) => {
+                  const item = root.nodeMap[path];
+                  if (!item || item.type === IwFsType.Invalid) return;
+                  if (event) selectionModeRef.current = event.shiftKey ? SelectionMode.Shift :
+                    isPrimaryModifierPressed(event) ? SelectionMode.Ctrl : SelectionMode.Normal;
+                  if (switchSelective(item)) item.select(!item.selected);
+                }}
+                onContextMenu={!directoryPage && selectable !== "disabled" ? (event, path) => {
+                  const item = root.nodeMap[path];
+                  if (!item || item.passive || item.type === IwFsType.Invalid) return;
+                  if (!selectedEntries.includes(item)) {
+                    selectedEntries.forEach(other => other.select(false));
+                    item.select(true);
+                    selectedEntriesRef.current = [item];
+                    setSelectedEntries([item]);
+                  }
+                  openContextMenu(event, item);
+                } : undefined}
+                renderDetails={renderAfterName || renderBeforeRightOperations ? row => {
+                  const item = root.nodeMap[row.path];
+                  return item && <>{renderAfterName?.(item)}{renderBeforeRightOperations?.(item)}</>;
+                } : undefined}
+              />
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1293,7 +1492,7 @@ FilesystemExplorer.displayName = "FilesystemExplorer";
 type SuppliedDirectoryProps = (
   | { recordedDirectory: ExplorerDirectoryPage }
   | { directoryPage: ExplorerDirectorySource; onActivateFile: (relativePath: string) => void; fileActionIcon?: React.ReactNode }
-) & { maxContentHeight?: number };
+) & Pick<SourceProps, "getThumbnailUrl"> & Pick<FileExplorerProps, "maxContentHeight" | "defaultView">;
 
 const FileExplorer = forwardRef<FileExplorerRef, FileExplorerProps | SuppliedDirectoryProps>((props, ref) => {
   if ("selectable" in props) return <FilesystemExplorer {...props} ref={ref} />;
@@ -1306,6 +1505,8 @@ const FileExplorer = forwardRef<FileExplorerRef, FileExplorerProps | SuppliedDir
       fileActionIcon={picker ? props.fileActionIcon : undefined}
       onActivateFile={picker ? props.onActivateFile : undefined}
       maxContentHeight={props.maxContentHeight}
+      defaultView={props.defaultView}
+      getThumbnailUrl={props.getThumbnailUrl}
       selectable="disabled"
       keyboard={false}
       watchChanges={false}

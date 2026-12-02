@@ -781,6 +781,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
           <PlayableFilePicker
             items={fsItems}
             resourceDirectory={resource.isFile ? undefined : resource.path}
+            resourceId={resource.id}
             onPlay={(item) => {
               void playItem(item, modalPlaybackOverride);
               setModalVisible(false);

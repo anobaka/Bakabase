@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import PlaybackQuickActions from "./PlaybackQuickActions";
+import PlayableFilePicker from "./PlayableFilePicker";
 import { ResourceCardPlaybackButton, ResourceDetailPlaybackButton } from "./PlaybackButtons";
 
 import PlayControl, { type PlayControlPortalProps } from ".";
@@ -13,10 +14,13 @@ import type { ExplorerDirectorySource } from "@/core/models/FileExplorer/Directo
 type PickerProps = {
   directoryPage: ExplorerDirectorySource;
   onActivateFile: (relativePath: string) => void;
+  getThumbnailUrl: (relativePath: string) => string | undefined;
+  defaultView: "list" | "grid";
 };
 
 const fixture = vi.hoisted(() => ({
   explorer: vi.fn<(props: PickerProps) => void>(),
+  thumbnail: vi.fn(() => "/local/thumbnail"),
   checkMapping: vi.fn(),
   priority: undefined as ("localNative" | "builtIn" | "remoteMapped" | "remoteHttp")[] | undefined,
   desktop: false,
@@ -115,6 +119,7 @@ vi.mock("@/sdk/BApi", () => ({
   default: {
     resource: { playResourceItem: fixture.native, markResourceAsPlayed: vi.fn() },
     file: { getRawFileUrl: () => "/file/raw" },
+    tool: { getThumbnailUrl: fixture.thumbnail },
   },
 }));
 vi.mock("@/components/FileExplorer/FileExplorer", () => ({
@@ -924,6 +929,7 @@ describe("mixed media and selecting individual videos", () => {
     show({ ...folder, path: undefined });
     fireEvent.click(screen.getByText("main"));
     expect(await screen.findByRole("button", { name: "first.mp4" })).toBeVisible();
+    expect(fixture.explorer.mock.lastCall![0].defaultView).toBe("list");
     await selectFile("second.mp4");
     expectLastNativePlay({
       origin: DataOrigin.FileSystem,
@@ -950,7 +956,10 @@ describe("mixed media and selecting individual videos", () => {
     expect(await screen.findByRole("button", { name: "preview.jpg" })).toBeVisible();
     expect(screen.queryByText("001.JPG")).toBeNull();
 
-    const { directoryPage, onActivateFile } = fixture.explorer.mock.lastCall![0];
+    const { directoryPage, onActivateFile, defaultView, getThumbnailUrl } = fixture.explorer.mock.lastCall![0];
+    expect(defaultView).toBe("list");
+    expect(getThumbnailUrl("Disc 2/Extras")).toBe("/local/thumbnail");
+    expect(fixture.thumbnail).toHaveBeenCalledExactlyOnceWith({ path: selected, w: 320, h: 320 });
     expect(directoryPage.entries).toEqual(expect.arrayContaining([
       expect.objectContaining({ relativePath: "Disc 1", isDirectory: true, fileCount: 1 }),
       expect.objectContaining({ relativePath: "Disc 2", isDirectory: true, fileCount: 2 }),
@@ -964,6 +973,30 @@ describe("mixed media and selecting individual videos", () => {
     await act(async () => onActivateFile(nested.entries[0]!.relativePath));
     expectLastNativePlay({ origin: DataOrigin.FileSystem, key: selected, explicitChoice: true });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("resolves folder thumbnails on the resource owner's library using the original file key", async () => {
+    const source = {
+      name: "Photo archive", serverId: "owner/one", libraryEpoch: "epoch-7",
+      isLocal: false, available: true, contractVersion: 1,
+    };
+    const image = "/nas/Album/Vol 1/extras/cover #2.JPG";
+    const items = fs([image, "/nas/Album/sound.mp3"]).items;
+    render(
+      <ResourceOwnerProvider resourceId={42} source={source}>
+        <PlayableFilePicker items={items} resourceId={42} onPlay={vi.fn()} />
+      </ResourceOwnerProvider>,
+    );
+    expect(await screen.findByText("Vol 1")).toBeVisible();
+    const { getThumbnailUrl } = fixture.explorer.mock.lastCall![0];
+    const url = new URL(getThumbnailUrl("Vol 1")!, "http://manager");
+    expect(url.pathname).toBe("/federation/local/management/owner%2Fone/asset");
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      key: image, libraryEpoch: "epoch-7", resourceId: "42", thumbnail: "true",
+    });
+    expect(getThumbnailUrl("Vol 1/extras/cover #2.JPG")).toBe(getThumbnailUrl("Vol 1"));
+    expect(getThumbnailUrl("sound.mp3")).toBeUndefined();
+    expect(fixture.thumbnail).not.toHaveBeenCalled();
   });
 
   it.each([{ paths: mixed }, { paths: [...mixed].reverse() }])(

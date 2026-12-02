@@ -26,4 +26,19 @@ describe("playable file tree", () => {
     expect(tree.itemsByPath.get("Vol/001.JPG")).toBe(upper);
     expect(tree.itemsByPath.get("vol/001.JPG")).toBe(lower);
   });
+
+  it("uses the first discovered image for its ancestor folders and keeps its playback identity", () => {
+    const first = { ...file("/album/vol 1/extras/First #.JPG"), displayName: "Cover" };
+    const second = file("/album/vol 1/second.jpg");
+    const movie = { ...file("/album/vol 2/movie.mkv"), displayName: "poster.jpg" };
+    const tree = buildPlayableFileTree([file("/album/vol 1/readme.txt"), first, second, movie]);
+
+    expect(tree.thumbnailPaths.get("vol 1")).toBe(first.key);
+    expect(tree.thumbnailPaths.get("vol 1/extras")).toBe(first.key);
+    expect(tree.thumbnailPaths.get("vol 1/extras/First #.JPG")).toBe(first.key);
+    expect(tree.thumbnailPaths.get("vol 1/second.jpg")).toBe(second.key);
+    expect(tree.thumbnailPaths.has("vol 2")).toBe(false);
+    expect(tree.thumbnailPaths.has("vol 2/movie.mkv")).toBe(false);
+    expect(tree.itemsByPath.get("vol 1/extras/First #.JPG")).toBe(first);
+  });
 });
