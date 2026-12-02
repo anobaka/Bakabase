@@ -13,7 +13,8 @@ import styles from "./index.module.scss";
 import Label from "./components/Label";
 
 import PropertyModal from "@/components/PropertyModal";
-import { Button, Chip, Modal, Tooltip } from "@/components/bakaui";
+import PropertyPoolIcon from "./components/PropertyPoolIcon";
+import { Button, Modal, Tooltip } from "@/components/bakaui";
 import { useResourceApi } from "@/features/management/resourceContext";
 import { PropertyPool, PropertyType } from "@/sdk/constants";
 import PropertyTypeIcon from "@/components/Property/components/PropertyTypeIcon";
@@ -129,16 +130,12 @@ const Property = ({
       <div className={`${styles.line1} flex item-center justify-between gap-1`}>
         <div className={`${styles.left}`}>
           <div className={"flex items-center gap-1"}>
-            <Chip radius={"sm"} size={"sm"}>
-              {t<string>(`${PropertyPool[property.pool]}`)}
-            </Chip>
+            <PropertyPoolIcon pool={property.pool} />
             {property.name}
           </div>
-          <Tooltip color={"foreground"} content={t<string>(PropertyType[property.type!])}>
-            <div className={styles.type}>
-              <PropertyTypeIcon textVariant={"none"} type={property.type} />
-            </div>
-          </Tooltip>
+          <div className={styles.type}>
+            <PropertyTypeIcon textVariant="tooltip" type={property.type} />
+          </div>
         </div>
         {property.pool == PropertyPool.Custom && (
           <div className={"ml-1 flex gap-0.5 items-center invisible group-hover:visible"}>

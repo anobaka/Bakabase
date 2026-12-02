@@ -11,6 +11,7 @@ public record ComparisonPlanDbModel
     /// 搜索条件 JSON（存储 ResourceSearchDbModel）
     /// </summary>
     public string? SearchJson { get; set; }
+    public string? PreferenceWeightsJson { get; set; }
     public double Threshold { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime? LastRunAt { get; set; }

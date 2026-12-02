@@ -23,10 +23,12 @@ public interface IComparisonService
     Task ExecuteComparisonAsync(int planId, Func<int, string, Task> progressCallback, PauseToken pt, CancellationToken ct);
 
     // Results
-    Task<ComparisonResultSearchResponse> SearchResultGroupsAsync(int planId, ComparisonResultSearchInputModel input);
-    Task<ComparisonResultGroupViewModel?> GetResultGroupAsync(int groupId);
+    Task<ComparisonResultSearchResponse> SearchResultGroupsAsync(int planId, ComparisonResultSearchInputModel input, CancellationToken ct = default);
+    Task<ComparisonResultGroupViewModel?> GetResultGroupAsync(int groupId, CancellationToken ct = default);
     Task<List<int>> GetResultGroupResourceIdsAsync(int groupId);
     Task<ComparisonResultPairsResponse> GetResultGroupPairsAsync(int groupId, int limit = 1000);
+    Task<List<ComparisonDirectMatchesViewModel>> GetDirectMatchesAsync(int planId, ComparisonKeeperInputModel[] keepers, CancellationToken ct);
+    Task<ComparisonResultPairViewModel?> GetDirectPairAsync(int planId, int groupId, int keeperResourceId, int resourceId, CancellationToken ct);
     Task ClearResultsAsync(int planId);
     Task HideResultGroupAsync(int groupId, bool hidden);
 

@@ -40,6 +40,7 @@ import enPostParser from "@/locales/en/pages/postParser.json";
 import enPostMedia from "@/locales/en/components/postMedia.json";
 import enPathMarks from "@/locales/en/pages/pathMarks.json";
 import enPathMarkConfig from "@/locales/en/pages/pathMarkConfig.json";
+import enComparisonPreferences from "@/locales/en/pages/comparisonPreferences.json";
 import enComparison from "@/locales/en/pages/comparison.json";
 import enClientPathMapping from "@/locales/en/pages/clientPathMapping.json";
 import enResourceSource from "@/locales/en/pages/resourceSource.json";
@@ -136,6 +137,7 @@ import cnPostParser from "@/locales/cn/pages/postParser.json";
 import cnPostMedia from "@/locales/cn/components/postMedia.json";
 import cnPathMarks from "@/locales/cn/pages/pathMarks.json";
 import cnPathMarkConfig from "@/locales/cn/pages/pathMarkConfig.json";
+import cnComparisonPreferences from "@/locales/cn/pages/comparisonPreferences.json";
 import cnComparison from "@/locales/cn/pages/comparison.json";
 import cnClientPathMapping from "@/locales/cn/pages/clientPathMapping.json";
 import cnResourceSource from "@/locales/cn/pages/resourceSource.json";
@@ -233,6 +235,7 @@ const enResources = {
   ...enPathMarks,
   ...enPathMarkConfig,
   ...enComparison,
+  ...enComparisonPreferences,
   ...enClientPathMapping,
   ...enResourceSource,
   ...enDataCard,
@@ -329,6 +332,7 @@ const cnResources = {
   ...cnPathMarks,
   ...cnPathMarkConfig,
   ...cnComparison,
+  ...cnComparisonPreferences,
   ...cnClientPathMapping,
   ...cnResourceSource,
   ...cnDataCard,

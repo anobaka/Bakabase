@@ -2638,6 +2638,9 @@ namespace Bakabase.InsideWorld.Business.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PreferenceWeightsJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SearchJson")
                         .HasColumnType("TEXT");
 
@@ -2694,7 +2697,13 @@ namespace Bakabase.InsideWorld.Business.Migrations
                     b.Property<bool>("IsSuggestedPrimary")
                         .HasColumnType("INTEGER");
 
+                    b.Property<double?>("PreferenceScore")
+                        .HasColumnType("REAL");
+
                     b.Property<int>("ResourceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("SizeBytes")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");

@@ -15,6 +15,10 @@ namespace Bakabase.Modules.Comparison.Extensions;
 
 public static class ComparisonExtensions
 {
+    public static List<ComparisonPreferenceWeight> GetPreferenceWeights(this ComparisonPlanDbModel db) =>
+        db.PreferenceWeightsJson == null ? ComparisonPreferenceWeight.Defaults()
+            : JsonSerializer.Deserialize<List<ComparisonPreferenceWeight>>(db.PreferenceWeightsJson) ?? ComparisonPreferenceWeight.Defaults();
+
     #region ComparisonPlan
 
     public static async Task<ComparisonPlan> ToDomainModel(this ComparisonPlanDbModel db, List<ComparisonRule> rules, IPropertyService propertyService)
@@ -35,6 +39,7 @@ public static class ComparisonExtensions
             Name = db.Name,
             Search = search,
             Threshold = db.Threshold,
+            PreferenceWeights = db.GetPreferenceWeights(),
             Rules = rules,
             CreatedAt = db.CreatedAt,
             LastRunAt = db.LastRunAt
@@ -59,6 +64,7 @@ public static class ComparisonExtensions
             Name = db.Name,
             Search = search,
             Threshold = db.Threshold,
+            PreferenceWeights = db.GetPreferenceWeights(),
             Rules = rules,
             CreatedAt = db.CreatedAt,
             LastRunAt = db.LastRunAt,
@@ -178,6 +184,8 @@ public static class ComparisonExtensions
             Id = db.Id,
             GroupId = db.GroupId,
             ResourceId = db.ResourceId,
+            SizeBytes = db.SizeBytes,
+            PreferenceScore = db.PreferenceScore,
             IsSuggestedPrimary = db.IsSuggestedPrimary
         };
     }

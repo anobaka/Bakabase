@@ -239,15 +239,6 @@ export const routesMenuConfig: RouteMenuItem[] = [
         isBeta: true,
       },
       {
-        name: "menu.comparison",
-        path: "/comparison",
-        component: ComparisonPage,
-        icon: AiOutlineDiff,
-        layout: "basic",
-        menu: true,
-        isBeta: true,
-      },
-      {
         name: "menu.alias",
         path: "/alias",
         component: AliasPage,
@@ -368,6 +359,15 @@ export const routesMenuConfig: RouteMenuItem[] = [
         icon: AiOutlineCode,
         layout: "basic",
         menu: true,
+      },
+      {
+        name: "menu.comparison",
+        path: "/comparison",
+        component: ComparisonPage,
+        icon: AiOutlineDiff,
+        layout: "basic",
+        menu: true,
+        isBeta: true,
       },
       {
         name: "menu.downloader",

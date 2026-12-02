@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { AiOutlineInbox } from "react-icons/ai";
 
+import PreferenceWeights from "./components/PreferenceWeights";
 import ComparisonResults from "./components/ComparisonResults";
 import RuleModal from "./components/RuleModal";
 import RuleDemonstrator from "./components/RuleDemonstrator";
@@ -412,6 +413,7 @@ const ComparisonPage = () => {
       size: "7xl",
       title: plan.name,
       footer: false,
+      onClose: () => void loadAllPlans(),
       children: <ComparisonResults plan={plan} />,
     });
   };
@@ -682,6 +684,20 @@ const ComparisonPage = () => {
                             />
                           </div>
                         </div>
+                        <PreferenceWeights
+                          key={JSON.stringify(plan.preferenceWeights)}
+                          weights={plan.preferenceWeights}
+                          onSave={async weights => {
+                            try {
+                              const response = await BApi.comparison.updateComparisonPlan(plan.id, { preferenceWeights: weights });
+                              if (response.code !== 0) throw new Error(response.message);
+                              await loadAllPlans();
+                              toast.success(t("common.success.saved"));
+                            } catch {
+                              toast.error(t("comparison.preference.saveFailed"));
+                            }
+                          }}
+                        />
                         <ScoringExplanation
                           className="p-3 bg-default-100 rounded-lg"
                           mode="inline"

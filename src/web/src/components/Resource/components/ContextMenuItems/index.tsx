@@ -61,6 +61,8 @@ type Props = {
   onSelectedResourcesChanged?: (ids: number[]) => any;
   /** Called after resources are deleted so the parent can prune them from the list. */
   onResourcesDeleted?: (ids: number[]) => any;
+  onDeleteRequested?: (ids: number[]) => void;
+  deleteDisabled?: boolean;
   selectedResourceGroups?: OwnerResourceSelection[];
   onSelectedResourceGroupChanged?: (owner: ManagementSource | undefined, ids: number[]) => any;
   onResourceGroupDeleted?: (owner: ManagementSource | undefined, ids: number[]) => any;
@@ -152,6 +154,8 @@ const ContextMenuItems = ({
   sourceTabName,
   onSelectedResourcesChanged,
   onResourcesDeleted,
+  onDeleteRequested,
+  deleteDisabled,
 }: Props) => {
   const BApi = useResourceApi();
   const owner = useResourceOwner();
@@ -529,7 +533,9 @@ const ContextMenuItems = ({
       <MenuDivider />
       <MenuItem
         className="resource-context-menu__danger"
+        disabled={deleteDisabled}
         onClick={() => {
+          if (onDeleteRequested) return onDeleteRequested(selectedResourceIds);
           let deleteFiles = false;
 
           createPortal(Modal, {

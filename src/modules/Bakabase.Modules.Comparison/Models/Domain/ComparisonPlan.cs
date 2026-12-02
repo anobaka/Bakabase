@@ -10,6 +10,7 @@ public record ComparisonPlan
     /// 搜索条件（复用 ResourceSearch 领域模型）
     /// </summary>
     public ResourceSearch? Search { get; set; }
+    public List<ComparisonPreferenceWeight> PreferenceWeights { get; set; } = ComparisonPreferenceWeight.Defaults();
     public double Threshold { get; set; } = 80;
     public List<ComparisonRule> Rules { get; set; } = [];
     public DateTime CreatedAt { get; set; }

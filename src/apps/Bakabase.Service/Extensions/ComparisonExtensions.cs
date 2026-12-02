@@ -1,3 +1,4 @@
+using Bakabase.Modules.Comparison.Extensions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -30,6 +31,7 @@ public static class ComparisonExtensions
             Name = input.Name,
             Search = input.Search != null ? await input.Search.ToDomainModel(propertyService) : null,
             Threshold = input.Threshold,
+            PreferenceWeights = input.PreferenceWeights,
             Rules = input.Rules
         };
     }
@@ -43,6 +45,7 @@ public static class ComparisonExtensions
             Name = input.Name,
             Search = input.Search != null ? await input.Search.ToDomainModel(propertyService) : null,
             Threshold = input.Threshold,
+            PreferenceWeights = input.PreferenceWeights,
             Rules = input.Rules
         };
     }
@@ -103,6 +106,7 @@ public static class ComparisonExtensions
             Name = db.Name,
             Search = search,
             Threshold = db.Threshold,
+            PreferenceWeights = db.GetPreferenceWeights(),
             Rules = rules,
             CreatedAt = db.CreatedAt,
             LastRunAt = db.LastRunAt,

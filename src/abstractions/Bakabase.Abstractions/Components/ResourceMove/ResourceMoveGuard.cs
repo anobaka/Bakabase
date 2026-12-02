@@ -28,6 +28,7 @@ public class ResourceMoveGuard
     public bool TryReserve(string batchId, IEnumerable<int> resourceIds, IEnumerable<string?> paths,
         out string? conflictPath)
     {
+        var requestedIds = resourceIds.ToHashSet();
         var newPaths = paths.Select(p => p.StandardizePath()).OfType<string>().Distinct().ToList();
         lock (_lock)
         {
@@ -39,6 +40,11 @@ public class ResourceMoveGuard
 
             foreach (var (_, reservation) in _reservations)
             {
+                if (reservation.ResourceIds.Overlaps(requestedIds))
+                {
+                    conflictPath = reservation.Paths.FirstOrDefault() ?? string.Empty;
+                    return false;
+                }
                 foreach (var newPath in newPaths)
                 {
                     var overlapped = reservation.Paths.FirstOrDefault(existing =>
@@ -51,7 +57,7 @@ public class ResourceMoveGuard
                 }
             }
 
-            _reservations[batchId] = new Reservation(resourceIds.ToHashSet(), newPaths);
+            _reservations[batchId] = new Reservation(requestedIds, newPaths);
         }
 
         conflictPath = null;
@@ -75,12 +81,18 @@ public class ResourceMoveGuard
     public bool TryExtendReservation(string batchId, IEnumerable<int> resourceIds,
         IEnumerable<string?> paths, out string? conflictPath)
     {
+        var requestedIds = resourceIds.ToHashSet();
         var requested = paths.Select(p => p.StandardizePath()).OfType<string>().Distinct().ToList();
         lock (_lock)
         {
             foreach (var (owner, reservation) in _reservations)
             {
                 if (owner == batchId) continue;
+                if (reservation.ResourceIds.Overlaps(requestedIds))
+                {
+                    conflictPath = reservation.Paths.FirstOrDefault() ?? string.Empty;
+                    return false;
+                }
                 foreach (var path in requested)
                 {
                     conflictPath = reservation.Paths.FirstOrDefault(existing =>
@@ -90,7 +102,7 @@ public class ResourceMoveGuard
             }
             var previous = _reservations.GetValueOrDefault(batchId);
             _reservations[batchId] = new Reservation(
-                resourceIds.Concat(previous?.ResourceIds ?? []).ToHashSet(),
+                requestedIds.Concat(previous?.ResourceIds ?? []).ToHashSet(),
                 requested.Concat(previous?.Paths ?? []).Distinct().ToList());
             conflictPath = null;
             return true;
@@ -127,6 +139,11 @@ public class ResourceMoveGuard
     public string[] GetReservedPaths(string batchId)
     {
         lock (_lock) return _reservations.TryGetValue(batchId, out var r) ? r.Paths.ToArray() : [];
+    }
+
+    public string[] GetLockedPaths()
+    {
+        lock (_lock) return _reservations.Values.SelectMany(r => r.Paths).Distinct().ToArray();
     }
 
     public bool IsResourceLocked(int resourceId)

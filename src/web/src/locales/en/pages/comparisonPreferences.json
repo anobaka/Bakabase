@@ -1,0 +1,8 @@
+{
+  "comparison.preference.title": "Resource scoring weights",
+  "comparison.preference.help": "Each dimension is scaled to its group maximum. Higher weights count more toward the suggested keeper. Zero disables a dimension. If any size is unknown, size is skipped for that group. Rerun the plan to apply changes.",
+  "comparison.preference.metadata": "Populated properties",
+  "comparison.preference.size": "Resource size",
+  "comparison.preference.weightRange": "Enter whole numbers from 0 to 100 with at least one positive weight.",
+  "comparison.preference.saveFailed": "Could not save scoring weights."
+}

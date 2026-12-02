@@ -199,6 +199,7 @@ namespace Bakabase.InsideWorld.Business.Services
                     throw new InvalidOperationException(response.Message);
             }
 
+            await Bakabase.Modules.Comparison.Services.ComparisonResultCleanup.RemoveResourcesAsync(DbContext, ids, CancellationToken.None);
             // Publish resource removed event (triggers index updates via event subscription)
             ResourceDataChangeEventPublisher.PublishResourcesRemoved(ids);
         }

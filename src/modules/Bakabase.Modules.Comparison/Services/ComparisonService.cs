@@ -2,6 +2,7 @@ using Bakabase.Abstractions.Components.Localization;
 using Bakabase.Abstractions.Components.Tasks;
 using Bakabase.Abstractions.Extensions;
 using Bakabase.Abstractions.Models.Domain;
+using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
 using Bakabase.Modules.Comparison.Abstractions.Models;
@@ -26,13 +27,11 @@ using Bakabase.Abstractions.Components.Text;
 
 namespace Bakabase.Modules.Comparison.Services;
 
-public class ComparisonService<TDbContext> : ResourceService<TDbContext, ComparisonPlanDbModel, int>, IComparisonService
+public partial class ComparisonService<TDbContext> : ResourceService<TDbContext, ComparisonPlanDbModel, int>, IComparisonService
     where TDbContext : DbContext, IComparisonDbContext
 {
     private readonly ResourceService<TDbContext, ComparisonRuleDbModel, int> _ruleOrm;
     private readonly ResourceService<TDbContext, ComparisonResultGroupDbModel, int> _groupOrm;
-    private readonly ResourceService<TDbContext, ComparisonResultGroupMemberDbModel, int> _memberOrm;
-    private readonly ResourceService<TDbContext, ComparisonResultPairDbModel, int> _pairOrm;
     private readonly ITextOps _textOps;
     private readonly IPropertyService _propertyService;
     private readonly BTaskManager _taskManager;
@@ -43,8 +42,6 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
         IServiceProvider serviceProvider,
         ResourceService<TDbContext, ComparisonRuleDbModel, int> ruleOrm,
         ResourceService<TDbContext, ComparisonResultGroupDbModel, int> groupOrm,
-        ResourceService<TDbContext, ComparisonResultGroupMemberDbModel, int> memberOrm,
-        ResourceService<TDbContext, ComparisonResultPairDbModel, int> pairOrm,
         ITextOps textOps,
         IPropertyService propertyService,
         BTaskManager taskManager,
@@ -54,8 +51,6 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
     {
         _ruleOrm = ruleOrm;
         _groupOrm = groupOrm;
-        _memberOrm = memberOrm;
-        _pairOrm = pairOrm;
         _textOps = textOps;
         _propertyService = propertyService;
         _taskManager = taskManager;
@@ -97,11 +92,14 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
 
     public async Task<ComparisonPlan> CreatePlanAsync(ComparisonPlanCreateInputModel input)
     {
+        var weights = input.PreferenceWeights ?? ComparisonPreferenceWeight.Defaults();
+        ComparisonPreferenceWeight.Validate(weights);
         var dbModel = new ComparisonPlanDbModel
         {
             Name = input.Name,
             SearchJson = input.Search?.ToDbModel().ToJson(),
             Threshold = input.Threshold,
+            PreferenceWeightsJson = System.Text.Json.JsonSerializer.Serialize(weights),
             CreatedAt = DateTime.Now
         };
 
@@ -119,6 +117,11 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
         var plan = await GetByKey(id);
         if (plan == null) return;
 
+        if (input.PreferenceWeights != null)
+        {
+            ComparisonPreferenceWeight.Validate(input.PreferenceWeights);
+            plan.PreferenceWeightsJson = System.Text.Json.JsonSerializer.Serialize(input.PreferenceWeights);
+        }
         if (input.Name != null) plan.Name = input.Name;
         if (input.Search != null) plan.SearchJson = input.Search.ToDbModel().ToJson();
         if (input.Threshold.HasValue) plan.Threshold = input.Threshold.Value;
@@ -136,10 +139,11 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
 
     public async Task DeletePlanAsync(int id)
     {
-        // 删除相关数据
+        await using var transaction = await DbContext.Database.BeginTransactionAsync();
         await ClearResultsAsync(id);
-        await _ruleOrm.RemoveAll(r => r.PlanId == id);
-        await RemoveByKey(id);
+        await DbContext.ComparisonRules.Where(r => r.PlanId == id).ExecuteDeleteAsync();
+        await DbContext.ComparisonPlans.Where(p => p.Id == id).ExecuteDeleteAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task<ComparisonPlan> DuplicatePlanAsync(int id)
@@ -155,6 +159,7 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
             Name = $"{plan.Name} (Copy)",
             SearchJson = plan.SearchJson,
             Threshold = plan.Threshold,
+            PreferenceWeightsJson = plan.PreferenceWeightsJson,
             CreatedAt = DateTime.Now
         };
         await Add(newPlan);
@@ -231,27 +236,17 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
         var rulesDb = await _ruleOrm.GetAll(r => r.PlanId == planId);
         var plan = await planDb.ToDomainModel(rulesDb.Select(r => r.ToDomainModel()).ToList(), _propertyService);
 
-        // 2. 清除旧结果
-        await ClearResultsAsync(planId);
-
         // 3. 获取资源列表
         var resourceService = GetRequiredService<IResourceService>();
         var resources = await GetFilteredResourcesAsync(plan.Search, resourceService, ct);
-
-        if (resources.Count < 2)
-        {
-            // 没有足够的资源进行比对
-            await UpdateLastRunAtAsync(planId);
-            return;
-        }
 
         // 4. 初始化缓存上下文
         using var context = new ComparisonContext(_textOps);
 
         // 5. 计算相似度矩阵
         var pairs = new List<(int r1, int r2, double score, List<RuleScoreDetail> details)>();
-        var total = resources.Count * (resources.Count - 1) / 2;
-        var processed = 0;
+        var total = (long)resources.Count * (resources.Count - 1) / 2;
+        long processed = 0;
 
         for (var i = 0; i < resources.Count; i++)
         {
@@ -269,19 +264,33 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
                 processed++;
                 if (processed % 100 == 0 || processed == total)
                 {
-                    await progressCallback(processed * 100 / total, $"{processed}/{total}");
+                    await progressCallback((int)(processed * 100 / total), $"{processed}/{total}");
                 }
             }
         }
 
-        // 6. 使用 Union-Find 聚类
-        var groups = ClusterByUnionFind(pairs.Select(p => (p.r1, p.r2, p.score)).ToList(), resources.Select(r => r.Id));
+        var groups = ComparisonResultCleanup.ConnectedGroups(resources.Select(r => r.Id), pairs.Select(p => (p.r1, p.r2)));
+        var sizes = MeasureGroupMembers(groups, resources, ct);
 
-        // 7. 持久化结果
-        await SaveResultsAsync(planId, groups, resources, pairs);
-
-        // 8. 更新 LastRunAt
-        await UpdateLastRunAtAsync(planId);
+        // Deletion and publication share SQLite's write boundary. A resource deleted while pairs were being
+        // scored must never reappear in the published snapshot, even when its removal split a group.
+        await using var transaction = await DbContext.Database.BeginTransactionAsync(ct);
+        if (!await DbContext.ComparisonPlans.AsNoTracking().AnyAsync(p => p.Id == planId, ct)) return;
+        var candidates = groups.SelectMany(g => g).ToArray();
+        var live = await DbContext.Set<ResourceDbModel>().Where(r => candidates.Contains(r.Id))
+            .Select(r => r.Id).ToListAsync(ct);
+        if (live.Count != candidates.Length)
+        {
+            var remaining = live.ToHashSet();
+            pairs.RemoveAll(p => !remaining.Contains(p.r1) || !remaining.Contains(p.r2));
+            groups = ComparisonResultCleanup.ConnectedGroups(live, pairs.Select(p => (p.r1, p.r2)));
+        }
+        await ClearResultsAsync(planId);
+        await SaveResultsAsync(planId, groups, resources, pairs, plan.PreferenceWeights, sizes, ct);
+        var completedAt = DateTime.Now;
+        await DbContext.ComparisonPlans.Where(p => p.Id == planId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.LastRunAt, completedAt), ct);
+        await transaction.CommitAsync(ct);
     }
 
     private async Task<List<Resource>> GetFilteredResourcesAsync(ResourceSearch? search, IResourceService resourceService, CancellationToken ct)
@@ -293,46 +302,14 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
         return result.Data?.ToList() ?? [];
     }
 
-    private List<List<int>> ClusterByUnionFind(List<(int r1, int r2, double score)> pairs, IEnumerable<int> allIds)
-    {
-        var parent = allIds.ToDictionary(id => id, id => id);
-
-        int Find(int x)
-        {
-            if (parent[x] != x)
-                parent[x] = Find(parent[x]);
-            return parent[x];
-        }
-
-        void Union(int x, int y)
-        {
-            var px = Find(x);
-            var py = Find(y);
-            if (px != py)
-                parent[px] = py;
-        }
-
-        foreach (var (r1, r2, _) in pairs)
-        {
-            Union(r1, r2);
-        }
-
-        var groups = parent.Keys
-            .GroupBy(Find)
-            .Where(g => g.Count() > 1)
-            .Select(g => g.ToList())
-            .ToList();
-
-        return groups;
-    }
-
     private async Task SaveResultsAsync(int planId, List<List<int>> groups, List<Resource> resources,
-        List<(int r1, int r2, double score, List<RuleScoreDetail> details)> pairs)
+        List<(int r1, int r2, double score, List<RuleScoreDetail> details)> pairs,
+        IReadOnlyList<ComparisonPreferenceWeight> weights, IReadOnlyDictionary<int, long?> sizes, CancellationToken ct)
     {
         var resourceMap = resources.ToDictionary(r => r.Id);
 
-        // Build a lookup for pairs by resource IDs
-        var pairLookup = pairs.ToDictionary(p => (Math.Min(p.r1, p.r2), Math.Max(p.r1, p.r2)));
+        // Each edge is stored once, under its first endpoint in the connected component.
+        var edgesByResource = pairs.ToLookup(p => p.r1);
 
         foreach (var group in groups)
         {
@@ -342,77 +319,68 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
                 MemberCount = group.Count,
                 CreatedAt = DateTime.Now
             };
-            await _groupOrm.Add(groupDb);
+            DbContext.ComparisonResultGroups.Add(groupDb);
+            await DbContext.SaveChangesAsync(ct);
+            DbContext.Entry(groupDb).State = EntityState.Detached;
 
-            // 选择推荐保留的资源（基于元数据完整度）
-            var primaryId = SelectPrimaryResource(group, resourceMap);
+            var scores = ComparisonMemberScoring.Score(group, resourceMap, sizes, weights);
+            var primaryId = group.OrderByDescending(id => scores[id]).ThenBy(id => id).First();
 
             var members = group.Select(resourceId => new ComparisonResultGroupMemberDbModel
             {
                 GroupId = groupDb.Id,
                 ResourceId = resourceId,
+                SizeBytes = sizes[resourceId],
+                PreferenceScore = scores[resourceId],
                 IsSuggestedPrimary = resourceId == primaryId
             }).ToList();
 
-            await _memberOrm.AddRange(members);
-
-            // Save pairs for this group
-            var groupPairs = new List<ComparisonResultPairDbModel>();
-            for (var i = 0; i < group.Count; i++)
+            var groupPairs = group.SelectMany(id => edgesByResource[id]).Select(p => new ComparisonResultPairDbModel
             {
-                for (var j = i + 1; j < group.Count; j++)
-                {
-                    var key = (Math.Min(group[i], group[j]), Math.Max(group[i], group[j]));
-                    if (pairLookup.TryGetValue(key, out var pairData))
-                    {
-                        groupPairs.Add(new ComparisonResultPairDbModel
-                        {
-                            GroupId = groupDb.Id,
-                            Resource1Id = pairData.r1,
-                            Resource2Id = pairData.r2,
-                            TotalScore = pairData.score,
-                            RuleScoresJson = System.Text.Json.JsonSerializer.Serialize(pairData.details, System.Text.Json.JsonSerializerOptions.Web),
-                            CreatedAt = DateTime.Now
-                        });
-                    }
-                }
-            }
-
-            if (groupPairs.Count > 0)
-            {
-                await _pairOrm.AddRange(groupPairs);
-            }
+                GroupId = groupDb.Id,
+                Resource1Id = p.r1,
+                Resource2Id = p.r2,
+                TotalScore = p.score,
+                RuleScoresJson = System.Text.Json.JsonSerializer.Serialize(p.details, System.Text.Json.JsonSerializerOptions.Web),
+                CreatedAt = groupDb.CreatedAt
+            }).ToList();
+            DbContext.ComparisonResultGroupMembers.AddRange(members);
+            DbContext.ComparisonResultPairs.AddRange(groupPairs);
+            await DbContext.SaveChangesAsync(ct);
+            foreach (var member in members) DbContext.Entry(member).State = EntityState.Detached;
+            foreach (var pair in groupPairs) DbContext.Entry(pair).State = EntityState.Detached;
         }
     }
 
-    private int SelectPrimaryResource(List<int> resourceIds, Dictionary<int, Resource> resourceMap)
+    private Dictionary<int, long?> MeasureGroupMembers(List<List<int>> groups, List<Resource> resources, CancellationToken ct)
     {
-        // 简单策略：选择属性值最多的资源
-        return resourceIds
-            .Select(id => resourceMap.TryGetValue(id, out var r) ? r : null)
-            .Where(r => r != null)
-            .OrderByDescending(r => r!.Properties?.Count ?? 0)
-            .Select(r => r!.Id)
-            .FirstOrDefault(resourceIds.First());
-    }
-
-    private async Task UpdateLastRunAtAsync(int planId)
-    {
-        var plan = await GetByKey(planId);
-        if (plan != null)
+        var storage = GetRequiredService<Bakabase.Abstractions.Components.FileSystem.IUserStoragePolicy>();
+        var members = groups.SelectMany(group => group).ToHashSet();
+        var sizes = new Dictionary<int, long?>();
+        var byPath = new Dictionary<string, long?>(StringComparer.Ordinal);
+        foreach (var resource in resources.Where(r => members.Contains(r.Id)))
         {
-            plan.LastRunAt = DateTime.Now;
-            await Update(plan);
+            ct.ThrowIfCancellationRequested();
+            var path = resource.Path;
+            if (string.IsNullOrWhiteSpace(path)) sizes[resource.Id] = null;
+            else
+            {
+                if (!byPath.TryGetValue(path, out var size))
+                    byPath[path] = size = ComparisonResourceSize.Read(path, storage, ct);
+                sizes[resource.Id] = size;
+            }
         }
+        return sizes;
     }
 
     #endregion
 
     #region Results
 
-    public async Task<ComparisonResultSearchResponse> SearchResultGroupsAsync(int planId, ComparisonResultSearchInputModel input)
+    public async Task<ComparisonResultSearchResponse> SearchResultGroupsAsync(int planId, ComparisonResultSearchInputModel input, CancellationToken ct = default)
     {
-        var baseQuery = DbContext.ComparisonResultGroups
+        await RepairMissingMembersAsync(planId, ct);
+        var baseQuery = DbContext.ComparisonResultGroups.AsNoTracking()
             .Where(g => g.PlanId == planId && g.MemberCount >= input.MinMemberCount);
 
         // Count hidden groups
@@ -435,8 +403,9 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
             .ToListAsync();
 
         var groupIds = groups.Select(g => g.Id).ToList();
-        var members = await _memberOrm.GetAll(m => groupIds.Contains(m.GroupId));
+        var members = await DbContext.ComparisonResultGroupMembers.AsNoTracking().Where(m => groupIds.Contains(m.GroupId)).ToListAsync();
 
+        await PopulateLegacyMeasurements(members, ct);
         var viewModels = groups.Select(g =>
         {
             var groupMembers = members.Where(m => m.GroupId == g.Id).ToList();
@@ -446,41 +415,68 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
         return new ComparisonResultSearchResponse(viewModels, total, hiddenCount, input.PageIndex, input.PageSize);
     }
 
-    public async Task<ComparisonResultGroupViewModel?> GetResultGroupAsync(int groupId)
+    public async Task<ComparisonResultGroupViewModel?> GetResultGroupAsync(int groupId, CancellationToken ct = default)
     {
-        var group = await _groupOrm.GetByKey(groupId);
+        var group = await DbContext.ComparisonResultGroups.AsNoTracking().SingleOrDefaultAsync(g => g.Id == groupId);
         if (group == null) return null;
 
-        var members = await _memberOrm.GetAll(m => m.GroupId == groupId);
+        var members = await DbContext.ComparisonResultGroupMembers.AsNoTracking().Where(m => m.GroupId == groupId).ToListAsync();
+        await PopulateLegacyMeasurements(members, ct);
         return group.ToViewModel(members.Select(m => m.ToViewModel()).ToList());
+    }
+
+    // Old snapshots predate size measurements. Populate only the requested groups, retaining the original keeper.
+    private async Task PopulateLegacyMeasurements(List<ComparisonResultGroupMemberDbModel> members, CancellationToken ct)
+    {
+        var legacy = members.Where(m => m.PreferenceScore == null).GroupBy(m => m.GroupId).ToList();
+        if (legacy.Count == 0) return;
+        var ids = legacy.Select(g => g.Select(m => m.ResourceId).ToList()).ToList();
+        var resources = await GetRequiredService<IResourceService>().GetByKeys(ids.SelectMany(g => g).Distinct().ToArray(),
+            Bakabase.InsideWorld.Models.Constants.AdditionalItems.ResourceAdditionalItem.Properties);
+        var byId = resources.ToDictionary(r => r.Id);
+        var sizes = MeasureGroupMembers(ids, resources, ct);
+        await using var tx = await DbContext.Database.BeginTransactionAsync(ct);
+        foreach (var group in legacy)
+        {
+            var live = group.Where(m => byId.ContainsKey(m.ResourceId)).ToList();
+            if (live.Count == 0) continue;
+            var scores = ComparisonMemberScoring.Score(live.Select(m => m.ResourceId).ToArray(), byId, sizes,
+                ComparisonPreferenceWeight.Defaults());
+            foreach (var member in live)
+            {
+                member.SizeBytes = sizes[member.ResourceId];
+                member.PreferenceScore = scores[member.ResourceId];
+                await DbContext.ComparisonResultGroupMembers.Where(m => m.Id == member.Id &&
+                    m.GroupId == member.GroupId && m.ResourceId == member.ResourceId && m.PreferenceScore == null)
+                    .ExecuteUpdateAsync(u => u.SetProperty(m => m.SizeBytes, member.SizeBytes)
+                        .SetProperty(m => m.PreferenceScore, member.PreferenceScore), ct);
+            }
+        }
+        await tx.CommitAsync(ct);
     }
 
     public async Task<List<int>> GetResultGroupResourceIdsAsync(int groupId)
     {
-        var members = await _memberOrm.GetAll(m => m.GroupId == groupId);
+        var members = await DbContext.ComparisonResultGroupMembers.AsNoTracking().Where(m => m.GroupId == groupId).ToListAsync();
         return members.Select(m => m.ResourceId).ToList();
     }
 
     public async Task ClearResultsAsync(int planId)
     {
-        var groupIds = await DbContext.ComparisonResultGroups
-            .Where(g => g.PlanId == planId)
-            .Select(g => g.Id)
-            .ToListAsync();
-
-        if (groupIds.Count > 0)
-        {
-            await _pairOrm.RemoveAll(p => groupIds.Contains(p.GroupId));
-            await _memberOrm.RemoveAll(m => groupIds.Contains(m.GroupId));
-            await _groupOrm.RemoveAll(g => g.PlanId == planId);
-        }
+        await using var transaction = DbContext.Database.CurrentTransaction == null
+            ? await DbContext.Database.BeginTransactionAsync() : null;
+        var groupIds = DbContext.ComparisonResultGroups.Where(g => g.PlanId == planId).Select(g => g.Id);
+        await DbContext.ComparisonResultPairs.Where(p => groupIds.Contains(p.GroupId)).ExecuteDeleteAsync();
+        await DbContext.ComparisonResultGroupMembers.Where(m => groupIds.Contains(m.GroupId)).ExecuteDeleteAsync();
+        await DbContext.ComparisonResultGroups.Where(g => g.PlanId == planId).ExecuteDeleteAsync();
+        if (transaction != null) await transaction.CommitAsync();
     }
 
     public async Task<ComparisonResultPairsResponse> GetResultGroupPairsAsync(int groupId, int limit = 1000)
     {
         var totalCount = await DbContext.ComparisonResultPairs.CountAsync(p => p.GroupId == groupId);
 
-        var pairs = await DbContext.ComparisonResultPairs
+        var pairs = await DbContext.ComparisonResultPairs.AsNoTracking()
             .Where(p => p.GroupId == groupId)
             .OrderByDescending(p => p.TotalScore)
             .Take(limit)
@@ -492,12 +488,8 @@ public class ComparisonService<TDbContext> : ResourceService<TDbContext, Compari
 
     public async Task HideResultGroupAsync(int groupId, bool hidden)
     {
-        var group = await _groupOrm.GetByKey(groupId);
-        if (group != null)
-        {
-            group.IsHidden = hidden;
-            await _groupOrm.Update(group);
-        }
+        await DbContext.ComparisonResultGroups.Where(g => g.Id == groupId)
+            .ExecuteUpdateAsync(s => s.SetProperty(g => g.IsHidden, hidden));
     }
 
     #endregion

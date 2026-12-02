@@ -1292,6 +1292,16 @@ export interface BakabaseAbstractionsModelsInputRefreshResourcesCacheInputModel 
   ids: number[];
 }
 
+export interface BakabaseAbstractionsModelsInputResourceDeletionComparisonGroup {
+  /** @format int32 */
+  planId: number;
+  /** @format int32 */
+  groupId: number;
+  /** @format int32 */
+  keeperResourceId: number;
+  resourceIds: number[];
+}
+
 export interface BakabaseAbstractionsModelsInputResourceMarkChangePreview {
   revision: string;
   retired: BakabaseAbstractionsModelsInputRetiredResourceRecord[];
@@ -1361,6 +1371,13 @@ export interface BakabaseAbstractionsModelsInputRetiredResourceRecord {
   id: number;
   path: string;
   protected: boolean;
+}
+
+export interface BakabaseAbstractionsModelsInputReviewedResourceDeletionInput {
+  ids: number[];
+  deleteFiles: boolean;
+  comparisonGroups?: BakabaseAbstractionsModelsInputResourceDeletionComparisonGroup[];
+  revision?: string;
 }
 
 export interface BakabaseAbstractionsModelsInputThirdPartyContentTrackerDailyHistoryInputModel {
@@ -1480,6 +1497,28 @@ export interface BakabaseAbstractionsModelsViewQuickImportReceipt {
   matchedPathCount: number;
   /** @format int32 */
   alreadyCollectedCount: number;
+}
+
+export interface BakabaseAbstractionsModelsViewResourceDeletionOutcome {
+  deletedIds: number[];
+  failedIds: number[];
+  reviewChanged: boolean;
+  selectionChanged: boolean;
+  recoveryPaths?: string[];
+}
+
+export interface BakabaseAbstractionsModelsViewResourceDeletionReview {
+  revision: string;
+  items: BakabaseAbstractionsModelsViewResourceDeletionReviewItem[];
+  selectionChanged: boolean;
+}
+
+export interface BakabaseAbstractionsModelsViewResourceDeletionReviewItem {
+  /** @format int32 */
+  id: number;
+  path?: string;
+  action: string;
+  reason?: string;
 }
 
 export interface BakabaseAbstractionsModelsViewResourceMoveBatchCounts {
@@ -5188,6 +5227,7 @@ export interface BakabaseModulesComparisonModelsDomainComparisonPlan {
   id: number;
   name: string;
   search?: BakabaseAbstractionsModelsDomainResourceSearch;
+  preferenceWeights: BakabaseModulesComparisonModelsDomainComparisonPreferenceWeight[];
   /** @format double */
   threshold: number;
   rules: BakabaseModulesComparisonModelsDomainComparisonRule[];
@@ -5195,6 +5235,23 @@ export interface BakabaseModulesComparisonModelsDomainComparisonPlan {
   createdAt: string;
   /** @format date-time */
   lastRunAt?: string;
+}
+
+/**
+ * [1: MetadataCoverage, 2: Size]
+ * @format int32
+ */
+export type BakabaseModulesComparisonModelsDomainComparisonPreferenceDimension = 1 | 2;
+
+export interface BakabaseModulesComparisonModelsDomainComparisonPreferenceWeight {
+  /** [1: MetadataCoverage, 2: Size] */
+  dimension: BakabaseModulesComparisonModelsDomainComparisonPreferenceDimension;
+  /**
+   * @format int32
+   * @min 0
+   * @max 100
+   */
+  weight: number;
 }
 
 export interface BakabaseModulesComparisonModelsDomainComparisonRule {
@@ -5247,6 +5304,13 @@ export type BakabaseModulesComparisonModelsDomainConstantsComparisonMode =
  */
 export type BakabaseModulesComparisonModelsDomainConstantsNullValueBehavior = 0 | 1 | 2;
 
+export interface BakabaseModulesComparisonModelsInputComparisonKeeperInputModel {
+  /** @format int32 */
+  groupId: number;
+  /** @format int32 */
+  keeperResourceId: number;
+}
+
 export interface BakabaseModulesComparisonModelsInputComparisonRuleInputModel {
   /** @format int32 */
   order: number;
@@ -5271,6 +5335,21 @@ export interface BakabaseModulesComparisonModelsInputComparisonRuleInputModel {
   bothNullBehavior: BakabaseModulesComparisonModelsDomainConstantsNullValueBehavior;
 }
 
+export interface BakabaseModulesComparisonModelsViewComparisonDirectMatchViewModel {
+  /** @format int32 */
+  resourceId: number;
+  /** @format double */
+  totalScore: number;
+}
+
+export interface BakabaseModulesComparisonModelsViewComparisonDirectMatchesViewModel {
+  /** @format int32 */
+  groupId: number;
+  /** @format int32 */
+  keeperResourceId: number;
+  matches: BakabaseModulesComparisonModelsViewComparisonDirectMatchViewModel[];
+}
+
 export interface BakabaseModulesComparisonModelsViewComparisonResultGroupMemberViewModel {
   /** @format int32 */
   id: number;
@@ -5278,6 +5357,10 @@ export interface BakabaseModulesComparisonModelsViewComparisonResultGroupMemberV
   groupId: number;
   /** @format int32 */
   resourceId: number;
+  /** @format int64 */
+  sizeBytes?: number;
+  /** @format double */
+  preferenceScore?: number;
   isSuggestedPrimary: boolean;
 }
 
@@ -11220,6 +11303,7 @@ export interface BakabaseServiceModelsInputBulkResourcePropertyValuePutInputMode
 export interface BakabaseServiceModelsInputComparisonPlanCreateInputModel {
   name: string;
   search?: BakabaseServiceModelsInputResourceSearchInputModel;
+  preferenceWeights?: BakabaseModulesComparisonModelsDomainComparisonPreferenceWeight[];
   /** @format double */
   threshold: number;
   rules: BakabaseModulesComparisonModelsInputComparisonRuleInputModel[];
@@ -11228,6 +11312,7 @@ export interface BakabaseServiceModelsInputComparisonPlanCreateInputModel {
 export interface BakabaseServiceModelsInputComparisonPlanPatchInputModel {
   name?: string;
   search?: BakabaseServiceModelsInputResourceSearchInputModel;
+  preferenceWeights?: BakabaseModulesComparisonModelsDomainComparisonPreferenceWeight[];
   /** @format double */
   threshold?: number;
   rules?: BakabaseModulesComparisonModelsInputComparisonRuleInputModel[];
@@ -11821,6 +11906,7 @@ export interface BakabaseServiceModelsViewComparisonPlanViewModel {
   id: number;
   name: string;
   search?: BakabaseServiceModelsViewResourceSearchViewModel;
+  preferenceWeights: BakabaseModulesComparisonModelsDomainComparisonPreferenceWeight[];
   /** @format double */
   threshold: number;
   rules: BakabaseModulesComparisonModelsViewComparisonRuleViewModel[];
@@ -12895,6 +12981,13 @@ export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesCollec
   data?: BakabaseModulesCollectionAbstractionsModelsDomainResourceCollection[];
 }
 
+export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesComparisonModelsViewComparisonDirectMatchesViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesComparisonModelsViewComparisonDirectMatchesViewModel[];
+}
+
 export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesDataCardAbstractionsModelsDomainDataCardType {
   /** @format int32 */
   code: number;
@@ -13695,6 +13788,20 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstract
   data?: BakabaseAbstractionsModelsViewQuickImportReceipt;
 }
 
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewResourceDeletionOutcome {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseAbstractionsModelsViewResourceDeletionOutcome;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewResourceDeletionReview {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseAbstractionsModelsViewResourceDeletionReview;
+}
+
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewResourceMoveBatchDetailViewModel {
   /** @format int32 */
   code: number;
@@ -14309,6 +14416,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesC
   code: number;
   message?: string;
   data?: BakabaseModulesComparisonModelsViewComparisonResultGroupViewModel;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesComparisonModelsViewComparisonResultPairViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesComparisonModelsViewComparisonResultPairViewModel;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesDataCardAbstractionsModelsDomainDataCardInitialDataPreview {
@@ -20460,6 +20574,74 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      * No description
      *
      * @tags Resource
+     * @name PreviewResourceDeletion
+     * @request POST:/resource/bulk-delete/preview
+     */
+    previewResourceDeletion: (
+      data: BakabaseAbstractionsModelsInputReviewedResourceDeletionInput,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewResourceDeletionReview,
+        any
+      >({
+        path: `/resource/bulk-delete/preview`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for previewResourceDeletion
+     * @name previewResourceDeletionUrl
+     */
+    previewResourceDeletionUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource/bulk-delete/preview`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Resource
+     * @name ApplyReviewedResourceDeletion
+     * @request POST:/resource/bulk-delete/apply
+     */
+    applyReviewedResourceDeletion: (
+      data: BakabaseAbstractionsModelsInputReviewedResourceDeletionInput,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewResourceDeletionOutcome,
+        any
+      >({
+        path: `/resource/bulk-delete/apply`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for applyReviewedResourceDeletion
+     * @name applyReviewedResourceDeletionUrl
+     */
+    applyReviewedResourceDeletionUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource/bulk-delete/apply`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Resource
      * @name BulkDeleteResources
      * @request POST:/resource/bulk-delete
      */
@@ -26591,6 +26773,59 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
     ) =>
       this.request<BakabaseModulesComparisonModelsViewComparisonResultPairsResponse, any>({
         path: `/comparison/plan/${planId}/results/${groupId}/pairs`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Comparison
+     * @name GetComparisonDirectMatches
+     * @request POST:/comparison/plan/{planId}/results/direct-matches
+     */
+    getComparisonDirectMatches: (
+      planId: number,
+      data: BakabaseModulesComparisonModelsInputComparisonKeeperInputModel[],
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsListResponse1BakabaseModulesComparisonModelsViewComparisonDirectMatchesViewModel,
+        any
+      >({
+        path: `/comparison/plan/${planId}/results/direct-matches`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Comparison
+     * @name GetComparisonDirectPair
+     * @request GET:/comparison/plan/{planId}/results/{groupId}/direct-pair
+     */
+    getComparisonDirectPair: (
+      planId: number,
+      groupId: number,
+      query?: {
+        /** @format int32 */
+        keeperResourceId?: number;
+        /** @format int32 */
+        resourceId?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesComparisonModelsViewComparisonResultPairViewModel,
+        any
+      >({
+        path: `/comparison/plan/${planId}/results/${groupId}/direct-pair`,
         method: "GET",
         query: query,
         format: "json",

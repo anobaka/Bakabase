@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Bakabase.Abstractions.Components.Tasks;
 using Bakabase.Abstractions.Models.Domain.Constants;
@@ -127,7 +128,7 @@ namespace Bakabase.Service.Controllers
             int planId,
             [FromQuery] ComparisonResultSearchInputModel input)
         {
-            var results = await service.SearchResultGroupsAsync(planId, input);
+            var results = await service.SearchResultGroupsAsync(planId, input, HttpContext.RequestAborted);
             return results;
         }
 
@@ -135,7 +136,7 @@ namespace Bakabase.Service.Controllers
         [SwaggerOperation(OperationId = "GetComparisonResultGroup")]
         public async Task<SingletonResponse<ModuleView.ComparisonResultGroupViewModel?>> GetResultGroup(int planId, int groupId)
         {
-            var group = await service.GetResultGroupAsync(groupId);
+            var group = await service.GetResultGroupAsync(groupId, HttpContext.RequestAborted);
             return new SingletonResponse<ModuleView.ComparisonResultGroupViewModel?>(group);
         }
 
@@ -157,6 +158,18 @@ namespace Bakabase.Service.Controllers
             var pairs = await service.GetResultGroupPairsAsync(groupId, limit);
             return pairs;
         }
+
+        [HttpPost("plan/{planId:int}/results/direct-matches")]
+        [SwaggerOperation(OperationId = "GetComparisonDirectMatches")]
+        public async Task<ListResponse<ModuleView.ComparisonDirectMatchesViewModel>> GetDirectMatches(
+            int planId, [FromBody] ComparisonKeeperInputModel[] keepers, CancellationToken ct)
+            => new(await service.GetDirectMatchesAsync(planId, keepers, ct));
+
+        [HttpGet("plan/{planId:int}/results/{groupId:int}/direct-pair")]
+        [SwaggerOperation(OperationId = "GetComparisonDirectPair")]
+        public async Task<SingletonResponse<ModuleView.ComparisonResultPairViewModel?>> GetDirectPair(
+            int planId, int groupId, [FromQuery] int keeperResourceId, [FromQuery] int resourceId, CancellationToken ct)
+            => new(await service.GetDirectPairAsync(planId, groupId, keeperResourceId, resourceId, ct));
 
         [HttpPut("plan/{planId:int}/results/{groupId:int}/hide")]
         [SwaggerOperation(OperationId = "HideComparisonResultGroup")]

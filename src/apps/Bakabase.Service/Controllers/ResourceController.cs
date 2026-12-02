@@ -688,9 +688,24 @@ public partial class ResourceController(
         return new SingletonResponse<PlayableItemPick?>(await service.PickRandomPlayableItem());
     }
 
+    [HttpPost("bulk-delete/preview")]
+    [SwaggerOperation(OperationId = "PreviewResourceDeletion")]
+    public async Task<SingletonResponse<ResourceDeletionReview>> PreviewResourceDeletion(
+        [FromBody] ReviewedResourceDeletionInput input,
+        [FromServices] Bakabase.InsideWorld.Business.Services.ReviewedResourceDeletion deletion, CancellationToken ct)
+        => new(await deletion.PreviewAsync(input, ct));
+
+    [HttpPost("bulk-delete/apply")]
+    [SwaggerOperation(OperationId = "ApplyReviewedResourceDeletion")]
+    public async Task<SingletonResponse<ResourceDeletionOutcome>> ApplyReviewedResourceDeletion(
+        [FromBody] ReviewedResourceDeletionInput input,
+        [FromServices] Bakabase.InsideWorld.Business.Services.ReviewedResourceDeletion deletion, CancellationToken ct)
+        => new(await deletion.ApplyAsync(input, ct));
+
     [HttpPost("bulk-delete")]
     [SwaggerOperation(OperationId = "BulkDeleteResources")]
-    public async Task<BaseResponse> BulkDelete([FromBody] BulkDeleteResourcesInputModel model)
+    public async Task<BaseResponse> BulkDelete([FromBody] BulkDeleteResourcesInputModel model,
+        [FromServices] Bakabase.InsideWorld.Business.Services.ReviewedResourceDeletion deletion, CancellationToken ct)
     {
         var lockedId = resourceMoveGuard.FirstLockedResourceId(model.Ids);
         if (lockedId.HasValue)
@@ -702,7 +717,20 @@ public partial class ResourceController(
         // Previously DELETE /resource/ids?ids=... — for selections in the tens
         // of thousands the URL outgrew browser/Kestrel limits and the request
         // never left the client (issue #1098).
-        await service.DeleteByKeys(model.Ids, model.DeleteFiles);
+        if (model.DeleteFiles)
+        {
+            // Older HTTP clients send one command. Only carry it out when the whole selection is eligible.
+            var input = new ReviewedResourceDeletionInput {Ids = model.Ids, DeleteFiles = true};
+            var review = await deletion.PreviewAsync(input, ct);
+            if (review.Items.Any(i => i.Action is "keep" or "locked"))
+                return BaseResponseBuilder.Build(ResponseCode.Conflict, "Some paths are protected. Review the selection before deleting.");
+            var result = await deletion.ApplyAsync(input with {Revision = review.Revision}, ct);
+            if (result.RecoveryPaths is {Length: > 0})
+                return BaseResponseBuilder.Build(ResponseCode.Conflict, $"Recover retained contents at: {string.Join(", ", result.RecoveryPaths)}");
+            if (result.ReviewChanged || result.FailedIds.Length != 0)
+                return BaseResponseBuilder.Build(ResponseCode.Conflict, "Deletion was not completed. Refresh and review the selection.");
+        }
+        else await service.DeleteByKeys(model.Ids);
         return BaseResponseBuilder.Ok;
     }
 

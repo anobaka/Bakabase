@@ -342,6 +342,37 @@ public sealed class ComparisonServiceTests
     }
 
     [TestMethod]
+    public async Task InterruptedRerunKeepsOldSnapshotAndDeletionWhileScoringCannotResurrectMembers()
+    {
+        await SeedResources(("one", ["Dup"]), ("two", ["Dup"]), ("three", ["Dup"]));
+        var plan = await _service.CreatePlanAsync(new ComparisonPlanCreateInputModel
+        {
+            Name = "rerun", Threshold = 90, Rules = [FilenameRuleInput()]
+        });
+        await ExecutePlan(plan.Id);
+        var original = (await _service.SearchResultGroupsAsync(plan.Id, new())).Data!.Single();
+        Assert.AreEqual(3, original.MemberCount);
+        using var cancel = new CancellationTokenSource();
+        await Assert.ThrowsExceptionAsync<OperationCanceledException>(async () =>
+            await _service.ExecuteComparisonAsync(plan.Id, (_, _) => { cancel.Cancel(); return Task.CompletedTask; },
+                new PauseToken(), cancel.Token));
+        var retained = (await _service.SearchResultGroupsAsync(plan.Id, new())).Data!.Single();
+        Assert.AreEqual(original.Id, retained.Id);
+        Assert.AreEqual(3, retained.MemberCount);
+
+        var removed = original.Members!.First().ResourceId;
+        await _service.ExecuteComparisonAsync(plan.Id, async (_, _) =>
+        {
+            using var other = _sp.CreateScope();
+            await other.ServiceProvider.GetRequiredService<IResourceService>().DeleteByKeys([removed]);
+        }, new PauseToken(), CancellationToken.None);
+        var current = (await _service.SearchResultGroupsAsync(plan.Id, new())).Data!.Single();
+        Assert.AreEqual(2, current.MemberCount);
+        Assert.IsFalse(current.Members!.Any(m => m.ResourceId == removed));
+        Assert.AreEqual(1, (await _service.GetResultGroupPairsAsync(current.Id)).TotalCount);
+    }
+
+    [TestMethod]
     public async Task Execute_NoDuplicateFilenames_ProducesNoGroups()
     {
         await SeedResources(("g1", ["A", "B", "C"]));

@@ -1,0 +1,235 @@
+.comparison-review {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-height: 0;
+  max-height: 75dvh;
+  container-type: inline-size;
+  --review-line: hsl(var(--heroui-divider) / 0.24);
+}
+.comparison-toolbar,
+.comparison-filters,
+.comparison-selection-bar,
+.comparison-group-heading,
+.comparison-group-tools,
+.comparison-toolbar-actions,
+.comparison-selection-bar > div {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.comparison-toolbar,
+.comparison-group-heading,
+.comparison-selection-bar {
+  justify-content: space-between;
+}
+.comparison-toolbar,
+.comparison-filters,
+.comparison-selection-bar {
+  flex-wrap: wrap;
+  flex: none;
+}
+.comparison-toolbar strong {
+  font-size: 1rem;
+}
+.comparison-toolbar small {
+  color: hsl(var(--heroui-default-500));
+  font-size: 0.75rem;
+  margin-inline-start: 0.65rem;
+}
+.comparison-scroll {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.comparison-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  align-items: start;
+}
+.comparison-group {
+  border: 1px solid var(--review-line);
+  border-radius: 0.75rem;
+  background: hsl(var(--heroui-content1));
+  min-width: 0;
+}
+.comparison-group[data-large="true"] {
+  grid-column: 1/-1;
+}
+.comparison-group[data-hidden="true"] {
+  border-style: dashed;
+}
+.comparison-group-heading {
+  padding: 0.5rem 0.65rem;
+  min-height: 2.8rem;
+  gap: 0.25rem;
+}
+.comparison-group-title {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.comparison-group-title strong,
+.comparison-resource-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.comparison-group-title strong {
+  max-width: 100%;
+  font-size: 0.875rem;
+}
+.comparison-group-title > span,
+.comparison-resource-name > span,
+.comparison-resource-name > small,
+.comparison-row-decisions > span:not(.comparison-keeper) {
+  color: hsl(var(--heroui-default-500));
+  font-size: 0.7rem;
+}
+.comparison-group-tools {
+  flex: none;
+  gap: 0;
+}
+.comparison-group-tools button {
+  padding: 0 0.3rem;
+  height: 1.85rem;
+  min-width: 0;
+}
+.comparison-group-tools button[aria-label] {
+  width: 1.75rem;
+}
+.comparison-resource-row {
+  display: grid;
+  grid-template-columns: auto 2.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 4.1rem;
+  padding: 0.38rem 0.65rem;
+  border-top: 1px solid var(--review-line);
+}
+.comparison-resource-row[data-selected="true"] {
+  background: hsl(var(--heroui-danger) / 0.06);
+}
+.comparison-resource-row:last-child {
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+.comparison-resource-row > label {
+  margin: 0;
+  padding: 0;
+}
+.comparison-resource-row > label > span {
+  margin: 0;
+}
+.comparison-cover {
+  position: relative;
+  display: block;
+  height: 2.5rem;
+  width: 2.5rem;
+  border-radius: 0.32rem;
+  background: hsl(var(--heroui-default-100));
+}
+.comparison-cover .resource-cover-container {
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+}
+.comparison-resource-name {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  min-width: 0;
+}
+.comparison-resource-name > span {
+  display: block;
+  max-width: 100%;
+  line-height: 1.2;
+}
+.comparison-resource-name > small {
+  line-height: 1.35;
+}
+.comparison-resource-name .comparison-title-button {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  padding: 0;
+  border-radius: 0.18rem;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+.comparison-row-decisions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.1rem;
+}
+.comparison-row-decisions button {
+  min-width: 0;
+  padding: 1px 4px;
+  height: auto;
+  font-size: 0.7rem;
+}
+.comparison-row-decisions .comparison-score {
+  color: hsl(var(--heroui-primary));
+}
+.comparison-keeper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 5px;
+  color: hsl(var(--heroui-success-700));
+  background: hsl(var(--heroui-success) / 0.13);
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 550;
+}
+.comparison-group > nav {
+  margin: 0.4rem auto;
+  width: fit-content;
+}
+.comparison-selection-bar {
+  border-top: 1px solid var(--review-line);
+  padding-top: 0.6rem;
+  font-size: 0.86rem;
+}
+.comparison-placeholder,
+.comparison-load-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: hsl(var(--heroui-default-500));
+}
+.comparison-placeholder {
+  padding: 2.4rem;
+}
+@container (max-width: 740px) {
+  .comparison-board {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width: 380px) {
+  .comparison-group-heading {
+    flex-wrap: wrap;
+  }
+  .comparison-resource-row {
+    grid-template-columns: auto 2rem minmax(0, 1fr) auto;
+    gap: 0.3rem;
+    padding-inline: 0.4rem;
+  }
+  .comparison-cover {
+    width: 2rem;
+    height: 2rem;
+  }
+  .comparison-toolbar small {
+    display: block;
+    margin: 0;
+  }
+}

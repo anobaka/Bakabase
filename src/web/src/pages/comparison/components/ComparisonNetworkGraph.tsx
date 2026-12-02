@@ -6,10 +6,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CloseOutlined, ReloadOutlined } from "@ant-design/icons";
 
-import { Modal, Spinner, Chip, Button, Tooltip, Divider } from "@/components/bakaui";
+import { Modal, Spinner, Chip, Button, Tooltip } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import BriefProperty from "@/components/Chips/Property/BriefProperty";
+import ComparisonPairEvidence from "./ComparisonPairEvidence";
 import { isPrimaryModifierPressed, primaryModifierLabel } from "@/core/keyboard";
 
 // Types for the pairs response
@@ -65,7 +65,6 @@ interface Transform {
 interface ComparisonNetworkGraphProps {
   planId: number;
   groupId: number;
-  threshold: number;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -168,7 +167,6 @@ function computeForceLayout(
 const ComparisonNetworkGraph = ({
   planId,
   groupId,
-  threshold,
   isOpen,
   onClose,
 }: ComparisonNetworkGraphProps) => {
@@ -257,7 +255,6 @@ const ComparisonNetworkGraph = ({
       const resources = resourcesResponse.data || [];
 
       const edgeList: Edge[] = pairs
-        .filter((pair) => pair.totalScore >= threshold)
         .map((pair) => ({
           source: pair.resource1Id,
           target: pair.resource2Id,
@@ -291,7 +288,7 @@ const ComparisonNetworkGraph = ({
     } finally {
       setLoading(false);
     }
-  }, [planId, groupId, threshold, resetTransform]);
+  }, [planId, groupId, resetTransform]);
 
   useEffect(() => {
     if (isOpen) {
@@ -552,125 +549,6 @@ const ComparisonNetworkGraph = ({
     </div>
   );
 
-  // Get rule info by ruleId
-  const getRuleInfo = useCallback(
-    (ruleId: number): RuleInfo | undefined => {
-      return rules.find((r) => r.id === ruleId);
-    },
-    [rules],
-  );
-
-  // Render improved tooltip content with formula
-  const renderTooltipContent = (edge: Edge) => {
-    const ruleScores = edge.pair.ruleScores || [];
-    const validRules = ruleScores.filter((rs) => !rs.isSkipped && !rs.isVetoed);
-    const totalWeight = validRules.reduce((sum, rs) => sum + rs.weight, 0);
-    const weightedSum = validRules.reduce((sum, rs) => sum + rs.score * rs.weight, 0);
-
-    // Build formula parts for display
-    const formulaParts = validRules.map((rs) => `${(rs.score * 100).toFixed(0)}%×${rs.weight}`);
-
-    return (
-      <>
-        {/* Resource names */}
-        <div className="font-medium mb-2 text-foreground break-words">
-          <span className="break-all">{getResourceDisplayName(edge.source)}</span>
-          <span className="text-default-400 mx-2 whitespace-nowrap">vs</span>
-          <span className="break-all">{getResourceDisplayName(edge.target)}</span>
-        </div>
-
-        {/* Final score */}
-        <div className="text-lg font-bold text-primary mb-3">
-          {t("comparison.networkGraph.pairScore", {
-            score: edge.score.toFixed(1),
-          })}
-        </div>
-
-        <Divider className="my-2" />
-
-        {/* Rule details */}
-        {ruleScores.length > 0 && (
-          <div className="text-xs space-y-2">
-            <div className="font-medium text-foreground">
-              {t("comparison.networkGraph.ruleDetails")}:
-            </div>
-            {ruleScores.map((rs, idx) => {
-              const ruleInfo = getRuleInfo(rs.ruleId);
-
-              return (
-                <div
-                  key={idx}
-                  className={`p-2 rounded ${
-                    rs.isSkipped
-                      ? "bg-default-100 text-default-400"
-                      : rs.isVetoed
-                        ? "bg-danger-50 text-danger"
-                        : "bg-default-50"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">
-                        {t("comparison.label.rule")} {rs.order + 1}
-                      </span>
-                      {ruleInfo?.propertyName && (
-                        <BriefProperty
-                          chipProps={{ size: "sm" }}
-                          fields={["pool", "name"]}
-                          property={{
-                            name: ruleInfo.propertyName,
-                            pool: ruleInfo.propertyPool,
-                          }}
-                          showPoolChip={false}
-                        />
-                      )}
-                    </div>
-                    {rs.isSkipped ? (
-                      <Chip color="default" size="sm" variant="flat">
-                        {t("comparison.networkGraph.skipped")}
-                      </Chip>
-                    ) : rs.isVetoed ? (
-                      <Chip color="danger" size="sm" variant="flat">
-                        {t("comparison.networkGraph.vetoed")}
-                      </Chip>
-                    ) : (
-                      <span className="text-primary font-medium">
-                        {(rs.score * 100).toFixed(0)}% × {rs.weight}
-                      </span>
-                    )}
-                  </div>
-                  {!rs.isSkipped &&
-                    !rs.isVetoed &&
-                    rs.value1 !== undefined &&
-                    rs.value2 !== undefined && (
-                      <div className="text-default-500 mt-1">
-                        <span className="break-all">{rs.value1 || "(empty)"}</span>
-                        <span className="mx-2 text-default-300">vs</span>
-                        <span className="break-all">{rs.value2 || "(empty)"}</span>
-                      </div>
-                    )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Calculation formula */}
-        {validRules.length > 0 && (
-          <>
-            <Divider className="my-2" />
-            <div className="text-xs text-default-500 space-y-1">
-              <div className="font-medium text-foreground">{t("comparison.scoring.title")}:</div>
-              <div className="font-mono bg-default-100 p-2 rounded overflow-x-auto">
-                ({formulaParts.join(" + ")}) / {totalWeight} ={" "}
-                {((weightedSum / totalWeight) * 100).toFixed(1)}%
-              </div>
-            </div>
-          </>
-        )}
-      </>
-    );
-  };
 
   return (
     <Modal
@@ -742,7 +620,7 @@ const ComparisonNetworkGraph = ({
                   <CloseOutlined className="text-xs" />
                 </button>
               )}
-              {renderTooltipContent(activeEdge)}
+              <ComparisonPairEvidence pair={activeEdge.pair} rules={rules} getName={getResourceDisplayName} />
             </div>
           )}
         </div>

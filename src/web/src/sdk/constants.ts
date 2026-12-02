@@ -5239,6 +5239,21 @@ export const PropertyValueMatchPolicyLabel: Record<PropertyValueMatchPolicy, str
   [PropertyValueMatchPolicy.AutoCreateOptions]: 'AutoCreateOptions'
 };
 
+export enum ComparisonPreferenceDimension {
+  MetadataCoverage = 1,
+  Size = 2
+}
+
+export const comparisonPreferenceDimensions = [
+  { label: 'MetadataCoverage', value: ComparisonPreferenceDimension.MetadataCoverage },
+  { label: 'Size', value: ComparisonPreferenceDimension.Size }
+] as const;
+
+export const ComparisonPreferenceDimensionLabel: Record<ComparisonPreferenceDimension, string> = {
+  [ComparisonPreferenceDimension.MetadataCoverage]: 'MetadataCoverage',
+  [ComparisonPreferenceDimension.Size]: 'Size'
+};
+
 export enum ComparisonMode {
   StrictEqual = 0,
   TextSimilarity = 2,
