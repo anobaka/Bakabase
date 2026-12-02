@@ -1,19 +1,18 @@
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 
-export interface ThumbnailEntry {
-  path: string;
-  name: string;
-  isDirectory: boolean;
-  fileCount?: number;
-}
+import type { ExplorerEntry, ExplorerRowPresentation } from "../../entryPresentation";
 
-export interface ThumbnailBrowserProps {
+export type ThumbnailEntry = ExplorerEntry;
+
+export interface ThumbnailBrowserProps extends ExplorerRowPresentation {
   rootPath: string;
   rootLabel?: string;
   directory: string;
   directoryLabel?: string;
   entries: readonly ThumbnailEntry[];
   loadChildren: (directory: string, signal: AbortSignal) => Promise<readonly ThumbnailEntry[]>;
+  /** Identity of the supplied index. A replacement invalidates cached sidebar listings. */
+  listingVersion?: unknown;
   onNavigate: (directory: string, event?: MouseEvent) => void;
   onActivate?: (path: string, event?: MouseEvent) => void;
   onSelect?: (path: string, event?: MouseEvent | KeyboardEvent) => void;
@@ -22,6 +21,7 @@ export interface ThumbnailBrowserProps {
   renderDetails?: (entry: ThumbnailEntry) => ReactNode;
   singleClickActivation: boolean;
   getThumbnailUrl?: (entry: ThumbnailEntry) => string | null | undefined;
+  folderThumbnails?: boolean;
   size: number;
   onSizeChange: (size: number) => void;
   maxContentHeight?: number;

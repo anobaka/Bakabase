@@ -1,5 +1,9 @@
 "use client";
 import type { IEntryFilter } from "@/core/models/FileExplorer/Entry";
+import type { ExplorerRowPresentation } from "./entryPresentation";
+import { entryDropHandlers, isExplorerBadgeTarget } from "./entryPresentation";
+import { thumbnailEntry } from "./thumbnailSource";
+import EntryBadges from "./components/EntryBadges";
 import type { Capability } from "./models";
 import type { EditableFileNameRef } from "./components/EditableFileName";
 
@@ -53,7 +57,7 @@ import { useUserStorageStore } from "@/stores/userStorage";
 const VIRTUAL_LIST_OVERSCAN_ROW_COUNT = 5;
 const RESIZE_DEBOUNCE_MS = 100;
 
-export type FileExplorerEntryProps = {
+export type FileExplorerEntryProps = ExplorerRowPresentation & {
   entry: Entry;
   onDoubleClick?: (event: React.MouseEvent, entry: Entry) => void;
   /*
@@ -103,6 +107,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     onActivateFile,
     fileActionIcon,
     externalChildren,
+    getEntryBadges, getEntryHighlight, getEntryDropProps, onInspectEntry,
     renderAfterName,
     renderBeforeRightOperations,
     onEnterDirectory,
@@ -122,6 +127,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
       : undefined,
   );
   const entryRef = useRef(entry);
+  const dragStartedOnBadge = useRef(false);
   const boundRef = useRef<Entry["ref"]>();
   const mountedRef = useRef(true);
 
@@ -382,6 +388,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
           expandable={expandable}
           onRowMount={onRowMount}
           filter={filter}
+          getEntryBadges={getEntryBadges} getEntryDropProps={getEntryDropProps}
+          getEntryHighlight={getEntryHighlight} onInspectEntry={onInspectEntry}
           renderAfterName={renderAfterName}
           renderBeforeRightOperations={renderBeforeRightOperations}
           style={childrenStylesRef.current[e.path]}
@@ -400,6 +408,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
       onDoubleClick,
       renderAfterName,
       renderBeforeRightOperations,
+      getEntryBadges, getEntryHighlight, getEntryDropProps, onInspectEntry,
       shallowStyleEqual,
       log,
       afterPlayedFirstFile,
@@ -635,6 +644,10 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
   const bytes = entry.type !== IwFsType.Invalid && entry.properties.includes(EntryProperty.Size) ?
     entry.size : undefined;
   const size = bytes != null && Number.isFinite(bytes) && bytes >= 0 ? humanFileSize(bytes, false) : undefined;
+  const displayEntry = thumbnailEntry(entry);
+  const badges = !entry.isRoot && !entry.passive ? getEntryBadges?.(displayEntry) : undefined;
+  const highlight = !entry.isRoot && getEntryHighlight?.(displayEntry);
+  const drop = !entry.isRoot && !entry.passive ? entryDropHandlers(getEntryDropProps?.(displayEntry)) : undefined;
   const rowWidth = entry.parent?.childrenWidth;
   const useOverflow = rowWidth != null && rowWidth > 0 && rowWidth <= 560 &&
     !entry.passive && capabilities?.some(c =>
@@ -723,6 +736,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
           <div
             ref={setRowElement}
             data-entry-path={entry.path}
+            data-highlighted={highlight || undefined}
             aria-pressed={entry.selected}
             className={`entry-main entry-keydown-listener flex items-center relative mx-0.5 rounded-md border-l-2 border-l-transparent ${entry.selected ? "selected" : ""} ${isDragOver ? "bg-primary/20 border-l-primary" : ""} ${clipboardStore.paths.includes(entry.path) ? (clipboardStore.mode === "cut" ? "opacity-50 border-l-warning" : "border-l-success") : ""}`}
             draggable={
@@ -732,6 +746,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
             }
             role="button"
             tabIndex={0}
+            onPointerDownCapture={event => { dragStartedOnBadge.current = isExplorerBadgeTarget(event.target); }}
+            onMouseDownCapture={event => { dragStartedOnBadge.current = isExplorerBadgeTarget(event.target); }}
             onClick={() => {
               const r = !switchSelective || switchSelective(entryRef.current);
 
@@ -744,6 +760,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
               }
             }}
             onKeyDown={(e) => {
+              if (isExplorerBadgeTarget(e.target)) return;
               if (e.key === "Enter" || e.key === " ") {
                 if ((e.target as Element).closest("button, input, [data-row-actions]")) {
                   e.stopPropagation();
@@ -773,10 +790,14 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
               }
               onContextMenu(e, entryRef.current);
             }}
-            onDragLeave={() => {
+            onDragEnter={drop?.onDragEnter}
+            onDragLeave={e => {
+              drop?.onDragLeave?.(e);
               setIsDragOver(false);
             }}
             onDragOver={(e) => {
+              drop?.onDragOver?.(e);
+              if (e.defaultPrevented) return;
               e.stopPropagation();
               if (
                 capabilities?.includes("move") &&
@@ -793,6 +814,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
             onDragStart={(e) => {
               e.stopPropagation();
               if (
+                dragStartedOnBadge.current ||
                 !capabilities?.includes("move") ||
                 entryRef.current.isDrive ||
                 entryRef.current.passive
@@ -804,6 +826,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
               e.dataTransfer.effectAllowed = "copyMove";
             }}
             onDrop={(e) => {
+              drop?.onDrop?.(e);
+              if (e.defaultPrevented) return;
               e.preventDefault();
               e.stopPropagation();
               setIsDragOver(false);
@@ -867,6 +891,8 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
                 name={entry.name}
                 path={entry.path}
               />
+              {highlight && <span className="explorer-list-highlight">{highlight}</span>}
+              {badges && <EntryBadges entry={displayEntry} badges={badges} onInspectEntry={onInspectEntry} />}
               {renderAfterName && (
                 <div role="presentation" className="entry-decoration" onClick={e => e.stopPropagation()}
                   onContextMenu={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}

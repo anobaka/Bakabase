@@ -1,3 +1,4 @@
+import { entryDropHandlers, type ExplorerPresentation } from "../../entryPresentation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AutoSizer, List } from "react-virtualized";
 import { useTranslation } from "react-i18next";
@@ -8,19 +9,20 @@ import type { ThumbnailBrowserProps, ThumbnailEntry } from "./types";
 interface DirectoryNode { path: string; name: string }
 type Listing = { folders: DirectoryNode[]; status: "ready" | "loading" | "error" };
 type Listings = ReadonlyMap<string, Listing>;
-type NavigationProps = Pick<ThumbnailBrowserProps, "directory" | "entries" | "loadChildren" | "rootPath" | "rootLabel" | "directoryLabel" | "active">;
+type NavigationProps = Pick<ThumbnailBrowserProps, "directory" | "entries" | "loadChildren" | "rootPath" | "rootLabel" | "directoryLabel" | "active" | "listingVersion">;
 
 const childFolders = (items: readonly ThumbnailEntry[]) => items.filter(item => item.isDirectory);
 const ready = (folders: DirectoryNode[]): Listing => ({ status: "ready", folders });
 
 /** Keep path keys opaque: the source supplies every parent/child relationship. */
 export function useDirectoryNavigation({
-  directory, entries, loadChildren, rootPath, rootLabel, directoryLabel, active = true,
+  directory, entries, loadChildren, rootPath, rootLabel, directoryLabel, active = true, listingVersion,
 }: NavigationProps) {
   const { t } = useTranslation();
   const [cache, setCache] = useState<Listings>(() => new Map());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set([rootPath]));
   const requests = useRef(new Map<string, AbortController>());
+  const cachedVersion = useRef(listingVersion);
   const folders = useMemo(() => childFolders(entries), [entries]);
 
   const fetchFolders = (path: string) => {
@@ -40,10 +42,17 @@ export function useDirectoryNavigation({
   // The controlled page is authoritative, including after edits or a page change.
   useEffect(() => {
     if (!active) return;
-    requests.current.get(directory)?.abort();
-    requests.current.delete(directory);
-    setCache(prev => new Map(prev).set(directory, ready(folders)));
-  }, [active, directory, folders]);
+    const replaced = cachedVersion.current !== listingVersion;
+    cachedVersion.current = listingVersion;
+    if (replaced) {
+      for (const request of requests.current.values()) request.abort();
+      requests.current.clear();
+    } else {
+      requests.current.get(directory)?.abort();
+      requests.current.delete(directory);
+    }
+    setCache(prev => new Map(replaced ? undefined : prev).set(directory, ready(folders)));
+  }, [active, directory, folders, listingVersion]);
 
   useEffect(() => {
     if (!active) return;
@@ -100,13 +109,13 @@ export function useDirectoryNavigation({
   return { cache, expanded, root, lineage, toggle, retry: fetchFolders, reveal };
 }
 
-type TreeProps = {
+type TreeProps = Pick<ExplorerPresentation, "getEntryDropProps"> & {
   navigation: ReturnType<typeof useDirectoryNavigation>;
   directory: string;
   onNavigate: (path: string) => void;
 };
 
-export function DirectoryTree({ navigation, directory, onNavigate }: TreeProps) {
+export function DirectoryTree({ navigation, directory, onNavigate, getEntryDropProps }: TreeProps) {
   const { cache, expanded, root, toggle, retry } = navigation;
   const { t } = useTranslation();
   const rows = useMemo(() => {
@@ -143,6 +152,7 @@ export function DirectoryTree({ navigation, directory, onNavigate }: TreeProps) 
                 t(open ? "fileExplorer.contextMenu.collapse" : "fileExplorer.contextMenu.expand");
               return (
                 <div key={key} role="listitem" className="thumbnail-tree-row" data-current={current}
+                  {...(node.path ? entryDropHandlers(getEntryDropProps?.({ ...node, isDirectory: true })) : undefined)}
                   style={{ ...style, paddingInlineStart: Math.min(depth, 8) * 10 }}>
                   {listing?.status !== "ready" || listing.folders.length > 0 ? (
                     <Button isIconOnly size="sm" variant="light" className="thumbnail-tree-toggle"

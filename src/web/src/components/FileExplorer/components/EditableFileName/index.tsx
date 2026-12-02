@@ -21,6 +21,7 @@ import {
 } from "@/components/utils";
 import BApi from "@/sdk/BApi";
 import { Input } from "@/components/bakaui";
+import { isExplorerBadgeTarget } from "../../entryPresentation";
 
 interface Props {
   path: string;
@@ -112,7 +113,7 @@ const EditableText = forwardRef<EditableFileNameRef, Props>((props, ref) => {
 
   const enterEditingModeKeyDownHandler = useCallback(
     (e: KeyboardEvent) => {
-      if (disabled || editingRef.current) {
+      if (disabled || editingRef.current || isExplorerBadgeTarget(e.target)) {
         return;
       }
       if (e.key == "F2") {

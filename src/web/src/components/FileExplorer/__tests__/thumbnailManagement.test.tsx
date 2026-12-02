@@ -6,12 +6,46 @@ import RenameEntryModal from "../components/RenameEntryModal";
 import { IwFsType } from "@/sdk/constants";
 import { useUserStorageStore } from "@/stores/userStorage";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), createPortal: vi.fn() }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), move: vi.fn(), createPortal: vi.fn() }));
 vi.mock("@/sdk/BApi", async importOriginal => {
   const { default: api } = await importOriginal<typeof import("@/sdk/BApi")>();
   return { default: { ...api, file: { ...api.file,
-    checkPathIsFile: async () => ({data: false}), getIwFsInfo: async () => ({data: {}}), getChildrenIwFsInfo: mocks.list,
+    checkPathIsFile: async () => ({data: false}), getIwFsInfo: async () => ({data: {}}),
+    getChildrenIwFsInfo: mocks.list, moveEntries: mocks.move,
   } } };
+});
+
+it("lets a live explorer accept host-owned badge drops without interfering with normal file moves", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1100);
+  mocks.move.mockResolvedValue({});
+  const badgeDrop = vi.fn();
+  const {container} = render(<FileExplorer rootPath="/library" watchChanges={false} selectable="multiple"
+    capabilities={["select", "move"]} getEntryBadges={entry => entry.name === "cover.jpg" ? [
+      { id: 1, label: "Published", onDragStart: event => event.dataTransfer.setData("example/label", "42") },
+    ] : []}
+    getEntryDropProps={entry => ({
+      onDrop: event => {
+        if (!event.dataTransfer.types.includes("example/label")) return;
+        event.preventDefault();
+        badgeDrop(entry.path);
+      },
+    })}
+    renderInspector={({selectedEntries, directory}) =>
+      <span data-testid="current-entry">{selectedEntries[0]?.path || directory?.path}</span>} />);
+  await screen.findByText("cover.jpg");
+  const album = container.querySelector('[data-entry-path="/library/Album"]')!;
+  const cover = container.querySelector<HTMLElement>('[data-entry-path="/library/cover.jpg"]')!;
+  await userEvent.click(cover);
+  expect(screen.getByTestId("current-entry")).toHaveTextContent("/library/cover.jpg");
+  const hostPayload = { types: ["example/label"], setData: vi.fn() };
+  fireEvent.dragStart(within(cover).getByText("Published"), {dataTransfer: hostPayload});
+  expect(hostPayload.setData).toHaveBeenCalledExactlyOnceWith("example/label", "42");
+  fireEvent.drop(album, {dataTransfer: hostPayload});
+  expect(badgeDrop).toHaveBeenCalledExactlyOnceWith("/library/Album");
+  expect(mocks.move).not.toHaveBeenCalled();
+  const filePayload = {types: ["text/plain"], getData: () => JSON.stringify(["/library/cover.jpg"])};
+  fireEvent.drop(album, {dataTransfer: filePayload});
+  expect(mocks.move).toHaveBeenCalledExactlyOnceWith({destDir: "/library/Album", entryPaths: ["/library/cover.jpg"]});
 });
 vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
   useBakabaseContext: () => ({ createPortal: mocks.createPortal, createWindow: vi.fn() }),
@@ -102,4 +136,78 @@ it("uses the working directory, file selection and commands in both views", asyn
   await user.click(await screen.findByText("inside.jpg"));
   await switchView("fileExplorer.view.thumbnails");
   await waitFor(async () => expect(await card("inside.jpg")).toHaveAttribute("aria-pressed", "true"));
+});
+
+it.each([
+  ["list", "Win32", "Control"], ["grid", "Win32", "Control"],
+  ["list", "MacIntel", "Meta"], ["grid", "MacIntel", "Meta"],
+] as const)("isolates badge events from file selection in %s on %s", async (view, platform, primary) => {
+  vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1100);
+  const user = userEvent.setup();
+  const edit = vi.fn();
+  const escape = vi.fn();
+  const { container } = render(<div onKeyDown={event => { if (event.key === "Escape") escape(); }}>
+    <FileExplorer rootPath="/library" defaultView={view} watchChanges={false} selectable="multiple"
+      capabilities={["select", "multi-select", "rename", "delete", "move"]}
+      getEntryBadges={entry => entry.name === "Album" ? [
+        { id: "edit", label: "Edit label", onPress: edit,
+          onDragStart: event => event.dataTransfer.setData("example/label", "my-label") },
+        { id: "read", label: "Read-only label" },
+      ] : []}
+      renderInspector={({selectedEntries}) =>
+        <output data-testid="selection">{selectedEntries.map(item => item.name).join(",")}</output>} />
+  </div>);
+  const item = (name: string) => waitFor(() => {
+    const selector = view === "list" ? ".entry-main" : ".thumbnail-card-button";
+    const target = container.querySelector<HTMLElement>(`${selector}[data-entry-path="/library/${name}"]`);
+    expect(target).toBeVisible();
+    return target!;
+  });
+  await user.click(await item("cover.jpg"));
+  await user.keyboard(`{${primary}>}`);
+  await user.click(await item("note.txt"));
+  const selection = screen.getByTestId("selection");
+  expect(selection.textContent).toBe("cover.jpg,note.txt");
+  const album = await item("Album");
+  const scope = view === "list" ? album : album.closest<HTMLElement>(".thumbnail-card")!;
+  const badge = within(scope).getByRole("button", {name: "Edit label"});
+  const passive = within(scope).getByText("Read-only label");
+  await user.click(badge);
+  await user.click(passive);
+  fireEvent.doubleClick(passive);
+  fireEvent.contextMenu(badge);
+  expect(selection.textContent).toBe("cover.jpg,note.txt");
+  const modifiers = primary === "Control" ? {ctrlKey: true} : {metaKey: true};
+  const dataTransfer = {setData: vi.fn()};
+  fireEvent.pointerDown(badge, modifiers);
+  fireEvent.mouseDown(badge, modifiers);
+  expect(fireEvent.dragStart(badge, {dataTransfer, ...modifiers})).toBe(true);
+  expect(dataTransfer.setData).toHaveBeenCalledExactlyOnceWith("example/label", "my-label");
+  fireEvent.dragEnd(badge, {dataTransfer});
+  expect(selection.textContent).toBe("cover.jpg,note.txt");
+  await user.keyboard(`{/${primary}}`);
+  act(() => badge.focus());
+  fireEvent.keyDown(badge, {key: "F2"});
+  fireEvent.keyDown(badge, {key: "Delete"});
+  fireEvent.keyDown(badge, {key: "a", ...modifiers});
+  fireEvent.keyDown(badge, {key: "ArrowDown"});
+  expect(selection.textContent).toBe("cover.jpg,note.txt");
+  expect(mocks.createPortal).not.toHaveBeenCalled();
+  expect(scope.querySelector("input")).toBeNull();
+  await user.keyboard("[Escape]");
+  expect(escape).toHaveBeenCalledOnce();
+  edit.mockClear();
+  await user.keyboard("[Enter]");
+  expect(edit).toHaveBeenCalledOnce();
+  if (view === "list") {
+    // Browsers can retarget a drag from non-draggable text to its draggable ancestor.
+    fireEvent.mouseDown(passive);
+    expect(fireEvent.dragStart(album, {dataTransfer})).toBe(false);
+    dataTransfer.setData.mockClear();
+    fireEvent.mouseDown(album);
+    expect(fireEvent.dragStart(album, {dataTransfer})).toBe(true);
+    expect(dataTransfer.setData).toHaveBeenCalledExactlyOnceWith("text/plain", '["/library/Album"]');
+  }
+  expect(selection.textContent).toBe("cover.jpg,note.txt");
 });

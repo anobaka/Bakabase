@@ -1,4 +1,8 @@
 {
+  "fileExplorer.inspector.title": "Details",
+  "fileExplorer.inspector.currentDirectory": "Show current folder details",
+  "fileExplorer.inspector.moreBadges": "Show {{count}} more tags for {{name}}",
+  "fileExplorer.inspector.selection": "{{count}} selected",
   "fileExplorer.view.choose": "Change view, currently {{view}}",
   "fileExplorer.view.menu": "View mode",
   "fileExplorer.view.list": "List view",

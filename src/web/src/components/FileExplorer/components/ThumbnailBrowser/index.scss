@@ -147,3 +147,35 @@
   .thumbnail-card .thumbnail-more { opacity: 1; }
   .thumbnail-card.is-folder:has(.thumbnail-more) .thumbnail-label { padding-right: 22px; }
 }
+
+.thumbnail-card[data-badge-band="true"] {
+  .thumbnail-card-button { height: calc(100% - 24px); }
+  &.is-folder .thumbnail-enter, &.is-folder[data-menu="true"] .thumbnail-more { top: calc(50% - 12px); }
+}
+.thumbnail-badges { height: 24px; padding: 1px 5px 4px; min-width: 0; }
+.thumbnail-card.is-folder[data-folder-preview="true"] {
+  .thumbnail-card-button, &[data-menu="true"]:hover .thumbnail-card-button,
+  &[data-menu="true"]:focus-within .thumbnail-card-button {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 3px;
+  }
+  .thumbnail-folder-art {
+    width: 100%;
+    height: auto;
+    flex: 1;
+    min-height: 0;
+    background: hsl(var(--heroui-background) / .9);
+    border-radius: 4px;
+    overflow: hidden;
+    svg { width: 30px; height: 30px; }
+    img { width: 100%; height: 100%; min-height: 0; object-fit: cover; margin: 0; }
+    .with-cover { width: 16px; height: 16px; background: hsl(var(--heroui-background) / .9); border-radius: 3px; }
+  }
+  .thumbnail-label { flex: none; }
+  &[data-manage="true"] .thumbnail-label { padding-right: 24px; }
+  .thumbnail-enter { top: auto; bottom: 4px; transform: none; }
+  &[data-badge-band="true"] .thumbnail-enter { bottom: 27px; top: auto; }
+  &[data-menu="true"] .thumbnail-more { top: 5px; right: 5px; transform: none; }
+}

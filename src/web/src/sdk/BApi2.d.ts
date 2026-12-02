@@ -8889,6 +8889,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/path-mark/{id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TransferPathMark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/path-mark/{id}/resource-change/preview": {
         parameters: {
             query?: never;
@@ -13507,6 +13523,12 @@ export interface components {
          * @enum {integer}
          */
         "Bakabase.Abstractions.Models.Domain.Constants.PathMarkSyncStatus": 0 | 1 | 2 | 3 | 4;
+        /**
+         * Format: int32
+         * @description [0: Applied, 1: AlreadyPresent, 2: SourceChanged]
+         * @enum {integer}
+         */
+        "Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult": 0 | 1 | 2;
         /**
          * Format: int32
          * @description [1: Resource, 2: Property, 3: MediaLibrary]
@@ -24690,6 +24712,12 @@ export interface components {
             code: number;
             message?: string;
             data: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.InitializationContentType"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.DLsiteWorkLaunchTarget]": {
             /** Format: int32 */
@@ -44349,6 +44377,34 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Domain.PathMark]"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Domain.PathMark]"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Domain.PathMark]"];
+                };
+            };
+        };
+    };
+    TransferPathMark: {
+        parameters: {
+            query?: {
+                sourcePath?: string;
+                destinationPath?: string;
+                copy?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult]"];
                 };
             };
         };

@@ -1,4 +1,8 @@
 {
+  "fileExplorer.inspector.title": "详情",
+  "fileExplorer.inspector.currentDirectory": "查看当前目录详情",
+  "fileExplorer.inspector.moreBadges": "查看 {{name}} 的其余 {{count}} 个标签",
+  "fileExplorer.inspector.selection": "已选 {{count}} 项",
   "fileExplorer.view.choose": "切换视图，当前为{{view}}",
   "fileExplorer.view.menu": "视图模式",
   "fileExplorer.view.list": "列表视图",

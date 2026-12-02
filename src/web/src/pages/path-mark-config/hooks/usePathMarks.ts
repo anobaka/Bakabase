@@ -3,10 +3,11 @@ import type {
   BakabaseAbstractionsModelsDomainConstantsPathMarkAdditionalItem,
 } from "@/sdk/Api";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import BApi from "@/sdk/BApi";
+import { markPathKey } from "../utils/markPathKey";
 import { IwFsType, PathMarkSyncStatus, PathMarkAdditionalItem } from "@/sdk/constants";
 import { usePathMarksStore } from "@/stores/pathMarks";
 import { extractErrorMessage } from "@/components/utils";
@@ -16,6 +17,7 @@ import { storageError } from "@/stores/userStorage";
 export interface PathMarkGroup {
   path: string;
   marks: BakabaseAbstractionsModelsDomainPathMark[];
+  fsType?: IwFsType;
   exists?: boolean; // undefined means not checked yet
   error?: string; // inaccessible or failed checks are not evidence of a missing path
 }
@@ -28,7 +30,11 @@ export function usePathMarks({ checkExistence = true }: { checkExistence?: boole
   const [allMarks, setAllMarks] = useState<BakabaseAbstractionsModelsDomainPathMark[]>([]);
   const [allPaths, setAllPaths] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
-  const [pathExistsMap, setPathExistsMap] = useState<Map<string, boolean>>(new Map());
+  const [pathTypes, setPathTypes] = useState<Map<string, IwFsType>>(new Map());
+  const pathExistsMap = useMemo(
+    () => new Map([...pathTypes].map(([path, type]) => [path, type !== IwFsType.Invalid])),
+    [pathTypes],
+  );
   const [pathErrorsMap, setPathErrorsMap] = useState<Map<string, string>>(new Map());
   const [checkingPaths, setCheckingPaths] = useState(false);
   const isInitialLoad = useRef(true);
@@ -60,10 +66,15 @@ export function usePathMarks({ checkExistence = true }: { checkExistence?: boole
         // Sync to zustand store so PathMarkChip components get updated immediately
         usePathMarksStore.getState().setMarks(rsp.data);
 
-        // Extract unique paths
-        const paths = [...new Set(rsp.data.map((m) => m.path).filter(Boolean))] as string[];
-
-        setAllPaths(paths);
+        // Keep the original spelling for server requests and group aliases of the same Windows path.
+        const paths = new Map<string, string>();
+        for (const mark of rsp.data) {
+          if (!mark.path || mark.isDeleted || mark.syncStatus === PathMarkSyncStatus.PendingDelete)
+            continue;
+          const key = markPathKey(mark.path);
+          if (!paths.has(key)) paths.set(key, mark.path);
+        }
+        setAllPaths([...paths.values()]);
       }
     } catch (error) {
       console.error("Failed to load path marks:", error);
@@ -77,7 +88,7 @@ export function usePathMarks({ checkExistence = true }: { checkExistence?: boole
 
   // Check if paths exist on file system - only check new paths
   const checkPathsExistence = useCallback(
-    async (paths: string[], existingMap: Map<string, boolean>, retry = false) => {
+    async (paths: string[], existingMap: Map<string, IwFsType>, retry = false) => {
       // Find paths that haven't been checked yet
       const newPaths = retry ? paths : paths.filter((p) => !existingMap.has(p));
 
@@ -100,15 +111,12 @@ export function usePathMarks({ checkExistence = true }: { checkExistence?: boole
 
             if (rsp.code || !rsp.data)
               throw new Error(rsp.message || t("pathMarkConfig.pathCheck.failed"));
-            // Path exists if we get a valid response with data and type is not Invalid
-            const exists = !rsp.code && rsp.data != null && rsp.data.type !== IwFsType.Invalid;
-
-            return { path, exists, error: undefined };
+            return { path, type: rsp.data.type ?? IwFsType.Unknown, error: undefined };
           } catch (error) {
             return {
               path,
               error: storageError(new Error(extractErrorMessage(error)), t).message,
-              exists: undefined,
+              type: undefined,
             };
           }
         }),
@@ -120,11 +128,11 @@ export function usePathMarks({ checkExistence = true }: { checkExistence?: boole
       const newMap = new Map(existingMap);
       const errors = new Map<string, string>();
 
-      for (const { path, exists, error } of results) {
+      for (const { path, type, error } of results) {
         if (error) {
           newMap.delete(path);
           errors.set(path, error);
-        } else if (exists !== undefined) newMap.set(path, exists);
+        } else if (type !== undefined) newMap.set(path, type);
       }
 
       // Remove paths that no longer exist in allPaths
@@ -136,7 +144,7 @@ export function usePathMarks({ checkExistence = true }: { checkExistence?: boole
         }
       }
 
-      setPathExistsMap(newMap);
+      setPathTypes(newMap);
       setPathErrorsMap(errors);
       setCheckingPaths(false);
 
@@ -151,17 +159,17 @@ export function usePathMarks({ checkExistence = true }: { checkExistence?: boole
 
     setPathErrorsMap((previous) => new Map([...previous].filter(([path]) => active.has(path))));
     if (checkExistence && allPaths.length > 0) {
-      checkPathsExistence(allPaths, pathExistsMap);
+      checkPathsExistence(allPaths, pathTypes);
     } else if (allPaths.length === 0) {
       pathCheck.current?.abort();
-      setPathExistsMap(new Map());
+      setPathTypes(new Map());
       setCheckingPaths(false);
     }
   }, [allPaths, checkExistence]);
 
   const retryPathChecks = useCallback(() => {
-    void checkPathsExistence(allPaths, pathExistsMap, true);
-  }, [allPaths, pathExistsMap, checkPathsExistence]);
+    void checkPathsExistence(allPaths, pathTypes, true);
+  }, [allPaths, pathTypes, checkPathsExistence]);
 
   // Get count of invalid paths
   const getInvalidPathsCount = useCallback((): number => {
@@ -244,25 +252,27 @@ export function usePathMarks({ checkExistence = true }: { checkExistence?: boole
    * Get marks grouped by path
    */
   const getGroupedMarks = useCallback((): PathMarkGroup[] => {
-    const groups: Map<string, BakabaseAbstractionsModelsDomainPathMark[]> = new Map();
-
+    const groups = new Map<string, PathMarkGroup>();
     for (const mark of allMarks) {
-      if (mark.syncStatus === PathMarkSyncStatus.PendingDelete) continue;
+      if (mark.isDeleted || mark.syncStatus === PathMarkSyncStatus.PendingDelete) continue;
       const path = mark.path || "Unknown";
-
-      if (!groups.has(path)) {
-        groups.set(path, []);
+      const key = markPathKey(path);
+      let group = groups.get(key);
+      if (!group) {
+        group = {
+          path,
+          marks: [],
+          exists: pathExistsMap.get(path),
+          fsType: pathTypes.get(path),
+          error: pathErrorsMap.get(path),
+        };
+        groups.set(key, group);
       }
-      groups.get(path)!.push(mark);
+      group.marks.push(mark);
     }
-
-    return Array.from(groups.entries()).map(([path, marks]) => ({
-      path,
-      marks: marks.sort((a, b) => (a.priority || 0) - (b.priority || 0)),
-      exists: pathExistsMap.get(path),
-      error: pathErrorsMap.get(path),
-    }));
-  }, [allMarks, pathExistsMap, pathErrorsMap]);
+    for (const group of groups.values()) group.marks.sort((a, b) => a.priority - b.priority);
+    return [...groups.values()];
+  }, [allMarks, pathExistsMap, pathErrorsMap, pathTypes]);
 
   /**
    * Get marks grouped by path, filtered by existence

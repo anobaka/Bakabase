@@ -28,7 +28,7 @@ function Browser(props: ThumbnailBrowserProps) {
   };
   if (!active) return null;
   const showNavigation = directory !== rootPath || props.entries.some(entry => entry.isDirectory);
-  const tree = <DirectoryTree navigation={navigation} directory={directory} onNavigate={navigate} />;
+  const tree = <DirectoryTree navigation={navigation} directory={directory} onNavigate={navigate} getEntryDropProps={props.getEntryDropProps} />;
   return (
     <div className="thumbnail-browser" style={maxContentHeight ? {
       height: `min(${Math.min(maxContentHeight, gridHeight + (showNavigation ? 38 : 0))}px, 64dvh)`,

@@ -89,6 +89,24 @@ describe("file explorer keyboard listener", () => {
     expect(inner).toHaveBeenCalledTimes(1); expect(outer).not.toHaveBeenCalled();
   });
 
+  it("ignores modifiers and shortcuts originating inside a badge even during window capture", () => {
+    const changed = vi.fn(), key = vi.fn(), remove = vi.fn(), clicked = vi.fn();
+    render(<>
+      <EventListener onSelectionModeChange={changed} onKeyDown={key} onClick={clicked} onDelete={remove} />
+      <div data-explorer-badges=""><button>Host action</button></div>
+    </>);
+    const badge = screen.getByRole("button");
+    fireEvent.mouseDown(badge, {shiftKey: true});
+    fireEvent.click(badge);
+    fireEvent.keyDown(badge, {key: "Shift", shiftKey: true});
+    fireEvent.keyUp(badge, {key: "Shift"});
+    fireEvent.keyDown(badge, {key: "Delete"});
+    expect(changed).not.toHaveBeenCalled();
+    expect(key).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(clicked).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["MacIntel", "metaKey", "ctrlKey"],
     ["Win32", "ctrlKey", "metaKey"],

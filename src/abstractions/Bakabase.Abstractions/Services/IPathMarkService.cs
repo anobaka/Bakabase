@@ -59,6 +59,8 @@ public interface IPathMarkService
     /// </summary>
     Task Update(PathMark mark);
 
+    Task<PathMarkTransferResult> Transfer(int id, string sourcePath, string destinationPath, bool copy, CancellationToken ct);
+
     /// <summary>
     /// Soft delete a path mark (mark as PendingDelete)
     /// </summary>

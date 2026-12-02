@@ -115,6 +115,19 @@ it("falls back after thumbnail errors and keeps selection, actions and activatio
   expect(navigate).toHaveBeenCalledWith(album.path);
 });
 
+it("refreshes already-expanded sidebar branches after a virtual index is replaced", async () => {
+  const browser = (name: string) => <ThumbnailBrowser rootPath={root} directory={root}
+    entries={sample[root]!} loadChildren={async () => [{ ...album, path: "child", name }]}
+    listingVersion={name} onNavigate={vi.fn()} size={defaultThumbnailSize} onSizeChange={vi.fn()} singleClickActivation />;
+  const view = render(browser("Old folder"));
+  const tree = within(screen.getByRole("complementary"));
+  await userEvent.click(tree.getByRole("button", { name: "fileExplorer.contextMenu.expand Album" }));
+  expect(await tree.findByRole("button", { name: "Old folder" })).toBeVisible();
+  view.rerender(browser("New folder"));
+  expect(await tree.findByRole("button", { name: "New folder" })).toBeVisible();
+  expect(tree.queryByRole("button", { name: "Old folder" })).toBeNull();
+});
+
 it("keeps a recorded file without an action read-only", () => {
   setup({ onActivate: undefined });
   expect(grid().getByRole("button", { name: "cover.jpg" })).toBeDisabled();

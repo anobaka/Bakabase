@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import FileExplorer from "../FileExplorer";
+import type { ExplorerInspectorContext, ExplorerPresentation } from "../entryPresentation";
 import { Modal } from "@/components/bakaui";
 import PlayableFilePicker from "@/components/Resource/components/PlayControl/PlayableFilePicker";
 import { MainLineHeight } from "@/core/models/FileExplorer/Entry";
@@ -207,5 +208,91 @@ it("virtualizes a large supplied directory and reaches its last file by scrollin
   act(() => last.focus());
   await userEvent.keyboard("[Enter]");
   expect(activate).toHaveBeenCalledExactlyOnceWith("album/1199.jpg");
+  expect(filesystemRequest).not.toHaveBeenCalled();
+});
+
+const indexedFolder = { relativePath: "photos", name: "Album", isDirectory: true, expanded: true, children: [
+  { relativePath: "photos/1", name: "Inside.jpg", isDirectory: false },
+] };
+const indexedFile = { relativePath: "image", name: "Photo.jpg", isDirectory: false };
+const indexPage = { directory: "", entries: [indexedFolder, indexedFile],
+  loadChildren: async () => ({ entries: indexedFolder.children, childCount: 1 }) };
+const inspector = ({ directory, selectedEntries }: ExplorerInspectorContext) =>
+  <output data-testid="subject">{selectedEntries.map(entry => entry.path).join(",") || directory?.path || "Overview"}</output>;
+
+it("uses the same badges, inspector selection and host-owned drag events across an indexed list and thumbnail grid", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1100);
+  const user = userEvent.setup();
+  const onDrop = vi.fn();
+  const transfer = { setData: vi.fn(), getData: () => "host-value", dropEffect: "move" };
+  const presentation: ExplorerPresentation = {
+    getEntryBadges: entry => entry.path !== indexedFile.relativePath ? [] : [
+      { id: "a", label: "Cover", title: "Drag this label", onDragStart: event => event.dataTransfer.setData("example/label", "host-value") },
+      { id: "b", label: "Published" }, { id: "c", label: "Archive" },
+    ],
+    getEntryHighlight: entry => entry.path === "photos" ? "Preview match" : undefined,
+    getEntryDropProps: entry => ({
+      onDragOver: event => event.preventDefault(),
+      onDrop: event => { event.preventDefault(); onDrop(entry.path, event.dataTransfer.getData("example/label")); },
+    }),
+    renderInspector: inspector,
+  };
+  const renderExplorer = (page = indexPage) =>
+    <FileExplorer virtualDirectory={page} selectable="multiple" {...presentation}
+      folderThumbnails getThumbnailUrl={path => path === "photos" ? "/assets/album-cover.jpg" : undefined} />;
+  const view = render(renderExplorer());
+  const row = async (path: string) => waitFor(() => {
+    const element = view.container.querySelector<HTMLElement>(`.entry-main[data-entry-path="${path}"]`);
+    expect(element).toBeVisible();
+    return element!;
+  });
+  expect(await row("photos/1")).toBeVisible();
+  expect(screen.getByTestId("subject")).toHaveTextContent("Overview");
+  const dragTo = (from: HTMLElement, to: HTMLElement) => {
+    fireEvent.dragStart(within(from).getByTitle("Drag this label"), { dataTransfer: transfer });
+    expect(transfer.setData).toHaveBeenCalledWith("example/label", "host-value");
+    fireEvent.dragOver(to, { dataTransfer: transfer });
+    expect(to).toHaveAttribute("data-drop-target");
+    fireEvent.drop(to, { dataTransfer: transfer });
+    expect(to).not.toHaveAttribute("data-drop-target");
+    expect(onDrop).toHaveBeenCalledWith("photos", "host-value");
+  };
+  const file = await row("image");
+  dragTo(file, await row("photos"));
+  await user.click(within(file).getByRole("button", { name: "fileExplorer.inspector.moreBadges" }));
+  expect(screen.getByTestId("subject")).toHaveTextContent("image");
+  view.rerender(renderExplorer({ ...indexPage, entries: [...indexPage.entries] }));
+  expect(await row("photos/1")).toBeVisible();
+  expect(await row("image")).toHaveAttribute("aria-pressed", "true");
+  await user.click(screen.getByRole("button", { name: "fileExplorer.view.choose" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "fileExplorer.view.thumbnails" }));
+  const grid = view.container.querySelector<HTMLElement>("[data-thumbnail-grid]")!;
+  const card = (name: string) => within(grid).getByRole("button", { name }).closest<HTMLElement>(".thumbnail-card")!;
+  const selectedCard = card("Photo.jpg");
+  expect(within(selectedCard).getByText("Published")).toBeVisible();
+  expect(within(selectedCard).getByRole("button", { name: "fileExplorer.inspector.moreBadges" })).toBeVisible();
+  expect(selectedCard).toHaveAttribute("data-selected", "true");
+  const album = card("Album");
+  expect(album).toHaveTextContent("Preview match");
+  expect(album.querySelector("img")).toHaveAttribute("src", "/assets/album-cover.jpg");
+  dragTo(selectedCard, album);
+  await user.click(within(grid).getByRole("button", { name: "Album" }));
+  expect(screen.getByTestId("subject")).toHaveTextContent("photos");
+  expect(filesystemRequest).not.toHaveBeenCalled();
+});
+
+it("opens the selected entry in a single mobile inspector and returns to the current directory", async () => {
+  const user = userEvent.setup();
+  const page = { ...indexPage, directory: "photos", entries: indexedFolder.children, directoryLabel: "Album" };
+  const view = render(<FileExplorer virtualDirectory={page} selectable="multiple" renderInspector={inspector} />);
+  const file = await screen.findByText("Inside.jpg");
+  await user.click(file);
+  expect(view.container.querySelector("aside.explorer-inspector")).toBeNull();
+  expect(screen.queryByTestId("subject")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "fileExplorer.inspector.title" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByTestId("subject")).toHaveTextContent("photos/1");
+  await user.click(within(dialog).getByRole("button", { name: "fileExplorer.inspector.currentDirectory" }));
+  expect(within(dialog).getByTestId("subject").textContent).toBe("photos");
   expect(filesystemRequest).not.toHaveBeenCalled();
 });

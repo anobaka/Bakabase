@@ -316,6 +316,12 @@ export type BakabaseAbstractionsModelsDomainConstantsPathMarkAdditionalItem = 0 
 export type BakabaseAbstractionsModelsDomainConstantsPathMarkSyncStatus = 0 | 1 | 2 | 3 | 4;
 
 /**
+ * [0: Applied, 1: AlreadyPresent, 2: SourceChanged]
+ * @format int32
+ */
+export type BakabaseAbstractionsModelsDomainConstantsPathMarkTransferResult = 0 | 1 | 2;
+
+/**
  * [1: Resource, 2: Property, 3: MediaLibrary]
  * @format int32
  */
@@ -13539,6 +13545,14 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstract
   message?: string;
   /** [1: NotAcceptTerms, 2: NeedRestart] */
   data: BakabaseAbstractionsModelsDomainConstantsInitializationContentType;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDomainConstantsPathMarkTransferResult {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  /** [0: Applied, 1: AlreadyPresent, 2: SourceChanged] */
+  data: BakabaseAbstractionsModelsDomainConstantsPathMarkTransferResult;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDomainDLsiteWorkLaunchTarget {
@@ -38883,6 +38897,33 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 
       return baseUrl + path;
     },
+
+    /**
+     * No description
+     *
+     * @tags PathMark
+     * @name TransferPathMark
+     * @request POST:/path-mark/{id}/transfer
+     */
+    transferPathMark: (
+      id: number,
+      query?: {
+        sourcePath?: string;
+        destinationPath?: string;
+        copy?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDomainConstantsPathMarkTransferResult,
+        any
+      >({
+        path: `/path-mark/${id}/transfer`,
+        method: "POST",
+        query: query,
+        format: "json",
+        ...params,
+      }),
 
     /**
      * No description

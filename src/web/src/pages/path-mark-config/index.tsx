@@ -52,8 +52,8 @@ const FullPathMarkConfig = () => {
 
   const pendingSyncButtonRef = useRef<PendingSyncButtonRef>(null);
 
-  // Refresh pending sync count
-  const refreshPendingSyncCount = () => {
+  const refreshMarks = () => {
+    void loadAllMarks();
     pendingSyncButtonRef.current?.refresh();
   };
 
@@ -85,7 +85,7 @@ const FullPathMarkConfig = () => {
   return (
     <div className="path-mark-config-page h-full flex flex-col">
       <div className="flex flex-col gap-2 p-2 flex-1 min-h-0">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 className="text-xl font-semibold">{t("pathMarkConfig.title")}</h2>
             <BetaChip />
@@ -93,7 +93,7 @@ const FullPathMarkConfig = () => {
           </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               color="primary"
@@ -138,20 +138,20 @@ const FullPathMarkConfig = () => {
         />
 
         <div className="overflow-hidden flex-1 min-h-0 flex">
-          {/* Tree container with sidebar */}
           <div className="flex-1 min-w-0 overflow-hidden h-full">
             {rootPathInitialized && (
               <PathMarkTreeView
+                allMarks={allMarks}
                 rootPath={rootPath}
                 onInitialized={handleRootPathInitialized}
-                onMarksChanged={refreshPendingSyncCount}
+                onMarksChanged={refreshMarks}
               />
             )}
           </div>
         </div>
 
         {/* Next step hint */}
-        <div className="flex items-center justify-center gap-2 p-3 bg-default-50 rounded-lg">
+        <div className="flex flex-wrap items-center justify-center gap-2 p-3 bg-default-50 rounded-lg">
           <span className="text-sm text-default-500">{t("pathMarkConfig.label.nextStepHint")}</span>
           <Button color="primary" size="sm" variant="flat" onPress={() => navigate("/resource")}>
             {t("quickImport.allResources")}
@@ -181,10 +181,7 @@ const FullPathMarkConfig = () => {
           mark={targetMark}
           markType={PathMarkType.Resource}
           rootPath={targetMark.path}
-          onResourceChangeSaved={() => {
-            void loadAllMarks();
-            refreshPendingSyncCount();
-          }}
+          onResourceChangeSaved={refreshMarks}
           onDestroyed={() => navigate(fullPathMarkEditor(targetMark.path), { replace: true })}
         />
       )}

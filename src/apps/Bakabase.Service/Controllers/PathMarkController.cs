@@ -111,6 +111,12 @@ public partial class PathMarkController(IPathMarkService service, IPathMarkSyncS
         return BaseResponseBuilder.Ok;
     }
 
+    [HttpPost("{id:int}/transfer")]
+    [SwaggerOperation(OperationId = "TransferPathMark")]
+    public async Task<SingletonResponse<PathMarkTransferResult>> Transfer(int id, [FromQuery] string sourcePath,
+        [FromQuery] string destinationPath, [FromQuery] bool copy, CancellationToken ct) =>
+        new(data: await service.Transfer(id, sourcePath, destinationPath, copy, ct));
+
     [HttpPost("{id:int}/resource-change/preview")]
     [SwaggerOperation(OperationId = "PreviewResourceMarkChange")]
     public async Task<SingletonResponse<ResourceMarkChangePreview>> PreviewResourceChange(int id,

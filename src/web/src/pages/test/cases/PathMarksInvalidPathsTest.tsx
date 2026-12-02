@@ -1,13 +1,14 @@
 import type { PathMarkGroup } from "@/pages/path-mark-config/hooks/usePathMarks";
 import type { BakabaseAbstractionsModelsDomainPathMark } from "@/sdk/Api";
 
-import { useState, useCallback } from "react";
+import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineWarning } from "react-icons/ai";
 
-import PathTree from "@/pages/path-marks/components/PathTree";
+import { FileExplorer } from "@/components/FileExplorer";
+import { useMarkCatalog } from "@/pages/path-marks/useMarkCatalog";
 import { PathMarkType } from "@/sdk/constants";
-import { Switch, toast } from "@/components/bakaui";
+import { Switch } from "@/components/bakaui";
 
 // Helper to create mock marks with required fields
 const createMockMark = (
@@ -182,16 +183,11 @@ const PathMarksInvalidPathsTest = () => {
   const [showOnlyInvalid, setShowOnlyInvalid] = useState(false);
 
   const invalidPathsCount = mockGroups.filter((g) => g.exists === false).length;
-  const filteredGroups = showOnlyInvalid
-    ? mockGroups.filter((g) => g.exists === false)
-    : mockGroups;
-
-  const handleConfigureSubPathMarks = useCallback((path: string) => {
-    toast.success(
-      `Configure sub-path marks: ${path} (In production this would open PathConfigModal)`,
-    );
-    console.log("Configure sub-path marks", path);
-  }, []);
+  const filteredGroups = useMemo(
+    () => (showOnlyInvalid ? mockGroups.filter((group) => group.exists === false) : mockGroups),
+    [showOnlyInvalid],
+  );
+  const catalog = useMarkCatalog(filteredGroups);
 
   return (
     <div className="path-marks-page h-full flex flex-col">
@@ -215,7 +211,7 @@ const PathMarksInvalidPathsTest = () => {
             <AiOutlineWarning className="text-warning text-xl flex-shrink-0" />
             <div className="flex-1">
               <span className="text-warning-700">
-                {t("{{count}} path(s) no longer exist on the file system", {
+                {t("pathMarks.warning.invalidPaths", {
                   count: invalidPathsCount,
                 })}
               </span>
@@ -230,26 +226,33 @@ const PathMarksInvalidPathsTest = () => {
         )}
 
         {/* Content */}
-        <div className="overflow-auto flex-1 min-h-0 border border-default-200 rounded-lg p-2">
-          <PathTree
-            groups={filteredGroups}
-            onConfigureSubPathMarks={handleConfigureSubPathMarks}
-            onDeleteMark={(path, mark) => {
-              toast.success(`Deleted mark ${mark.id} from ${path} (mock)`);
-              console.log("Delete mark", path, mark);
+        <div className="overflow-hidden flex-1 min-h-0 border border-default-200 rounded-lg">
+          <FileExplorer
+            virtualDirectory={catalog.source}
+            selectable="multiple"
+            inspectorLabel={t("pathMarks.title")}
+            getEntryBadges={(entry) => {
+              const group = catalog.index.nodes.get(entry.path)?.group;
+              const badges = (group?.marks ?? []).map((mark) => ({
+                id: mark.id!,
+                label: PathMarkType[mark.type!],
+              }));
+              return group?.exists === false
+                ? [
+                    { id: "missing", label: t("pathMarks.label.invalid"), tone: "danger" },
+                    ...badges,
+                  ]
+                : badges;
             }}
-            onDeletePathMarks={(path) => {
-              toast.success(`Deleted all marks from ${path} (mock)`);
-              console.log("Delete path marks", path);
-            }}
-            onPasteMarks={(path, marks) => {
-              toast.success(`Pasted ${marks.length} marks to ${path} (mock)`);
-              console.log("Paste marks", path, marks);
-            }}
-            onSaveMark={(path, mark, oldMark) => {
-              toast.success(`Saved mark to ${path} (mock)`);
-              console.log("Save mark", path, mark, oldMark);
-            }}
+            renderInspector={({ selectedEntries, directory }) => (
+              <div className="flex flex-col gap-2 p-2">
+                {(selectedEntries.length ? selectedEntries : directory ? [directory] : []).map(
+                  (entry) => (
+                    <span key={entry.path}>{catalog.resolvePath(entry)}</span>
+                  ),
+                )}
+              </div>
+            )}
           />
         </div>
       </div>

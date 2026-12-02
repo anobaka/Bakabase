@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { List, type ListRowRenderer } from "react-virtualized";
 import { LuCheck, LuChevronRight, LuPlayCircle, LuMoreHorizontal, LuFolder, LuMinus, LuPlus } from "react-icons/lu";
 import { Button } from "@/components/bakaui";
+import EntryBadges from "../EntryBadges";
+import { entryDropHandlers, isExplorerBadgeTarget } from "../../entryPresentation";
 import FileSystemEntryIcon from "@/components/FileSystemEntryIcon";
 import { IconType } from "@/sdk/constants";
 import { thumbnailSizes, type ThumbnailBrowserProps, type ThumbnailEntry } from "./types";
@@ -10,7 +12,7 @@ import { thumbnailSizes, type ThumbnailBrowserProps, type ThumbnailEntry } from 
 const gutter = 8;
 const sidePadding = 10;
 const headingHeight = 38;
-const folderHeight = 49;
+const badgeBandHeight = 24;
 
 type GridProps = ThumbnailBrowserProps & {
   width: number;
@@ -41,7 +43,8 @@ function Thumbnail({ entry, url }: { entry: ThumbnailEntry; url?: string | null 
 
 export default function ThumbnailGrid({
   entries, size, onSizeChange, width, height, initialTop, onScrollTop, onNaturalHeight, focusPath, onFocusPath,
-  selectedPaths, onSelect, onActivate, onNavigate, onContextMenu, getThumbnailUrl, renderDetails, singleClickActivation,
+  selectedPaths, onSelect, onActivate, onNavigate, onContextMenu, getThumbnailUrl, folderThumbnails, renderDetails,
+  getEntryBadges, getEntryHighlight, getEntryDropProps, onInspectEntry, singleClickActivation,
 }: GridProps) {
   const { t } = useTranslation();
   const list = useRef<List>(null);
@@ -58,12 +61,14 @@ export default function ThumbnailGrid({
   const contentWidth = Math.max(1, width - 2 * sidePadding - 14);
   const columnsFor = (widthPerTile: number) =>
     Math.max(1, Math.floor((contentWidth + gutter) / (widthPerTile + gutter)));
-  const folderColumns = columnsFor(150);
   const fileColumns = width >= 260 && width <= 390
     ? size <= thumbnailSizes[0] ? 3 : size >= thumbnailSizes[2] ? 1 : 2
     : columnsFor(size);
+  const folderColumns = folderThumbnails ? fileColumns : columnsFor(150);
   const tileWidth = (contentWidth - gutter * (fileColumns - 1)) / fileColumns;
-  const fileHeight = Math.ceil((tileWidth - 8) / 1.24) + 34 + gutter;
+  const footerHeight = getEntryBadges ? badgeBandHeight : 0;
+  const folderHeight = (folderThumbnails ? Math.ceil((tileWidth - 8) / 1.78) + 40 + gutter : 49) + footerHeight;
+  const fileHeight = Math.ceil((tileWidth - 8) / 1.24) + 34 + gutter + footerHeight;
   const folderRowCount = Math.ceil(folders.length / folderColumns);
   const fileHeader = folders.length ? folderRowCount + 1 : 0;
   const rowCount = fileHeader + (files.length ? 1 + Math.ceil(files.length / fileColumns) : 0);
@@ -77,7 +82,7 @@ export default function ThumbnailGrid({
 
   useLayoutEffect(() => {
     list.current?.recomputeRowHeights();
-  }, [fileHeight, fileHeader, folderColumns, fileColumns, entries]);
+  }, [fileHeight, folderHeight, fileHeader, folderColumns, fileColumns, entries]);
 
   useLayoutEffect(() => {
     const target = items.findIndex(item => item.path === focusPath);
@@ -107,6 +112,7 @@ export default function ThumbnailGrid({
   };
 
   const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (isExplorerBadgeTarget(event.target)) return;
     const target = (event.target as HTMLElement).closest<HTMLElement>("[data-thumbnail-index]");
     if (!target || event.altKey || event.ctrlKey || event.metaKey) return;
     const index = Number(target.dataset.thumbnailIndex);
@@ -153,7 +159,7 @@ export default function ThumbnailGrid({
           <span>{t(fileSection ? "fileExplorer.thumbnails.files" : "fileExplorer.thumbnails.folders")}
             {" · "}{fileSection ? files.length : folders.length}</span>
           <span className="thumbnail-rule" />
-          {fileSection && (
+          {(fileSection || (folderThumbnails && !files.length)) && (
             <div className="thumbnail-zoom" role="group" aria-label={t("fileExplorer.thumbnails.size")}>
               <Button variant="bordered" isIconOnly size="sm" aria-label={t("fileExplorer.thumbnails.smaller")}
                 isDisabled={size <= thumbnailSizes[0]} onPress={() => onSizeChange(
@@ -175,8 +181,12 @@ export default function ThumbnailGrid({
       <div key={key} className="thumbnail-grid-row" style={{ ...style, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
         {items.slice(offset, end).map((entry, i) => {
           const selected = selection.has(entry.path);
+          const highlight = getEntryHighlight?.(entry);
+          const badges = getEntryBadges?.(entry);
           return (
             <div key={entry.path} className={`thumbnail-card ${entry.isDirectory ? "is-folder" : "is-file"}`}
+              {...entryDropHandlers(getEntryDropProps?.(entry))} data-highlighted={highlight || undefined}
+              data-folder-preview={entry.isDirectory && folderThumbnails} data-badge-band={!!getEntryBadges}
               data-selected={selected} data-manage={!singleClickActivation} data-menu={!!onContextMenu}
               onContextMenu={event => openMenu(entry, event)}>
               <Button className="thumbnail-card-button" radius="none" size="sm" variant="light"
@@ -208,6 +218,8 @@ export default function ThumbnailGrid({
               {onContextMenu && <Button isIconOnly size="sm" variant="flat" className="thumbnail-more"
                 aria-label={t("fileExplorer.row.actions", { name: entry.name })}
                 onClick={event => openMenu(entry, event)}><LuMoreHorizontal /></Button>}
+              {highlight && <span className="explorer-thumbnail-highlight">{highlight}</span>}
+              {badges && <div className="thumbnail-badges"><EntryBadges entry={entry} badges={badges} onInspectEntry={onInspectEntry} /></div>}
               {renderDetails && <div className="thumbnail-details">{renderDetails(entry)}</div>}
             </div>
           );

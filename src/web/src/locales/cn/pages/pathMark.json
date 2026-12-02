@@ -1,1 +1,8 @@
-{}
+{
+  "pathMark.transfer.samePath": "请选择其他路径。",
+  "pathMark.transfer.copied": "标记已复制到 {{path}}",
+  "pathMark.transfer.moved": "标记已移动到 {{path}}",
+  "pathMark.transfer.alreadyPresent": "{{path}} 已有相同的标记。",
+  "pathMark.transfer.sourceChanged": "此标记已移动或删除。请重新选择。",
+  "pathMark.transfer.failed": "未能转移标记，请重试。"
+}

@@ -37,6 +37,13 @@ describe("markByExample", () => {
     expect(layerBetween("C:\\Library", "c:\\library\\Movies")).toBe(1);
   });
 
+  it("preserves POSIX case and UNC share roots", () => {
+    expect(layerBetween("/Library", "/library/Movies")).toBeNull();
+    expect(layerBetween("//NAS/Media", "//nas/media/Art")).toBe(1);
+    const candidates = markByExampleCandidates("//NAS/Media/Art/Work", () => false);
+    expect(candidates.map((c) => c.rootPath)).toEqual(["//NAS/Media/Art", "//NAS/Media"]);
+  });
+
   it("offers every ancestor, nearest first", () => {
     const candidates = markByExampleCandidates("/library/Movies/Interstellar", () => false);
 
@@ -47,7 +54,7 @@ describe("markByExample", () => {
   it("keeps a Windows drive as the outermost ancestor", () => {
     const candidates = markByExampleCandidates("D:\\media\\anime\\Clannad", () => false);
 
-    expect(candidates.map((c) => c.rootPath)).toEqual(["D:/media/anime", "D:/media", "D:"]);
+    expect(candidates.map((c) => c.rootPath)).toEqual(["D:/media/anime", "D:/media", "D:/"]);
     expect(candidates.map((c) => c.layer)).toEqual([1, 2, 3]);
   });
 
