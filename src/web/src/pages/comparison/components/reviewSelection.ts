@@ -4,11 +4,13 @@ import type {
 } from "@/sdk/Api";
 
 export type { Group, Plan };
+/** Only an explicit checkbox or whole-group choice can include the comparison reference. */
+type SelectionOrigin = "manual" | "candidate";
 
 export interface GroupReview {
   keeper: number;
   members: number[];
-  selected: Set<number>;
+  selected: Map<number, SelectionOrigin>;
 }
 
 export type Reviews = Map<number, GroupReview>;
@@ -21,9 +23,13 @@ export function reviewGroup(group: Group, old?: GroupReview): GroupReview | unde
     old && ids.includes(old.keeper)
       ? old.keeper
       : (members.find((member) => member.isSuggestedPrimary) ?? members[0]).resourceId;
-  const selected = new Set(
-    group.isHidden ? [] : ids.filter((id) => id !== keeper && old?.selected.has(id)),
-  );
+  const selected = new Map<number, SelectionOrigin>();
+  if (!group.isHidden && old) {
+    for (const id of ids) {
+      const origin = old.selected.get(id);
+      if (origin && (origin === "manual" || id !== keeper)) selected.set(id, origin);
+    }
+  }
   return { keeper, members: ids, selected };
 }
 
@@ -38,7 +44,7 @@ export function reconcileGroups(
     groups.flatMap((group) => group.members?.map((member) => member.resourceId) ?? []),
   );
   // Runs replace groups and deletion may split them. A member observed in a new
-  // group invalidates an older, off-page copy and its obsolete keeper protection.
+  // group invalidates any choices still attached to its old off-page group.
   for (const [id, review] of previous) {
     if (!freshGroups.has(id) && review.members.some((member) => freshMembers.has(member)))
       next.delete(id);
@@ -55,8 +61,8 @@ export function reconcileGroups(
 export function chooseKeeper(previous: Reviews, groupId: number, keeper: number): Reviews {
   const group = previous.get(groupId);
   if (!group?.members.includes(keeper)) return previous;
-  const selected = new Set(group.selected);
-  selected.delete(keeper);
+  const selected = new Map(group.selected);
+  if (selected.get(keeper) === "candidate") selected.delete(keeper);
   return new Map(previous).set(groupId, { ...group, keeper, selected });
 }
 
@@ -65,23 +71,28 @@ export function updateSelection(
   groupId: number,
   ids: Iterable<number>,
   checked: boolean,
+  origin: SelectionOrigin = "manual",
 ): Reviews {
   const group = previous.get(groupId);
   if (!group) return previous;
-  const selected = new Set(group.selected);
+  const selected = new Map(group.selected);
   const members = new Set(group.members);
   for (const id of ids) {
-    if (checked && id !== group.keeper && members.has(id)) selected.add(id);
-    else selected.delete(id);
+    if (!checked) selected.delete(id);
+    else if (
+      members.has(id) &&
+      (origin === "manual" || (id !== group.keeper && !selected.has(id)))
+    ) {
+      selected.set(id, origin);
+    }
   }
   return new Map(previous).set(groupId, { ...group, selected });
 }
 
 export function selectedResourceIds(reviews: Reviews): number[] {
-  const keepers = new Set(Array.from(reviews.values(), (group) => group.keeper));
   const selected = new Set<number>();
   for (const group of reviews.values()) {
-    for (const id of group.selected) if (!keepers.has(id)) selected.add(id);
+    for (const id of group.selected.keys()) selected.add(id);
   }
   return [...selected];
 }

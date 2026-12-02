@@ -65,7 +65,8 @@ public partial class ComparisonService<TDbContext> : ResourceService<TDbContext,
         var plan = await GetByKey(id);
         if (plan == null) return null;
 
-        var rules = await _ruleOrm.GetAll(r => r.PlanId == id);
+        var rules = await DbContext.ComparisonRules.AsNoTracking().Where(r => r.PlanId == id)
+            .OrderBy(r => r.Order).ThenBy(r => r.Id).ToListAsync();
         var groupCount = await _groupOrm.Count(g => g.PlanId == id);
 
         return (plan, rules, groupCount);
@@ -74,7 +75,8 @@ public partial class ComparisonService<TDbContext> : ResourceService<TDbContext,
     public async Task<List<(ComparisonPlanDbModel Plan, List<ComparisonRuleDbModel> Rules, int GroupCount)>> GetAllPlanDbModelsAsync()
     {
         var plans = await GetAll();
-        var allRules = await _ruleOrm.GetAll();
+        var allRules = await DbContext.ComparisonRules.AsNoTracking()
+            .OrderBy(r => r.Order).ThenBy(r => r.Id).ToListAsync();
         var groupCounts = await DbContext.ComparisonResultGroups
             .GroupBy(g => g.PlanId)
             .Select(g => new { PlanId = g.Key, Count = g.Count() })
@@ -97,7 +99,7 @@ public partial class ComparisonService<TDbContext> : ResourceService<TDbContext,
         var dbModel = new ComparisonPlanDbModel
         {
             Name = input.Name,
-            SearchJson = input.Search?.ToDbModel().ToJson(),
+            SearchJson = ComparisonExtensions.SerializeSearch(input.Search, input.SearchKeyword),
             Threshold = input.Threshold,
             PreferenceWeightsJson = System.Text.Json.JsonSerializer.Serialize(weights),
             CreatedAt = DateTime.Now
@@ -114,27 +116,70 @@ public partial class ComparisonService<TDbContext> : ResourceService<TDbContext,
 
     public async Task UpdatePlanAsync(int id, ComparisonPlanPatchInputModel input)
     {
-        var plan = await GetByKey(id);
+        // Serialize the proposed values before opening the write transaction.
+        if (input.PreferenceWeights != null) ComparisonPreferenceWeight.Validate(input.PreferenceWeights);
+        var weights = input.PreferenceWeights == null ? null : System.Text.Json.JsonSerializer.Serialize(input.PreferenceWeights);
+        var search = ComparisonExtensions.SerializeSearch(input.Search, input.SearchKeyword);
+        var proposed = input.Rules?.Select((rule, index) => rule.ToDbModel(id, index)).ToList();
+
+        var db = DbContext;
+        await using var transaction = db.Database.CurrentTransaction == null
+            ? await db.Database.BeginTransactionAsync() : null;
+        var plan = await db.ComparisonPlans.AsTracking().SingleOrDefaultAsync(p => p.Id == id);
         if (plan == null) return;
-
-        if (input.PreferenceWeights != null)
+        var tracked = new List<object> {plan};
+        try
         {
-            ComparisonPreferenceWeight.Validate(input.PreferenceWeights);
-            plan.PreferenceWeightsJson = System.Text.Json.JsonSerializer.Serialize(input.PreferenceWeights);
+            if (input.Name != null) plan.Name = input.Name;
+            if (search != null) plan.SearchJson = search;
+            if (input.Threshold.HasValue) plan.Threshold = input.Threshold.Value;
+            if (weights != null) plan.PreferenceWeightsJson = weights;
+
+            if (proposed != null)
+            {
+                var remaining = await db.ComparisonRules.AsTracking().Where(rule => rule.PlanId == id)
+                    .OrderBy(rule => rule.Order).ThenBy(rule => rule.Id).ToListAsync();
+                tracked.AddRange(remaining);
+                foreach (var rule in proposed)
+                {
+                    // Saved comparison evidence refers to rule IDs. Keep an unchanged definition's
+                    // identity across a reorder or retry, matching repeated definitions in order.
+                    var match = remaining.FindIndex(existing => SameRule(existing, rule));
+                    if (match >= 0)
+                    {
+                        remaining[match].Order = rule.Order;
+                        remaining.RemoveAt(match);
+                    }
+                    else
+                    {
+                        db.ComparisonRules.Add(rule);
+                        tracked.Add(rule);
+                    }
+                }
+                db.ComparisonRules.RemoveRange(remaining);
+            }
+
+            await db.SaveChangesAsync();
+            if (transaction != null) await transaction.CommitAsync();
         }
-        if (input.Name != null) plan.Name = input.Name;
-        if (input.Search != null) plan.SearchJson = input.Search.ToDbModel().ToJson();
-        if (input.Threshold.HasValue) plan.Threshold = input.Threshold.Value;
-
-        await Update(plan);
-
-        // 更新规则（全量替换）
-        if (input.Rules != null)
+        finally
         {
-            await _ruleOrm.RemoveAll(r => r.PlanId == id);
-            var rules = input.Rules.Select((r, i) => r.ToDbModel(id, i)).ToList();
-            await _ruleOrm.AddRange(rules);
+            // A failed save can leave Added/Modified entries pending in this request's context.
+            foreach (var entity in tracked) db.Entry(entity).State = EntityState.Detached;
         }
+    }
+
+    private static bool SameRule(ComparisonRuleDbModel saved, ComparisonRuleDbModel candidate)
+    {
+        if (saved with { Id = 0, Order = candidate.Order, Parameter = candidate.Parameter } != candidate) return false;
+        if (saved.Parameter == candidate.Parameter) return true;
+        if (saved.Parameter == null || candidate.Parameter == null) return false;
+        try
+        {
+            return System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(saved.Parameter),
+                System.Text.Json.Nodes.JsonNode.Parse(candidate.Parameter));
+        }
+        catch (System.Text.Json.JsonException) { return false; } // Legacy parameters may be plain text.
     }
 
     public async Task DeletePlanAsync(int id)
@@ -152,7 +197,8 @@ public partial class ComparisonService<TDbContext> : ResourceService<TDbContext,
         if (plan == null)
             throw new ArgumentException($"Plan {id} not found");
 
-        var rules = await _ruleOrm.GetAll(r => r.PlanId == id);
+        var rules = await DbContext.ComparisonRules.AsNoTracking().Where(r => r.PlanId == id)
+            .OrderBy(r => r.Order).ThenBy(r => r.Id).ToListAsync();
 
         var newPlan = new ComparisonPlanDbModel
         {

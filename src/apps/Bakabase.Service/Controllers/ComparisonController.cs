@@ -109,7 +109,7 @@ namespace Bakabase.Service.Controllers
         {
             // Check if there's already a running task for this plan
             var existingTask = taskManager.GetTaskViewModel($"Comparison:{id}");
-            if (existingTask != null && existingTask.Status.IsActive())
+            if (existingTask != null && existingTask.Status.IsActiveOrPending())
             {
                 return new SingletonResponse<string>((int)ResponseCode.Conflict, "A comparison task for this plan is already running");
             }

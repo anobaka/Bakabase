@@ -4,5 +4,10 @@
   "comparison.preference.metadata": "Populated properties",
   "comparison.preference.size": "Resource size",
   "comparison.preference.weightRange": "Enter whole numbers from 0 to 100 with at least one positive weight.",
-  "comparison.preference.saveFailed": "Could not save scoring weights."
+  "comparison.preference.saveFailed": "Could not save scoring weights.",
+  "comparison.plan.saveFailed": "Could not save the comparison plan.",
+  "comparison.plan.queued": "Queued",
+  "comparison.plan.progress": "Running {{percentage}}%",
+  "comparison.plan.progressLabel": "Comparison progress",
+  "comparison.plan.waiting": "Waiting for input"
 }

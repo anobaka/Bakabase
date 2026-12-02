@@ -1511,6 +1511,7 @@ export interface BakabaseAbstractionsModelsViewResourceDeletionReview {
   revision: string;
   items: BakabaseAbstractionsModelsViewResourceDeletionReviewItem[];
   selectionChanged: boolean;
+  recordOnlyRevision?: string;
 }
 
 export interface BakabaseAbstractionsModelsViewResourceDeletionReviewItem {

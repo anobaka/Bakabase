@@ -230,53 +230,8 @@ public static class ResourceSearchExtensions
             Tags = model.Tags
         };
 
-        if (!string.IsNullOrEmpty(model.Keyword))
-        {
-            var newGroup = new ResourceSearchFilterGroup
-            {
-                Combinator = SearchCombinator.Or,
-                Filters =
-                [
-                    new ResourceSearchFilter
-                    {
-                        DbValue = model.Keyword.SerializeAsStandardValue(StandardValueType.String),
-                        Operation = SearchOperation.Contains,
-                        PropertyPool = PropertyPool.Internal,
-                        PropertyId = (int) ResourceProperty.Filename,
-                        Property = propertyMap[PropertyPool.Internal][(int) ResourceProperty.Filename]
-                    }
-                ]
-            };
-
-            if (propertyMap.TryGetValue(PropertyPool.Custom, out var customProperties))
-            {
-                foreach (var (pId, p) in customProperties)
-                {
-                    var pd = PropertySystem.Property.TryGetSearchHandler(p.Type);
-                    if (pd != null)
-                    {
-                        var filter = pd.BuildSearchFilterByKeyword(p, model.Keyword);
-                        if (filter != null)
-                        {
-                            newGroup.Filters.Add(filter);
-                        }
-                    }
-                }
-            }
-
-            if (domainModel.Group == null)
-            {
-                domainModel.Group = newGroup;
-            }
-            else
-            {
-                domainModel.Group = new ResourceSearchFilterGroup
-                {
-                    Combinator = SearchCombinator.And,
-                    Groups = [domainModel.Group, newGroup]
-                };
-            }
-        }
+        domainModel.Group = Bakabase.Modules.Search.Extensions.ResourceSearchExtensions.WithKeyword(
+            domainModel.Group, model.Keyword, propertyMap);
 
         return domainModel;
     }

@@ -153,6 +153,73 @@ public class ReviewedResourceDeletionTests
     }
 
     [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public async Task ExplicitSelectionCanRemoveRecommendedMemberOrWholeGroup(bool wholeGroup, bool deleteFiles)
+    {
+        var firstPath = Path.Combine(_root, "recommended.jpg");
+        var secondPath = Path.Combine(_root, "alternative.jpg");
+        await File.WriteAllTextAsync(firstPath, "first");
+        await File.WriteAllTextAsync(secondPath, "second");
+        var keeper = await Add(firstPath);
+        var candidate = await Add(secondPath);
+        var db = _services.GetRequiredService<BakabaseDbContext>();
+        var group = new ComparisonResultGroupDbModel { PlanId = 18, MemberCount = 2 };
+        db.ComparisonResultGroups.Add(group);
+        await db.SaveChangesAsync();
+        db.ComparisonResultGroupMembers.AddRange(
+            new ComparisonResultGroupMemberDbModel { GroupId = group.Id, ResourceId = keeper, IsSuggestedPrimary = true },
+            new ComparisonResultGroupMemberDbModel { GroupId = group.Id, ResourceId = candidate });
+        db.ComparisonResultPairs.Add(new() { GroupId = group.Id, Resource1Id = keeper, Resource2Id = candidate, TotalScore = 99 });
+        await db.SaveChangesAsync();
+
+        int[] selected = wholeGroup ? [keeper, candidate] : [keeper];
+        var input = new ReviewedResourceDeletionInput { Ids = selected, DeleteFiles = true,
+            ComparisonGroups = [new(18, group.Id, keeper, selected)] };
+        var preview = await Service.PreviewAsync(input, default);
+        preview.SelectionChanged.Should().BeFalse();
+        preview.Items.Should().HaveCount(selected.Length).And.OnlyContain(item => item.Action == "file");
+        var outcome = await Service.ApplyAsync(input with {
+            DeleteFiles = deleteFiles, Revision = deleteFiles ? preview.Revision : preview.RecordOnlyRevision
+        }, default);
+        outcome.DeletedIds.Should().BeEquivalentTo(selected);
+        outcome.FailedIds.Should().BeEmpty();
+        File.Exists(firstPath).Should().Be(!deleteFiles);
+        File.Exists(secondPath).Should().Be(!(deleteFiles && wholeGroup));
+        (await db.ResourcesV2.AnyAsync(r => r.Id == candidate)).Should().Be(!wholeGroup);
+        (await db.ComparisonResultGroups.AnyAsync(g => g.Id == group.Id)).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task RecordOnlyRevisionMatchesLegacyPreviewAndCannotAuthorizeDiskChanges()
+    {
+        var path = Path.Combine(_root, "resource");
+        await File.WriteAllTextAsync(path, "original");
+        var id = await Add(path);
+        var protectedId = await Add(path);
+        var missing = await Add(Path.Combine(_root, "offline"));
+        const int absent = int.MaxValue;
+        var input = new ReviewedResourceDeletionInput { Ids = [id, missing, absent], DeleteFiles = true };
+        var preview = await Service.PreviewAsync(input, default);
+        preview.Items.Select(i => i.Action).Should().BeEquivalentTo(["keep", "missing", "absent"]);
+        var legacy = new ReviewedResourceDeletion(_services.GetRequiredService<BakabaseDbContext>(),
+            new TestPolicy(_ => throw new AssertFailedException("Record-only operations must not inspect any files.")),
+            _services.GetRequiredService<ResourceMoveGuard>(), _services);
+        var recordInput = input with { DeleteFiles = false };
+        (await legacy.PreviewAsync(recordInput, default)).Revision.Should().Be(preview.RecordOnlyRevision);
+
+        var wrongMode = await Service.ApplyAsync(input with { Revision = preview.RecordOnlyRevision }, default);
+        wrongMode.ReviewChanged.Should().BeTrue();
+        wrongMode.DeletedIds.Should().BeEmpty();
+        var records = await legacy.ApplyAsync(recordInput with { Revision = preview.RecordOnlyRevision }, default);
+        records.DeletedIds.Should().BeEquivalentTo(input.Ids);
+        (await File.ReadAllTextAsync(path)).Should().Be("original");
+        (await _services.GetRequiredService<IResourceService>().Get(protectedId)).Should().NotBeNull();
+    }
+
+    [TestMethod]
     public async Task ConfirmingAfterKeeperRemovalKeepsTheFormerCandidate()
     {
         int keeper = await Add(Path.Combine(_root, "keeper")), candidate = await Add(Path.Combine(_root, "candidate"));

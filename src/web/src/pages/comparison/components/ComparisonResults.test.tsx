@@ -58,7 +58,26 @@ vi.mock("@/components/Resource/components/PlayControl/PlaybackButtons", () => ({
 }));
 vi.mock("@/components/Resource/components/ResourceCover", () => ({ default: () => null }));
 vi.mock("@/components/Resource/components/ContextMenu", () => ({
-  default: ({ children }: { children: ReactNode }) => <>{children}</>,
+  default: ({
+    children,
+    deleteDisabled,
+    onDeleteRequested,
+    contextResource,
+  }: {
+    children: ReactNode;
+    deleteDisabled?: boolean;
+    onDeleteRequested: (ids: number[]) => void;
+    contextResource: { id: number };
+  }) => (
+    <div>
+      {children}
+      <button
+        aria-label={"menu delete " + contextResource.id}
+        disabled={deleteDisabled}
+        onClick={() => onDeleteRequested([contextResource.id])}
+      />
+    </div>
+  ),
 }));
 vi.mock("./ComparisonNetworkGraph", () => ({ default: () => null }));
 vi.mock("@/components/Chips/Property/BriefProperty", () => ({ default: () => null }));
@@ -191,12 +210,13 @@ const btn = (text: string) => screen.getByRole("button", { name: text });
 const row = (id: number) =>
   within(document.querySelector<HTMLElement>('[data-resource-id="' + id + '"]')!);
 
-it("selects only direct neighbors, including a collapsed group's off-screen members, and protects a new keeper", async () => {
+it("selects only direct neighbors, including a collapsed group's off-screen members, and removes an automatic pick when it becomes the keeper", async () => {
   const user = userEvent.setup();
   render(<ComparisonResults plan={plan} />);
   await screen.findByText("comparison.review.direct 96");
   expect(screen.queryByText("Item 1102")).toBeNull();
-  expect(row(1).getByRole("checkbox")).toBeDisabled();
+  expect(row(1).getByRole("checkbox")).toBeEnabled();
+  expect(row(1).getByRole("checkbox")).not.toBeChecked();
   expect(row(1).getByText("0 B")).toBeInTheDocument();
   expect(row(2).getByText("comparison.review.sizeUnknown")).toBeInTheDocument();
   await user.click(btn("comparison.review.selectPage"));
@@ -215,7 +235,7 @@ it("selects only direct neighbors, including a collapsed group's off-screen memb
   );
   await user.click(within(dialog).getByText("close"));
   await user.click(row(2).getByRole("button", { name: "comparison.review.setKeeper" }));
-  await waitFor(() => expect(row(2).getByRole("checkbox")).toBeDisabled());
+  await waitFor(() => expect(row(2).getByText("comparison.review.keeper")).toBeVisible());
   expect(row(2).getByRole("checkbox")).not.toBeChecked();
   expect(screen.getByRole("status")).toHaveTextContent("comparison.review.selected 1");
   await user.click(row(3).getByRole("checkbox"));
@@ -254,18 +274,21 @@ it("preserves manual choices across pages and drops externally dissolved groups 
   expect(api.portal.mock.lastCall![1].ids).toEqual([12]);
 });
 
-it("never includes another visited group's keeper and clears selections from hidden or vanished members", () => {
+it("preserves explicit picks while changing the keeper, deduplicates IDs, and discards hidden and missing members", () => {
   let reviews = reconcileGroups(new Map(), [group(1, [1, 2, 3]), group(2, [3, 2])]);
-  reviews = updateSelection(reviews, 1, [2, 3], true);
+  reviews = updateSelection(reviews, 1, [1, 2], true);
+  reviews = updateSelection(reviews, 1, [1, 2, 3], true, "candidate");
   reviews = updateSelection(reviews, 2, [2], true);
-  expect(selectedResourceIds(reviews)).toEqual([2]);
+  expect(selectedResourceIds(reviews)).toEqual([1, 2, 3]);
   reviews = chooseKeeper(reviews, 1, 2);
-  expect(selectedResourceIds(reviews)).toEqual([]);
+  expect(reviews.get(1)?.selected.get(2)).toBe("manual");
+  reviews = chooseKeeper(reviews, 1, 3);
+  expect(reviews.get(1)?.selected.has(3)).toBe(false);
   reviews = reconcileGroups(reviews, [{ ...group(2, [3, 2]), isHidden: true }, group(1, [1, 3])]);
-  expect(selectedResourceIds(reviews)).toEqual([]);
+  expect(selectedResourceIds(reviews)).toEqual([1]);
 });
 
-it("revalidates off-page keepers when a previously selected resource becomes the only safe keeper", async () => {
+it("asks for a fresh review when the off-page keeper leaves and preserves the explicit pick after refresh", async () => {
   groups.push(group(3, [11, 12]));
   const user = userEvent.setup();
   render(<ComparisonResults plan={plan} />);
@@ -279,11 +302,50 @@ it("revalidates off-page keepers when a previously selected resource becomes the
   );
   await screen.findByText("Item 12");
   groups[0] = group(1, [2, 3]);
+  const reads = api.search.mock.calls.length;
+  await user.click(btn("comparison.review.delete"));
+  await waitFor(() => expect(api.search.mock.calls.length).toBeGreaterThan(reads));
+  expect(api.portal).not.toHaveBeenCalled();
+  expect(screen.getByRole("status")).toHaveTextContent("comparison.review.selected 1");
   await user.click(btn("comparison.review.delete"));
   await waitFor(() =>
-    expect(screen.getByRole("status")).toHaveTextContent("comparison.review.selected 0"),
+    expect(api.portal.mock.lastCall?.[1].comparisonGroups).toEqual([
+      { planId: 8, groupId: 1, keeperResourceId: 2, resourceIds: [2] },
+    ]),
   );
-  expect(api.portal).not.toHaveBeenCalled();
+});
+
+it("can review the suggested entry from its context menu without changing the checkbox selection", async () => {
+  const user = userEvent.setup();
+  render(<ComparisonResults plan={plan} />);
+  await screen.findByText("comparison.review.direct 96");
+  await user.click(row(2).getByRole("checkbox"));
+  await user.click(btn("menu delete 1"));
+  await waitFor(() =>
+    expect(api.portal.mock.lastCall?.[1]).toMatchObject({
+      ids: [1],
+      comparisonGroups: [{ planId: 8, groupId: 1, keeperResourceId: 1, resourceIds: [1] }],
+    }),
+  );
+  expect(row(1).getByRole("checkbox")).not.toBeChecked();
+  expect(row(2).getByRole("checkbox")).toBeChecked();
+});
+
+it("selects an entire group across member pages and permits confirming every member", async () => {
+  const user = userEvent.setup();
+  render(<ComparisonResults plan={plan} />);
+  await screen.findByText("comparison.review.direct 96");
+  const large = within(document.querySelector<HTMLElement>('[data-group-id="2"]')!);
+  await user.click(large.getByRole("button", { name: "comparison.review.selectAll" }));
+  expect(screen.getByRole("status")).toHaveTextContent("comparison.review.selected 1003");
+  expect(screen.queryByText("Item 1102")).toBeNull();
+  await user.click(btn("comparison.review.delete"));
+  await waitFor(() => expect(api.portal).toHaveBeenCalled());
+  const expected = groups[1].members!.map((member) => member.resourceId);
+  expect(api.portal.mock.lastCall![1].ids).toEqual(expected);
+  expect(api.portal.mock.lastCall![1].comparisonGroups).toEqual([
+    { planId: 8, groupId: 2, keeperResourceId: 100, resourceIds: expected },
+  ]);
 });
 
 it("ignores an older keeper's response when direct matches finish out of order", async () => {
@@ -306,5 +368,24 @@ it("ignores an older keeper's response when direct matches finish out of order",
     }),
   );
   expect(row(3).getByText("comparison.review.direct 96")).toBeVisible();
-  expect(row(2).getByRole("checkbox")).toBeDisabled();
+  expect(row(2).getByText("comparison.review.keeper")).toBeVisible();
+  expect(row(2).getByRole("checkbox")).toBeEnabled();
+});
+
+it("retains explicit picks while refreshing a temporarily missing match response", async () => {
+  let respond!: (value: unknown) => void;
+  api.matches.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        respond = resolve;
+      }),
+  );
+  const user = userEvent.setup();
+  render(<ComparisonResults plan={plan} />);
+  await screen.findByRole("button", { name: "Item 1" });
+  await user.click(row(1).getByRole("checkbox"));
+  await act(async () => respond({ code: 0, data: [] }));
+  await screen.findByText("comparison.review.direct 96");
+  expect(row(1).getByRole("checkbox")).toBeChecked();
+  expect(screen.getByRole("status")).toHaveTextContent("comparison.review.selected 1");
 });

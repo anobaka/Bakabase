@@ -32,6 +32,7 @@ interface Props {
   onManual: (id: number, checked: boolean) => void;
   onKeeper: (id: number) => void;
   onSelectCandidates: () => void;
+  onSelectAll: () => void;
   onHide: () => Promise<void>;
   onRefresh: () => void;
   onDelete: (id: number) => void;
@@ -81,6 +82,7 @@ export default function ComparisonResultGroup({
   onManual,
   onKeeper,
   onSelectCandidates,
+  onSelectAll,
   onHide,
   onRefresh,
   onDelete,
@@ -125,6 +127,9 @@ export default function ComparisonResultGroup({
             onPress={onSelectCandidates}
           >
             {t("comparison.review.selectGroup")}
+          </Button>
+          <Button size="sm" variant="light" isDisabled={group.isHidden} onPress={onSelectAll}>
+            {t("comparison.review.selectAll")}
           </Button>
           <Button
             size="sm"
@@ -193,7 +198,7 @@ export default function ComparisonResultGroup({
                   size="sm"
                   aria-label={t("comparison.review.selectResource", { name: titleOf(id) })}
                   isSelected={review.selected.has(id)}
-                  isDisabled={keeper || group.isHidden || !item}
+                  isDisabled={group.isHidden || !item}
                   onValueChange={(checked) => onManual(id, checked)}
                 />
                 {item ? (
@@ -233,7 +238,11 @@ export default function ComparisonResultGroup({
                   {keeper ? (
                     <span className="comparison-keeper">
                       <LuCheck />
-                      {t("comparison.review.keeper")}
+                      {t(
+                        member?.isSuggestedPrimary
+                          ? "comparison.review.suggestedKeeper"
+                          : "comparison.review.keeper",
+                      )}
                     </span>
                   ) : (
                     <>
@@ -272,7 +281,7 @@ export default function ComparisonResultGroup({
                 contextResource={item}
                 selectedResources={[item]}
                 selectedResourceIds={[id]}
-                deleteDisabled={keeper || group.isHidden}
+                deleteDisabled={group.isHidden}
                 onDeleteRequested={() => onDelete(id)}
                 onSelectedResourcesChanged={onRefresh}
                 onResourcesDeleted={onRefresh}

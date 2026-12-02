@@ -5,6 +5,8 @@
   "comparison.review.hidden": "{{count}} hidden groups",
   "comparison.review.selectPage": "Select candidates on this page",
   "comparison.review.selectGroup": "Select candidates",
+  "comparison.review.selectAll": "Select entire group",
+  "comparison.review.suggestedKeeper": "Suggested keeper",
   "comparison.review.selectResource": "Select {{name}}",
   "comparison.review.keeper": "Keep",
   "comparison.review.setKeeper": "Keep this",

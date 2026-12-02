@@ -7,7 +7,7 @@ import { ExclamationCircleOutlined } from "@ant-design/icons";
 import { Checkbox } from "@/components/bakaui";
 
 type Props = {
-  count: number;
+  count?: number;
   children?: React.ReactNode;
   deleteFiles?: boolean;
   isDisabled?: boolean;
@@ -27,12 +27,12 @@ const DeleteResourceConfirmContent = ({
 
   return (
     <div>
-      <div className={"font-bold"}>
-        {t<string>("resource.contextMenu.confirmDeleteCount", { count })}
-      </div>
-      <div
-        className={"flex items-start gap-2 mt-3 p-2 rounded bg-warning-50 text-warning-700 text-sm"}
-      >
+      {count !== undefined && (
+        <div className="mb-3 font-bold">
+          {t<string>("resource.contextMenu.confirmDeleteCount", { count })}
+        </div>
+      )}
+      <div className={"flex items-start gap-2 p-2 rounded bg-warning-50 text-warning-700 text-sm"}>
         <ExclamationCircleOutlined className={"text-base mt-0.5 shrink-0"} />
         <span>
           {t<string>(

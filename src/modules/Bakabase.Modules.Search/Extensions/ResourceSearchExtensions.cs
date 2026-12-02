@@ -34,27 +34,45 @@ public static class ResourceSearchExtensions
     /// <summary>
     /// Convert ResourceSearchDbModel to ResourceSearch domain model
     /// </summary>
+    public static Task<ResourceSearch> ToDomainModel(this ResourceSearchDbModel dbModel, IPropertyService propertyService) =>
+        dbModel.ToDomainModel(propertyService, expandKeyword: false);
+
     public static async Task<ResourceSearch> ToDomainModel(
         this ResourceSearchDbModel dbModel,
-        IPropertyService propertyService)
+        IPropertyService propertyService, bool expandKeyword)
     {
         Dictionary<PropertyPool, Dictionary<int, Abstractions.Models.Domain.Property>>? propertyMap = null;
+        var pools = dbModel.Group?.ExtractFilters().Where(f => f.IsValid())
+            .Aggregate(default(PropertyPool), (current, filter) => current | filter.PropertyPool!.Value) ?? default;
+        if (expandKeyword && !string.IsNullOrEmpty(dbModel.Keyword)) pools |= PropertyPool.Internal | PropertyPool.Custom;
+        if (pools != default)
+            propertyMap = (await propertyService.GetProperties(pools)).GroupBy(p => p.Pool)
+                .ToDictionary(group => group.Key, group => group.ToDictionary(p => p.Id));
 
-        if (dbModel.Group != null)
+        var search = dbModel.ToDomainModel(propertyMap);
+        if (expandKeyword && !string.IsNullOrEmpty(dbModel.Keyword))
+            search.Group = WithKeyword(search.Group, dbModel.Keyword, propertyMap!);
+        return search;
+    }
+
+    // A keyword searches the filename or a searchable custom property. Explicit conditions
+    // still have to match separately. Keep this expansion out of saved comparison definitions.
+    public static ResourceSearchFilterGroup? WithKeyword(ResourceSearchFilterGroup? explicitGroup, string? keyword,
+        IReadOnlyDictionary<PropertyPool, Dictionary<int, Abstractions.Models.Domain.Property>> properties)
+    {
+        if (string.IsNullOrEmpty(keyword)) return explicitGroup;
+        var filters = new List<ResourceSearchFilter>
         {
-            var validFilters = dbModel.Group.ExtractFilters().Where(f => f.IsValid()).ToList();
-            var propertyPools = validFilters.Aggregate<ResourceSearchFilterDbModel, PropertyPool>(
-                default, (current, f) => current | f.PropertyPool!.Value);
-
-            if (propertyPools != default)
-            {
-                propertyMap = (await propertyService.GetProperties(propertyPools))
-                    .GroupBy(d => d.Pool)
-                    .ToDictionary(d => d.Key, d => d.ToDictionary(a => a.Id, a => a));
-            }
-        }
-
-        return dbModel.ToDomainModel(propertyMap);
+            new() { DbValue = keyword, Operation = SearchOperation.Contains, PropertyPool = PropertyPool.Internal,
+                PropertyId = (int)InternalProperty.Filename, Property = properties[PropertyPool.Internal][(int)InternalProperty.Filename] }
+        };
+        if (properties.TryGetValue(PropertyPool.Custom, out var custom))
+            foreach (var property in custom.Values)
+                if (PropertySystem.Property.TryGetSearchHandler(property.Type)?.BuildSearchFilterByKeyword(property, keyword) is { } filter)
+                    filters.Add(filter);
+        var keywordGroup = new ResourceSearchFilterGroup { Combinator = SearchCombinator.Or, Filters = filters };
+        return explicitGroup == null ? keywordGroup : new ResourceSearchFilterGroup
+            { Combinator = SearchCombinator.And, Groups = [explicitGroup, keywordGroup] };
     }
 
     /// <summary>

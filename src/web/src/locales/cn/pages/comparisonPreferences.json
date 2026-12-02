@@ -4,5 +4,10 @@
   "comparison.preference.metadata": "已填属性数",
   "comparison.preference.size": "资源体积",
   "comparison.preference.weightRange": "权重请填 0 至 100 的整数，至少一项大于 0。",
-  "comparison.preference.saveFailed": "未能保存评分权重。"
+  "comparison.preference.saveFailed": "未能保存评分权重。",
+  "comparison.plan.saveFailed": "未能保存对比方案。",
+  "comparison.plan.queued": "已排队",
+  "comparison.plan.progress": "执行中 {{percentage}}%",
+  "comparison.plan.progressLabel": "对比进度",
+  "comparison.plan.waiting": "等待输入"
 }

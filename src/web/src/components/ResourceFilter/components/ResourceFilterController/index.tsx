@@ -42,6 +42,7 @@ export interface ResourceFilterControllerProps {
   group?: SearchFilterGroup;
   /** Called when filter group changes */
   onGroupChange: (group: SearchFilterGroup) => void;
+  onInitializeGroup?: (group: SearchFilterGroup) => void;
 
   /** Current selected tags */
   tags?: ResourceTag[];
@@ -131,6 +132,7 @@ const ResourceFilterControllerInner = ({
   onSearch,
   group,
   onGroupChange,
+  onInitializeGroup,
   tags,
   onTagsChange,
   filterDisplayMode: externalFilterDisplayMode,
@@ -305,6 +307,7 @@ const ResourceFilterControllerInner = ({
     <FilterGroupWithContext
       editableTree={editableTree}
       autoCreateMediaLibraryFilter={autoCreateMediaLibraryFilter}
+      onInitializeGroup={onInitializeGroup}
       className={`min-w-0 ${filterGroupsClassName}`}
       externalNewFilterIndex={newFilterIndex}
       filterDisplayMode={editableTree ? undefined : filterDisplayMode}

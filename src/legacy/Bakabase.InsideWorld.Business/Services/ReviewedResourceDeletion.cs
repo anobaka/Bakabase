@@ -23,23 +23,32 @@ public sealed class ReviewedResourceDeletion(BakabaseDbContext db, IUserStorageP
     private sealed record Row(int Id, string? Path, bool IsFile);
     private sealed record Plan(ResourceDeletionReview Review, Dictionary<string, ReviewedDeletionTree> Trees);
 
-    public async Task<ResourceDeletionReview> PreviewAsync(ReviewedResourceDeletionInput input, CancellationToken ct) =>
-        (await PlanAsync(input, ct)).Review;
+    public async Task<ResourceDeletionReview> PreviewAsync(ReviewedResourceDeletionInput input, CancellationToken ct)
+    {
+        var plan = await PlanAsync(input, ct);
+        var review = plan.Review;
+        if (!input.DeleteFiles || review.SelectionChanged) return review;
+
+        // The checkbox changes only the action. The same snapshot already contains the paths and move locks.
+        var records = review.Items.Select(item => item.Action is "absent" or "locked"
+            ? item : item with { Action = "record", Reason = null }).ToList();
+        return review with { RecordOnlyRevision = Revision(false, input.ComparisonGroups, records, plan.Trees) };
+    }
 
     private async Task<bool> StillInReviewedGroups(ResourceDeletionComparisonGroup[] groups,
         HashSet<int> selected, CancellationToken ct)
     {
-        if (groups.Length == 0 || !selected.SetEquals(groups.SelectMany(g => g.ResourceIds)) ||
-            groups.Any(g => selected.Contains(g.KeeperResourceId))) return false;
+        if (groups.Length == 0 || !selected.SetEquals(groups.SelectMany(g => g.ResourceIds))) return false;
         var groupIds = groups.Select(g => g.GroupId).Distinct().ToArray();
         var plans = await db.ComparisonResultGroups.AsNoTracking()
             .Where(g => groupIds.Contains(g.Id) && !g.IsHidden).ToDictionaryAsync(g => g.Id, g => g.PlanId, ct);
+        // The keeper anchors the reviewed group and may also be an explicit deletion target.
         var relevant = selected.Concat(groups.Select(g => g.KeeperResourceId)).Distinct().ToArray();
         var membership = (await (from m in db.ComparisonResultGroupMembers.AsNoTracking()
             join r in db.ResourcesV2.AsNoTracking() on m.ResourceId equals r.Id
             where groupIds.Contains(m.GroupId) && relevant.Contains(m.ResourceId)
             select new { m.GroupId, m.ResourceId }).ToListAsync(ct)).Select(m => (m.GroupId,m.ResourceId)).ToHashSet();
-        return groups.All(g => plans.GetValueOrDefault(g.GroupId) == g.PlanId && membership.Contains((g.GroupId,g.KeeperResourceId)) &&
+        return groups.All(g => plans.TryGetValue(g.GroupId, out var planId) && planId == g.PlanId && membership.Contains((g.GroupId,g.KeeperResourceId)) &&
             g.ResourceIds.All(id => membership.Contains((g.GroupId,id))));
     }
 
@@ -104,12 +113,17 @@ public sealed class ReviewedResourceDeletion(BakabaseDbContext db, IUserStorageP
         for (var i = 0; i < items.Count; i++)
             if (items[i].Action is "file" or "directory" && retained.ProtectionReason(items[i].Path!) is { } reason)
                 items[i] = items[i] with { Action = "keep", Reason = reason };
-        var revision = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {
-            input.DeleteFiles, input.ComparisonGroups, items,
+        return new(new(Revision(input.DeleteFiles, input.ComparisonGroups, items, trees), items), trees);
+    }
+
+    // Keep the serialized property names and ordering stable for existing one-mode clients.
+    private static string Revision(bool deleteFiles, ResourceDeletionComparisonGroup[]? groups,
+        List<ResourceDeletionReviewItem> items, Dictionary<string, ReviewedDeletionTree> trees) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            DeleteFiles = deleteFiles, ComparisonGroups = groups, items,
             stamps = items.Select(i => i.Action is "file" or "directory" ? trees[i.Path!].Stamp : null)
         })));
-        return new(new(revision, items), trees);
-    }
 
     public async Task<ResourceDeletionOutcome> ApplyAsync(ReviewedResourceDeletionInput input, CancellationToken ct)
     {

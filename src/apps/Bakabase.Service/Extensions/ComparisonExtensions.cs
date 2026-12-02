@@ -29,7 +29,8 @@ public static class ComparisonExtensions
         return new ModuleInputModel.ComparisonPlanCreateInputModel
         {
             Name = input.Name,
-            Search = input.Search != null ? await input.Search.ToDomainModel(propertyService) : null,
+            Search = input.Search != null ? await (input.Search with { Keyword = null }).ToDomainModel(propertyService) : null,
+            SearchKeyword = input.Search?.Keyword,
             Threshold = input.Threshold,
             PreferenceWeights = input.PreferenceWeights,
             Rules = input.Rules
@@ -43,7 +44,8 @@ public static class ComparisonExtensions
         return new ModuleInputModel.ComparisonPlanPatchInputModel
         {
             Name = input.Name,
-            Search = input.Search != null ? await input.Search.ToDomainModel(propertyService) : null,
+            Search = input.Search != null ? await (input.Search with { Keyword = null }).ToDomainModel(propertyService) : null,
+            SearchKeyword = input.Search?.Keyword,
             Threshold = input.Threshold,
             PreferenceWeights = input.PreferenceWeights,
             Rules = input.Rules
@@ -70,6 +72,7 @@ public static class ComparisonExtensions
             {
                 var searchDomainModel = await searchDbModel.ToDomainModel(propertyService);
                 search = await searchDomainModel.ToViewModelAsync(propertyService, propertyLocalizer, resourceService);
+                search.Keyword = searchDbModel.Keyword;
             }
         }
 

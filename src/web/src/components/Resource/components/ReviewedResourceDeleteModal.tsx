@@ -24,6 +24,10 @@ type Review = NonNullable<
 >;
 const pageSize = 25;
 
+function displayAction(action: string, deleteFiles: boolean) {
+  return deleteFiles || action === "locked" || action === "absent" ? action : "record";
+}
+
 export default function ReviewedResourceDeleteModal({
   ids,
   onDeleted,
@@ -68,33 +72,58 @@ export default function ReviewedResourceDeleteModal({
     setReview(undefined);
     setPage(1);
     setLoadFailed(false);
-    BApi.resource
-      .previewResourceDeletion(
-        { ids: remaining, deleteFiles, comparisonGroups: guards },
+    const load = async (files: boolean) => {
+      const response = await BApi.resource.previewResourceDeletion(
+        { ids: remaining, deleteFiles: files, comparisonGroups: guards },
         { signal: controller.signal, showErrorToast: false },
+      );
+      if (controller.signal.aborted) return;
+      if (response.code || !response.data) throw new Error();
+      if (response.data.selectionChanged) {
+        changedGroup();
+        return;
+      }
+      return response.data;
+    };
+    const prepare = async () => {
+      const snapshot = await load(true);
+      if (!snapshot) return;
+      if (snapshot.recordOnlyRevision) {
+        setReview(snapshot);
+        return;
+      }
+      // Older servers issue one token per intent. Load both on open so the checkbox
+      // stays local and each confirmation covers the paths actually shown.
+      const records = await load(false);
+      if (!records) return;
+      if (
+        records.items.length !== snapshot.items.length ||
+        records.items.some((entry, index) => {
+          const diskEntry = snapshot.items[index];
+          return (
+            entry.id !== diskEntry.id ||
+            entry.path !== diskEntry.path ||
+            entry.action !== displayAction(diskEntry.action, false)
+          );
+        })
       )
-      .then((response) => {
-        if (controller.signal.aborted) return;
-        if (response.code || !response.data) throw new Error();
-        if (response.data.selectionChanged) {
-          changedGroup();
-          return;
-        }
-        setReview(response.data);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setLoadFailed(true);
-      });
+        throw new Error();
+      setReview({ ...snapshot, recordOnlyRevision: records.revision });
+    };
+    prepare().catch(() => {
+      if (!controller.signal.aborted) setLoadFailed(true);
+    });
     return () => controller.abort();
-  }, [remaining, deleteFiles, guards, attempt, failedReview]);
+  }, [remaining, guards, attempt, failedReview]);
 
   const refresh = () => {
     setFailedReview(undefined);
     setReview(undefined);
     setAttempt((n) => n + 1);
   };
+  const revision = deleteFiles ? review?.revision : review?.recordOnlyRevision;
   const apply = async () => {
-    if (!review?.revision || submitting) return false;
+    if (!review || !revision || submitting) return false;
     setSubmitting(true);
     try {
       const response = await BApi.resource.applyReviewedResourceDeletion(
@@ -102,7 +131,7 @@ export default function ReviewedResourceDeleteModal({
           ids: remaining,
           deleteFiles,
           comparisonGroups: guards,
-          revision: review.revision,
+          revision,
         },
         { showErrorToast: false },
       );
@@ -145,6 +174,11 @@ export default function ReviewedResourceDeleteModal({
   const pages = Math.ceil(items.length / pageSize);
   return (
     <Modal
+      size="5xl"
+      classNames={{
+        base: "w-[calc(100%-1rem)] max-h-[calc(100dvh-1rem)] sm:w-[calc(100%-3rem)] sm:max-h-[88dvh]",
+        body: "min-w-0 px-4 sm:px-6",
+      }}
       visible={visible}
       onClose={() => setVisible(false)}
       keepOpenOnFalse
@@ -156,19 +190,14 @@ export default function ReviewedResourceDeleteModal({
         okProps: {
           color: "danger",
           children: t("common.action.delete"),
-          isDisabled: !review || !items.some((item) => item.action !== "locked"),
+          isDisabled: !revision || !items.some((item) => item.action !== "locked"),
         },
       }}
     >
       <DeleteResourceConfirmContent
-        count={remaining.length}
         deleteFiles={deleteFiles}
         isDisabled={submitting}
-        onDeleteFilesChange={(value) => {
-          setFailedReview(undefined);
-          setReview(undefined);
-          setDeleteFiles(value);
-        }}
+        onDeleteFilesChange={setDeleteFiles}
       >
         {notice && (
           <p role="alert" className="mt-2 text-sm text-warning">
@@ -204,31 +233,38 @@ export default function ReviewedResourceDeleteModal({
             )}
           </div>
         ) : (
-          <section className="mt-3">
-            <p className="mb-1 text-sm font-medium">
-              {t("resource.deleteReview.rows", { count: items.length })}
-            </p>
-            <ul className="max-h-64 overflow-auto rounded-lg border border-divider px-2">
-              {items.slice((page - 1) * pageSize, page * pageSize).map((item) => (
-                <li key={item.id} className="border-b border-divider py-2 text-sm last:border-none">
-                  <p className="break-all">
-                    {item.path || t("resource.deleteReview.noPath", { id: item.id })}
-                  </p>
-                  <p
-                    className={
-                      item.action === "file" || item.action === "directory"
-                        ? "text-xs text-danger"
-                        : "text-xs text-default-500"
-                    }
+          <section className="mt-4 min-w-0">
+            <h3 className="mb-2 text-sm font-medium">{t("resource.deleteReview.paths")}</h3>
+            <ul className="max-h-[50dvh] min-w-0 overflow-y-auto rounded-lg border border-divider px-3 sm:max-h-[56dvh]">
+              {items.slice((page - 1) * pageSize, page * pageSize).map((item) => {
+                const action = displayAction(item.action, deleteFiles);
+                return (
+                  <li
+                    key={item.id}
+                    className="min-w-0 border-b border-divider py-2.5 text-sm last:border-none"
                   >
-                    {t(
-                      failedReview
-                        ? "resource.deleteReview.retainedRecord"
-                        : `resource.deleteReview.${item.action === "keep" ? "keep." + item.reason : item.action}`,
-                    )}
-                  </p>
-                </li>
-              ))}
+                    <p
+                      className="select-text whitespace-pre-wrap leading-5 [overflow-wrap:anywhere]"
+                      dir="auto"
+                    >
+                      {item.path || t("resource.deleteReview.noPath", { id: item.id })}
+                    </p>
+                    <p
+                      className={
+                        !failedReview && (action === "file" || action === "directory")
+                          ? "mt-0.5 text-xs text-danger"
+                          : "mt-0.5 text-xs text-default-500"
+                      }
+                    >
+                      {t(
+                        failedReview
+                          ? "resource.deleteReview.retainedRecord"
+                          : `resource.deleteReview.${action === "keep" ? "keep." + item.reason : action}`,
+                      )}
+                    </p>
+                  </li>
+                );
+              })}
             </ul>
             {pages > 1 && (
               <Pagination className="mt-2" page={page} total={pages} size="sm" onChange={setPage} />

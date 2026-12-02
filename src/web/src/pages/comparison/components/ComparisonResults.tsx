@@ -209,15 +209,6 @@ function Review({ plan }: { plan: Plan }) {
           staleMatches.current = matchKey;
           refresh();
         }
-        if (missing.length)
-          setReviews((previous) => {
-            const next = new Map(previous);
-            for (const id of missing) {
-              const old = next.get(id);
-              if (old) next.set(id, { ...old, selected: new Set() });
-            }
-            return next;
-          });
         setNeighbors({ key: matchKey, revision, data, error: missing.length > 0 });
       })
       .catch(() => {
@@ -233,7 +224,8 @@ function Review({ plan }: { plan: Plan }) {
       let next = previous;
       for (const group of groups) {
         const scores = current?.data.get(group.id);
-        if (scores && !group.isHidden) next = updateSelection(next, group.id, scores.keys(), true);
+        if (scores && !group.isHidden)
+          next = updateSelection(next, group.id, scores.keys(), true, "candidate");
       }
       return next;
     });
@@ -241,18 +233,13 @@ function Review({ plan }: { plan: Plan }) {
   const deleteResources = async (target?: { groupId: number; id: number }) => {
     const idsToDelete = target ? [target.id] : picked;
     const requested = new Set(idsToDelete);
-    if (
-      checking ||
-      !idsToDelete.length ||
-      (target && [...reviews.values()].some((group) => group.keeper === target.id))
-    )
-      return;
+    if (checking || !idsToDelete.length) return;
     setChecking(true);
     try {
       const chosen = [...reviews].filter(([id, group]) =>
         target ? id === target.groupId : group.selected.size > 0,
       );
-      if (!chosen.length || (target && chosen[0][1].keeper === target.id)) return;
+      if (!chosen.length) return;
       const live = await Promise.all(
         chosen.map(async ([id]) => {
           const detail = await BApi.comparison.getComparisonResultGroup(plan.id, id);
@@ -264,7 +251,6 @@ function Review({ plan }: { plan: Plan }) {
       const latestIds = target ? idsToDelete : selectedResourceIds(latest);
       const changed =
         latestIds.length !== idsToDelete.length ||
-        (target && [...latest.values()].some((group) => group.keeper === target.id)) ||
         live.some((item, i) => {
           const [id, group] = chosen[i];
           const memberIds = new Set(item?.members?.map((m) => m.resourceId));
@@ -275,7 +261,7 @@ function Review({ plan }: { plan: Plan }) {
             item.isHidden ||
             !memberIds.has(group.keeper) ||
             latest.get(id)?.keeper !== group.keeper ||
-            (target ? [target.id] : [...group.selected]).some(
+            (target ? [target.id] : [...group.selected.keys()]).some(
               (selected) =>
                 !memberIds.has(selected) || (!target && !latest.get(id)?.selected.has(selected)),
             )
@@ -292,7 +278,9 @@ function Review({ plan }: { plan: Plan }) {
           planId: plan.id,
           groupId,
           keeperResourceId: group.keeper,
-          resourceIds: target ? [target.id] : [...group.selected].filter((id) => requested.has(id)),
+          resourceIds: target
+            ? [target.id]
+            : [...group.selected.keys()].filter((id) => requested.has(id)),
         })),
         onSelectionChanged: refresh,
         onDeleted: (ids: number[]) => {
@@ -304,8 +292,8 @@ function Review({ plan }: { plan: Plan }) {
                   id,
                   {
                     ...group,
-                    selected: new Set(
-                      [...group.selected].filter((candidate) => !removed.has(candidate)),
+                    selected: new Map(
+                      [...group.selected].filter(([candidate]) => !removed.has(candidate)),
                     ),
                   },
                 ]),
@@ -448,6 +436,11 @@ function Review({ plan }: { plan: Plan }) {
                     setMemberPages((old) => ({ ...old, [group.id]: 1 }));
                   }}
                   onSelectCandidates={() => selectCandidates([group])}
+                  onSelectAll={() =>
+                    setReviews((previous) =>
+                      updateSelection(previous, group.id, review.members, true),
+                    )
+                  }
                   onHide={() => hide(group)}
                   onRefresh={refresh}
                   onDelete={(id) => void deleteResources({ groupId: group.id, id })}
@@ -478,7 +471,7 @@ function Review({ plan }: { plan: Plan }) {
               setReviews(
                 (previous) =>
                   new Map(
-                    [...previous].map(([id, group]) => [id, { ...group, selected: new Set() }]),
+                    [...previous].map(([id, group]) => [id, { ...group, selected: new Map() }]),
                   ),
               )
             }

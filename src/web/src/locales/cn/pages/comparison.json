@@ -5,6 +5,8 @@
   "comparison.review.hidden": "{{count}} 组已隐藏",
   "comparison.review.selectPage": "选择本页候选副本",
   "comparison.review.selectGroup": "选本组候选",
+  "comparison.review.selectAll": "选中整组",
+  "comparison.review.suggestedKeeper": "建议保留",
   "comparison.review.selectResource": "选择 {{name}}",
   "comparison.review.keeper": "保留项",
   "comparison.review.setKeeper": "设为保留",

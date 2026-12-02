@@ -14524,6 +14524,7 @@ export interface components {
             revision: string;
             items: components["schemas"]["Bakabase.Abstractions.Models.View.ResourceDeletionReviewItem"][];
             selectionChanged: boolean;
+            recordOnlyRevision?: string;
         };
         "Bakabase.Abstractions.Models.View.ResourceDeletionReviewItem": {
             /** Format: int32 */

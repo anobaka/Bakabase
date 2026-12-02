@@ -15,6 +15,9 @@ namespace Bakabase.Modules.Comparison.Extensions;
 
 public static class ComparisonExtensions
 {
+    internal static string? SerializeSearch(ResourceSearch? definition, string? keyword) =>
+        definition == null ? null : (definition.ToDbModel() with { Keyword = keyword }).ToJson();
+
     public static List<ComparisonPreferenceWeight> GetPreferenceWeights(this ComparisonPlanDbModel db) =>
         db.PreferenceWeightsJson == null ? ComparisonPreferenceWeight.Defaults()
             : JsonSerializer.Deserialize<List<ComparisonPreferenceWeight>>(db.PreferenceWeightsJson) ?? ComparisonPreferenceWeight.Defaults();
@@ -29,7 +32,7 @@ public static class ComparisonExtensions
             var searchDbModel = db.SearchJson.JsonDeserializeOrDefault<ResourceSearchDbModel>();
             if (searchDbModel != null)
             {
-                search = await searchDbModel.ToDomainModel(propertyService);
+                search = await searchDbModel.ToDomainModel(propertyService, expandKeyword: true);
             }
         }
 
@@ -54,7 +57,7 @@ public static class ComparisonExtensions
             var searchDbModel = db.SearchJson.JsonDeserializeOrDefault<ResourceSearchDbModel>();
             if (searchDbModel != null)
             {
-                search = await searchDbModel.ToDomainModel(propertyService);
+                search = await searchDbModel.ToDomainModel(propertyService, expandKeyword: true);
             }
         }
 
