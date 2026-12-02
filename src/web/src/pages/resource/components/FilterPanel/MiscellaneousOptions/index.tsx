@@ -6,11 +6,8 @@ import type { ManagementSource } from "@/features/management/api";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  LuAlertCircle,
-  LuCheckCircle2,
   LuChevronDown,
   LuLayoutGrid,
-  LuLoader2,
   LuMousePointer2,
   LuPanelLeft,
   LuPlayCircle,
@@ -45,12 +42,9 @@ type Section = keyof typeof sections;
 function SaveFeedback() {
   const { t } = useTranslation();
   const status = useResourceSettingsStatus();
-  const Icon =
-    status === "failed" ? LuAlertCircle : status === "saving" ? LuLoader2 : LuCheckCircle2;
   return (
-    <span className="resource-settings-save" data-status={status} role="status">
-      <Icon aria-hidden />
-      {t(`resource.settings.save.${status}`)}
+    <span className={status === "failed" ? "resource-settings-save-error" : "sr-only"} role="status">
+      {status !== "idle" && t(`resource.settings.save.${status}`)}
     </span>
   );
 }
@@ -63,9 +57,11 @@ export function ResourceSettingsModal({ sources, initialTab, onDestroyed }: Moda
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLElement>(null);
   const titleId = useId();
+  const descriptionId = useId();
   const sectionId = useId();
   const navId = useId();
   const ActiveIcon = sections[page];
+  const description = t(`resource.settings.${page}.description`);
 
   const selectPage = (next: Section) => {
     setPage(next);
@@ -79,6 +75,7 @@ export function ResourceSettingsModal({ sources, initialTab, onDestroyed }: Moda
       <Modal
         aria-label={t("resource.settings.title")}
         aria-labelledby={titleId}
+        aria-describedby={descriptionId}
         classNames={{
           base: "resource-settings-modal",
           header: "resource-settings-header",
@@ -99,7 +96,6 @@ export function ResourceSettingsModal({ sources, initialTab, onDestroyed }: Moda
           </div>
         }
       >
-        <SaveFeedback />
         <div className="resource-settings-workspace">
           <nav aria-label={t("resource.settings.categories")} className="resource-settings-nav">
             <Button
@@ -138,7 +134,8 @@ export function ResourceSettingsModal({ sources, initialTab, onDestroyed }: Moda
           <section ref={content} className="resource-settings-content" aria-labelledby={sectionId}>
             <header className="resource-settings-page-heading">
               <h3 id={sectionId}>{t(`resource.settings.${page}.title`)}</h3>
-              <p>{t(`resource.settings.${page}.description`)}</p>
+              <p id={descriptionId} className="resource-settings-description">{description}</p>
+              <SaveFeedback />
             </header>
             {page === "playback" ? (
               <PlaybackSettings sources={sources} />

@@ -14,10 +14,18 @@
   .resource-settings-header {
     flex: none;
     border-bottom: 1px solid hsl(var(--heroui-divider) / .22);
-    padding: 15px 188px 15px 20px;
+    padding: 15px 56px 15px 20px;
   }
 
-  .resource-settings-close { top: 17px; right: 12px; }
+  .resource-settings-close {
+    display: grid;
+    place-items: center;
+    top: 15px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
   .resource-settings-body { min-height: 0; padding: 0; gap: 0; overflow: hidden; }
 }
 
@@ -42,28 +50,11 @@
   svg { width: 17px; height: 17px; }
 }
 
-.resource-settings-save {
-  position: absolute;
-  inset-inline-end: 52px;
-  top: 30px;
-  transform: translateY(-50%);
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-  max-width: 175px;
+.resource-settings-save-error {
+  display: block;
+  margin-top: 4px;
   font-size: 12px;
-  line-height: 1.35;
-  font-weight: 400;
-  color: hsl(var(--heroui-default-500));
-  svg { flex: none; }
-  &[data-status="saving"] svg { animation: resource-settings-spin 1s linear infinite; }
-  &[data-status="saved"] svg { color: hsl(var(--heroui-success-600)); }
-  &[data-status="failed"] { color: hsl(var(--heroui-danger)); }
-}
-
-@keyframes resource-settings-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .resource-settings-save[data-status="saving"] svg { animation: none; }
+  color: hsl(var(--heroui-danger));
 }
 
 .resource-settings-workspace {
@@ -122,11 +113,10 @@
 }
 
 @container resource-settings (max-width: 550px) {
-  .resource-settings-modal .resource-settings-header { padding: 11px 142px 11px 12px; }
-  .resource-settings-modal .resource-settings-close { top: 11px; right: 5px; }
+  .resource-settings-modal .resource-settings-header { padding: 11px 45px 11px 12px; }
+  .resource-settings-modal .resource-settings-close { top: 11px; right: 8px; width: 28px; height: 28px; }
   .resource-settings-titlebar { gap: 7px; h2 { font-size: 16px; } }
-  .resource-settings-mark { width: 27px; height: 27px; }
-  .resource-settings-save { max-width: 100px; font-size: 10px; inset-inline-end: 40px; top: 25px; }
+  .resource-settings-mark { width: 28px; height: 28px; }
   .resource-settings-workspace { height: min(720px, calc(100dvh - 90px)); }
   .resource-settings-nav { padding: 4px 8px; }
   .resource-settings-nav .resource-settings-nav-toggle { display: flex; width: 100%; }

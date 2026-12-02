@@ -1,7 +1,7 @@
 "use client";
 
 import type { ModalProps as NextUIModalProps } from "@heroui/react";
-import type { Ref, ReactNode } from "react";
+import type { ComponentPropsWithoutRef, Ref, ReactNode } from "react";
 import type { ButtonProps } from "@/components/bakaui";
 import type { DestroyableProps } from "@/components/bakaui/types";
 
@@ -11,8 +11,9 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
+  useModalContext,
 } from "@heroui/react";
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import _ from "lodash";
 
@@ -40,6 +41,16 @@ export interface ModalProps extends DestroyableProps, Omit<NextUIModalProps, "ch
   size?: Size;
   okProps?: ButtonProps;
 }
+
+// HeroUI sets aria-describedby to the entire body. Honor an explicit description
+// on the native dialog after HeroUI has assembled its accessibility attributes.
+const DialogWithDescription = forwardRef<
+  HTMLElement,
+  ComponentPropsWithoutRef<"section"> & { "data-description-id"?: string }
+>(function DialogWithDescription({ "data-description-id": descriptionId, ...props }, ref) {
+  const { Component } = useModalContext();
+  return <Component {...props} ref={ref} aria-describedby={descriptionId} />;
+});
 /**
  *
  * @param props.style.maxWidth: set this property to value like '85vw' to extend the width of the modal
@@ -262,7 +273,10 @@ const Modal = (props: ModalProps) => {
       // onOpenChange={v => console.log('123456', v)}
       onClose={onClose}
     >
-      <ModalContent>
+      <ModalContent
+        as={restProps["aria-describedby"] ? DialogWithDescription : undefined}
+        data-description-id={restProps["aria-describedby"]}
+      >
         <ModalHeader className="flex flex-col gap-1">{title}</ModalHeader>
         <ModalBody>{children}</ModalBody>
         {renderFooter()}

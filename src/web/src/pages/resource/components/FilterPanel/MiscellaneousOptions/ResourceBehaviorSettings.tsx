@@ -150,7 +150,7 @@ export function DetailFilterSettings() {
         ? Promise.resolve()
         : Promise.reject(new Error("Could not save the browser preference")),
     ).catch(() => {
-      /* The settings header reports the failed save. */
+      /* The settings description reports the failed save. */
     });
   };
 
