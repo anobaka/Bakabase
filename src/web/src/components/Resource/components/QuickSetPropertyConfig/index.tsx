@@ -8,9 +8,15 @@
 
 import type { IProperty } from "@/components/Property/models";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CloseOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
+import {
+  ArrowDownOutlined,
+  ArrowUpOutlined,
+  CloseOutlined,
+  DeleteOutlined,
+  PlusOutlined,
+} from "@ant-design/icons";
 import {
   closestCenter,
   DndContext,
@@ -28,7 +34,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-import { Button, Checkbox, Chip } from "@/components/bakaui";
+import { Button, Switch, Chip } from "@/components/bakaui";
 import { PropertyPool } from "@/sdk/constants";
 import { useResourceApi } from "@/features/management/resourceContext";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -62,17 +68,23 @@ const SortablePropertyItem = ({
   item,
   property,
   onRemove,
+  moveUp,
+  moveDown,
   onPresetChange,
   onReloadProperties,
 }: {
   item: CustomContextMenuItem;
   property: IProperty | undefined;
   onRemove: () => void;
+  moveUp?: () => void;
+  moveDown?: () => void;
   onPresetChange: (presetValues: string[]) => void;
   onReloadProperties: () => void;
 }) => {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
+  const [editing, setEditing] = useState(false);
+  const name = property?.name ?? t<string>("common.label.unknownProperty");
   const presetValues = item.presetValues ?? [];
 
   const itemId = `${item.property.pool}-${item.property.id}`;
@@ -86,97 +98,130 @@ const SortablePropertyItem = ({
   };
 
   return (
-    <div
-      ref={setNodeRef}
-      className={"rounded-lg p-3 flex flex-col gap-2 hover:bg-default-100 transition-colors"}
-      style={style}
-    >
-      {/* Row 1: Drag handle + property chip + delete */}
-      <div className={"flex items-center gap-2"}>
-        <DragHandle {...listeners} {...attributes} />
-        <div className={"flex items-center gap-1 shrink-0"}>
+    <div ref={setNodeRef} className="border-b border-divider py-2" style={style}>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <DragHandle
+          {...listeners}
+          {...attributes}
+          aria-label={t("resource.playOrder.drag", { name })}
+        />
+        <div className="min-w-0 flex-1">
           {property ? (
             <BriefProperty fields={["pool", "name"]} property={property} />
           ) : (
-            <Chip>{t("common.label.unknownProperty")}</Chip>
+            <Chip>{name}</Chip>
           )}
+          <p className="mt-1 text-xs text-default-500">
+            {t("resource.settings.shortcuts.presets", { count: presetValues.length })}
+          </p>
         </div>
-        <Button
-          isIconOnly
-          className="ml-auto shrink-0"
-          color="danger"
-          size="sm"
-          variant="light"
-          onPress={onRemove}
-        >
-          <DeleteOutlined />
-        </Button>
+        <div className="ml-auto flex items-center gap-1">
+          <Button
+            isIconOnly
+            size="sm"
+            variant="light"
+            className="min-w-7 w-7 h-7"
+            isDisabled={!moveUp}
+            aria-label={t("resource.playOrder.up", { name })}
+            onPress={moveUp}
+          >
+            <ArrowUpOutlined />
+          </Button>
+          <Button
+            isIconOnly
+            size="sm"
+            variant="light"
+            className="min-w-7 w-7 h-7"
+            isDisabled={!moveDown}
+            aria-label={t("resource.playOrder.down", { name })}
+            onPress={moveDown}
+          >
+            <ArrowDownOutlined />
+          </Button>
+          <Button
+            size="sm"
+            variant="flat"
+            aria-expanded={editing}
+            aria-label={t("resource.settings.shortcuts.editPresets", { name })}
+            onPress={() => setEditing(!editing)}
+          >
+            {t(editing ? "common.action.close" : "common.action.edit")}
+          </Button>
+        </div>
       </div>
-
-      {/* Row 2: Preset values */}
-      <div className={"flex flex-col gap-1 pl-8"}>
-        <div className={"text-xs text-default-500"}>
-          {t<string>("resource.display.contextMenu.presetValues")}
-          {presetValues.length > 0 && ` (${presetValues.length})`}
-        </div>
-
-        {/* Existing preset values */}
-        {presetValues.length > 0 && (
-          <div className={"flex flex-wrap items-center gap-1"}>
-            {presetValues.map((bv, valIdx) => (
-              <div key={valIdx} className={"flex items-center gap-1"}>
-                {property && (
-                  <PropertyValueRenderer isReadonly dbValue={bv} property={property} size="sm" />
-                )}
-                <Button
-                  isIconOnly
-                  color="danger"
-                  size="sm"
-                  variant="light"
-                  onPress={() => {
-                    onPresetChange(presetValues.filter((_, i) => i !== valIdx));
-                  }}
-                >
-                  <CloseOutlined />
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Add preset value button */}
-        {property && (
-          <div className={"flex flex-col gap-0.5"}>
-            <Button
-              className="self-start"
-              size="sm"
-              startContent={<PlusOutlined />}
-              variant="flat"
-              onPress={() => {
-                createPortal(PropertyValueEditorModal, {
-                  property,
-                  title: t<string>("resource.display.contextMenu.addPresetValueTitle", {
-                    property: property.name,
-                  }),
-                  onSubmit: (dbValue: string) => {
-                    if (dbValue && !presetValues.includes(dbValue)) {
-                      onPresetChange([...presetValues, dbValue]);
-                    }
-                  },
-                  onDestroyed: () => {
-                    onReloadProperties();
-                  },
-                });
-              }}
-            >
-              {t<string>("resource.display.contextMenu.addPresetValueFull")}
-            </Button>
-            <div className={"text-xs text-default-400"}>
-              {t<string>("resource.display.contextMenu.addPresetValueHint")}
+      {editing && (
+        <div className="mt-2 flex flex-col gap-2 pl-2 sm:pl-8">
+          {/* Existing preset values */}
+          {presetValues.length > 0 && (
+            <div className={"flex flex-wrap items-center gap-1"}>
+              {presetValues.map((bv, valIdx) => (
+                <div key={valIdx} className={"flex items-center gap-1"}>
+                  {property && (
+                    <PropertyValueRenderer isReadonly dbValue={bv} property={property} size="sm" />
+                  )}
+                  <Button
+                    isIconOnly
+                    color="danger"
+                    aria-label={t("resource.settings.shortcuts.removePreset", {
+                      index: valIdx + 1,
+                    })}
+                    size="sm"
+                    variant="light"
+                    onPress={() => {
+                      onPresetChange(presetValues.filter((_, i) => i !== valIdx));
+                    }}
+                  >
+                    <CloseOutlined />
+                  </Button>
+                </div>
+              ))}
             </div>
-          </div>
-        )}
-      </div>
+          )}
+
+          {/* Add preset value button */}
+          {property && (
+            <div className={"flex flex-col gap-0.5"}>
+              <Button
+                className="self-start"
+                size="sm"
+                startContent={<PlusOutlined />}
+                variant="flat"
+                onPress={() => {
+                  createPortal(PropertyValueEditorModal, {
+                    property,
+                    title: t<string>("resource.display.contextMenu.addPresetValueTitle", {
+                      property: property.name,
+                    }),
+                    onSubmit: (dbValue: string) => {
+                      if (dbValue && !presetValues.includes(dbValue)) {
+                        onPresetChange([...presetValues, dbValue]);
+                      }
+                    },
+                    onDestroyed: () => {
+                      onReloadProperties();
+                    },
+                  });
+                }}
+              >
+                {t<string>("resource.display.contextMenu.addPresetValueFull")}
+              </Button>
+              <div className={"text-xs text-default-400"}>
+                {t<string>("resource.display.contextMenu.addPresetValueHint")}
+              </div>
+            </div>
+          )}
+          <Button
+            size="sm"
+            color="danger"
+            variant="light"
+            className="self-start"
+            onPress={onRemove}
+            startContent={<DeleteOutlined />}
+          >
+            {t("resource.settings.shortcuts.removeProperty")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 };
@@ -198,32 +243,40 @@ const QuickSetPropertyConfig = ({
   const [propertyMap, setPropertyMap] = useState<Record<number, Record<number, IProperty>>>({});
 
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const loadProperties = async () => {
-    const [builtinRsp, customRsp] = await Promise.all([
-      // @ts-ignore
-      BApi.property.getPropertiesByPool(PropertyPool.Reserved | PropertyPool.Internal),
-      BApi.customProperty.getAllCustomProperties(),
-    ]);
-    const ps: Record<number, Record<number, IProperty>> = {};
+  const [loadFailed, setLoadFailed] = useState(false);
+  const loadProperties = useCallback(async () => {
+    setLoadFailed(false);
+    try {
+      const [builtinRsp, customRsp] = await Promise.all([
+        // @ts-ignore
+        BApi.property.getPropertiesByPool(PropertyPool.Reserved | PropertyPool.Internal),
+        BApi.customProperty.getAllCustomProperties(),
+      ]);
+      if (builtinRsp.code || customRsp.code) throw new Error("Could not load properties");
+      const ps: Record<number, Record<number, IProperty>> = {};
 
-    for (const p of (builtinRsp.data || []) as IProperty[]) {
-      if (!ps[p.pool]) ps[p.pool] = {};
-      ps[p.pool][p.id] = p;
+      for (const p of (builtinRsp.data || []) as IProperty[]) {
+        if (!ps[p.pool]) ps[p.pool] = {};
+        ps[p.pool][p.id] = p;
+      }
+      for (const p of (customRsp.data || []) as IProperty[]) {
+        if (!ps[PropertyPool.Custom]) ps[PropertyPool.Custom] = {};
+        ps[PropertyPool.Custom][p.id] = p;
+      }
+      setPropertyMap(ps);
+    } catch {
+      setLoadFailed(true);
     }
-    for (const p of (customRsp.data || []) as IProperty[]) {
-      if (!ps[PropertyPool.Custom]) ps[PropertyPool.Custom] = {};
-      ps[PropertyPool.Custom][p.id] = p;
-    }
-    setPropertyMap(ps);
-  };
+  }, [BApi]);
 
+  const hasItems = items.length > 0;
   useEffect(() => {
-    loadProperties();
-  }, []);
+    if (hasItems) void loadProperties();
+  }, [hasItems, loadProperties]);
 
   const sortableIds = items.map((item) => `${item.property.pool}-${item.property.id}`);
 
@@ -263,78 +316,87 @@ const QuickSetPropertyConfig = ({
   };
 
   return (
-    <div className={"flex flex-col gap-4"}>
-      <div className={"flex flex-col gap-3"}>
-        <div>
-          <div className={"text-sm font-medium"}>
-            {t<string>("resource.display.contextMenu.quickSetProperty")}
-          </div>
-          <div className={"text-xs text-default-400 mt-1"}>
-            {t<string>("resource.display.contextMenu.quickSetPropertyDesc")}
-          </div>
-        </div>
-
-        {onAutoAddChange && (
-          <Checkbox
-            isSelected={!!autoAddRecentPropertyValues}
-            size="sm"
-            onValueChange={(checked) => onAutoAddChange(checked)}
-          >
-            {t<string>("resource.display.contextMenu.autoAddRecent")}
-          </Checkbox>
-        )}
-
-        {items.length === 0 ? (
-          <div className={"text-sm text-default-400 text-center py-4"}>
-            {t<string>("resource.display.contextMenu.noItems")}
-          </div>
-        ) : (
-          <DndContext
-            collisionDetection={closestCenter}
-            sensors={sensors}
-            onDragEnd={handleDragEnd}
-          >
-            <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
-              <div className={"flex flex-col gap-2"}>
-                {items.map((item, itemIndex) => {
-                  const pool = item.property.pool as PropertyPool;
-                  const propId = item.property.id;
-                  const property = propertyMap[pool]?.[propId] as IProperty | undefined;
-
-                  return (
-                    <SortablePropertyItem
-                      key={`${pool}-${propId}`}
-                      item={item}
-                      property={property}
-                      onPresetChange={async (presetValues) => {
-                        const newItems = [...items];
-
-                        newItems[itemIndex] = { ...newItems[itemIndex], presetValues };
-                        await onChange(newItems);
-                      }}
-                      onReloadProperties={loadProperties}
-                      onRemove={async () => {
-                        await onChange(items.filter((_, i) => i !== itemIndex));
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            </SortableContext>
-          </DndContext>
-        )}
-
+    <section aria-label={t("resource.settings.shortcuts.context")}>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{t("resource.settings.shortcuts.context")}</h3>
         <Button
-          className="self-start"
           size="sm"
           startContent={<PlusOutlined />}
           variant="flat"
           onPress={handleAddProperty}
         >
-          {t<string>("resource.display.contextMenu.addProperty")}
+          {t("resource.display.contextMenu.addProperty")}
         </Button>
       </div>
-    </div>
+      <p className="mt-1 text-xs leading-5 text-default-500">
+        {t("resource.display.contextMenu.quickSetPropertyDesc")}
+      </p>
+      {loadFailed && (
+        <div role="alert" className="mt-1 text-xs text-danger">
+          {t("resource.settings.shortcuts.loadFailed")}
+          <Button size="sm" variant="light" onPress={() => void loadProperties()}>
+            {t("management.retry")}
+          </Button>
+        </div>
+      )}
+      {items.length === 0 ? (
+        <div className={"text-sm text-default-400 text-center py-4"}>
+          {t<string>("resource.display.contextMenu.noItems")}
+        </div>
+      ) : (
+        <DndContext collisionDetection={closestCenter} sensors={sensors} onDragEnd={handleDragEnd}>
+          <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
+            <div className={"flex flex-col gap-2"}>
+              {items.map((item, itemIndex) => {
+                const pool = item.property.pool as PropertyPool;
+                const propId = item.property.id;
+                const property = propertyMap[pool]?.[propId] as IProperty | undefined;
+
+                return (
+                  <SortablePropertyItem
+                    key={`${pool}-${propId}`}
+                    item={item}
+                    moveUp={
+                      itemIndex > 0
+                        ? () => void onChange(arrayMove(items, itemIndex, itemIndex - 1))
+                        : undefined
+                    }
+                    moveDown={
+                      itemIndex < items.length - 1
+                        ? () => void onChange(arrayMove(items, itemIndex, itemIndex + 1))
+                        : undefined
+                    }
+                    property={property}
+                    onPresetChange={async (presetValues) => {
+                      const newItems = [...items];
+
+                      newItems[itemIndex] = { ...newItems[itemIndex], presetValues };
+                      await onChange(newItems);
+                    }}
+                    onReloadProperties={loadProperties}
+                    onRemove={async () => {
+                      await onChange(items.filter((_, i) => i !== itemIndex));
+                    }}
+                  />
+                );
+              })}
+            </div>
+          </SortableContext>
+        </DndContext>
+      )}
+
+      {onAutoAddChange && (
+        <div className="mt-2 flex items-center justify-between gap-3 border-t border-divider pt-3">
+          <div className="text-sm">{t("resource.settings.shortcuts.collectRecent")}</div>
+          <Switch
+            size="sm"
+            aria-label={t("resource.settings.shortcuts.collectRecent")}
+            isSelected={!!autoAddRecentPropertyValues}
+            onValueChange={(checked) => onAutoAddChange(checked)}
+          />
+        </div>
+      )}
+    </section>
   );
 };
 

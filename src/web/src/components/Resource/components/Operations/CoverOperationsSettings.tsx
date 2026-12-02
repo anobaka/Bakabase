@@ -40,27 +40,36 @@ export default function CoverOperationsSettings({ options, onChange }: Props) {
   ];
 
   return (
-    <section className="flex flex-col gap-2">
-      <div className="text-sm font-medium">{t("resource.display.operations")}</div>
-      <Switch
-        isSelected={showAggregate}
-        size="sm"
-        onValueChange={(checked) =>
-          onChange({
-            showAggregateOperations: checked,
-            displayOperations: directOperations,
-          })
-        }
-      >
-        {t("resource.display.aggregateButton")}
-      </Switch>
-      <p className="text-xs text-default-500">{t("resource.display.aggregateButtonHint")}</p>
-      <div className="mt-1 text-sm">{t("resource.display.directOperations")}</div>
-      <p className="text-xs text-default-500">{t("resource.display.directOperationsHint")}</p>
-      <div className="flex flex-wrap gap-2">
+    <section>
+      <h3 className="text-sm font-semibold">{t("resource.settings.shortcuts.cover")}</h3>
+      <div className="flex items-center justify-between gap-3 border-b border-divider pb-3">
+        <div className="min-w-0">
+          <div className="text-sm">{t("resource.settings.shortcuts.moreMenu")}</div>
+          <p className="mt-1 text-xs text-default-500">
+            {t("resource.display.aggregateButtonHint")}
+          </p>
+        </div>
+        <Switch
+          isSelected={showAggregate}
+          size="sm"
+          aria-label={t("resource.display.aggregateButton")}
+          onValueChange={(checked) =>
+            onChange({
+              showAggregateOperations: checked,
+              displayOperations: directOperations,
+            })
+          }
+        >
+          <span className="sr-only">{t("resource.display.aggregateButton")}</span>
+        </Switch>
+      </div>
+      <div className="mt-3 text-sm">{t("resource.settings.shortcuts.direct")}</div>
+      <p className="mt-1 text-xs text-default-500">{t("resource.display.directOperationsHint")}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
         {shortcuts.map(({ key, icon, label }) => (
           <Checkbox
             key={key}
+            className="m-0 rounded-md border border-divider px-2 py-1 data-[selected=true]:border-primary/40 data-[selected=true]:bg-primary/10"
             isSelected={directOperations.includes(key)}
             size="sm"
             onValueChange={(checked) => onChange(updateCoverShortcut(options, key, checked))}

@@ -1,548 +1,175 @@
 "use client";
 
-import type { BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions } from "@/sdk/Api";
-import type { ManagementSource } from "@/features/management/api";
 import type { DestroyableProps } from "@/components/bakaui/types";
-import type { PropertyMap } from "@/components/types";
+import type { ManagementSource } from "@/features/management/api";
 
-import {
-  AppstoreAddOutlined,
-  CloseOutlined,
-  DatabaseOutlined,
-  FullscreenOutlined,
-  LayoutOutlined,
-  PlayCircleOutlined,
-  ZoomInOutlined,
-} from "@ant-design/icons";
-import React, { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
-import { AiOutlineFieldNumber, AiOutlineSetting } from "react-icons/ai";
-import { BiCarousel } from "react-icons/bi";
-import _ from "lodash";
-import { ImEmbed } from "react-icons/im";
-import { Slider } from "@heroui/react";
+import {
+  LuAlertCircle,
+  LuCheckCircle2,
+  LuChevronDown,
+  LuLayoutGrid,
+  LuLoader2,
+  LuMousePointer2,
+  LuPanelLeft,
+  LuPlayCircle,
+  LuSettings2,
+  LuSlidersHorizontal,
+} from "react-icons/lu";
 
-import {
-  Button,
-  Checkbox,
-  Divider,
-  Modal,
-  ButtonGroup,
-  Input,
-  Tab,
-  Tabs,
-} from "@/components/bakaui";
-import { CoverFit, PropertyPool } from "@/sdk/constants";
-import CoverOperationsSettings from "@/components/Resource/components/Operations/CoverOperationsSettings";
-import QuickSetPropertyConfig from "@/components/Resource/components/QuickSetPropertyConfig";
-import ResourceDetailLayoutConfigModal from "@/components/ResourceDetailLayoutConfigModal";
-import {
-  useFilterOptionsThreshold,
-  DEFAULT_FILTER_OPTIONS_THRESHOLD,
-} from "@/hooks/useFilterOptionsThreshold";
-import BApi from "@/sdk/BApi";
-import { useUiOptionsStore, useUiStyleOptionsStore } from "@/stores/options";
-import { buildLogger } from "@/components/utils";
-import PropertySelector from "@/components/PropertySelector";
+import { Button, Modal } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import BriefProperty from "@/components/Chips/Property/BriefProperty";
-import PlaybackPrioritySettings from "./PlaybackPrioritySettings";
-import { cssVariableGroups } from "@/cons/uiStyleVariables";
+import { ResourceOwnerScopeProvider } from "@/features/management/resourceContext";
+import ResourceCardSettings from "./ResourceCardSettings";
+import {
+  DetailFilterSettings,
+  PlaybackSettings,
+  ShortcutSettings,
+} from "./ResourceBehaviorSettings";
+import { ResourceSettingsProvider, useResourceSettingsStatus } from "./resourceSettingsState";
+import "./resourceSettings.scss";
 
-type Props = {
-  className?: string;
-  sources?: readonly ManagementSource[];
+type LauncherProps = { className?: string; sources?: readonly ManagementSource[] };
+type ModalProps = Pick<LauncherProps, "sources"> &
+  DestroyableProps & { initialTab?: "general" | "playback" };
+
+const sections = {
+  cards: LuLayoutGrid,
+  playback: LuPlayCircle,
+  actions: LuMousePointer2,
+  details: LuPanelLeft,
 };
+type Section = keyof typeof sections;
 
-const log = buildLogger("MiscellaneousOptions");
-
-const MinResourceColCount = 3;
-const DefaultResourceColCount = 6;
-const MaxResourceColCount = 12;
-
-type ModalProps = Pick<Props, "sources"> &
-  DestroyableProps & {
-    initialTab?: "general" | "playback";
-  };
-
-export const ResourceSettingsModal = ({
-  sources,
-  initialTab = "general",
-  onDestroyed,
-}: ModalProps) => {
+function SaveFeedback() {
   const { t } = useTranslation();
-  const { createPortal } = useBakabaseContext();
-  const uiOptionsStore = useUiOptionsStore();
-  const uiStyleOptionsStore = useUiStyleOptionsStore();
-  const cssOverwrites = uiStyleOptionsStore.data?.cssVariableOverwrites ?? {};
-  const resourceUiOptions = uiOptionsStore.data?.resource;
-  const currentColCount = resourceUiOptions?.colCount ?? DefaultResourceColCount;
-  const [propertyMap, setPropertyMap] = useState<PropertyMap>();
-  const [filterOptionsThreshold, setFilterOptionsThreshold] = useFilterOptionsThreshold();
-  // Local slider values for immediate visual feedback during drag
-  const [localSliderValues, setLocalSliderValues] = useState<Record<string, number>>({});
+  const status = useResourceSettingsStatus();
+  const Icon =
+    status === "failed" ? LuAlertCircle : status === "saving" ? LuLoader2 : LuCheckCircle2;
+  return (
+    <span className="resource-settings-save" data-status={status} role="status">
+      <Icon aria-hidden />
+      {t(`resource.settings.save.${status}`)}
+    </span>
+  );
+}
 
-  const navigate = useNavigate();
+export function ResourceSettingsModal({ sources, initialTab, onDestroyed }: ModalProps) {
+  const { t } = useTranslation();
+  const [page, setPage] = useState<Section>(initialTab === "playback" ? "playback" : "cards");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [visible, setVisible] = useState(true);
+  const mobileToggle = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLElement>(null);
+  const titleId = useId();
+  const sectionId = useId();
+  const navId = useId();
+  const ActiveIcon = sections[page];
 
-  const loadProperties = async () => {
-    const psr = (await BApi.property.getPropertiesByPool(PropertyPool.All)).data || [];
-    const ps = _.mapValues(
-      _.groupBy(psr, (x) => x.pool),
-      (v) => _.keyBy(v, (x) => x.id),
-    );
-
-    setPropertyMap(ps);
+  const selectPage = (next: Section) => {
+    setPage(next);
+    setMenuOpen(false);
+    if (menuOpen) mobileToggle.current?.focus({ preventScroll: true });
+    if (content.current) content.current.scrollTop = 0;
   };
-
-  const patchOptions = async (
-    options: Partial<BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions>,
-  ) => {
-    await uiOptionsStore.patch({ resource: { ...resourceUiOptions, ...options } });
-  };
-
-  const renderGeneralTab = () => (
-    <div className={"flex flex-col gap-1"}>
-      <div className={"flex items-center gap-1"}>
-        <div className={"text-sm"}>{t<string>("resource.display.columnCount")}</div>
-        <div className={"flex flex-wrap gap-1"}>
-          <ButtonGroup>
-            {Array.from(
-              { length: MaxResourceColCount - MinResourceColCount + 1 },
-              (_, idx) => idx + MinResourceColCount,
-            ).map((num) => (
-              <Button
-                key={num}
-                color={currentColCount === num ? "primary" : "default"}
-                size={"sm"}
-                onPress={() => patchOptions({ colCount: num })}
-              >
-                {num}
-              </Button>
-            ))}
-          </ButtonGroup>
-        </div>
-      </div>
-
-      <div>
-        <Checkbox
-          isSelected={!resourceUiOptions?.disableMediaPreviewer}
-          size="sm"
-          onValueChange={(checked) => patchOptions({ disableMediaPreviewer: !checked })}
-        >
-          <div className={"flex items-center gap-1"}>
-            <PlayCircleOutlined className={"text-base"} />
-            {t<string>("resource.display.previewFiles")}
-          </div>
-        </Checkbox>
-      </div>
-
-      <div>
-        <Checkbox
-          isSelected={!!resourceUiOptions?.autoSelectFirstPlayableFile}
-          size="sm"
-          onValueChange={(checked) => patchOptions({ autoSelectFirstPlayableFile: checked })}
-        >
-          <div className={"flex items-center gap-1"}>
-            <PlayCircleOutlined className={"text-base"} />
-            {t<string>("resource.display.autoSelectFile")}
-          </div>
-        </Checkbox>
-      </div>
-
-      <div>
-        <Checkbox
-          isSelected={!resourceUiOptions?.disablePlayableFileCache}
-          size="sm"
-          onValueChange={(checked) => patchOptions({ disablePlayableFileCache: !checked })}
-        >
-          <div className={"flex items-center gap-1"}>
-            <DatabaseOutlined className={"text-base"} />
-            {t<string>("resource.display.usePlayableFileCache")}
-          </div>
-        </Checkbox>
-      </div>
-
-      <div className={"flex flex-col gap-1"}>
-        <Checkbox
-          isSelected={resourceUiOptions?.inlineDisplayName}
-          size="sm"
-          onValueChange={(checked) => patchOptions({ inlineDisplayName: checked })}
-        >
-          <div className={"flex items-center gap-1"}>
-            <ImEmbed className={"text-base"} />
-            {t<string>("resource.display.inlineNameTags")}
-          </div>
-        </Checkbox>
-        <div className={"opacity-60 text-sm"}>
-          {t<string>("resource.display.inlineNameTagsDesc")}
-        </div>
-      </div>
-
-      <div>
-        <Checkbox
-          isSelected={!!resourceUiOptions?.displayResourceId}
-          size="sm"
-          onValueChange={(checked) => patchOptions({ displayResourceId: checked })}
-        >
-          <div className={"flex items-center gap-1"}>
-            <AiOutlineFieldNumber className={"text-base"} />
-            {t<string>("resource.display.showResourceId")}
-          </div>
-        </Checkbox>
-      </div>
-
-      <div>
-        <Checkbox
-          isSelected={!!resourceUiOptions?.hideResourceBorder}
-          size="sm"
-          onValueChange={(checked) => patchOptions({ hideResourceBorder: checked })}
-        >
-          <div className={"flex items-center gap-1"}>
-            {t<string>("resource.display.hideResourceBorder")}
-          </div>
-        </Checkbox>
-      </div>
-
-      <div>
-        <Checkbox
-          isSelected={!!resourceUiOptions?.hideHealthScore}
-          size="sm"
-          onValueChange={(checked) => patchOptions({ hideHealthScore: checked })}
-        >
-          <div className={"flex items-center gap-1"}>
-            {t<string>("resource.display.hideHealthScore")}
-          </div>
-        </Checkbox>
-      </div>
-
-      <div className={"flex items-center gap-2"}>
-        <div className={"text-sm"}>{t("resource.display.filterOptionsCollapseThreshold")}</div>
-        <Input
-          className="w-20"
-          min={1}
-          size="sm"
-          type="number"
-          value={filterOptionsThreshold.toString()}
-          onValueChange={(value) => {
-            const num = parseInt(value, 10);
-
-            if (!isNaN(num) && num > 0) {
-              setFilterOptionsThreshold(num);
-            }
-          }}
-        />
-        <Button
-          size="sm"
-          variant="flat"
-          onPress={() => setFilterOptionsThreshold(DEFAULT_FILTER_OPTIONS_THRESHOLD)}
-        >
-          {t("resource.display.reset")}
-        </Button>
-        <span className="text-xs text-default-400">
-          {t("resource.display.filterOptionsCollapseThresholdDesc")}
-        </span>
-      </div>
-    </div>
-  );
-
-  // ==================== Context Menu Tab ====================
-
-  const renderContextMenuTab = () => (
-    <QuickSetPropertyConfig
-      autoAddRecentPropertyValues={resourceUiOptions?.autoAddRecentPropertyValues}
-      items={resourceUiOptions?.customContextMenuItems ?? []}
-      onAutoAddChange={(value) => patchOptions({ autoAddRecentPropertyValues: value })}
-      onChange={(items) => patchOptions({ customContextMenuItems: items })}
-    />
-  );
-
-  const renderCoverTab = () => (
-    <div className={"flex flex-col gap-1"}>
-      <div className="mb-2 rounded-lg bg-default-50 p-3">
-        <Checkbox
-          isSelected={resourceUiOptions?.useNameAsCover ?? false}
-          size="sm"
-          onValueChange={(checked) => patchOptions({ useNameAsCover: checked })}
-        >
-          {t("resource.display.useNameAsCover")}
-        </Checkbox>
-        <p className="mt-1 pl-6 text-xs text-default-500">
-          {t("resource.display.useNameAsCoverDescription")}
-        </p>
-      </div>
-      <div>
-        <Checkbox
-          isSelected={resourceUiOptions?.coverFit === CoverFit.Cover}
-          size="sm"
-          onValueChange={(checked) =>
-            patchOptions({ coverFit: checked ? CoverFit.Cover : CoverFit.Contain })
-          }
-        >
-          <div className={"flex items-center gap-1"}>
-            <FullscreenOutlined className={"text-base"} />
-            {t<string>("resource.display.fillCover")}
-          </div>
-        </Checkbox>
-      </div>
-
-      <div>
-        <Checkbox
-          isSelected={!!resourceUiOptions?.showBiggerCoverWhileHover}
-          size="sm"
-          onValueChange={(checked) => patchOptions({ showBiggerCoverWhileHover: checked })}
-        >
-          <div className={"flex items-center gap-1"}>
-            <ZoomInOutlined className={"text-base"} />
-            {t<string>("resource.display.hoverLargeCover")}
-          </div>
-        </Checkbox>
-      </div>
-
-      <div>
-        <Checkbox
-          isSelected={!resourceUiOptions?.disableCoverCarousel}
-          size="sm"
-          onValueChange={(checked) => patchOptions({ disableCoverCarousel: !checked })}
-        >
-          <div className={"flex items-center gap-1"}>
-            <BiCarousel className={"text-base"} />
-            {t<string>("resource.display.coverCarousel")}
-          </div>
-        </Checkbox>
-      </div>
-
-      <div className={"flex flex-col gap-1"}>
-        <Checkbox
-          isSelected={!resourceUiOptions?.disableCoverCache}
-          size="sm"
-          onValueChange={(checked) => patchOptions({ disableCoverCache: !checked })}
-        >
-          <div className={"flex items-center gap-1"}>
-            <DatabaseOutlined className={"text-base"} />
-            {t<string>("resource.display.useCoverCache")}
-          </div>
-        </Checkbox>
-        <div>
-          <span className={"opacity-60 text-sm"}>{t<string>("resource.display.useCacheDesc")}</span>
-          <Button
-            color="primary"
-            size={"sm"}
-            variant={"light"}
-            onClick={() => {
-              navigate("/cache");
-            }}
-          >
-            {t<string>("resource.display.manageCache")}
-          </Button>
-        </div>
-      </div>
-
-      <Divider />
-
-      <CoverOperationsSettings options={resourceUiOptions} onChange={patchOptions} />
-
-      <Divider />
-
-      <div className={"flex flex-col gap-1"}>
-        <div className={"flex items-center gap-2"}>
-          <AppstoreAddOutlined className={"text-base"} />
-          <div className={"text-sm"}>{t<string>("resource.display.properties")}</div>
-          <div className={"text-sm text-default-500"}>
-            {t<string>("resource.display.selectedProperties")}:{" "}
-            {resourceUiOptions?.displayProperties?.length ?? 0}
-          </div>
-          <Button
-            size={"sm"}
-            variant={"flat"}
-            onPress={() => {
-              const selection = (resourceUiOptions?.displayProperties ?? []).map((k) => ({
-                id: k.id,
-                pool: k.pool as any,
-              }));
-
-              createPortal(PropertySelector, {
-                v2: true,
-                selection,
-                multiple: true,
-                pool: PropertyPool.All,
-                onSubmit: async (selected) => {
-                  patchOptions({
-                    displayProperties: selected.map((p: any) => ({ id: p.id, pool: p.pool })),
-                  });
-                },
-              });
-            }}
-          >
-            {t<string>("resource.display.selectProperties")}
-          </Button>
-        </div>
-        <div className={"flex items-center flex-wrap gap-1"}>
-          {resourceUiOptions?.displayProperties?.map((p) => {
-            const property = propertyMap?.[p.pool as PropertyPool]?.[p.id];
-
-            if (!property) return null;
-
-            return (
-              <div key={`${p.pool}-${p.id}`} className={"flex items-center gap-1"}>
-                <BriefProperty fields={["pool", "name"]} property={property} showPoolChip={false} />
-                <Button
-                  isIconOnly
-                  color="danger"
-                  size={"sm"}
-                  variant={"light"}
-                  onPress={() => {
-                    patchOptions({
-                      displayProperties: resourceUiOptions?.displayProperties?.filter(
-                        (pp) => pp.id !== p.id && pp.pool !== p.pool,
-                      ),
-                    });
-                  }}
-                >
-                  <CloseOutlined />
-                </Button>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderDetailLayoutTab = () => (
-    <div className={"flex flex-col items-start gap-2"}>
-      <div className={"text-xs text-default-500 leading-5"}>
-        {t<string>("resource.detailLayout.description")}
-      </div>
-      <Button
-        size={"sm"}
-        startContent={<LayoutOutlined className={"text-base"} />}
-        variant={"flat"}
-        onPress={() => {
-          createPortal(ResourceDetailLayoutConfigModal, {});
-        }}
-      >
-        {t<string>("resource.detailLayout.adjustLayout")}
-      </Button>
-    </div>
-  );
-
-  const renderStyleTab = () => (
-    <div className={"flex flex-col gap-4"}>
-      {cssVariableGroups.map((group) => (
-        <div key={group.labelKey} className={"flex flex-col gap-2"}>
-          <div className={"text-sm font-medium"}>{t<string>(group.labelKey)}</div>
-          {group.variables.map((def) => {
-            const storeValue = parseFloat(cssOverwrites[def.name] ?? def.defaultValue);
-            const displayValue = localSliderValues[def.name] ?? storeValue;
-
-            return (
-              <div key={def.name} className={"flex items-center gap-4"}>
-                <div className={"text-sm whitespace-nowrap shrink-0"}>
-                  {t<string>(def.labelKey)}
-                </div>
-                <Slider
-                  aria-label={t<string>(def.labelKey)}
-                  className={"max-w-48"}
-                  maxValue={def.max}
-                  minValue={def.min}
-                  size="sm"
-                  step={def.step}
-                  value={displayValue}
-                  onChange={(value) => {
-                    const v = Array.isArray(value) ? value[0] : value;
-
-                    setLocalSliderValues((prev) => ({ ...prev, [def.name]: v }));
-                    document.documentElement.style.setProperty(def.name, `${v}${def.unit}`);
-                  }}
-                  onChangeEnd={(value) => {
-                    const v = Array.isArray(value) ? value[0] : value;
-
-                    setLocalSliderValues((prev) => {
-                      const next = { ...prev };
-
-                      delete next[def.name];
-
-                      return next;
-                    });
-                    uiStyleOptionsStore.patch({
-                      cssVariableOverwrites: {
-                        ...cssOverwrites,
-                        [def.name]: `${v}${def.unit}`,
-                      },
-                    });
-                  }}
-                />
-                <span className="text-xs text-default-400 shrink-0">
-                  {displayValue}
-                  {def.unit}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
 
   return (
-    <Modal
-      footer={false}
-      size="4xl"
-      title={t<string>("resource.display.title")}
-      defaultVisible
-      onDestroyed={onDestroyed}
-    >
-      <Tabs
-        disableAnimation
-        defaultSelectedKey={initialTab}
-        aria-label={t("resource.display.title")}
-        onSelectionChange={(tab) => {
-          if (tab === "cover" && !propertyMap) void loadProperties().catch(() => {});
+    <ResourceSettingsProvider>
+      <Modal
+        aria-label={t("resource.settings.title")}
+        aria-labelledby={titleId}
+        classNames={{
+          base: "resource-settings-modal",
+          header: "resource-settings-header",
+          body: "resource-settings-body",
+          closeButton: "resource-settings-close",
         }}
+        footer={false}
+        size="5xl"
+        visible={visible}
+        onClose={() => setVisible(false)}
+        onDestroyed={onDestroyed}
+        title={
+          <div className="resource-settings-titlebar">
+            <span className="resource-settings-mark">
+              <LuSlidersHorizontal aria-hidden />
+            </span>
+            <h2 id={titleId}>{t("resource.settings.title")}</h2>
+          </div>
+        }
       >
-        <Tab key="general" title={t<string>("resource.display.tab.general")}>
-          {renderGeneralTab()}
-        </Tab>
-        <Tab key="playback" title={t<string>("resource.playOrder.tab")}>
-          <PlaybackPrioritySettings sources={sources} />
-        </Tab>
-        <Tab key="cover" title={t<string>("resource.display.tab.cover")}>
-          {renderCoverTab()}
-        </Tab>
-        <Tab key="detailLayout" title={t<string>("resource.display.tab.detailLayout")}>
-          {renderDetailLayoutTab()}
-        </Tab>
-        <Tab key="contextMenu" title={t<string>("resource.display.tab.contextMenu")}>
-          {renderContextMenuTab()}
-        </Tab>
-        <Tab key="style" title={t<string>("resource.display.tab.style")}>
-          {renderStyleTab()}
-        </Tab>
-      </Tabs>
-    </Modal>
+        <SaveFeedback />
+        <div className="resource-settings-workspace">
+          <nav aria-label={t("resource.settings.categories")} className="resource-settings-nav">
+            <Button
+              ref={mobileToggle}
+              size="sm"
+              variant="light"
+              className="resource-settings-nav-toggle"
+              aria-label={t("resource.settings.chooseCategory")}
+              aria-expanded={menuOpen}
+              aria-controls={navId}
+              onPress={() => setMenuOpen(!menuOpen)}
+            >
+              <ActiveIcon aria-hidden />
+              {t(`resource.settings.${page}.title`)}
+              <LuChevronDown aria-hidden />
+            </Button>
+            <div className="resource-settings-sections" id={navId} data-open={menuOpen}>
+              {(Object.keys(sections) as Section[]).map((key) => {
+                const Icon = sections[key];
+                return (
+                  <Button
+                    key={key}
+                    className="resource-settings-section"
+                    size="sm"
+                    variant="light"
+                    aria-current={key === page ? "page" : undefined}
+                    onPress={() => selectPage(key)}
+                  >
+                    <Icon aria-hidden />
+                    {t(`resource.settings.${key}.title`)}
+                  </Button>
+                );
+              })}
+            </div>
+          </nav>
+          <section ref={content} className="resource-settings-content" aria-labelledby={sectionId}>
+            <header className="resource-settings-page-heading">
+              <h3 id={sectionId}>{t(`resource.settings.${page}.title`)}</h3>
+              <p>{t(`resource.settings.${page}.description`)}</p>
+            </header>
+            {page === "playback" ? (
+              <PlaybackSettings sources={sources} />
+            ) : (
+              <ResourceOwnerScopeProvider scope={undefined}>
+                {page === "cards" && <ResourceCardSettings onClose={() => setVisible(false)} />}
+                {page === "actions" && <ShortcutSettings />}
+                {page === "details" && <DetailFilterSettings />}
+              </ResourceOwnerScopeProvider>
+            )}
+          </section>
+        </div>
+      </Modal>
+    </ResourceSettingsProvider>
   );
-};
+}
 
-const MiscellaneousOptions = ({ className, sources }: Props) => {
+export default function MiscellaneousOptions({ className, sources }: LauncherProps) {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
-
   return (
     <Button
       isIconOnly
-      aria-label={t("resource.display.title")}
+      aria-label={t("resource.settings.title")}
       className={className}
-      title={t("resource.display.title")}
+      title={t("resource.settings.title")}
       size="sm"
       variant="light"
       onPress={() => createPortal(ResourceSettingsModal, { sources })}
     >
-      <AiOutlineSetting className="text-xl" />
+      <LuSettings2 className="text-xl" aria-hidden />
     </Button>
   );
-};
-
-MiscellaneousOptions.displayName = "MiscellaneousOptions";
-
-export default MiscellaneousOptions;
+}
