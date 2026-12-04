@@ -100,10 +100,10 @@ jobs:
           OUTPUT: cliff.context.initial.json
 
       - name: Enrich cliff context
-        id: ctx
         uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          retries: 3
           result-encoding: string
           script: |
             const fs = require('node:fs');
@@ -184,27 +184,32 @@ jobs:
               }
             }
 
-            // Also collect from PR descriptions associated with each commit.
-            const prChecked = new Set();
-            for (const commit of Array.isArray(initial.commits) ? initial.commits : []) {
-              if (!commit.id || prChecked.has(commit.id)) continue;
-              prChecked.add(commit.id);
-              try {
-                const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
-                  owner, repo, commit_sha: commit.id
-                });
-                for (const pr of prs) {
-                  const found = collectMatches(pr.body);
-                  if (found.size > 0) {
-                    commitIssues[commit.id] ??= new Set();
-                    for (const n of found) {
-                      numberSet.add(n);
-                      commitIssues[commit.id].add(n);
-                    }
+            // A stable release can span hundreds of commits. Batch their PR lookups
+            // so issue enrichment stays within the workflow token's API quota.
+            const commitIds = [...new Set(initial.commits.map(c => c.id).filter(Boolean))];
+            for (let start = 0; start < commitIds.length; start += 25) {
+              const batch = commitIds.slice(start, start + 25);
+              const fields = batch.map((sha, i) => `
+                c${i}: object(oid: ${JSON.stringify(sha)}) {
+                  ... on Commit { associatedPullRequests(first: 10) { nodes { body } pageInfo { hasNextPage } } }
+                }`).join('\n');
+              const { repository } = await github.graphql(`
+                query ($owner: String!, $repo: String!) {
+                  repository(owner: $owner, name: $repo) { ${fields} }
+                }`, { owner, repo });
+              for (const [i, sha] of batch.entries()) {
+                const connection = repository[`c${i}`]?.associatedPullRequests;
+                if (!connection) throw new Error(`Could not look up pull requests for ${sha}`);
+                const pulls = connection.pageInfo.hasNextPage
+                  ? await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit,
+                      { owner, repo, commit_sha: sha, per_page: 100 })
+                  : connection.nodes;
+                for (const pr of pulls) {
+                  for (const n of collectMatches(pr.body)) {
+                    numberSet.add(n);
+                    (commitIssues[sha] ??= new Set()).add(n);
                   }
                 }
-              } catch (e) {
-                core.warning(`Failed to fetch PRs for commit ${commit.id}: ${e.message}`);
               }
             }
 
@@ -241,6 +246,7 @@ jobs:
                   }
                 }
               } catch (e) {
+                if (e.status !== 404 && e.status !== 410) throw e;
                 core.warning(`Failed to fetch issue #${num}: ${e.message}`);
               }
             }
@@ -279,9 +285,7 @@ jobs:
             }
             const json = JSON.stringify([initial]);
             fs.writeFileSync('cliff.context.enriched.json', json);
-            core.setOutput('context', json);
-            core.setOutput('context_path', 'cliff.context.enriched.json');
-            console.log(JSON.stringify(initial, null, 2));
+            core.info(`Collected ${initial.commits.length} commits and ${numberSet.size} linked issues.`);
 
       - name: Generate final changelog (with context)
         id: cliff_final
@@ -293,23 +297,25 @@ jobs:
         env:
           OUTPUT: CHANGELOG_${{ inputs.version }}.md
 
-      - name: Append upgrade notice to changelog
+      - name: Assemble release notes
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          CHANGELOG="CHANGELOG_${{ inputs.version }}.md"
-
-          # Check if .github/UPGRADE_NOTICE.md exists and append it
-          if [ -f ".github/UPGRADE_NOTICE.md" ]; then
-            echo "" >> "$CHANGELOG"
-            cat ".github/UPGRADE_NOTICE.md" >> "$CHANGELOG"
-            echo "Appended upgrade notice to changelog"
-          fi
-
-      - name: Upload changelog artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: changelog-md
-          path: CHANGELOG_${{ inputs.version }}.md
+          CHANGELOG="CHANGELOG_${VERSION}.md"
+          HIGHLIGHTS=".github/release-notes/${VERSION}.md"
+          {
+            if [ -f "$HIGHLIGHTS" ]; then
+              cat "$HIGHLIGHTS"
+              echo
+            fi
+            if [ -f .github/UPGRADE_NOTICE.md ]; then
+              cat .github/UPGRADE_NOTICE.md
+              echo
+            fi
+            cat "$CHANGELOG"
+          } > "${CHANGELOG}.tmp"
+          mv "${CHANGELOG}.tmp" "$CHANGELOG"
 
       - name: Download Velopack artifacts
         uses: actions/download-artifact@v4
@@ -380,7 +386,6 @@ jobs:
         shell: bash
         run: |
           VERSION="${{ inputs.version }}"
-          CDN_BASE="https://cdn-public.anobaka.com/app/bakabase"
           CHANGELOG="CHANGELOG_${VERSION}.md"
 
           {
@@ -390,10 +395,6 @@ jobs:
             echo "> Aliyun CDN links are provided below. You can also download from the GitHub Assets section at the bottom of this page."
             echo ">"
             echo "> 下方提供阿里云 CDN 下载链接，也可从本页底部的 GitHub Assets 中下载。"
-            echo ""
-            echo "Auto-update is available via **Settings > System** (installer version required)."
-            echo ""
-            echo "可通过程序内【系统】-【配置】界面一键更新（需使用安装版）。"
             echo ""
           } >> "$CHANGELOG"
 
@@ -443,6 +444,12 @@ jobs:
           echo "--- Generated changelog with download links ---"
           cat "$CHANGELOG"
 
+      - name: Upload changelog artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: changelog-md
+          path: CHANGELOG_${{ inputs.version }}.md
+
       - name: Determine release tag
         id: release_tag
         run: |
@@ -451,7 +458,7 @@ jobs:
           else
             TAG="v${{ inputs.version }}"  # fallback to computed version
           fi
-          echo "name=$TAG" >> $GITHUB_OUTPUT
+          echo "name=$TAG" >> "$GITHUB_OUTPUT"
           echo "Resolved release tag: $TAG"
 
       - name: Determine prerelease flag
@@ -459,9 +466,9 @@ jobs:
         run: |
           v="$(echo "${{ inputs.version }}" | tr '[:upper:]' '[:lower:]')"
           if [[ "$v" == *beta* || "$v" == *rc* ]]; then
-            echo "prerelease=true" >> $GITHUB_OUTPUT
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
           else
-            echo "prerelease=false" >> $GITHUB_OUTPUT
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload release assets
