@@ -4,7 +4,7 @@
 
 Bakabase turns folders of anime, comics, films, audio and artwork into a searchable media library. Find everything by a favorite artist, pick a film by tag, or see which season is missing subtitles.
 
-[Download the stable release](https://github.com/anobaka/Bakabase/releases/latest) · [Features](#features) · [Installation and updates](#installation-and-updates) · [2.4 beta preview](#features-in-development)
+[Download the stable release](https://github.com/anobaka/Bakabase/releases/latest) · [Features](#features) · [Usage scenarios](#usage-scenarios) · [Installation and updates](#installation-and-updates) · [2.4 beta preview](#features-in-development)
 
 ![The Bakabase media library](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v23/hero.png)
 
@@ -31,6 +31,16 @@ Bakabase turns folders of anime, comics, films, audio and artwork into a searcha
 ![Previewing media in the built-in player](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/1-resource-media-player.png)
 
 </details>
+
+## Usage scenarios
+
+| What do you want to do? | Where to start |
+| --- | --- |
+| Organize and play on the computer that can access your files | [Start the all-in-one desktop app](docs/usage-scenarios.en.md#organize-and-play-on-one-computer). Choose a folder on a local drive or a NAS share the computer can open. |
+| Keep the library available when your everyday PC is off | [Run Docker on the NAS](docs/usage-scenarios.en.md#run-the-library-directly-on-the-nas). Mount the NAS’s local media directory into the container. |
+| Use a separate always-on server to index files stored on the NAS | [Run Docker on a separate server](docs/usage-scenarios.en.md#run-docker-on-a-separate-server). Mount the NAS share on the server, then pass that mount point into the container. |
+
+Both Docker setups support browsing on the web. To open sidecar subtitles in your own player or comic archives in a reader on the viewing PC, see the [Docker and NAS playback guide](docs/docker-nas-playback.en.md).
 
 ## Installation and Updates
 
