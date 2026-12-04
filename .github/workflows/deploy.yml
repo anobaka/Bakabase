@@ -4,8 +4,8 @@ on:
   # Auto-deploy every push to main and to the release branches: a main push
   # publishes a beta, a release/v* push publishes the corresponding stable.
   # Nothing here inspects the branch to decide a version — version.json owns
-  # that and the whole pipeline reads it through nbgv (main is currently
-  # "2.4.0-beta.{height}", so each commit gets its own beta number).
+  # that and the whole pipeline reads it through nbgv. On main the beta
+  # version includes {height}, so each commit gets its own beta number.
   #
   # CI does not gate this: ci.yml runs on pull_request only and is a required
   # status check via branch protection, so whatever lands on main was already
@@ -45,8 +45,8 @@ jobs:
         # Both push and workflow_dispatch run in the context of the target
         # commit itself, so github.ref / github.sha already point at it.
         run: |
-          echo "ref=${{ github.ref }}" >> $GITHUB_OUTPUT
-          echo "sha=${{ github.sha }}" >> $GITHUB_OUTPUT
+          echo "ref=${{ github.ref }}" >> "$GITHUB_OUTPUT"
+          echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -76,16 +76,16 @@ jobs:
             # strip leading 'v' or 'V' from tag when setting version
             TAG_NO_V="${TAG_NAME#v}"
             TAG_NO_V="${TAG_NO_V#V}"
-            echo "version=${TAG_NO_V}" >> $GITHUB_OUTPUT
-            echo "is_tag=true" >> $GITHUB_OUTPUT
+            echo "version=${TAG_NO_V}" >> "$GITHUB_OUTPUT"
+            echo "is_tag=true" >> "$GITHUB_OUTPUT"
           else
             # Clean up version: remove trailing .0 for first beta (e.g., 2.2.0-beta.0 -> 2.2.0-beta)
             VERSION="${{ env.NBGV_CloudBuildNumber }}"
             if [[ "$VERSION" =~ ^(.+-[a-zA-Z]+)\.0$ ]]; then
               VERSION="${BASH_REMATCH[1]}"
             fi
-            echo "version=${VERSION}" >> $GITHUB_OUTPUT
-            echo "is_tag=false" >> $GITHUB_OUTPUT
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "is_tag=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Debug prepare context
         run: |

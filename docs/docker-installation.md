@@ -1,6 +1,6 @@
 # Docker 服务端安装
 
-Docker 版适合在 NAS 或服务器上持续运行媒体库。它包含服务端和网页界面，可通过浏览器访问，也可以由另一台电脑上的 Bakabase 一体版配对后管理。2.4 测试版的 Docker 服务端也能管理已授权的其他设备，但没有桌面窗口，不能启动浏览器所在电脑的本机播放器；详见[统一多设备管理](multi-device-management.md)。
+Docker 版适合在 NAS 或服务器上持续运行媒体库。它包含服务端和网页界面，可通过浏览器访问，也可以由另一台电脑上的 Bakabase 一体版配对后管理。2.4.0 的 Docker 服务端也能管理已授权的其他设备。要启动观看电脑上的播放器，请在那台电脑上使用桌面一体版。[统一多设备管理](multi-device-management.md)
 
 想在另一台电脑上用自己的播放器加载外挂字幕，或用阅读器打开压缩漫画，见 [NAS 挂载、本机播放与常见问题](docker-nas-playback.md)。
 
@@ -8,12 +8,12 @@ Docker 版适合在 NAS 或服务器上持续运行媒体库。它包含服务�
 
 官方镜像和已发布标签见 [Docker Hub](https://hub.docker.com/r/anobaka/bakabase/tags)。镜像使用明确的版本标签，**没有 `latest` 标签**。
 
-下方的 `<VERSION>` 必须先替换为 Docker Hub 中已经发布的版本标签。例如 `2.3.0` 为正式版，`2.4.0-beta.489` 为测试版；这些只是版本示例，安装时请按需选择。多设备互联和数据导入需要包含这些功能的版本，旧的 `2.3.0` 正式版不具备本文的完整流程。
+以下示例使用正式版 `anobaka/bakabase:2.4.0`，支持本文的多设备互联和数据导入流程。要安装其他版本，请替换为 Docker Hub 上对应的已发布标签。
 
 本仓库的发布流程会分别构建、验证 `linux/amd64` 和 `linux/arm64`，再发布到同一个版本标签。**工作树里的改动不代表 Docker Hub 的旧标签已有 ARM 镜像**；选择版本时先检查：
 
 ```sh
-docker buildx imagetools inspect "anobaka/bakabase:<VERSION>"
+docker buildx imagetools inspect "anobaka/bakabase:2.4.0"
 ```
 
 包含 `linux/arm64` 的标签可在 Apple Silicon 的 Docker 环境中直接运行，无需 x64 模拟。Docker 在 macOS 上运行的是 Linux 容器，因此这里用 `linux/arm64`，不是 `osx-arm64`。若旧标签只有 `linux/amd64`，可以显式指定该平台进行模拟，或按下文从源码构建 ARM 镜像。
@@ -26,13 +26,13 @@ docker buildx imagetools inspect "anobaka/bakabase:<VERSION>"
 BAKABASE_DATA_DIR="/absolute/path/to/bakabase-data"
 ```
 
-将以下内容保存为 `compose.yaml`，替换镜像版本：
+将以下内容保存为 `compose.yaml`。
 
 ```yaml
 name: bakabase
 services:
   server:
-    image: "anobaka/bakabase:<VERSION>"
+    image: "anobaka/bakabase:2.4.0"
     restart: unless-stopped
     stop_grace_period: 60s
     ports:
@@ -80,7 +80,7 @@ docker run -d \
   -e API_LISTENING_PORTS=34567 \
   -e BAKABASE_DATA_DIR=/data \
   --mount "type=bind,source=${BAKABASE_DATA_DIR:?Set your existing absolute host data directory first},target=/data" \
-  "anobaka/bakabase:<VERSION>"
+  "anobaka/bakabase:2.4.0"
 ```
 
 ## 挂载媒体目录和保留数据

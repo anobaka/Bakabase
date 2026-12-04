@@ -2,7 +2,7 @@
 
 媒体文件放在 NAS 上时，Bakabase 的 Docker 容器既可以运行在 NAS 上，也可以运行在另一台服务器上。两种部署都可以让观看电脑直接从 NAS 打开原文件，用自己的播放器加载外挂字幕，或用漫画阅读器打开 CBZ。
 
-菜单以桌面端和服务端的 2.4.0-beta.935 为例。如果你只想在一台电脑上建库和播放，也可以直接启动桌面一体版。[比较使用方案](usage-scenarios.md) · [Docker 安装指南](docker-installation.md)
+菜单以2.4.0 正式版的桌面端和服务端 为例。如果你只想在一台电脑上建库和播放，也可以直接启动桌面一体版。[比较使用方案](usage-scenarios.md) · [Docker 安装指南](docker-installation.md)
 
 ## 1. 按 Docker 部署位置挂载媒体目录
 
