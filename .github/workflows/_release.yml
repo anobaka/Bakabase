@@ -89,15 +89,23 @@ jobs:
             core.info(`Current: ${current} (prerelease=${isPrerelease}), Previous: ${prev}`);
             core.setOutput('previous_tag', prev);
 
-      - name: Generate initial context (git-cliff)
-        id: cliff_initial
-        uses: orhun/git-cliff-action@v4
-        with:
-          config: cliff.toml
-          args: -v ${{ steps.previous.outputs.previous_tag }}..${{ inputs.ref }} --context
-          version: v2.10.0
+      - name: Install git-cliff
+        run: |
+          archive="$RUNNER_TEMP/git-cliff.tar.gz"
+          curl --fail --location --silent --show-error --retry 3 \
+            https://github.com/orhun/git-cliff/releases/download/v2.10.0/git-cliff-2.10.0-x86_64-unknown-linux-musl.tar.gz \
+            -o "$archive"
+          echo "1cf5298984816684c408b365a3bf772422a69a40a37b694498e91b02e1825fd8  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" git-cliff-2.10.0/git-cliff
+          echo "$RUNNER_TEMP/git-cliff-2.10.0" >> "$GITHUB_PATH"
+
+      # The history for a stable release can be several MB. Keep the JSON on
+      # disk so Actions never needs to materialize it as a step output.
+      - name: Generate initial context
         env:
-          OUTPUT: cliff.context.initial.json
+          PREVIOUS_TAG: ${{ steps.previous.outputs.previous_tag }}
+          RELEASE_SHA: ${{ inputs.ref }}
+        run: git-cliff --config cliff.toml "$PREVIOUS_TAG..$RELEASE_SHA" --context --output cliff.context.initial.json
 
       - name: Enrich cliff context
         uses: actions/github-script@v7
@@ -287,15 +295,10 @@ jobs:
             fs.writeFileSync('cliff.context.enriched.json', json);
             core.info(`Collected ${initial.commits.length} commits and ${numberSet.size} linked issues.`);
 
-      - name: Generate final changelog (with context)
-        id: cliff_final
-        uses: orhun/git-cliff-action@v4
-        with:
-          config: cliff.toml
-          args: --from-context cliff.context.enriched.json
-          version: v2.10.0
+      - name: Generate final changelog
         env:
-          OUTPUT: CHANGELOG_${{ inputs.version }}.md
+          VERSION: ${{ inputs.version }}
+        run: git-cliff --config cliff.toml --from-context cliff.context.enriched.json --output "CHANGELOG_${VERSION}.md"
 
       - name: Assemble release notes
         shell: bash
