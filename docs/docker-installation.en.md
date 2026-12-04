@@ -2,6 +2,8 @@
 
 The 2.4 beta includes the server and browser interface in one Linux image for AMD64 and ARM64. Use Docker with the Compose plugin, Git, Bash and Python 3. On Windows, run the commands from WSL. [中文指南](docker-installation.md)
 
+To play films with sidecar subtitles or open comic archives on another computer, see [NAS mounts, local playback and troubleshooting](docker-nas-playback.en.md).
+
 ## Configure the image and storage
 
 For a fresh installation, clone the repository and copy the environment template. Run subsequent commands from the repository root.
@@ -19,7 +21,7 @@ BAKABASE_IMAGE=anobaka/bakabase:2.4.0-beta.896
 BAKABASE_DATA_DIR=/srv/bakabase/data
 ```
 
-Replace `/srv/bakabase/data` with your chosen directory. Compose mounts it at `/data`. To use existing media or save downloads, create `docker/compose.local.yaml` with the folders you need. Replace each `source` with an existing absolute host path. For NAS shares, mount the share on the Docker host first.
+Replace `/srv/bakabase/data` with your chosen directory. Compose mounts it at `/data`. To use existing media or save downloads, create `docker/compose.local.yaml` with the folders you need. Each `source` must be an existing absolute path on the Docker host. If Docker runs directly on the NAS, use its local media folder, for example `/volume1/Media`. If Docker runs on a separate server, mount the NAS share there over SMB or NFS and use that mount point, for example `/mnt/nas/media` on Linux or `/Volumes/Media` on macOS.
 
 ```yaml
 services:

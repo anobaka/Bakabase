@@ -4,7 +4,7 @@
 
 Bakabase 把散落在硬盘上的动画、漫画、电影、音声和图集整理成可搜索的媒体库。你可以查找同一位作者的作品，按标签挑一部电影，或找出哪一季动画还缺字幕。
 
-[下载正式版](https://github.com/anobaka/Bakabase/releases/latest) · [功能](#功能) · [安装与更新](#安装与更新) · [2.4 测试版预览](#开发中的功能)
+[下载正式版](https://github.com/anobaka/Bakabase/releases/latest) · [功能](#功能) · [使用方案](#使用方案) · [安装与更新](#安装与更新) · [2.4 测试版预览](#开发中的功能)
 
 ![Bakabase 媒体库界面](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v23/hero.png)
 
@@ -31,6 +31,16 @@ Bakabase 把散落在硬盘上的动画、漫画、电影、音声和图集整�
 ![内置播放器预览媒体](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/1-resource-media-player.png)
 
 </details>
+
+## 使用方案
+
+| 你想怎么用 | 从这里开始 |
+| --- | --- |
+| 在自己的电脑上整理、播放，同一台电脑能打开媒体文件 | [直接启动桌面一体版](docs/usage-scenarios.md#直接启动桌面一体版)。文件可以放在本机硬盘，也可以放在这台电脑已连接的 NAS 共享里。 |
+| 关掉日常使用的电脑后，仍能从其他设备访问媒体库 | [在 NAS 上运行 Docker](docs/usage-scenarios.md#在-nas-上运行-docker)。NAS 直接把本地媒体目录挂进容器。 |
+| 用已有的常开服务器运行 Bakabase，文件继续放在 NAS | [在独立服务器上运行 Docker](docs/usage-scenarios.md#在独立服务器上运行-docker)。先把 NAS 共享挂到服务器，再把挂载点挂进容器。 |
+
+两种 Docker 方案都支持通过网页浏览。如果想在观看电脑上用自己的播放器加载外挂字幕，或用阅读器打开压缩漫画，见 [Docker 媒体库的本机播放指南](docs/docker-nas-playback.md)。
 
 ## 安装与更新
 
