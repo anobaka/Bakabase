@@ -2,7 +2,7 @@
 
 Bakabase can index a media folder on your NAS while your desktop player opens the original files over the network. This lets your video player find subtitles beside a movie and your comic reader open a CBZ archive. The example below uses Docker on the NAS and a Windows playback PC. The same setup works with Docker on a separate server.
 
-The menus below use version 2.4.0-beta.935 of the desktop app and server. If you organize and play on one computer, you can also run the desktop app on its own. [Compare usage scenarios](usage-scenarios.en.md) · [Docker installation guide](docker-installation.en.md)
+The menus below use the 2.4.0 stable release of the desktop app and server. If you organize and play on one computer, you can also run the desktop app on its own. [Compare usage scenarios](usage-scenarios.en.md) · [Docker installation guide](docker-installation.en.md)
 
 ## One movie, three paths
 

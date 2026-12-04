@@ -4,7 +4,7 @@
 
 Bakabase turns folders of anime, comics, films, audio and artwork into a searchable media library. Find everything by a favorite artist, pick a film by tag, or see which season is missing subtitles.
 
-[Download the stable release](https://github.com/anobaka/Bakabase/releases/latest) · [Features](#features) · [Usage scenarios](#usage-scenarios) · [Installation and updates](#installation-and-updates) · [2.4 beta preview](#features-in-development)
+[Download the stable release](https://github.com/anobaka/Bakabase/releases/latest) · [Features](#features) · [Usage scenarios](#usage-scenarios) · [Installation and updates](#installation-and-updates) · [New in 2.4](#new-in-24)
 
 ![The Bakabase media library](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v23/hero.png)
 
@@ -50,22 +50,26 @@ Both Docker setups support browsing on the web. To open sidecar subtitles in you
 | macOS | Choose the `osx-arm64` package for Apple silicon or `osx-x64` for Intel. [Download the desktop app](https://github.com/anobaka/Bakabase/releases/latest) |
 | Linux / NAS | Run the server in Docker and open it in a browser. Choose a [published image tag](https://hub.docker.com/r/anobaka/bakabase/tags) and mount the application data and media separately. [2.4 Docker installation guide](docs/docker-installation.en.md) |
 
-**First launch on 2.4.** On desktop, choose a data folder and start an empty library or import a stopped installation. In Docker, open the full `Server setup:` link in the container logs. [Setup and data import (Chinese)](docs/setup.md)
+**Set up a new library.** The 2.4 desktop setup wizard lets you start an empty library or import data from a stopped installation. For a fresh Docker deployment, open the full `Server setup:` link in the container logs. [Setup and data import (Chinese)](docs/setup.md)
 
-**Updates.** In the installed desktop app, check **System → Configuration**. On 2.4, open **About and updates** and choose **Restart to update** once the download finishes. For Docker, stop the server, back up its data and start the new image with the same mounts.
+**Update to 2.4.0 stable.** Quit the desktop app or stop the container and back up the entire application data directory first.
+
+- **Installed 2.3 desktop app.** Reopen the app and update under **System → Configuration → System information → Latest version**.
+- **Installed 2.4 desktop app.** Open **System → Configuration → About and updates**. To switch from beta to stable, turn off **Receive beta updates**. Select **Check for updates**, then **Restart to update** when the download finishes.
+- **Docker.** Update the image to `anobaka/bakabase:2.4.0` and reuse the existing data and media mounts. [Docker update steps](docs/docker-installation.en.md#update-or-roll-back)
 
 <details>
 <summary>Upgrading from before 2.3 or using a LAN update source</summary>
 
-If you’re on a version older than 2.3, quit the app, back up all application data and download a fresh installer. Follow the release notes for 2.3 stable, or import your backup during 2.4 setup.
+If you’re upgrading from a version older than 2.3, quit the app and back up all application data. Install 2.4.0. The app reuses an existing data directory when it detects one. If the setup wizard appears and you want to keep your library, select **Import existing data** and choose the backup copy.
 
 For a LAN feed, open **About and updates → Desktop update source** on the 2.4 desktop app. Enter the trusted feed root containing the platform directories such as `win-x64/`. Older clients can set `BAKABASE_UPDATE_URL` before launch. To switch back, remove that variable, restart and select **Restore official source**. Enable beta updates if the feed only publishes betas.
 
 </details>
 
-## Features in Development
+## New in 2.4
 
-Try these features in the [2.4 beta](https://github.com/anobaka/Bakabase/releases). Back up your application data before upgrading. The screenshots use fictional examples in the Chinese interface. Select any preview to view it at full size.
+Bakabase 2.4.0 can download and organize files as part of an acquisition task and manage libraries on several devices in one window. The screenshots use fictional examples in the Chinese interface. Select any preview to view it at full size. [2.4.0 release notes](https://github.com/anobaka/Bakabase/releases/tag/v2.4.0)
 
 [Acquire resources](#acquire-resources) · [Downloads](#download-center) · [Folder naming](#resource-folder-naming) · [Post parser and memo](#post-parser-and-collection-memo) · [Device management](#workspaces-devices-and-everyday-tools)
 

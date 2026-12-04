@@ -1,6 +1,6 @@
 # Run Bakabase with Docker
 
-The 2.4 beta includes the server and browser interface in one Linux image for AMD64 and ARM64. Use Docker with the Compose plugin, Git, Bash and Python 3. On Windows, run the commands from WSL. [中文指南](docker-installation.md)
+Bakabase 2.4.0 includes the server and browser interface in one Linux image for AMD64 and ARM64. Use Docker with the Compose plugin, Git, Bash and Python 3. On Windows, run the commands from WSL. [中文指南](docker-installation.md)
 
 To play films with sidecar subtitles or open comic archives on another computer, see [NAS mounts, local playback and troubleshooting](docker-nas-playback.en.md).
 
@@ -14,10 +14,10 @@ cd Bakabase
 cp docker/.env.example docker/.env
 ```
 
-Edit `docker/.env`. Set an explicit published image tag and an existing, writable host directory for the database, settings and covers. The following uses one published beta as an example. For other versions, check the tag and supported architectures on [Docker Hub](https://hub.docker.com/r/anobaka/bakabase/tags).
+Edit `docker/.env`. Set an explicit published image tag and an existing, writable host directory for the database, settings and covers. The example uses the 2.4.0 stable image. For other versions, check the tag and supported architectures on [Docker Hub](https://hub.docker.com/r/anobaka/bakabase/tags).
 
 ```dotenv
-BAKABASE_IMAGE=anobaka/bakabase:2.4.0-beta.896
+BAKABASE_IMAGE=anobaka/bakabase:2.4.0
 BAKABASE_DATA_DIR=/srv/bakabase/data
 ```
 
