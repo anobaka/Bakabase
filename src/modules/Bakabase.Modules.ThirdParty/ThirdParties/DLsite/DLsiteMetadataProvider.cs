@@ -25,7 +25,7 @@ public class DLsiteMetadataProvider : IMetadataProvider
 
     public async Task<SourceDetailedMetadata?> FetchMetadataAsync(string sourceKey, CancellationToken ct)
     {
-        var detail = await _dlsiteClient.ParseWorkDetailById(sourceKey);
+        var detail = await _dlsiteClient.ParseWorkDetailById(sourceKey, ct);
         if (detail == null) return null;
 
         var result = new SourceDetailedMetadata

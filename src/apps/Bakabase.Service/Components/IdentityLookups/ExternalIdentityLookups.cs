@@ -21,7 +21,7 @@ public class DLsiteIdentityLookup(DLsiteClient client) : IExternalIdentityLookup
 
     public async Task<ExternalIdentityDetail?> Lookup(string sourceKey, CancellationToken ct)
     {
-        var detail = await client.ParseWorkDetailById(sourceKey);
+        var detail = await client.ParseWorkDetailById(sourceKey, ct);
         return detail == null
             ? null
             : new ExternalIdentityDetail(sourceKey, detail.Name,

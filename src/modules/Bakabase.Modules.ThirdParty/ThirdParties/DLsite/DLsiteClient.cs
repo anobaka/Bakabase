@@ -1,20 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using Bakabase.Abstractions.Components.Configuration;
 using Bakabase.Abstractions.Components.Network;
 using Bakabase.Abstractions.Exceptions;
-using Bakabase.Abstractions.Helpers;
-using Bakabase.InsideWorld.Models.Constants;
-using Bakabase.InsideWorld.Models.Models.Dtos;
 using Bakabase.Modules.ThirdParty.Abstractions.Http;
 using Bakabase.Modules.ThirdParty.ThirdParties.DLsite.Models;
-using Bootstrap.Extensions;
 using CsQuery;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
-using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace Bakabase.Modules.ThirdParty.ThirdParties.DLsite;
 
@@ -87,163 +81,106 @@ public class DLsiteClient(IHttpClientFactory httpClientFactory, ILoggerFactory l
         };
     }
 
-    /// <summary>
-    /// Fetches and parses a DLsite work detail page.
-    /// </summary>
-    /// <param name="id">Work id, e.g. RJ01248749 / BJxxxxxx / VJxxxxxx.</param>
-    /// <returns>
-    /// Parsed detail, or <c>null</c> when the work doesn't exist, the page has been
-    /// redirected away from a canonical detail URL, or the page rendered without the
-    /// expected selectors (e.g. served behind an unbypassed age gate).
-    /// </returns>
-    public async Task<DLsiteProductDetail?> ParseWorkDetailById(string id)
+    public static string GetWorkDetailUrl(string id) =>
+        string.Format(WorkDetailUrlTemplate, GetCategoryByWorkId(id), id.ToUpperInvariant());
+
+    public Task<DLsiteProductDetail?> ParseWorkDetailById(string id) =>
+        ParseWorkDetailById(id, CancellationToken.None);
+
+    public async Task<DLsiteProductDetail?> ParseWorkDetailById(string id, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(id))
+        if (string.IsNullOrWhiteSpace(id)) return null;
+        id = id.Trim().ToUpperInvariant();
+        if (!Regex.IsMatch(id, @"\A[A-Z]{2}[0-9]+\z")) return null;
+
+        var url = new Uri(GetWorkDetailUrl(id));
+        for (var hops = 0; hops <= MaxRedirectHops; hops++)
         {
-            return null;
-        }
-
-        var category = GetCategoryByWorkId(id);
-        var url = string.Format(WorkDetailUrlTemplate, category, id);
-
-        var rsp = await SendDetailRequestAsync(url);
-        try
-        {
-            for (var hops = 0; hops < MaxRedirectHops && IsRedirect(rsp); hops++)
+            using var response = await SendPublicRequestAsync(url, ct);
+            if (IsRedirect(response) || response.StatusCode == HttpStatusCode.SeeOther)
             {
-                var location = rsp.Headers.Location;
-                if (location == null) return null;
-                var nextUrl = location.IsAbsoluteUri
-                    ? location.AbsoluteUri
-                    : new Uri(new Uri(url), location).AbsoluteUri;
-                // Anything that leaves the canonical detail URL shape (e.g. landing on
-                // a category index or search page) means the work id doesn't exist
-                // under any category.
-                if (!nextUrl.Contains("/work/=/product_id/", StringComparison.OrdinalIgnoreCase))
-                {
-                    return null;
-                }
-
-                rsp.Dispose();
-                url = nextUrl;
-                rsp = await SendDetailRequestAsync(url);
+                if (response.Headers.Location is not { } location ||
+                    !Uri.TryCreate(url, location, out var next) || !IsWorkDetailPage(next, id)) return null;
+                url = next;
+                continue;
             }
 
-            if (rsp.StatusCode == HttpStatusCode.NotFound)
+            if (response.StatusCode == HttpStatusCode.NotFound) return null;
+            response.EnsureSuccessStatusCode();
+
+            // A default HttpClient may have already followed the storefront redirect.
+            var finalUrl = response.RequestMessage?.RequestUri ?? url;
+            if (!IsWorkDetailPage(finalUrl, id)) return null;
+            var html = await response.Content.ReadAsStringAsync(ct);
+            var detail = finalUrl.Host == "www.comipo.app"
+                ? ComipoWorkPageParser.Parse(html, id)
+                : DLsiteWorkPageParser.Parse(html, id);
+            if (detail != null && detail.Rating == null)
             {
-                return null;
-            }
-
-            rsp.EnsureSuccessStatusCode();
-
-            var html = await rsp.Content.ReadAsStringAsync();
-            var cq = new CQ(html);
-
-            var name = cq["#work_name"].Text().Trim();
-            if (string.IsNullOrEmpty(name))
-            {
-                // No #work_name on the response means we either hit an age-verification
-                // interlude or an unrelated page. Returning null lets callers retry
-                // rather than caching an empty shell.
-                return null;
-            }
-
-            var detail = new DLsiteProductDetail
-            {
-                Name = name,
-                Introduction = cq[".work_parts_container"].Html(),
-            };
-
-            if (detail.Introduction.IsNotEmpty())
-            {
-                detail.Introduction = StringHelpers.MinifyHtml(WebUtility.HtmlDecode(detail.Introduction));
-            }
-
-            var coverUrls = cq[".product-slider-data"].Children().Select(x => x.Cq().Data<string>("src"))
-                .Where(x => x.IsNotEmpty()).ToList();
-            if (coverUrls.Any())
-            {
-                detail.CoverUrls = coverUrls.Select(c => c.AddSchemaSafely()).ToArray();
-            }
-
-            var properties = cq["#work_maker>tbody>tr,#work_outline>tbody>tr"].Select(t => t.Cq())
-                .ToDictionary(t => t.Children("th").Text().Trim(),
-                    t =>
-                    {
-                        var list = t.Children("td").Children();
-                        if (list == null)
-                        {
-                            return null;
-                        }
-
-                        var data = new List<object>();
-                        foreach (var item in list)
-                        {
-                            if (!item.ClassName.Contains("btn_follow"))
-                            {
-                                var itemCq = item.Cq();
-                                var links = itemCq.Children("a");
-                                if (links?.Length > 0)
-                                {
-                                    foreach (var link in links)
-                                    {
-                                        data.Add(link.Cq().Text().Trim());
-                                    }
-                                }
-                                else
-                                {
-                                    data.Add(itemCq.Text().Trim());
-                                }
-                            }
-                        }
-
-                        return data.Select(d => d.ToString()!).Where(x => x.IsNotEmpty()).ToList();
-                    }).Where(x => x.Value?.Any() == true).ToDictionary(d => d.Key, d => d.Value!);
-            detail.PropertiesOnTheRightSideOfCover = properties;
-
-            var infoUrl = string.Format(InfoJsonUrlTemplate, category, id);
-            try
-            {
-                using var infoReq = new HttpRequestMessage(HttpMethod.Get, infoUrl);
-                infoReq.Headers.Add("Cookie", AgeBypassCookie);
-                using var infoRsp = await HttpClient.SendAsync(infoReq);
-                if (infoRsp.IsSuccessStatusCode)
-                {
-                    var productInfoStr = await infoRsp.Content.ReadAsStringAsync();
-                    var productInfo = JsonConvert.DeserializeObject<Dictionary<string, DLsiteProductInfo>>(productInfoStr);
-                    var rating = productInfo?.GetValueOrDefault(id)?.RateAverage2Dp;
-                    if (rating.HasValue)
-                    {
-                        detail.Rating = rating.Value;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                // Rating is best-effort; swallow so a missing/changed ajax endpoint
-                // doesn't fail the whole parse.
-                Logger.LogWarning(ex, "Failed to fetch DLsite rating for {WorkId}", id);
+                detail.Rating = await GetPublicRatingAsync(id, ct);
             }
 
             return detail;
         }
-        finally
+
+        return null;
+    }
+
+    private static bool IsWorkDetailPage(Uri uri, string id)
+    {
+        if (uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || uri.UserInfo.Length != 0) return false;
+        if (uri.Host == "www.comipo.app")
         {
-            rsp.Dispose();
+            return id.StartsWith("BJ", StringComparison.Ordinal) &&
+                   uri.AbsolutePath.TrimEnd('/').Equals($"/product/{id}", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return uri.Host == "www.dlsite.com" &&
+               uri.AbsolutePath.EndsWith($"/work/=/product_id/{id}.html", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<decimal?> GetPublicRatingAsync(string id, CancellationToken ct)
+    {
+        var url = new Uri(string.Format(InfoJsonUrlTemplate, GetCategoryByWorkId(id), id));
+        try
+        {
+            using var response = await SendPublicRequestAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return null;
+            var json = await response.Content.ReadAsStringAsync(ct);
+            return JsonConvert.DeserializeObject<Dictionary<string, DLsiteProductInfo>>(json)?
+                .GetValueOrDefault(id)?.RateAverage2Dp;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            Logger.LogWarning(ex, "Failed to fetch DLsite rating for {WorkId}", id);
+            return null;
         }
     }
 
-    /// <summary>
-    /// Sends a GET to a DLsite public page with the age-bypass cookie set inline.
-    /// Setting the Cookie header here pre-empts the handler's automatic cookie
-    /// injection — acceptable for public detail/info pages, since user auth cookies
-    /// only matter for the play.dlsite.com Play API.
-    /// </summary>
-    private async Task<HttpResponseMessage> SendDetailRequestAsync(string url)
+    public async Task<byte[]> GetPublicCoverAsync(string url, CancellationToken ct)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        req.Headers.Add("Cookie", AgeBypassCookie);
-        return await HttpClient.SendAsync(req);
+        using var response = await SendPublicRequestAsync(new Uri(url), ct);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+
+    private async Task<HttpResponseMessage> SendPublicRequestAsync(Uri url, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        // Public pages and images use the site proxy/rate limit, independently of the Play account.
+        request.Options.Set(ThirdPartyRequestOptions.AccountKey, "public-metadata");
+        request.Options.Set(ThirdPartyRequestOptions.Cookie, string.Empty);
+        if (url.Host == "www.dlsite.com")
+        {
+            request.Headers.Add("Cookie", AgeBypassCookie);
+        }
+        else
+        {
+            request.Options.Set(ThirdPartyRequestOptions.SkipConfiguredHeaders, true);
+            request.Options.Set(ThirdPartyRequestOptions.SuppressSensitiveHeaders, true);
+        }
+
+        return await HttpClient.SendAsync(request, ct);
     }
 
     #region Play API
