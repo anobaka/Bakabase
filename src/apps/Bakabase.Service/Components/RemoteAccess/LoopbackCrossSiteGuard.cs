@@ -291,7 +291,7 @@ public sealed class LoopbackCrossSiteGuard(RequestDelegate next, ILogger<Loopbac
         var origin = context.Request.Headers.Origin.ToString();
 
         return !string.IsNullOrEmpty(origin) && !IsOwnOrigin(context.Request, origin) &&
-               !IsTrustedOrigin(context, origin);
+               !IsTrustedOrigin(context, origin) && !Access.InstanceAccessMiddleware.MatchesHttpsSessionOrigin(context);
     }
 
     /// <summary>

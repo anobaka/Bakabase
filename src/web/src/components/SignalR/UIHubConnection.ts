@@ -29,6 +29,8 @@ import { useNotificationsStore, type NotificationViewModel } from "@/stores/noti
 import { resourceChangedChannel } from "@/services/ResourceChangedChannel";
 import { applyDataSyncHubData } from "@/features/data-sync/stores/dataSync";
 
+import { refreshAccessSession } from "@/features/access/session";
+
 const hubEndpoint = `${envConfig.apiEndpoint}/hub/ui`;
 
 /**
@@ -311,6 +313,7 @@ export const UIHubConnection = () => {
 
     // 监听连接关闭事件
     conn.onclose(async () => {
+      if (isRunningRef.current) void refreshAccessSession();
       useDownloadTasksStore.getState().resetInitialization();
       pendingDownloadTasks.clear();
       // The task list mirrors a live feed, so a dead feed means we no longer know what
@@ -331,6 +334,8 @@ export const UIHubConnection = () => {
               await conn.start();
               await onConnected();
             } catch (err) {
+              if (err && typeof err === "object" && "statusCode" in err && err.statusCode === 401)
+                void refreshAccessSession();
               useDownloadTasksStore.getState().resetInitialization();
               log("start failed:", err);
             }

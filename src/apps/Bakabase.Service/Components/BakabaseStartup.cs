@@ -46,6 +46,7 @@ using Bakabase.Modules.RemoteAccess.Abstractions.Components;
 using Bakabase.Modules.RemoteAccess.Extensions;
 using Bakabase.Service.Components;
 using Bakabase.Service.Components.Mcp;
+using Bakabase.Service.Components.Access;
 using Bakabase.Service.Components.ModelBinding;
 using Bakabase.Service.Components.RemoteAccess;
 using Bakabase.Service.Components.DataSync;
@@ -181,6 +182,10 @@ namespace Bakabase.Service.Components
             // Same reasoning for the hub filter: AppStartup owns AddSignalR, and
             // HubOptions configuration composes rather than replaces.
             services.AddSingleton<RemoteConnectionRegistry>();
+            services.AddSingleton(sp => new InstanceAccessSessions(sp.GetRequiredService<AppService>().AppDataDirectory,
+                TimeProvider.System));
+            services.AddSingleton<InstanceAccessHubFilter>();
+            services.Configure<HubOptions>(o => o.AddFilter<InstanceAccessHubFilter>());
             services.AddSingleton<RemoteAccessHubFilter>();
             services.Configure<HubOptions>(o => o.AddFilter<RemoteAccessHubFilter>());
             services.AddHostedService<RemoteAccessConnectionMonitor>();
@@ -440,6 +445,7 @@ namespace Bakabase.Service.Components
             app.UseMiddleware<FederationExceptionMiddleware>();
             app.UseMiddleware<FederationAccessMiddleware>();
             app.UseMiddleware<RemoteAccessMiddleware>();
+            app.UseMiddleware<InstanceAccessMiddleware>();
             app.UseMiddleware<FederationAdministrationMiddleware>();
             // After the loopback bypass above: narrows what a page on another site can
             // make this computer's browser do here, showing this UI in a frame included.

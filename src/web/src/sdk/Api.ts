@@ -10799,6 +10799,17 @@ export interface BakabaseServiceComponentsSourceAvailabilitySourceAvailabilityRo
   decisionVersion?: string;
 }
 
+export interface BakabaseServiceControllersAccessPasswordInputModel {
+  password?: string;
+  currentPassword?: string;
+}
+
+export interface BakabaseServiceControllersAccessSessionViewModel {
+  state: string;
+  canManagePassword: boolean;
+  canLock: boolean;
+}
+
 export interface BakabaseServiceControllersAcquisitionAdaptiveMigrationApplyInput {
   previewToken: string;
   taskIds?: number[];
@@ -16626,6 +16637,148 @@ export class HttpClient<SecurityDataType = unknown> {
  * @version v1
  */
 export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDataType> {
+  access = {
+    /**
+     * No description
+     *
+     * @tags Access
+     * @name GetAccessSession
+     * @request GET:/access/session
+     */
+    getAccessSession: (params: RequestParams = {}) =>
+      this.request<BakabaseServiceControllersAccessSessionViewModel, any>({
+        path: `/access/session`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getAccessSession
+     * @name getAccessSessionUrl
+     */
+    getAccessSessionUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/access/session`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Access
+     * @name UnlockAccessSession
+     * @request POST:/access/session
+     */
+    unlockAccessSession: (
+      data: BakabaseServiceControllersAccessPasswordInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/access/session`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for unlockAccessSession
+     * @name unlockAccessSessionUrl
+     */
+    unlockAccessSessionUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/access/session`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Access
+     * @name LockAccessSession
+     * @request DELETE:/access/session
+     */
+    lockAccessSession: (params: RequestParams = {}) =>
+      this.request<void, any>({
+        path: `/access/session`,
+        method: "DELETE",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for lockAccessSession
+     * @name lockAccessSessionUrl
+     */
+    lockAccessSessionUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/access/session`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Access
+     * @name SetAccessPassword
+     * @request PUT:/access/password
+     */
+    setAccessPassword: (
+      data: BakabaseServiceControllersAccessPasswordInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/access/password`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for setAccessPassword
+     * @name setAccessPasswordUrl
+     */
+    setAccessPasswordUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/access/password`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Access
+     * @name RemoveAccessPassword
+     * @request DELETE:/access/password
+     */
+    removeAccessPassword: (
+      data: BakabaseServiceControllersAccessPasswordInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/access/password`,
+        method: "DELETE",
+        body: data,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for removeAccessPassword
+     * @name removeAccessPasswordUrl
+     */
+    removeAccessPasswordUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/access/password`;
+
+      return baseUrl + path;
+    },
+  };
   acquisition = {
     /**
      * No description

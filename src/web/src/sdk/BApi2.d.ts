@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/access/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAccessSession"];
+        put?: never;
+        post: operations["UnlockAccessSession"];
+        delete: operations["LockAccessSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetAccessPassword"];
+        post?: never;
+        delete: operations["RemoveAccessPassword"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/acquisition/throughput": {
         parameters: {
             query?: never;
@@ -22462,6 +22494,15 @@ export interface components {
             blockReason?: string;
             decisionVersion?: string;
         };
+        "Bakabase.Service.Controllers.AccessPasswordInputModel": {
+            password?: string;
+            currentPassword?: string;
+        };
+        "Bakabase.Service.Controllers.AccessSessionViewModel": {
+            state: string;
+            canManagePassword: boolean;
+            canLock: boolean;
+        };
         "Bakabase.Service.Controllers.AcquisitionAdaptiveMigrationApplyInput": {
             previewToken: string;
             taskIds?: number[];
@@ -27144,6 +27185,121 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    GetAccessSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bakabase.Service.Controllers.AccessSessionViewModel"];
+                    "application/json": components["schemas"]["Bakabase.Service.Controllers.AccessSessionViewModel"];
+                    "text/json": components["schemas"]["Bakabase.Service.Controllers.AccessSessionViewModel"];
+                };
+            };
+        };
+    };
+    UnlockAccessSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Controllers.AccessPasswordInputModel"];
+                "application/json": components["schemas"]["Bakabase.Service.Controllers.AccessPasswordInputModel"];
+                "text/json": components["schemas"]["Bakabase.Service.Controllers.AccessPasswordInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Controllers.AccessPasswordInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LockAccessSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SetAccessPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Controllers.AccessPasswordInputModel"];
+                "application/json": components["schemas"]["Bakabase.Service.Controllers.AccessPasswordInputModel"];
+                "text/json": components["schemas"]["Bakabase.Service.Controllers.AccessPasswordInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Controllers.AccessPasswordInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RemoveAccessPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Controllers.AccessPasswordInputModel"];
+                "application/json": components["schemas"]["Bakabase.Service.Controllers.AccessPasswordInputModel"];
+                "text/json": components["schemas"]["Bakabase.Service.Controllers.AccessPasswordInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Controllers.AccessPasswordInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetAcquisitionThroughput: {
         parameters: {
             query?: {

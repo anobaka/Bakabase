@@ -11,6 +11,7 @@ public static class AppDataStorage
     public const string AigcDirectoryName = "aigc";
 
     public static readonly Location Configuration = new("configuration", "configs");
+    public static readonly Location InstanceAccess = new("configuration", "instance-access");
     public static readonly Location Logs = new("logs", "logs");
     public static readonly Location Covers = new("covers", "data/covers");
     public static readonly Location LegacyCovers = new("covers", "data/cover");
@@ -48,7 +49,7 @@ public static class AppDataStorage
     public static readonly Location WebKit = new("browser", "WebKit");
 
     public static IReadOnlyList<Location> Locations { get; } = Array.AsReadOnly<Location>([
-        Configuration, Logs, Covers, LegacyCovers, EnhancerFiles, LegacyEnhancerFiles, Attachments, Aigc,
+        Configuration, InstanceAccess, Logs, Covers, LegacyCovers, EnhancerFiles, LegacyEnhancerFiles, Attachments, Aigc,
         Downloads, TorrentDownloads, HttpDownloads, TorrentCache, LegacyDownloads, CloudDownloads, Acquisition,
         FileProcessing, DownloadResultWorkflows, ArtifactOperations, ArtifactPlanCheckpoints, ArtifactWorkspaces,
         Temporary, LegacyCache, ImportWork, RelocationWork, RelocationStaging,

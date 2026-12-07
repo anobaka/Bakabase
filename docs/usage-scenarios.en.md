@@ -4,6 +4,10 @@ If you usually organize and play media on one computer, start with the desktop a
 
 ## Organize and play on one computer
 
+To lock this instance, open **Configuration → General → Access protection** and select **Set password**. The password applies to the desktop window and browsers. Sessions last up to 12 hours and can be locked from the same settings. Use HTTPS when accessing the instance over the internet.
+
+If you forget the password, stop the instance, move `instance-access/password.hash` out of its application data directory, then restart and set a new password. Restarting ends existing password sessions.
+
 Install and open the all-in-one desktop app. It starts its own library service. On first launch in 2.4, choose where to save the application data and start an empty library. [Desktop installation and updates](../README-en.md#installation-and-updates)
 
 Go to **Media Library → Overview → Add local resources**. Choose the folder you want to index, for example `D:\Movies`, and select **Save and sync** after reviewing the matches. If the files are on a NAS, connect to the share from this computer first and choose a folder you can open, such as `\\nas\Media\Movies`.

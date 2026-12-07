@@ -1,14 +1,21 @@
 import ReactDOM from "react-dom/client";
+import { lazy, Suspense } from "react";
 import { HashRouter } from "react-router-dom";
 
 import "@/styles/globals.css";
 
-import AppRouter from "./router";
+import AccessGate from "./features/access/AccessGate";
+
+const AppRouter = lazy(() => import("./router"));
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   // <React.StrictMode>
   <HashRouter>
-    <AppRouter />
+    <AccessGate>
+      <Suspense fallback={null}>
+        <AppRouter />
+      </Suspense>
+    </AccessGate>
   </HashRouter>,
   // </React.StrictMode>,
 );
