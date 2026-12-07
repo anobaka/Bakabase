@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableColumn, TableHeader, TableRow } from 
 
 import QuotaSettings from "./QuotaSettings";
 import CacheSettings from "./CacheSettings";
+import McpSettings from "./McpSettings";
 
 import { AiFeature } from "@/sdk/constants";
 import AiProviderPanel from "@/components/AiProviderPanel";
@@ -29,6 +30,10 @@ const AISettings = () => {
 
         <div className="mt-4">
           <AiFeaturePanel features={aiSettingsFeatures} />
+        </div>
+
+        <div className="mt-4">
+          <McpSettings />
         </div>
 
         <Table removeWrapper className="mt-4">

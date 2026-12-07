@@ -45,6 +45,7 @@ using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Modules.RemoteAccess.Abstractions.Components;
 using Bakabase.Modules.RemoteAccess.Extensions;
 using Bakabase.Service.Components;
+using Bakabase.Service.Components.Mcp;
 using Bakabase.Service.Components.ModelBinding;
 using Bakabase.Service.Components.RemoteAccess;
 using Bakabase.Service.Components.DataSync;
@@ -163,6 +164,7 @@ namespace Bakabase.Service.Components
 
             // Which pages CORS, the cross-site guard and the framing headers trust, for the
             // runtime this build is for.
+            services.AddBakabaseMcp();
             services.AddSingleton(ServiceCorsOrigins.ForThisBuild);
 
             // Configured rather than passed to AddMvc because the base AppStartup owns
@@ -415,6 +417,7 @@ namespace Bakabase.Service.Components
 
         protected override void ConfigureEndpointsAtFirst(IEndpointRouteBuilder routeBuilder)
         {
+            routeBuilder.MapMcp("/mcp").ExcludeFromDescription();
             routeBuilder.MapHub<WebGuiHub>("/hub/ui");
         }
 
@@ -468,6 +471,7 @@ namespace Bakabase.Service.Components
 
         public override void Configure(IApplicationBuilder app, IHostApplicationLifetime lifetime)
         {
+            app.UseBakabaseMcp();
             var analyticsOptions = app.ApplicationServices.GetRequiredService<IBOptions<AppOptions>>();
             var deploymentIds = app.ApplicationServices.GetRequiredService<IDeviceIdService>();
             _analyticsAllowed = () => analyticsOptions.Value.EnableAnonymousDataTracking && TelemetryEnvironment.CanSend(Env.EnvironmentName) &&
