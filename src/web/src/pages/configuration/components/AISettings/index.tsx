@@ -32,7 +32,9 @@ const AISettings = () => {
           <AiFeaturePanel features={aiSettingsFeatures} />
         </div>
 
-        <McpSettings />
+        <div className="mt-4">
+          <McpSettings />
+        </div>
 
         <Table removeWrapper className="mt-4">
           <TableHeader>
