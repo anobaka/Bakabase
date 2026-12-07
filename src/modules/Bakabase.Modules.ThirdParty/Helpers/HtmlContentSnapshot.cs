@@ -1,12 +1,15 @@
 using System.Net;
 using CsQuery;
+using CsQuery.Output;
 
 namespace Bakabase.Modules.ThirdParty.Helpers;
 
 /// <summary>Captures inner HTML that can be parsed again without changing text or attribute values.</summary>
 public static class HtmlContentSnapshot
 {
-    public static string Capture(CQ content)
+    public static string Capture(CQ content) => Capture(content, null);
+
+    public static string Capture(CQ content, IOutputFormatter? formatter)
     {
         // CsQuery encodes text nodes, but its default renderer writes ampersands in attribute
         // values literally. Encode attributes on a detached copy so a later HTML parse does not
@@ -26,6 +29,6 @@ public static class HtmlContentSnapshot
                 node.SetAttribute(attribute.Key, encoded);
             }
         }
-        return copy.Html();
+        return formatter == null ? copy.Html() : copy.Contents().RenderSelection(formatter);
     }
 }

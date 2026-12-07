@@ -24,7 +24,8 @@ public class DLsiteEnhancer : AbstractKeywordEnhancer<DLsiteEnhancerTarget, DLsi
     /// <summary>
     /// BJ/VJ/RJ
     /// </summary>
-    private static readonly System.Text.RegularExpressions.Regex IdRegex = new System.Text.RegularExpressions.Regex(@"[BVR]J\d{6,10}");
+    private static readonly System.Text.RegularExpressions.Regex IdRegex =
+        new(@"[BVR]J[0-9]{6,10}(?![0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public DLsiteEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager, DLsiteClient client, IStandardValueService standardValueService, ITextOps textOps, IServiceProvider serviceProvider) : base(loggerFactory, fileManager, standardValueService, textOps, serviceProvider)
     {
@@ -44,17 +45,17 @@ public class DLsiteEnhancer : AbstractKeywordEnhancer<DLsiteEnhancerTarget, DLsi
             return null;
         }
 
-        var id = match.Value;
+        var id = match.Value.ToUpperInvariant();
         logCollector.LogInfo(EnhancementLogEvent.KeywordResolved,
             $"Found DLsite ID: {id}",
             new { DLsiteId = id });
 
-        var detailUrl = $"https://www.dlsite.com/books/work/=/product_id/{id}.html";
+        var detailUrl = DLsiteClient.GetWorkDetailUrl(id);
         logCollector.LogInfo(EnhancementLogEvent.HttpRequest,
             $"Fetching DLsite work detail",
             new { Url = detailUrl, DLsiteId = id });
 
-        var detail = await _client.ParseWorkDetailById(id);
+        var detail = await _client.ParseWorkDetailById(id, ct);
 
         logCollector.LogInfo(EnhancementLogEvent.HttpResponse,
             detail != null ? $"Got DLsite work: {detail.Name}" : "No DLsite work found",
@@ -86,7 +87,7 @@ public class DLsiteEnhancer : AbstractKeywordEnhancer<DLsiteEnhancerTarget, DLsi
                 byte[] imageData;
                 try
                 {
-                    imageData = await _client.HttpClient.GetByteArrayAsync(coverUrl, ct);
+                    imageData = await _client.GetPublicCoverAsync(coverUrl, ct);
                 }
                 catch (HttpRequestException ex)
                 {

@@ -1,4 +1,3 @@
-using Bakabase.Abstractions.Components.Configuration;
 using Bakabase.Abstractions.Components.FileSystem;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
@@ -11,18 +10,18 @@ public class DLsiteCoverProvider : ICoverProvider
 {
     private readonly IResourceSourceLinkService _sourceLinkService;
     private readonly ILogger<DLsiteCoverProvider> _logger;
-    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly DLsiteClient _client;
     private readonly IFileManager _fileManager;
 
     public DLsiteCoverProvider(
         IResourceSourceLinkService sourceLinkService,
         ILogger<DLsiteCoverProvider> logger,
-        IHttpClientFactory httpClientFactory,
+        DLsiteClient client,
         IFileManager fileManager)
     {
         _sourceLinkService = sourceLinkService;
         _logger = logger;
-        _httpClientFactory = httpClientFactory;
+        _client = client;
         _fileManager = fileManager;
     }
 
@@ -67,14 +66,13 @@ public class DLsiteCoverProvider : ICoverProvider
         var coverDir = _fileManager.GetSourceCoverDir(link.Source.ToString(), link.ResourceId);
         Directory.CreateDirectory(coverDir);
 
-        var httpClient = _httpClientFactory.CreateClient(InternalOptions.HttpClientNames.DLsite);
         var localPaths = new List<string>();
         for (var i = 0; i < link.CoverUrls.Count; i++)
         {
             var url = link.CoverUrls[i];
             try
             {
-                var imageData = await httpClient.GetByteArrayAsync(url, ct);
+                var imageData = await _client.GetPublicCoverAsync(url, ct);
                 var ext = Path.GetExtension(new Uri(url).AbsolutePath);
                 if (string.IsNullOrEmpty(ext)) ext = ".jpg";
                 var localPath = Path.Combine(coverDir, $"{i}{ext}");
