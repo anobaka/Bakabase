@@ -10,6 +10,7 @@ public sealed class SentryBreadcrumbScrubberTests
 {
     private const string SignedCdnUrl =
         "https://upos-sz-example.bilivideo.com:8082/upgcxcode/00/5001-1-30280.m4s?deadline=1900000000&upsig=abc&oi=1&mid=2#frag";
+    private const string FixtureTorrent = "0000000000000000000000000000000000000000.torrent";
 
     [TestMethod]
     [DataRow(SignedCdnUrl, "https://upos-sz-example.bilivideo.com:8082/upgcxcode/00/5001-1-30280.m4s")]
@@ -67,6 +68,38 @@ public sealed class SentryBreadcrumbScrubberTests
             Assert.IsFalse(scrubbed.Message!.Contains(secret));
             Assert.IsFalse(scrubbed.Data["url"].Contains(secret));
         }
+    }
+
+    [TestMethod]
+    [DataRow("https://exhentai.org", "42-fixtureKey/", "")]
+    [DataRow("https://www.e-hentai.org", "fixtureToken/42-fixtureKey/", "?signed=fixture#part")]
+    [DataRow("//e-hentai.org", "fixtureToken/", "")]
+    [DataRow("https://www.exhentai.org:443", "fixtureToken/42-fixtureKey/", "")]
+    public void TorrentCredentialsAreRemovedFromMessagesAndData(string origin, string credentials, string suffix)
+    {
+        var route = origin + "/torrent/7/";
+        var input = route + credentials + FixtureTorrent + suffix;
+        var expected = route + "[redacted]/" + FixtureTorrent;
+        var breadcrumb = new Breadcrumb($"GET '{input}'", "http",
+            new Dictionary<string, string> {["url"] = input, ["detail"] = $"Failed to read {input}"});
+
+        var scrubbed = SentryBreadcrumbScrubber.Scrub(breadcrumb);
+
+        Assert.AreEqual($"GET '{expected}'", scrubbed.Message);
+        Assert.AreEqual(expected, scrubbed.Data!["url"]);
+        Assert.AreEqual("Failed to read " + expected, scrubbed.Data["detail"]);
+    }
+
+    [TestMethod]
+    [DataRow("https://exhentai.org/torrent/7/")]
+    [DataRow("https://exhentai.org/another/7/42-fixtureKey/")]
+    [DataRow("https://exhentai.org.example.test/torrent/7/fixtureToken/")]
+    [DataRow("https://example.test/path//exhentai.org/torrent/7/fixtureToken/")]
+    public void OtherPathsKeepTheirOriginalForm(string prefix)
+    {
+        var url = prefix + FixtureTorrent;
+        Assert.AreEqual(url, SentryBreadcrumbScrubber.StripQueriesInText(url));
+        Assert.AreEqual(url, SentryBreadcrumbScrubber.StripQueryAndFragment(url + "?signed=fixture"));
     }
 
     [TestMethod]

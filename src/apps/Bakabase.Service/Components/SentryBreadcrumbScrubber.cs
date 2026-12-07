@@ -7,7 +7,7 @@ namespace Bakabase.Service.Components;
 /// <summary>
 /// Keeps signed URLs out of Sentry breadcrumbs. Information-level logs and every HttpClient request become
 /// breadcrumbs, and a URL's query can carry secrets: signed CDN links (Bilibili's <c>upsig</c>/<c>deadline</c>/
-/// <c>oi</c>/<c>mid</c>), <c>auth_key</c> tokens, API keys. Only scheme, host, port and path are kept.
+/// <c>oi</c>/<c>mid</c>), <c>auth_key</c> tokens, API keys. E-Hentai torrent links also carry tokens in the path.
 /// </summary>
 public static partial class SentryBreadcrumbScrubber
 {
@@ -26,7 +26,7 @@ public static partial class SentryBreadcrumbScrubber
         }
 
         var cut = url.IndexOfAny(['?', '#']);
-        return cut < 0 ? url : url[..cut];
+        return RedactTorrentPath(cut < 0 ? url : url[..cut]);
     }
 
     /// <summary>
@@ -34,7 +34,10 @@ public static partial class SentryBreadcrumbScrubber
     /// (<c>//host/path?…</c>, the form Bilibili gives subtitle URLs in) included.
     /// </summary>
     public static string StripQueriesInText(string text) =>
-        string.IsNullOrEmpty(text) ? text : UrlWithQuery().Replace(text, m => m.Groups["base"].Value);
+        string.IsNullOrEmpty(text) ? text : UrlInText().Replace(text, m => RedactTorrentPath(m.Groups["base"].Value));
+
+    private static string RedactTorrentPath(string url) =>
+        TorrentCredentialPath().Replace(url, "${route}[redacted]/");
 
     /// <summary>
     /// The breadcrumb to record instead of <paramref name="breadcrumb"/>: URL-valued data and URLs inside the
@@ -69,6 +72,11 @@ public static partial class SentryBreadcrumbScrubber
             breadcrumb.Level);
     }
 
-    [GeneratedRegex(@"(?<base>(?:https?:)?//[^\s?#""'<>]+)[?#][^\s""'<>]*", RegexOptions.IgnoreCase)]
-    private static partial Regex UrlWithQuery();
+    [GeneratedRegex(@"(?<base>(?:https?:)?//[^\s?#""'<>]+)(?:[?#][^\s""'<>]*)?", RegexOptions.IgnoreCase)]
+    private static partial Regex UrlInText();
+
+    // The segments between the tracker ID and infohash can contain the link token and account key.
+    [GeneratedRegex(@"\A(?<route>(?:https?:)?//(?:www\.)?(?:exhentai|e-hentai)\.org(?::[0-9]+)?/torrent/[0-9]+/)" +
+        @"(?:[a-z0-9-]+/){1,2}(?=[a-f0-9]{40}\.torrent\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TorrentCredentialPath();
 }
