@@ -33,11 +33,14 @@ async function readSession(run: number) {
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
     });
+
     if (!response.ok) throw new Error(String(response.status));
     const session: AccessSession = await response.json();
+
     if (!["open", "locked", "unlocked"].includes(session.state)) throw new Error("Invalid session");
     if (run !== generation) return;
     const previous = useAccess.getState().session;
+
     if (session.state === "locked" && previous && previous.state !== "locked") {
       lockWindow();
     } else {
@@ -46,6 +49,7 @@ async function readSession(run: number) {
   } catch (error) {
     if (run !== generation) return;
     const denied = error instanceof Error && ["401", "403"].includes(error.message);
+
     useAccess.setState(denied ? { session: undefined, error: "denied" } : { error: "unavailable" });
   }
 }
@@ -54,10 +58,12 @@ export function refreshAccessSession() {
   if (changing) return Promise.resolve();
   if (!pending) {
     const run = ++generation;
+
     pending = readSession(run).finally(() => {
       if (generation === run) pending = undefined;
     });
   }
+
   return pending;
 }
 
@@ -85,6 +91,7 @@ export async function changeAccess(
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(15000),
     });
+
     if (!response.ok) {
       if (response.status === 429) throw new Error("rateLimited");
       if (response.status === 401 && !isAccessChallenge(response)) throw new Error("wrongPassword");
@@ -106,5 +113,6 @@ export async function changeAccess(
 
 export function accessErrorKey(error: unknown) {
   const code = error instanceof Error ? error.message : "";
+
   return `access.error.${["wrongPassword", "rateLimited", "denied"].includes(code) ? code : "unavailable"}`;
 }

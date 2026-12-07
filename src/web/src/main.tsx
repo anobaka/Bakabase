@@ -5,8 +5,9 @@ import { HashRouter } from "react-router-dom";
 import "@/styles/globals.css";
 
 import AccessGate from "./features/access/AccessGate";
+import ApplicationLoadFailure from "./features/access/ApplicationLoadFailure";
 
-const AppRouter = lazy(() => import("./router"));
+const AppRouter = lazy(() => import("./router").catch(() => ({ default: ApplicationLoadFailure })));
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   // <React.StrictMode>

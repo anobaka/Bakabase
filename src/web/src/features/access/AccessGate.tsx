@@ -2,10 +2,6 @@ import type { ReactNode } from "react";
 
 import { useEffect, useState } from "react";
 
-import { Button } from "@/components/bakaui/components/Button";
-import { Input } from "@/components/bakaui/components/Input";
-import envConfig from "@/config/env";
-import i18n from "@/i18n";
 import {
   accessChangeKey,
   accessErrorKey,
@@ -13,6 +9,11 @@ import {
   refreshAccessSession,
   useAccess,
 } from "./session";
+
+import { Button } from "@/components/bakaui/components/Button";
+import { Input } from "@/components/bakaui/components/Input";
+import envConfig from "@/config/env";
+import i18n from "@/i18n";
 
 export default function AccessGate({ children }: { children: ReactNode }) {
   const { session, error } = useAccess();
@@ -22,13 +23,16 @@ export default function AccessGate({ children }: { children: ReactNode }) {
   const [locale, setLocale] = useState(() => {
     try {
       const saved = localStorage.getItem("bakabase-access-language");
+
       if (saved && i18n.hasResourceBundle(saved, "translation")) return saved;
     } catch {
       /* The browser can disable storage. */
     }
+
     return navigator.language.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US";
   });
   const t = i18n.getFixedT(locale);
+
   useEffect(() => {
     void refreshAccessSession();
     const rememberLanguage = (language: string) => {
@@ -39,6 +43,7 @@ export default function AccessGate({ children }: { children: ReactNode }) {
         /* Optional preference. */
       }
     };
+
     i18n.on("languageChanged", rememberLanguage);
     const refresh = () => {
       if (!document.hidden) void refreshAccessSession();
@@ -46,13 +51,16 @@ export default function AccessGate({ children }: { children: ReactNode }) {
     const changed = (event: StorageEvent) => {
       if (event.key === accessChangeKey) void refreshAccessSession();
     };
+
     window.addEventListener("focus", refresh);
     const restored = (event: PageTransitionEvent) => {
       if (event.persisted) refresh();
     };
+
     window.addEventListener("pageshow", restored);
     window.addEventListener("storage", changed);
     document.addEventListener("visibilitychange", refresh);
+
     return () => {
       i18n.off("languageChanged", rememberLanguage);
       window.removeEventListener("focus", refresh);
@@ -61,7 +69,7 @@ export default function AccessGate({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
-  if (session && session.state !== "locked") return children;
+  if (session && session.state !== "locked") return <>{children}</>;
 
   return (
     <main className="grid min-h-dvh place-items-center bg-background p-5 text-foreground">
@@ -84,15 +92,14 @@ export default function AccessGate({ children }: { children: ReactNode }) {
           }}
         >
           <header>
-            <h1 className="text-xl font-semibold">{t("access.unlockTitle")}</h1>
+            <h1 className="text-xl font-semibold">{t<string>("access.unlockTitle")}</h1>
             <p className="mt-1 text-sm text-default-500">
               {new URL(envConfig.apiEndpoint || window.location.href, window.location.href).host}
             </p>
           </header>
           <Input
-            autoFocus
             autoComplete="current-password"
-            label={t("access.password")}
+            label={t<string>("access.password")}
             maxLength={1024}
             type="password"
             value={password}
@@ -100,21 +107,21 @@ export default function AccessGate({ children }: { children: ReactNode }) {
           />
           {(failure || error) && (
             <p className="text-sm text-danger" role="alert">
-              {t(failure || `access.error.${error}`)}
+              {t<string>(failure || `access.error.${error}`)}
             </p>
           )}
           <Button color="primary" isDisabled={!password || busy} isLoading={busy} type="submit">
-            {t("access.unlock")}
+            {t<string>("access.unlock")}
           </Button>
         </form>
       ) : error ? (
         <div className="grid justify-items-center gap-3">
-          <p role="alert">{t(`access.error.${error}`)}</p>
-          <Button onPress={() => void refreshAccessSession()}>{t("access.retry")}</Button>
+          <p role="alert">{t<string>(`access.error.${error}`)}</p>
+          <Button onPress={() => void refreshAccessSession()}>{t<string>("access.retry")}</Button>
         </div>
       ) : (
         <span className="text-sm text-default-500" role="status">
-          {t("access.checking")}
+          {t<string>("access.checking")}
         </span>
       )}
     </main>

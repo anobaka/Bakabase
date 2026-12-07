@@ -7,6 +7,7 @@ const BApi = new Api({
   baseUrl: envConfig.apiEndpoint,
   customFetch: async (input, init) => {
     const headers = new Headers(init?.headers);
+
     for (const [name, value] of Object.entries(
       analyticsRequestHeaders(input, envConfig.apiEndpoint),
     )) {
@@ -20,11 +21,13 @@ const BApi = new Api({
         ? "include"
         : init?.credentials;
     const response = await fetch(input, { ...init, headers, credentials });
+
     if (isAccessChallenge(response)) {
       void refreshAccessSession();
       // The root gate handles this once, outside per-request error toasts.
       throw new DOMException("Instance locked", "AbortError");
     }
+
     return response;
   },
 });

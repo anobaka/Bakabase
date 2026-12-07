@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import SettingsSection from "./SettingsSection";
+
 import { Button, Input, Modal } from "@/components/bakaui";
 import { accessErrorKey, changeAccess, useAccess } from "@/features/access/session";
-import SettingsSection from "./SettingsSection";
 
 export default function AccessProtection({ query }: { query?: string }) {
   const { t } = useTranslation();
@@ -28,6 +29,7 @@ export default function AccessProtection({ query }: { query?: string }) {
     if (busy) return;
     if (action !== "disable" && confirmation !== replacement) {
       setFailure("access.error.mismatch");
+
       return;
     }
     setBusy(true);
@@ -45,11 +47,10 @@ export default function AccessProtection({ query }: { query?: string }) {
     }
   }
   if (!session || (!session.canManagePassword && !session.canLock)) return null;
+
   return (
     <>
       <SettingsSection
-        query={query}
-        title={t("access.title")}
         items={[
           {
             id: "instance-access-password",
@@ -89,9 +90,9 @@ export default function AccessProtection({ query }: { query?: string }) {
                 )}
                 {session.canLock && (
                   <Button
+                    isDisabled={busy}
                     size="sm"
                     variant="flat"
-                    isDisabled={busy}
                     onPress={async () => {
                       setBusy(true);
                       setFailure("");
@@ -108,7 +109,7 @@ export default function AccessProtection({ query }: { query?: string }) {
                   </Button>
                 )}
                 {!action && failure && (
-                  <span role="alert" className="text-sm text-danger">
+                  <span className="text-sm text-danger" role="alert">
                     {t(failure)}
                   </span>
                 )}
@@ -116,9 +117,11 @@ export default function AccessProtection({ query }: { query?: string }) {
             ),
           },
         ]}
+        query={query}
+        title={t("access.title")}
       />
       {action && (
-        <Modal defaultVisible title={t(`access.${action}`)} footer={false} onClose={reset}>
+        <Modal defaultVisible footer={false} title={t(`access.${action}`)} onClose={reset}>
           <form
             className="grid gap-3 pb-3"
             onSubmit={(event) => {
@@ -128,12 +131,11 @@ export default function AccessProtection({ query }: { query?: string }) {
           >
             {action !== "set" && (
               <Input
-                autoFocus
                 isRequired
-                label={t("access.currentPassword")}
                 autoComplete="current-password"
-                type="password"
+                label={t("access.currentPassword")}
                 maxLength={1024}
+                type="password"
                 value={current}
                 onValueChange={setCurrent}
               />
@@ -141,21 +143,20 @@ export default function AccessProtection({ query }: { query?: string }) {
             {action !== "disable" && (
               <>
                 <Input
-                  autoFocus={action === "set"}
                   isRequired
-                  label={t("access.newPassword")}
                   autoComplete="new-password"
-                  type="password"
+                  label={t("access.newPassword")}
                   maxLength={1024}
+                  type="password"
                   value={replacement}
                   onValueChange={setReplacement}
                 />
                 <Input
                   isRequired
-                  label={t("access.confirmPassword")}
                   autoComplete="new-password"
-                  type="password"
+                  label={t("access.confirmPassword")}
                   maxLength={1024}
+                  type="password"
                   value={confirmation}
                   onValueChange={setConfirmation}
                 />
@@ -168,13 +169,13 @@ export default function AccessProtection({ query }: { query?: string }) {
             )}
             <Button
               color={action === "disable" ? "danger" : "primary"}
-              isLoading={busy}
-              type="submit"
               isDisabled={
                 busy ||
                 (action !== "set" && !current) ||
                 (action !== "disable" && (!replacement.trim() || !confirmation))
               }
+              isLoading={busy}
+              type="submit"
             >
               {t(action === "disable" ? "access.disable" : "common.action.save")}
             </Button>

@@ -20,6 +20,7 @@
   "access.error.denied": "The current access policy does not allow this action.",
   "access.error.unavailable": "Couldn’t confirm access. Check your connection and try again.",
   "access.error.mismatch": "The new passwords do not match.",
+  "access.error.applicationLoad": "The application page could not load. Reload to try again.",
   "configuration.search.placeholder": "Search settings",
   "configuration.search.noResults": "No settings match \"{{keyword}}\"",
   "configuration.dependency.title": "Dependent components",

@@ -20,6 +20,7 @@
   "access.error.denied": "当前访问策略不允许此操作。",
   "access.error.unavailable": "无法确认访问状态，请检查连接后重试。",
   "access.error.mismatch": "两次输入的新密码不一致。",
+  "access.error.applicationLoad": "应用页面加载失败，请重新加载。",
   "configuration.search.placeholder": "搜索设置",
   "configuration.search.noResults": "没有匹配「{{keyword}}」的设置",
   "configuration.dependency.title": "依赖组件",
