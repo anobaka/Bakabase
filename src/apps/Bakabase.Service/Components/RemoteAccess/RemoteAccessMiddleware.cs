@@ -155,6 +155,20 @@ namespace Bakabase.Service.Components.RemoteAccess
             await next(context);
         }
 
+        private static readonly object McpDeviceKey = new();
+
+        // The envelope signature covers the complete JSON tool call. An ordinary action
+        // can use that verified device. Routes requiring their own signature or second
+        // proof must authenticate their own method, target, body and nonce.
+        internal static void InheritMcpDevice(HttpContext outer, HttpContext target)
+        {
+            if (outer.GetRemoteAccessContext()?.Device is { } device &&
+                outer.Request.ContentLength is > 0 and <= RemoteRequestSignature.MaxHashedBodyBytes &&
+                RemoteRequestSignature.TryParseHeader(outer.Request.Headers.Authorization.ToString()) != null &&
+                !Federation.ManagedSummaryEdits.IsSignedManagementPath(target.Request))
+                target.Items[McpDeviceKey] = new DeviceAuthResult(DeviceAuthOutcome.Authenticated, device);
+        }
+
         /// <summary>
         /// Verifies the signature, hashing the body only when the caller was expected to
         /// hash it too.
@@ -174,6 +188,8 @@ namespace Bakabase.Service.Components.RemoteAccess
             RemoteDeviceAuthenticator authenticator)
         {
             var request = context.Request;
+            if (context.Items.TryGetValue(McpDeviceKey, out var verified))
+                return (DeviceAuthResult)verified!;
             var rawQuery = request.QueryString.HasValue ? request.QueryString.Value![1..] : string.Empty;
 
             var header = request.Headers.Authorization.ToString();

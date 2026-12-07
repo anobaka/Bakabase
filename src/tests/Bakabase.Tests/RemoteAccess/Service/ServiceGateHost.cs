@@ -183,7 +183,7 @@ internal sealed class ServiceGateHost : IAsyncDisposable
     /// </param>
     public static async Task<ServiceGateHost> StartAsync(IReadOnlyCollection<Type> controllers,
         Action<IServiceCollection>? configure = null, ServiceCorsOrigins? origins = null,
-        Action<IEndpointRouteBuilder>? mapHubs = null)
+        Action<IEndpointRouteBuilder>? mapHubs = null, Action<IApplicationBuilder>? beforeGates = null)
     {
         var trusted = origins ?? ServiceCorsOrigins.ForThisBuild;
         var root = Path.Combine(Path.GetTempPath(), "bakabase-service-gates", Guid.NewGuid().ToString("N"));
@@ -274,6 +274,7 @@ internal sealed class ServiceGateHost : IAsyncDisposable
                         return next(context);
                     });
 
+                    beforeGates?.Invoke(app);
                     BakabaseStartup.UseRequestGates(app);
                     app.UseBootstrapCors(trusted.Configure, apiEndpoints);
                     app.UseRouting();
