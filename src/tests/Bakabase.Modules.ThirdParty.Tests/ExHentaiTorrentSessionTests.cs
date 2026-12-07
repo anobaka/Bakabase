@@ -20,6 +20,7 @@ public sealed class ExHentaiTorrentSessionTests
     // The torrent tracker ID can belong to an earlier gallery, rather than the current gid.
     private const string TorrentUrl = "https://exhentai.org/torrent/2366368/3c6bfcd543026d7930276972bca50389648f4144.torrent";
     private const string PersonalizedTorrentUrl = "https://exhentai.org/torrent/2366368/123-accesskey/3c6bfcd543026d7930276972bca50389648f4144.torrent";
+    private const string OpaqueToken = "fixtureScope7A";
     private static readonly byte[] Metadata = Encoding.ASCII.GetBytes(
         "d4:infod6:lengthi1e4:name1:x12:piece lengthi16384e6:pieces20:00000000000000000000ee");
     private string _directory = null!;
@@ -86,33 +87,44 @@ public sealed class ExHentaiTorrentSessionTests
     }
 
     [DataTestMethod]
-    [DataRow(false, false)]
-    [DataRow(false, true)]
-    [DataRow(true, false)]
-    [DataRow(true, true)]
-    public async Task PersonalizedClickAddressIsUsedInsteadOfThePublicHref(bool doubleQuotes, bool relativeHref)
+    [DataRow(false, false, null)]
+    [DataRow(false, true, null)]
+    [DataRow(true, false, null)]
+    [DataRow(true, true, null)]
+    [DataRow(false, false, OpaqueToken)]
+    [DataRow(true, true, OpaqueToken)]
+    public async Task PersonalizedClickAddressIsUsedInsteadOfThePublicHref(bool doubleQuotes, bool relativeHref,
+        string? opaqueToken)
     {
+        var href = WithOpaqueToken(TorrentUrl, opaqueToken);
+        var clickUrl = WithOpaqueToken(PersonalizedTorrentUrl, opaqueToken);
         var quote = doubleQuotes ? '"' : '\'';
-        var onclick = $"document.location={quote}{PersonalizedTorrentUrl}{quote}; return false";
+        var onclick = $"document.location={quote}{clickUrl}{quote}; return false";
         using var fixture = new Fixture(new TestOptions(), request =>
         {
             if (request.Uri.Host == "api.e-hentai.org") return GalleryMetadata();
             if (request.Uri.AbsolutePath == "/gallerytorrents.php")
-                return Html(TorrentWindow(relativeHref ? new Uri(TorrentUrl).AbsolutePath : TorrentUrl, onclick));
-            return request.Uri.AbsoluteUri == PersonalizedTorrentUrl
+                return Html(TorrentWindow(relativeHref ? new Uri(href).AbsolutePath : href, onclick));
+            return request.Uri.AbsoluteUri == clickUrl
                 ? Torrent()
                 : Html("The torrent file could not be found.");
         });
 
         var gallery = await fixture.Client.ParseDetail(GalleryUrl, includeTorrents: true);
         var torrent = gallery.Torrents!.Single();
-        Assert.AreEqual(PersonalizedTorrentUrl, torrent.DownloadUrl);
+        Assert.AreEqual(clickUrl, torrent.DownloadUrl);
         await fixture.Client.DownloadTorrent(torrent.DownloadUrl, DownloadPath);
 
-        Assert.AreEqual(PersonalizedTorrentUrl, fixture.Requests.Last().Uri.AbsoluteUri);
-        Assert.AreEqual(TorrentUrl.Replace("/2366368/", "/2366368/[redacted]/"),
-            fixture.Requests.Last().LogKey);
-        Assert.IsFalse(fixture.Requests.Last().LogKey!.Contains("accesskey", StringComparison.Ordinal));
+        var downloaded = fixture.Requests.Last();
+        Assert.AreEqual(clickUrl, downloaded.Uri.AbsoluteUri);
+        StringAssert.Contains(downloaded.Cookie!, "igneous=old");
+        Assert.IsNotNull(downloaded.LogKey);
+        if (opaqueToken == null)
+            Assert.AreEqual(TorrentUrl.Replace("/2366368/", "/2366368/[redacted]/"), downloaded.LogKey);
+        else
+            Assert.IsFalse(downloaded.LogKey.Contains(opaqueToken, StringComparison.Ordinal));
+        Assert.IsFalse(downloaded.LogKey.Contains("accesskey", StringComparison.Ordinal));
+        Assert.IsFalse(downloaded.LogKey.Contains("/123-", StringComparison.Ordinal));
         CollectionAssert.AreEqual(Metadata, await File.ReadAllBytesAsync(DownloadPath));
     }
 
@@ -249,23 +261,63 @@ public sealed class ExHentaiTorrentSessionTests
     }
 
     [DataTestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public async Task ARedirectCannotSendAPersonalizedTorrentPathToAnotherSite(bool existingFile)
+    [DataRow(OpaqueToken, "differentScope")]
+    [DataRow(OpaqueToken, "fixturescope7a")]
+    [DataRow(OpaqueToken, null)]
+    [DataRow(null, OpaqueToken)]
+    public async Task MismatchedOrMissingOpaqueTokenUsesTheOriginalHref(string? publicToken, string? clickToken)
     {
+        var href = WithOpaqueToken(TorrentUrl, publicToken);
+        var clickUrl = WithOpaqueToken(PersonalizedTorrentUrl, clickToken);
+        using var fixture = new Fixture(new TestOptions(), request =>
+        {
+            if (request.Uri.Host == "api.e-hentai.org") return GalleryMetadata();
+            if (request.Uri.AbsolutePath == "/gallerytorrents.php")
+                return Html(TorrentWindow(href, $"document.location='{clickUrl}'; return false"));
+            Assert.AreEqual(href, request.Uri.AbsoluteUri);
+            return Torrent();
+        });
+
+        var gallery = await fixture.Client.ParseDetail(GalleryUrl, includeTorrents: true);
+        var torrent = gallery.Torrents!.Single();
+        Assert.AreEqual(href, torrent.DownloadUrl);
+        await fixture.Client.DownloadTorrent(torrent.DownloadUrl, DownloadPath);
+
+        if (publicToken != null)
+        {
+            var logKey = fixture.Requests.Last().LogKey;
+            Assert.IsNotNull(logKey, "The default log key would expose the token in the public href.");
+            Assert.IsFalse(logKey.Contains(publicToken, StringComparison.Ordinal));
+        }
+        CollectionAssert.AreEqual(Metadata, await File.ReadAllBytesAsync(DownloadPath));
+    }
+
+    [DataTestMethod]
+    [DataRow(false, null)]
+    [DataRow(true, null)]
+    [DataRow(false, OpaqueToken)]
+    [DataRow(true, OpaqueToken)]
+    public async Task ARedirectCannotSendAPersonalizedTorrentPathToAnotherSite(bool existingFile, string? opaqueToken)
+    {
+        var clickUrl = WithOpaqueToken(PersonalizedTorrentUrl, opaqueToken);
         var previous = Encoding.ASCII.GetBytes("Preserve the existing file.");
         if (existingFile) await File.WriteAllBytesAsync(DownloadPath, previous);
         using var fixture = new Fixture(new TestOptions(), _ => new HttpResponseMessage(HttpStatusCode.Redirect)
         {
-            Headers = {Location = new Uri(PersonalizedTorrentUrl.Replace("exhentai.org", "example.com"))}
+            Headers = {Location = new Uri(clickUrl.Replace("exhentai.org", "example.com"))}
         });
 
         var error = await Assert.ThrowsExceptionAsync<InvalidDataException>(() =>
-            fixture.Client.DownloadTorrent(PersonalizedTorrentUrl, DownloadPath));
+            fixture.Client.DownloadTorrent(clickUrl, DownloadPath));
 
         Assert.AreEqual(1, fixture.Requests.Count, "Block the credential-bearing destination before sending it.");
         Assert.IsFalse(error.Message.Contains("accesskey", StringComparison.Ordinal));
         Assert.IsFalse(fixture.Requests.Single().LogKey!.Contains("accesskey", StringComparison.Ordinal));
+        if (opaqueToken != null)
+        {
+            Assert.IsFalse(error.Message.Contains(opaqueToken, StringComparison.Ordinal));
+            Assert.IsFalse(fixture.Requests.Single().LogKey!.Contains(opaqueToken, StringComparison.Ordinal));
+        }
         if (existingFile) CollectionAssert.AreEqual(previous, await File.ReadAllBytesAsync(DownloadPath));
         else Assert.IsFalse(File.Exists(DownloadPath));
         Assert.AreEqual(existingFile ? 1 : 0, Directory.GetFiles(_directory).Length);
@@ -297,6 +349,8 @@ public sealed class ExHentaiTorrentSessionTests
 
     private static HttpResponseMessage Html(string body) => new(HttpStatusCode.OK)
         {Content = new StringContent(body, Encoding.UTF8, "text/html")};
+    private static string WithOpaqueToken(string url, string? token) =>
+        token == null ? url : url.Replace("/2366368/", $"/2366368/{token}/");
     private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK)
         {Content = new StringContent(body, Encoding.UTF8, "application/json")};
     private static HttpResponseMessage Torrent() => new(HttpStatusCode.OK)

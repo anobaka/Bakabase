@@ -9,8 +9,11 @@ namespace Bakabase.Modules.ThirdParty.ThirdParties.ExHentai;
 public partial class ExHentaiClient
 {
     private const int MaxTorrentResponseBytes = 4 * 1024 * 1024;
-    private const string PersonalizedTorrentPathPattern =
-        "^/torrent/(?<tracker>[0-9]+)/[0-9]+-[a-zA-Z0-9]+/(?<hash>[a-fA-F0-9]{40})\\.torrent$";
+    // Newer links insert an opaque segment after the tracker ID. Only the click URL
+    // has the additional member ID and key; the older pair omits the opaque segment.
+    private static readonly Regex TorrentPath = new(
+        @"\A/torrent/(?<tracker>[0-9]+)/(?:(?<token>[A-Za-z0-9]+)/)?(?:(?<account>[0-9]+-[A-Za-z0-9]+)/)?(?<hash>[a-fA-F0-9]{40})\.torrent\z",
+        RegexOptions.CultureInvariant);
 
     private static string ResolveTorrentDownloadLink(string torrentPageUrl, string href, string? onclick)
     {
@@ -31,14 +34,13 @@ public partial class ExHentaiClient
             !string.IsNullOrEmpty(personalized.Query) || !string.IsNullOrEmpty(personalized.Fragment))
             return fallback.AbsoluteUri;
 
-        var publicPath = Regex.Match(fallback.AbsolutePath,
-            "^/torrent/(?<tracker>[0-9]+)/(?<hash>[a-fA-F0-9]{40})\\.torrent$", RegexOptions.CultureInvariant);
-        var accountPath = Regex.Match(personalized.AbsolutePath, PersonalizedTorrentPathPattern,
-            RegexOptions.CultureInvariant);
-        return publicPath.Success && accountPath.Success &&
+        var publicPath = TorrentPath.Match(fallback.AbsolutePath);
+        var accountPath = TorrentPath.Match(personalized.AbsolutePath);
+        return publicPath.Success && !publicPath.Groups["account"].Success && accountPath.Groups["account"].Success &&
                string.Equals(fallback.Authority, page.Authority, StringComparison.OrdinalIgnoreCase) &&
                fallback.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(fallback.UserInfo) &&
                publicPath.Groups["tracker"].Value == accountPath.Groups["tracker"].Value &&
+               publicPath.Groups["token"].Value == accountPath.Groups["token"].Value &&
                string.Equals(publicPath.Groups["hash"].Value, accountPath.Groups["hash"].Value,
                    StringComparison.OrdinalIgnoreCase)
             ? personalized.AbsoluteUri
@@ -62,13 +64,13 @@ public partial class ExHentaiClient
             var trusted = uri.Host is "exhentai.org" or "e-hentai.org" or "www.exhentai.org" or "www.e-hentai.org";
             if (trusted && uri.Scheme != Uri.UriSchemeHttps)
                 throw new InvalidDataException("Account requests require HTTPS.");
-            var personalizedPath = Regex.Match(uri.AbsolutePath, PersonalizedTorrentPathPattern,
-                RegexOptions.CultureInvariant);
-            if (!trusted && personalizedPath.Success)
+            var torrentPath = TorrentPath.Match(uri.AbsolutePath);
+            var personalized = torrentPath.Groups["account"].Success;
+            if (!trusted && personalized)
                 throw new InvalidDataException("A personalized torrent link cannot be sent to another site.");
-            if (personalizedPath.Success)
+            if (personalized || torrentPath.Groups["token"].Success)
                 request.Options.Set(ThirdPartyRequestOptions.RequestLogKey,
-                    $"{uri.Scheme}://{uri.Authority}/torrent/{personalizedPath.Groups["tracker"].Value}/[redacted]/{personalizedPath.Groups["hash"].Value}.torrent");
+                    $"{uri.Scheme}://{uri.Authority}/torrent/{torrentPath.Groups["tracker"].Value}/[redacted]/{torrentPath.Groups["hash"].Value}.torrent");
             // A normal torrent download continues the authenticated gallery/window session,
             // including cookies refreshed by Set-Cookie. A new "torrent:host" container lost
             // that state. Only explicit account snapshots bypass configured account headers.
