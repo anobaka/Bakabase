@@ -184,7 +184,7 @@ namespace Bakabase.Service.Components.RemoteAccess
         /// anonymous caller never pays for it and a large upload is never copied.
         /// </para>
         /// </remarks>
-        private static async Task<DeviceAuthResult> AuthenticateAsync(HttpContext context,
+        internal static async Task<DeviceAuthResult> AuthenticateAsync(HttpContext context,
             RemoteDeviceAuthenticator authenticator)
         {
             var request = context.Request;

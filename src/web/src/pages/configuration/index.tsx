@@ -26,6 +26,7 @@ import Backup from "./components/VersionBackups";
 import Others from "./components/Others";
 import Development from "./components/Development";
 import RemoteAccess from "./components/RemoteAccess";
+import AccessProtection from "./components/AccessProtection";
 import { normalizeQuery, SettingsSearchResults } from "./components/SettingsSection";
 import DependenciesPage from "@/pages/dependencies";
 import { Button, Input, Select } from "@/components/bakaui";
@@ -170,7 +171,12 @@ export default function ConfigurationPage() {
     });
   };
   const contents: Record<GroupId, ReactNode> = {
-    general: <Functional applyPatches={applyPatches} query={query} />,
+    general: (
+      <>
+        <Functional applyPatches={applyPatches} query={query} />
+        <AccessProtection query={query} />
+      </>
+    ),
     storage: (
       <>
         <StorageSettings appInfo={appInfo} query={query} />

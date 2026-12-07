@@ -211,6 +211,9 @@ internal sealed class ServiceGateHost : IAsyncDisposable
                     // As BakabaseStartup registers it; the guard and the framing headers
                     // read it from here.
                     services.AddSingleton(trusted);
+                    services.AddSingleton(new Bakabase.Service.Components.Access.InstanceAccessSessions(root, TimeProvider.System));
+                    services.Configure<Microsoft.AspNetCore.SignalR.HubOptions>(o =>
+                        o.AddFilter<Bakabase.Service.Components.Access.InstanceAccessHubFilter>());
 
                     // Legacy remote access: everything its middleware and the pairing
                     // controller resolve, over a throwaway directory.
