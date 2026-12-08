@@ -9,6 +9,7 @@ using Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Component
 using Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Models;
 using Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Models.Constants;
 using Bakabase.InsideWorld.Models.Constants;
+using Bakabase.Modules.ThirdParty.Abstractions.Http;
 using Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Models.Input;
 using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
 using Bootstrap.Components.Configuration.Abstractions;
@@ -26,12 +27,16 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components
     public abstract class AbstractDownloaderHelper<TOptions>(
         IBOptionsManager<TOptions> optionsManager,
         IDownloaderLocalizer localizer,
-        HttpClient httpClient,
+        Func<HttpRequestMessage, Task<HttpResponseMessage>> sendProbe,
         IUserStoragePolicy storagePolicy,
         IBOptions<DownloaderGlobalOptions> globalOptions)
         : IDownloaderHelper
         where TOptions : class, ISimpleDownloaderOptionsHolder
     {
+        protected AbstractDownloaderHelper(IBOptionsManager<TOptions> optionsManager, IDownloaderLocalizer localizer,
+            HttpClient httpClient, IUserStoragePolicy storagePolicy, IBOptions<DownloaderGlobalOptions> globalOptions)
+            : this(optionsManager, localizer, httpClient.SendAsync, storagePolicy, globalOptions) { }
+
         public abstract ThirdPartyId ThirdPartyId { get; }
 
         /// <summary>
@@ -69,6 +74,13 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components
             return Task.FromResult(BaseResponseBuilder.Ok);
         }
 
+        protected virtual HttpRequestMessage CreateCookieValidationRequest(string cookie)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, CookieValidationUrl);
+            request.Headers.Add("Cookie", cookie);
+            return request;
+        }
+
         /// <summary>
         /// Validate cookie by making a test request
         /// </summary>
@@ -90,16 +102,19 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components
                 var startedAt = Stopwatch.GetTimestamp();
                 try
                 {
-                    using var request = new HttpRequestMessage(HttpMethod.Get, CookieValidationUrl);
-                    request.Headers.Add("Cookie", cookie);
+                    using var request = CreateCookieValidationRequest(cookie);
 
-                    using var response = await httpClient.SendAsync(request);
+                    using var response = await sendProbe(request);
                     if (attempt >= MaxCookieValidationAttempts ||
                         !TransientNetworkError.IsTransientStatusCode(response.StatusCode) ||
                         Stopwatch.GetElapsedTime(startedAt) > CookieValidationFastFailure)
                     {
                         return await IsCookieValidResponse(response);
                     }
+                }
+                catch (ThirdPartyAccessRestrictedException)
+                {
+                    throw; // The queue owns the source-wide wait.
                 }
                 catch (Exception e) when (attempt < MaxCookieValidationAttempts &&
                                           e is not OperationCanceledException &&

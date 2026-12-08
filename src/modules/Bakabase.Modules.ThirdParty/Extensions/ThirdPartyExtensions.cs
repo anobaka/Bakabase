@@ -4,6 +4,8 @@ using Bakabase.Abstractions.Extensions;
 using Bakabase.InsideWorld.Models.Constants;
 using Bakabase.Modules.ThirdParty.Abstractions.Http;
 using Bakabase.Modules.ThirdParty.Abstractions.Logging;
+using Bakabase.Infrastructures.Components.App;
+using Microsoft.Extensions.Logging;
 using Bakabase.Modules.ThirdParty.Components.Http;
 using Bakabase.Modules.ThirdParty.Components.Localization;
 using Bakabase.Modules.ThirdParty.Services;
@@ -158,6 +160,9 @@ public static class ThirdPartyExtensions
         services.AddSingleton<IAvClient>(sp => sp.GetRequiredService<MmtvClient>());
 
         services.AddTransient<IThirdPartyLocalizer, ThirdPartyLocalizer>();
+        services.TryAddSingleton(sp => new ThirdPartyAccessRestrictions(sp.GetService<TimeProvider>(),
+            sp.GetService<AppService>() is { } app ? Path.Combine(app.AppDataDirectory, "downloader", "access-restrictions.json") : null,
+            sp.GetService<ILogger<ThirdPartyAccessRestrictions>>()));
         services.TryAddSingleton<ThirdPartyHttpRequestLogger>();
         services.TryAddSingleton<IThirdPartyCookieContainer, ThirdPartyCookieContainer>();
         // Fallback resolver — supplies the built-in age-gate cookies for known AV

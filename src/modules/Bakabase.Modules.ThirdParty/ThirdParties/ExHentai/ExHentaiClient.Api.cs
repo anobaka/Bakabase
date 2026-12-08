@@ -107,10 +107,10 @@ public partial class ExHentaiClient
                     message.Options.Set(ThirdPartyRequestOptions.Cookie, "");
                     message.Options.Set(ThirdPartyRequestOptions.SkipConfiguredHeaders, true);
                     message.Options.Set(ThirdPartyRequestOptions.SuppressSensitiveHeaders, true);
-                    using var response = await HttpClient.SendAsync(message, ct);
-                    response.EnsureSuccessStatusCode();
+                    using var response = await SendSourceRequestAsync(message, ct);
                     var json = await response.Content.ReadAsStringAsync(ct);
-                    ThrowIfBanned(json);
+                    ExHentaiAccessRestriction.ThrowIfRestricted(_accessRestrictions, response, json);
+                    response.EnsureSuccessStatusCode();
                     return JsonSerializer.Deserialize<ApiGalleryResponse>(json, ApiJsonOptions)
                            ?? throw new InvalidDataException("E-Hentai API returned an empty response.");
                 }

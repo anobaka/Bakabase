@@ -16,6 +16,8 @@ using Bakabase.InsideWorld.Business.Components.Downloader.Extensions;
 using Bakabase.InsideWorld.Business.Components.Downloader.Services;
 using Bakabase.InsideWorld.Models.Constants;
 using Bakabase.Modules.Workflow.Abstractions.Components;
+using Bakabase.Modules.ThirdParty.Abstractions.Http;
+using Bakabase.Service.Components.Downloader;
 using Bakabase.TestKit.Utils;
 using Bootstrap.Components.Miscellaneous.ResponseBuilders;
 using Bootstrap.Models.Constants;
@@ -35,6 +37,7 @@ public sealed class DownloadTaskConcurrencyTests
     private DownloaderManager _manager = null!;
     private readonly Policy _policy = new();
     private readonly Factory _factory = new();
+    private readonly ManualClock _clock = new();
     private string _directory = null!;
 
     [TestInitialize]
@@ -44,6 +47,7 @@ public sealed class DownloadTaskConcurrencyTests
         _services = await TestServiceBuilder.BuildServiceProvider(_directory, services =>
         {
             services.AddSingleton<IDownloaderFactory>(_factory);
+            services.AddSingleton(new ThirdPartyAccessRestrictions(_clock));
             services.RemoveAll<IDownloadTaskConcurrencyPolicy>();
             services.AddSingleton<IDownloadTaskConcurrencyPolicy>(_policy);
             services.RemoveAll<IDownloadTaskPrecheck>();
@@ -77,6 +81,60 @@ public sealed class DownloadTaskConcurrencyTests
             Options = account, Checkpoint = "retained checkpoint", AutoRetry = true
         }]);
         return await _service.GetDto(response.Data!.Single().Id);
+    }
+
+    [TestMethod]
+    public async Task SourceRestrictionBlocksOneQueueAndResumesOnlyEnabledTasksAfterExpiry()
+    {
+        var first = await Add(source: ThirdPartyId.ExHentai);
+        var second = await Add(source: ThirdPartyId.ExHentai);
+        var other = await Add();
+        var failed = await Add(source: ThirdPartyId.ExHentai);
+        var disabled = await Add(source: ThirdPartyId.ExHentai);
+        await _service.UpdateByKey(failed.Id, t => t.Status = DownloadTaskDbModelStatus.Failed);
+        await _service.Stop(t => t.Id == disabled.Id);
+        var restrictions = _services.GetRequiredService<ThirdPartyAccessRestrictions>();
+        var retryAt = _clock.Now.AddMinutes(10);
+        var probes = 0;
+        _factory.Validate = source =>
+        {
+            if (source == ThirdPartyId.ExHentai && ++probes == 1)
+                throw new ThirdPartyAccessRestrictedException(restrictions.Record(source, retryAt));
+        };
+        Task Schedule() => _service.TryStartAllTasks(DownloadTaskStartMode.AutoStart, null, DownloadTaskActionOnConflict.Ignore);
+        await Schedule();
+        await Schedule();
+        Assert.AreEqual(1, probes);
+        CollectionAssert.AreEquivalent(new[] { other.Id }, _factory.RunningIds());
+
+        var center = _services.GetRequiredService<DownloadCenterService>();
+        var rows = (await center.ListAsync()).ToDictionary(t => t.SiteTaskId!.Value);
+        foreach (var task in new[] { first, second })
+        {
+            var row = rows[task.Id];
+            Assert.AreEqual("waiting", row.Status);
+            Assert.AreEqual(retryAt, row.AccessRestriction?.RetryAt);
+            CollectionAssert.AreEquivalent(new[] { "stop", "delete" }, row.AvailableActions.ToArray());
+            Assert.AreEqual(task.Checkpoint, (await _service.GetDto(task.Id)).Checkpoint);
+        }
+        Assert.AreEqual("failed", rows[failed.Id].Status);
+        Assert.AreEqual("stopped", rows[disabled.Id].Status);
+
+        await center.ExecuteAsync(rows[failed.Id].Id, "retry");
+        Assert.AreEqual("waiting", (await center.GetAsync(rows[failed.Id].Id))!.Status);
+        await center.ExecuteAsync(rows[first.Id].Id, "stop");
+        await center.ExecuteAsync(rows[second.Id].Id, "delete");
+        _clock.Now = retryAt;
+        await Schedule();
+        CollectionAssert.AreEquivalent(new[] { other.Id, failed.Id }, _factory.RunningIds());
+        Assert.AreEqual(2, probes);
+        Assert.AreEqual(failed.Checkpoint, (await _service.GetDto(failed.Id)).Checkpoint);
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        public DateTimeOffset Now = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     [TestMethod]
@@ -276,16 +334,21 @@ public sealed class DownloadTaskConcurrencyTests
     private sealed class Factory : IDownloaderFactory
     {
         public ConcurrentDictionary<int, FakeDownloader> Instances { get; } = new();
+        public Action<ThirdPartyId>? Validate { get; set; }
         public Func<DownloadTask, Task> BeforeStart { get; set; } = _ => Task.CompletedTask;
         public int[] RunningIds() => Instances.Where(p => p.Value.IsOccupyingDownloadTaskSource()).Select(p => p.Key).ToArray();
         public List<DownloaderDefinition> GetDefinitions() => [];
-        public IDownloaderHelper GetHelper(ThirdPartyId thirdPartyId, int taskType) => new Helper();
+        public IDownloaderHelper GetHelper(ThirdPartyId thirdPartyId, int taskType) => new Helper(thirdPartyId, Validate);
         public IDownloader GetDownloader(ThirdPartyId thirdPartyId, int taskType) => new FakeDownloader(this, thirdPartyId);
     }
 
-    private sealed class Helper : IDownloaderHelper
+    private sealed class Helper(ThirdPartyId site, Action<ThirdPartyId>? validate) : IDownloaderHelper
     {
-        public Task<BaseResponse> ValidateOptionsAsync() => Task.FromResult(BaseResponseBuilder.Ok);
+        public Task<BaseResponse> ValidateOptionsAsync()
+        {
+            validate?.Invoke(site);
+            return Task.FromResult(BaseResponseBuilder.Ok);
+        }
         public Task<DownloaderOptions> GetOptionsAsync() => Task.FromResult(new DownloaderOptions());
         public Task PutOptionsAsync(DownloaderOptions options) => Task.CompletedTask;
         public Task<DownloadTask[]> BuildTasks(DownloadTaskAddInputModel model) => Task.FromResult(Array.Empty<DownloadTask>());

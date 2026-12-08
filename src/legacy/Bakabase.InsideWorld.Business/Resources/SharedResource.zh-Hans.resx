@@ -1215,4 +1215,10 @@
   <data name="Dependency_Component_TeraBoxCli_Description" xml:space="preserve"><value>TeraBox 命令行工具，用于浏览器授权和分享原文件下载。需要授权账号，并受 TeraBox 服务配额限制。</value></data>
   <data name="Dependency_Component_Pyzipper_Name" xml:space="preserve"><value>pyzipper</value></data>
   <data name="Dependency_Component_Pyzipper_Description" xml:space="preserve"><value>可选的 ZIP 兼容读取器，支持明确指定密码字节编码；复用基础 Python 环境，并校验认证码和 CRC。</value></data>
+  <data name="ExHentai_CookieUnverified" xml:space="preserve">
+    <value>ExHentai 未返回已登录的画廊首页。</value>
+  </data>
+  <data name="ThirdParty_AccessRestrictedUntil" xml:space="preserve">
+    <value>{0} 暂时限制访问，可在 {1}（UTC）之后重试。</value>
+  </data>
 </root>

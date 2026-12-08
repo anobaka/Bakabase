@@ -164,7 +164,7 @@ public partial class ExHentaiClient
         return new ExHentaiAccountBalance {GpBalance = gp!.Value, CreditsBalance = credits};
     }
 
-    private static IEnumerable<string> ReadVisibleText(IDomObject node)
+    internal static IEnumerable<string> ReadVisibleText(IDomObject node)
     {
         if (node.NodeType == NodeType.TEXT_NODE)
         {
@@ -264,10 +264,10 @@ public partial class ExHentaiClient
                 }
                 var completedAt = Stopwatch.GetTimestamp();
                 details = details with {Length = Encoding.UTF8.GetByteCount(html)};
+                ExHentaiAccessRestriction.ThrowIfRestricted(_accessRestrictions, response, html);
                 if (diagnosticPage != null && KnownImageContentError(html) is { } reason)
                     throw ImageDataError(diagnosticPage, details, reason);
                 if (!response.IsSuccessStatusCode) throw ImageHttpError(diagnosticPage, details, "HTTP request failed");
-                if (IsBanned(html)) throw ImageDataError(diagnosticPage, details, "access banned or rate limited");
                 return (html, response.Headers.Date?.UtcDateTime, completedAt, details);
             }
             catch (Exception e) when (retryTransient && attempt < MaxHtmlAttempts && TransientNetworkError.IsTransient(e, ct))
@@ -336,7 +336,7 @@ public partial class ExHentaiClient
             HttpResponseMessage response;
             try
             {
-                response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+                response = await SendSourceRequestAsync(request, ct, HttpCompletionOption.ResponseHeadersRead);
             }
             catch (HttpRequestException error)
             {
@@ -358,7 +358,6 @@ public partial class ExHentaiClient
                 throw ImageTimeoutError(diagnosticPage, new ImageResponseDetails(uri), "image request timed out",
                     error.CancellationToken, recoverable: !pageOnly && !accountHost);
             }
-            response.RequestMessage ??= request;
             if (response.StatusCode is not (HttpStatusCode.MovedPermanently or HttpStatusCode.Redirect or
                 HttpStatusCode.SeeOther or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect))
                 return response;
@@ -428,6 +427,8 @@ public partial class ExHentaiClient
                 recoverable: !IsAccountHost(finalUri));
         }
         details = details with {Length = bytes.Length, Format = ImageFormat(bytes)};
+        ExHentaiAccessRestriction.ThrowIfRestricted(_accessRestrictions, response,
+            details.Format == null && bytes.Length <= 8192 ? Encoding.UTF8.GetString(bytes) : null);
         if ((int)response.StatusCode == 509) throw ImageDataError(diagnosticPage, details, "image viewing quota exceeded");
         if ((details.Format == null || contentType is "text/html" or "application/xhtml+xml") && ImageErrorText(bytes) is { } knownReason)
             throw ImageDataError(diagnosticPage, details, knownReason);

@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Bakabase.Abstractions.Components.Network;
 using Bakabase.Abstractions.Services;
 using Bakabase.InsideWorld.Models.Constants;
+using Bakabase.Modules.ThirdParty.Abstractions.Http;
 using Bakabase.Modules.ThirdParty.ThirdParties.ExHentai;
 using Bootstrap.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -457,7 +458,7 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components.Downloa
                         preflightMinimum = minimum;
                         preflightMaximum = maximum;
                     }
-                    catch (Exception e) when (e is not ExHentaiOriginalImageSafetyException && e is not OperationCanceledException)
+                    catch (Exception e) when (e is not (ExHentaiOriginalImageSafetyException or OperationCanceledException or ThirdPartyAccessRestrictedException))
                     {
                         throw new ExHentaiOriginalImageSafetyException("Original-image download stopped: the account balance or durable GP budget could not be verified. No paid original-image request was sent. " + e.Message);
                     }

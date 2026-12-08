@@ -88,7 +88,7 @@ public partial class ExHentaiClient
                 request.Options.Set(ThirdPartyRequestOptions.SuppressSensitiveHeaders, true);
             }
 
-            using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var response = await SendSourceRequestAsync(request, ct, HttpCompletionOption.ResponseHeadersRead);
             if (response.StatusCode is HttpStatusCode.MovedPermanently or HttpStatusCode.Redirect or
                 HttpStatusCode.SeeOther or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect)
             {
@@ -97,7 +97,7 @@ public partial class ExHentaiClient
                 uri = new Uri(uri, response.Headers.Location);
                 continue;
             }
-            response.EnsureSuccessStatusCode();
+
             if (response.Content.Headers.ContentLength > MaxTorrentResponseBytes)
                 throw new InvalidDataException("The torrent metadata exceeds 4 MiB.");
             await using var input = await response.Content.ReadAsStreamAsync(ct);
@@ -111,6 +111,9 @@ public partial class ExHentaiClient
                 await output.WriteAsync(buffer.AsMemory(0, read), ct);
             }
             bytes = output.ToArray();
+            ExHentaiAccessRestriction.ThrowIfRestricted(_accessRestrictions, response,
+                bytes.Length <= 8192 && (bytes.Length == 0 || bytes[0] != (byte) 'd') ? Encoding.UTF8.GetString(bytes) : null);
+            response.EnsureSuccessStatusCode();
             if (bytes.Length == 0)
                 throw new InvalidDataException("The torrent download returned an empty response. Check your login and the torrent link.");
             var prefix = Encoding.UTF8.GetString(bytes.AsSpan(0, Math.Min(bytes.Length, 256)))

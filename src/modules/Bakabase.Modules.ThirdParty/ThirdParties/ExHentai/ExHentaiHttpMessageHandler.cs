@@ -10,11 +10,14 @@ public class ExHentaiHttpMessageHandler<TExHentaiOptions>(
     ThirdPartyHttpRequestLogger logger,
     AspNetCoreOptionsManager<TExHentaiOptions> optionsManager,
     BakabaseWebProxy webProxy,
-    IThirdPartyCookieContainer cookieContainer)
+    IThirdPartyCookieContainer cookieContainer, ThirdPartyAccessRestrictions accessRestrictions)
     : BakabaseOptionsBasedThirdPartyHttpMessageHandler<TExHentaiOptions>(logger, ThirdPartyId.ExHentai, optionsManager,
-        webProxy, cookieContainer)
+        webProxy, cookieContainer, accessRestrictions)
     where TExHentaiOptions : class, IThirdPartyHttpClientOptions, new()
 {
+    protected override bool CanReportAccessRestriction(Uri? uri) => ExHentaiAccessRestriction.IsSourceUri(uri);
+    protected override Func<string, TimeSpan?> ReadRestrictionDelay => ExHentaiAccessRestriction.ReadBodyDelay;
+
     protected override void ConfigureHandler()
     {
         // ExHentaiClient follows redirects explicitly so account credentials never cross

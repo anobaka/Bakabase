@@ -68,6 +68,7 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Model
         public DownloadTaskStatus Status { get; set; }
         public string DownloadPath { get; set; } = null!;
         public string? Current { get; set; }
+        public Bakabase.Modules.Downloader.Models.Tasks.DownloadAccessRestriction? AccessRestriction { get; set; }
         /// <summary>The current read-only check of an existing download, independent of its persisted status.</summary>
         public DownloadFileVerification? FileVerification { get; set; }
         public int FailureTimes { get; set; }

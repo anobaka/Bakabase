@@ -16,6 +16,7 @@ public sealed record DownloadTask
     public IReadOnlyList<string> Files { get; init; } = [];
     public required string Status { get; init; }
     public string? Stage { get; init; }
+    public DownloadAccessRestriction? AccessRestriction { get; init; }
     public double? Progress { get; init; }
     public long? CompletedBytes { get; init; }
     public long? TotalBytes { get; init; }
@@ -33,6 +34,9 @@ public sealed record DownloadTask
     public Cloud.CloudDownloadOwnedCopyView? OwnedCopy { get; init; }
     public DownloadTaskExecution? Execution { get; init; }
 }
+
+/// <summary>The source will accept another attempt at or after this UTC time.</summary>
+public sealed record DownloadAccessRestriction(DateTimeOffset RetryAt, string Reason);
 
 public sealed record DownloadTaskExecution
 {

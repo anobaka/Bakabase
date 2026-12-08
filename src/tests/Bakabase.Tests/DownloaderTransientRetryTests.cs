@@ -12,6 +12,7 @@ using Bakabase.InsideWorld.Business.Components.Downloader.Components;
 using Bakabase.InsideWorld.Business.Components.Downloader.Components.Downloaders;
 using Bakabase.InsideWorld.Models.Constants;
 using Bakabase.Modules.ThirdParty.ThirdParties.Bilibili.Protocol;
+using Bakabase.Modules.ThirdParty.Abstractions.Http;
 using Bakabase.TestKit.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
@@ -142,6 +143,29 @@ public sealed class DownloaderTransientRetryTests
 
             await Task.Delay(10);
         }
+    }
+
+    [TestMethod]
+    public async Task AccessRestrictionDuringARunRequeuesTheLatestCheckpointWithoutNetworkRetries()
+    {
+        var hold = new ThirdPartyAccessRestriction(ThirdPartyId.ExHentai, DateTimeOffset.UtcNow.AddMinutes(10));
+        var downloader = Build(async (self, _, _, _) =>
+        {
+            await self.ReportCheckpoint("keep-existing-range");
+            throw new ThirdPartyAccessRestrictedException(hold);
+        });
+        string? checkpoint = null;
+        downloader.OnCheckpointChanged += value => { checkpoint = value; return Task.CompletedTask; };
+
+        Assert.IsTrue(await downloader.Start(NewTask("old-checkpoint")));
+        await WaitUntilSettled(downloader);
+
+        Assert.AreEqual(DownloaderStatus.Stopped, downloader.Status);
+        Assert.AreEqual(DownloaderStopBy.Defer, downloader.StoppedBy);
+        Assert.AreEqual("keep-existing-range", checkpoint);
+        Assert.AreEqual(0, downloader.FailureTimes);
+        Assert.AreEqual(0, downloader.Waits.Count);
+        Assert.AreEqual(1, downloader.Runs);
     }
 
     [TestMethod]

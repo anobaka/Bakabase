@@ -94,7 +94,7 @@ public sealed class DownloaderDefaultDirectoryTests
         var (helper, options) = source switch
         {
             ThirdPartyId.ExHentai => Wrap(new ExHentaiOptions(), o => new ExHentaiDownloaderHelper(o,
-                null!, http, policy, null!, globals)),
+                null!, new FavoritesHttpFactory(), policy, null!, globals, new())),
             ThirdPartyId.Pixiv => Wrap(new PixivOptions(), o => new PixivDownloaderHelper(o,
                 null!, http, policy, globals)),
             ThirdPartyId.Bilibili => Wrap(new BilibiliOptions(), o => new BilibiliDownloaderHelper(o,

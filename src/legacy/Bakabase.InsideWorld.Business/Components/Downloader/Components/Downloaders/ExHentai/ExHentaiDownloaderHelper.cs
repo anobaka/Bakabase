@@ -1,4 +1,6 @@
 using Bakabase.Infrastructures.Components.App;
+using Bakabase.Modules.ThirdParty.Abstractions.Http;
+using Bakabase.Modules.ThirdParty.ThirdParties.ExHentai;
 using Bakabase.Abstractions.Components.FileSystem;
 using System;
 using System.Net.Http;
@@ -19,7 +21,10 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components.Downloa
 public class ExHentaiDownloaderHelper(
     IBOptionsManager<ExHentaiOptions> optionsManager,
     IDownloaderLocalizer localizer,
-    HttpClient httpClient, IUserStoragePolicy storagePolicy, AppService appService, IBOptions<DownloaderGlobalOptions> globalOptions) : AbstractDownloaderHelper<ExHentaiOptions>(optionsManager, localizer, httpClient, storagePolicy, globalOptions)
+    IHttpClientFactory clients, IUserStoragePolicy storagePolicy, AppService appService,
+    IBOptions<DownloaderGlobalOptions> globalOptions, ThirdPartyAccessRestrictions restrictions)
+    : AbstractDownloaderHelper<ExHentaiOptions>(optionsManager, localizer,
+        request => ExHentaiCookieValidator.SendProbeAsync(clients, request), storagePolicy, globalOptions)
 {
     public override ThirdPartyId ThirdPartyId => ThirdPartyId.ExHentai;
 
@@ -99,24 +104,13 @@ public class ExHentaiDownloaderHelper(
         return JsonSerializer.Serialize(options, JsonSerializerOptions.Web);
     }
     
-    protected override string? CookieValidationUrl => "https://exhentai.org/";
-    
-    protected override async Task<bool> IsCookieValidResponse(HttpResponseMessage response)
-    {
-        if (!response.IsSuccessStatusCode)
-            return false;
+    protected override string CookieValidationUrl => ExHentaiClient.Domain;
 
-        try
-        {
-            var content = await response.Content.ReadAsStringAsync();
-            // ExHentai validation: if we can access the page without being redirected to e-hentai
-            return !content.Contains("e-hentai.org") && content.Contains("exhentai");
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    protected override HttpRequestMessage CreateCookieValidationRequest(string cookie) =>
+        ExHentaiCookieValidator.CreateProbe(cookie);
+
+    protected override Task<bool> IsCookieValidResponse(HttpResponseMessage response) =>
+        ExHentaiCookieValidator.IsAuthenticatedAsync(response, restrictions);
 
     protected override async Task<BaseResponse> ValidateCommonRequirementsAsync(DownloadTaskAddInputModel model)
     {
