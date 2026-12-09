@@ -301,8 +301,8 @@ public sealed class ManagedLibraryMappingTreeTests
 #pragma warning disable EF1002 // All SQL identifiers, expressions and row counts are test-owned.
             return Db.Database.ExecuteSqlRawAsync($"""
                 WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x < {count})
-                INSERT INTO "{table}" (Id,Path,IsFile,CreateDt,UpdateDt,FileCreateDt,FileModifyDt,MediaLibraryId,CategoryId,Tags,Status)
-                SELECT x,{pathSql},0,'2026-10-13','2026-10-13','2026-10-13','2026-10-13',0,0,0,1 FROM n;
+                INSERT INTO "{table}" (Id,Path,IsFile,CreateDt,UpdateDt,FileCreateDt,FileModifyDt,MediaLibraryId,CategoryId,Tags,Status,LikeCount)
+                SELECT x,{pathSql},0,'2026-10-13','2026-10-13','2026-10-13','2026-10-13',0,0,0,1,0 FROM n;
                 """);
 #pragma warning restore EF1002
         }
