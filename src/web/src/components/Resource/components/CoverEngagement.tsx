@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { LuStar, LuThumbsUp } from "react-icons/lu";
 
 import ListAppearanceIndicator from "./ListAppearanceIndicator";
+import { burstLikeConfetti } from "./likeConfetti";
 
 import { Button, Popover, Rating } from "@/components/bakaui";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
@@ -33,7 +34,8 @@ function useIncrementLike(
 
   if (!onLikeCount) return undefined;
 
-  return () => {
+  return (event?: { target?: EventTarget | null }) => {
+    burstLikeConfetti(event?.target);
     // Queue every press and apply the authoritative counts in the same order.
     queueRef.current = queueRef.current
       .then(async () => {
@@ -52,7 +54,7 @@ export function CoverLikeCountBadge({
 }: {
   count: number;
   disabled?: boolean;
-  onPress?: () => void;
+  onPress?: (event?: { target?: EventTarget | null }) => void;
 }) {
   const { t } = useTranslation();
 

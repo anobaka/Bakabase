@@ -5,12 +5,18 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, expect, it, vi } from "vitest";
 
 import { CoverLikeButton, CoverRatingAndAppearance } from "../CoverEngagement";
+import { resetLikeConfettiState } from "../likeConfetti";
 
 import { ResourceProperty } from "@/sdk/constants";
 import { useUiOptionsStore } from "@/stores/options";
 
 const api = vi.hoisted(() => ({
   resource: { incrementResourceLikeCount: vi.fn(), putResourcePropertyValue: vi.fn() },
+}));
+const confettiMock = vi.hoisted(() => vi.fn());
+
+vi.mock("canvas-confetti", () => ({
+  default: confettiMock,
 }));
 
 vi.mock("@/features/management/resourceContext", () => ({
@@ -25,6 +31,7 @@ vi.mock("react-i18next", async (original) => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  resetLikeConfettiState();
   useUiOptionsStore.setState(useUiOptionsStore.getInitialState());
 });
 
@@ -153,4 +160,70 @@ it("hides the like button and like count badge independently from UI options", (
 
   expect(buttonOnly).toHaveLength(1);
   expect(buttonOnly[0]).toHaveTextContent(/^$/);
+});
+
+it("fires canvas-confetti from the clicked button origin for both cover like triggers", async () => {
+  const onLikeCount = vi.fn();
+  const reload = vi.fn().mockResolvedValue(undefined);
+  const row = { id: 41, likeCount: 3, seenInList: true } as Resource;
+
+  api.resource.incrementResourceLikeCount.mockResolvedValue({ code: 0, data: 4 });
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+
+  render(
+    <>
+      <CoverRatingAndAppearance reload={reload} resource={row} onLikeCount={onLikeCount} />
+      <CoverLikeButton resource={row} onLikeCount={onLikeCount} />
+    </>,
+  );
+
+  const likeButtons = screen.getAllByRole("button", { name: "resource.coverEngagement.addLike" });
+  const likeBadgeButton = likeButtons.find((el) => el.textContent === "3")!;
+  const likeCoverButton = likeButtons.find((el) => el.textContent === "")!;
+
+  vi.spyOn(likeCoverButton, "getBoundingClientRect").mockReturnValue({
+    left: 480,
+    top: 380,
+    width: 40,
+    height: 40,
+    right: 520,
+    bottom: 420,
+    x: 480,
+    y: 380,
+    toJSON: () => ({}),
+  });
+  vi.spyOn(likeBadgeButton, "getBoundingClientRect").mockReturnValue({
+    left: 200,
+    top: 190,
+    width: 30,
+    height: 20,
+    right: 230,
+    bottom: 210,
+    x: 200,
+    y: 190,
+    toJSON: () => ({}),
+  });
+
+  fireEvent.click(likeCoverButton);
+  fireEvent.click(likeBadgeButton);
+
+  expect(confettiMock).toHaveBeenCalledTimes(2);
+  expect(confettiMock).toHaveBeenNthCalledWith(
+    1,
+    expect.objectContaining({
+      disableForReducedMotion: true,
+      origin: { x: 0.5, y: 0.5 },
+    }),
+  );
+  expect(confettiMock).toHaveBeenNthCalledWith(
+    2,
+    expect.objectContaining({
+      disableForReducedMotion: true,
+      origin: { x: 0.215, y: 0.25 },
+    }),
+  );
+  expect(confettiMock.mock.calls[1]![0].particleCount).toBeGreaterThan(
+    confettiMock.mock.calls[0]![0].particleCount,
+  );
 });
