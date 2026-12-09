@@ -3,9 +3,11 @@ using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Input;
 using Bakabase.Abstractions.Services;
 using Bakabase.InsideWorld.Business;
+using Bakabase.InsideWorld.Models.Configs;
 using Bakabase.TestKit.Utils;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Newtonsoft.Json;
 
 namespace Bakabase.Tests;
 
@@ -75,5 +77,25 @@ public class ResourceListInteractionTests
         Assert.IsTrue(result.SeenInList);
         Assert.IsNull(await resources.Get(source.Id));
         Assert.IsNull(await resources.Get(discarded.Id));
+    }
+
+    [TestMethod]
+    public void CoverLikeVisibilityOptionsSerializeIndependentlyAndIgnoreLegacyCombinedFlag()
+    {
+        var restored = JsonConvert.DeserializeObject<UIOptions>(
+            """{"Resource":{"HideCoverLikes":true,"HideCoverLikeButton":true,"HideCoverLikeCount":false}}""")!;
+        Assert.IsTrue(restored.Resource.HideCoverLikeButton);
+        Assert.IsFalse(restored.Resource.HideCoverLikeCount);
+
+        var roundTripped = JsonConvert.DeserializeObject<UIOptions>(JsonConvert.SerializeObject(new UIOptions
+        {
+            Resource = new UIOptions.UIResourceOptions
+            {
+                HideCoverLikeButton = false,
+                HideCoverLikeCount = true
+            }
+        }))!;
+        Assert.IsFalse(roundTripped.Resource.HideCoverLikeButton);
+        Assert.IsTrue(roundTripped.Resource.HideCoverLikeCount);
     }
 }

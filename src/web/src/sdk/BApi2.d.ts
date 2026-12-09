@@ -16498,7 +16498,8 @@ export interface components {
             hideResourceBorder: boolean;
             hideHealthScore: boolean;
             hideCoverRating: boolean;
-            hideCoverLikes: boolean;
+            hideCoverLikeButton: boolean;
+            hideCoverLikeCount: boolean;
             hideCoverSeenInList: boolean;
             customContextMenuItems: components["schemas"]["Bakabase.InsideWorld.Models.Configs.UIOptions+CustomContextMenuItem"][];
             autoAddRecentPropertyValues: boolean;

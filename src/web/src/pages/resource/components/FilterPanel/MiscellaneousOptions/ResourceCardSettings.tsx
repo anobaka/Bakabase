@@ -73,6 +73,7 @@ export default function ResourceCardSettings({ onClose }: { onClose?: () => void
   const font = useCardPropertyFont();
   const [hasImage, setHasImage] = useState(true);
   const [expanded, setExpanded] = useState(false);
+  const [showHoverActions, setShowHoverActions] = useState(false);
   const [catalog, setCatalog] = useState<IProperty[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -104,6 +105,7 @@ export default function ResourceCardSettings({ onClose }: { onClose?: () => void
   const chooseProperties = () => createPortal(PropertySelector, {
     v2: true, multiple: true, pool: PropertyPool.All, selection,
     onSubmit: async (properties: IProperty[]) => {
+      setShowHoverActions(false);
       // The selector reads the current catalog itself, so newly created or renamed properties also appear here.
       setCatalog(previous => [...previous.filter(p => !properties.some(next => propertyKey(next) === propertyKey(p))), ...properties]);
       await patch({ displayProperties: properties.map(({ pool, id }) => ({ pool, id })) });
@@ -169,7 +171,10 @@ export default function ResourceCardSettings({ onClose }: { onClose?: () => void
                   <span key={p.key} className="card-setting-property">
                     <span>{p.name}</span>
                     <Button aria-label={t<string>("resource.settings.card.removeProperty", { name: p.name })} isIconOnly size="sm" variant="light"
-                      onPress={() => void patch({ displayProperties: selection.filter(item => propertyKey(item) !== p.key) })}>
+                      onPress={() => {
+                        setShowHoverActions(false);
+                        void patch({ displayProperties: selection.filter(item => propertyKey(item) !== p.key) });
+                      }}>
                       <LuX aria-hidden />
                     </Button>
                   </span>
@@ -184,18 +189,33 @@ export default function ResourceCardSettings({ onClose }: { onClose?: () => void
             <Row label={fontLabel}>
               <div className="card-setting-font">
                 <Slider aria-label={fontLabel} maxValue={font.definition.max} minValue={font.definition.min}
-                  size="sm" step={font.definition.step} value={font.size} onChange={font.change} onChangeEnd={font.commit} />
+                  size="sm" step={font.definition.step} value={font.size}
+                  onChange={value => {
+                    setShowHoverActions(false);
+                    font.change(value);
+                  }}
+                  onChangeEnd={font.commit} />
                 <output>{font.size} px</output>
               </div>
             </Row>
             <Toggle label={t<string>("resource.display.inlineNameTags")} selected={!!options?.inlineDisplayName}
               description={!selection.length ? t<string>("resource.display.inlineNameTagsDesc") : undefined}
-              disabled={!selection.length && !options?.inlineDisplayName} onChange={value => void patch({ inlineDisplayName: value })} />
+              disabled={!selection.length && !options?.inlineDisplayName}
+              onChange={value => {
+                setShowHoverActions(false);
+                void patch({ inlineDisplayName: value });
+              }} />
             <MoreOptions label={t<string>("resource.settings.card.markers")}>
               <Toggle label={t<string>("resource.detailLayout.section.rating")} selected={!options?.hideCoverRating}
                 onChange={enabled => void patch({ hideCoverRating: !enabled })} />
-              <Toggle label={t<string>("resource.detailLayout.section.likeCount")} selected={!options?.hideCoverLikes}
-                onChange={enabled => void patch({ hideCoverLikes: !enabled })} />
+              <Toggle label={t<string>("resource.settings.card.likeButton")} selected={!options?.hideCoverLikeButton}
+                onChange={enabled => {
+                  setShowHoverActions(true);
+                  setExpanded(true);
+                  void patch({ hideCoverLikeButton: !enabled });
+                }} />
+              <Toggle label={t<string>("resource.settings.card.likeCount")} selected={!options?.hideCoverLikeCount}
+                onChange={enabled => void patch({ hideCoverLikeCount: !enabled })} />
               <Toggle label={t<string>("resource.detailLayout.section.seenInList")} selected={!options?.hideCoverSeenInList}
                 onChange={enabled => void patch({ hideCoverSeenInList: !enabled })} />
               <Toggle label={t<string>("resource.settings.card.border")} selected={!options?.hideResourceBorder}
@@ -208,7 +228,8 @@ export default function ResourceCardSettings({ onClose }: { onClose?: () => void
           </section>
         </div>
         <ResourceCardPreview options={options} columns={columns} properties={selected} fontSize={font.size}
-          hasImage={hasImage} setHasImage={setHasImage} expanded={expanded} setExpanded={setExpanded} />
+          hasImage={hasImage} setHasImage={setHasImage} expanded={expanded} setExpanded={setExpanded}
+          showHoverActions={showHoverActions} />
       </div>
     </div>
   );

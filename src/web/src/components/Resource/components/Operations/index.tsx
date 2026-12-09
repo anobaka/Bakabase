@@ -255,7 +255,12 @@ const Operations = ({
     <div
       className="resource-cover-operations z-10 flex flex-wrap justify-end gap-0.5 p-0.5
                  rounded-md bg-black/40 backdrop-blur-sm
-                 opacity-0 group-hover/resource:opacity-100 group-focus-within/resource:opacity-100 transition-opacity"
+                 opacity-0 pointer-events-none
+                 group-hover/resource:opacity-100 group-hover/resource:pointer-events-auto
+                 focus-within:opacity-100 focus-within:pointer-events-auto
+                 has-[[aria-expanded=true]]:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto
+                 [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto
+                 transition-opacity"
     >
       {shortcuts.map((operation) => (
         <Tooltip key={operation.key} content={operation.disabledReason ?? operation.label}>

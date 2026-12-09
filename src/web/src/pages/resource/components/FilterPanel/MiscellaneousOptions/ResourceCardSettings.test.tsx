@@ -42,7 +42,14 @@ it("removes only the specified pool and ID when several displayed properties sha
   useUiOptionsStore.getState().update({ resource });
   const save = vi.spyOn(BApi.options, "patchUiOptions").mockResolvedValue({ code: 0 });
   render(<MemoryRouter><ResourceCardSettings /></MemoryRouter>);
-  fireEvent.click(await screen.findByRole("button", { name: "resource.settings.card.removeProperty Travel" }));
+  const removeTravel = await screen.findByRole("button", { name: "resource.settings.card.removeProperty Travel" });
+  const preview = within(screen.getByRole("article", { name: "resource.settings.card.sampleTitle" }));
+  const property = preview.getByTitle("Travel");
+  const likeButton = preview.getByRole("img", { name: "resource.settings.card.likeButton" });
+  expect(property.parentElement).toHaveClass("resource-cover-info");
+  expect(likeButton.parentElement).toHaveClass("resource-cover-actions");
+  expect(likeButton.parentElement).not.toContainElement(property);
+  fireEvent.click(removeTravel);
   await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ resource: { ...resource, displayProperties: keys.slice(1) } }));
   expect(screen.queryByRole("button", { name: "resource.settings.card.removeProperty Travel" })).toBeNull();
 });
@@ -53,26 +60,35 @@ it("saves each cover control independently and reflects the choice in the previe
   const save = vi.spyOn(BApi.options, "patchUiOptions").mockResolvedValue({ code: 0 });
   render(<MemoryRouter><ResourceCardSettings /></MemoryRouter>);
   fireEvent.click(screen.getByRole("button", { name: "resource.settings.card.markers" }));
-  const card = within(screen.getByRole("article", { name: "resource.settings.card.sampleTitle" }));
+  const cardElement = screen.getByRole("article", { name: "resource.settings.card.sampleTitle" });
+  const card = within(cardElement);
   const rating = () => card.queryByTitle("resource.detailLayout.section.rating");
-  const likes = () => card.queryByTitle("resource.detailLayout.section.likeCount");
+  const likeButton = () => card.queryByRole("img", { name: "resource.settings.card.likeButton" });
+  const likeCount = () => card.queryByRole("img", { name: "resource.detail.likes" });
   const appearance = () => card.queryByRole("img", { name: "resource.seenInList.yes" });
   const badgeRow = rating()!.parentElement!;
+  expect(badgeRow).toContainElement(likeCount());
   expect(badgeRow).toContainElement(appearance());
   expect(badgeRow).toContainElement(card.getByTitle("healthScore.label.scoreTip"));
-  expect(badgeRow).not.toContainElement(likes());
-  expect(likes()).toHaveTextContent("3");
-  expect(likes()!.parentElement!.querySelectorAll(".resource-cover-action-button")).toHaveLength(2);
+  expect(badgeRow).not.toContainElement(likeButton());
+  expect(likeCount()).toHaveTextContent("3");
+  expect(likeButton()).toHaveTextContent(/^$/);
+  expect(likeButton()!.parentElement).toHaveClass("resource-cover-actions");
   const expected = { ...resource };
-  for (const [label, key, findBadge] of [
+  for (const [label, key, findControl] of [
     ["resource.detailLayout.section.rating", "hideCoverRating", rating],
-    ["resource.detailLayout.section.likeCount", "hideCoverLikes", likes],
+    ["resource.settings.card.likeButton", "hideCoverLikeButton", likeButton],
+    ["resource.settings.card.likeCount", "hideCoverLikeCount", likeCount],
     ["resource.detailLayout.section.seenInList", "hideCoverSeenInList", appearance],
   ] as const) {
-    expect(findBadge()).toBeInTheDocument();
+    expect(findControl()).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("switch", { name: label }));
     expected[key] = true;
     await waitFor(() => expect(save).toHaveBeenLastCalledWith({ resource: expected }));
-    expect(findBadge()).toBeNull();
+    expect(findControl()).toBeNull();
   }
+  expect(cardElement.querySelector(".resource-card-settings__cover")).toHaveAttribute(
+    "data-show-hover-actions",
+    "true",
+  );
 });

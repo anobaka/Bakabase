@@ -133,6 +133,8 @@
   "resource.settings.card.noProperties": "尚未选择属性",
   "resource.settings.card.retryProperties": "重试加载属性名称",
   "resource.settings.card.markers": "卡片操作与标记",
+  "resource.settings.card.likeButton": "点赞按钮",
+  "resource.settings.card.likeCount": "点赞数量",
   "resource.coverEngagement.addLike": "点赞（当前 {{count}}）",
   "resource.settings.card.border": "卡片边框",
   "resource.settings.card.health": "健康分",

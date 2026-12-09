@@ -1,3 +1,4 @@
+import type { MutableRefObject } from "react";
 import type { Resource } from "@/core/models/Resource";
 
 import { useRef, useState } from "react";
@@ -5,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { LuStar, LuThumbsUp } from "react-icons/lu";
 
 import ListAppearanceIndicator from "./ListAppearanceIndicator";
+import { burstLikeConfetti } from "./likeConfetti";
 
 import { Button, Popover, Rating } from "@/components/bakaui";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
@@ -21,23 +23,104 @@ function useEngagementDisabled() {
   );
 }
 
+function useIncrementLike(
+  resourceId: number,
+  onLikeCount?: (count: number) => void,
+  sharedQueueRef?: MutableRefObject<Promise<void>>,
+) {
+  const api = useResourceApi();
+  const localQueueRef = useRef(Promise.resolve());
+  const queueRef = sharedQueueRef ?? localQueueRef;
+
+  if (!onLikeCount) return undefined;
+
+  return (event?: { target?: EventTarget | null }) => {
+    burstLikeConfetti(event?.target);
+    // Queue every press and apply the authoritative counts in the same order.
+    queueRef.current = queueRef.current
+      .then(async () => {
+        const result = await api.resource.incrementResourceLikeCount(resourceId);
+
+        if (!result.code && result.data != null) onLikeCount(result.data);
+      })
+      .catch(() => {}); // The SDK reports request failures.
+  };
+}
+
+export function CoverLikeCountBadge({
+  count,
+  disabled,
+  onPress,
+}: {
+  count: number;
+  disabled?: boolean;
+  onPress?: (event?: { target?: EventTarget | null }) => void;
+}) {
+  const { t } = useTranslation();
+
+  if (count <= 0) return null;
+
+  const content = (
+    <>
+      <LuThumbsUp aria-hidden className="text-warning" />
+      <span>{count}</span>
+    </>
+  );
+
+  if (!onPress) {
+    const label = t<string>("resource.detail.likes", { count });
+
+    return (
+      <span
+        aria-label={label}
+        className="resource-cover-badge resource-cover-like-badge"
+        role="img"
+        title={label}
+      >
+        {content}
+      </span>
+    );
+  }
+
+  const likeLabel = t<string>("resource.coverEngagement.addLike", { count });
+
+  return (
+    <Button
+      aria-label={likeLabel}
+      className="resource-cover-badge resource-cover-like-badge"
+      isDisabled={disabled}
+      size="sm"
+      title={likeLabel}
+      onPress={onPress}
+    >
+      {content}
+    </Button>
+  );
+}
+
 export function CoverRatingAndAppearance({
   resource,
   rating,
   reload,
+  onLikeCount,
+  likeWritesRef,
 }: {
   resource: Resource;
   rating?: number;
   reload: () => Promise<void>;
+  onLikeCount?: (count: number) => void;
+  likeWritesRef?: MutableRefObject<Promise<void>>;
 }) {
   const { t } = useTranslation();
   const api = useResourceApi();
   const disabled = useEngagementDisabled();
   const hideRating = useUiOptionsStore((s) => s.data.resource?.hideCoverRating);
+  const hideLikeCount = useUiOptionsStore((s) => s.data.resource?.hideCoverLikeCount);
   const hideSeen = useUiOptionsStore((s) => s.data.resource?.hideCoverSeenInList);
   const [ratingOpen, setRatingOpen] = useState(false);
   const [savingRating, setSavingRating] = useState(false);
   const ratingLabel = t<string>("resource.detailLayout.section.rating");
+  const addLike = useIncrementLike(resource.id, onLikeCount, likeWritesRef);
 
   const saveRating = async (value: number) => {
     setRatingOpen(false);
@@ -72,7 +155,7 @@ export function CoverRatingAndAppearance({
               title={ratingLabel}
             >
               <LuStar aria-hidden className="text-warning" />
-              {rating ?? "–"}
+              {rating != null && rating > 0 ? rating : null}
             </Button>
           }
           visible={ratingOpen}
@@ -83,6 +166,13 @@ export function CoverRatingAndAppearance({
           </div>
         </Popover>
       )}
+      {!hideLikeCount && (
+        <CoverLikeCountBadge
+          count={resource.likeCount ?? 0}
+          disabled={disabled}
+          onPress={addLike}
+        />
+      )}
       {!hideSeen && (
         <ListAppearanceIndicator className="resource-cover-badge" seen={!!resource.seenInList} />
       )}
@@ -90,57 +180,38 @@ export function CoverRatingAndAppearance({
   );
 }
 
-export function CoverLikeContents({ count }: { count: number }) {
-  return (
-    <>
-      <LuThumbsUp aria-hidden className="text-2xl" />
-      {count > 0 && (
-        <span aria-hidden className="resource-cover-like-count">
-          {count}
-        </span>
-      )}
-    </>
-  );
+export function CoverLikeIcon() {
+  return <LuThumbsUp aria-hidden className="text-2xl" />;
 }
 
 export function CoverLikeButton({
   resource,
   onLikeCount,
+  likeWritesRef,
 }: {
   resource: Resource;
   onLikeCount: (count: number) => void;
+  likeWritesRef?: MutableRefObject<Promise<void>>;
 }) {
   const { t } = useTranslation();
-  const api = useResourceApi();
   const disabled = useEngagementDisabled();
-  const hideLikes = useUiOptionsStore((s) => s.data.resource?.hideCoverLikes);
-  const likeWrites = useRef(Promise.resolve());
+  const hideLikeButton = useUiOptionsStore((s) => s.data.resource?.hideCoverLikeButton);
   const likeCount = resource.likeCount ?? 0;
   const likeLabel = t<string>("resource.coverEngagement.addLike", { count: likeCount });
-  const addLike = () => {
-    // Queue every press and apply the authoritative counts in the same order.
-    likeWrites.current = likeWrites.current
-      .then(async () => {
-        const result = await api.resource.incrementResourceLikeCount(resource.id);
+  const addLike = useIncrementLike(resource.id, onLikeCount, likeWritesRef);
 
-        if (!result.code && result.data != null) onLikeCount(result.data);
-      })
-      .catch(() => {}); // The SDK reports request failures.
-  };
-
-  if (hideLikes) return null;
+  if (hideLikeButton) return null;
 
   return (
     <Button
       isIconOnly
       aria-label={likeLabel}
-      className="resource-cover-action-button resource-cover-like"
-      data-liked={likeCount > 0}
+      className="resource-cover-action-button resource-cover-like !p-0"
       isDisabled={disabled}
       title={likeLabel}
       onPress={addLike}
     >
-      <CoverLikeContents count={likeCount} />
+      <CoverLikeIcon />
     </Button>
   );
 }

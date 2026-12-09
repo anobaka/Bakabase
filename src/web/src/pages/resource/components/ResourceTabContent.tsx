@@ -205,6 +205,9 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const suppressNextClickRef = useRef(false);
 
   const resourcesComponentRef = useRef<ResourcesRef | null>();
+  const measureCards = useCallback(() => {
+    resourcesComponentRef.current?.measure();
+  }, []);
   // Settings can open from any card or the toolbar. Invalidate cached row heights
   // after the new layout is rendered, regardless of which entry opened the modal.
   const cardLayout = JSON.stringify([
@@ -530,9 +533,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
 
   // Measure after the deferred list is committed, which can be later than
   // Phase 2 finishing. Display options can change the natural card height too.
-  useEffect(() => {
-    resourcesComponentRef.current?.measure();
-  }, [displayResources, uiOptions.resource]);
+  useEffect(measureCards, [displayResources, uiOptions.resource, measureCards]);
 
   // Update pageable when search response changes
   useEffect(() => {
@@ -1019,12 +1020,8 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   };
 
   // No `onLoad={measure}` here on purpose: the cover grid sizes itself from
-  // its width and overlays, so loading the background image does not change its height. The
-  // height-affecting content (displayName / properties / mediaLibrary chips)
-  // is measured after the deferred list commits and when display options change.
-  // Per-image `onLoad` cascading
-  // measure() calls would otherwise fire dozens of times per second during
-  // scroll-triggered loads.
+  // its width and overlays. The card resize observer re-measures when wrapping
+  // changes the row height, including when hover reveals the cover buttons.
   const renderCell = useCallback(
     ({ columnIndex, rowIndex, style }: GridCellRenderArgs) => {
       const index = rowIndex * columnCount + columnIndex;
@@ -1074,6 +1071,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
         >
           <ResourceCard
             observeListCard={observeListCard}
+            onCardResize={measureCards}
             biggerCoverPlacement={index % columnCount < columnCount / 2 ? "right" : "left"}
             resource={resource}
             selected={selected}
@@ -1109,6 +1107,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     [
       displayResources,
       observeListCard,
+      measureCards,
       columnCount,
       onSelect,
       onSelectedResourcesChanged,
