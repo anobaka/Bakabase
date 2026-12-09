@@ -174,7 +174,8 @@ namespace Bakabase.InsideWorld.Models.Configs
             public bool HideResourceBorder { get; set; }
             public bool HideHealthScore { get; set; }
             public bool HideCoverRating { get; set; }
-            public bool HideCoverLikes { get; set; }
+            public bool HideCoverLikeButton { get; set; }
+            public bool HideCoverLikeCount { get; set; }
             public bool HideCoverSeenInList { get; set; }
             public List<CustomContextMenuItem> CustomContextMenuItems { get; set; } = [];
             /// <summary>

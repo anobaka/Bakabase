@@ -76,7 +76,7 @@
   &__cover-footer {
     position: relative; grid-row: 2; display: flex; flex-direction: column;
     align-items: flex-end; justify-content: flex-end; gap: 4px; min-height: 0; overflow: hidden;
-    .resource-cover-actions { flex-shrink: 0; }
+    .resource-cover-like { transition: opacity 150ms ease; }
   }
   &__inline-title, &__sample-property {
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

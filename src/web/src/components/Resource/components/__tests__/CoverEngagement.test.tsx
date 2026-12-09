@@ -75,18 +75,52 @@ it("saves half-stars to the reserved rating and sends one increment for every pr
   expect(screen.getByRole("img", { name: "resource.seenInList.yes" })).toBeTruthy();
 });
 
-it("shows a count badge only when the resource has likes", () => {
+it("shows the like count badge only when the resource has likes and keeps the button icon-only", () => {
   const resource = { id: 41 } as Resource;
   const onLikeCount = vi.fn();
+  const reload = vi.fn().mockResolvedValue(undefined);
   const view = (likeCount?: number) => (
-    <CoverLikeButton resource={{ ...resource, likeCount }} onLikeCount={onLikeCount} />
+    <>
+      <CoverRatingAndAppearance reload={reload} resource={{ ...resource, likeCount }} />
+      <CoverLikeButton resource={{ ...resource, likeCount }} onLikeCount={onLikeCount} />
+    </>
   );
   const { rerender } = render(view());
   const button = screen.getByRole("button", { name: "resource.coverEngagement.addLike" });
 
   expect(button).toHaveTextContent(/^$/);
+  expect(screen.queryByRole("img", { name: "resource.detail.likes" })).toBeNull();
   rerender(view(1));
-  expect(button).toHaveTextContent("1");
-  rerender(view(0));
   expect(button).toHaveTextContent(/^$/);
+  expect(screen.getByRole("img", { name: "resource.detail.likes" })).toHaveTextContent("1");
+  rerender(view(0));
+  expect(screen.queryByRole("img", { name: "resource.detail.likes" })).toBeNull();
+});
+
+it("hides the like button and like count badge independently from UI options", () => {
+  const resource = { id: 41, likeCount: 2, seenInList: true } as Resource;
+  const onLikeCount = vi.fn();
+  const reload = vi.fn().mockResolvedValue(undefined);
+
+  useUiOptionsStore.getState().update({ resource: { hideCoverLikeButton: true } as any });
+  const { rerender } = render(
+    <>
+      <CoverRatingAndAppearance reload={reload} resource={resource} />
+      <CoverLikeButton resource={resource} onLikeCount={onLikeCount} />
+    </>,
+  );
+
+  expect(screen.queryByRole("button", { name: "resource.coverEngagement.addLike" })).toBeNull();
+  expect(screen.getByRole("img", { name: "resource.detail.likes" })).toHaveTextContent("2");
+
+  useUiOptionsStore.getState().update({ resource: { hideCoverLikeCount: true } as any });
+  rerender(
+    <>
+      <CoverRatingAndAppearance reload={reload} resource={resource} />
+      <CoverLikeButton resource={resource} onLikeCount={onLikeCount} />
+    </>,
+  );
+
+  expect(screen.getByRole("button", { name: "resource.coverEngagement.addLike" })).toBeInTheDocument();
+  expect(screen.queryByRole("img", { name: "resource.detail.likes" })).toBeNull();
 });

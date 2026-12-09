@@ -3699,7 +3699,8 @@ export interface BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions {
   hideResourceBorder: boolean;
   hideHealthScore: boolean;
   hideCoverRating: boolean;
-  hideCoverLikes: boolean;
+  hideCoverLikeButton: boolean;
+  hideCoverLikeCount: boolean;
   hideCoverSeenInList: boolean;
   customContextMenuItems: BakabaseInsideWorldModelsConfigsUIOptionsCustomContextMenuItem[];
   autoAddRecentPropertyValues: boolean;

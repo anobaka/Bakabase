@@ -10,7 +10,7 @@ import previewImage from "./resource-card-preview.jpg";
 import "@/components/Resource/index.css";
 import { Button, ButtonGroup, Chip } from "@/components/bakaui";
 import HealthScoreBadge from "@/components/HealthScoreBadge";
-import { CoverLikeContents } from "@/components/Resource/components/CoverEngagement";
+import { CoverLikeCountBadge, CoverLikeIcon } from "@/components/Resource/components/CoverEngagement";
 import ListAppearanceIndicator from "@/components/Resource/components/ListAppearanceIndicator";
 import NameCover from "@/components/Resource/components/ResourceCover/components/NameCover";
 import { CoverFit } from "@/sdk/constants";
@@ -26,10 +26,11 @@ type Props = {
   setHasImage: (value: boolean) => void;
   expanded: boolean;
   setExpanded: (value: boolean) => void;
+  showHoverActions?: boolean;
 };
 
 export default function ResourceCardPreview({
-  options, columns, fontSize, properties, hasImage, setHasImage, expanded, setExpanded,
+  options, columns, fontSize, properties, hasImage, setHasImage, expanded, setExpanded, showHoverActions,
 }: Props) {
   const { t } = useTranslation();
   const previewId = useId();
@@ -56,7 +57,10 @@ export default function ResourceCardPreview({
           aria-label={title} className="resource-card-settings__sample"
           data-border={!options?.hideResourceBorder}
         >
-          <div className="resource-card-settings__cover">
+          <div
+            className="resource-card-settings__cover"
+            data-show-hover-actions={showHoverActions || undefined}
+          >
             {hasImage ? (
               <img alt={t<string>("resource.settings.card.photoAlt")} src={previewImage}
                 style={{ objectFit: options?.coverFit === CoverFit.Cover ? "cover" : "contain" }} />
@@ -73,35 +77,36 @@ export default function ResourceCardPreview({
                   <LuStar aria-hidden className="text-warning" />4.5
                 </span>
               )}
+              {!options?.hideCoverLikeCount && <CoverLikeCountBadge count={sampleLikeCount} />}
               {!options?.hideCoverSeenInList && (
                 <ListAppearanceIndicator seen className="resource-cover-badge" />
               )}
             </div>
             <div className="resource-card-settings__cover-footer">
+              <div className="resource-cover-info">
+                {properties.map(p => (
+                  <span className="resource-card-settings__sample-property" key={p.key} style={{ fontSize }} title={p.name}>
+                    {p.sample}
+                  </span>
+                ))}
+                {options?.inlineDisplayName && <strong className="resource-card-settings__inline-title">{title}</strong>}
+              </div>
               <div className="resource-cover-actions">
                 <span aria-hidden className="resource-cover-playback">
                   <span className="resource-cover-action-button inline-flex items-center justify-center rounded-medium bg-default text-default-foreground">
                     <AiOutlinePlayCircle className="text-2xl" />
                   </span>
                 </span>
-                <div className="resource-cover-info">
-                  {properties.map(p => (
-                    <span className="resource-card-settings__sample-property" key={p.key} style={{ fontSize }} title={p.name}>
-                      {p.sample}
-                    </span>
-                  ))}
-                  {options?.inlineDisplayName && <strong className="resource-card-settings__inline-title">{title}</strong>}
-                  {!options?.hideCoverLikes && (
-                    <span
-                      aria-label={t<string>("resource.detail.likes", { count: sampleLikeCount })}
-                      className="resource-cover-action-button resource-cover-like rounded-medium"
-                      role="img"
-                      title={t<string>("resource.detailLayout.section.likeCount")}
-                    >
-                      <CoverLikeContents count={sampleLikeCount} />
-                    </span>
-                  )}
-                </div>
+                {!options?.hideCoverLikeButton && (
+                  <span
+                    aria-label={t<string>("resource.settings.card.likeButton")}
+                    className="resource-cover-action-button resource-cover-like rounded-medium bg-default text-default-foreground"
+                    role="img"
+                    title={t<string>("resource.settings.card.likeButton")}
+                  >
+                    <CoverLikeIcon />
+                  </span>
+                )}
               </div>
             </div>
           </div>

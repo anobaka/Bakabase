@@ -21,6 +21,26 @@ function useEngagementDisabled() {
   );
 }
 
+export function CoverLikeCountBadge({ count }: { count: number }) {
+  const { t } = useTranslation();
+
+  if (count <= 0) return null;
+
+  const label = t<string>("resource.detail.likes", { count });
+
+  return (
+    <span
+      aria-label={label}
+      className="resource-cover-badge resource-cover-like-badge"
+      role="img"
+      title={label}
+    >
+      <LuThumbsUp aria-hidden className="text-warning" />
+      <span>{count}</span>
+    </span>
+  );
+}
+
 export function CoverRatingAndAppearance({
   resource,
   rating,
@@ -34,6 +54,7 @@ export function CoverRatingAndAppearance({
   const api = useResourceApi();
   const disabled = useEngagementDisabled();
   const hideRating = useUiOptionsStore((s) => s.data.resource?.hideCoverRating);
+  const hideLikeCount = useUiOptionsStore((s) => s.data.resource?.hideCoverLikeCount);
   const hideSeen = useUiOptionsStore((s) => s.data.resource?.hideCoverSeenInList);
   const [ratingOpen, setRatingOpen] = useState(false);
   const [savingRating, setSavingRating] = useState(false);
@@ -83,6 +104,7 @@ export function CoverRatingAndAppearance({
           </div>
         </Popover>
       )}
+      {!hideLikeCount && <CoverLikeCountBadge count={resource.likeCount ?? 0} />}
       {!hideSeen && (
         <ListAppearanceIndicator className="resource-cover-badge" seen={!!resource.seenInList} />
       )}
@@ -90,17 +112,8 @@ export function CoverRatingAndAppearance({
   );
 }
 
-export function CoverLikeContents({ count }: { count: number }) {
-  return (
-    <>
-      <LuThumbsUp aria-hidden className="text-2xl" />
-      {count > 0 && (
-        <span aria-hidden className="resource-cover-like-count">
-          {count}
-        </span>
-      )}
-    </>
-  );
+export function CoverLikeIcon() {
+  return <LuThumbsUp aria-hidden className="text-2xl" />;
 }
 
 export function CoverLikeButton({
@@ -113,7 +126,7 @@ export function CoverLikeButton({
   const { t } = useTranslation();
   const api = useResourceApi();
   const disabled = useEngagementDisabled();
-  const hideLikes = useUiOptionsStore((s) => s.data.resource?.hideCoverLikes);
+  const hideLikeButton = useUiOptionsStore((s) => s.data.resource?.hideCoverLikeButton);
   const likeWrites = useRef(Promise.resolve());
   const likeCount = resource.likeCount ?? 0;
   const likeLabel = t<string>("resource.coverEngagement.addLike", { count: likeCount });
@@ -128,19 +141,18 @@ export function CoverLikeButton({
       .catch(() => {}); // The SDK reports request failures.
   };
 
-  if (hideLikes) return null;
+  if (hideLikeButton) return null;
 
   return (
     <Button
       isIconOnly
       aria-label={likeLabel}
-      className="resource-cover-action-button resource-cover-like"
+      className="resource-cover-action-button resource-cover-like !p-0"
       isDisabled={disabled}
       title={likeLabel}
-      variant="light"
       onPress={addLike}
     >
-      <CoverLikeContents count={likeCount} />
+      <CoverLikeIcon />
     </Button>
   );
 }
