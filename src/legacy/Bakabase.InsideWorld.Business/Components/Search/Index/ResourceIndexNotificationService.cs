@@ -59,7 +59,7 @@ public class ResourceIndexNotificationService : IHostedService, IDisposable
 
     private void OnResourceDataChanged(ResourceDataChangedEventArgs args)
     {
-        AddPendingResources(args.ResourceIds);
+        if (args.ShowIndexNotification) AddPendingResources(args.ResourceIds);
     }
 
     private void OnResourceRemoved(ResourceRemovedEventArgs args)

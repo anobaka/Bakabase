@@ -66,16 +66,19 @@ export const metadataReadOperations = new Set([
   "resourceDisplayOptions",
 ]);
 
-/** Progress ticks and last-contact timestamps must not restart pagination or clear selections. */
-export function sourceSearchRevision(source: Readonly<ManagementSource>) {
+export function sourceSearchIdentity(source: Readonly<ManagementSource>) {
   return [
     source.serverId,
     source.libraryEpoch,
     source.available,
     canReadSourceMetadata(source),
     source.metadata?.data.activeGeneration,
-    source.metadata?.data.activeSequence,
   ];
+}
+
+/** Progress ticks and last-contact timestamps must not restart pagination or clear selections. */
+export function sourceSearchRevision(source: Readonly<ManagementSource>) {
+  return [...sourceSearchIdentity(source), source.metadata?.data.activeSequence];
 }
 
 export function metadataReadError(source: Readonly<ManagementSource>) {

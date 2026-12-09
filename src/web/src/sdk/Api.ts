@@ -867,6 +867,10 @@ export interface BakabaseAbstractionsModelsDomainResource {
   pinned: boolean;
   /** @format date-time */
   playedAt?: string;
+  /** @format int32 */
+  likeCount: number;
+  isLiked: boolean;
+  seenInList: boolean;
   /** @format double */
   healthScore?: number;
   covers?: string[];
@@ -1346,7 +1350,7 @@ export interface BakabaseAbstractionsModelsInputResourcePropertyValueScopePrefer
 }
 
 export interface BakabaseAbstractionsModelsInputResourceSearchOrderInputModel {
-  /** [1: FileCreateDt, 2: FileModifyDt, 3: Filename, 6: AddDt, 11: PlayedAt, 12: HealthScore] */
+  /** [1: FileCreateDt, 2: FileModifyDt, 3: Filename, 6: AddDt, 11: PlayedAt, 12: HealthScore, 13: LikeCount] */
   property: BakabaseInsideWorldModelsConstantsAosResourceSearchSortableProperty;
   asc: boolean;
 }
@@ -3694,6 +3698,9 @@ export interface BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions {
   showAggregateOperations?: boolean;
   hideResourceBorder: boolean;
   hideHealthScore: boolean;
+  hideCoverRating: boolean;
+  hideCoverLikes: boolean;
+  hideCoverSeenInList: boolean;
   customContextMenuItems: BakabaseInsideWorldModelsConfigsUIOptionsCustomContextMenuItem[];
   autoAddRecentPropertyValues: boolean;
 }
@@ -3737,7 +3744,7 @@ export type BakabaseInsideWorldModelsConstantsAdditionalItemsResourceAdditionalI
 export type BakabaseInsideWorldModelsConstantsAosPasswordSearchOrder = 1 | 2;
 
 /**
- * [1: FileCreateDt, 2: FileModifyDt, 3: Filename, 6: AddDt, 11: PlayedAt, 12: HealthScore]
+ * [1: FileCreateDt, 2: FileModifyDt, 3: Filename, 6: AddDt, 11: PlayedAt, 12: HealthScore, 13: LikeCount]
  * @format int32
  */
 export type BakabaseInsideWorldModelsConstantsAosResourceSearchSortableProperty =
@@ -3746,7 +3753,8 @@ export type BakabaseInsideWorldModelsConstantsAosResourceSearchSortableProperty 
   | 3
   | 6
   | 11
-  | 12;
+  | 12
+  | 13;
 
 /**
  * [1: BiliBili, 2: ExHentai, 3: Pixiv, 4: Bangumi, 5: SoulPlus, 6: DLsite, 7: Fanbox, 8: Fantia, 9: Cien, 10: Patreon]
@@ -11623,6 +11631,8 @@ export interface BakabaseServiceModelsInputResourceSearchInputModel {
   group?: BakabaseServiceModelsInputResourceSearchFilterGroupInputModel;
   orders?: BakabaseAbstractionsModelsInputResourceSearchOrderInputModel[];
   keyword?: string;
+  /** @format uuid */
+  listSessionId?: string;
   /** @format int32 */
   pageSize: number;
   /** @format int32 */
@@ -21040,6 +21050,87 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
         format: "json",
         ...params,
       }),
+
+    /**
+     * No description
+     *
+     * @tags Resource
+     * @name IncrementResourceLikeCount
+     * @request POST:/resource/{id}/likes
+     */
+    incrementResourceLikeCount: (id: number, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsSingletonResponse1SystemInt32, any>({
+        path: `/resource/${id}/likes`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource
+     * @name ResetResourceLikeCount
+     * @request DELETE:/resource/{id}/likes
+     */
+    resetResourceLikeCount: (id: number, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsSingletonResponse1SystemInt32, any>({
+        path: `/resource/${id}/likes`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource
+     * @name MarkResourcesSeenInList
+     * @request PUT:/resource/seen-in-list
+     */
+    markResourcesSeenInList: (
+      data: number[],
+      query?: {
+        /** @format uuid */
+        listSessionId?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/resource/seen-in-list`,
+        method: "PUT",
+        query: query,
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for markResourcesSeenInList
+     * @name markResourcesSeenInListUrl
+     */
+    markResourcesSeenInListUrl: (query?: {
+        /** @format uuid */
+        listSessionId?: string;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource/seen-in-list`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
 
     /**
      * No description

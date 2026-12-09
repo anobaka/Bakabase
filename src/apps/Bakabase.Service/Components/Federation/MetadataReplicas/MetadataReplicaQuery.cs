@@ -355,6 +355,8 @@ public sealed partial class MetadataReplicaQuery(MetadataReplicaStore store)
                 case ResourceSearchSortableProperty.Filename:
                     terms.Add("(r.file_name IS NULL OR r.file_name='') ASC"); terms.Add("r.file_name COLLATE replica_filename" + direction); break;
                 case ResourceSearchSortableProperty.PlayedAt: terms.Add("r.played" + direction); break;
+                case ResourceSearchSortableProperty.LikeCount:
+                    terms.Add("coalesce(json_extract(r.json,'$.likeCount'),0)" + direction); break;
                 case ResourceSearchSortableProperty.HealthScore:
                     terms.Add("(r.health IS NULL) ASC"); terms.Add("r.health COLLATE replica_decimal" + direction); break;
                 default: throw new ArgumentException("Unknown resource sort order.");
@@ -374,7 +376,7 @@ public sealed partial class MetadataReplicaQuery(MetadataReplicaStore store)
         ValidateInput(input.Group, properties);
         var domain = new ResourceSearch
         {
-            Group = input.Group == null ? null : Extensions.ResourceSearchExtensions.ToDomainModel(input.Group, properties),
+            Group = input.Group == null ? null : Extensions.ResourceSearchExtensions.ToDomainModel(input.Group, properties, input.ListSessionId),
             Orders = input.Orders, PageIndex = input.Page > 0 ? input.Page : 1,
             PageSize = input.PageSize > 0 ? input.PageSize : 20, Tags = input.Tags
         };

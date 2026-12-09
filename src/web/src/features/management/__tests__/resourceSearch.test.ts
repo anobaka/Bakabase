@@ -626,4 +626,11 @@ describe("bounded multi-device search", () => {
         ]),
       ).toBeGreaterThan(0);
   });
+  it("merges like counts numerically and treats older resource images as zero", () => {
+    const rows = [row(1), row(2, { likeCount: 10 }), row(3, { likeCount: 2 })];
+    const order = [{ property: ResourceSearchSortableProperty.LikeCount, asc: false }];
+    expect(rows.sort((a, b) => compareOwnedResources(a, b, order)).map((r) => r.id)).toEqual([
+      2, 3, 1,
+    ]);
+  });
 });

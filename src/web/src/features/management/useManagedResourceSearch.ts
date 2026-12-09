@@ -28,6 +28,7 @@ export function useManagedResourceSearch() {
   const [resources, setResources] = useState<Resource[]>([]);
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<{
+    listSessionId?: string;
     pageIndex: number;
     pageSize: number;
     totalCount: number;
@@ -127,6 +128,7 @@ export function useManagedResourceSearch() {
               : [...items, ...previous],
         );
         setResponse({
+          listSessionId: form.listSessionId,
           pageIndex: form.page || 1,
           pageSize: form.pageSize,
           totalCount: result.totalCount,

@@ -898,6 +898,30 @@ public partial class ResourceController(
         return BaseResponseBuilder.Ok;
     }
 
+    [HttpPost("{id:int}/likes")]
+    [SwaggerOperation(OperationId = "IncrementResourceLikeCount")]
+    [RemoteAccessible]
+    public Task<SingletonResponse<int>> IncrementLikeCount(int id) => ChangeLikeCount(id, reset: false);
+
+    [HttpDelete("{id:int}/likes")]
+    [SwaggerOperation(OperationId = "ResetResourceLikeCount")]
+    [RemoteAccessible]
+    public Task<SingletonResponse<int>> ResetLikeCount(int id) => ChangeLikeCount(id, reset: true);
+
+    private async Task<SingletonResponse<int>> ChangeLikeCount(int id, bool reset) =>
+        await service.ChangeLikeCount(id, reset) is { } count
+            ? new SingletonResponse<int> {Data = count}
+            : SingletonResponseBuilder<int>.NotFound;
+
+    [HttpPut("seen-in-list")]
+    [SwaggerOperation(OperationId = "MarkResourcesSeenInList")]
+    [RemoteAccessible]
+    public async Task<BaseResponse> MarkSeenInList([FromBody] int[] ids, [FromQuery] Guid? listSessionId = null)
+    {
+        await service.MarkSeenInList(ids, listSessionId);
+        return BaseResponseBuilder.Ok;
+    }
+
     [HttpDelete("{id:int}/played-at")]
     [SwaggerOperation(OperationId = "MarkResourceAsNotPlayed")]
     public async Task<BaseResponse> MarkAsNotPlayed(int id)

@@ -1,5 +1,34 @@
 /* Resource component styles - migrated from SCSS to plain CSS + Tailwind */
 
+.resource-cover-engagement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  pointer-events: none;
+}
+/* The shortcuts occupy the first line at the top-right, even when there are no other badges. */
+.resource-cover-engagement:only-child {
+  margin-top: 26px;
+}
+.resource-cover-engagement .resource-cover-engagement__button,
+.resource-cover-engagement__seen {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  height: 23px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(22, 24, 28, .78);
+  color: white;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Display property chips on resource cover - font size controlled by CSS variable.
    Use wildcard to override inner elements like StandardValueRenderer's text-medium class. */
 .resource-display-property-chip,

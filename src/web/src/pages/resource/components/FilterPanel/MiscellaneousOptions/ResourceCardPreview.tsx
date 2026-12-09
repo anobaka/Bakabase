@@ -3,7 +3,7 @@ import type { BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions as Reso
 
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { LuChevronDown, LuEye, LuImage } from "react-icons/lu";
+import { LuChevronDown, LuEye, LuImage, LuStar, LuThumbsUp } from "react-icons/lu";
 
 import previewImage from "./resource-card-preview.jpg";
 import { Button, ButtonGroup } from "@/components/bakaui";
@@ -61,6 +61,11 @@ export default function ResourceCardPreview({
                 <HealthScoreBadge score={92} />
               </span>
             )}
+            <div className="resource-card-settings__engagement">
+              {!options?.hideCoverRating && <span title={t<string>("resource.detailLayout.section.rating")}><LuStar aria-hidden />4.5</span>}
+              {!options?.hideCoverLikes && <span title={t<string>("resource.detailLayout.section.likeCount")}><LuThumbsUp aria-hidden />3</span>}
+              {!options?.hideCoverSeenInList && <span title={t<string>("resource.seenInList.yes")}><LuEye aria-hidden /></span>}
+            </div>
           </div>
           <div className="resource-card-settings__caption" data-inline={!!options?.inlineDisplayName}>
             <strong>{title}</strong>

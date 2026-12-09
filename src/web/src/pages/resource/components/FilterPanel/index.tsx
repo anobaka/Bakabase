@@ -258,7 +258,7 @@ const FilterPanel = (props: IProps) => {
                 </legend>
                 {resourceStatusOptions.map((option) => (
                   <Checkbox
-                    key={option.propertyId}
+                    key={option.label}
                     size="sm"
                     className="flex"
                     isSelected={

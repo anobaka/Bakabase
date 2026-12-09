@@ -97,6 +97,9 @@ const routes: readonly Route[] = [
   ["PUT", "/resource/{id}/property-value-scope-preference", "resourceScopePreferencesPut"],
   ["DELETE", "/resource/{id}/property-value-scope-preference", "resourceScopePreferencesDelete"],
   ["PUT", "/resource/{id}/pin", "resourcePin"],
+  ["POST", "/resource/{id}/likes", "incrementResourceLikeCount"],
+  ["DELETE", "/resource/{id}/likes", "resetResourceLikeCount"],
+  ["PUT", "/resource/seen-in-list", "markResourcesSeenInList"],
   ["POST", "/resource/{id}/played-at", "resourceMarkPlayed"],
   ["DELETE", "/resource/{id}/played-at", "markResourceAsNotPlayed"],
   ["PUT", "/resource/bulk/property-value", "bulkPutResourcePropertyValue"],
@@ -471,10 +474,13 @@ export function createResourceApi(
           });
         const resourceMutation = /^\/(?:cache\/)?resource\/\d+(?:\/|$)/.test(request.path);
 
-        notifyResourceOwnerChanged(
-          owner,
-          changedIds ?? (resourceMutation && id ? [id] : undefined),
-        );
+        // Visibility acknowledgements patch the displayed rows in place. Re-running an
+        // unseen-only query here would remove the cards the user is still looking at.
+        if (route.operation !== "markResourcesSeenInList")
+          notifyResourceOwnerChanged(
+            owner,
+            changedIds ?? (resourceMutation && id ? [id] : undefined),
+          );
       }
 
       return response;
@@ -491,9 +497,11 @@ export function createResourceApi(
             ].includes(route.operation)
           ? "resourceIds"
           : undefined;
-    const bodyArray = ["resourceMappings", "deleteEnhancementsByResources"].includes(
-      route.operation,
-    );
+    const bodyArray = [
+      "resourceMappings",
+      "deleteEnhancementsByResources",
+      "markResourcesSeenInList",
+    ].includes(route.operation);
     const items: number[] | undefined =
       ids ?? (bodyArray ? request.body : idsField ? (request.body as any)?.[idsField] : undefined);
 

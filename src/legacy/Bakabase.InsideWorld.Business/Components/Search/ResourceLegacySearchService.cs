@@ -189,6 +189,9 @@ namespace Bakabase.InsideWorld.Business.Components.Search
                             InternalProperty.HasLocalPath => r => r.HasLocalPath,
                             InternalProperty.HasResourceMark => r => r.HasResourceMark,
                             InternalProperty.FilesMissing => r => r.FilesMissing,
+                            InternalProperty.LikeCount => r => (decimal)r.LikeCount,
+                            InternalProperty.IsLiked => r => r.IsLiked,
+                            InternalProperty.SeenInList => r => r.SeenInList,
                             InternalProperty.CollectionMulti => r => resourceCollectionMap?.GetValueOrDefault(r.Id),
                             InternalProperty.Source => r => r.SourceLinks?
                                 .Select(link => ((int)link.Source).ToString()).Distinct().ToList(),
@@ -274,6 +277,8 @@ namespace Bakabase.InsideWorld.Business.Components.Search
                         {
                             return context.ResourceIdCandidates.Where(id =>
                             {
+                                if (filter.ListSessionId is { } session && context.ResourcesPool[id].FirstSeenInListSessionId == session)
+                                    return psh.IsMatch(false, filter.Operation, filter.DbValue);
                                 var values = context.PropertyValueMap?.GetValueOrDefault(filter.PropertyPool)
                                     ?.GetValueOrDefault(filter.PropertyId)?.GetValueOrDefault(id);
                                 return values?.Any(v => psh.IsMatch(v, filter.Operation, filter.DbValue)) ??

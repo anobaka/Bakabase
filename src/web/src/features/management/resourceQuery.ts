@@ -164,6 +164,7 @@ export function compileResourceQuery(
   return {
     page: form.page,
     pageSize: form.pageSize,
+    ...(form.listSessionId && { listSessionId: form.listSessionId }),
     orders: form.orders,
     keyword: form.keyword,
     tags: form.tags,

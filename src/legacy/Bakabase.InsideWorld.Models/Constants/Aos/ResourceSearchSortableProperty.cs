@@ -17,5 +17,6 @@
         // Volume = 10
         PlayedAt = 11,
         HealthScore = 12,
+        LikeCount = 13,
     }
 }

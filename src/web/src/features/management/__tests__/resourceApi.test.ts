@@ -43,6 +43,40 @@ beforeEach(() => {
 });
 
 describe("original resource UI owner-scoped SDK", () => {
+  it("writes likes and list appearances only to the resource owner", async () => {
+    const owner = source("other");
+    const api = createResourceApi(owner);
+    const changed = vi.fn();
+    const unsub = subscribeResourceOwnerChanges(owner, changed);
+    const listSessionId = "f2fb95d8-412b-4c34-9455-e35d519460b1";
+    try {
+      await api.resource.incrementResourceLikeCount(7);
+      await api.resource.resetResourceLikeCount(7);
+      await api.resource.markResourcesSeenInList([7, 8], { listSessionId });
+      expect(request.mock.calls.map(([r]) => [r.path, r.body])).toEqual([
+        [
+          "/federation/local/management/other/request",
+          { libraryEpoch: owner.libraryEpoch, operation: "incrementResourceLikeCount", id: 7 },
+        ],
+        [
+          "/federation/local/management/other/request",
+          { libraryEpoch: owner.libraryEpoch, operation: "resetResourceLikeCount", id: 7 },
+        ],
+        [
+          "/federation/local/management/other/request",
+          {
+            libraryEpoch: owner.libraryEpoch,
+            operation: "markResourcesSeenInList",
+            body: [7, 8],
+            query: { listSessionId: [listSessionId] },
+          },
+        ],
+      ]);
+      expect(changed.mock.calls).toEqual([[[7]], [[7]]]);
+    } finally {
+      unsub();
+    }
+  });
   it("forwards bulk library deletion and its path-mark cleanup option to the captured owner", async () => {
     const api = createResourceApi(source("owner"));
 

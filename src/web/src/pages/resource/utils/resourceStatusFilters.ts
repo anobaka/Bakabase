@@ -16,6 +16,9 @@ import {
 export const resourceStatusOptions = [
   { propertyId: InternalProperty.FilesMissing, value: true, label: "resource.review.shortcut" },
   { propertyId: InternalProperty.HasResourceMark, value: false, label: "resource.search.unmarked" },
+  { propertyId: InternalProperty.IsLiked, value: true, label: "resource.search.liked" },
+  { propertyId: InternalProperty.IsLiked, value: false, label: "resource.search.unliked" },
+  { propertyId: InternalProperty.SeenInList, value: false, label: "resource.search.unseen" },
 ] as const;
 
 type StatusOption = (typeof resourceStatusOptions)[number];
@@ -43,6 +46,17 @@ export function setRootStatus(
     return { ...root, filters: filters.filter((filter) => !matchesStatus(filter, option)) };
   if (filters.some((filter) => matchesStatus(filter, option))) return root;
   const value = serializeStandardValue(option.value, StandardValueType.Boolean);
+  const opposite = resourceStatusOptions.find(
+    (other) => other.propertyId === option.propertyId && other.value !== option.value,
+  );
+  if (opposite && filters.some((filter) => matchesStatus(filter, opposite))) {
+    return {
+      ...root,
+      filters: filters.map((filter) =>
+        matchesStatus(filter, opposite) ? { ...filter, dbValue: value, bizValue: value } : filter,
+      ),
+    };
+  }
   return appendItems(root, [
     {
       kind: "filter",

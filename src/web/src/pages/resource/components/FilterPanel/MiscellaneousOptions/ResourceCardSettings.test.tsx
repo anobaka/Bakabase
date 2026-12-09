@@ -46,3 +46,23 @@ it("removes only the specified pool and ID when several displayed properties sha
   await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ resource: { ...resource, displayProperties: keys.slice(1) } }));
   expect(screen.queryByRole("button", { name: "resource.settings.card.removeProperty Travel" })).toBeNull();
 });
+
+it("saves each cover control independently and reflects the choice in the preview", async () => {
+  const resource = { colCount: 5 } as ResourceOptions;
+  useUiOptionsStore.getState().update({ resource });
+  const save = vi.spyOn(BApi.options, "patchUiOptions").mockResolvedValue({ code: 0 });
+  render(<MemoryRouter><ResourceCardSettings /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "resource.settings.card.markers" }));
+  const expected = { ...resource };
+  for (const [label, key, preview] of [
+    ["resource.detailLayout.section.rating", "hideCoverRating", "resource.detailLayout.section.rating"],
+    ["resource.detailLayout.section.likeCount", "hideCoverLikes", "resource.detailLayout.section.likeCount"],
+    ["resource.detailLayout.section.seenInList", "hideCoverSeenInList", "resource.seenInList.yes"],
+  ] as const) {
+    expect(screen.queryByTitle(preview)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("switch", { name: label }));
+    expected[key] = true;
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith({ resource: expected }));
+    expect(screen.queryByTitle(preview)).toBeNull();
+  }
+});

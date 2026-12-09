@@ -69,5 +69,8 @@ namespace Bakabase.InsideWorld.Models.Constants
         HasLocalPath = 30,
         FilesMissing = 31,
         HasResourceMark = 32,
+        LikeCount = 33,
+        IsLiked = 34,
+        SeenInList = 35,
     }
 }

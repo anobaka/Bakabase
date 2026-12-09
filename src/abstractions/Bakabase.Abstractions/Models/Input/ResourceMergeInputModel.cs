@@ -4,7 +4,7 @@ public record ResourceMergeInputModel
 {
     /// <summary>
     /// The target resource ID that will survive the merge.
-    /// All source links, external work identities and media library mappings will be consolidated to this resource.
+    /// Source links, external work identities, media library mappings, likes and list appearance history are consolidated here.
     /// </summary>
     public int TargetResourceId { get; set; }
 

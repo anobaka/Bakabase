@@ -246,6 +246,15 @@
   <data name="BuiltinPropertyName_CollectionMulti" xml:space="preserve">
     <value>Collections</value>
   </data>
+  <data name="BuiltinPropertyName_LikeCount" xml:space="preserve">
+    <value>Like count</value>
+  </data>
+  <data name="BuiltinPropertyName_IsLiked" xml:space="preserve">
+    <value>Liked</value>
+  </data>
+  <data name="BuiltinPropertyName_SeenInList" xml:space="preserve">
+    <value>Seen in resource list</value>
+  </data>
   <data name="BuiltinPropertyName_HasResourceMark" xml:space="preserve">
     <value>Has a resource mark</value>
   </data>

@@ -45,6 +45,7 @@ import {
 import ResourceCover from "@/components/Resource/components/ResourceCover";
 import { useOwnerResourceDisplayOptions } from "@/features/management/useOwnerResourceDisplayOptions";
 import { useResourceCoverProperties } from "@/features/management/useResourceCoverProperties";
+import { sameResourceOwner } from "@/features/management/resourceIdentity";
 import { isReferenceValueType } from "@/components/Property/PropertySystem";
 import CoverPropertyValue from "@/components/Resource/components/CoverPropertyValue";
 import Operations from "@/components/Resource/components/Operations";
@@ -79,6 +80,7 @@ import PlayControl from "@/components/Resource/components/PlayControl";
 import { ResourceCardPlaybackButton as PlayButton } from "@/components/Resource/components/PlayControl/PlaybackButtons";
 import ResourceContextMenu from "@/components/Resource/components/ContextMenu";
 import ResourceSourceIcon from "@/components/Resource/components/ResourceSourceIcon";
+import CoverEngagement from "@/components/Resource/components/CoverEngagement";
 import { autoBackgroundColor } from "@/components/utils"; // adjust the path as needed
 
 export interface IResourceHandler {
@@ -103,6 +105,7 @@ type TooltipPlacement =
 
 type Props = {
   resource: ResourceModel;
+  observeListCard?: (node: Element, resource: ResourceModel) => () => void;
   sourceTabId?: string;
   sourceTabName?: string;
   biggerCoverPlacement?: TooltipPlacement;
@@ -296,6 +299,12 @@ const Resource = React.forwardRef((props: Props, ref) => {
 
   // Keep a ref to the latest resource to avoid stale closure in reload
   const resourceRef = useRef(resource);
+  const cardRef = useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (cardRef.current && !resource.seenInList) {
+      return props.observeListCard?.(cardRef.current, resource);
+    }
+  }, [props.observeListCard, resource, resource.seenInList]);
 
   resourceRef.current = resource;
 
@@ -310,10 +319,10 @@ const Resource = React.forwardRef((props: Props, ref) => {
       if (!newResourceRsp.code) {
         const nr = (newResourceRsp.data || [])[0];
 
-        if (nr) {
-          Object.keys(nr).forEach((k) => {
-            currentResource[k] = nr[k];
-          });
+        const latest = resourceRef.current;
+        if (nr && latest.id === currentResource.id && sameResourceOwner(latest.owner, currentResource.owner)) {
+          // The viewport report can already have replaced the row while this read was in flight.
+          Object.assign(latest, nr, { seenInList: latest.seenInList || nr.seenInList });
           coverRef.current?.reload();
           forceUpdate();
         }
@@ -321,7 +330,7 @@ const Resource = React.forwardRef((props: Props, ref) => {
         throw new Error(newResourceRsp.message!);
       }
     },
-    [forceUpdate],
+    [BApi, forceUpdate],
   );
 
   const onCoverClick = useCallback(() => {
@@ -333,7 +342,7 @@ const Resource = React.forwardRef((props: Props, ref) => {
         reload();
       },
     });
-  }, [resource, disableCoverClick]);
+  }, [resource, disableCoverClick, createPortal, reload]);
 
   const renderCover = () => {
     const elementId = `resource-${owner?.serverId ?? "local"}-${resource.id}`;
@@ -468,6 +477,27 @@ const Resource = React.forwardRef((props: Props, ref) => {
               />
             </Tooltip>
           )}
+          {props.observeListCard && (
+            <CoverEngagement
+              resource={resource}
+              rating={resolveScopedValue(
+                resource.properties?.[PropertyPool.Reserved]?.[ResourceProperty.Rating]?.values,
+                valueScopePriority,
+                scopePreferenceMap.get(`${PropertyPool.Reserved}-${ResourceProperty.Rating}`),
+                resource.properties?.[PropertyPool.Reserved]?.[ResourceProperty.Rating]?.profileScopePriority,
+              )?.bizValue}
+              reload={reload}
+              onLikeCount={count => {
+                if (
+                  resourceRef.current.id === resource.id &&
+                  sameResourceOwner(resourceRef.current.owner, resource.owner)
+                ) {
+                  resourceRef.current.likeCount = count;
+                  forceUpdate();
+                }
+              }}
+            />
+          )}
         </div>
         {(displayPropertyKeys.length > 0 || inlineDisplayName) && (
           <div
@@ -560,6 +590,18 @@ const Resource = React.forwardRef((props: Props, ref) => {
                       case ResourceProperty.CreatedAt:
                         bizValue = moment(resource.createdAt).format("YYYY-MM-DD");
                         bizValueType = StandardValueType.String;
+                        break;
+                      case ResourceProperty.LikeCount:
+                        bizValue = resource.likeCount ?? 0;
+                        bizValueType = StandardValueType.Decimal;
+                        break;
+                      case ResourceProperty.IsLiked:
+                        bizValue = (resource.likeCount ?? 0) > 0;
+                        bizValueType = StandardValueType.Boolean;
+                        break;
+                      case ResourceProperty.SeenInList:
+                        bizValue = !!resource.seenInList;
+                        bizValueType = StandardValueType.Boolean;
                         break;
                       case ResourceProperty.PlayedAt:
                         if (resource.playedAt) {
@@ -807,6 +849,7 @@ const Resource = React.forwardRef((props: Props, ref) => {
   return (
     <div
       key={resource.id}
+      ref={cardRef}
       className={`flex flex-col p-1 rounded relative group/resource resource ${props.className} ${
         hideResourceBorder ? "" : "border-2"
       } ${

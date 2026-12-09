@@ -36,6 +36,8 @@ namespace Bakabase.InsideWorld.Business.Extensions
                 Path = dbModel.Path,
                 Tags = TagsCache.GetValueOrDefault(validTagBits, EmptyTags),
                 PlayedAt = dbModel.PlayedAt,
+                LikeCount = dbModel.LikeCount,
+                FirstSeenInListSessionId = dbModel.FirstSeenInListSessionId,
                 Status = dbModel.Status,
             };
             return domainModel;
@@ -56,6 +58,8 @@ namespace Bakabase.InsideWorld.Business.Extensions
                 Path = domainModel.Path,
                 Tags = domainModel.Tags.Aggregate(default(ResourceTag), (s, t) => (s | t)),
                 PlayedAt = domainModel.PlayedAt,
+                LikeCount = domainModel.LikeCount,
+                FirstSeenInListSessionId = domainModel.FirstSeenInListSessionId,
                 Status = domainModel.Status,
             };
             return dbModel;

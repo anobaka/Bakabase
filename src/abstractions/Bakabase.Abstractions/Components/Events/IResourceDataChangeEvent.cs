@@ -34,7 +34,7 @@ public interface IResourceDataChangeEventPublisher
     /// <summary>
     /// 发布资源数据变更事件（多个资源）
     /// </summary>
-    void PublishResourcesChanged(IEnumerable<int> resourceIds);
+    void PublishResourcesChanged(IEnumerable<int> resourceIds, bool showIndexNotification = true);
 
     /// <summary>
     /// 发布资源删除事件（单个资源）
@@ -58,6 +58,7 @@ public interface IResourceDataChangeEventPublisher
 public class ResourceDataChangedEventArgs : EventArgs
 {
     public required IReadOnlyCollection<int> ResourceIds { get; init; }
+    public bool ShowIndexNotification { get; init; } = true;
 }
 
 /// <summary>

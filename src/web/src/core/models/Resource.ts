@@ -178,6 +178,8 @@ export type Resource = {
   pinned: boolean;
   tags: ResourceTag[];
   playedAt?: string;
+  likeCount?: number;
+  seenInList?: boolean;
   /** Aggregated health score; null when no profile has scored this resource. */
   healthScore?: number;
   dataStates?: ResourceDataState[];

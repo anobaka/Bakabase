@@ -17,14 +17,15 @@ public class ResourceDataChangeEventHub : IResourceDataChangeEvent, IResourceDat
         });
     }
 
-    public void PublishResourcesChanged(IEnumerable<int> resourceIds)
+    public void PublishResourcesChanged(IEnumerable<int> resourceIds, bool showIndexNotification = true)
     {
         var ids = resourceIds as IReadOnlyCollection<int> ?? resourceIds.ToList();
         if (ids.Count > 0)
         {
             OnResourceDataChanged?.Invoke(new ResourceDataChangedEventArgs
             {
-                ResourceIds = ids
+                ResourceIds = ids,
+                ShowIndexNotification = showIndexNotification
             });
         }
     }

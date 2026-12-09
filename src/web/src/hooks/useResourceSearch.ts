@@ -42,6 +42,7 @@ export type SearchOptions = {
 };
 
 type SearchResponse = {
+  listSessionId?: string;
   pageIndex: number;
   pageSize: number;
   totalCount: number;
@@ -174,6 +175,7 @@ export const useResourceSearch = (): UseResourceSearchResult => {
         });
 
         setResponse({
+          listSessionId: form.listSessionId ?? undefined,
           pageIndex: rsp.pageIndex!,
           pageSize: rsp.pageSize!,
           totalCount: rsp.totalCount!,
@@ -185,6 +187,7 @@ export const useResourceSearch = (): UseResourceSearchResult => {
           setLoadingDetails(true);
 
           const ids = basicResources.map((r) => r.id);
+          const likesBeforeRead = new Map(basicResources.map((r) => [r.id, r.likeCount]));
           const fullRsp = await BApi.resource.getResourcesByKeys({
             ids,
             additionalItems: ResourceAdditionalItem.All,
@@ -232,7 +235,15 @@ export const useResourceSearch = (): UseResourceSearchResult => {
             const fullResourcesMap = new Map(fullResources.map((r) => [r.id, r]));
 
             setResources((prev) => {
-              const next = prev.map((r) => fullResourcesMap.get(r.id) ?? r);
+              const next = prev.map((r) => {
+                const fresh = fullResourcesMap.get(r.id);
+                if (!fresh) return r;
+                // A visible Phase 1 card may already have accepted a like or a
+                // seen notification after this background read started.
+                if (r.likeCount !== likesBeforeRead.get(r.id)) fresh.likeCount = r.likeCount;
+                if (r.seenInList) fresh.seenInList = true;
+                return fresh;
+              });
 
               console.log(
                 "[useResourceSearch] Phase 2 setResources: prev refs === next refs?",

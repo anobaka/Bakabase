@@ -357,6 +357,43 @@ public sealed class MetadataReplicaTests
     }
 
     [TestMethod]
+    public async Task Unseen_filter_keeps_first_appearances_in_the_current_list_through_replica_catchup()
+    {
+        var session = Guid.NewGuid();
+        var seen = PropertySystem.Builtin.Get(ResourceProperty.SeenInList);
+        ReplicaPosting Posting(string key) => new(seen.Pool, seen.Id, key);
+        var checkpoint = await SeedAsync(_owner, [Resource(1, Posting("false")), Resource(2, Posting("true"))],
+            [new("properties", $"{(int)seen.Pool}:{seen.Id}", JsonConvert.SerializeObject(seen))]);
+        var condition = new ResourceSearchFilterInputModel
+            {PropertyPool = seen.Pool, PropertyId = seen.Id, Operation = SearchOperation.Equals, DbValue = "False"};
+        var input = new ResourceSearchInputModel
+        {
+            Page = 1, PageSize = 10, ListSessionId = session,
+            Group = new() {Combinator = SearchCombinator.And, Groups = [new() {Combinator = SearchCombinator.And, Filters = [condition]}]}
+        };
+        var query = new MetadataReplicaQuery(_store);
+        CollectionAssert.AreEqual(new[] {1}, Ids(await query.SearchAsync(_owner, input)));
+        await _store.ApplyBatchAsync(_owner, new(checkpoint, checkpoint with {Sequence = 2},
+            [Resource(1, Posting("true"), Posting(session.ToString("N"))) with {Revision = 2}], [], [], []));
+        CollectionAssert.AreEqual(new[] {1}, Ids(await query.SearchAsync(_owner, input)));
+        Assert.IsEmpty(Ids(await query.SearchAsync(_owner, input with {ListSessionId = null})));
+        condition.Operation = SearchOperation.NotEquals;
+        CollectionAssert.AreEqual(new[] {2}, Ids(await query.SearchAsync(_owner, input)));
+    }
+
+    [TestMethod]
+    public async Task Like_count_sorts_numerically_with_older_resource_images_at_zero()
+    {
+        await SeedAsync(_owner, [Resource(1) with {ResourceJson = """{"id":1,"likeCount":10}"""},
+            Resource(2) with {ResourceJson = """{"id":2,"likeCount":2}"""}, Resource(3)]);
+        var query = new MetadataReplicaQuery(_store);
+        var search = new ResourceSearch {PageSize = 100, Orders = [new() {Property = ResourceSearchSortableProperty.LikeCount}]};
+        CollectionAssert.AreEqual(new[] {1, 2, 3}, Ids(await query.SearchAsync(_owner, search)));
+        search.Orders[0].Asc = true;
+        CollectionAssert.AreEqual(new[] {3, 2, 1}, Ids(await query.SearchAsync(_owner, search)));
+    }
+
+    [TestMethod]
     public async Task Oversize_batch_is_rejected_without_checkpoint_change()
     {
         var cp = await _store.BeginSnapshotAsync(_owner, "one");

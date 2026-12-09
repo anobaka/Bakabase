@@ -346,6 +346,7 @@ public sealed class MetadataReplicaStore(string directory)
                 CREATE TABLE IF NOT EXISTS postings(generation TEXT NOT NULL,resource_id INTEGER NOT NULL,ordinal INTEGER NOT NULL,pool INTEGER NOT NULL,property_id INTEGER NOT NULL,value_key TEXT,range_type TEXT,range_value TEXT,PRIMARY KEY(generation,resource_id,ordinal)) WITHOUT ROWID;
                 CREATE TABLE IF NOT EXISTS catalog(generation TEXT NOT NULL,kind TEXT NOT NULL,key TEXT NOT NULL,json TEXT NOT NULL,PRIMARY KEY(generation,kind,key)) WITHOUT ROWID;
                 CREATE INDEX IF NOT EXISTS memo_ranges_by_target ON catalog(generation,json_extract(json,'$.targetId'),key) WHERE kind='memoRanges';
+                CREATE INDEX IF NOT EXISTS resources_by_likes ON resources(generation,coalesce(json_extract(json,'$.likeCount'),0) DESC,id DESC);
                 INSERT OR IGNORE INTO state(id,identity) VALUES(1,$identity);
                 """, ct, ("$identity", StateJson.Serialize(identity)));
             await using var check = connection.CreateCommand();

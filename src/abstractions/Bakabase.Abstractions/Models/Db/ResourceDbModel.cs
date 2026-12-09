@@ -19,6 +19,9 @@ namespace Bakabase.Abstractions.Models.Db
         public int? ParentId { get; set; }
         public ResourceTag Tags { get; set; }
         public DateTime? PlayedAt { get; set; }
+        public int LikeCount { get; set; }
+        public Guid? FirstSeenInListSessionId { get; set; }
+        public bool SeenInList => FirstSeenInListSessionId.HasValue;
         public ResourceStatus Status { get; set; } = ResourceStatus.Active;
     }
 }

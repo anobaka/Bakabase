@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ResourceTabContent from "../components/ResourceTabContent";
 import type { ManagementSource } from "@/features/management/api";
 import { resourceSelectionKey } from "@/features/management/resourceIdentity";
+import { InternalProperty, PropertyPool, SearchOperation } from "@/sdk/constants";
 
 const source = (serverId: string, isLocal = false): ManagementSource => ({
   serverId,
@@ -111,6 +112,10 @@ vi.mock("../components/FilterPanel", () => ({
       <span data-testid="selected-count">{selectedResourceCount}</span>
       <button onClick={() => onSelectAllChange(true, true)}>select all matches</button>
       <button onClick={() => onSearch({ keyword: "updated filter" }, false)}>apply filter</button>
+      <button onClick={() => onSearch({ group: { filters: [{
+        propertyPool: PropertyPool.Internal, propertyId: InternalProperty.SeenInList,
+        operation: SearchOperation.Equals, dbValue: "false",
+      }] } }, false)}>search unseen</button>
     </div>
   ),
 }));
@@ -172,6 +177,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the original grid with resources from several devices", () => {
+  it("keeps the unseen list session through replica refresh and starts a fresh one on resubmission", async () => {
+    const view = render(<ResourceTabContent searchId="test" activated />);
+    await screen.findByText("search unseen");
+    const session = () => (mocks.search.mock.lastCall as unknown as [{ listSessionId?: string }])[0].listSessionId;
+    await act(async () => fireEvent.click(screen.getByText("search unseen")));
+    const first = session();
+    expect(first).toMatch(/^[a-f\d-]{36}$/);
+    mocks.sources = [...mocks.sources, source("three")];
+    view.rerender(<ResourceTabContent searchId="test" searchName="Source updated" activated />);
+    await waitFor(() => expect(mocks.search).toHaveBeenCalledTimes(3));
+    expect(session()).toBe(first);
+    await act(async () => fireEvent.click(screen.getByText("search unseen")));
+    expect(session()).not.toBe(first);
+  });
   it("marks only remote covers and keeps their device color stable when resources reorder", async () => {
     const view = render(<ResourceTabContent searchId="test" activated />);
     await screen.findByTestId("one");
