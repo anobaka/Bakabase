@@ -90,6 +90,19 @@ export function CoverRatingAndAppearance({
   );
 }
 
+export function CoverLikeContents({ count }: { count: number }) {
+  return (
+    <>
+      <LuThumbsUp aria-hidden className="text-2xl" />
+      {count > 0 && (
+        <span aria-hidden className="resource-cover-like-count">
+          {count}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function CoverLikeButton({
   resource,
   onLikeCount,
@@ -119,14 +132,15 @@ export function CoverLikeButton({
 
   return (
     <Button
+      isIconOnly
       aria-label={likeLabel}
-      className="resource-cover-like"
+      className="resource-cover-action-button resource-cover-like"
+      data-liked={likeCount > 0}
       isDisabled={disabled}
       title={likeLabel}
       onPress={addLike}
     >
-      <LuThumbsUp aria-hidden className={likeCount ? "text-pink-300" : undefined} />
-      <span className="truncate">{likeCount}</span>
+      <CoverLikeContents count={likeCount} />
     </Button>
   );
 }

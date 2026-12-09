@@ -3,15 +3,19 @@ import type { BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions as Reso
 
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { LuChevronDown, LuEye, LuImage, LuStar, LuThumbsUp } from "react-icons/lu";
+import { AiOutlinePlayCircle } from "react-icons/ai";
+import { LuChevronDown, LuEye, LuImage, LuStar } from "react-icons/lu";
 
 import previewImage from "./resource-card-preview.jpg";
 import "@/components/Resource/index.css";
 import { Button, ButtonGroup, Chip } from "@/components/bakaui";
 import HealthScoreBadge from "@/components/HealthScoreBadge";
+import { CoverLikeContents } from "@/components/Resource/components/CoverEngagement";
 import ListAppearanceIndicator from "@/components/Resource/components/ListAppearanceIndicator";
 import NameCover from "@/components/Resource/components/ResourceCover/components/NameCover";
 import { CoverFit } from "@/sdk/constants";
+
+const sampleLikeCount = 3;
 
 type Props = {
   options?: ResourceOptions;
@@ -80,11 +84,24 @@ export default function ResourceCardPreview({
                 </div>
               )}
               {options?.inlineDisplayName && <strong className="resource-card-settings__inline-title">{title}</strong>}
-              {!options?.hideCoverLikes && (
-                <span className="resource-cover-like" title={t<string>("resource.detailLayout.section.likeCount")}>
-                  <LuThumbsUp aria-hidden className="text-pink-300" />3
+              <div className="resource-cover-actions">
+                <span aria-hidden className="resource-cover-playback">
+                  <span className="resource-cover-action-button inline-flex items-center justify-center rounded-medium bg-default text-default-foreground">
+                    <AiOutlinePlayCircle className="text-2xl" />
+                  </span>
                 </span>
-              )}
+                {!options?.hideCoverLikes && (
+                  <span
+                    aria-label={t<string>("resource.detail.likes", { count: sampleLikeCount })}
+                    className="resource-cover-action-button resource-cover-like rounded-medium bg-default text-default-foreground"
+                    data-liked="true"
+                    role="img"
+                    title={t<string>("resource.detailLayout.section.likeCount")}
+                  >
+                    <CoverLikeContents count={sampleLikeCount} />
+                  </span>
+                )}
+              </div>
             </div>
           </div>
           {!options?.inlineDisplayName && <div className="resource-card-settings__caption"><strong>{title}</strong></div>}

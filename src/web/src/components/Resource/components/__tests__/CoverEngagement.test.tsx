@@ -74,3 +74,22 @@ it("saves half-stars to the reserved rating and sends one increment for every pr
   expect(reload).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("img", { name: "resource.seenInList.yes" })).toBeTruthy();
 });
+
+it("marks only positive counts for persistent display and removes the badge after a reset", () => {
+  const resource = { id: 41 } as Resource;
+  const onLikeCount = vi.fn();
+  const view = (likeCount?: number) => (
+    <CoverLikeButton resource={{ ...resource, likeCount }} onLikeCount={onLikeCount} />
+  );
+  const { rerender } = render(view());
+  const button = screen.getByRole("button", { name: "resource.coverEngagement.addLike" });
+
+  expect(button).toHaveAttribute("data-liked", "false");
+  expect(button).toHaveTextContent(/^$/);
+  rerender(view(1));
+  expect(button).toHaveAttribute("data-liked", "true");
+  expect(button).toHaveTextContent("1");
+  rerender(view(0));
+  expect(button).toHaveAttribute("data-liked", "false");
+  expect(button).toHaveTextContent(/^$/);
+});

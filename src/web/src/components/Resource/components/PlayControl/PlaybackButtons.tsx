@@ -127,7 +127,7 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
   React.useEffect(() => () => clearTimeout(closeTimer.current), []);
 
   const iconClass = "text-2xl";
-  const buttonClass = "!p-0";
+  const buttonClass = "resource-cover-action-button !p-0";
 
   // Keep source actions in the order chosen by the current device's playback preference.
   const entries: MenuEntry[] = React.useMemo(() => {

@@ -53,8 +53,7 @@
   order: -1;
 }
 
-.resource-cover-badge,
-.resource-cover-like {
+.resource-cover-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -91,78 +90,93 @@
 }
 
 .resource-cover-like {
-  gap: 6px;
-  min-width: 44px;
-  height: 44px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 600;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: auto;
 }
 
-.resource-cover-like > svg {
-  width: 20px;
-  height: 20px;
+.resource-cover-like-count {
+  position: absolute;
+  inset: 0 0 auto auto;
+  max-width: 100%;
+  min-width: 14px;
+  padding-inline: 3px;
+  border-radius: 999px;
+  background: hsl(var(--heroui-primary));
+  color: hsl(var(--heroui-primary-foreground));
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .resource-cover-actions {
-  display: flex;
-  flex-wrap: wrap;
+  --cover-action-size: 2.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: flex-end;
   align-self: stretch;
 }
 
-.resource-cover-actions > .resource-cover-like {
-  margin: 4px 4px 4px auto;
-  max-width: calc(100% - 8px);
+.resource-cover-actions .resource-cover-action-button {
+  width: min(var(--cover-action-size), 50cqw);
+  height: var(--cover-action-size);
+  min-width: 0;
+  padding: 0;
 }
 
-/* Reserve the playback target even before hover. On dense cards the like
-   button wraps to its own row without moving as the pointer approaches. */
+.resource-cover-actions > .resource-cover-like {
+  grid-column: 2;
+  justify-self: end;
+}
+
+/* Keep the primary play control on the same baseline as likes when its
+   optional menu trigger needs a separate line. */
 .resource-cover-actions > .resource-cover-playback {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: wrap-reverse;
   align-items: flex-end;
+  justify-self: start;
+  grid-column: 1;
   max-width: 100%;
   pointer-events: auto;
 }
 
 @media (hover: hover) {
   .resource-cover-rectangle:not(:hover, :focus-within)
-    .resource-cover-playback:not(:has([aria-expanded="true"], [data-bakabase-tooltip-open])) {
+    .resource-cover-playback:not(:has([aria-expanded="true"], [data-bakabase-tooltip-open])),
+  .resource-cover-rectangle:not(:hover, :focus-within) .resource-cover-like[data-liked="false"] {
     opacity: 0;
     pointer-events: none;
   }
 }
 
-@container (max-width: 120px) {
-  .resource-cover-actions > .resource-cover-like {
-    gap: 3px;
-    padding-inline: 6px;
+/* On the narrowest covers the controls share the width and keep their
+   full height. The glyphs fit within each half, including the play menu. */
+@container (width < 64px) {
+  .resource-cover-action-button > svg,
+  .resource-cover-action-button > .anticon,
+  .resource-cover-action-button > .relative {
+    font-size: min(1.25rem, 42cqw);
+  }
+
+  .resource-cover-like-count {
+    min-width: 12px;
+    padding-inline: 2px;
+    font-size: 9px;
+    line-height: 11px;
   }
 }
 
-/* Keep the chosen column count when the whole cover is narrower than a
-   standard touch target. The like button uses its full width and stays tall. */
 @container (max-width: 52px) {
   .resource-cover-header {
     padding-inline: 1px;
-  }
-
-  .resource-cover-actions > .resource-cover-like {
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    margin-inline: 0;
-    padding-inline: 2px;
-    gap: 2px;
-  }
-
-  .resource-cover-like > svg {
-    width: 16px;
-    height: 16px;
   }
 
   .resource-cover-playback button {

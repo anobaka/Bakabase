@@ -76,7 +76,7 @@
   &__cover-footer {
     position: relative; grid-row: 2; display: flex; flex-direction: column;
     align-items: flex-end; justify-content: flex-end; gap: 4px; min-height: 0; overflow: hidden;
-    .resource-cover-like { flex-shrink: 0; }
+    .resource-cover-actions { flex-shrink: 0; }
   }
   &__inline-title, &__sample-properties span {
     max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -117,4 +117,8 @@
     &__preview-content { margin-top: 7px; }
     &__cover { aspect-ratio: 2.15 / 1; }
   }
+}
+
+@media (hover: hover) {
+  .resource-card-settings__cover:not(:hover, :focus-within) .resource-cover-playback { opacity: 0; }
 }

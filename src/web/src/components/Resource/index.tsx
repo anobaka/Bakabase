@@ -715,7 +715,7 @@ const Resource = React.forwardRef((props: Props, ref) => {
                 >
                   <Button
                     isIconOnly
-                    className={"!p-0"}
+                    className="resource-cover-action-button !p-0"
                     onPress={() =>
                       createPortal(AcquisitionModal, { resource, onChanged: () => reload() })
                     }
