@@ -1,32 +1,174 @@
 /* Resource component styles - migrated from SCSS to plain CSS + Tailwind */
 
-.resource-cover-engagement {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
+.resource-cover-rectangle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+
+/* A square cover can grow when its wrapped badges and controls need more room. */
+.resource-cover-rectangle::before {
+  content: "";
+  grid-area: 1 / 1 / 3 / 2;
+  align-self: start;
   width: 100%;
+  aspect-ratio: 1;
   pointer-events: none;
 }
-/* The shortcuts occupy the first line at the top-right, even when there are no other badges. */
-.resource-cover-engagement:only-child {
-  margin-top: 26px;
+
+.resource-cover-header {
+  position: relative;
+  grid-area: 1 / 1;
+  display: flex;
+  flex-flow: row-reverse wrap;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 4px 4px 0;
+  pointer-events: none;
 }
-.resource-cover-engagement .resource-cover-engagement__button,
-.resource-cover-engagement__seen {
+
+.resource-cover-badges {
+  display: flex;
+  flex: 1 1 68px;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.resource-cover-badges > *,
+.resource-cover-operations {
+  min-width: 0;
+  max-width: 100%;
   pointer-events: auto;
+}
+
+.resource-cover-badges [data-slot="content"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resource-cover-operations {
+  order: -1;
+}
+
+.resource-cover-badge,
+.resource-cover-like {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  flex: none;
   min-width: 0;
+  gap: 3px;
   height: 23px;
   padding: 0 5px;
   border-radius: 5px;
-  background: rgba(22, 24, 28, .78);
+  background: rgba(22, 24, 28, .82);
   color: white;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+.resource-cover-footer {
+  position: relative;
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.resource-cover-properties {
+  max-height: 100cqw;
+}
+
+.resource-cover-badge > svg {
+  width: 16px;
+  height: 16px;
+}
+
+.resource-cover-like {
+  gap: 6px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: auto;
+}
+
+.resource-cover-like > svg {
+  width: 20px;
+  height: 20px;
+}
+
+.resource-cover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  align-self: stretch;
+}
+
+.resource-cover-actions > .resource-cover-like {
+  margin: 4px 4px 4px auto;
+  max-width: calc(100% - 8px);
+}
+
+/* Reserve the playback target even before hover. On dense cards the like
+   button wraps to its own row without moving as the pointer approaches. */
+.resource-cover-actions > .resource-cover-playback {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .resource-cover-rectangle:not(:hover, :focus-within)
+    .resource-cover-playback:not(:has([aria-expanded="true"], [data-bakabase-tooltip-open])) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@container (max-width: 120px) {
+  .resource-cover-actions > .resource-cover-like {
+    gap: 3px;
+    padding-inline: 6px;
+  }
+}
+
+/* Keep the chosen column count when the whole cover is narrower than a
+   standard touch target. The like button uses its full width and stays tall. */
+@container (max-width: 52px) {
+  .resource-cover-header {
+    padding-inline: 1px;
+  }
+
+  .resource-cover-actions > .resource-cover-like {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin-inline: 0;
+    padding-inline: 2px;
+    gap: 2px;
+  }
+
+  .resource-cover-like > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .resource-cover-playback button {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 
 /* Display property chips on resource cover - font size controlled by CSS variable.

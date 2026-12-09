@@ -72,6 +72,7 @@
   "resource.search.unseen": "Never shown in the list",
   "resource.seenInList.yes": "Seen in the list",
   "resource.seenInList.no": "Never shown in the list",
+  "resource.seenInList.coverHint": "{{state}}. A card is marked as seen when it first appears on screen in the resource list. Playback history is tracked separately. Hide this icon in Resource page settings → Resource cards → Card controls and badges → List visibility history.",
   "resource.detail.likes": "{{count}} likes",
   "resource.detail.likes_one": "{{count}} like",
   "resource.detail.resetLikes": "Reset like count",

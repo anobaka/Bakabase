@@ -6,8 +6,10 @@ import { useTranslation } from "react-i18next";
 import { LuChevronDown, LuEye, LuImage, LuStar, LuThumbsUp } from "react-icons/lu";
 
 import previewImage from "./resource-card-preview.jpg";
-import { Button, ButtonGroup } from "@/components/bakaui";
+import "@/components/Resource/index.css";
+import { Button, ButtonGroup, Chip } from "@/components/bakaui";
 import HealthScoreBadge from "@/components/HealthScoreBadge";
+import ListAppearanceIndicator from "@/components/Resource/components/ListAppearanceIndicator";
 import NameCover from "@/components/Resource/components/ResourceCover/components/NameCover";
 import { CoverFit } from "@/sdk/constants";
 
@@ -55,26 +57,37 @@ export default function ResourceCardPreview({
               <img alt={t<string>("resource.settings.card.photoAlt")} src={previewImage}
                 style={{ objectFit: options?.coverFit === CoverFit.Cover ? "cover" : "contain" }} />
             ) : options?.useNameAsCover ? <NameCover name={title} /> : <LuImage aria-hidden className="resource-card-settings__placeholder" />}
-            {options?.displayResourceId && <span className="resource-card-settings__id">#2048</span>}
-            {!options?.hideHealthScore && (
-              <span className="resource-card-settings__health" title={t<string>("healthScore.label.scoreTip", { score: 92 })}>
-                <HealthScoreBadge score={92} />
-              </span>
-            )}
-            <div className="resource-card-settings__engagement">
-              {!options?.hideCoverRating && <span title={t<string>("resource.detailLayout.section.rating")}><LuStar aria-hidden />4.5</span>}
-              {!options?.hideCoverLikes && <span title={t<string>("resource.detailLayout.section.likeCount")}><LuThumbsUp aria-hidden />3</span>}
-              {!options?.hideCoverSeenInList && <span title={t<string>("resource.seenInList.yes")}><LuEye aria-hidden /></span>}
+            <div className="resource-card-settings__badges">
+              {options?.displayResourceId && <Chip radius="sm" size="sm" variant="flat">2048</Chip>}
+              {!options?.hideHealthScore && (
+                <span title={t<string>("healthScore.label.scoreTip", { score: 92 })}>
+                  <HealthScoreBadge score={92} />
+                </span>
+              )}
+              {!options?.hideCoverRating && (
+                <span className="resource-cover-badge" title={t<string>("resource.detailLayout.section.rating")}>
+                  <LuStar aria-hidden className="text-warning" />4.5
+                </span>
+              )}
+              {!options?.hideCoverSeenInList && (
+                <ListAppearanceIndicator seen className="resource-cover-badge" />
+              )}
+            </div>
+            <div className="resource-card-settings__cover-footer">
+              {properties.length > 0 && (
+                <div className="resource-card-settings__sample-properties" style={{ fontSize }}>
+                  {properties.map(p => <span key={p.key} title={p.name}>{p.sample}</span>)}
+                </div>
+              )}
+              {options?.inlineDisplayName && <strong className="resource-card-settings__inline-title">{title}</strong>}
+              {!options?.hideCoverLikes && (
+                <span className="resource-cover-like" title={t<string>("resource.detailLayout.section.likeCount")}>
+                  <LuThumbsUp aria-hidden className="text-pink-300" />3
+                </span>
+              )}
             </div>
           </div>
-          <div className="resource-card-settings__caption" data-inline={!!options?.inlineDisplayName}>
-            <strong>{title}</strong>
-            {properties.length > 0 && (
-              <div className="resource-card-settings__sample-properties" style={{ fontSize }}>
-                {properties.map(p => <span key={p.key} title={p.name}>{p.sample}</span>)}
-              </div>
-            )}
-          </div>
+          {!options?.inlineDisplayName && <div className="resource-card-settings__caption"><strong>{title}</strong></div>}
         </article>
         <ButtonGroup aria-label={t<string>("resource.settings.card.sampleCover")} className="resource-card-settings__sample-selector" radius="sm" size="sm">
           <Button aria-pressed={hasImage} variant={hasImage ? "solid" : "light"} onPress={() => setHasImage(true)}>{hasImageText}</Button>

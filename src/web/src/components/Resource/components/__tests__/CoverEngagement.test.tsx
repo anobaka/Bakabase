@@ -4,7 +4,7 @@ import type { Resource } from "@/core/models/Resource";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import CoverEngagement from "../CoverEngagement";
+import { CoverLikeButton, CoverRatingAndAppearance } from "../CoverEngagement";
 
 import { ResourceProperty } from "@/sdk/constants";
 import { useUiOptionsStore } from "@/stores/options";
@@ -45,7 +45,12 @@ it("saves half-stars to the reserved rating and sends one increment for every pr
     .mockResolvedValueOnce({ code: 0, data: 5 });
   api.resource.putResourcePropertyValue.mockResolvedValue({ code: 0 });
 
-  render(<CoverEngagement rating={2} reload={reload} resource={row} onLikeCount={onLikeCount} />);
+  render(
+    <>
+      <CoverRatingAndAppearance rating={2} reload={reload} resource={row} />
+      <CoverLikeButton resource={row} onLikeCount={onLikeCount} />
+    </>,
+  );
   const likeButton = screen.getByRole("button", { name: "resource.coverEngagement.addLike" });
 
   fireEvent.click(likeButton);

@@ -16,12 +16,13 @@ import {
   SettingOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
-import { MdCalendarMonth, MdVisibility, MdVisibilityOff } from "react-icons/md";
+import { MdCalendarMonth } from "react-icons/md";
 import { TiFlowChildren } from "react-icons/ti";
 import { TbColumns1, TbColumns2, TbColumns3 } from "react-icons/tb";
 import { MdTranslate } from "react-icons/md";
 
 import ChildrenModal from "../ChildrenModal";
+import { ListAppearanceIcon } from "../ListAppearanceIndicator";
 
 import BasicInfo from "./BasicInfo";
 import Properties from "./Properties";
@@ -220,7 +221,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
         case "seenInList":
           return (
             <div className="flex min-h-8 items-center justify-center gap-1.5 text-sm text-default-600">
-              {resource.seenInList ? <MdVisibility aria-hidden /> : <MdVisibilityOff aria-hidden />}
+              <ListAppearanceIcon seen={!!resource.seenInList} />
               {t(resource.seenInList ? "resource.seenInList.yes" : "resource.seenInList.no")}
             </div>
           );

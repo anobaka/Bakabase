@@ -72,6 +72,7 @@
   "resource.search.unseen": "从未在列表中出现",
   "resource.seenInList.yes": "已在列表中出现",
   "resource.seenInList.no": "从未在列表中出现",
+  "resource.seenInList.coverHint": "{{state}}。卡片首次进入资源列表的可视区域时就会标记为已看过，播放历史单独记录。可在「资源页设置 → 资源卡片 → 卡片操作与标记」中关闭「列表出现状态」图标。",
   "resource.detail.likes": "{{count}} 次点赞",
   "resource.detail.resetLikes": "清零点赞数",
   "resource.playOrder.tab": "播放",

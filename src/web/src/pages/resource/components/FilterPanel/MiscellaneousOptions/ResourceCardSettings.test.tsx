@@ -1,6 +1,6 @@
 import type * as ReactI18next from "react-i18next";
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -53,16 +53,24 @@ it("saves each cover control independently and reflects the choice in the previe
   const save = vi.spyOn(BApi.options, "patchUiOptions").mockResolvedValue({ code: 0 });
   render(<MemoryRouter><ResourceCardSettings /></MemoryRouter>);
   fireEvent.click(screen.getByRole("button", { name: "resource.settings.card.markers" }));
+  const card = within(screen.getByRole("article", { name: "resource.settings.card.sampleTitle" }));
+  const rating = () => card.queryByTitle("resource.detailLayout.section.rating");
+  const likes = () => card.queryByTitle("resource.detailLayout.section.likeCount");
+  const appearance = () => card.queryByRole("img", { name: "resource.seenInList.yes" });
+  const badgeRow = rating()!.parentElement!;
+  expect(badgeRow).toContainElement(appearance());
+  expect(badgeRow).toContainElement(card.getByTitle("healthScore.label.scoreTip"));
+  expect(badgeRow).not.toContainElement(likes());
   const expected = { ...resource };
-  for (const [label, key, preview] of [
-    ["resource.detailLayout.section.rating", "hideCoverRating", "resource.detailLayout.section.rating"],
-    ["resource.detailLayout.section.likeCount", "hideCoverLikes", "resource.detailLayout.section.likeCount"],
-    ["resource.detailLayout.section.seenInList", "hideCoverSeenInList", "resource.seenInList.yes"],
+  for (const [label, key, findBadge] of [
+    ["resource.detailLayout.section.rating", "hideCoverRating", rating],
+    ["resource.detailLayout.section.likeCount", "hideCoverLikes", likes],
+    ["resource.detailLayout.section.seenInList", "hideCoverSeenInList", appearance],
   ] as const) {
-    expect(screen.queryByTitle(preview)).toBeTruthy();
+    expect(findBadge()).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("switch", { name: label }));
     expected[key] = true;
     await waitFor(() => expect(save).toHaveBeenLastCalledWith({ resource: expected }));
-    expect(screen.queryByTitle(preview)).toBeNull();
+    expect(findBadge()).toBeNull();
   }
 });

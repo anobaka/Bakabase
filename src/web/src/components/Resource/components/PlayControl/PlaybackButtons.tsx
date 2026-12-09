@@ -301,7 +301,7 @@ export const ResourceCardPlaybackButton: React.FC<PlayControlPortalProps> = (pro
     <div
       ref={anchorRef}
       aria-label={t("resource.playOnThisDevice.moreOptions")}
-      className={`${menuOpen ? "flex" : "hidden"} group-hover/cover:flex group-focus-within/cover:flex has-[[data-open=true]]:flex has-[[data-bakabase-tooltip-open]]:flex [@media(hover:none)]:flex absolute left-0 bottom-0 z-[1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary`}
+      className={`resource-cover-playback ${menuOpen ? "flex" : "hidden"} group-hover/cover:flex group-focus-within/cover:flex has-[[data-open=true]]:flex has-[[data-bakabase-tooltip-open]]:flex [@media(hover:none)]:flex absolute left-0 bottom-0 z-[1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary`}
       role="group"
       onBlur={(event) => {
         const next = event.relatedTarget as Node | null;

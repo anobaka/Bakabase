@@ -1018,8 +1018,8 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     measure: () => void;
   };
 
-  // No `onLoad={measure}` here on purpose: cover height is CSS-driven via
-  // `pb-[100%]`, so image loads don't actually change cell height. The
+  // No `onLoad={measure}` here on purpose: the cover grid sizes itself from
+  // its width and overlays, so loading the background image does not change its height. The
   // height-affecting content (displayName / properties / mediaLibrary chips)
   // is measured after the deferred list commits and when display options change.
   // Per-image `onLoad` cascading
