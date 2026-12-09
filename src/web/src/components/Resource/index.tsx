@@ -300,6 +300,7 @@ const Resource = React.forwardRef((props: Props, ref) => {
 
   const coverRef = useRef<IResourceCoverRef>();
   const playControlRef = useRef<PlayControlRef>(null);
+  const likeWritesRef = useRef(Promise.resolve());
 
   // Keep a ref to the latest resource to avoid stale closure in reload
   const resourceRef = useRef(resource);
@@ -344,6 +345,19 @@ const Resource = React.forwardRef((props: Props, ref) => {
       }
     },
     [BApi, forceUpdate],
+  );
+
+  const onLikeCount = useCallback(
+    (count: number) => {
+      if (
+        resourceRef.current.id === resource.id &&
+        sameResourceOwner(resourceRef.current.owner, resource.owner)
+      ) {
+        resourceRef.current.likeCount = count;
+        forceUpdate();
+      }
+    },
+    [resource.id, resource.owner, forceUpdate],
   );
 
   const onCoverClick = useCallback(() => {
@@ -505,7 +519,7 @@ const Resource = React.forwardRef((props: Props, ref) => {
             ))}
             {props.observeListCard && (
               <CoverRatingAndAppearance
-                resource={resource}
+                likeWritesRef={likeWritesRef}
                 rating={resolveScopedValue(
                   resource.properties?.[PropertyPool.Reserved]?.[ResourceProperty.Rating]?.values,
                   valueScopePriority,
@@ -513,6 +527,8 @@ const Resource = React.forwardRef((props: Props, ref) => {
                   resource.properties?.[PropertyPool.Reserved]?.[ResourceProperty.Rating]?.profileScopePriority,
                 )?.bizValue}
                 reload={reload}
+                resource={resource}
+                onLikeCount={onLikeCount}
               />
             )}
           </div>
@@ -735,16 +751,9 @@ const Resource = React.forwardRef((props: Props, ref) => {
             )}
             {props.observeListCard && (
               <CoverLikeButton
+                likeWritesRef={likeWritesRef}
                 resource={resource}
-                onLikeCount={(count) => {
-                  if (
-                    resourceRef.current.id === resource.id &&
-                    sameResourceOwner(resourceRef.current.owner, resource.owner)
-                  ) {
-                    resourceRef.current.likeCount = count;
-                    forceUpdate();
-                  }
-                }}
+                onLikeCount={onLikeCount}
               />
             )}
           </div>

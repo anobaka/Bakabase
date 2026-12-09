@@ -47,18 +47,31 @@ it("saves half-stars to the reserved rating and sends one increment for every pr
 
   render(
     <>
-      <CoverRatingAndAppearance rating={2} reload={reload} resource={row} />
+      <CoverRatingAndAppearance
+        rating={2}
+        reload={reload}
+        resource={row}
+        onLikeCount={onLikeCount}
+      />
       <CoverLikeButton resource={row} onLikeCount={onLikeCount} />
     </>,
   );
-  const likeButton = screen.getByRole("button", { name: "resource.coverEngagement.addLike" });
+  const likeButtons = screen.getAllByRole("button", { name: "resource.coverEngagement.addLike" });
+  const likeBadgeButton = likeButtons.find((el) => el.textContent === "3")!;
+  const likeCoverButton = likeButtons.find((el) => el.textContent === "")!;
 
-  fireEvent.click(likeButton);
-  fireEvent.click(likeButton);
+  fireEvent.click(likeCoverButton);
+  fireEvent.click(likeCoverButton);
   await waitFor(() => expect(like).toHaveBeenCalledExactlyOnceWith(41));
   await act(async () => finishFirst());
   expect(like).toHaveBeenCalledTimes(2);
   expect(onLikeCount.mock.calls).toEqual([[4], [5]]);
+
+  like.mockResolvedValueOnce({ code: 0, data: 6 });
+  fireEvent.click(likeBadgeButton);
+  await waitFor(() => expect(onLikeCount).toHaveBeenLastCalledWith(6));
+  expect(like).toHaveBeenCalledTimes(3);
+
   fireEvent.click(screen.getByRole("button", { name: "resource.detailLayout.section.rating" }));
   const stars = await screen.findAllByRole("radio");
 
@@ -75,26 +88,39 @@ it("saves half-stars to the reserved rating and sends one increment for every pr
   expect(screen.getByRole("img", { name: "resource.seenInList.yes" })).toBeTruthy();
 });
 
-it("shows the like count badge only when the resource has likes and keeps the button icon-only", () => {
+it("shows the like count badge only when the resource has likes, omits dash when unrated, and keeps the cover button icon-only", () => {
   const resource = { id: 41 } as Resource;
   const onLikeCount = vi.fn();
   const reload = vi.fn().mockResolvedValue(undefined);
-  const view = (likeCount?: number) => (
+  const view = (likeCount?: number, rating?: number) => (
     <>
-      <CoverRatingAndAppearance reload={reload} resource={{ ...resource, likeCount }} />
+      <CoverRatingAndAppearance
+        rating={rating}
+        reload={reload}
+        resource={{ ...resource, likeCount }}
+        onLikeCount={onLikeCount}
+      />
       <CoverLikeButton resource={{ ...resource, likeCount }} onLikeCount={onLikeCount} />
     </>
   );
   const { rerender } = render(view());
+  const ratingButton = screen.getByRole("button", { name: "resource.detailLayout.section.rating" });
   const button = screen.getByRole("button", { name: "resource.coverEngagement.addLike" });
 
+  expect(ratingButton).toHaveTextContent(/^$/);
   expect(button).toHaveTextContent(/^$/);
-  expect(screen.queryByRole("img", { name: "resource.detail.likes" })).toBeNull();
-  rerender(view(1));
-  expect(button).toHaveTextContent(/^$/);
-  expect(screen.getByRole("img", { name: "resource.detail.likes" })).toHaveTextContent("1");
-  rerender(view(0));
-  expect(screen.queryByRole("img", { name: "resource.detail.likes" })).toBeNull();
+  rerender(view(1, 3.5));
+  expect(ratingButton).toHaveTextContent("3.5");
+  const likeButtons = screen.getAllByRole("button", { name: "resource.coverEngagement.addLike" });
+
+  expect(likeButtons).toHaveLength(2);
+  expect(likeButtons[0]).toHaveTextContent("1");
+  expect(likeButtons[1]).toHaveTextContent(/^$/);
+  rerender(view(0, 0));
+  expect(ratingButton).toHaveTextContent(/^$/);
+  expect(screen.getAllByRole("button", { name: "resource.coverEngagement.addLike" })).toHaveLength(
+    1,
+  );
 });
 
 it("hides the like button and like count badge independently from UI options", () => {
@@ -105,22 +131,26 @@ it("hides the like button and like count badge independently from UI options", (
   useUiOptionsStore.getState().update({ resource: { hideCoverLikeButton: true } as any });
   const { rerender } = render(
     <>
-      <CoverRatingAndAppearance reload={reload} resource={resource} />
+      <CoverRatingAndAppearance reload={reload} resource={resource} onLikeCount={onLikeCount} />
       <CoverLikeButton resource={resource} onLikeCount={onLikeCount} />
     </>,
   );
 
-  expect(screen.queryByRole("button", { name: "resource.coverEngagement.addLike" })).toBeNull();
-  expect(screen.getByRole("img", { name: "resource.detail.likes" })).toHaveTextContent("2");
+  const badgeOnly = screen.getAllByRole("button", { name: "resource.coverEngagement.addLike" });
+
+  expect(badgeOnly).toHaveLength(1);
+  expect(badgeOnly[0]).toHaveTextContent("2");
 
   useUiOptionsStore.getState().update({ resource: { hideCoverLikeCount: true } as any });
   rerender(
     <>
-      <CoverRatingAndAppearance reload={reload} resource={resource} />
+      <CoverRatingAndAppearance reload={reload} resource={resource} onLikeCount={onLikeCount} />
       <CoverLikeButton resource={resource} onLikeCount={onLikeCount} />
     </>,
   );
 
-  expect(screen.getByRole("button", { name: "resource.coverEngagement.addLike" })).toBeInTheDocument();
-  expect(screen.queryByRole("img", { name: "resource.detail.likes" })).toBeNull();
+  const buttonOnly = screen.getAllByRole("button", { name: "resource.coverEngagement.addLike" });
+
+  expect(buttonOnly).toHaveLength(1);
+  expect(buttonOnly[0]).toHaveTextContent(/^$/);
 });
