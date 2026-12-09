@@ -72,16 +72,25 @@
 .resource-cover-footer {
   position: relative;
   grid-area: 2 / 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: flex-end;
+  align-content: end;
   min-width: 0;
   pointer-events: none;
 }
 
 .resource-cover-properties {
+  grid-area: 2 / 2;
+  justify-self: end;
+  margin-inline: 2px;
+  max-width: calc(100% - 4px);
   max-height: 100cqw;
+}
+
+.resource-cover-properties > * {
+  max-width: 100%;
+}
+
+.resource-cover-properties:empty {
+  display: none;
 }
 
 .resource-cover-badge > svg {
@@ -95,6 +104,16 @@
   align-items: center;
   justify-content: center;
   pointer-events: auto;
+  background-color: transparent;
+  color: white;
+}
+
+.resource-cover-like:is(:hover, :focus-visible) {
+  background-color: rgb(0 0 0 / 45%);
+}
+
+.resource-cover-like > svg {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 85%));
 }
 
 .resource-cover-like-count {
@@ -117,21 +136,22 @@
 
 .resource-cover-actions {
   --cover-action-size: 2.5rem;
+  --cover-action-width: min(var(--cover-action-size), 50cqw);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: flex-end;
   align-self: stretch;
 }
 
 .resource-cover-actions .resource-cover-action-button {
-  width: min(var(--cover-action-size), 50cqw);
+  width: var(--cover-action-width);
   height: var(--cover-action-size);
   min-width: 0;
   padding: 0;
 }
 
 .resource-cover-actions > .resource-cover-like {
-  grid-column: 2;
+  grid-area: 2 / 3;
   justify-self: end;
 }
 
@@ -143,9 +163,28 @@
   flex-wrap: wrap-reverse;
   align-items: flex-end;
   justify-self: start;
-  grid-column: 1;
-  max-width: 100%;
+  grid-area: 2 / 1;
+  max-width: 50cqw;
   pointer-events: auto;
+}
+
+/* Leave room for property values beside playback, including on touch screens. */
+.resource-cover-actions:has(> .resource-cover-properties > *) > .resource-cover-playback {
+  width: var(--cover-action-width);
+}
+
+/* Keep the buttons the same width and give the values at least 40px to share the row. */
+@container (width >= 88px) {
+  .resource-cover-actions:has(> .resource-cover-properties > *):has(> .resource-cover-playback):has(> .resource-cover-like) {
+    --cover-action-width: min(var(--cover-action-size), calc((100cqw - 40px) / 2));
+  }
+}
+
+@container (width < 88px) {
+  .resource-cover-actions:has(> .resource-cover-playback):has(> .resource-cover-like)
+    > .resource-cover-properties {
+    grid-area: 1 / 1 / 2 / -1;
+  }
 }
 
 @media (hover: hover) {

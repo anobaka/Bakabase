@@ -517,11 +517,11 @@ const Resource = React.forwardRef((props: Props, ref) => {
             />
           )}
         </div>
-        <div className="resource-cover-footer">
+        <div className="resource-cover-footer resource-cover-actions">
           {(displayPropertyKeys.length > 0 || inlineDisplayName) && (
             <div
               className={
-                "resource-cover-properties pointer-events-auto inline-flex min-h-0 max-w-full flex-col items-end gap-1 overflow-hidden"
+                "resource-cover-properties pointer-events-auto inline-flex min-w-0 flex-col items-end gap-1 overflow-hidden"
               }
             >
               {displayPropertyKeys.flatMap((dpk) => {
@@ -694,56 +694,54 @@ const Resource = React.forwardRef((props: Props, ref) => {
               {inlineDisplayName && renderDisplayNameAndTags(true)}
             </div>
           )}
-          <div className="resource-cover-actions">
-            {resource.hasLocalPath ? (
-              <PlayControl
-                ref={playControlRef}
-                PortalComponent={PlayButton}
-                afterPlaying={reload}
-                resource={resource}
-              />
-            ) : (
-              // There is nothing to play. What the user wants here is the way to get the files, so
-              // the play button's place is taken by the acquisition entry point.
-              <div className="resource-cover-playback">
-                <Tooltip
-                  content={t<string>(
-                    resource.sourceLinks?.length
-                      ? "resource.tip.acquire"
-                      : "resource.tip.linkLocalFolder",
-                  )}
-                >
-                  <Button
-                    isIconOnly
-                    className="resource-cover-action-button !p-0"
-                    onPress={() =>
-                      createPortal(AcquisitionModal, { resource, onChanged: () => reload() })
-                    }
-                  >
-                    {resource.sourceLinks?.length ? (
-                      <AiOutlineCloudDownload className={"text-2xl"} />
-                    ) : (
-                      <AiOutlineFolderOpen className={"text-2xl"} />
-                    )}
-                  </Button>
-                </Tooltip>
-              </div>
-            )}
-            {props.observeListCard && (
-              <CoverLikeButton
-                resource={resource}
-                onLikeCount={(count) => {
-                  if (
-                    resourceRef.current.id === resource.id &&
-                    sameResourceOwner(resourceRef.current.owner, resource.owner)
-                  ) {
-                    resourceRef.current.likeCount = count;
-                    forceUpdate();
+          {resource.hasLocalPath ? (
+            <PlayControl
+              ref={playControlRef}
+              PortalComponent={PlayButton}
+              afterPlaying={reload}
+              resource={resource}
+            />
+          ) : (
+            // There is nothing to play. What the user wants here is the way to get the files, so
+            // the play button's place is taken by the acquisition entry point.
+            <div className="resource-cover-playback">
+              <Tooltip
+                content={t<string>(
+                  resource.sourceLinks?.length
+                    ? "resource.tip.acquire"
+                    : "resource.tip.linkLocalFolder",
+                )}
+              >
+                <Button
+                  isIconOnly
+                  className="resource-cover-action-button !p-0"
+                  onPress={() =>
+                    createPortal(AcquisitionModal, { resource, onChanged: () => reload() })
                   }
-                }}
-              />
-            )}
-          </div>
+                >
+                  {resource.sourceLinks?.length ? (
+                    <AiOutlineCloudDownload className={"text-2xl"} />
+                  ) : (
+                    <AiOutlineFolderOpen className={"text-2xl"} />
+                  )}
+                </Button>
+              </Tooltip>
+            </div>
+          )}
+          {props.observeListCard && (
+            <CoverLikeButton
+              resource={resource}
+              onLikeCount={(count) => {
+                if (
+                  resourceRef.current.id === resource.id &&
+                  sameResourceOwner(resourceRef.current.owner, resource.owner)
+                ) {
+                  resourceRef.current.likeCount = count;
+                  forceUpdate();
+                }
+              }}
+            />
+          )}
         </div>
       </div>
     );

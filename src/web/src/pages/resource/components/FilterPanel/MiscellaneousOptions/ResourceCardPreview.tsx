@@ -78,13 +78,13 @@ export default function ResourceCardPreview({
               )}
             </div>
             <div className="resource-card-settings__cover-footer">
-              {properties.length > 0 && (
-                <div className="resource-card-settings__sample-properties" style={{ fontSize }}>
-                  {properties.map(p => <span key={p.key} title={p.name}>{p.sample}</span>)}
-                </div>
-              )}
-              {options?.inlineDisplayName && <strong className="resource-card-settings__inline-title">{title}</strong>}
               <div className="resource-cover-actions">
+                {(properties.length > 0 || options?.inlineDisplayName) && (
+                  <div className="resource-card-settings__sample-properties resource-cover-properties" style={{ fontSize }}>
+                    {properties.map(p => <span key={p.key} title={p.name}>{p.sample}</span>)}
+                    {options?.inlineDisplayName && <strong className="resource-card-settings__inline-title">{title}</strong>}
+                  </div>
+                )}
                 <span aria-hidden className="resource-cover-playback">
                   <span className="resource-cover-action-button inline-flex items-center justify-center rounded-medium bg-default text-default-foreground">
                     <AiOutlinePlayCircle className="text-2xl" />
@@ -93,7 +93,7 @@ export default function ResourceCardPreview({
                 {!options?.hideCoverLikes && (
                   <span
                     aria-label={t<string>("resource.detail.likes", { count: sampleLikeCount })}
-                    className="resource-cover-action-button resource-cover-like rounded-medium bg-default text-default-foreground"
+                    className="resource-cover-action-button resource-cover-like rounded-medium"
                     data-liked="true"
                     role="img"
                     title={t<string>("resource.detailLayout.section.likeCount")}

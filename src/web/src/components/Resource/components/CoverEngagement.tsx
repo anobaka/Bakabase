@@ -138,6 +138,7 @@ export function CoverLikeButton({
       data-liked={likeCount > 0}
       isDisabled={disabled}
       title={likeLabel}
+      variant="light"
       onPress={addLike}
     >
       <CoverLikeContents count={likeCount} />

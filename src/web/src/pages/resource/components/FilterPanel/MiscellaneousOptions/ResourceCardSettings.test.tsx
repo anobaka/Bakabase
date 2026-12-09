@@ -42,7 +42,11 @@ it("removes only the specified pool and ID when several displayed properties sha
   useUiOptionsStore.getState().update({ resource });
   const save = vi.spyOn(BApi.options, "patchUiOptions").mockResolvedValue({ code: 0 });
   render(<MemoryRouter><ResourceCardSettings /></MemoryRouter>);
-  fireEvent.click(await screen.findByRole("button", { name: "resource.settings.card.removeProperty Travel" }));
+  const removeTravel = await screen.findByRole("button", { name: "resource.settings.card.removeProperty Travel" });
+  const preview = within(screen.getByRole("article", { name: "resource.settings.card.sampleTitle" }));
+  const actions = preview.getByTitle("resource.detailLayout.section.likeCount").parentElement;
+  expect(actions).toContainElement(preview.getByTitle("Travel"));
+  fireEvent.click(removeTravel);
   await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ resource: { ...resource, displayProperties: keys.slice(1) } }));
   expect(screen.queryByRole("button", { name: "resource.settings.card.removeProperty Travel" })).toBeNull();
 });
