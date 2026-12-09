@@ -11241,6 +11241,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/resource/{id}/likes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["IncrementResourceLikeCount"];
+        delete: operations["ResetResourceLikeCount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource/seen-in-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["MarkResourcesSeenInList"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/resource/{id}/played-at": {
         parameters: {
             query?: never;
@@ -14051,6 +14083,10 @@ export interface components {
             readonly pinned: boolean;
             /** Format: date-time */
             playedAt?: string;
+            /** Format: int32 */
+            likeCount: number;
+            readonly isLiked: boolean;
+            seenInList: boolean;
             /** Format: double */
             healthScore?: number;
             covers?: string[];
@@ -16461,6 +16497,9 @@ export interface components {
             showAggregateOperations?: boolean;
             hideResourceBorder: boolean;
             hideHealthScore: boolean;
+            hideCoverRating: boolean;
+            hideCoverLikes: boolean;
+            hideCoverSeenInList: boolean;
             customContextMenuItems: components["schemas"]["Bakabase.InsideWorld.Models.Configs.UIOptions+CustomContextMenuItem"][];
             autoAddRecentPropertyValues: boolean;
         };
@@ -16495,10 +16534,10 @@ export interface components {
         "Bakabase.InsideWorld.Models.Constants.Aos.PasswordSearchOrder": 1 | 2;
         /**
          * Format: int32
-         * @description [1: FileCreateDt, 2: FileModifyDt, 3: Filename, 6: AddDt, 11: PlayedAt, 12: HealthScore]
+         * @description [1: FileCreateDt, 2: FileModifyDt, 3: Filename, 6: AddDt, 11: PlayedAt, 12: HealthScore, 13: LikeCount]
          * @enum {integer}
          */
-        "Bakabase.InsideWorld.Models.Constants.Aos.ResourceSearchSortableProperty": 1 | 2 | 3 | 6 | 11 | 12;
+        "Bakabase.InsideWorld.Models.Constants.Aos.ResourceSearchSortableProperty": 1 | 2 | 3 | 6 | 11 | 12 | 13;
         /**
          * Format: int32
          * @description [1: BiliBili, 2: ExHentai, 3: Pixiv, 4: Bangumi, 5: SoulPlus, 6: DLsite, 7: Fanbox, 8: Fantia, 9: Cien, 10: Patreon]
@@ -23147,6 +23186,8 @@ export interface components {
             group?: components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchFilterGroupInputModel"];
             orders?: components["schemas"]["Bakabase.Abstractions.Models.Input.ResourceSearchOrderInputModel"][];
             keyword?: string;
+            /** Format: uuid */
+            listSessionId?: string;
             /** Format: int32 */
             pageSize: number;
             /** Format: int32 */
@@ -49026,6 +49067,85 @@ export interface operations {
                 "application/json": components["schemas"]["Bakabase.Service.Models.Input.ResourceCoverSaveInputModel"];
                 "text/json": components["schemas"]["Bakabase.Service.Models.Input.ResourceCoverSaveInputModel"];
                 "application/*+json": components["schemas"]["Bakabase.Service.Models.Input.ResourceCoverSaveInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    IncrementResourceLikeCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.Int32]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.Int32]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.Int32]"];
+                };
+            };
+        };
+    };
+    ResetResourceLikeCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.Int32]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.Int32]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.Int32]"];
+                };
+            };
+        };
+    };
+    MarkResourcesSeenInList: {
+        parameters: {
+            query?: {
+                listSessionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": number[];
+                "application/json": number[];
+                "text/json": number[];
+                "application/*+json": number[];
             };
         };
         responses: {

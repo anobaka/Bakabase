@@ -147,7 +147,7 @@ public static class ResourceSearchExtensions
     }
 
     public static ResourceSearchFilterGroup? ToDomainModel(this ResourceSearchFilterGroupInputModel group,
-        Dictionary<PropertyPool, Dictionary<int, Property>> propertyMap)
+        Dictionary<PropertyPool, Dictionary<int, Property>> propertyMap, Guid? listSessionId = null)
     {
         var filters = group.Filters?.Select(f =>
         {
@@ -179,12 +179,15 @@ public static class ResourceSearchExtensions
                 Property = property,
                 PropertyId = f.PropertyId!.Value,
                 PropertyPool = f.PropertyPool!.Value,
+                ListSessionId = property.Pool == PropertyPool.Internal && property.Id == (int)InternalProperty.SeenInList &&
+                                f.Operation is SearchOperation.Equals or SearchOperation.NotEquals &&
+                                listSessionId != Guid.Empty ? listSessionId : null,
                 Position = f.Position,
                 Disabled = f.Disabled
             };
         }).OfType<ResourceSearchFilter>().ToList();
 
-        var groups = group.Groups?.Select(g => g.ToDomainModel(propertyMap)).OfType<ResourceSearchFilterGroup>()
+        var groups = group.Groups?.Select(g => g.ToDomainModel(propertyMap, listSessionId)).OfType<ResourceSearchFilterGroup>()
             .ToList();
 
         if (filters?.Any() == true || groups?.Any() == true)
@@ -223,7 +226,7 @@ public static class ResourceSearchExtensions
 
         var domainModel = new ResourceSearch
         {
-            Group = model.Group?.ToDomainModel(propertyMap),
+            Group = model.Group?.ToDomainModel(propertyMap, model.ListSessionId),
             Orders = model.Orders,
             PageIndex = model.Page,
             PageSize = model.PageSize,

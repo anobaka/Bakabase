@@ -253,7 +253,7 @@ const Operations = ({
 
   return (
     <div
-      className="absolute top-1 right-1 z-10 flex gap-0.5 p-0.5
+      className="resource-cover-operations z-10 flex flex-wrap justify-end gap-0.5 p-0.5
                  rounded-md bg-black/40 backdrop-blur-sm
                  opacity-0 group-hover/resource:opacity-100 group-focus-within/resource:opacity-100 transition-opacity"
     >

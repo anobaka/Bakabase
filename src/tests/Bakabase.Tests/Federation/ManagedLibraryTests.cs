@@ -25,6 +25,27 @@ public class ManagedLibraryTests
         Body: JObject.FromObject(new {page = 1, pageSize = size, keyword = "film"}));
 
     [TestMethod]
+    public void Resource_list_interactions_use_owner_ids_and_forward_the_viewing_session()
+    {
+        var increment = ManagedLibraryOperations.Build(new(Epoch, "incrementResourceLikeCount", Id: 7));
+        Assert.AreEqual(HttpMethod.Post, increment.Method);
+        Assert.AreEqual($"/resource/7/likes?managedLibraryEpoch={Epoch}", increment.Path);
+        Assert.IsNull(increment.Json);
+        var reset = ManagedLibraryOperations.Build(new(Epoch, "resetResourceLikeCount", Id: 8));
+        Assert.AreEqual(HttpMethod.Delete, reset.Method);
+        Assert.AreEqual($"/resource/8/likes?managedLibraryEpoch={Epoch}", reset.Path);
+        var session = Guid.NewGuid().ToString("D");
+        var request = new ManagedLibraryRequest(Epoch, "markResourcesSeenInList", Body: new JArray(7, 8),
+            Query: new() {["listSessionId"] = [session]});
+        var seen = ManagedLibraryOperations.Build(request);
+        Assert.AreEqual(HttpMethod.Put, seen.Method);
+        Assert.AreEqual("[7,8]", seen.Json);
+        Assert.AreEqual($"/resource/seen-in-list?listSessionId={session}&managedLibraryEpoch={Epoch}", seen.Path);
+        Assert.ThrowsExactly<FederationAccessException>(() => ManagedLibraryOperations.Build(
+            request with {Body = new JArray(Enumerable.Range(1, 101))}));
+    }
+
+    [TestMethod]
     public void Remote_acquisition_management_and_summary_fallback_are_not_forwardable()
     {
         foreach (var operation in new[] {"createAcquisition", "acquireMissingCollectionMembers", "cancelAcquisition",

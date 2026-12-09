@@ -246,6 +246,15 @@
   <data name="BuiltinPropertyName_CollectionMulti" xml:space="preserve">
     <value>集合</value>
   </data>
+  <data name="BuiltinPropertyName_LikeCount" xml:space="preserve">
+    <value>点赞数</value>
+  </data>
+  <data name="BuiltinPropertyName_IsLiked" xml:space="preserve">
+    <value>已点赞</value>
+  </data>
+  <data name="BuiltinPropertyName_SeenInList" xml:space="preserve">
+    <value>在资源列表中出现过</value>
+  </data>
   <data name="BuiltinPropertyName_HasResourceMark" xml:space="preserve">
     <value>有资源标记</value>
   </data>

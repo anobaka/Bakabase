@@ -375,6 +375,10 @@ namespace Bakabase.InsideWorld.Business
             {
                 r.HasIndex(x => x.Path);
                 r.HasIndex(x => x.Status);
+                // Only the interaction commands change these columns. Whole-row writes from a
+                // sync or move may hold an older snapshot and must read the current values back.
+                r.Property(x => x.LikeCount).ValueGeneratedOnUpdate();
+                r.Property(x => x.FirstSeenInListSessionId).ValueGeneratedOnUpdate();
             });
 
             modelBuilder.Entity<EnhancementRecord>(er =>

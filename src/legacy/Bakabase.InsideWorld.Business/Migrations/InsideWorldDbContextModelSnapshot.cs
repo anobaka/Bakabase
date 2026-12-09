@@ -620,7 +620,15 @@ namespace Bakabase.InsideWorld.Business.Migrations
                     b.Property<DateTime>("FileModifyDt")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("FirstSeenInListSessionId")
+                        .ValueGeneratedOnUpdate()
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsFile")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("LikeCount")
+                        .ValueGeneratedOnUpdate()
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("MediaLibraryId")

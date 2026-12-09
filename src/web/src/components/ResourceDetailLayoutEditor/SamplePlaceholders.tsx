@@ -72,6 +72,18 @@ function PlaceholderContent({ id }: { id: SectionId }) {
           </div>
         </PlaceholderCard>
       );
+    case "likeCount":
+      return (
+        <PlaceholderCard color="bg-rose-100" tone="text-rose-900">
+          <span className="text-xs">{t("resource.detail.likes", { count: 3 })}</span>
+        </PlaceholderCard>
+      );
+    case "seenInList":
+      return (
+        <PlaceholderCard color="bg-slate-100" tone="text-slate-900">
+          <span className="text-xs">{t("resource.seenInList.yes")}</span>
+        </PlaceholderCard>
+      );
     case "actions":
       return (
         <PlaceholderCard color="bg-sky-100" tone="text-sky-900">

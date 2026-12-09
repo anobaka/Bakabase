@@ -808,6 +808,19 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
 
         AddToValueIndex(PropertyPool.Internal, (int)InternalProperty.HasResourceMark,
             hasResourceMark.ToString(), resourceId, indexKeys);
+        AddToValueIndex(PropertyPool.Internal, (int)InternalProperty.IsLiked,
+            (dbModel.LikeCount > 0).ToString(), resourceId, indexKeys);
+        AddToValueIndex(PropertyPool.Internal, (int)InternalProperty.SeenInList,
+            dbModel.FirstSeenInListSessionId.HasValue.ToString(), resourceId, indexKeys);
+        if (dbModel.FirstSeenInListSessionId is { } session && session != Guid.Empty)
+        {
+            AddToValueIndex(PropertyPool.Internal, (int)InternalProperty.SeenInList,
+                session.ToString("N"), resourceId, indexKeys);
+        }
+        AddToValueIndex(PropertyPool.Internal, (int)InternalProperty.LikeCount,
+            dbModel.LikeCount.ToString(System.Globalization.CultureInfo.InvariantCulture), resourceId, indexKeys);
+        AddToRangeIndex(PropertyPool.Internal, (int)InternalProperty.LikeCount,
+            (decimal)dbModel.LikeCount, resourceId, indexKeys);
 
         // Created at (range index)
         AddToRangeIndex(PropertyPool.Internal, (int)InternalProperty.CreatedAt,
@@ -1460,17 +1473,25 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
         // In a ready index, an absent bucket means no values, not an unsupported
         // filter. In particular an AND range filter must not become unconstrained
         // after its last indexed value is removed.
-        var propValueIndexSnapshot = new Dictionary<string, HashSet<int>>(propValueIndex?.Count ?? 0);
+        var propValueIndexSnapshot = new Dictionary<string, HashSet<int>>();
         if (propValueIndex != null)
         {
-            foreach (var kv in propValueIndex)
+            void Snapshot(string key, HashSet<int> posting)
             {
-                HashSet<int> snapshot;
-                lock (kv.Value)
-                {
-                    snapshot = new HashSet<int>(kv.Value);
-                }
-                propValueIndexSnapshot[kv.Key] = snapshot;
+                lock (posting) propValueIndexSnapshot[key] = new HashSet<int>(posting);
+            }
+            if (filter.PropertyPool == PropertyPool.Internal && filter.PropertyId == (int)InternalProperty.SeenInList)
+            {
+                // Other browsing sessions can never affect this request. Avoid copying their postings.
+                if (propValueIndex.TryGetValue("true", out var seen)) Snapshot("true", seen);
+                if (propValueIndex.TryGetValue("false", out var unseen)) Snapshot("false", unseen);
+                if (filter.ListSessionId?.ToString("N") is { } key && propValueIndex.TryGetValue(key, out var inList))
+                    Snapshot(key, inList);
+            }
+            else
+            {
+                propValueIndexSnapshot.EnsureCapacity(propValueIndex.Count);
+                foreach (var (key, posting) in propValueIndex) Snapshot(key, posting);
             }
         }
 

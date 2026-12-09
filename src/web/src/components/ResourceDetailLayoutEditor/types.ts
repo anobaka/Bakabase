@@ -2,6 +2,8 @@ export type SectionId =
   | "cover"
   | "name"
   | "rating"
+  | "likeCount"
+  | "seenInList"
   | "actions"
   | "acquisition"
   | "basicInfo"

@@ -77,6 +77,16 @@ public record Resource
 
     public bool Pinned => Tags.Contains(ResourceTag.Pinned);
     public DateTime? PlayedAt { get; set; }
+    public int LikeCount { get; set; }
+    public bool IsLiked => LikeCount > 0;
+    [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
+    public Guid? FirstSeenInListSessionId { get; set; }
+    public bool SeenInList
+    {
+        get => FirstSeenInListSessionId.HasValue;
+        // Resource metadata exchanged with other devices carries the public boolean only.
+        init => FirstSeenInListSessionId = value ? FirstSeenInListSessionId ?? Guid.Empty : null;
+    }
 
     /// <summary>
     /// Aggregated health score (max-priority then min-score across enabled

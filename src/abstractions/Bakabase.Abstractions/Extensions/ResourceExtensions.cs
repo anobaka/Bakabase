@@ -73,6 +73,9 @@ namespace Bakabase.Abstractions.Extensions
                 InternalProperty.HasLocalPath => (resource.HasLocalPath, resource.HasLocalPath),
                 InternalProperty.HasResourceMark => (resource.HasResourceMark, resource.HasResourceMark),
                 InternalProperty.FilesMissing => (resource.FilesMissing, resource.FilesMissing),
+                InternalProperty.LikeCount => ((decimal)resource.LikeCount, (decimal)resource.LikeCount),
+                InternalProperty.IsLiked => (resource.IsLiked, resource.IsLiked),
+                InternalProperty.SeenInList => (resource.SeenInList, resource.SeenInList),
                 InternalProperty.CollectionMulti => (
                     resource.Collections?.Select(c => c.Id.ToString()).ToList(),
                     resource.Collections?.Select(c => c.Name).ToList()
@@ -150,6 +153,9 @@ namespace Bakabase.Abstractions.Extensions
                         case ResourceSearchSortableProperty.PlayedAt:
                             selectKey = x => x.PlayedAt;
                             break;
+                        case ResourceSearchSortableProperty.LikeCount:
+                            selectKey = x => x.LikeCount;
+                            break;
                         case ResourceSearchSortableProperty.HealthScore:
                             // Unscored resources sink to the end regardless of sort
                             // direction: ascending uses MaxValue as a sentinel, descending
@@ -167,6 +173,11 @@ namespace Bakabase.Abstractions.Extensions
             if (!ordersForSearch.Any())
             {
                 ordersForSearch.Add((t => (t.Tags & ResourceTag.Pinned) == ResourceTag.Pinned, false, null));
+                ordersForSearch.Add((t => t.Id, false, null));
+            }
+            else if (orders!.Any(order => order.Property == ResourceSearchSortableProperty.LikeCount))
+            {
+                // Many resources have the same count. Match the replica's tie-breaker across pages.
                 ordersForSearch.Add((t => t.Id, false, null));
             }
 

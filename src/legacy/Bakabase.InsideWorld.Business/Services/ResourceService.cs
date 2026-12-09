@@ -199,6 +199,11 @@ namespace Bakabase.InsideWorld.Business.Services
                     throw new InvalidOperationException(response.Message);
             }
 
+            await CompleteResourceRemoval(ids);
+        }
+
+        private async Task CompleteResourceRemoval(int[] ids)
+        {
             await Bakabase.Modules.Comparison.Services.ComparisonResultCleanup.RemoveResourcesAsync(DbContext, ids, CancellationToken.None);
             // Publish resource removed event (triggers index updates via event subscription)
             ResourceDataChangeEventPublisher.PublishResourcesRemoved(ids);
@@ -2536,6 +2541,70 @@ namespace Bakabase.InsideWorld.Business.Services
             return BaseResponseBuilder.Ok;
         }
 
+        // SQLite serializes the counter updates. Keep the corresponding cache writes in the
+        // same order across request scopes, without holding the gate while the index catches up.
+        private static readonly SemaphoreSlim LikeCountWriteGate = new(1, 1);
+
+        public async Task<int?> ChangeLikeCount(int id, bool reset)
+        {
+            int count;
+            await LikeCountWriteGate.WaitAsync();
+            try
+            {
+                await using var transaction = await DbContext.Database.BeginTransactionAsync();
+                var row = DbContext.ResourcesV2.Where(r => r.Id == id);
+                // Do the arithmetic in SQLite, including when two clients like the same resource.
+                var changed = await row.ExecuteUpdateAsync(s =>
+                    s.SetProperty(r => r.LikeCount, r => reset ? 0 : r.LikeCount + 1));
+                if (changed == 0) return null;
+                count = await row.Select(r => r.LikeCount).SingleAsync();
+                await transaction.CommitAsync();
+
+                if (await _orm.GetByKey(id, asNoTracking: false) is { } cached)
+                    cached.LikeCount = count;
+            }
+            finally
+            {
+                LikeCountWriteGate.Release();
+            }
+            await PublishInteractionChanges([id]);
+            return count;
+        }
+
+        public async Task MarkSeenInList(int[] ids, Guid? listSessionId = null)
+        {
+            if (ids.Length == 0) return;
+            // Select and mark under the same write transaction. Overlapping reports only
+            // invalidate the resources that really transitioned from unseen to seen.
+            await using var transaction = await DbContext.Database.BeginTransactionAsync();
+            var unseen = DbContext.ResourcesV2.Where(r => Enumerable.Contains(ids, r.Id) && r.FirstSeenInListSessionId == null);
+            var changed = await unseen.Select(r => r.Id).ToArrayAsync();
+            if (changed.Length == 0) return;
+            var session = listSessionId ?? Guid.Empty;
+            await unseen.ExecuteUpdateAsync(s => s.SetProperty(r => r.FirstSeenInListSessionId, session));
+            await transaction.CommitAsync();
+
+            foreach (var cached in await _orm.GetByKeys(changed, asNoTracking: false))
+                cached.FirstSeenInListSessionId = session;
+            await PublishInteractionChanges(changed);
+        }
+
+        private async Task PublishInteractionChanges(int[] ids)
+        {
+            var index = ResourceSearchIndexService;
+            ResourceDataChangeEventPublisher.PublishResourcesChanged(ids, showIndexNotification: false);
+            try
+            {
+                await index.WaitForPendingUpdatesAsync();
+            }
+            catch (InvalidOperationException e) when (!index.IsReady)
+            {
+                // A failed index switches searches to the full-scan fallback. The database
+                // change already committed, so reporting a failed like could duplicate it on retry.
+                _logger.LogWarning(e, "Resource interaction saved while the search index was unavailable");
+            }
+        }
+
         public async Task Pin(int id, bool pin)
         {
             await _orm.UpdateByKey(id, r =>
@@ -2621,7 +2690,42 @@ namespace Bakabase.InsideWorld.Business.Services
 
             if (idsToDelete.Length > 0)
             {
-                await DeleteByKeys(idsToDelete);
+                await DeleteRelatedData(idsToDelete.ToList());
+                await MergeInteractionHistoryAndRemoveRows(model, idsToDelete);
+                await CompleteResourceRemoval(idsToDelete);
+                await PublishInteractionChanges([model.TargetResourceId]);
+            }
+        }
+
+        private async Task MergeInteractionHistoryAndRemoveRows(ResourceMergeInputModel model, int[] idsToDelete)
+        {
+            // A retry after commit cannot count a source twice: its activity and its row
+            // move together. Explicitly discarded rows contribute nothing to the survivor.
+            await LikeCountWriteGate.WaitAsync();
+            try
+            {
+                await using var transaction = await DbContext.Database.BeginTransactionAsync();
+                var sourceIds = model.SourceResourceIds;
+                var sources = await DbContext.ResourcesV2
+                    .Where(r => Enumerable.Contains(sourceIds, r.Id) && r.Id != model.TargetResourceId)
+                    .Select(r => new {r.LikeCount, r.FirstSeenInListSessionId}).ToListAsync();
+                var target = DbContext.ResourcesV2.Where(r => r.Id == model.TargetResourceId);
+                var current = await target.Select(r => new {r.LikeCount, r.FirstSeenInListSessionId}).SingleAsync();
+                var count = checked(current.LikeCount + sources.Sum(r => r.LikeCount));
+                var seen = current.FirstSeenInListSessionId ??
+                    sources.Select(r => r.FirstSeenInListSessionId).FirstOrDefault(id => id.HasValue);
+                if (count != current.LikeCount || seen != current.FirstSeenInListSessionId)
+                {
+                    await target.ExecuteUpdateAsync(s => s.SetProperty(r => r.LikeCount, count)
+                        .SetProperty(r => r.FirstSeenInListSessionId, seen));
+                }
+                await DbContext.ResourcesV2.Where(r => Enumerable.Contains(idsToDelete, r.Id)).ExecuteDeleteAsync();
+                await transaction.CommitAsync();
+                _orm.ClearCache();
+            }
+            finally
+            {
+                LikeCountWriteGate.Release();
             }
         }
 

@@ -26,4 +26,7 @@ public enum InternalProperty
     HasLocalPath = ResourceProperty.HasLocalPath,
     FilesMissing = ResourceProperty.FilesMissing,
     HasResourceMark = ResourceProperty.HasResourceMark,
+    LikeCount = ResourceProperty.LikeCount,
+    IsLiked = ResourceProperty.IsLiked,
+    SeenInList = ResourceProperty.SeenInList,
 }

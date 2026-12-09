@@ -377,12 +377,22 @@ public static class PropertySystem
             IReadOnlyCollection<int> allResourceIds)
         {
             var searcher = Property.TryGetDescriptor(filter.Property.Type) as IPropertyIndexSearcher;
-            return searcher?.SearchIndex(
+            var matches = searcher?.SearchIndex(
                 filter.Operation,
                 filter.DbValue,
                 valueIndex,
                 rangeIndex,
                 allResourceIds);
+            // A row first shown by this list was unseen when browsing began. Its ordinary
+            // boolean posting is already true, so move it to false for this request only.
+            if (matches != null && filter.ListSessionId is { } session && filter.DbValue is bool expected &&
+                filter.Operation is SearchOperation.Equals or SearchOperation.NotEquals &&
+                valueIndex?.GetValueOrDefault(session.ToString("N")) is { } firstShownHere)
+            {
+                if ((filter.Operation == SearchOperation.Equals) == expected) matches.ExceptWith(firstShownHere);
+                else matches.UnionWith(firstShownHere);
+            }
+            return matches;
         }
 
         /// <summary>

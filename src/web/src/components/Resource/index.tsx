@@ -45,6 +45,7 @@ import {
 import ResourceCover from "@/components/Resource/components/ResourceCover";
 import { useOwnerResourceDisplayOptions } from "@/features/management/useOwnerResourceDisplayOptions";
 import { useResourceCoverProperties } from "@/features/management/useResourceCoverProperties";
+import { sameResourceOwner } from "@/features/management/resourceIdentity";
 import { isReferenceValueType } from "@/components/Property/PropertySystem";
 import CoverPropertyValue from "@/components/Resource/components/CoverPropertyValue";
 import Operations from "@/components/Resource/components/Operations";
@@ -79,6 +80,10 @@ import PlayControl from "@/components/Resource/components/PlayControl";
 import { ResourceCardPlaybackButton as PlayButton } from "@/components/Resource/components/PlayControl/PlaybackButtons";
 import ResourceContextMenu from "@/components/Resource/components/ContextMenu";
 import ResourceSourceIcon from "@/components/Resource/components/ResourceSourceIcon";
+import {
+  CoverLikeButton,
+  CoverRatingAndAppearance,
+} from "@/components/Resource/components/CoverEngagement";
 import { autoBackgroundColor } from "@/components/utils"; // adjust the path as needed
 
 export interface IResourceHandler {
@@ -103,6 +108,7 @@ type TooltipPlacement =
 
 type Props = {
   resource: ResourceModel;
+  observeListCard?: (node: Element, resource: ResourceModel) => () => void;
   sourceTabId?: string;
   sourceTabName?: string;
   biggerCoverPlacement?: TooltipPlacement;
@@ -296,6 +302,12 @@ const Resource = React.forwardRef((props: Props, ref) => {
 
   // Keep a ref to the latest resource to avoid stale closure in reload
   const resourceRef = useRef(resource);
+  const cardRef = useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (cardRef.current && !resource.seenInList) {
+      return props.observeListCard?.(cardRef.current, resource);
+    }
+  }, [props.observeListCard, resource, resource.seenInList]);
 
   resourceRef.current = resource;
 
@@ -310,10 +322,10 @@ const Resource = React.forwardRef((props: Props, ref) => {
       if (!newResourceRsp.code) {
         const nr = (newResourceRsp.data || [])[0];
 
-        if (nr) {
-          Object.keys(nr).forEach((k) => {
-            currentResource[k] = nr[k];
-          });
+        const latest = resourceRef.current;
+        if (nr && latest.id === currentResource.id && sameResourceOwner(latest.owner, currentResource.owner)) {
+          // The viewport report can already have replaced the row while this read was in flight.
+          Object.assign(latest, nr, { seenInList: latest.seenInList || nr.seenInList });
           coverRef.current?.reload();
           forceUpdate();
         }
@@ -321,7 +333,7 @@ const Resource = React.forwardRef((props: Props, ref) => {
         throw new Error(newResourceRsp.message!);
       }
     },
-    [forceUpdate],
+    [BApi, forceUpdate],
   );
 
   const onCoverClick = useCallback(() => {
@@ -333,14 +345,19 @@ const Resource = React.forwardRef((props: Props, ref) => {
         reload();
       },
     });
-  }, [resource, disableCoverClick]);
+  }, [resource, disableCoverClick, createPortal, reload]);
 
   const renderCover = () => {
+    const externalSources = [
+      ...new Set(
+        resource.sourceLinks?.map((link) => link.source).filter((source) => source !== ResourceSource.PathMark),
+      ),
+    ];
     const elementId = `resource-${owner?.serverId ?? "local"}-${resource.id}`;
 
     return (
       <div
-        className="resource-cover-rectangle w-full max-w-full min-w-full pb-[100%] relative rounded group/cover @container [container-type:inline-size]"
+        className="resource-cover-rectangle relative w-full min-w-0 rounded group/cover @container"
         id={elementId}
         onMouseEnter={() => playControlRef.current?.triggerDiscovery()}
       >
@@ -364,333 +381,370 @@ const Resource = React.forwardRef((props: Props, ref) => {
             onClick={onCoverClick}
           />
         </div>
-        {/* lef-top */}
-        <div className={"absolute top-1 left-1 right-1 flex gap-1 items-center flex-wrap"}>
-          {pendingMoveSource && !moveLocked && (
-            <Tooltip content={t<string>("resource.pendingMove.description")}>
+        <div className="resource-cover-header">
+          <div className="resource-cover-badges">
+            {pendingMoveSource && !moveLocked && (
+              <Tooltip content={t<string>("resource.pendingMove.description")}>
+                <Chip
+                  color="warning"
+                  radius="sm"
+                  size="sm"
+                  startContent={<SwapOutlined />}
+                  variant="solid"
+                >
+                  {t<string>("resource.pendingMove.label")}
+                </Chip>
+              </Tooltip>
+            )}
+            {movePanelEnabled && moveBlockReason && (
+              <Tooltip content={moveReasonText(moveBlockReason)}>
+                <span
+                  aria-label={moveReasonText(moveBlockReason)}
+                  className="inline-flex items-center justify-center w-6 h-6 rounded bg-default-100/90 text-warning"
+                  title={moveReasonText(moveBlockReason)}
+                >
+                  <StopOutlined />
+                </span>
+              </Tooltip>
+            )}
+            {!resource.hasLocalPath && (
+              <Tooltip content={t<string>("resource.tip.notMaterialized")}>
+                <Chip color="primary" radius={"sm"} size={"sm"} variant={"flat"}>
+                  {t<string>("resource.label.notMaterialized")}
+                </Chip>
+              </Tooltip>
+            )}
+            {resource.tags.includes(ResourceTag.Pinned) && <PushpinOutlined />}
+            {resource.tags.includes(ResourceTag.IsParent) && (
+              <Tooltip content={t<string>("resource.tip.isParentResource")}>
+                <ApartmentOutlined className={""} />
+              </Tooltip>
+            )}
+            {resource.status === ResourceStatus.Absent && (
+              <Chip color="danger" radius={"sm"} size={"sm"} variant={"flat"}>
+                {t(
+                  resource.hasLocalPath &&
+                    resource.sourceLinks?.length &&
+                    resource.sourceLinks.every((link) => link.source === ResourceSource.PathMark)
+                    ? "resource.label.filesMissing"
+                    : "enum.resourceStatus.absent",
+                )}
+              </Chip>
+            )}
+            {resource.status === ResourceStatus.Unavailable && (
+              <Chip color="warning" radius={"sm"} size={"sm"} variant={"flat"}>
+                {t("enum.resourceStatus.unavailable")}
+              </Chip>
+            )}
+            {resource.playedAt && (
               <Chip
-                color="warning"
-                radius="sm"
-                size="sm"
-                startContent={<SwapOutlined />}
-                variant="solid"
+                className="whitespace-break-spaces h-auto"
+                radius={"sm"}
+                size={"sm"}
+                variant={"flat"}
               >
-                {t<string>("resource.pendingMove.label")}
-              </Chip>
-            </Tooltip>
-          )}
-          {movePanelEnabled && moveBlockReason && (
-            <Tooltip content={moveReasonText(moveBlockReason)}>
-              <span
-                aria-label={moveReasonText(moveBlockReason)}
-                className="inline-flex items-center justify-center w-6 h-6 rounded bg-default-100/90 text-warning"
-                title={moveReasonText(moveBlockReason)}
-              >
-                <StopOutlined />
-              </span>
-            </Tooltip>
-          )}
-          {!resource.hasLocalPath && (
-            <Tooltip content={t<string>("resource.tip.notMaterialized")}>
-              <Chip color="primary" radius={"sm"} size={"sm"} variant={"flat"}>
-                {t<string>("resource.label.notMaterialized")}
-              </Chip>
-            </Tooltip>
-          )}
-          {resource.tags.includes(ResourceTag.Pinned) && <PushpinOutlined />}
-          {resource.tags.includes(ResourceTag.IsParent) && (
-            <Tooltip content={t<string>("resource.tip.isParentResource")}>
-              <ApartmentOutlined className={""} />
-            </Tooltip>
-          )}
-          {resource.status === ResourceStatus.Absent && (
-            <Chip color="danger" radius={"sm"} size={"sm"} variant={"flat"}>
-              {t(
-                resource.hasLocalPath &&
-                  resource.sourceLinks?.length &&
-                  resource.sourceLinks.every((link) => link.source === ResourceSource.PathMark)
-                  ? "resource.label.filesMissing"
-                  : "enum.resourceStatus.absent",
-              )}
-            </Chip>
-          )}
-          {resource.status === ResourceStatus.Unavailable && (
-            <Chip color="warning" radius={"sm"} size={"sm"} variant={"flat"}>
-              {t("enum.resourceStatus.unavailable")}
-            </Chip>
-          )}
-          {resource.playedAt && (
-            <Chip
-              className="whitespace-break-spaces h-auto"
-              radius={"sm"}
-              size={"sm"}
-              variant={"flat"}
-            >
-              <div className={"flex items-center gap-1"}>
-                <HistoryOutlined />
-                {(() => {
-                  const playedMoment = moment(resource.playedAt);
-                  const now = moment();
-                  const diffMinutes = now.diff(playedMoment, "minutes");
-                  const diffHours = now.diff(playedMoment, "hours");
-                  const diffDays = now.diff(playedMoment, "days");
+                <div className={"flex items-center gap-1"}>
+                  <HistoryOutlined />
+                  {(() => {
+                    const playedMoment = moment(resource.playedAt);
+                    const now = moment();
+                    const diffMinutes = now.diff(playedMoment, "minutes");
+                    const diffHours = now.diff(playedMoment, "hours");
+                    const diffDays = now.diff(playedMoment, "days");
 
-                  if (diffMinutes < 1) {
-                    return t("resource.label.playedJustNow");
-                  } else if (diffMinutes < 60) {
-                    return t("resource.label.playedMinutesAgo", { n: diffMinutes });
-                  } else if (diffHours < 24) {
-                    return t("resource.label.playedHoursAgo", { n: diffHours });
-                  } else {
-                    return t("resource.label.playedDaysAgo", { n: diffDays });
-                  }
-                })()}
-              </div>
-            </Chip>
-          )}
-          {displayResourceId && (
-            <Tooltip content={t<string>("resource.label.resourceId")}>
-              <Chip radius={"sm"} size={"sm"} variant={"flat"}>
-                {resource.id}
+                    if (diffMinutes < 1) {
+                      return t("resource.label.playedJustNow");
+                    } else if (diffMinutes < 60) {
+                      return t("resource.label.playedMinutesAgo", { n: diffMinutes });
+                    } else if (diffHours < 24) {
+                      return t("resource.label.playedHoursAgo", { n: diffHours });
+                    } else {
+                      return t("resource.label.playedDaysAgo", { n: diffDays });
+                    }
+                  })()}
+                </div>
               </Chip>
-            </Tooltip>
-          )}
-          {resource.healthScore != null && !hideHealthScore && (
-            <Tooltip
-              content={t<string>("healthScore.label.scoreTip", { score: resource.healthScore })}
-            >
-              <HealthScoreBadge
-                score={resource.healthScore}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  createPortal(HealthScoreDiagnosisModal, { resourceId: resource.id });
-                }}
+            )}
+            {displayResourceId && (
+              <Tooltip content={t<string>("resource.label.resourceId")}>
+                <Chip radius={"sm"} size={"sm"} variant={"flat"}>
+                  {resource.id}
+                </Chip>
+              </Tooltip>
+            )}
+            {resource.healthScore != null && !hideHealthScore && (
+              <Tooltip
+                content={t<string>("healthScore.label.scoreTip", { score: resource.healthScore })}
+              >
+                <HealthScoreBadge
+                  score={resource.healthScore}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    createPortal(HealthScoreDiagnosisModal, { resourceId: resource.id });
+                  }}
+                />
+              </Tooltip>
+            )}
+            {externalSources.map((source) => (
+              <span
+                key={source}
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-black/60 text-sm text-white [&_img]:h-3.5"
+              >
+                <ResourceSourceIcon source={source} />
+              </span>
+            ))}
+            {props.observeListCard && (
+              <CoverRatingAndAppearance
+                resource={resource}
+                rating={resolveScopedValue(
+                  resource.properties?.[PropertyPool.Reserved]?.[ResourceProperty.Rating]?.values,
+                  valueScopePriority,
+                  scopePreferenceMap.get(`${PropertyPool.Reserved}-${ResourceProperty.Rating}`),
+                  resource.properties?.[PropertyPool.Reserved]?.[ResourceProperty.Rating]?.profileScopePriority,
+                )?.bizValue}
+                reload={reload}
               />
-            </Tooltip>
+            )}
+          </div>
+          {!moveLocked && (
+            <Operations
+              coverRef={coverRef.current}
+              reload={reload}
+              resource={resource}
+              sourceTabId={sourceTabId}
+              sourceTabName={sourceTabName}
+              onResourcesDeleted={onResourcesDeleted}
+            />
           )}
         </div>
-        {(displayPropertyKeys.length > 0 || inlineDisplayName) && (
-          <div
-            className={
-              "inline-flex flex-col gap-1 absolute bottom-0 right-0 items-end max-w-full max-h-full w-fit overflow-hidden"
-            }
-          >
-            {displayPropertyKeys.flatMap((dpk) => {
-              const style: CSSProperties = {};
-
-              let bizValue: any | undefined;
-              let bizValueType: StandardValueType | undefined;
-              let propertyType: PropertyType | undefined;
-              let propertyDbValue: any;
-
-              try {
-                switch (dpk.pool) {
-                  case PropertyPool.Internal:
-                    switch (dpk.id) {
-                      case ResourceProperty.CollectionMulti:
-                        // One chip per collection. Rule members are in here too — the server does
-                        // not distinguish, because a member is a member.
-                        if (resource.collections && resource.collections.length > 0) {
-                          return resource.collections.map((c) => {
-                            const cStyle: CSSProperties = {};
-
-                            if (c.color) {
-                              cStyle.color = c.color;
-                              cStyle.backgroundColor = autoBackgroundColor(c.color);
-                            }
-
-                            return (
-                              <Chip
-                                key={`${dpk.pool}-${dpk.id}-${c.id}`}
-                                className={"h-auto w-fit resource-display-property-chip"}
-                                radius={"sm"}
-                                size={"sm"}
-                                style={cStyle}
-                                variant={"flat"}
-                              >
-                                <StandardValueRenderer
-                                  type={StandardValueType.String}
-                                  value={c.name}
-                                  variant="light"
-                                />
-                              </Chip>
-                            );
-                          });
-                        }
-
-                        return [];
-                      case ResourceProperty.MediaLibraryV2:
-                      case ResourceProperty.MediaLibraryV2Multi:
-                        // Render multiple chips for multiple media libraries
-                        if (resource.mediaLibraries && resource.mediaLibraries.length > 0) {
-                          return resource.mediaLibraries.map((ml) => {
-                            const mlStyle: CSSProperties = {};
-
-                            if (ml.color) {
-                              mlStyle.color = ml.color;
-                              mlStyle.backgroundColor = autoBackgroundColor(ml.color);
-                            }
-
-                            return (
-                              <Chip
-                                key={`${dpk.pool}-${dpk.id}-${ml.id}`}
-                                className={"h-auto w-fit resource-display-property-chip"}
-                                radius={"sm"}
-                                size={"sm"}
-                                style={mlStyle}
-                                variant={"flat"}
-                              >
-                                <StandardValueRenderer
-                                  type={StandardValueType.String}
-                                  value={ml.name}
-                                  variant="light"
-                                />
-                              </Chip>
-                            );
-                          });
-                        }
-                        // Fallback to legacy single value
-                        if (resource.mediaLibraryColor) {
-                          style.color = resource.mediaLibraryColor;
-                          style.backgroundColor = autoBackgroundColor(resource.mediaLibraryColor);
-                        }
-                        bizValue = resource.mediaLibraryName;
-                        bizValueType = StandardValueType.String;
-                        break;
-                      case ResourceProperty.CreatedAt:
-                        bizValue = moment(resource.createdAt).format("YYYY-MM-DD");
-                        bizValueType = StandardValueType.String;
-                        break;
-                      case ResourceProperty.PlayedAt:
-                        if (resource.playedAt) {
-                          bizValue = resource.playedAt;
-                          bizValueType = StandardValueType.String;
-                        }
-                        break;
-                      case ResourceProperty.FileCreatedAt:
-                        bizValue = moment(resource.fileCreatedAt).format("YYYY-MM-DD");
-                        bizValueType = StandardValueType.String;
-                        break;
-                      case ResourceProperty.FileModifiedAt:
-                        bizValue = moment(resource.fileModifiedAt).format("YYYY-MM-DD");
-                        bizValueType = StandardValueType.String;
-                        break;
-                    }
-                    break;
-                  case PropertyPool.Reserved:
-                  case PropertyPool.Custom: {
-                    const property = resource.properties?.[dpk.pool as PropertyPool]?.[dpk.id];
-                    const selectedValue = resolveScopedValue(
-                      property?.values,
-                      valueScopePriority,
-                      scopePreferenceMap.get(`${dpk.pool}-${dpk.id}`),
-                      property?.profileScopePriority,
-                    );
-                    const rawBizValue =
-                      selectedValue?.aliasAppliedBizValue ?? selectedValue?.bizValue;
-
-                    propertyDbValue = selectedValue?.value;
-                    bizValueType = property?.bizValueType;
-                    propertyType = property?.type;
-                    bizValue =
-                      bizValueType != undefined
-                        ? convertFromApiValue(rawBizValue, bizValueType)
-                        : rawBizValue;
-                    break;
-                  }
-                }
-              } catch (error) {
-                console.warn(`[Resource:${resource.id}] error rendering display property`, error);
+        <div className="resource-cover-footer">
+          {(displayPropertyKeys.length > 0 || inlineDisplayName) && (
+            <div
+              className={
+                "resource-cover-properties pointer-events-auto inline-flex min-h-0 max-w-full flex-col items-end gap-1 overflow-hidden"
               }
-
-              if (bizValue == undefined || bizValueType == undefined) {
-                return [];
-              }
-
-              return [
-                <Chip
-                  key={`${dpk.pool}-${dpk.id}`}
-                  className={"h-auto w-fit resource-display-property-chip"}
-                  radius={"sm"}
-                  size={"sm"}
-                  style={style}
-                  variant={"flat"}
-                >
-                  <CoverPropertyValue
-                    dbValue={propertyDbValue}
-                    definition={
-                      dpk.pool === PropertyPool.Custom
-                        ? coverPropertyDefinitions?.get(dpk.id)
-                        : undefined
-                    }
-                    propertyType={propertyType}
-                    type={bizValueType}
-                    value={bizValue}
-                  />
-                </Chip>,
-              ];
-            })}
-            {inlineDisplayName && renderDisplayNameAndTags(true)}
-          </div>
-        )}
-        {(() => {
-          const externalSources = [
-            ...new Set(
-              resource.sourceLinks
-                ?.map((l) => l.source)
-                .filter((s) => s !== ResourceSource.PathMark) ?? [],
-            ),
-          ];
-
-          if (externalSources.length === 0) return null;
-
-          return (
-            <div className="absolute right-1 bottom-1 z-[1] flex items-end gap-0.5 pointer-events-none">
-              {externalSources.map((source) => (
-                <div
-                  key={source}
-                  className="flex items-center justify-center w-6 h-6 rounded-md bg-black/60 text-white text-sm [&_img]:h-3.5"
-                >
-                  <ResourceSourceIcon source={source} />
-                </div>
-              ))}
-            </div>
-          );
-        })()}
-        {resource.hasLocalPath ? (
-          <PlayControl
-            ref={playControlRef}
-            PortalComponent={PlayButton}
-            afterPlaying={reload}
-            resource={resource}
-          />
-        ) : (
-          // There is nothing to play. What the user wants here is the way to get the files, so
-          // the play button's place is taken by the acquisition entry point.
-          <div className="hidden group-hover/cover:flex group-focus-within/cover:flex has-[[data-bakabase-tooltip-open]]:flex absolute left-0 bottom-0 z-[1]">
-            <Tooltip
-              content={t<string>(
-                resource.sourceLinks?.length
-                  ? "resource.tip.acquire"
-                  : "resource.tip.linkLocalFolder",
-              )}
             >
-              <Button
-                isIconOnly
-                className={"!p-0"}
-                onPress={() =>
-                  createPortal(AcquisitionModal, { resource, onChanged: () => reload() })
+              {displayPropertyKeys.flatMap((dpk) => {
+                const style: CSSProperties = {};
+
+                let bizValue: any | undefined;
+                let bizValueType: StandardValueType | undefined;
+                let propertyType: PropertyType | undefined;
+                let propertyDbValue: any;
+
+                try {
+                  switch (dpk.pool) {
+                    case PropertyPool.Internal:
+                      switch (dpk.id) {
+                        case ResourceProperty.CollectionMulti:
+                          // One chip per collection. Rule members are in here too — the server does
+                          // not distinguish, because a member is a member.
+                          if (resource.collections && resource.collections.length > 0) {
+                            return resource.collections.map((c) => {
+                              const cStyle: CSSProperties = {};
+
+                              if (c.color) {
+                                cStyle.color = c.color;
+                                cStyle.backgroundColor = autoBackgroundColor(c.color);
+                              }
+
+                              return (
+                                <Chip
+                                  key={`${dpk.pool}-${dpk.id}-${c.id}`}
+                                  className={"h-auto w-fit resource-display-property-chip"}
+                                  radius={"sm"}
+                                  size={"sm"}
+                                  style={cStyle}
+                                  variant={"flat"}
+                                >
+                                  <StandardValueRenderer
+                                    type={StandardValueType.String}
+                                    value={c.name}
+                                    variant="light"
+                                  />
+                                </Chip>
+                              );
+                            });
+                          }
+
+                          return [];
+                        case ResourceProperty.MediaLibraryV2:
+                        case ResourceProperty.MediaLibraryV2Multi:
+                          // Render multiple chips for multiple media libraries
+                          if (resource.mediaLibraries && resource.mediaLibraries.length > 0) {
+                            return resource.mediaLibraries.map((ml) => {
+                              const mlStyle: CSSProperties = {};
+
+                              if (ml.color) {
+                                mlStyle.color = ml.color;
+                                mlStyle.backgroundColor = autoBackgroundColor(ml.color);
+                              }
+
+                              return (
+                                <Chip
+                                  key={`${dpk.pool}-${dpk.id}-${ml.id}`}
+                                  className={"h-auto w-fit resource-display-property-chip"}
+                                  radius={"sm"}
+                                  size={"sm"}
+                                  style={mlStyle}
+                                  variant={"flat"}
+                                >
+                                  <StandardValueRenderer
+                                    type={StandardValueType.String}
+                                    value={ml.name}
+                                    variant="light"
+                                  />
+                                </Chip>
+                              );
+                            });
+                          }
+                          // Fallback to legacy single value
+                          if (resource.mediaLibraryColor) {
+                            style.color = resource.mediaLibraryColor;
+                            style.backgroundColor = autoBackgroundColor(resource.mediaLibraryColor);
+                          }
+                          bizValue = resource.mediaLibraryName;
+                          bizValueType = StandardValueType.String;
+                          break;
+                        case ResourceProperty.CreatedAt:
+                          bizValue = moment(resource.createdAt).format("YYYY-MM-DD");
+                          bizValueType = StandardValueType.String;
+                          break;
+                        case ResourceProperty.LikeCount:
+                          bizValue = resource.likeCount ?? 0;
+                          bizValueType = StandardValueType.Decimal;
+                          break;
+                        case ResourceProperty.IsLiked:
+                          bizValue = (resource.likeCount ?? 0) > 0;
+                          bizValueType = StandardValueType.Boolean;
+                          break;
+                        case ResourceProperty.SeenInList:
+                          bizValue = !!resource.seenInList;
+                          bizValueType = StandardValueType.Boolean;
+                          break;
+                        case ResourceProperty.PlayedAt:
+                          if (resource.playedAt) {
+                            bizValue = resource.playedAt;
+                            bizValueType = StandardValueType.String;
+                          }
+                          break;
+                        case ResourceProperty.FileCreatedAt:
+                          bizValue = moment(resource.fileCreatedAt).format("YYYY-MM-DD");
+                          bizValueType = StandardValueType.String;
+                          break;
+                        case ResourceProperty.FileModifiedAt:
+                          bizValue = moment(resource.fileModifiedAt).format("YYYY-MM-DD");
+                          bizValueType = StandardValueType.String;
+                          break;
+                      }
+                      break;
+                    case PropertyPool.Reserved:
+                    case PropertyPool.Custom: {
+                      const property = resource.properties?.[dpk.pool as PropertyPool]?.[dpk.id];
+                      const selectedValue = resolveScopedValue(
+                        property?.values,
+                        valueScopePriority,
+                        scopePreferenceMap.get(`${dpk.pool}-${dpk.id}`),
+                        property?.profileScopePriority,
+                      );
+                      const rawBizValue =
+                        selectedValue?.aliasAppliedBizValue ?? selectedValue?.bizValue;
+
+                      propertyDbValue = selectedValue?.value;
+                      bizValueType = property?.bizValueType;
+                      propertyType = property?.type;
+                      bizValue =
+                        bizValueType != undefined
+                          ? convertFromApiValue(rawBizValue, bizValueType)
+                          : rawBizValue;
+                      break;
+                    }
+                  }
+                } catch (error) {
+                  console.warn(`[Resource:${resource.id}] error rendering display property`, error);
                 }
-              >
-                {resource.sourceLinks?.length ? (
-                  <AiOutlineCloudDownload className={"text-2xl"} />
-                ) : (
-                  <AiOutlineFolderOpen className={"text-2xl"} />
-                )}
-              </Button>
-            </Tooltip>
+
+                if (bizValue == undefined || bizValueType == undefined) {
+                  return [];
+                }
+
+                return [
+                  <Chip
+                    key={`${dpk.pool}-${dpk.id}`}
+                    className={"h-auto w-fit resource-display-property-chip"}
+                    radius={"sm"}
+                    size={"sm"}
+                    style={style}
+                    variant={"flat"}
+                  >
+                    <CoverPropertyValue
+                      dbValue={propertyDbValue}
+                      definition={
+                        dpk.pool === PropertyPool.Custom
+                          ? coverPropertyDefinitions?.get(dpk.id)
+                          : undefined
+                      }
+                      propertyType={propertyType}
+                      type={bizValueType}
+                      value={bizValue}
+                    />
+                  </Chip>,
+                ];
+              })}
+              {inlineDisplayName && renderDisplayNameAndTags(true)}
+            </div>
+          )}
+          <div className="resource-cover-actions">
+            {resource.hasLocalPath ? (
+              <PlayControl
+                ref={playControlRef}
+                PortalComponent={PlayButton}
+                afterPlaying={reload}
+                resource={resource}
+              />
+            ) : (
+              // There is nothing to play. What the user wants here is the way to get the files, so
+              // the play button's place is taken by the acquisition entry point.
+              <div className="resource-cover-playback">
+                <Tooltip
+                  content={t<string>(
+                    resource.sourceLinks?.length
+                      ? "resource.tip.acquire"
+                      : "resource.tip.linkLocalFolder",
+                  )}
+                >
+                  <Button
+                    isIconOnly
+                    className="resource-cover-action-button !p-0"
+                    onPress={() =>
+                      createPortal(AcquisitionModal, { resource, onChanged: () => reload() })
+                    }
+                  >
+                    {resource.sourceLinks?.length ? (
+                      <AiOutlineCloudDownload className={"text-2xl"} />
+                    ) : (
+                      <AiOutlineFolderOpen className={"text-2xl"} />
+                    )}
+                  </Button>
+                </Tooltip>
+              </div>
+            )}
+            {props.observeListCard && (
+              <CoverLikeButton
+                resource={resource}
+                onLikeCount={(count) => {
+                  if (
+                    resourceRef.current.id === resource.id &&
+                    sameResourceOwner(resourceRef.current.owner, resource.owner)
+                  ) {
+                    resourceRef.current.likeCount = count;
+                    forceUpdate();
+                  }
+                }}
+              />
+            )}
           </div>
-        )}
+        </div>
       </div>
     );
   };
@@ -807,6 +861,7 @@ const Resource = React.forwardRef((props: Props, ref) => {
   return (
     <div
       key={resource.id}
+      ref={cardRef}
       className={`flex flex-col p-1 rounded relative group/resource resource ${props.className} ${
         hideResourceBorder ? "" : "border-2"
       } ${
@@ -844,16 +899,6 @@ const Resource = React.forwardRef((props: Props, ref) => {
         <div className="absolute top-2 right-2 z-20 text-primary">
           <CheckCircleFilled className="text-xl drop-shadow-md" />
         </div>
-      )}
-      {!moveLocked && (
-        <Operations
-          coverRef={coverRef.current}
-          reload={reload}
-          resource={resource}
-          sourceTabId={sourceTabId}
-          sourceTabName={sourceTabName}
-          onResourcesDeleted={onResourcesDeleted}
-        />
       )}
       {moveLocked && (
         <div

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
+using Bakabase.Abstractions.Models.Input;
 using Bakabase.Abstractions.Services;
 using Bakabase.Modules.Acquisition.Abstractions.Services;
 using Bakabase.Modules.Collection.Abstractions.Models.Domain.Constants;
@@ -21,7 +22,6 @@ public class ResourceMatchSuggestionService(
     IResourceService resources,
     IReservedPropertyValueService reservedPropertyValues,
     IResourceSourceLinkService sourceLinks,
-    IResourceExternalIdentityService externalIdentities,
     IAcquisitionLeadService leads,
     ICollectionResourceMappingService collectionMappings,
     ILogger<ResourceMatchSuggestionService> logger) : IResourceMatchSuggestionService
@@ -148,12 +148,14 @@ public class ResourceMatchSuggestionService(
         }
 
         await MoveSourceLinks(fromResourceId, intoResourceId);
-        await externalIdentities.EnsureIdentities(intoResourceId,
-            await externalIdentities.GetByResourceId(fromResourceId));
         await MoveLeads(fromResourceId, intoResourceId);
         await MoveCollectionMemberships(fromResourceId, intoResourceId, ct);
 
-        await resources.DeleteByKeys([fromResourceId]);
+        await resources.MergeResources(new ResourceMergeInputModel
+        {
+            TargetResourceId = intoResourceId,
+            SourceResourceIds = [fromResourceId]
+        });
     }
 
     private async Task MoveSourceLinks(int fromResourceId, int intoResourceId)

@@ -12,6 +12,7 @@ import {
   MdSortByAlpha,
   MdLibraryAdd,
   MdPlayCircleOutline,
+  MdThumbUpOffAlt,
 } from "react-icons/md";
 import { AiOutlineRadarChart } from "react-icons/ai";
 
@@ -25,6 +26,7 @@ const sortPropertyIcons: Record<ResourceSearchSortableProperty, React.ReactNode>
   [ResourceSearchSortableProperty.AddDt]: <MdLibraryAdd className="text-base" />,
   [ResourceSearchSortableProperty.PlayedAt]: <MdPlayCircleOutline className="text-base" />,
   [ResourceSearchSortableProperty.HealthScore]: <AiOutlineRadarChart className="text-base" />,
+  [ResourceSearchSortableProperty.LikeCount]: <MdThumbUpOffAlt className="text-base" />,
 };
 
 interface IProps extends React.ComponentPropsWithoutRef<any> {

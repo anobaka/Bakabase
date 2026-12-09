@@ -44,6 +44,8 @@ function orderedValue(resource: Resource, property: ResourceSearchSortableProper
       return date(resource.playedAt);
     case ResourceSearchSortableProperty.HealthScore:
       return resource.healthScore;
+    case ResourceSearchSortableProperty.LikeCount:
+      return resource.likeCount ?? 0;
   }
 }
 

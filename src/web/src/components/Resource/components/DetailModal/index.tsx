@@ -22,6 +22,7 @@ import { TbColumns1, TbColumns2, TbColumns3 } from "react-icons/tb";
 import { MdTranslate } from "react-icons/md";
 
 import ChildrenModal from "../ChildrenModal";
+import { ListAppearanceIcon } from "../ListAppearanceIndicator";
 
 import BasicInfo from "./BasicInfo";
 import Properties from "./Properties";
@@ -32,6 +33,7 @@ import ResourceProfiles from "./ResourceProfiles";
 import ResourceHierarchy from "./ResourceHierarchy";
 import CustomPropertiesEmptyState from "./CustomPropertiesEmptyState";
 import DetailTimestamp from "./DetailTimestamp";
+import DetailLikeCount from "./DetailLikeCount";
 
 import AcquisitionPanel from "@/components/Resource/components/AcquisitionPanel";
 import ResourceCover from "@/components/Resource/components/ResourceCover";
@@ -78,6 +80,8 @@ import {
 import { useUiOptionsStore } from "@/stores/options";
 import { useOpenResourceDirectory } from "@/hooks/useOpenResourceDirectory";
 import { trackAnalyticsEvent } from "@/services/Analytics";
+import { subscribeResourcesSeenInList } from "@/services/ResourcesSeenInList";
+import { sameResourceOwner } from "@/features/management/resourceIdentity";
 
 type ColumnCount = 1 | 2 | 3;
 const PROPERTIES_COLUMNS_KEY = "bakabase:properties:columns";
@@ -126,7 +130,11 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
       ids: [id],
       additionalItems: ResourceAdditionalItem.All,
     });
-    const d = (r.data || [])?.[0] ?? {};
+    const d = r.data?.[0];
+    if (!d) {
+      setLoading(false);
+      return;
+    }
 
     if (d.properties) {
       Object.values(d.properties).forEach((a) => {
@@ -141,10 +149,20 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
         });
       });
     }
-    // @ts-ignore
-    setResource(d);
+    setResource((previous) => ({
+      ...(d as ResourceModel),
+      seenInList: !!(d.seenInList || previous?.seenInList),
+    }));
     setLoading(false);
   };
+
+  useEffect(() => {
+    return subscribeResourcesSeenInList((owner, ids) => {
+      if (sameResourceOwner(owner, analyticsOwner) && ids.includes(id)) {
+        setResource((previous) => previous && { ...previous, seenInList: true });
+      }
+    });
+  }, [id, analyticsOwner]);
 
   useEffect(() => {
     // Always load full data, even if initialResource is provided
@@ -189,6 +207,23 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
               restrictedPropertyIds={[ReservedProperty.Rating]}
               restrictedPropertyPool={PropertyPool.Reserved}
             />
+          );
+        case "likeCount":
+          return (
+            <DetailLikeCount
+              id={id}
+              count={resource.likeCount ?? 0}
+              onCountChange={(likeCount) =>
+                setResource((previous) => previous && { ...previous, likeCount })
+              }
+            />
+          );
+        case "seenInList":
+          return (
+            <div className="flex min-h-8 items-center justify-center gap-1.5 text-sm text-default-600">
+              <ListAppearanceIcon seen={!!resource.seenInList} />
+              {t(resource.seenInList ? "resource.seenInList.yes" : "resource.seenInList.no")}
+            </div>
           );
         case "actions":
           return (

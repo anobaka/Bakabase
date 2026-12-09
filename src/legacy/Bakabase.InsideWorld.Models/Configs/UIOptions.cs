@@ -173,6 +173,9 @@ namespace Bakabase.InsideWorld.Models.Configs
             public bool? ShowAggregateOperations { get; set; }
             public bool HideResourceBorder { get; set; }
             public bool HideHealthScore { get; set; }
+            public bool HideCoverRating { get; set; }
+            public bool HideCoverLikes { get; set; }
+            public bool HideCoverSeenInList { get; set; }
             public List<CustomContextMenuItem> CustomContextMenuItems { get; set; } = [];
             /// <summary>
             /// When true, manually saved property values in resource detail modal

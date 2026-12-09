@@ -61,6 +61,7 @@ public static class ManagedLibraryOperations
             "resourceScopePreferencesDelete" => new[] {"propertyPool", "propertyId"},
             "resourcePin" => new[] {"pin"},
             "resourceMarkPlayed" => new[] {"item"},
+            "markResourcesSeenInList" => new[] {"listSessionId"},
             "libraryDelete" => new[] {"removeRelatedPathMarks"},
             "resourceBrowserFiles" => new[] {"offset", "pageSize", "scope", "initialPath"},
             "resourceNativeFallback" => new[] {"key", "origin"},
@@ -89,13 +90,16 @@ public static class ManagedLibraryOperations
         string Value(string key, string? fallback = null)
         {
             if (!query.TryGetValue(key, out var values)) return fallback ?? throw Invalid($"Missing {key}.");
-            if (values is not {Length: 1} || values[0] == null || values[0].Length > (request.Operation == "resourcePathMappingTree" && key == "cursor" ? ManagedLibraryMappingTreeTokens.MaximumTokenChars : key is "item" or "dbValue" or "bizValue" ? 8192 : key is "key" or "root" or "parent" or "keyword" or "cursor" or "initialPath" ? 4096 : key == "id" ? 128 : 32))
+            if (values is not {Length: 1} || values[0] == null || values[0].Length > (request.Operation == "resourcePathMappingTree" && key == "cursor" ? ManagedLibraryMappingTreeTokens.MaximumTokenChars : key is "item" or "dbValue" or "bizValue" ? 8192 : key is "key" or "root" or "parent" or "keyword" or "cursor" or "initialPath" ? 4096 : key == "id" ? 128 : key == "listSessionId" ? 36 : 32))
                 throw Invalid($"Invalid {key}.");
             return values[0];
         }
         int Id() => request.Id is > 0 ? request.Id.Value : throw Invalid("A positive owner-local ID is required.");
         string Number(string key) => int.TryParse(Value(key), out var n) && n > 0
             ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : throw Invalid($"Invalid {key}.");
+        string ListSessionQuery() => !query.ContainsKey("listSessionId") ? "" :
+            Guid.TryParse(Value("listSessionId"), out var session) && session != Guid.Empty
+                ? $"?listSessionId={session:D}" : throw Invalid("Invalid list session.");
         string Pool(string key, string? fallback = null) => int.TryParse(Value(key, fallback), out var n) &&
             n > 0 && (n & ~(int) PropertyPool.All) == 0 ? n.ToString() : throw Invalid($"Invalid {key}.");
         string Boolean(string key, string? fallback = null) => bool.TryParse(Value(key, fallback), out var b)
@@ -184,6 +188,9 @@ public static class ManagedLibraryOperations
             "bulkPutResourcePropertyValue" => (HttpMethod.Put, "/resource/bulk/property-value"),
             "bulkDeleteResources" => (HttpMethod.Post, "/resource/bulk-delete"),
             "markResourceAsNotPlayed" => (HttpMethod.Delete, $"/resource/{Id()}/played-at"),
+            "incrementResourceLikeCount" => (HttpMethod.Post, $"/resource/{Id()}/likes"),
+            "resetResourceLikeCount" => (HttpMethod.Delete, $"/resource/{Id()}/likes"),
+            "markResourcesSeenInList" => (HttpMethod.Put, "/resource/seen-in-list" + ListSessionQuery()),
             "mergeResources" => (HttpMethod.Post, "/resource/merge"),
             "saveCover" => (HttpMethod.Put, $"/resource/{Id()}/cover"),
             "createPlaceholderResources" => (HttpMethod.Post, "/resource/placeholder"),
@@ -271,7 +278,7 @@ public static class ManagedLibraryOperations
             page["pageSize"] = size;
             page["page"] = index;
         }
-        if (request.Operation == "resourceMappings") ValidIds(ReadIds(body));
+        if (request.Operation is "resourceMappings" or "markResourcesSeenInList") ValidIds(ReadIds(body));
         if (request.Operation == "deviceNameSet")
         {
             if (body is not JObject name || name.Properties().Any(p => p.Name is not ("name" or "expectedName")) ||
@@ -330,7 +337,7 @@ public static class ManagedLibraryOperations
                     ReadInt(transfer.GetValue("toId", StringComparison.OrdinalIgnoreCase), 0)]);
             if (transfers.Any(t => t is not JObject)) throw Invalid("Invalid resource transfer.");
         }
-        var noBody = request.Operation is "resourcePin" or "resourceMarkPlayed" or "refreshResourceCache" or
+        var noBody = request.Operation is "incrementResourceLikeCount" or "resourcePin" or "resourceMarkPlayed" or "refreshResourceCache" or
             "enhanceResourceByEnhancer" or "applyEnhancementContextDataForResourceByEnhancer" or
             "previewCustomPropertyTypeConversion" or "changeCustomPropertyType" or
             "setCollectionMemberIgnored" or "runSubscriptionCheck";

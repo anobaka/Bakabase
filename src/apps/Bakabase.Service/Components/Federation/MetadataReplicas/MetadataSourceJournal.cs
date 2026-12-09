@@ -171,7 +171,7 @@ public sealed class MetadataSourceJournal(BakabaseDbContext db, MetadataSourceJo
                 Catalog = db.MetadataSourceChanges.Where(r => r.ResourceId == 0).Select(r => (long?) r.Revision).FirstOrDefault() ?? 0,
                 Structure = db.MetadataSourceChanges.Where(r => r.ResourceId == -1).Select(r => (long?) r.Revision).FirstOrDefault() ?? 0})
             .SingleAsync(ct);
-        var generation = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"metadata-v5-resource-mark-coverage:{head.Generation}:{head.Structure}"))).ToLowerInvariant();
+        var generation = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"metadata-v6-resource-likes-and-list-views:{head.Generation}:{head.Structure}"))).ToLowerInvariant();
         return new(generation, head.Revision, head.Catalog);
     }
 

@@ -1,3 +1,4 @@
+using System;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Components.Configuration;
 using Bakabase.Abstractions.Models.Domain.Constants;
@@ -13,6 +14,8 @@ public record ResourceSearchInputModel
     public ResourceSearchFilterGroupInputModel? Group { get; set; }
     public ResourceSearchOrderInputModel[]? Orders { get; set; }
     public string? Keyword { get; set; }
+    /// <summary>Optional browsing session for stable paging of list appearance filters.</summary>
+    public Guid? ListSessionId { get; set; }
     public int PageSize { get; set; }
     public int Page { get; set; }
     public ResourceTag[]? Tags { get; set; }

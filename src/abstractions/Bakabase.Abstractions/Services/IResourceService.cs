@@ -100,6 +100,8 @@ public interface IResourceService
         Dictionary<int, string>? expectedPaths = null);
 
     Task Pin(int id, bool pin);
+    Task<int?> ChangeLikeCount(int id, bool reset);
+    Task MarkSeenInList(int[] ids, Guid? listSessionId = null);
 
     Task Transfer(ResourceTransferInputModel model);
     Task SaveCover(int id, byte[] imageBytes, CoverSaveMode mode);

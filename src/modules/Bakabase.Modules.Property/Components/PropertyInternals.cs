@@ -91,6 +91,12 @@ internal static class PropertyInternals
                     (int) ResourceProperty.FilesMissing, PropertyType.Boolean),
                 new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Internal,
                     (int) ResourceProperty.HasResourceMark, PropertyType.Boolean),
+                new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Internal,
+                    (int) ResourceProperty.LikeCount, PropertyType.Number),
+                new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Internal,
+                    (int) ResourceProperty.IsLiked, PropertyType.Boolean),
+                new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Internal,
+                    (int) ResourceProperty.SeenInList, PropertyType.Boolean),
                 new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Reserved,
                     (int) ResourceProperty.Rating, PropertyType.Rating),
                 new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Reserved,
@@ -123,6 +129,9 @@ internal static class PropertyInternals
                 ResourceProperty.HasLocalPath,
                 ResourceProperty.FilesMissing,
                 ResourceProperty.HasResourceMark,
+                ResourceProperty.LikeCount,
+                ResourceProperty.IsLiked,
+                ResourceProperty.SeenInList,
             }.ToDictionary(d => d, d => BuiltinPropertyMap[d]));
 
     /// <summary>

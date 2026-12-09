@@ -1,6 +1,6 @@
 import type * as ReactI18next from "react-i18next";
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -45,4 +45,34 @@ it("removes only the specified pool and ID when several displayed properties sha
   fireEvent.click(await screen.findByRole("button", { name: "resource.settings.card.removeProperty Travel" }));
   await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ resource: { ...resource, displayProperties: keys.slice(1) } }));
   expect(screen.queryByRole("button", { name: "resource.settings.card.removeProperty Travel" })).toBeNull();
+});
+
+it("saves each cover control independently and reflects the choice in the preview", async () => {
+  const resource = { colCount: 5 } as ResourceOptions;
+  useUiOptionsStore.getState().update({ resource });
+  const save = vi.spyOn(BApi.options, "patchUiOptions").mockResolvedValue({ code: 0 });
+  render(<MemoryRouter><ResourceCardSettings /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: "resource.settings.card.markers" }));
+  const card = within(screen.getByRole("article", { name: "resource.settings.card.sampleTitle" }));
+  const rating = () => card.queryByTitle("resource.detailLayout.section.rating");
+  const likes = () => card.queryByTitle("resource.detailLayout.section.likeCount");
+  const appearance = () => card.queryByRole("img", { name: "resource.seenInList.yes" });
+  const badgeRow = rating()!.parentElement!;
+  expect(badgeRow).toContainElement(appearance());
+  expect(badgeRow).toContainElement(card.getByTitle("healthScore.label.scoreTip"));
+  expect(badgeRow).not.toContainElement(likes());
+  expect(likes()).toHaveTextContent("3");
+  expect(likes()!.parentElement!.querySelectorAll(".resource-cover-action-button")).toHaveLength(2);
+  const expected = { ...resource };
+  for (const [label, key, findBadge] of [
+    ["resource.detailLayout.section.rating", "hideCoverRating", rating],
+    ["resource.detailLayout.section.likeCount", "hideCoverLikes", likes],
+    ["resource.detailLayout.section.seenInList", "hideCoverSeenInList", appearance],
+  ] as const) {
+    expect(findBadge()).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("switch", { name: label }));
+    expected[key] = true;
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith({ resource: expected }));
+    expect(findBadge()).toBeNull();
+  }
 });

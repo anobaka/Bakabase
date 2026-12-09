@@ -192,6 +192,12 @@ export default function ResourceCardSettings({ onClose }: { onClose?: () => void
               description={!selection.length ? t<string>("resource.display.inlineNameTagsDesc") : undefined}
               disabled={!selection.length && !options?.inlineDisplayName} onChange={value => void patch({ inlineDisplayName: value })} />
             <MoreOptions label={t<string>("resource.settings.card.markers")}>
+              <Toggle label={t<string>("resource.detailLayout.section.rating")} selected={!options?.hideCoverRating}
+                onChange={enabled => void patch({ hideCoverRating: !enabled })} />
+              <Toggle label={t<string>("resource.detailLayout.section.likeCount")} selected={!options?.hideCoverLikes}
+                onChange={enabled => void patch({ hideCoverLikes: !enabled })} />
+              <Toggle label={t<string>("resource.detailLayout.section.seenInList")} selected={!options?.hideCoverSeenInList}
+                onChange={enabled => void patch({ hideCoverSeenInList: !enabled })} />
               <Toggle label={t<string>("resource.settings.card.border")} selected={!options?.hideResourceBorder}
                 onChange={enabled => void patch({ hideResourceBorder: !enabled })} />
               <Toggle label={t<string>("resource.settings.card.health")} selected={!options?.hideHealthScore}

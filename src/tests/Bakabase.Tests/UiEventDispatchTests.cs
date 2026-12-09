@@ -1,10 +1,12 @@
 using System.Reflection;
+using Bakabase.Abstractions.Components.Events;
 using Bakabase.Abstractions.Components.Tasks;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Models.View;
 using Bakabase.InsideWorld.Business.Components.FileExplorer;
 using Bakabase.InsideWorld.Business.Components.Gui;
+using Bakabase.InsideWorld.Business.Components.Search.Index;
 using Bakabase.Service.Components.Tasks;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
@@ -211,6 +213,25 @@ public sealed class UiEventDispatchTests
         watcher.AddEvents(new IwFsEntryChangeEvent(IwFsEntryChangeType.Created, "/files/item") {ChangedAt = DateTime.UnixEpoch});
         await watcher.FlushPendingEventsAsync(default); await watcher.FlushPendingEventsAsync(default);
         CollectionAssert.AreEqual(new[] {IwFsEntryChangeType.Created, IwFsEntryChangeType.Deleted}, received.Select(e => e.Type).ToArray());
+    }
+
+    [TestMethod]
+    public async Task Routine_resource_interactions_do_not_appear_in_the_index_notification()
+    {
+        var events = new ResourceDataChangeEventHub();
+        var sent = new TaskCompletionSource<AppNotificationMessageViewModel>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hub = new Hub((method, args) =>
+        {
+            if (method == "OnNotification") sent.TrySetResult((AppNotificationMessageViewModel)args[0]!);
+            return Task.CompletedTask;
+        });
+        using var service = new ResourceIndexNotificationService(events, hub, NullLogger<ResourceIndexNotificationService>.Instance);
+        await service.StartAsync(default);
+        events.PublishResourcesChanged([1, 2], showIndexNotification: false);
+        events.PublishResourceChanged(3);
+        var notification = await sent.Task.WaitAsync(TimeSpan.FromSeconds(8));
+        StringAssert.Contains(notification.Message, " 1 ");
+        await service.StopAsync(default);
     }
 
     public class CallbackProxy : DispatchProxy

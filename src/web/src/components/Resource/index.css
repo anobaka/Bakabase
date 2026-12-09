@@ -1,5 +1,190 @@
 /* Resource component styles - migrated from SCSS to plain CSS + Tailwind */
 
+.resource-cover-rectangle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+
+/* A square cover can grow when its wrapped badges and controls need more room. */
+.resource-cover-rectangle::before {
+  content: "";
+  grid-area: 1 / 1 / 3 / 2;
+  align-self: start;
+  width: 100%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.resource-cover-header {
+  position: relative;
+  grid-area: 1 / 1;
+  display: flex;
+  flex-flow: row-reverse wrap;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 4px 4px 0;
+  pointer-events: none;
+}
+
+.resource-cover-badges {
+  display: flex;
+  flex: 1 1 68px;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.resource-cover-badges > *,
+.resource-cover-operations {
+  min-width: 0;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+.resource-cover-badges [data-slot="content"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resource-cover-operations {
+  order: -1;
+}
+
+.resource-cover-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 0;
+  gap: 3px;
+  height: 23px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(22, 24, 28, .82);
+  color: white;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.resource-cover-footer {
+  position: relative;
+  grid-area: 2 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.resource-cover-properties {
+  max-height: 100cqw;
+}
+
+.resource-cover-badge > svg {
+  width: 16px;
+  height: 16px;
+}
+
+.resource-cover-like {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.resource-cover-like-count {
+  position: absolute;
+  inset: 0 0 auto auto;
+  max-width: 100%;
+  min-width: 14px;
+  padding-inline: 3px;
+  border-radius: 999px;
+  background: hsl(var(--heroui-primary));
+  color: hsl(var(--heroui-primary-foreground));
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resource-cover-actions {
+  --cover-action-size: 2.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: flex-end;
+  align-self: stretch;
+}
+
+.resource-cover-actions .resource-cover-action-button {
+  width: min(var(--cover-action-size), 50cqw);
+  height: var(--cover-action-size);
+  min-width: 0;
+  padding: 0;
+}
+
+.resource-cover-actions > .resource-cover-like {
+  grid-column: 2;
+  justify-self: end;
+}
+
+/* Keep the primary play control on the same baseline as likes when its
+   optional menu trigger needs a separate line. */
+.resource-cover-actions > .resource-cover-playback {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: flex-end;
+  justify-self: start;
+  grid-column: 1;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .resource-cover-rectangle:not(:hover, :focus-within)
+    .resource-cover-playback:not(:has([aria-expanded="true"], [data-bakabase-tooltip-open])),
+  .resource-cover-rectangle:not(:hover, :focus-within) .resource-cover-like[data-liked="false"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* On the narrowest covers the controls share the width and keep their
+   full height. The glyphs fit within each half, including the play menu. */
+@container (width < 64px) {
+  .resource-cover-action-button > svg,
+  .resource-cover-action-button > .anticon,
+  .resource-cover-action-button > .relative {
+    font-size: min(1.25rem, 42cqw);
+  }
+
+  .resource-cover-like-count {
+    min-width: 12px;
+    padding-inline: 2px;
+    font-size: 9px;
+    line-height: 11px;
+  }
+}
+
+@container (max-width: 52px) {
+  .resource-cover-header {
+    padding-inline: 1px;
+  }
+
+  .resource-cover-playback button {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
 /* Display property chips on resource cover - font size controlled by CSS variable.
    Use wildcard to override inner elements like StandardValueRenderer's text-medium class. */
 .resource-display-property-chip,

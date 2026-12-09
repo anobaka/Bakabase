@@ -19,6 +19,8 @@ import { FolderOpenOutlined } from "@ant-design/icons";
 import isEqual from "lodash/isEqual";
 
 import Resources from "./Resources";
+import { useSeenInList } from "./Resources/useSeenInList";
+import { uuidv4 } from "@/components/utils";
 import FilterPanel from "./FilterPanel";
 import {
   removeSubmittedSelection,
@@ -36,7 +38,7 @@ import {
 import DeviceDot from "@/features/management/DeviceDot";
 import { groupResourceSelection } from "@/features/management/resourceSelection";
 import { useResourceSources } from "@/features/management/resourceSourcesContext";
-import { canReadSourceMetadata, sourceSearchRevision } from "@/features/management/metadata";
+import { canReadSourceMetadata, sourceSearchIdentity, sourceSearchRevision } from "@/features/management/metadata";
 import ResizablePanelDivider from "@/components/ResizablePanelDivider";
 import ResourceCard from "@/components/Resource";
 import { getSelectionMoveBlockReasons } from "@/components/Resource/resourceMoveEligibility";
@@ -47,7 +49,7 @@ import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContext
 import { useResourceSearch } from "@/hooks/useResourceSearch";
 import { resourceChangedChannel } from "@/services/ResourceChangedChannel";
 import { selectResourceMovingTask, useBTasksStore } from "@/stores/bTasks";
-import { BTaskStatus, BTaskType } from "@/sdk/constants";
+import { BTaskStatus, BTaskType, InternalProperty, PropertyPool } from "@/sdk/constants";
 import {
   isPrimaryModifierPressed,
   matchesPrimaryShortcut,
@@ -94,6 +96,11 @@ const hasActiveFilters = (group: SearchForm["group"]): boolean =>
   !group.disabled &&
   (!!group.filters?.some((filter) => !filter.disabled) || !!group.groups?.some(hasActiveFilters));
 
+const filtersSeenInList = (group: SearchForm["group"]): boolean =>
+  !!group && !group.disabled &&
+  (!!group.filters?.some(filter => !filter.disabled && filter.propertyPool === PropertyPool.Internal &&
+    filter.propertyId === InternalProperty.SeenInList) || !!group.groups?.some(filtersSeenInList));
+
 const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props, ref) => {
   const { t } = useTranslation();
   const forceUpdate = useUpdate();
@@ -116,7 +123,13 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   } = useResourceSearch();
   const resourcesRef = useRef(resources);
   // Deferred resources keep the heavy grid render low-priority so filter edits stay responsive.
-  const displayResources = useDeferredValue(resources);
+  // Defer the exposure session with the rows: the previous results can stay visible while
+  // a new search is loading, and their impressions still belong to the previous search.
+  const displayed = useDeferredValue(useMemo(() => ({
+    resources, listSessionId: searchResponse?.listSessionId,
+  }), [resources, searchResponse?.listSessionId]));
+  const displayResources = displayed.resources;
+  const observeListCard = useSeenInList(props.activated, setResources, displayed.listSessionId);
   // Rectangle selection resolves grid indices against whatever the grid is currently
   // rendering, which is the deferred list rather than `resources`.
   const displayResourcesRef = useRef(displayResources);
@@ -130,6 +143,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const [columnCount, setColumnCount] = useState<number>(0);
   const [searchForm, setSearchForm] = useState<SearchForm>();
   const searchFormRef = useRef(searchForm);
+  const listSession = useRef<string>();
 
   const searchingRef = useRef(false);
   const searchAttemptRef = useRef(0);
@@ -228,7 +242,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
           const version = selectionVersionRef.current;
           try {
             const ids = await searchAllResourceKeys(
-              searchFormRef.current ?? { page: 1, pageSize: 100000000 },
+              { ...(searchFormRef.current ?? { page: 1, pageSize: 100000000 }), listSessionId: listSession.current },
             );
             if (version === selectionVersionRef.current) setSelectedIds(ids);
           } catch (error) {
@@ -253,14 +267,22 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
 
   const initStartPageRef = useRef(1);
   const initializedSourcesRef = useRef<string>();
+  const previousSourceIdentities = useRef<string>();
   const sourcesSignature = JSON.stringify(sourcesContext?.sources.map(sourceSearchRevision) ?? []);
+  const sourceIdentities = JSON.stringify(sourcesContext?.sources.map(sourceSearchIdentity) ?? []);
 
   useEffect(() => {
     if (sourcesContext?.loading) return;
     if (resourceOptionsInitializedRef.current) {
       if (initializedSourcesRef.current !== sourcesSignature) {
         initializedSourcesRef.current = sourcesSignature;
-        void search({ ...searchFormRef.current, page: 1 }, "replace", false, false);
+        const sourcesChanged = previousSourceIdentities.current !== sourceIdentities;
+        previousSourceIdentities.current = sourceIdentities;
+        // An updated metadata sequence can be our own exposure report. Rewinding
+        // a paged grid on each such poll makes browsing past its first page impossible.
+        if (sourcesChanged || (searchFormRef.current?.page ?? 1) === 1) {
+          void search({ ...searchFormRef.current, page: 1 }, "replace", false, false);
+        }
       }
 
       return;
@@ -273,6 +295,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
 
         resourceOptionsInitializedRef.current = true;
         initializedSourcesRef.current = sourcesSignature;
+        previousSourceIdentities.current = sourceIdentities;
         setSearchForm(sf.search);
         search(sf.search, "replace", false, true, "restored");
       });
@@ -281,7 +304,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     return () => {
       cancelled = true;
     };
-  }, [resourceOptions.initialized, sourcesContext?.loading, sourcesSignature]);
+  }, [resourceOptions.initialized, sourcesContext?.loading, sourcesSignature, sourceIdentities]);
 
   const selectionKey = primaryModifierKey();
 
@@ -631,7 +654,12 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       // Pageable will be automatically updated via the searchResponse effect
       const startedAt = performance.now();
       try {
-        return await progressiveSearch(newForm, {
+        // A submitted search restarts "never seen". Paging and automatic replica
+        // refreshes continue the same result set while the user browses it.
+        if (!filtersSeenInList(newForm.group)) listSession.current = undefined;
+        else if (!listSession.current || analyticsKind !== "refresh") listSession.current = uuidv4();
+        const request = listSession.current ? { ...newForm, listSessionId: listSession.current } : newForm;
+        return await progressiveSearch(request, {
           saveSearch: save,
           searchId: props.searchId,
           mode: renderMode,
@@ -893,7 +921,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
           }
           try {
             const rsp = await BApi.resource.searchAllResourceIds(
-              form ?? { page: 1, pageSize: 100000000 },
+              { ...(form ?? { page: 1, pageSize: 100000000 }), listSessionId: listSession.current },
             );
 
             // A tab search changed while the query was in flight; never prune its new results
@@ -990,8 +1018,8 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     measure: () => void;
   };
 
-  // No `onLoad={measure}` here on purpose: cover height is CSS-driven via
-  // `pb-[100%]`, so image loads don't actually change cell height. The
+  // No `onLoad={measure}` here on purpose: the cover grid sizes itself from
+  // its width and overlays, so loading the background image does not change its height. The
   // height-affecting content (displayName / properties / mediaLibrary chips)
   // is measured after the deferred list commits and when display options change.
   // Per-image `onLoad` cascading
@@ -1045,6 +1073,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
           }}
         >
           <ResourceCard
+            observeListCard={observeListCard}
             biggerCoverPlacement={index % columnCount < columnCount / 2 ? "right" : "left"}
             resource={resource}
             selected={selected}
@@ -1079,6 +1108,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     },
     [
       displayResources,
+      observeListCard,
       columnCount,
       onSelect,
       onSelectedResourcesChanged,

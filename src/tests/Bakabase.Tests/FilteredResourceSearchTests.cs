@@ -250,6 +250,59 @@ public sealed class FilteredResourceSearchTests
     }
 
     [TestMethod]
+    public async Task LikesAndListAppearances_AgreeAcrossFullScanRebuildAndIncrementalChanges()
+    {
+        await Seed("apple", "berry", "cherry");
+        var resources = _sp.GetRequiredService<IResourceService>();
+        var ids = (await resources.GetAll()).ToDictionary(r => r.FileName!, r => r.Id);
+        var properties = (await _sp.GetRequiredService<IPropertyService>().GetProperties(PropertyPool.Internal))
+            .ToDictionary(p => p.Id);
+        ResourceSearch Filter(InternalProperty property, object value, SearchOperation operation = SearchOperation.Equals)
+            => SearchWith(new ResourceSearchFilter
+            {
+                PropertyPool = PropertyPool.Internal, PropertyId = (int)property, Operation = operation,
+                DbValue = value, Property = properties[(int)property]
+            });
+
+        var liked = Filter(InternalProperty.IsLiked, true);
+        var unliked = Filter(InternalProperty.IsLiked, false);
+        var unseen = Filter(InternalProperty.SeenInList, false);
+        var multipleLikes = Filter(InternalProperty.LikeCount, 1m, SearchOperation.GreaterThan);
+        await resources.ChangeLikeCount(ids["berry"], false);
+        await resources.ChangeLikeCount(ids["berry"], false);
+        await resources.ChangeLikeCount(ids["cherry"], false);
+        var session = Guid.NewGuid();
+        await resources.MarkSeenInList([ids["cherry"]], session);
+        var sameList = Filter(InternalProperty.SeenInList, false);
+        sameList.Group!.Filters![0].ListSessionId = session;
+
+        async Task AssertFilters()
+        {
+            CollectionAssert.AreEqual(new[] {"berry", "cherry"}, await SearchNames(liked));
+            CollectionAssert.AreEqual(new[] {"apple"}, await SearchNames(unliked));
+            CollectionAssert.AreEqual(new[] {"apple", "berry"}, await SearchNames(unseen));
+            CollectionAssert.AreEqual(new[] {"apple", "berry", "cherry"}, await SearchNames(sameList));
+            CollectionAssert.AreEqual(new[] {"berry"}, await SearchNames(multipleLikes));
+        }
+        await AssertFilters();
+        await RebuildIndex();
+        await AssertFilters();
+        var sorted = await resources.Search(new ResourceSearch
+        {
+            Orders = [new() {Property = ResourceSearchSortableProperty.LikeCount, Asc = false}]
+        });
+        CollectionAssert.AreEqual(new[] {"berry", "cherry", "apple"}, sorted.Data!.Select(r => r.FileName).ToArray());
+
+        await resources.ChangeLikeCount(ids["berry"], true);
+        await resources.MarkSeenInList([ids["apple"]]);
+        CollectionAssert.AreEqual(new[] {"cherry"}, await SearchNames(liked));
+        CollectionAssert.AreEqual(new[] {"apple", "berry"}, await SearchNames(unliked));
+        CollectionAssert.AreEqual(new[] {"berry"}, await SearchNames(unseen));
+        CollectionAssert.AreEqual(new[] {"berry", "cherry"}, await SearchNames(sameList));
+        Assert.IsEmpty(await SearchNames(multipleLikes));
+    }
+
+    [TestMethod]
     public async Task GetAllIds_WithFilter_ReturnsMatchingIds()
     {
         await Seed("apple", "apricot", "banana", "berry", "cherry");
