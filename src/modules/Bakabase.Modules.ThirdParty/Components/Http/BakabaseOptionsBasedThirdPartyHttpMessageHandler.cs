@@ -16,7 +16,8 @@ namespace Bakabase.Modules.ThirdParty.Components.Http
 
         protected BakabaseOptionsBasedThirdPartyHttpMessageHandler(ThirdPartyHttpRequestLogger logger,
             ThirdPartyId thirdPartyId, AspNetCoreOptionsManager<TBakabaseOptions> optionsManager,
-            BakabaseWebProxy webProxy, IThirdPartyCookieContainer? cookieContainer = null) : base(logger, thirdPartyId, webProxy, optionsManager.Value, cookieContainer)
+            BakabaseWebProxy webProxy, IThirdPartyCookieContainer? cookieContainer = null,
+            ThirdPartyAccessRestrictions? accessRestrictions = null) : base(logger, thirdPartyId, webProxy, optionsManager.Value, cookieContainer, accessRestrictions)
         {
             _cookieContainerProvider = cookieContainer;
             _optionsChangeHandlerDisposable = optionsManager.OnChange(options =>

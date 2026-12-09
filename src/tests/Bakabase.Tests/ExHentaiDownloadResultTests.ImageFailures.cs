@@ -24,6 +24,44 @@ namespace Bakabase.Tests;
 
 public sealed partial class ExHentaiDownloadResultTests
 {
+    [TestMethod]
+    public async Task Images_RestrictionOnSecondPageKeepsFirstImageAndResumesAfterExpiry()
+    {
+        var clock = new RestrictionClock();
+        var restrictions = new ThirdPartyAccessRestrictions(clock);
+        using var handler = new ImageFailureHandler(false, 1, (_, _, _) => Task.FromResult(ImageFailureHandler.ValidImage()))
+            { RestrictSecondViewingPage = true };
+        handler.Gallery.GalleryPageCount = 2;
+        using var producer = await BuildImageFailureProducer(handler, false, restrictions: restrictions);
+        string? checkpoint = null;
+        try
+        {
+            await RunImageFailureProducer(producer, checkpoint: value => { checkpoint = value; return Task.CompletedTask; });
+            Assert.Fail("Expected a source restriction on page two.");
+        }
+        catch (ThirdPartyAccessRestrictedException failure)
+        {
+            Assert.AreEqual(clock.Now.AddMinutes(2), failure.Restriction.RetryAt);
+        }
+        Assert.IsFalse(string.IsNullOrEmpty(checkpoint));
+        Assert.AreEqual(1, handler.ImageAttempts);
+        Assert.AreEqual(1, Directory.GetFiles(_root, "*.png", SearchOption.AllDirectories).Length);
+        Assert.AreEqual(0, (await _results.GetByTaskAsync(10)).Count);
+
+        handler.RestrictSecondViewingPage = false;
+        clock.Now = clock.Now.AddMinutes(2);
+        await RunImageFailureProducer(producer, resumeFrom: checkpoint);
+        Assert.AreEqual(2, handler.ImageAttempts, "Only the missing second image should be fetched on resume.");
+        Assert.AreEqual(2, Directory.GetFiles(_root, "*.png", SearchOption.AllDirectories).Length);
+        Assert.AreEqual(1, (await _results.GetByTaskAsync(10)).Count);
+    }
+
+    private sealed class RestrictionClock : TimeProvider
+    {
+        public DateTimeOffset Now = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     [DataTestMethod]
     [DataRow(false)]
     [DataRow(true)]
@@ -279,7 +317,7 @@ public sealed partial class ExHentaiDownloadResultTests
     }
 
     private async Task<ExHentaiSingleWorkDownloader> BuildImageFailureProducer(ImageFailureHandler handler,
-        bool original, int maxConcurrency = 1, Action<ExHentaiOptions>? configure = null)
+        bool original, int maxConcurrency = 1, Action<ExHentaiOptions>? configure = null, ThirdPartyAccessRestrictions? restrictions = null)
     {
         var provider = await TestServiceBuilder.BuildServiceProvider(services => services.AddSingleton(_results));
         var options = provider.GetRequiredService<IBOptionsManager<ExHentaiOptions>>().Value;
@@ -292,17 +330,17 @@ public sealed partial class ExHentaiDownloadResultTests
             options.AllowOriginalImageGpSpending = true;
         }
         configure?.Invoke(options);
-        var client = new ExHentaiClient(new Factory(new HttpClient(handler)), NullLoggerFactory.Instance);
+        var client = new ExHentaiClient(new Factory(new HttpClient(handler)), NullLoggerFactory.Instance, restrictions);
         return new ExHentaiSingleWorkDownloader(provider, provider.GetRequiredService<IStringLocalizer<SharedResource>>(),
             client, provider.GetRequiredService<ITextVocabularyService>(),
             provider.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>());
     }
 
     private Task RunImageFailureProducer(ExHentaiSingleWorkDownloader producer, CancellationToken ct = default,
-        Func<decimal, Task>? progress = null, Func<string, Task>? checkpoint = null)
+        Func<decimal, Task>? progress = null, Func<string, Task>? checkpoint = null, string? resumeFrom = null)
     {
         var method = typeof(AbstractExHentaiDownloader).GetMethod("DownloadSingleWork", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        return (Task)method.Invoke(producer, [10, "https://exhentai.org/g/12345/abcdef0123/", null, _root,
+        return (Task)method.Invoke(producer, [10, "https://exhentai.org/g/12345/abcdef0123/", resumeFrom, _root,
             (Func<string, Task>)(_ => Task.CompletedTask), (Func<string, Task>)(_ => Task.CompletedTask),
             progress ?? (_ => Task.CompletedTask), checkpoint ?? (_ => Task.CompletedTask), ct,
             false, false, null, null, null, null, null, false, true, null])!;
@@ -320,6 +358,7 @@ public sealed partial class ExHentaiDownloadResultTests
         internal int ImageAttempts;
         internal int BeforeSendChecks;
         internal bool IncludeNodeReload;
+        internal bool RestrictSecondViewingPage;
         internal int NodeReloadRequests;
         internal bool RedirectOriginalToCdn;
         internal int OriginalNodeReloadRequests;
@@ -351,6 +390,9 @@ public sealed partial class ExHentaiDownloadResultTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var path = request.RequestUri!.AbsolutePath;
+            if (RestrictSecondViewingPage && path == "/s/12345-2")
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                    { Content = new StringContent("Your IP address has been temporarily banned. The ban expires in 2 minutes.") };
             if (_original && RedirectOriginalToCdn && request.RequestUri.Host == "fixture.hath.network")
             {
                 Interlocked.Increment(ref OriginalCdnAttempts);

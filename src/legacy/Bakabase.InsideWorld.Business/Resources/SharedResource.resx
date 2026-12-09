@@ -1215,4 +1215,10 @@ Downloads: https://www.ffmpeg.org/</value>
   <data name="Dependency_Component_TeraBoxCli_Description" xml:space="preserve"><value>TeraBox command-line tool for browser authorization and downloading original shared files. An authorized account is required; TeraBox service limits still apply.</value></data>
   <data name="Dependency_Component_Pyzipper_Name" xml:space="preserve"><value>pyzipper</value></data>
   <data name="Dependency_Component_Pyzipper_Description" xml:space="preserve"><value>Optional ZIP compatibility reader for explicitly configured password byte encodings. Uses the base Python environment and validates authentication and CRC.</value></data>
+  <data name="ExHentai_CookieUnverified" xml:space="preserve">
+    <value>ExHentai did not return the signed-in gallery page.</value>
+  </data>
+  <data name="ThirdParty_AccessRestrictedUntil" xml:space="preserve">
+    <value>{0} temporarily restricted access. Try again after {1} (UTC).</value>
+  </data>
 </root>

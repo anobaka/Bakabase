@@ -1,6 +1,9 @@
 import type { BakabaseModulesDownloaderModelsTasksDownloadTask } from "@/sdk/Api";
+import type { TFunction } from "i18next";
+import { parseServerTime } from "@/core/serverTime";
 
 export type CenterTask = BakabaseModulesDownloaderModelsTasksDownloadTask;
+
 export type TaskAction = "start" | "stop" | "retry" | "delete";
 export type CenterFilter = {
   category: "all" | "general" | "site";
@@ -9,6 +12,24 @@ export type CenterFilter = {
   keyword?: string;
   id?: string;
 };
+
+export function accessRestrictionLabel(task: CenterTask | undefined, t: TFunction): string | undefined {
+  if (task?.status !== "waiting" || !task.accessRestriction) return undefined;
+  const restriction = task.accessRestriction;
+  const reason = t<string>(
+    restriction.reason === "rateLimited"
+      ? "downloadCenter.accessRestriction.rateLimited"
+      : "downloadCenter.stage.SiteAccessRestricted",
+  );
+  const retryAt = parseServerTime(restriction.retryAt);
+  return retryAt
+    ? t<string>("downloadCenter.accessRestriction.retryAfter", {
+        reason,
+        time: retryAt.toLocaleString(),
+      })
+    : reason;
+}
+
 export function isFileVerificationStage(stage?: string | null) {
   return stage === "VerifyingSource" || stage === "VerifyingLocalFiles";
 }

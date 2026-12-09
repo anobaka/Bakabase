@@ -180,6 +180,16 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Extensions
                 actions.Remove(DownloadTaskAction.StartAutomatically);
                 nextStartDt = null;
             }
+            var accessRestriction = task.Status == DownloadTaskDbModelStatus.InProgress &&
+                                    status is DownloadTaskStatus.Idle or DownloadTaskStatus.InQueue
+                ? downloaderManager.AccessRestriction(task.ThirdPartyId)
+                : null;
+            if (accessRestriction != null)
+            {
+                status = DownloadTaskStatus.InQueue;
+                actions.Remove(DownloadTaskAction.StartAutomatically);
+                nextStartDt = accessRestriction.RetryAt.LocalDateTime;
+            }
             var transfer = status == DownloadTaskStatus.Downloading ? downloader?.TransferProgress : null;
             var dto = new DownloadTask
             {
@@ -207,6 +217,7 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Extensions
                 Status = status,
                 DownloadPath = task.DownloadPath,
                 Current = storageBlock ?? downloader?.Current,
+                AccessRestriction = accessRestriction == null ? null : new(accessRestriction.RetryAt, "rateLimited"),
                 FileVerification = downloaderManager.GetFileVerification(task.Id),
                 FailureTimes = downloader?.FailureTimes ?? 0,
                 NextStartDt = nextStartDt,

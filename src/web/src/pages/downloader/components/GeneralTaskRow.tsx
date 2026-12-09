@@ -13,7 +13,13 @@ import {
 import { Button, Chip, Progress, Tooltip } from "@/components/bakaui";
 import { downloadProblemSummary } from "@/components/CloudDownload/problemLabels";
 import { formatBtBytes } from "@/pages/bt-downloads/format";
-import { centerStatusColor, isFileVerificationStage, type CenterTask, type TaskAction } from "../downloadCenter";
+import {
+  accessRestrictionLabel,
+  centerStatusColor,
+  isFileVerificationStage,
+  type CenterTask,
+  type TaskAction,
+} from "../downloadCenter";
 import { DOWNLOAD_TASK_ROW_HEIGHT } from "./TaskRow";
 import { OwnedCloudCopyButton } from "./OwnedCloudCopy";
 import { VerifyExistingFilesButton } from "./VerifyExistingDownloadFiles";
@@ -39,13 +45,14 @@ const GeneralTaskRow = memo(function GeneralTaskRow({
   const { t } = useTranslation();
   const color = centerStatusColor(task.status);
   const verifying = isFileVerificationStage(task.stage);
+  const restriction = accessRestrictionLabel(task, t);
   const stageKey = `downloadCenter.stage.${task.stage}`;
   const btStageKey = `bt.stage.${task.stage}`;
   const translatedStage = t(stageKey);
   const btStage = t(btStageKey);
   const stage =
     translatedStage !== stageKey ? translatedStage : btStage !== btStageKey ? btStage : task.stage;
-  const errorSummary = !verifying && task.error
+  const errorSummary = !verifying && !restriction && task.error
     ? (downloadProblemSummary(task.error, t) ?? task.error)
     : undefined;
   const icons = { start: FiPlay, stop: FiSquare, retry: FiRefreshCw, delete: FiTrash2 };
@@ -100,10 +107,10 @@ const GeneralTaskRow = memo(function GeneralTaskRow({
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex min-w-0 items-center gap-2 text-xs">
             <span
-              className={`min-w-0 flex-1 truncate ${!verifying && task.error ? "text-danger" : "text-default-500"}`}
-              title={verifying ? undefined : task.error || undefined}
+              className={`min-w-0 flex-1 truncate ${errorSummary ? "text-danger" : "text-default-500"}`}
+              title={restriction ?? (verifying ? undefined : task.error || undefined)}
             >
-              {errorSummary || stage}
+              {restriction || errorSummary || stage}
             </span>
             {!verifying && (
               <span className="shrink-0 tabular-nums text-default-500">

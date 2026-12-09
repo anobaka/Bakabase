@@ -132,6 +132,25 @@ beforeEach(() => {
   root = createRoot(container);
 });
 
+it("shows the site's retry wait ahead of stale native failure details", async () => {
+  const center: NonNullable<TaskRowProps["centerTask"]> = {
+    id: "site:17", siteTaskId: 17, category: "site", provider: "site", providerTaskId: "17",
+    name: "Gallery", status: "waiting", stage: "SiteAccessRestricted", createdAt: "2026-12-08",
+    updatedAt: "2026-12-08", outputDirectory: "/files", originKind: "manual", files: [],
+    progress: 42, availableActions: ["stop", "delete"],
+    accessRestriction: { reason: "rateLimited", retryAt: "2026-12-08T08:00:00Z" },
+  };
+  const ready = await show({ status: DownloadTaskStatus.Failed, message: "Old error" },
+    undefined, undefined, undefined, undefined, center);
+  expect(container).toHaveTextContent("downloadCenter.status.waiting");
+  expect(container).toHaveTextContent("downloadCenter.accessRestriction.retryAfter");
+  expect(container).toHaveTextContent("42%");
+  expect(container).not.toHaveTextContent("Old error");
+  await act(async () => element("downloader.action.stop").click());
+  expect(ready.onStop).toHaveBeenCalledWith(task.id);
+  expect(ready.onStart).not.toHaveBeenCalled();
+});
+
 it("opens the registered cloud copy without selecting or retrying its download", async () => {
   const center: NonNullable<TaskRowProps["centerTask"]> = {
     id: "site:17", siteTaskId: 17, category: "site", provider: "site", providerTaskId: "17",

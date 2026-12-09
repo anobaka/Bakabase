@@ -1,6 +1,6 @@
 "use client";
 
-import { isFileVerificationStage, type CenterTask } from "../downloadCenter";
+import { accessRestrictionLabel, isFileVerificationStage, type CenterTask } from "../downloadCenter";
 import type { BakabaseModulesDownloaderModelsTasksDownloadTaskExecution as DownloadTaskExecution } from "@/sdk/Api";
 import type { SyntheticEvent } from "react";
 import type { ChipProps, CircularProgressProps } from "@/components/bakaui";
@@ -121,6 +121,7 @@ const TaskRow = memo(function TaskRow({
   const { t } = useTranslation();
   const verificationStage = task.fileVerification?.stage ??
     (isFileVerificationStage(centerTask?.stage) ? centerTask?.stage : undefined);
+  const restriction = accessRestrictionLabel(centerTask, t);
   const hasErrorMessage = task.status === DownloadTaskStatus.Failed && !!task.message;
   const errorSummary = exHentaiDownloadProblemSummary(task.message, t) ?? task.message;
   // A task can complete and still leave notes behind (e.g. items it skipped). The message is a
@@ -186,10 +187,10 @@ const TaskRow = memo(function TaskRow({
   const name = task.name || task.key;
   const createdAt = `${t<string>("downloader.label.createdAt")} ${formatDateTime(task.createdAt)}`;
   const completedAt =
-    task.completedAt && !execution
+    task.completedAt && !execution && !restriction
       ? `${t<string>("downloader.label.completedAt")} ${formatDateTime(task.completedAt)}`
       : undefined;
-  const nextStart = task.nextStartDt
+  const nextStart = task.nextStartDt && !restriction
     ? `${t<string>("downloader.label.nextStartTime")} ${formatDateTime(task.nextStartDt)}`
     : undefined;
   const errorLabel =
@@ -270,6 +271,10 @@ const TaskRow = memo(function TaskRow({
             {verificationStage ? (
               <span className="min-w-0 flex-1 truncate text-default-500">
                 {t(`downloadCenter.stage.${verificationStage}`, { defaultValue: verificationStage })}
+              </span>
+            ) : restriction ? (
+              <span className="min-w-0 flex-1 truncate text-default-600" title={restriction}>
+                {restriction}
               </span>
             ) : executionSummary ? (
               <span
@@ -357,7 +362,7 @@ const TaskRow = memo(function TaskRow({
                 </span>
               </>
             )}
-            {!verificationStage && downloadSpeed && (
+            {!verificationStage && !restriction && downloadSpeed && (
               <>
                 <span
                   aria-label={`${t<string>("downloader.label.downloadSpeed")}: ${downloadSpeed}`}
@@ -371,7 +376,7 @@ const TaskRow = memo(function TaskRow({
                 </span>
               </>
             )}
-            {!verificationStage && !execution && estimatedRemaining && (
+            {!verificationStage && !restriction && !execution && estimatedRemaining && (
               <>
                 <span className="shrink-0 tabular-nums text-default-500" title={estimatedRemaining}>
                   {estimatedRemaining}

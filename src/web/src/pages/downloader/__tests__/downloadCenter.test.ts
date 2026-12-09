@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { createInstance } from "i18next";
+import cn from "@/locales/cn/pages/downloader.json";
+import en from "@/locales/en/pages/downloader.json";
 import {
+  accessRestrictionLabel,
   actionTargetIds,
   btDownloadRedirect,
   buildCenterRows,
@@ -30,6 +34,24 @@ const tasks = [
 ];
 
 describe("unified download views", () => {
+  it.each([["cn", cn], ["en", en]] as const)(
+    "shows the reason and viewer-local retry time for a restricted source in %s",
+    async (language, labels) => {
+      const i18n = createInstance();
+      await i18n.init({
+        lng: language,
+        resources: { [language]: { translation: labels } },
+        interpolation: { escapeValue: false },
+      });
+      const restriction = { reason: "rateLimited", retryAt: "2026-12-08 08:00:00.000" };
+      const waiting = task("site:1", { status: "waiting", accessRestriction: restriction });
+      const text = accessRestrictionLabel(waiting, i18n.t);
+      expect(text).toContain(labels["downloadCenter.accessRestriction.rateLimited"]);
+      expect(text).toContain(new Date("2026-12-08T08:00:00Z").toLocaleString());
+      expect(accessRestrictionLabel(task("site:1", { status: "waiting" }), i18n.t)).toBeUndefined();
+      expect(accessRestrictionLabel({ ...waiting, status: "running" }, i18n.t)).toBeUndefined();
+    },
+  );
   it("counts root tasks once and expands the actual child record inline", () => {
     const collapsed = buildCenterRows(tasks, { category: "all" }, new Set());
     expect(collapsed.roots).toHaveLength(3);

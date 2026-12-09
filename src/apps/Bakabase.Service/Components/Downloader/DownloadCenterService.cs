@@ -69,8 +69,9 @@ public sealed class DownloadCenterService(BakabaseDbContext db, DownloadTaskServ
             var run = ownerRuns.GetValueOrDefault(owner?.WorkflowRunId ?? cloudOwner?.WorkflowRunId ?? 0);
             var verification = source.FileVerification;
             var summary = verification == null ? summaries.GetValueOrDefault(source.Id) : null;
-            var status = verification != null ? "running" : summary?.Status ?? SiteStatus(source.Status);
-            var stage = verification?.Stage ?? summary?.Status ?? source.Current;
+            var restriction = verification == null ? source.AccessRestriction : null;
+            var status = verification != null ? "running" : restriction != null ? "waiting" : summary?.Status ?? SiteStatus(source.Status);
+            var stage = restriction != null ? "SiteAccessRestricted" : verification?.Stage ?? summary?.Status ?? source.Current;
             var waitingForCloud = status == "running" && stage == ICloudDownloadCapacityWaitProvider.WaitStage;
             IReadOnlyList<string> actions = verification != null ? [] : owner == null && (cloudOwner == null || run?.Status is
                     WorkflowRunStatus.Success or WorkflowRunStatus.Cancelled or WorkflowRunStatus.Failed or WorkflowRunStatus.Interrupted)
@@ -87,7 +88,7 @@ public sealed class DownloadCenterService(BakabaseDbContext db, DownloadTaskServ
                 OwnedCopy = ownedCopies.GetValueOrDefault(source.Id),
                 SiteTaskId = source.Id, ThirdPartyId = (int)source.ThirdPartyId, Key = source.Key,
                 Name = source.DisplayName, OutputDirectory = source.DownloadPath, Status = waitingForCloud ? "queued" : status,
-                Stage = stage,
+                Stage = stage, AccessRestriction = restriction,
                 Progress = verification != null ? null : summary != null ? summary.Progress : (double)source.Progress,
                 CompletedBytes = verification == null ? source.TransferredBytes ?? source.DownloadedBytes : null,
                 TotalBytes = verification == null ? source.TotalBytes : null,

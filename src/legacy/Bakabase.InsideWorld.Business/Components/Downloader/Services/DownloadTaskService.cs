@@ -331,7 +331,25 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Services
                     }
                 }
 
-                await base.Update(task);
+                if (observedStatus == DownloaderStatus.Stopped && stoppedBy == DownloaderStopBy.Defer)
+                {
+                    // A source hold may finish concurrently with Stop. Only requeue an enabled task,
+                    // touching neither its checkpoint nor any file/progress update from the last run.
+                    var written = await GetRequiredService<BakabaseDbContext>().DownloadTasks
+                        .Where(t => t.Id == taskId && t.Status != DownloadTaskDbModelStatus.Disabled)
+                        .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, DownloadTaskDbModelStatus.InProgress)
+                            .SetProperty(t => t.DownloadStatusUpdateDt, task.DownloadStatusUpdateDt)
+                            .SetProperty(t => t.Message, task.Message));
+                    if (written == 0)
+                    {
+                        RequestSchedulingPass();
+                        return;
+                    }
+                }
+                else
+                {
+                    await base.Update(task);
+                }
                 if (telemetry != null)
                     DownloadRunTelemetry.Complete(downloader, observedStatus, stoppedBy, telemetry);
 
@@ -554,6 +572,9 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Services
 
             foreach (var tt in filteredTasks)
             {
+                // Another candidate in this pass may just have discovered a site-wide hold.
+                if (mode == DownloadTaskStartMode.AutoStart && DownloaderManager.AccessRestriction(tt.ThirdPartyId) != null)
+                    continue;
                 // Fill all available slots in FIFO order. After a successful start, the remaining
                 // tasks stay queued instead of StopOthers evicting the task this batch just started.
                 // A full account must not hide a later candidate belonging to a different account.
@@ -605,6 +626,8 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Services
             var pendingTasks = targetTasks.Except(startedTasks).ToList();
             foreach (var ot in pendingTasks)
             {
+                if (mode == DownloadTaskStartMode.AutoStart && DownloaderManager.AccessRestriction(ot.ThirdPartyId) != null)
+                    continue;
                 Task<bool> ResetIdleDownloader()
                 {
                     var dd = DownloaderManager[ot.Id];

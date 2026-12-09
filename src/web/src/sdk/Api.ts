@@ -2643,6 +2643,7 @@ export interface BakabaseInsideWorldBusinessComponentsDownloaderAbstractionsMode
   status: BakabaseInsideWorldBusinessComponentsDownloaderAbstractionsModelsConstantsDownloadTaskStatus;
   downloadPath: string;
   current?: string;
+  accessRestriction?: BakabaseModulesDownloaderModelsTasksDownloadAccessRestriction;
   fileVerification?: BakabaseInsideWorldBusinessComponentsDownloaderAbstractionsModelsDownloadFileVerification;
   /** @format int32 */
   failureTimes: number;
@@ -6503,6 +6504,12 @@ export interface BakabaseModulesDownloaderCloudSourceAvailabilityResult {
   expiresAt: string;
 }
 
+export interface BakabaseModulesDownloaderModelsTasksDownloadAccessRestriction {
+  /** @format date-time */
+  retryAt: string;
+  reason: string;
+}
+
 export interface BakabaseModulesDownloaderModelsTasksDownloadTask {
   id: string;
   category: string;
@@ -6519,6 +6526,7 @@ export interface BakabaseModulesDownloaderModelsTasksDownloadTask {
   files: string[];
   status: string;
   stage?: string;
+  accessRestriction?: BakabaseModulesDownloaderModelsTasksDownloadAccessRestriction;
   /** @format double */
   progress?: number;
   /** @format int64 */

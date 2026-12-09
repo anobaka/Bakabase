@@ -162,8 +162,8 @@ public sealed class ExHentaiClientRetryTests
         };
         var client = BuildClient(handler);
 
-        var error = await Assert.ThrowsExactlyAsync<InvalidDataException>(() => client.DownloadImage(PageUrl));
-        StringAssert.Contains(error.Message, "access banned or rate limited");
+        var error = await Assert.ThrowsExactlyAsync<ThirdPartyAccessRestrictedException>(() => client.DownloadImage(PageUrl));
+        await Assert.ThrowsExactlyAsync<ThirdPartyAccessRestrictedException>(() => client.DownloadImage(PageUrl));
         Assert.IsFalse(error.Message.Contains(handler.PageHtml, StringComparison.Ordinal),
             "Safe diagnostics must not return the response body.");
         Assert.AreEqual(1, handler.PageRequests);

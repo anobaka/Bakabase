@@ -15568,6 +15568,7 @@ export interface components {
             status: components["schemas"]["Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Models.Constants.DownloadTaskStatus"];
             downloadPath: string;
             current?: string;
+            accessRestriction?: components["schemas"]["Bakabase.Modules.Downloader.Models.Tasks.DownloadAccessRestriction"];
             fileVerification?: components["schemas"]["Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Models.DownloadFileVerification"];
             /** Format: int32 */
             failureTimes: number;
@@ -18799,6 +18800,11 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        "Bakabase.Modules.Downloader.Models.Tasks.DownloadAccessRestriction": {
+            /** Format: date-time */
+            retryAt: string;
+            reason: string;
+        };
         "Bakabase.Modules.Downloader.Models.Tasks.DownloadTask": {
             id: string;
             category: string;
@@ -18815,6 +18821,7 @@ export interface components {
             files: string[];
             status: string;
             stage?: string;
+            accessRestriction?: components["schemas"]["Bakabase.Modules.Downloader.Models.Tasks.DownloadAccessRestriction"];
             /** Format: double */
             progress?: number;
             /** Format: int64 */

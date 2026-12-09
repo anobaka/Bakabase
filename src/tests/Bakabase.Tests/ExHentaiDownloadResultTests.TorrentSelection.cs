@@ -1,3 +1,4 @@
+using Bakabase.Modules.ThirdParty.Abstractions.Http;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -180,13 +181,29 @@ public sealed partial class ExHentaiDownloadResultTests
     }
 
     [TestMethod]
+    public async Task SourceRateLimitStopsBeforeTryingAnotherTorrentCandidate()
+    {
+        var candidates = new[] {new TorrentCandidate(1, 2000, 1, 0), new TorrentCandidate(2, 1000, 1, 0)};
+        using var handler = new TorrentSelectionHandler(candidates, _metadata)
+        {
+            Respond = (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests))
+        };
+        using var producer = await BuildTorrentSelectionProducer(handler);
+
+        await Assert.ThrowsExceptionAsync<ThirdPartyAccessRestrictedException>(() => RunTorrentSelectionProducer(producer));
+
+        CollectionAssert.AreEqual(new[] {1}, handler.Attempts.ToArray());
+        Assert.AreEqual(0, (await _results.GetByTaskAsync(10)).Count);
+    }
+
+    [TestMethod]
     public async Task AllCandidateFailuresRetainAnEarlierTransientHttpFailureForTaskRetry()
     {
         var candidates = new[] {new TorrentCandidate(1, 2000, 1, 0), new TorrentCandidate(2, 1000, 1, 0)};
         using var handler = new TorrentSelectionHandler(candidates, _metadata)
         {
             Respond = (candidate, _) => Task.FromResult(candidate.Id == 1
-                ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                ? new HttpResponseMessage(HttpStatusCode.BadGateway)
                 : TorrentHtmlError())
         };
         using var producer = await BuildTorrentSelectionProducer(handler);
@@ -194,7 +211,7 @@ public sealed partial class ExHentaiDownloadResultTests
         var error = await Assert.ThrowsExceptionAsync<AggregateException>(() => RunTorrentSelectionProducer(producer));
 
         CollectionAssert.AreEqual(new[] {1, 2}, handler.Attempts.ToArray());
-        Assert.AreEqual(HttpStatusCode.TooManyRequests, ((HttpRequestException)error.InnerExceptions[0]).StatusCode);
+        Assert.AreEqual(HttpStatusCode.BadGateway, ((HttpRequestException)error.InnerExceptions[0]).StatusCode);
         Assert.IsInstanceOfType<InvalidDataException>(error.InnerExceptions[1]);
         Assert.IsTrue(TransientNetworkError.IsTransient(error));
         Assert.AreEqual(0, (await _results.GetByTaskAsync(10)).Count);

@@ -223,7 +223,8 @@ public sealed class UserStorageConsumerTests
         var app = _services.GetRequiredService<AppService>();
         var directory = Path.Combine(Path.GetFullPath(app.AppDataDirectory), "acquisition", acquisitionId.ToString(), "platform");
         var helper = new ExHentaiDownloaderHelper(_services.GetRequiredService<IBOptionsManager<ExHentaiOptions>>(),
-            _services.GetRequiredService<IDownloaderLocalizer>(), new HttpClient(), _policy, app, _services.GetRequiredService<IBOptions<DownloaderGlobalOptions>>());
+            _services.GetRequiredService<IDownloaderLocalizer>(), _services.GetRequiredService<IHttpClientFactory>(),
+            _policy, app, _services.GetRequiredService<IBOptions<DownloaderGlobalOptions>>(), new());
         var input = new DownloadTaskAddInputModel
         {
             ThirdPartyId = ThirdPartyId.ExHentai, Type = (int) ExHentaiDownloadTaskType.SingleWork,

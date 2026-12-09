@@ -24,6 +24,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
+using Bakabase.Modules.ThirdParty.Abstractions.Http;
 
 namespace Bakabase.InsideWorld.Business.Components.Downloader.Components
 {
@@ -52,6 +53,11 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components
         private readonly BTaskManager _bTaskManager;
 
         private readonly ILogger<DownloaderManager> _logger;
+
+        internal ThirdPartyAccessRestriction? AccessRestriction(ThirdPartyId source) =>
+            _accessRestrictions?.Get(source);
+
+        private readonly ThirdPartyAccessRestrictions? _accessRestrictions;
 
         public string? StorageBlockReason(string path) =>
             _serviceProvider.GetService<DownloadStorageAdmission>()?.BlockReason(path);
@@ -131,6 +137,7 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components
             IDownloaderFactory downloaderFactory, BTaskManager bTaskManager)
         {
             _serviceProvider = serviceProvider;
+            _accessRestrictions = serviceProvider.GetService<ThirdPartyAccessRestrictions>();
             _localizer = localizer;
             _logger = logger;
             _downloaderFactory = downloaderFactory;
@@ -408,7 +415,26 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components
             await using (lease)
             {
                 if (validateUnderOwnerLease != null) await validateUnderOwnerLease();
-                return await TryStartOwnedTask(task, stopConflicts, startAutomatically, preparedRetryOperationId, handoffPreparedPayloadOnly);
+                try
+                {
+                    return await TryStartOwnedTask(task, stopConflicts, startAutomatically, preparedRetryOperationId, handoffPreparedPayloadOnly);
+                }
+                catch (ThirdPartyAccessRestrictedException)
+                {
+                    // A conditional start binds an owner-specific permission to this attempt only.
+                    if (validateUnderOwnerLease != null)
+                        throw new InvalidOperationException("DOWNLOAD_START_SOURCE_BUSY");
+                    if (!startAutomatically)
+                    {
+                        // StartCore already enabled stopped/failed tasks. An explicit restart of a
+                        // completed task must also remain queued after the caller receives success.
+                        await scope.ServiceProvider.GetRequiredService<BakabaseDbContext>().DownloadTasks
+                            .Where(t => t.Id == task.Id && t.Status == DownloadTaskDbModelStatus.Complete)
+                            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, DownloadTaskDbModelStatus.InProgress));
+                        Forget(task.Id);
+                    }
+                    return BaseResponseBuilder.Ok;
+                }
             }
         }
 
@@ -446,19 +472,21 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components
                 return BaseResponseBuilder.BuildBadRequest(ex.Message);
             }
             if (preparedRetryOperationId != null) task.BindPreparedRetry(preparedRetryOperationId, handoffPreparedPayloadOnly);
-            var helper = _downloaderFactory.GetHelper(task.ThirdPartyId, task.Type);
-            var validation = await helper.ValidateOptionsAsync();
-            if (!validation.IsSuccess())
-            {
-                return validation;
-            }
-
             // Task/owner locks protect identities and options; this separate source gate protects
             // the shared capacity across concurrent manual and automatic starts. Status callbacks
             // only request a queue pass and never await it, so draining a conflict cannot reenter it.
             var sourceGate = _sourceStartLocks.GetOrAdd(task.ThirdPartyId, _ => new SemaphoreSlim(1, 1));
             await sourceGate.WaitAsync();
-            try { return await TryStartWithinSourceCapacity(task, stopConflicts); }
+            try
+            {
+                // Serialize the first probe with other starts of this source. A newly reported
+                // cooldown must be visible before a second task sends its validation request.
+                _accessRestrictions?.ThrowIfRestricted(task.ThirdPartyId);
+                var helper = _downloaderFactory.GetHelper(task.ThirdPartyId, task.Type);
+                var validation = await helper.ValidateOptionsAsync();
+                if (!validation.IsSuccess()) return validation;
+                return await TryStartWithinSourceCapacity(task, stopConflicts);
+            }
             finally { sourceGate.Release(); }
         }
 

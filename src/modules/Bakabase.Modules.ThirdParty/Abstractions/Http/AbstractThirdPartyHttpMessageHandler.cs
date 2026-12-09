@@ -20,6 +20,9 @@ namespace Bakabase.Modules.ThirdParty.Abstractions.Http
         /// </summary>
         public static readonly HttpRequestOptionsKey<string> Cookie = new("ThirdParty.Cookie");
 
+        /// <summary>Probe an explicitly supplied cookie without reading or updating the account's cookie jar.</summary>
+        public static readonly HttpRequestOptionsKey<bool> IsolateCookies = new("ThirdParty.IsolateCookies");
+
         /// <summary>Do not add configured Referer or extra headers to this request.</summary>
         public static readonly HttpRequestOptionsKey<bool> SkipConfiguredHeaders = new("ThirdParty.SkipConfiguredHeaders");
 
@@ -38,6 +41,7 @@ namespace Bakabase.Modules.ThirdParty.Abstractions.Http
     {
         private readonly ThirdPartyHttpRequestLogger _logger;
         private readonly IThirdPartyCookieContainer? _cookieContainer;
+        private readonly ThirdPartyAccessRestrictions? _accessRestrictions;
         private ThirdPartyId ThirdPartyId { get; }
         private readonly object _requestGate = new();
         private int _activeRequests;
@@ -51,11 +55,13 @@ namespace Bakabase.Modules.ThirdParty.Abstractions.Http
         /// </summary>
         protected string CookieContainerKeyPrefix => $"{ThirdPartyId}:";
 
-        protected AbstractThirdPartyHttpMessageHandler(ThirdPartyHttpRequestLogger logger, ThirdPartyId thirdPartyId, BakabaseWebProxy webProxy, TOptions options, IThirdPartyCookieContainer? cookieContainer = null)
+        protected AbstractThirdPartyHttpMessageHandler(ThirdPartyHttpRequestLogger logger, ThirdPartyId thirdPartyId, BakabaseWebProxy webProxy, TOptions options, IThirdPartyCookieContainer? cookieContainer = null,
+            ThirdPartyAccessRestrictions? accessRestrictions = null)
         {
             _logger = logger;
             ThirdPartyId = thirdPartyId;
             _cookieContainer = cookieContainer;
+            _accessRestrictions = accessRestrictions;
             _options = options;
             // Bound to this source rather than using the global proxy directly, so a downloader can be
             // routed differently from the rest. Falls back to the global setting when it has no override.
@@ -89,6 +95,14 @@ namespace Bakabase.Modules.ThirdParty.Abstractions.Http
             }
         }
 
+        protected virtual bool CanReportAccessRestriction(Uri? uri) => true;
+        protected virtual Func<string, TimeSpan?>? ReadRestrictionDelay => null;
+
+        private Task CheckResponseAccessAsync(HttpRequestMessage request, HttpResponseMessage response, CancellationToken ct) =>
+            _accessRestrictions != null && CanReportAccessRestriction(response.RequestMessage?.RequestUri ?? request.RequestUri)
+                ? _accessRestrictions.ThrowIfHttpRestrictedAsync(ThirdPartyId, response, ReadRestrictionDelay, ct)
+                : Task.CompletedTask;
+
         protected virtual void BeforeRequesting(HttpRequestMessage request, CancellationToken ct)
         {
             _populateRequest(request);
@@ -116,7 +130,16 @@ namespace Bakabase.Modules.ThirdParty.Abstractions.Http
                     Options.UserAgent ?? IThirdPartyHttpClientOptions.DefaultUserAgent);
             }
 
-            if (!request.Headers.Contains("Cookie"))
+            if (UsesIsolatedCookies(request))
+            {
+                request.Headers.Remove("Cookie");
+                if (request.Options.TryGetValue(ThirdPartyRequestOptions.Cookie, out var supplied) &&
+                    !string.IsNullOrWhiteSpace(supplied))
+                {
+                    request.Headers.Add("Cookie", supplied);
+                }
+            }
+            else if (!request.Headers.Contains("Cookie"))
             {
                 var (accountKey, cookie) = GetRequestCookieInfo(request);
                 if (_cookieContainer != null && request.RequestUri != null)
@@ -157,9 +180,12 @@ namespace Bakabase.Modules.ThirdParty.Abstractions.Http
             }
         }
 
+        private static bool UsesIsolatedCookies(HttpRequestMessage request) =>
+            request.Options.TryGetValue(ThirdPartyRequestOptions.IsolateCookies, out var isolated) && isolated;
+
         private void _processResponse(HttpRequestMessage request, HttpResponseMessage response)
         {
-            if (_cookieContainer != null && request.RequestUri != null)
+            if (_cookieContainer != null && request.RequestUri != null && !UsesIsolatedCookies(request))
             {
                 var (accountKey, cookie) = GetRequestCookieInfo(request);
                 _cookieContainer.ProcessResponse(
@@ -187,6 +213,7 @@ namespace Bakabase.Modules.ThirdParty.Abstractions.Http
                 lock (_requestGate)
                 {
                     ct.ThrowIfCancellationRequested();
+                    _accessRestrictions?.ThrowIfRestricted(ThirdPartyId);
                     if (_activeRequests < NormalizeConcurrency(_options.MaxConcurrency))
                     {
                         _activeRequests++;
@@ -252,12 +279,14 @@ namespace Bakabase.Modules.ThirdParty.Abstractions.Http
                 WaitForRequestStartAsync(cancellationToken).GetAwaiter().GetResult();
                 if (request.Options.TryGetValue(ThirdPartyRequestOptions.BeforeSend, out var beforeSend))
                     beforeSend(cancellationToken).GetAwaiter().GetResult();
+                _accessRestrictions?.ThrowIfRestricted(ThirdPartyId);
                 var redactExceptionDetails = request.Options.TryGetValue(ThirdPartyRequestOptions.RequestLogKey,
                     out var requestLogKey);
                 var response = _logger.Capture(ThirdPartyId, () => base.Send(request, cancellationToken),
                     redactExceptionDetails ? requestLogKey : request.RequestUri?.ToString(),
                     ct: cancellationToken, redactExceptionDetails: redactExceptionDetails);
                 _processResponse(request, response);
+                CheckResponseAccessAsync(request, response, cancellationToken).GetAwaiter().GetResult();
                 return response;
             }
             finally
@@ -276,6 +305,7 @@ namespace Bakabase.Modules.ThirdParty.Abstractions.Http
                 await WaitForRequestStartAsync(cancellationToken).ConfigureAwait(false);
                 if (request.Options.TryGetValue(ThirdPartyRequestOptions.BeforeSend, out var beforeSend))
                     await beforeSend(cancellationToken).ConfigureAwait(false);
+                _accessRestrictions?.ThrowIfRestricted(ThirdPartyId);
                 // Capacity covers the existing SendAsync boundary (response headers), not body reads.
                 // Never hold the scheduling lock while the network is pending: slow headers must not
                 // serialize every request regardless of MaxConcurrency.
@@ -286,6 +316,7 @@ namespace Bakabase.Modules.ThirdParty.Abstractions.Http
                     redactExceptionDetails ? requestLogKey : request.RequestUri?.ToString(),
                     ct: cancellationToken, redactExceptionDetails: redactExceptionDetails).ConfigureAwait(false);
                 _processResponse(request, response);
+                await CheckResponseAccessAsync(request, response, cancellationToken).ConfigureAwait(false);
                 return response;
             }
             finally

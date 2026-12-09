@@ -17,6 +17,7 @@ using Bakabase.InsideWorld.Models.Constants;
 using Bootstrap.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Bakabase.Modules.ThirdParty.Abstractions.Http;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Extensions;
 
@@ -532,6 +533,15 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components.Downloa
                         Current = null;
                         Status = DownloaderStatus.Failed;
                     }
+                }
+                catch (ThirdPartyAccessRestrictedException)
+                {
+                    // The next queue pass resumes this checkpoint once the source reopens.
+                    // Preserve an explicit stop that raced the response.
+                    Current = null;
+                    Message = BuildNoticesMessage();
+                    StoppedBy ??= DownloaderStopBy.Defer;
+                    Status = DownloaderStatus.Stopped;
                 }
                 catch (DownloadDeferredException)
                 {

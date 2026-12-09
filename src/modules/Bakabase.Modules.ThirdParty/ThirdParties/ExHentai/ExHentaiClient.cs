@@ -3,6 +3,8 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Bakabase.Abstractions.Components.Configuration;
 using Bakabase.Abstractions.Components.Network;
+using Bakabase.InsideWorld.Models.Constants;
+using Bakabase.Modules.ThirdParty.Abstractions.Http;
 using Bakabase.Modules.ThirdParty.ThirdParties.ExHentai.Models;
 using Bakabase.Modules.ThirdParty.ThirdParties.ExHentai.Models.Constants;
 using Bakabase.Modules.ThirdParty.ThirdParties.ExHentai.Models.RequestModels;
@@ -15,35 +17,40 @@ namespace Bakabase.Modules.ThirdParty.ThirdParties.ExHentai
     public partial class ExHentaiClient : BakabaseHttpClient
     {
         public const string Domain = "https://exhentai.org/";
+        private readonly ThirdPartyAccessRestrictions _accessRestrictions;
         private readonly SemaphoreSlim _lock = new(1, 1);
         protected override string HttpClientName => InternalOptions.HttpClientNames.ExHentai;
 
-        public ExHentaiClient(IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory) : base(
+        public ExHentaiClient(IHttpClientFactory httpClientFactory, ILoggerFactory loggerFactory,
+            ThirdPartyAccessRestrictions? accessRestrictions = null) : base(
             httpClientFactory, loggerFactory)
         {
+            _accessRestrictions = accessRestrictions ?? new ThirdPartyAccessRestrictions();
         }
 
         public async Task<ExHentaiConnectionStatus> CheckStatus()
         {
             try
             {
-                var rsp = await HttpClient.GetAsync(Domain);
+                using var request = new HttpRequestMessage(HttpMethod.Get, Domain);
+                using var rsp = await SendSourceRequestAsync(request, CancellationToken.None);
                 if (rsp.StatusCode == HttpStatusCode.Redirect)
                 {
                     return ExHentaiConnectionStatus.InvalidCookie;
                 }
 
                 var html = await rsp.Content.ReadAsStringAsync();
-                if (IsBanned(html))
-                {
-                    return ExHentaiConnectionStatus.IpBanned;
-                }
+                ExHentaiAccessRestriction.ThrowIfRestricted(_accessRestrictions, rsp, html);
 
                 var cq = new CQ(html);
                 if (cq[".nbw"]?.Text()?.Trim() == "Front Page")
                 {
                     return ExHentaiConnectionStatus.Ok;
                 }
+            }
+            catch (ThirdPartyAccessRestrictedException)
+            {
+                return ExHentaiConnectionStatus.IpBanned;
             }
             catch (Exception e)
             {
@@ -61,16 +68,18 @@ namespace Bakabase.Modules.ThirdParty.ThirdParties.ExHentai
         private async Task<string> GetHtmlAsync(HttpClient client, string url, CancellationToken ct = default)
             => (await GetExHentaiPageAsync(ValidateImageRequestUri(url), null, ct)).Html;
 
-        private static void ThrowIfBanned(string html)
+        private async Task<HttpResponseMessage> SendSourceRequestAsync(HttpRequestMessage request, CancellationToken ct,
+            HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
         {
-            // Your IP address has been temporarily banned for excessive pageloads which indicates that you are using automated mirroring/harvesting software. The ban expires in 16 minutes and 38 seconds
-            if (IsBanned(html))
-            {
-                throw new Exception($"ExHentai banned us: {html}");
-            }
+            ct.ThrowIfCancellationRequested();
+            _accessRestrictions.ThrowIfRestricted(ThirdPartyId.ExHentai);
+            var response = await HttpClient.SendAsync(request, completion, ct);
+            response.RequestMessage ??= request;
+            if (ExHentaiAccessRestriction.IsSourceUri(response.RequestMessage.RequestUri))
+                await _accessRestrictions.ThrowIfHttpRestrictedAsync(ThirdPartyId.ExHentai, response,
+                    ExHentaiAccessRestriction.ReadBodyDelay, ct);
+            return response;
         }
-
-        private static bool IsBanned(string html) => html.StartsWith("Your") && html.Contains("banned");
 
         public async Task<ExHentaiList> ParseList(string url, CancellationToken ct = default,
             bool includeMetadata = true)
