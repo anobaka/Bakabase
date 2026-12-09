@@ -213,13 +213,18 @@ it("fires canvas-confetti from the clicked button origin for both cover like tri
     1,
     expect.objectContaining({
       disableForReducedMotion: true,
+      flat: true,
       origin: { x: 0.5, y: 0.5 },
+      shapes: expect.arrayContaining([
+        expect.objectContaining({ type: "path", path: expect.stringContaining("M1 21h4V9H1v12z") }),
+      ]),
     }),
   );
   expect(confettiMock).toHaveBeenNthCalledWith(
     2,
     expect.objectContaining({
       disableForReducedMotion: true,
+      flat: true,
       origin: { x: 0.215, y: 0.25 },
     }),
   );
