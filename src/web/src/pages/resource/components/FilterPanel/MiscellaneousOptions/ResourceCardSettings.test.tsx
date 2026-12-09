@@ -66,7 +66,7 @@ it("saves each cover control independently and reflects the choice in the previe
   expect(badgeRow).toContainElement(card.getByTitle("healthScore.label.scoreTip"));
   expect(badgeRow).not.toContainElement(likes());
   expect(likes()).toHaveTextContent("3");
-  expect(likes()!.parentElement!.querySelectorAll(".resource-cover-action-button")).toHaveLength(2);
+  expect(likes()!.parentElement!.lastElementChild).toBe(likes());
   const expected = { ...resource };
   for (const [label, key, findBadge] of [
     ["resource.detailLayout.section.rating", "hideCoverRating", rating],

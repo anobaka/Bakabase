@@ -79,28 +79,29 @@ export default function ResourceCardPreview({
             </div>
             <div className="resource-card-settings__cover-footer">
               <div className="resource-cover-actions">
-                {(properties.length > 0 || options?.inlineDisplayName) && (
-                  <div className="resource-card-settings__sample-properties resource-cover-properties" style={{ fontSize }}>
-                    {properties.map(p => <span key={p.key} title={p.name}>{p.sample}</span>)}
-                    {options?.inlineDisplayName && <strong className="resource-card-settings__inline-title">{title}</strong>}
-                  </div>
-                )}
                 <span aria-hidden className="resource-cover-playback">
                   <span className="resource-cover-action-button inline-flex items-center justify-center rounded-medium bg-default text-default-foreground">
                     <AiOutlinePlayCircle className="text-2xl" />
                   </span>
                 </span>
-                {!options?.hideCoverLikes && (
-                  <span
-                    aria-label={t<string>("resource.detail.likes", { count: sampleLikeCount })}
-                    className="resource-cover-action-button resource-cover-like rounded-medium"
-                    data-liked="true"
-                    role="img"
-                    title={t<string>("resource.detailLayout.section.likeCount")}
-                  >
-                    <CoverLikeContents count={sampleLikeCount} />
-                  </span>
-                )}
+                <div className="resource-cover-info">
+                  {properties.map(p => (
+                    <span className="resource-card-settings__sample-property" key={p.key} style={{ fontSize }} title={p.name}>
+                      {p.sample}
+                    </span>
+                  ))}
+                  {options?.inlineDisplayName && <strong className="resource-card-settings__inline-title">{title}</strong>}
+                  {!options?.hideCoverLikes && (
+                    <span
+                      aria-label={t<string>("resource.detail.likes", { count: sampleLikeCount })}
+                      className="resource-cover-action-button resource-cover-like rounded-medium"
+                      role="img"
+                      title={t<string>("resource.detailLayout.section.likeCount")}
+                    >
+                      <CoverLikeContents count={sampleLikeCount} />
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>

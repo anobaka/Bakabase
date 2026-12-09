@@ -109,6 +109,7 @@ type TooltipPlacement =
 type Props = {
   resource: ResourceModel;
   observeListCard?: (node: Element, resource: ResourceModel) => () => void;
+  onCardResize?: () => void;
   sourceTabId?: string;
   sourceTabName?: string;
   biggerCoverPlacement?: TooltipPlacement;
@@ -303,6 +304,15 @@ const Resource = React.forwardRef((props: Props, ref) => {
   // Keep a ref to the latest resource to avoid stale closure in reload
   const resourceRef = useRef(resource);
   const cardRef = useRef<HTMLDivElement>(null);
+  const { onCardResize } = props;
+  React.useEffect(() => {
+    if (!cardRef.current || !onCardResize || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(onCardResize);
+
+    observer.observe(cardRef.current);
+    return () => observer.disconnect();
+  }, [onCardResize]);
+
   React.useEffect(() => {
     if (cardRef.current && !resource.seenInList) {
       return props.observeListCard?.(cardRef.current, resource);
@@ -518,182 +528,6 @@ const Resource = React.forwardRef((props: Props, ref) => {
           )}
         </div>
         <div className="resource-cover-footer resource-cover-actions">
-          {(displayPropertyKeys.length > 0 || inlineDisplayName) && (
-            <div
-              className={
-                "resource-cover-properties pointer-events-auto inline-flex min-w-0 flex-col items-end gap-1 overflow-hidden"
-              }
-            >
-              {displayPropertyKeys.flatMap((dpk) => {
-                const style: CSSProperties = {};
-
-                let bizValue: any | undefined;
-                let bizValueType: StandardValueType | undefined;
-                let propertyType: PropertyType | undefined;
-                let propertyDbValue: any;
-
-                try {
-                  switch (dpk.pool) {
-                    case PropertyPool.Internal:
-                      switch (dpk.id) {
-                        case ResourceProperty.CollectionMulti:
-                          // One chip per collection. Rule members are in here too — the server does
-                          // not distinguish, because a member is a member.
-                          if (resource.collections && resource.collections.length > 0) {
-                            return resource.collections.map((c) => {
-                              const cStyle: CSSProperties = {};
-
-                              if (c.color) {
-                                cStyle.color = c.color;
-                                cStyle.backgroundColor = autoBackgroundColor(c.color);
-                              }
-
-                              return (
-                                <Chip
-                                  key={`${dpk.pool}-${dpk.id}-${c.id}`}
-                                  className={"h-auto w-fit resource-display-property-chip"}
-                                  radius={"sm"}
-                                  size={"sm"}
-                                  style={cStyle}
-                                  variant={"flat"}
-                                >
-                                  <StandardValueRenderer
-                                    type={StandardValueType.String}
-                                    value={c.name}
-                                    variant="light"
-                                  />
-                                </Chip>
-                              );
-                            });
-                          }
-
-                          return [];
-                        case ResourceProperty.MediaLibraryV2:
-                        case ResourceProperty.MediaLibraryV2Multi:
-                          // Render multiple chips for multiple media libraries
-                          if (resource.mediaLibraries && resource.mediaLibraries.length > 0) {
-                            return resource.mediaLibraries.map((ml) => {
-                              const mlStyle: CSSProperties = {};
-
-                              if (ml.color) {
-                                mlStyle.color = ml.color;
-                                mlStyle.backgroundColor = autoBackgroundColor(ml.color);
-                              }
-
-                              return (
-                                <Chip
-                                  key={`${dpk.pool}-${dpk.id}-${ml.id}`}
-                                  className={"h-auto w-fit resource-display-property-chip"}
-                                  radius={"sm"}
-                                  size={"sm"}
-                                  style={mlStyle}
-                                  variant={"flat"}
-                                >
-                                  <StandardValueRenderer
-                                    type={StandardValueType.String}
-                                    value={ml.name}
-                                    variant="light"
-                                  />
-                                </Chip>
-                              );
-                            });
-                          }
-                          // Fallback to legacy single value
-                          if (resource.mediaLibraryColor) {
-                            style.color = resource.mediaLibraryColor;
-                            style.backgroundColor = autoBackgroundColor(resource.mediaLibraryColor);
-                          }
-                          bizValue = resource.mediaLibraryName;
-                          bizValueType = StandardValueType.String;
-                          break;
-                        case ResourceProperty.CreatedAt:
-                          bizValue = moment(resource.createdAt).format("YYYY-MM-DD");
-                          bizValueType = StandardValueType.String;
-                          break;
-                        case ResourceProperty.LikeCount:
-                          bizValue = resource.likeCount ?? 0;
-                          bizValueType = StandardValueType.Decimal;
-                          break;
-                        case ResourceProperty.IsLiked:
-                          bizValue = (resource.likeCount ?? 0) > 0;
-                          bizValueType = StandardValueType.Boolean;
-                          break;
-                        case ResourceProperty.SeenInList:
-                          bizValue = !!resource.seenInList;
-                          bizValueType = StandardValueType.Boolean;
-                          break;
-                        case ResourceProperty.PlayedAt:
-                          if (resource.playedAt) {
-                            bizValue = resource.playedAt;
-                            bizValueType = StandardValueType.String;
-                          }
-                          break;
-                        case ResourceProperty.FileCreatedAt:
-                          bizValue = moment(resource.fileCreatedAt).format("YYYY-MM-DD");
-                          bizValueType = StandardValueType.String;
-                          break;
-                        case ResourceProperty.FileModifiedAt:
-                          bizValue = moment(resource.fileModifiedAt).format("YYYY-MM-DD");
-                          bizValueType = StandardValueType.String;
-                          break;
-                      }
-                      break;
-                    case PropertyPool.Reserved:
-                    case PropertyPool.Custom: {
-                      const property = resource.properties?.[dpk.pool as PropertyPool]?.[dpk.id];
-                      const selectedValue = resolveScopedValue(
-                        property?.values,
-                        valueScopePriority,
-                        scopePreferenceMap.get(`${dpk.pool}-${dpk.id}`),
-                        property?.profileScopePriority,
-                      );
-                      const rawBizValue =
-                        selectedValue?.aliasAppliedBizValue ?? selectedValue?.bizValue;
-
-                      propertyDbValue = selectedValue?.value;
-                      bizValueType = property?.bizValueType;
-                      propertyType = property?.type;
-                      bizValue =
-                        bizValueType != undefined
-                          ? convertFromApiValue(rawBizValue, bizValueType)
-                          : rawBizValue;
-                      break;
-                    }
-                  }
-                } catch (error) {
-                  console.warn(`[Resource:${resource.id}] error rendering display property`, error);
-                }
-
-                if (bizValue == undefined || bizValueType == undefined) {
-                  return [];
-                }
-
-                return [
-                  <Chip
-                    key={`${dpk.pool}-${dpk.id}`}
-                    className={"h-auto w-fit resource-display-property-chip"}
-                    radius={"sm"}
-                    size={"sm"}
-                    style={style}
-                    variant={"flat"}
-                  >
-                    <CoverPropertyValue
-                      dbValue={propertyDbValue}
-                      definition={
-                        dpk.pool === PropertyPool.Custom
-                          ? coverPropertyDefinitions?.get(dpk.id)
-                          : undefined
-                      }
-                      propertyType={propertyType}
-                      type={bizValueType}
-                      value={bizValue}
-                    />
-                  </Chip>,
-                ];
-              })}
-              {inlineDisplayName && renderDisplayNameAndTags(true)}
-            </div>
-          )}
           {resource.hasLocalPath ? (
             <PlayControl
               ref={playControlRef}
@@ -728,20 +562,190 @@ const Resource = React.forwardRef((props: Props, ref) => {
               </Tooltip>
             </div>
           )}
-          {props.observeListCard && (
-            <CoverLikeButton
-              resource={resource}
-              onLikeCount={(count) => {
-                if (
-                  resourceRef.current.id === resource.id &&
-                  sameResourceOwner(resourceRef.current.owner, resource.owner)
-                ) {
-                  resourceRef.current.likeCount = count;
-                  forceUpdate();
+          <div className="resource-cover-info">
+            {displayPropertyKeys.flatMap((dpk) => {
+              const style: CSSProperties = {};
+
+              let bizValue: any | undefined;
+              let bizValueType: StandardValueType | undefined;
+              let propertyType: PropertyType | undefined;
+              let propertyDbValue: any;
+
+              try {
+                switch (dpk.pool) {
+                  case PropertyPool.Internal:
+                    switch (dpk.id) {
+                      case ResourceProperty.CollectionMulti:
+                        // One chip per collection. Rule members are in here too — the server does
+                        // not distinguish, because a member is a member.
+                        if (resource.collections && resource.collections.length > 0) {
+                          return resource.collections.map((c) => {
+                            const cStyle: CSSProperties = {};
+
+                            if (c.color) {
+                              cStyle.color = c.color;
+                              cStyle.backgroundColor = autoBackgroundColor(c.color);
+                            }
+
+                            return (
+                              <Chip
+                                key={`${dpk.pool}-${dpk.id}-${c.id}`}
+                                className={"h-auto w-fit resource-display-property-chip"}
+                                radius={"sm"}
+                                size={"sm"}
+                                style={cStyle}
+                                variant={"flat"}
+                              >
+                                <StandardValueRenderer
+                                  type={StandardValueType.String}
+                                  value={c.name}
+                                  variant="light"
+                                />
+                              </Chip>
+                            );
+                          });
+                        }
+
+                        return [];
+                      case ResourceProperty.MediaLibraryV2:
+                      case ResourceProperty.MediaLibraryV2Multi:
+                        // Render multiple chips for multiple media libraries
+                        if (resource.mediaLibraries && resource.mediaLibraries.length > 0) {
+                          return resource.mediaLibraries.map((ml) => {
+                            const mlStyle: CSSProperties = {};
+
+                            if (ml.color) {
+                              mlStyle.color = ml.color;
+                              mlStyle.backgroundColor = autoBackgroundColor(ml.color);
+                            }
+
+                            return (
+                              <Chip
+                                key={`${dpk.pool}-${dpk.id}-${ml.id}`}
+                                className={"h-auto w-fit resource-display-property-chip"}
+                                radius={"sm"}
+                                size={"sm"}
+                                style={mlStyle}
+                                variant={"flat"}
+                              >
+                                <StandardValueRenderer
+                                  type={StandardValueType.String}
+                                  value={ml.name}
+                                  variant="light"
+                                />
+                              </Chip>
+                            );
+                          });
+                        }
+                        // Fallback to legacy single value
+                        if (resource.mediaLibraryColor) {
+                          style.color = resource.mediaLibraryColor;
+                          style.backgroundColor = autoBackgroundColor(resource.mediaLibraryColor);
+                        }
+                        bizValue = resource.mediaLibraryName;
+                        bizValueType = StandardValueType.String;
+                        break;
+                      case ResourceProperty.CreatedAt:
+                        bizValue = moment(resource.createdAt).format("YYYY-MM-DD");
+                        bizValueType = StandardValueType.String;
+                        break;
+                      case ResourceProperty.LikeCount:
+                        bizValue = resource.likeCount ?? 0;
+                        bizValueType = StandardValueType.Decimal;
+                        break;
+                      case ResourceProperty.IsLiked:
+                        bizValue = (resource.likeCount ?? 0) > 0;
+                        bizValueType = StandardValueType.Boolean;
+                        break;
+                      case ResourceProperty.SeenInList:
+                        bizValue = !!resource.seenInList;
+                        bizValueType = StandardValueType.Boolean;
+                        break;
+                      case ResourceProperty.PlayedAt:
+                        if (resource.playedAt) {
+                          bizValue = resource.playedAt;
+                          bizValueType = StandardValueType.String;
+                        }
+                        break;
+                      case ResourceProperty.FileCreatedAt:
+                        bizValue = moment(resource.fileCreatedAt).format("YYYY-MM-DD");
+                        bizValueType = StandardValueType.String;
+                        break;
+                      case ResourceProperty.FileModifiedAt:
+                        bizValue = moment(resource.fileModifiedAt).format("YYYY-MM-DD");
+                        bizValueType = StandardValueType.String;
+                        break;
+                    }
+                    break;
+                  case PropertyPool.Reserved:
+                  case PropertyPool.Custom: {
+                    const property = resource.properties?.[dpk.pool as PropertyPool]?.[dpk.id];
+                    const selectedValue = resolveScopedValue(
+                      property?.values,
+                      valueScopePriority,
+                      scopePreferenceMap.get(`${dpk.pool}-${dpk.id}`),
+                      property?.profileScopePriority,
+                    );
+                    const rawBizValue =
+                      selectedValue?.aliasAppliedBizValue ?? selectedValue?.bizValue;
+
+                    propertyDbValue = selectedValue?.value;
+                    bizValueType = property?.bizValueType;
+                    propertyType = property?.type;
+                    bizValue =
+                      bizValueType != undefined
+                        ? convertFromApiValue(rawBizValue, bizValueType)
+                        : rawBizValue;
+                    break;
+                  }
                 }
-              }}
-            />
-          )}
+              } catch (error) {
+                console.warn(`[Resource:${resource.id}] error rendering display property`, error);
+              }
+
+              if (bizValue == undefined || bizValueType == undefined) {
+                return [];
+              }
+
+              return [
+                <Chip
+                  key={`${dpk.pool}-${dpk.id}`}
+                  className={"h-auto w-fit resource-display-property-chip"}
+                  radius={"sm"}
+                  size={"sm"}
+                  style={style}
+                  variant={"flat"}
+                >
+                  <CoverPropertyValue
+                    dbValue={propertyDbValue}
+                    definition={
+                      dpk.pool === PropertyPool.Custom
+                        ? coverPropertyDefinitions?.get(dpk.id)
+                        : undefined
+                    }
+                    propertyType={propertyType}
+                    type={bizValueType}
+                    value={bizValue}
+                  />
+                </Chip>,
+              ];
+            })}
+            {inlineDisplayName && renderDisplayNameAndTags(true)}
+            {props.observeListCard && (
+              <CoverLikeButton
+                resource={resource}
+                onLikeCount={(count) => {
+                  if (
+                    resourceRef.current.id === resource.id &&
+                    sameResourceOwner(resourceRef.current.owner, resource.owner)
+                  ) {
+                    resourceRef.current.likeCount = count;
+                    forceUpdate();
+                  }
+                }}
+              />
+            )}
+          </div>
         </div>
       </div>
     );

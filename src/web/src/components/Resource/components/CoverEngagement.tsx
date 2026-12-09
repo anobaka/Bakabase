@@ -135,7 +135,6 @@ export function CoverLikeButton({
       isIconOnly
       aria-label={likeLabel}
       className="resource-cover-action-button resource-cover-like"
-      data-liked={likeCount > 0}
       isDisabled={disabled}
       title={likeLabel}
       variant="light"

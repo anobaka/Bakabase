@@ -77,20 +77,20 @@
   pointer-events: none;
 }
 
-.resource-cover-properties {
-  grid-area: 2 / 2;
-  justify-self: end;
-  margin-inline: 2px;
-  max-width: calc(100% - 4px);
-  max-height: 100cqw;
+.resource-cover-info {
+  display: flex;
+  flex: 1 1 min(3rem, 100%);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  min-width: 0;
+  gap: 4px;
 }
 
-.resource-cover-properties > * {
+.resource-cover-info > * {
+  min-width: 0;
   max-width: 100%;
-}
-
-.resource-cover-properties:empty {
-  display: none;
+  pointer-events: auto;
 }
 
 .resource-cover-badge > svg {
@@ -137,8 +137,8 @@
 .resource-cover-actions {
   --cover-action-size: 2.5rem;
   --cover-action-width: min(var(--cover-action-size), 50cqw);
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   align-self: stretch;
 }
@@ -150,49 +150,22 @@
   padding: 0;
 }
 
-.resource-cover-actions > .resource-cover-like {
-  grid-area: 2 / 3;
-  justify-self: end;
-}
-
-/* Keep the primary play control on the same baseline as likes when its
-   optional menu trigger needs a separate line. */
 .resource-cover-actions > .resource-cover-playback {
   position: relative;
   display: flex;
+  width: var(--cover-action-width);
   flex-wrap: wrap-reverse;
   align-items: flex-end;
-  justify-self: start;
-  grid-area: 2 / 1;
-  max-width: 50cqw;
   pointer-events: auto;
 }
 
-/* Leave room for property values beside playback, including on touch screens. */
-.resource-cover-actions:has(> .resource-cover-properties > *) > .resource-cover-playback {
-  width: var(--cover-action-width);
-}
-
-/* Keep the buttons the same width and give the values at least 40px to share the row. */
-@container (width >= 88px) {
-  .resource-cover-actions:has(> .resource-cover-properties > *):has(> .resource-cover-playback):has(> .resource-cover-like) {
-    --cover-action-width: min(var(--cover-action-size), calc((100cqw - 40px) / 2));
-  }
-}
-
-@container (width < 88px) {
-  .resource-cover-actions:has(> .resource-cover-playback):has(> .resource-cover-like)
-    > .resource-cover-properties {
-    grid-area: 1 / 1 / 2 / -1;
-  }
-}
-
 @media (hover: hover) {
-  .resource-cover-rectangle:not(:hover, :focus-within)
+  :is(.resource-cover-rectangle, .resource-card-settings__cover):not(:hover, :focus-within)
+    .resource-cover-actions
     .resource-cover-playback:not(:has([aria-expanded="true"], [data-bakabase-tooltip-open])),
-  .resource-cover-rectangle:not(:hover, :focus-within) .resource-cover-like[data-liked="false"] {
-    opacity: 0;
-    pointer-events: none;
+  :is(.resource-cover-rectangle, .resource-card-settings__cover):not(:hover):not(:has(:focus-visible, [data-focus-visible="true"]))
+    .resource-cover-like {
+    display: none;
   }
 }
 
