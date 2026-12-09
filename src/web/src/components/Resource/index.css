@@ -20,24 +20,22 @@
   position: relative;
   grid-area: 1 / 1;
   display: flex;
-  flex-flow: row-reverse wrap;
   align-items: flex-start;
-  gap: 4px;
+  min-width: 0;
   padding: 4px 4px 0;
   pointer-events: none;
 }
 
 .resource-cover-badges {
   display: flex;
-  flex: 1 1 68px;
+  flex: 1 1 auto;
   min-width: 0;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
 
-.resource-cover-badges > *,
-.resource-cover-operations {
+.resource-cover-badges > * {
   min-width: 0;
   max-width: 100%;
   pointer-events: auto;
@@ -50,7 +48,10 @@
 }
 
 .resource-cover-operations {
-  order: -1;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  max-width: calc(100% - 8px);
 }
 
 .resource-cover-badge {
@@ -177,6 +178,11 @@
 @container (max-width: 52px) {
   .resource-cover-header {
     padding-inline: 1px;
+  }
+
+  .resource-cover-operations {
+    right: 1px;
+    max-width: calc(100% - 2px);
   }
 
   .resource-cover-playback button {
