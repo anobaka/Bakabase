@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { MdThumbUpOffAlt } from "react-icons/md";
+import { LuThumbsUp } from "react-icons/lu";
 
 import { Button, Popover, toast } from "@/components/bakaui";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
@@ -63,8 +63,8 @@ export default function DetailLikeCount({
           <Button
             {...hoverProps}
             size="sm"
+            startContent={<LuThumbsUp aria-hidden className="text-sm text-warning" />}
             variant="light"
-            startContent={<MdThumbUpOffAlt aria-hidden />}
           >
             {t("resource.detail.likes", { count })}
           </Button>
