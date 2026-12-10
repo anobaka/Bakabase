@@ -1409,7 +1409,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
           style={
             fitContent && !grid
               ? {
-                  height: `min(${Math.min(
+                  height: `${Math.min(
                     maxContentHeight!,
                     Math.max(
                       MainLineHeight,
@@ -1417,7 +1417,8 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
                         ? contentHeight.height
                         : Math.max(1, root.filteredChildren.length || 6) * MainLineHeight,
                     ),
-                  )}px, 64dvh)`,
+                  )}px`,
+                  maxHeight: "64dvh",
                 }
               : undefined
           }
