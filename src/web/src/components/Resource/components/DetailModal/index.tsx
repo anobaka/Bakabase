@@ -384,7 +384,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
           );
         case "rating":
           return (
-            <div className="flex min-h-[40px] items-center justify-center rounded-xl border border-default-200/60 bg-default-50/50 px-3 py-1">
+            <div className="flex min-h-[40px] items-center justify-center rounded-xl border border-default-200/60 bg-default-50/50 px-2 py-1 [&_.rc-rate]:!flex [&_.rc-rate]:!flex-nowrap [&_.rc-rate]:!items-center [&_.rc-rate]:!text-[17px] [&_.rc-rate-star]:!mr-1 [&_.rc-rate-star:last-child]:!mr-0">
               <Properties
                 hidePropertyName
                 propertyClassNames={{ value: "justify-center" }}
