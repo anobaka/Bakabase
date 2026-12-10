@@ -156,26 +156,40 @@ export function useManagedResourceSearch(hookOptions?: ManagedResourceSearchHook
 
         useResourceEntitiesStore.getState().upsertMany(items, { mode: "full" });
         const itemKeys = items.map(resourceSelectionKey);
+        const existingKeys = mode === "replace" ? undefined : new Set(currentKeys.current);
+        const uniqueItemKeys = existingKeys
+          ? itemKeys.filter((key) => !existingKeys.has(key))
+          : itemKeys;
 
-        setResourceKeys((previous) =>
-          mode === "replace"
-            ? itemKeys
-            : mode === "append"
-              ? [...previous, ...itemKeys]
-              : [...itemKeys, ...previous],
-        );
+        setResourceKeys((previous) => {
+          if (mode === "replace") return itemKeys;
+          const seen = new Set(previous);
+          const fresh = itemKeys.filter((key) => !seen.has(key));
+
+          return mode === "append" ? [...previous, ...fresh] : [...fresh, ...previous];
+        });
         if (!keysOnly) {
-          setResourcesState((previous) =>
-            mode === "replace"
-              ? items
-              : mode === "append"
-                ? [...previous, ...items]
-                : [...items, ...previous],
-          );
+          setResourcesState((previous) => {
+            if (mode === "replace") return items;
+            const seen = new Set(previous.map(resourceSelectionKey));
+            const fresh = items.filter((item) => !seen.has(resourceSelectionKey(item)));
+
+            return mode === "append" ? [...previous, ...fresh] : [...fresh, ...previous];
+          });
         }
+        const appliedPageIndex = form.page || 1;
+
+        options?.onPageApplied?.({
+          mode,
+          pageIndex: appliedPageIndex,
+          pageSize: form.pageSize,
+          totalCount: result.totalCount,
+          keys: uniqueItemKeys,
+          addedCount: uniqueItemKeys.length,
+        });
         setResponse({
           listSessionId: form.listSessionId,
-          pageIndex: form.page || 1,
+          pageIndex: appliedPageIndex,
           pageSize: form.pageSize,
           totalCount: result.totalCount,
         });

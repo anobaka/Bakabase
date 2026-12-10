@@ -6,13 +6,14 @@ import type { SearchFilter, SearchFilterGroup } from "../../models";
 import type { FilterLayout } from "../Filter";
 
 import { useTranslation } from "react-i18next";
-import React, { useCallback, useRef, useState } from "react";
+import React, { Fragment, useCallback, useRef, useState } from "react";
 import { useUpdateEffect } from "react-use";
 import { DeleteOutlined, MoreOutlined } from "@ant-design/icons";
 import { TbFilterPlus } from "react-icons/tb";
 import { MdOutlineFilterAlt, MdOutlineFilterAltOff } from "react-icons/md";
 
 import { GroupCombinator } from "../../models";
+import CombinatorToggle from "../CombinatorToggle";
 import Filter from "../Filter";
 import FilterAddPopoverContent from "../FilterAddPopoverContent";
 
@@ -82,6 +83,7 @@ const FilterGroup = ({
   const groupRef = useRef(group);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [actionsPopoverOpen, setActionsPopoverOpen] = useState(false);
+  const [hoveredCombinator, setHoveredCombinator] = useState(false);
   // Track newly added filter index to auto-trigger property selector
   const [internalNewFilterIndex, setInternalNewFilterIndex] = useState<number | null>(null);
 
@@ -115,36 +117,9 @@ const FilterGroup = ({
     combinator,
   });
 
-  const renderCombinator = () => {
-    if (isSimpleMode) return null;
-    const isAnd = combinator === GroupCombinator.And;
-    const label = t<string>(
-      isAnd ? "resourceFilter.group.matchAll" : "resourceFilter.group.matchAny",
-    );
-
-    if (isReadonly) {
-      return (
-        <span className="inline-flex min-h-8 items-center text-xs font-medium text-default-600">
-          {label}
-        </span>
-      );
-    }
-
-    return (
-      <Button
-        aria-label={t<string>("resourceFilter.group.changeLogic", { logic: label })}
-        className="h-8 min-w-0 px-2 text-xs font-medium text-default-600"
-        size="sm"
-        title={t<string>("resourceFilter.group.logicHint")}
-        variant="flat"
-        onPress={() =>
-          changeGroup({ ...group, combinator: isAnd ? GroupCombinator.Or : GroupCombinator.And })
-        }
-      >
-        {label}
-      </Button>
-    );
-  };
+  const isAnd = combinator !== GroupCombinator.Or;
+  const toggleCombinator = () =>
+    changeGroup({ ...group, combinator: isAnd ? GroupCombinator.Or : GroupCombinator.And });
 
   const conditionElements: any[] = (filters || [])
     .map((f, i) => {
@@ -288,14 +263,23 @@ const FilterGroup = ({
   };
 
   const renderGroup = () => {
+    const hasMultiple = conditionElements.length >= 2;
+    const showHeader = (!isRoot && !isReadonly) || (!isRoot && isSimpleMode) || group.disabled;
+    const nestedBorderClass = isRoot
+      ? "w-full"
+      : `rounded-r-xl border-l-2 bg-default-50/50 p-2 pl-3 ${
+          hasMultiple && !isSimpleMode
+            ? isAnd
+              ? "border-primary/45"
+              : "border-warning/55"
+            : "border-default-200/70"
+        }`;
+
     return (
-      <div
-        className={`flex min-w-0 max-w-full flex-col gap-2 text-sm ${isRoot ? "w-full" : "rounded-r-xl border-l-2 border-default-200/70 bg-default-50/50 p-2 pl-3"}`}
-      >
-        {(!isSimpleMode || !isRoot || group.disabled) && (
+      <div className={`flex min-w-0 max-w-full flex-col gap-2 text-sm ${nestedBorderClass}`}>
+        {showHeader && (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {renderCombinator()}
-            {isSimpleMode && !isRoot && (
+            {!isRoot && (
               <span className="text-xs font-medium text-default-500">
                 {t<string>("resourceFilter.group.label")}
               </span>
@@ -309,9 +293,36 @@ const FilterGroup = ({
           </div>
         )}
         <div
-          className={`flex min-w-0 gap-2 ${isVerticalLayout ? "flex-col" : "flex-wrap items-start"} ${group.disabled ? "opacity-60" : ""}`}
+          className={`flex min-w-0 ${
+            isVerticalLayout
+              ? isSimpleMode
+                ? "flex-col gap-2"
+                : "flex-col"
+              : "flex-wrap items-center gap-2"
+          } ${group.disabled ? "opacity-60" : ""}`}
         >
-          {conditionElements.map((item) => item.element)}
+          {conditionElements.map((item, idx) => (
+            <Fragment key={item.element.key ?? item.index}>
+              {idx > 0 && !isSimpleMode && (
+                <div
+                  className={
+                    isVerticalLayout
+                      ? "relative z-10 flex h-3 items-center justify-center"
+                      : "relative z-10 -mx-2.5 flex items-center justify-center self-center"
+                  }
+                >
+                  <CombinatorToggle
+                    combinator={combinator}
+                    isGroupHovered={hoveredCombinator}
+                    isReadonly={isReadonly}
+                    onHoverChange={setHoveredCombinator}
+                    onToggle={toggleCombinator}
+                  />
+                </div>
+              )}
+              {item.element}
+            </Fragment>
+          ))}
         </div>
         {/* Hide add filter button in Simple mode - use FilterPortal instead */}
         {!isSimpleMode &&

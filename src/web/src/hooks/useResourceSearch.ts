@@ -39,9 +39,20 @@ function requiresManagedSearch(form: SearchForm) {
   );
 }
 
+export type PageAppliedInfo = {
+  mode: "replace" | "append" | "prepend";
+  pageIndex: number;
+  pageSize: number;
+  totalCount: number;
+  keys: ResourceSelectionKey[];
+  addedCount: number;
+};
+
 export type SearchOptions = {
   /** UI searches report once when results arrive; background lookups leave this unset. */
   onResult?: (totalCount: number, outcome: "success" | "failed") => void;
+  /** Fires in the same commit batch as Phase 1 keys so callers can sync page ranges atomically. */
+  onPageApplied?: (info: PageAppliedInfo) => void;
   saveSearch?: boolean;
   searchId?: string;
   /** How to combine new resources with existing ones */
@@ -112,6 +123,8 @@ export const useResourceSearch = (
   const [queryUsesManaged, setQueryUsesManaged] = useState(false);
   const [resources, setResourcesState] = useState<Resource[]>([]);
   const [resourceKeys, setResourceKeys] = useState<ResourceSelectionKey[]>([]);
+  const resourceKeysRef = useRef(resourceKeys);
+  resourceKeysRef.current = resourceKeys;
   const [loading, setLoading] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [response, setResponse] = useState<SearchResponse>();
@@ -172,13 +185,23 @@ export const useResourceSearch = (
         // Write Phase 1 partial entities into the normalized store and update ordered keys.
         useResourceEntitiesStore.getState().upsertMany(basicResources, { mode: "partial" });
         const basicKeys = basicResources.map(resourceSelectionKey);
+        const existingKeys = mode === "replace" ? undefined : new Set(resourceKeysRef.current);
+        const uniqueBasicKeys = existingKeys
+          ? basicKeys.filter((key) => !existingKeys.has(key))
+          : basicKeys;
 
         setResourceKeys((prev) => {
           switch (mode) {
-            case "append":
-              return [...prev, ...basicKeys];
-            case "prepend":
-              return [...basicKeys, ...prev];
+            case "append": {
+              const seen = new Set(prev);
+
+              return [...prev, ...basicKeys.filter((key) => !seen.has(key))];
+            }
+            case "prepend": {
+              const seen = new Set(prev);
+
+              return [...basicKeys.filter((key) => !seen.has(key)), ...prev];
+            }
             default:
               return basicKeys;
           }
@@ -187,21 +210,46 @@ export const useResourceSearch = (
         if (!keysOnly) {
           setResourcesState((prev) => {
             switch (mode) {
-              case "append":
-                return [...prev, ...basicResources];
-              case "prepend":
-                return [...basicResources, ...prev];
+              case "append": {
+                const seen = new Set(prev.map(resourceSelectionKey));
+
+                return [
+                  ...prev,
+                  ...basicResources.filter((item) => !seen.has(resourceSelectionKey(item))),
+                ];
+              }
+              case "prepend": {
+                const seen = new Set(prev.map(resourceSelectionKey));
+
+                return [
+                  ...basicResources.filter((item) => !seen.has(resourceSelectionKey(item))),
+                  ...prev,
+                ];
+              }
               default:
                 return basicResources;
             }
           });
         }
 
+        const appliedPageIndex = rsp.pageIndex ?? form.page ?? 1;
+        const appliedPageSize = rsp.pageSize ?? form.pageSize ?? 50;
+        const appliedTotalCount = rsp.totalCount ?? 0;
+
+        options?.onPageApplied?.({
+          mode,
+          pageIndex: appliedPageIndex,
+          pageSize: appliedPageSize,
+          totalCount: appliedTotalCount,
+          keys: uniqueBasicKeys,
+          addedCount: uniqueBasicKeys.length,
+        });
+
         setResponse({
           listSessionId: form.listSessionId ?? undefined,
-          pageIndex: rsp.pageIndex!,
-          pageSize: rsp.pageSize!,
-          totalCount: rsp.totalCount!,
+          pageIndex: appliedPageIndex,
+          pageSize: appliedPageSize,
+          totalCount: appliedTotalCount,
         });
         setLoading(false);
 

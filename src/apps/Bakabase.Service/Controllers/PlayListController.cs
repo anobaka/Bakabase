@@ -79,31 +79,32 @@ namespace Bakabase.Service.Controllers
                 var fileGroups = new List<List<string>>();
                 foreach (var item in pl.Items)
                 {
+                    var files = new List<string>();
                     if (item.File.IsNotEmpty())
                     {
-                        fileGroups.Add(new List<string> {item.File});
+                        files.Add(item.File);
                     }
-                    else
+                    else if (item.ResourceId.HasValue &&
+                             resourcePaths.TryGetValue(item.ResourceId.Value, out var path))
                     {
-                        if (item.ResourceId.HasValue)
+                        if (System.IO.File.Exists(path))
                         {
-                            if (resourcePaths.TryGetValue(item.ResourceId.Value, out var path))
+                            files.Add(path);
+                        }
+                        else if (Directory.Exists(path))
+                        {
+                            try
                             {
-                                if (System.IO.File.Exists(path))
-                                {
-                                    fileGroups.Add([path]);
-                                }
-                                else
-                                {
-                                    if (Directory.Exists(path))
-                                    {
-                                        fileGroups.Add(Directory.GetFiles(path, "*", SearchOption.AllDirectories)
-                                            .ToList());
-                                    }
-                                }
+                                files.AddRange(Directory.GetFiles(path, "*", SearchOption.AllDirectories));
+                            }
+                            catch
+                            {
+                                // Ignore unreadable directories so remaining playlist items can still play
                             }
                         }
                     }
+
+                    fileGroups.Add(files);
                 }
 
                 return new ListResponse<List<string>>(fileGroups);

@@ -168,6 +168,8 @@ const FilterPanel = (props: IProps) => {
     });
   };
 
+  const [playlistPopoverOpen, setPlaylistPopoverOpen] = useState(false);
+
   return (
     <section
       data-resource-filter-panel=""
@@ -198,7 +200,9 @@ const FilterPanel = (props: IProps) => {
             </Tooltip>
             <ShortcutsButton className={ToolbarButtonClassName} />
             <Popover
-              className="min-w-[160px]"
+              className="w-[340px] max-w-[92vw] p-0"
+              isOpen={playlistPopoverOpen}
+              placement="bottom-start"
               trigger={
                 <Button
                   isIconOnly
@@ -211,8 +215,9 @@ const FilterPanel = (props: IProps) => {
                   <MdPlaylistPlay className={"text-xl"} />
                 </Button>
               }
+              onOpenChange={setPlaylistPopoverOpen}
             >
-              <PlaylistCollection />
+              <PlaylistCollection onRequestClose={() => setPlaylistPopoverOpen(false)} />
             </Popover>
             <Tooltip content={t<string>("resource.search.recentlyPlayed")}>
               <Button

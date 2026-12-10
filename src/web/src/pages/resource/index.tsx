@@ -1,13 +1,12 @@
 import type { components } from "@/sdk/BApi2";
 import type { IdName } from "@/components/types";
 import type { SearchForm as ResourceSearchForm } from "@/pages/resource/models";
+import type { ResourceTabItem } from "@/pages/resource/components/ResourceTabBar/SortableResourceTab";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AiOutlineClose } from "react-icons/ai";
-import { MdSavedSearch, MdEdit } from "react-icons/md";
+import { arrayMove } from "@dnd-kit/sortable";
 
-import { Button, Input, Tooltip } from "@/components/bakaui";
 import { useResourceOptionsStore } from "@/stores/options";
 import { usePendingSearchStore } from "@/stores/pendingSearch";
 import { FilterDisplayMode } from "@/sdk/constants";
@@ -18,19 +17,21 @@ import {
 } from "@/features/management/resourceSourcesContext";
 import { useManagementSources } from "@/features/management/useManagementSources";
 import ResourceTabContent from "@/pages/resource/components/ResourceTabContent";
+import ResourceTabBar from "@/pages/resource/components/ResourceTabBar";
 import RecentlyPlayedDrawer from "@/pages/resource/components/RecentlyPlayedDrawer";
-import SearchSummary from "@/pages/resource/components/SearchSummary";
 import { buildAutoTabName } from "@/pages/resource/utils/buildAutoTabName";
 import { ResourceMovePanelDock } from "@/components/ResourceMovePanel";
 
 type SearchForm = components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchInputModel"];
+type SavedSearchTab = IdName<string> & { color?: string | null };
 
 const MaxMountedTabs = 10;
 const EmptySearchForms: Record<string, ResourceSearchForm | undefined> = {};
 
 const LocalResourcePage = () => {
   const { t } = useTranslation();
-  const [savedSearches, setSavedSearches] = useState<IdName<string>[]>([]);
+  const [savedSearches, setSavedSearches] = useState<SavedSearchTab[]>([]);
+  const savedSearchesRef = useRef(savedSearches);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState<string>("");
   const [activeSearchId, setActiveSearchId] = useState<string>();
@@ -53,6 +54,7 @@ const LocalResourcePage = () => {
     batchPending: boolean;
     requestedIds: Set<string>;
   }>();
+  const reorderRevisionRef = useRef(0);
   const resourceOptionsInitialized = useResourceOptionsStore((s) => s.initialized);
   const storeSavedSearches = useResourceOptionsStore((s) => s.data.savedSearches);
   const sourcesContext = useResourceSources();
@@ -67,6 +69,7 @@ const LocalResourcePage = () => {
   const currentSearchScopeRef = useRef(searchScope);
   const savedSearchIdsRef = useRef(new Set<string>());
 
+  savedSearchesRef.current = savedSearches;
   currentSearchScopeRef.current = searchScope;
   savedSearchIdsRef.current = new Set(savedSearches.map((search) => search.id));
   const canLoadSearchForms =
@@ -125,14 +128,6 @@ const LocalResourcePage = () => {
 
   const creatingTabRef = useRef(false);
   const [isCreatingTab, setIsCreatingTab] = useState(false);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    if (editingId && inputRef.current) {
-      inputRef.current.focus();
-      inputRef.current.select();
-    }
-  }, [editingId]);
 
   const changeTab = useCallback((searchId: string) => {
     // LRU of mounted tabs: bounds memory while still caching recently used tabs.
@@ -147,7 +142,7 @@ const LocalResourcePage = () => {
   const handleOpenRecentlyPlayed = useCallback(() => setRecentlyPlayedOpen(true), []);
 
   const searchInNewTab = useCallback(
-    async (f: SearchForm) => {
+    async (f: SearchForm, insertAfterId?: string, initialColor?: string) => {
       if (creatingTabRef.current) return;
       creatingTabRef.current = true;
       setIsCreatingTab(true);
@@ -157,13 +152,41 @@ const LocalResourcePage = () => {
           await BApi.resource.saveNewResourceSearch({
             search: f,
             displayMode: FilterDisplayMode.Simple,
+            color: initialColor,
           })
         ).data;
 
         if (!newSearch) return;
 
-        setSavedSearches((prev) => [...prev, newSearch]);
+        const current = savedSearchesRef.current;
+        const insertIdx = insertAfterId ? current.findIndex((s) => s.id === insertAfterId) : -1;
+        const nextIdsToPersist =
+          insertIdx >= 0
+            ? [
+                ...current.slice(0, insertIdx + 1).map((s) => s.id),
+                newSearch.id,
+                ...current.slice(insertIdx + 1).map((s) => s.id),
+              ]
+            : undefined;
+
+        setSavedSearches((prev) => {
+          if (insertAfterId) {
+            const idx = prev.findIndex((s) => s.id === insertAfterId);
+
+            if (idx >= 0) {
+              return [...prev.slice(0, idx + 1), newSearch, ...prev.slice(idx + 1)];
+            }
+          }
+
+          return [...prev, newSearch];
+        });
         changeTab(newSearch.id);
+
+        if (nextIdsToPersist) {
+          void BApi.resource
+            .putSavedSearchOrder(nextIdsToPersist, { showErrorToast: false })
+            .catch(() => {});
+        }
       } finally {
         creatingTabRef.current = false;
         setIsCreatingTab(false);
@@ -171,6 +194,10 @@ const LocalResourcePage = () => {
     },
     [changeTab],
   );
+
+  const createBlankTab = useCallback(() => {
+    void searchInNewTab({ page: 1, pageSize: 50 });
+  }, [searchInNewTab]);
 
   // Initialize saved tabs and apply incoming searches in one place. An incoming
   // search must win over the default tab, including when options arrive later.
@@ -273,230 +300,283 @@ const LocalResourcePage = () => {
     [liveSearchForms, fetchedSearchForms, t],
   );
 
-  const beginRename = (id: string) => {
-    const index = savedSearches.findIndex((x) => x.id == id);
+  const beginRename = useCallback(
+    (id: string) => {
+      const list = savedSearchesRef.current;
+      const index = list.findIndex((x) => x.id === id);
 
-    if (index < 0) return;
-    setEditingId(id);
-    setEditingName(getDisplayName(savedSearches[index], index));
-  };
+      if (index < 0) return;
+      setEditingId(id);
+      setEditingName(getDisplayName(list[index], index));
+    },
+    [getDisplayName],
+  );
 
-  const commitRename = async () => {
+  const cancelRename = useCallback(() => {
+    setEditingId(null);
+  }, []);
+
+  const saveTabName = useCallback(async (id: string, nextName: string) => {
+    const normalized = nextName.trim();
+
+    setSavedSearches((prev) => prev.map((x) => (x.id === id ? { ...x, name: normalized } : x)));
+    await BApi.resource.putSavedSearchName(normalized, { id });
+  }, []);
+
+  const commitRename = useCallback(async () => {
     if (editingId == null) return;
-    const name = editingName.trim();
+    const id = editingId;
 
-    if (!name) {
-      setEditingId(null);
+    setEditingId(null);
+    await saveTabName(id, editingName);
+  }, [editingId, editingName, saveTabName]);
 
-      return;
+  const resetAutoName = useCallback(
+    async (id: string) => {
+      if (editingId === id) {
+        setEditingId(null);
+      }
+      await saveTabName(id, "");
+    },
+    [editingId, saveTabName],
+  );
+
+  const previewTabColor = useCallback((id: string, color: string | undefined) => {
+    setSavedSearches((prev) =>
+      prev.map((x) => (x.id === id ? { ...x, color: color ?? undefined } : x)),
+    );
+  }, []);
+
+  const changeTabColor = useCallback(async (id: string, color: string | undefined) => {
+    const previous = savedSearchesRef.current.find((x) => x.id === id)?.color;
+
+    setSavedSearches((prev) =>
+      prev.map((x) => (x.id === id ? { ...x, color: color ?? undefined } : x)),
+    );
+
+    try {
+      const rsp = await BApi.resource.putSavedSearchColor(color ?? "", { id });
+
+      if (rsp.code) {
+        setSavedSearches((prev) => prev.map((x) => (x.id === id ? { ...x, color: previous } : x)));
+      }
+    } catch {
+      setSavedSearches((prev) => prev.map((x) => (x.id === id ? { ...x, color: previous } : x)));
     }
-    setSavedSearches((prev) => {
-      const next = prev.slice();
+  }, []);
 
-      const editingSearch = next.find((x) => x.id == editingId);
+  const duplicateTab = useCallback(
+    async (id: string) => {
+      const sourceColor = savedSearchesRef.current.find((x) => x.id === id)?.color ?? undefined;
+      let sourceForm = Object.prototype.hasOwnProperty.call(liveSearchForms, id)
+        ? liveSearchForms[id]
+        : fetchedSearchForms[id];
 
-      if (editingSearch) {
-        editingSearch.name = name;
+      if (!sourceForm) {
+        try {
+          const rsp = await BApi.resource.getSavedSearch({ id }, { showErrorToast: false });
+
+          sourceForm = rsp.data?.search;
+        } catch {
+          // Fall back to a fresh blank search if reading the source tab fails.
+        }
       }
 
-      return next;
-    });
-    try {
-      await BApi.resource.putSavedSearchName(name, { id: editingId });
-    } finally {
-      setEditingId(null);
-    }
-  };
+      await searchInNewTab({ ...(sourceForm ?? { pageSize: 50 }), page: 1 }, id, sourceColor);
+    },
+    [liveSearchForms, fetchedSearchForms, searchInNewTab],
+  );
 
-  const removeSaved = async (id: string) => {
-    if (removingTabId) return;
-    setRemovingTabId(id);
+  const removeSaved = useCallback(
+    async (id: string) => {
+      if (removingTabId || savedSearchesRef.current.length <= 1) return;
+      setRemovingTabId(id);
 
-    try {
-      await BApi.resource.deleteSavedSearch({ id });
-      savedSearchIdsRef.current.delete(id);
-      const idx = savedSearches.findIndex((x) => x.id == id);
-      const prev = savedSearches[idx - 1];
-      const next = savedSearches[idx + 1];
+      try {
+        await BApi.resource.deleteSavedSearch({ id });
+        savedSearchIdsRef.current.delete(id);
+        const current = savedSearchesRef.current;
+        const idx = current.findIndex((x) => x.id === id);
+        const prev = current[idx - 1];
+        const next = current[idx + 1];
 
-      setSavedSearches((prevSearches) => prevSearches.filter((s) => s.id != id));
-      setMountedTabIds((prevIds) => prevIds.filter((mid) => mid !== id));
+        setSavedSearches((prevSearches) => prevSearches.filter((s) => s.id !== id));
+        setMountedTabIds((prevIds) => prevIds.filter((mid) => mid !== id));
+        setLiveSearchForms((prevForms) => {
+          if (!Object.prototype.hasOwnProperty.call(prevForms, id)) return prevForms;
+          const nextForms = { ...prevForms };
 
-      const newActiveTab = (prev ?? next)?.id;
+          delete nextForms[id];
 
-      if (newActiveTab) {
-        changeTab(newActiveTab);
-      } else {
-        // If no tabs left, clear the saved active tab
-        localStorage.removeItem("resource-active-tab-id");
+          return nextForms;
+        });
+
+        if (activeSearchId === id) {
+          const newActiveTab = (prev ?? next)?.id;
+
+          if (newActiveTab) {
+            changeTab(newActiveTab);
+          } else {
+            localStorage.removeItem("resource-active-tab-id");
+          }
+        }
+      } finally {
+        setRemovingTabId(null);
       }
-    } finally {
-      setRemovingTabId(null);
+    },
+    [removingTabId, activeSearchId, changeTab],
+  );
+
+  const removeManySaved = useCallback(
+    async (idsToRemove: string[], fallbackActiveId: string) => {
+      if (removingTabId || idsToRemove.length === 0) return;
+      const removeSet = new Set(idsToRemove);
+      const remaining = savedSearchesRef.current.filter((s) => !removeSet.has(s.id));
+
+      if (remaining.length === 0) return;
+      setRemovingTabId(idsToRemove[0]);
+
+      try {
+        await BApi.resource.deleteSavedSearches({ ids: idsToRemove });
+        idsToRemove.forEach((id) => savedSearchIdsRef.current.delete(id));
+        setSavedSearches((prev) => prev.filter((s) => !removeSet.has(s.id)));
+        setMountedTabIds((prev) => prev.filter((mid) => !removeSet.has(mid)));
+        setLiveSearchForms((prev) => {
+          let changed = false;
+          const next = { ...prev };
+
+          for (const id of idsToRemove) {
+            if (Object.prototype.hasOwnProperty.call(next, id)) {
+              delete next[id];
+              changed = true;
+            }
+          }
+
+          return changed ? next : prev;
+        });
+
+        if (activeSearchId && removeSet.has(activeSearchId)) {
+          const target = remaining.some((s) => s.id === fallbackActiveId)
+            ? fallbackActiveId
+            : remaining[0].id;
+
+          changeTab(target);
+        }
+      } finally {
+        setRemovingTabId(null);
+      }
+    },
+    [removingTabId, activeSearchId, changeTab],
+  );
+
+  const closeOtherTabs = useCallback(
+    (keepId: string) => {
+      const ids = savedSearchesRef.current.filter((s) => s.id !== keepId).map((s) => s.id);
+
+      void removeManySaved(ids, keepId);
+    },
+    [removeManySaved],
+  );
+
+  const closeTabsToRight = useCallback(
+    (anchorId: string) => {
+      const list = savedSearchesRef.current;
+      const idx = list.findIndex((s) => s.id === anchorId);
+
+      if (idx < 0 || idx >= list.length - 1) return;
+      const ids = list.slice(idx + 1).map((s) => s.id);
+
+      void removeManySaved(ids, anchorId);
+    },
+    [removeManySaved],
+  );
+
+  const reorderTabs = useCallback(async (fromId: string, toId: string) => {
+    const previous = savedSearchesRef.current;
+    const oldIndex = previous.findIndex((s) => s.id === fromId);
+    const newIndex = previous.findIndex((s) => s.id === toId);
+
+    if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) return;
+
+    const reordered = arrayMove(previous, oldIndex, newIndex);
+    const revision = ++reorderRevisionRef.current;
+
+    setSavedSearches(reordered);
+
+    try {
+      const rsp = await BApi.resource.putSavedSearchOrder(reordered.map((s) => s.id));
+
+      if (rsp.code && revision === reorderRevisionRef.current) {
+        setSavedSearches(previous);
+      }
+    } catch {
+      if (revision === reorderRevisionRef.current) {
+        setSavedSearches(previous);
+      }
     }
-  };
+  }, []);
+
+  const revealTabSummary = useCallback(
+    (id: string) => {
+      if (!Object.prototype.hasOwnProperty.call(liveSearchForms, id)) {
+        ensureSearchForm(id);
+      }
+    },
+    [liveSearchForms, ensureSearchForm],
+  );
+
+  const tabItems = useMemo<ResourceTabItem[]>(
+    () =>
+      savedSearches.map((s, i) => {
+        const hasLiveForm = Object.prototype.hasOwnProperty.call(liveSearchForms, s.id);
+        const summaryForm = hasLiveForm ? liveSearchForms[s.id] : fetchedSearchForms[s.id];
+
+        return {
+          id: s.id,
+          customName: s.name ?? "",
+          displayName: getDisplayName(s, i),
+          color: s.color ?? undefined,
+          summaryForm,
+        };
+      }),
+    [savedSearches, liveSearchForms, fetchedSearchForms, getDisplayName],
+  );
 
   if (!resourceOptionsInitialized) {
     return null;
   }
 
-  const ss = savedSearches.slice();
-
-  // console.log(activeSearchId, ss);
-
   return (
-    <div className={"flex flex-col h-full max-h-full gap-1"}>
-      <div className="flex items-center gap-2 border-b border-divider pb-1">
-        <div className="grow min-w-0">
-          {ss.length > 1 && (
-            <div className="flex flex-wrap items-center gap-1">
-              {ss.map((s, i) => {
-                const isActive = activeSearchId == s.id || (activeSearchId == undefined && i == 0);
-                const isEditing = editingId == s.id;
-                // A mounted tab reports its criteria live, so its edits show up in
-                // the tooltip without a round trip; everything else falls back to
-                // the batch-loaded criteria.
-                const liveForm = liveSearchForms[s.id];
-                const hasLiveForm = Object.prototype.hasOwnProperty.call(liveSearchForms, s.id);
-                const summaryForm = hasLiveForm ? liveForm : fetchedSearchForms[s.id];
-                const revealSummary = () => {
-                  if (!hasLiveForm) ensureSearchForm(s.id);
-                };
-
-                return (
-                  <div
-                    key={s.id}
-                    className="group flex items-center"
-                    onFocus={revealSummary}
-                    onMouseEnter={revealSummary}
-                  >
-                    <Button
-                      className="gap-1 pr-1"
-                      color={isActive ? "primary" : "default"}
-                      size="sm"
-                      onPress={() => {
-                        if (!isActive) {
-                          changeTab(s.id);
-                        }
-                      }}
-                    >
-                      {/* The tab name is renameable, but nothing said so. Swapping the
-                      saved-search glyph for a pencil on hover advertises it, and makes
-                      the icon itself the click target so renaming no longer depends on
-                      discovering the double-click. */}
-                      <Tooltip content={t<string>("resource.tab.rename")} placement="top">
-                        <div
-                          className="relative w-[18px] h-[18px] shrink-0"
-                          role="button"
-                          tabIndex={0}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            beginRename(s.id);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              beginRename(s.id);
-                            }
-                          }}
-                        >
-                          <MdSavedSearch className="text-lg absolute inset-0 transition-opacity group-hover:opacity-0" />
-                          <MdEdit className="text-lg absolute inset-0 opacity-0 transition-opacity group-hover:opacity-100" />
-                        </div>
-                      </Tooltip>
-                      <div className="relative">
-                        {/* The name is where the tab's identity lives, so it also
-                        carries the search-criteria digest. Hanging it on the
-                        name rather than the whole button keeps it from firing
-                        at the same time as the rename hint on the icon. */}
-                        <Tooltip
-                          content={<SearchSummary form={summaryForm} loading={!summaryForm} />}
-                          delay={300}
-                          isDisabled={isEditing}
-                          placement="bottom"
-                        >
-                          <span
-                            className={`text-sm font-medium max-w-[150px] truncate block ${isEditing ? "invisible" : ""}`}
-                            onDoubleClick={(e) => {
-                              if (isActive) {
-                                e.stopPropagation();
-                                beginRename(s.id);
-                              }
-                            }}
-                          >
-                            {getDisplayName(s, i)}
-                          </span>
-                        </Tooltip>
-                        {isEditing && (
-                          <Input
-                            ref={inputRef}
-                            className="absolute inset-0"
-                            classNames={{
-                              input: "text-sm font-medium",
-                              inputWrapper: "min-h-0 h-full px-0 bg-transparent shadow-none",
-                              base: "h-full",
-                            }}
-                            size="sm"
-                            value={editingName}
-                            onBlur={() => {
-                              if (editingId == s.id) commitRename();
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                commitRename();
-                              }
-                              // Entering edit mode locks the name (per spec —
-                              // even Escape commits the currently pre-filled
-                              // auto-name). Clearing the input and committing
-                              // is the explicit way back to auto-mode.
-                              if (e.key === "Escape") {
-                                e.preventDefault();
-                                commitRename();
-                              }
-                            }}
-                            onValueChange={(v) => setEditingName(v)}
-                          />
-                        )}
-                      </div>
-                      <div
-                        className={`
-                      p-0.5 rounded transition-opacity
-                      ${
-                        isActive
-                          ? "opacity-70 hover:opacity-100 hover:bg-primary/30"
-                          : "opacity-0 group-hover:opacity-60 hover:!opacity-100 hover:bg-default-300"
-                      }
-                    `}
-                        role="button"
-                        tabIndex={0}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          removeSaved(s.id);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            removeSaved(s.id);
-                          }
-                        }}
-                      >
-                        <AiOutlineClose className="text-xs" />
-                      </div>
-                    </Button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+    <div className={"flex flex-col h-full max-h-full gap-1.5"}>
+      {tabItems.length > 0 && (
+        <ResourceTabBar
+          activeId={activeSearchId}
+          editingId={editingId}
+          editingName={editingName}
+          isCreatingTab={isCreatingTab}
+          removingTabId={removingTabId}
+          tabs={tabItems}
+          onBeginRename={beginRename}
+          onCancelRename={cancelRename}
+          onChangeTabColor={changeTabColor}
+          onCloseOtherTabs={closeOtherTabs}
+          onCloseTab={removeSaved}
+          onCloseTabsToRight={closeTabsToRight}
+          onCommitRename={commitRename}
+          onCreateTab={createBlankTab}
+          onDuplicateTab={duplicateTab}
+          onEditingNameChange={setEditingName}
+          onPreviewTabColor={previewTabColor}
+          onReorderTabs={reorderTabs}
+          onResetAutoName={resetAutoName}
+          onRevealSummary={revealTabSummary}
+          onSelectTab={changeTab}
+        />
+      )}
       <div className="flex flex-1 min-h-0 min-w-0 overflow-hidden">
         <div className="flex flex-col flex-1 min-h-0 min-w-0">
-          {ss.map((s) => {
-            const isActive = s.id == activeSearchId;
+          {savedSearches.map((s, index) => {
+            const isActive = s.id === activeSearchId;
 
             return (
               <div key={s.id} className={`grow min-h-0 ${isActive ? "" : "hidden"}`}>
@@ -505,7 +585,7 @@ const LocalResourcePage = () => {
                     activated={isActive}
                     searchId={s.id}
                     searchInNewTab={searchInNewTab}
-                    searchName={getDisplayName(s, ss.indexOf(s))}
+                    searchName={getDisplayName(s, index)}
                     onOpenRecentlyPlayed={handleOpenRecentlyPlayed}
                     onSearchFormChange={handleSearchFormChange}
                   />

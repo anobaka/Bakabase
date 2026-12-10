@@ -95,6 +95,25 @@ Bakabase 把散落在硬盘上的动画、漫画、电影、音声和图集整�
   <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-mobile-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-mobile-cn.png" width="168" alt="移动端窄屏自适应效果：封面限高展示，点赞与列表状态 2+2 并排，操作按钮与单列属性清爽排布"></a>
 </p>
 
+### 资源列表标签页、筛选交互与分页体验
+
+- **彩色标签页与拖拽整理**：顶部始终保留固定高度的紧凑标签栏，支持拖拽排序、行内重命名、中键关闭、批量关闭与可搜索的「所有标签页」切换器；右键可一键切换预置颜色或打开调色盘自定义标签配色，复制标签时自动保留颜色。
+- **筛选条件悬浮逻辑切换**：去掉冗余的分组逻辑顶栏，改为对角双圆交/并图标按钮悬浮在相邻条件之间，点击即可切换「全部满足 / 任一满足」，悬停时同组连接符联动高亮。
+- **页码直达与顶部上滑加载上一页**：分页栏支持输入页码快速跳转；处于非首页顶部继续向上滚动时可无缝加载前一页并保持当前视觉位置。
+
+<p>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/22c7964135b672ad71305da7f3d0eaccfa81de76/imgs/v25/resource-tabs-color-filter-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/22c7964135b672ad71305da7f3d0eaccfa81de76/imgs/v25/resource-tabs-color-filter-cn.png" width="740" alt="资源页顶部展示 6 个不同配色的标签页与展开的预置色/调色盘选择器，左侧筛选条件卡片之间悬浮对角双圆逻辑切换按钮，右上方分页栏带页码跳转输入框"></a>
+</p>
+
+### 全新播放列表与双栏管理界面
+
+工具栏快捷面板（左）支持行内快速新建、空值与重名即时校验、首图缩略图预览、一键浏览器播放以及行内二次确认删除；点击「管理」可打开双栏管理弹窗（右），支持播放列表与条目的拖拽排序、图片轮播间隔预设、独立草稿态保存/放弃，以及右侧滑出式「搜索并批量添加资源」抽屉。
+
+<p>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/22c7964135b672ad71305da7f3d0eaccfa81de76/imgs/v25/playlist-popover-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/22c7964135b672ad71305da7f3d0eaccfa81de76/imgs/v25/playlist-popover-cn.png" width="400" alt="顶部工具栏展开的新版播放列表快捷面板，展示 3 个带封面缩略图、条目数和轮播间隔的播放列表，以及新建和管理入口"></a>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/22c7964135b672ad71305da7f3d0eaccfa81de76/imgs/v25/playlist-manager-picker-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/22c7964135b672ad71305da7f3d0eaccfa81de76/imgs/v25/playlist-manager-picker-cn.png" width="400" alt="双栏播放列表管理弹窗：左侧可拖拽排序切换全部列表，中间编辑条目顺序与元信息，右侧滑出资源搜索抽屉按媒体库筛选并批量加入"></a>
+</p>
+
 ### 其他 2.5 测试版进展
 
 - **封面快捷互动与列表出现追踪**：可在资源列表封面上直接评分、点赞并追踪是否已在列表中出现；配合全局规范化实体缓存，点赞等局部操作不再触发整张资源卡片重载。
@@ -105,6 +124,7 @@ Bakabase 把散落在硬盘上的动画、漫画、电影、音声和图集整�
 <details>
 <summary>查看 2.5 开发中的 GitHub 记录</summary>
 
+- [分页指定跳转与顶部上滑加载上一页 #1736](https://github.com/anobaka/Bakabase/issues/1736) · [新版资源标签栏与拖拽排序 #1737](https://github.com/anobaka/Bakabase/issues/1737) · [筛选悬浮逻辑图标与播放列表重设计 #1738](https://github.com/anobaka/Bakabase/issues/1738) · [资源标签页自定义配色与调色盘 #1739](https://github.com/anobaka/Bakabase/issues/1739)
 - [内置宽屏预设与扩展名本地化 #1733](https://github.com/anobaka/Bakabase/issues/1733) · [宽/窄屏响应式按区块跟随 #1734](https://github.com/anobaka/Bakabase/issues/1734) · [规范化资源缓存与局部渲染隔离 #1732](https://github.com/anobaka/Bakabase/issues/1732)
 - [封面评分、点赞与列表出现状态 #1729](https://github.com/anobaka/Bakabase/issues/1729) · [封面点赞细节与动效优化 #1731](https://github.com/anobaka/Bakabase/issues/1731)
 - [双语 MCP Server #1724](https://github.com/anobaka/Bakabase/issues/1724) · [实例访问密码保护 #1725](https://github.com/anobaka/Bakabase/issues/1725) · [受限源下载自动暂停与恢复 #1727](https://github.com/anobaka/Bakabase/issues/1727)

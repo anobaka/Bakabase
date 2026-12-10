@@ -1,64 +1,84 @@
 "use client";
 
-import type { components } from "@/sdk/BApi2";
-import type { SortableContainerProps } from "react-sortable-hoc";
+import type { DragEndEvent } from "@dnd-kit/core";
+import type { EditablePlaylistItem, PlaylistResource } from "../../utils";
 
-import { SortableContainer } from "react-sortable-hoc";
-import { useTranslation } from "react-i18next";
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 
-import SortablePlaylistItem from "@/components/Playlist/Detail/components/SortablePlaylistItem";
+import SortablePlaylistItem from "./SortablePlaylistItem";
 
-type PlayListItem =
-  components["schemas"]["Bakabase.InsideWorld.Business.Components.PlayList.Models.Domain.PlayListItem"];
+type Props = {
+  items: EditablePlaylistItem[];
+  resources: Record<number, PlaylistResource>;
+  onReorder: (nextItems: EditablePlaylistItem[]) => void;
+  onRemove: (uid: string) => void;
+};
 
-interface SortablePlaylistItemListProps {
-  items: PlayListItem[];
-  resources: { [key: number]: any };
-  onRemove: (item: PlayListItem) => void;
-  onSortEnd: SortableContainerProps["onSortEnd"];
-  useDragHandle?: boolean;
+export default function SortablePlaylistItemList({ items, resources, onReorder, onRemove }: Props) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 4 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (!over || active.id === over.id) return;
+    const oldIndex = items.findIndex((i) => i._uid === active.id);
+    const newIndex = items.findIndex((i) => i._uid === over.id);
+
+    if (oldIndex < 0 || newIndex < 0) return;
+    onReorder(arrayMove(items, oldIndex, newIndex));
+  };
+
+  const handleMoveUp = (index: number) => {
+    if (index <= 0) return;
+    onReorder(arrayMove(items, index, index - 1));
+  };
+
+  const handleMoveDown = (index: number) => {
+    if (index >= items.length - 1) return;
+    onReorder(arrayMove(items, index, index + 1));
+  };
+
+  return (
+    <DndContext collisionDetection={closestCenter} sensors={sensors} onDragEnd={handleDragEnd}>
+      <SortableContext
+        items={items.map((item) => item._uid)}
+        strategy={verticalListSortingStrategy}
+      >
+        <div className="divide-y divide-default-200/70">
+          {items.map((item, index) => (
+            <SortablePlaylistItem
+              key={item._uid}
+              index={index}
+              item={item}
+              resource={item.resourceId != null ? resources[item.resourceId] : undefined}
+              total={items.length}
+              onMoveDown={handleMoveDown}
+              onMoveUp={handleMoveUp}
+              onRemove={onRemove}
+            />
+          ))}
+        </div>
+      </SortableContext>
+    </DndContext>
+  );
 }
-
-export default SortableContainer<SortablePlaylistItemListProps>(
-  ({ items, resources, onRemove }: SortablePlaylistItemListProps) => {
-    const { t } = useTranslation();
-
-    return (
-      <div className="w-full">
-        {/* Header Row */}
-        <div
-          className="grid grid-cols-[auto_auto_1fr_auto_auto] gap-2 items-center px-2 py-2 border-b text-sm font-medium"
-          style={{
-            backgroundColor: "var(--theme-table-header-background)",
-            color: "var(--theme-text)",
-            borderColor: "var(--theme-border-color)",
-          }}
-        >
-          <div className="w-8" />
-          <div className="w-6" />
-          <div>{t<string>("playlist.label.resourceFile")}</div>
-          <div className="text-right">{t<string>("playlist.label.duration")}</div>
-          <div className="w-10" />
-        </div>
-        {/* Sortable Items */}
-        <div className="max-h-[800px] overflow-y-auto">
-          {items.map((item, index) => {
-            return (
-              <SortablePlaylistItem
-                key={item.id ?? index}
-                index={index}
-                item={item}
-                resource={resources[item.resourceId!]}
-                onRemove={onRemove}
-              />
-            );
-          })}
-        </div>
-      </div>
-    );
-  },
-  {
-    withRef: false,
-    helperClass: "sortable-playlist-item-helper",
-  },
-);

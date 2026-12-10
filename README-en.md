@@ -95,6 +95,25 @@ The resource detail view now includes **3 built-in widescreen presets** that you
   <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-mobile-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-mobile-cn.png" width="168" alt="Mobile responsive detail modal showing a height-capped cover, paired like and seen-in-list chips, single-row action controls and single-column properties"></a>
 </p>
 
+### Resource Tabs, Filter Combinators & Pagination Navigation
+
+- **Color-coded draggable tabs**: A constant-height tab strip stays anchored at the top with drag-and-drop reordering, inline renaming, middle-click close, bulk close actions and a searchable **All tabs** switcher. Right-click any tab to apply a preset color or open the color palette for a custom hex shade; duplicating a tab preserves its color.
+- **Floating between-condition logic toggle**: Replaces the redundant group header text with a diagonal-offset Venn icon button floating centered between adjacent filter conditions. Hovering highlights sibling connectors in the same group, and clicking toggles between Match all (AND) and Match any (OR).
+- **Quick page jump & scroll-up previous-page loading**: Jump straight to any page number from the pagination bar, or scroll upward at the top of a later page to prepend the previous page while preserving your viewport position.
+
+<p>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/22c7964135b672ad71305da7f3d0eaccfa81de76/imgs/v25/resource-tabs-color-filter-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/22c7964135b672ad71305da7f3d0eaccfa81de76/imgs/v25/resource-tabs-color-filter-cn.png" width="740" alt="Resource page showing six color-coded tabs with the preset and palette color picker open, diagonal Venn logic toggles floating between filter cards on the left, and pagination with a quick page jumper at top right"></a>
+</p>
+
+### Redesigned Playlists & Master-Detail Manager
+
+The redesigned toolbar popover (left) adds inline creation with empty/duplicate validation, cover thumbnails, one-click browser playback and inline delete confirmation. Selecting **Manage** opens a Master-Detail dialog (right) with drag-and-drop ordering for both playlists and items, slideshow interval presets, isolated draft save/discard state and a slide-over resource search drawer for batch-adding items.
+
+<p>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/22c7964135b672ad71305da7f3d0eaccfa81de76/imgs/v25/playlist-popover-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/22c7964135b672ad71305da7f3d0eaccfa81de76/imgs/v25/playlist-popover-cn.png" width="400" alt="Redesigned playlist toolbar popover listing three playlists with cover thumbnails, item counts, slideshow intervals, and New / Manage buttons"></a>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/22c7964135b672ad71305da7f3d0eaccfa81de76/imgs/v25/playlist-manager-picker-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/22c7964135b672ad71305da7f3d0eaccfa81de76/imgs/v25/playlist-manager-picker-cn.png" width="400" alt="Master-Detail playlist manager dialog with sortable playlists on the left, ordered items in the center, and a slide-over resource search drawer filtered by media library on the right"></a>
+</p>
+
 ### Other 2.5 Beta Highlights
 
 - **Cover ratings, likes and list-appearance tracking**: Rate and like works directly from cover cards and track which items have already appeared in a list, backed by a normalized resource entity store so interactions update in place without reloading cards.
@@ -105,6 +124,7 @@ The resource detail view now includes **3 built-in widescreen presets** that you
 <details>
 <summary>GitHub issues for 2.5 in-development features</summary>
 
+- [Pagination quick jump & scroll-up prepend #1736](https://github.com/anobaka/Bakabase/issues/1736) · [Redesigned resource tab bar & drag reorder #1737](https://github.com/anobaka/Bakabase/issues/1737) · [Floating filter combinator & playlist redesign #1738](https://github.com/anobaka/Bakabase/issues/1738) · [Customizable resource tab colors & palette #1739](https://github.com/anobaka/Bakabase/issues/1739)
 - [Widescreen detail presets & profile localization #1733](https://github.com/anobaka/Bakabase/issues/1733) · [Responsive compact layout & per-section follow #1734](https://github.com/anobaka/Bakabase/issues/1734) · [Normalized resource entity store #1732](https://github.com/anobaka/Bakabase/issues/1732)
 - [Cover ratings, likes & list visibility #1729](https://github.com/anobaka/Bakabase/issues/1729) · [Cover like refinements & feedback #1731](https://github.com/anobaka/Bakabase/issues/1731)
 - [Bilingual MCP server #1724](https://github.com/anobaka/Bakabase/issues/1724) · [Instance access password #1725](https://github.com/anobaka/Bakabase/issues/1725) · [Pause & resume on source restrictions #1727](https://github.com/anobaka/Bakabase/issues/1727)
