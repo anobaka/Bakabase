@@ -248,6 +248,8 @@
   "resource.detailLayout.presetsHeader": "Layout presets",
   "resource.detailLayout.preset.hero.name": "Widescreen Hero",
   "resource.detailLayout.preset.hero.description": "3:9 hero header above a 9:3 properties and metadata workspace",
+  "resource.detailLayout.preset.splitWorkspace.name": "Media Split Workspace",
+  "resource.detailLayout.preset.splitWorkspace.description": "Left rail with cover, primary playback, engagement and metadata; right workspace for title, intro and 3-column properties",
   "resource.detailLayout.preset.threeColumn.name": "Widescreen 3-Column",
   "resource.detailLayout.preset.threeColumn.description": "Left actions, center properties, right organization and timestamps",
   "resource.detailLayout.preset.classic.name": "Classic 2-Column",

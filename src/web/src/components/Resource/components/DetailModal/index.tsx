@@ -35,7 +35,6 @@ import IntroductionSummary from "./IntroductionSummary";
 import ResourceProfiles from "./ResourceProfiles";
 import ResourceHierarchy from "./ResourceHierarchy";
 import CustomPropertiesEmptyState from "./CustomPropertiesEmptyState";
-import DetailTimestamp from "./DetailTimestamp";
 import DetailLikeCount from "./DetailLikeCount";
 
 import AcquisitionPanel from "@/components/Resource/components/AcquisitionPanel";
@@ -582,11 +581,11 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
             </Tooltip>
           );
 
-          if (placement.colSpan <= 3) {
-            const formatted = dayjs(resource.playedAt).isValid()
-              ? dayjs(resource.playedAt).format("YYYY-MM-DD HH:mm")
-              : resource.playedAt;
+          const formatted = dayjs(resource.playedAt).isValid()
+            ? dayjs(resource.playedAt).format("YYYY-MM-DD HH:mm")
+            : resource.playedAt;
 
+          if (placement.colSpan <= 3) {
             return (
               <Tooltip content={`${t<string>("resource.label.lastPlayedAt")}: ${resource.playedAt}`}>
                 <div className="flex min-h-[40px] items-center justify-between gap-1.5 rounded-xl border border-default-200/60 bg-default-50/50 px-3 text-xs text-default-600">
@@ -601,12 +600,15 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
           }
 
           return (
-            <div className="rounded-xl border border-default-200/60 bg-default-50/50 px-3 py-1.5">
-              <DetailTimestamp
-                action={clearBtn}
-                label={t<string>("resource.label.lastPlayedAt")}
-                value={resource.playedAt}
-              />
+            <div className="flex min-h-[38px] items-center justify-between gap-2 rounded-xl border border-default-200/60 bg-default-50/50 px-3 text-xs text-default-500">
+              <span className="flex min-w-0 items-center gap-2">
+                <ClockCircleOutlined className="shrink-0 text-default-400" />
+                <span className="shrink-0">{t<string>("resource.label.lastPlayedAt")}</span>
+                <span className="truncate font-medium tabular-nums text-default-700">
+                  {formatted}
+                </span>
+              </span>
+              {clearBtn}
             </div>
           );
         }

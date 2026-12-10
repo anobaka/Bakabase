@@ -247,6 +247,8 @@
   "resource.detailLayout.presetsHeader": "预设布局方案",
   "resource.detailLayout.preset.hero.name": "宽屏沉浸头图",
   "resource.detailLayout.preset.hero.description": "顶部 3:9 头图直达播放与互动，下方 9:3 并行展示属性与归属",
+  "resource.detailLayout.preset.splitWorkspace.name": "影库双栏工作台",
+  "resource.detailLayout.preset.splitWorkspace.description": "左栏封面紧跟播放、互动与归属，右栏专注标题、简介与 3 列属性",
   "resource.detailLayout.preset.threeColumn.name": "宽屏三栏工作台",
   "resource.detailLayout.preset.threeColumn.description": "左消费操作、中标题与属性、右归属与时间，充分利用宽屏",
   "resource.detailLayout.preset.classic.name": "经典双栏",

@@ -85,6 +85,7 @@ export {
   DETAIL_LAYOUT_PRESETS,
   HERO_LAYOUT,
   SECTION_HEIGHT_BEHAVIOR,
+  SPLIT_WORKSPACE_LAYOUT,
   THREE_COLUMN_LAYOUT,
   cloneDetailLayoutConfig,
   matchDetailLayoutPreset,

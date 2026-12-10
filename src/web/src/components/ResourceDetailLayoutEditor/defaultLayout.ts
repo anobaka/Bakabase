@@ -30,7 +30,7 @@ export const SECTION_HEIGHT_BEHAVIOR: Record<SectionId, "fixed" | "dynamic"> = A
 
 const VALID_SECTION_IDS = new Set<SectionId>(ALL_SECTIONS.map((s) => s.id));
 
-export type DetailLayoutPresetId = "hero" | "threeColumn" | "classic";
+export type DetailLayoutPresetId = "hero" | "splitWorkspace" | "threeColumn" | "classic";
 
 export type DetailLayoutPreset = {
   id: DetailLayoutPresetId;
@@ -69,7 +69,39 @@ export const HERO_LAYOUT: DetailLayoutConfig = {
 };
 
 /**
- * Preset A: Ultra-wide 3-column cockpit (3 : 6 : 3).
+ * Preset A (v1): Media Library Split Workspace (4 : 8).
+ * Left column keeps cover, immediate primary playback actions, rating/likes/visibility,
+ * and organization chips (libraries, collections, profiles); right column focuses on
+ * title, playback/time strip, intro, 3-column properties, and related cards.
+ */
+export const SPLIT_WORKSPACE_LAYOUT: DetailLayoutConfig = {
+  modalWidthPercent: 84,
+  modalHeightPercent: 86,
+  gridCols: 12,
+  gap: 14,
+  blocks: [
+    { id: "cover", colStart: 0, colSpan: 4, rowStart: 0, rowSpan: 5 },
+    { id: "actions", colStart: 0, colSpan: 4, rowStart: 5, rowSpan: 2 },
+    { id: "rating", colStart: 0, colSpan: 4, rowStart: 7, rowSpan: 1 },
+    { id: "likeCount", colStart: 0, colSpan: 2, rowStart: 8, rowSpan: 1 },
+    { id: "seenInList", colStart: 2, colSpan: 2, rowStart: 8, rowSpan: 1 },
+    { id: "mediaLibs", colStart: 0, colSpan: 4, rowStart: 9, rowSpan: 2 },
+    { id: "collections", colStart: 0, colSpan: 4, rowStart: 11, rowSpan: 2 },
+    { id: "profiles", colStart: 0, colSpan: 4, rowStart: 13, rowSpan: 2 },
+    { id: "name", colStart: 4, colSpan: 8, rowStart: 0, rowSpan: 1 },
+    { id: "hierarchy", colStart: 4, colSpan: 8, rowStart: 1, rowSpan: 1 },
+    { id: "playedAt", colStart: 4, colSpan: 8, rowStart: 2, rowSpan: 1 },
+    { id: "basicInfo", colStart: 4, colSpan: 8, rowStart: 3, rowSpan: 2 },
+    { id: "introduction", colStart: 4, colSpan: 8, rowStart: 5, rowSpan: 2 },
+    { id: "properties", colStart: 4, colSpan: 8, rowStart: 7, rowSpan: 7 },
+    { id: "acquisition", colStart: 4, colSpan: 8, rowStart: 14, rowSpan: 3 },
+    { id: "relatedDataCards", colStart: 4, colSpan: 8, rowStart: 17, rowSpan: 4 },
+  ],
+  hidden: [],
+};
+
+/**
+ * Preset A (v2): Ultra-wide 3-column cockpit (3 : 6 : 3).
  * Left rail: cover, primary actions, rating & likes.
  * Center: title, hierarchy, intro, properties & related cards.
  * Right rail: playback status, libraries, collections, profiles & timestamps.
@@ -131,6 +163,7 @@ export const CLASSIC_LAYOUT: DetailLayoutConfig = {
 
 export const DETAIL_LAYOUT_PRESETS: DetailLayoutPreset[] = [
   { id: "hero", config: HERO_LAYOUT },
+  { id: "splitWorkspace", config: SPLIT_WORKSPACE_LAYOUT },
   { id: "threeColumn", config: THREE_COLUMN_LAYOUT },
   { id: "classic", config: CLASSIC_LAYOUT },
 ];

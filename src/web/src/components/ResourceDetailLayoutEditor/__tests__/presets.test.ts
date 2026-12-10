@@ -6,6 +6,7 @@ import {
   DEFAULT_LAYOUT,
   DETAIL_LAYOUT_PRESETS,
   HERO_LAYOUT,
+  SPLIT_WORKSPACE_LAYOUT,
   THREE_COLUMN_LAYOUT,
   cloneDetailLayoutConfig,
   matchDetailLayoutPreset,
@@ -18,6 +19,7 @@ describe("ResourceDetailLayoutEditor presets & runtime packing", () => {
     expect(DEFAULT_LAYOUT).toBe(HERO_LAYOUT);
     expect(normalizeLayoutConfig(null)).toBe(HERO_LAYOUT);
     expect(HERO_LAYOUT.modalWidthPercent).toBe(86);
+    expect(SPLIT_WORKSPACE_LAYOUT.modalWidthPercent).toBe(84);
     expect(THREE_COLUMN_LAYOUT.modalWidthPercent).toBe(88);
     expect(CLASSIC_LAYOUT.modalWidthPercent).toBe(80);
   });
@@ -56,6 +58,9 @@ describe("ResourceDetailLayoutEditor presets & runtime packing", () => {
 
   it("matches presets accurately and returns null after customization", () => {
     expect(matchDetailLayoutPreset(cloneDetailLayoutConfig(HERO_LAYOUT))).toBe("hero");
+    expect(matchDetailLayoutPreset(cloneDetailLayoutConfig(SPLIT_WORKSPACE_LAYOUT))).toBe(
+      "splitWorkspace",
+    );
     expect(matchDetailLayoutPreset(cloneDetailLayoutConfig(THREE_COLUMN_LAYOUT))).toBe(
       "threeColumn",
     );

@@ -35,6 +35,19 @@ export function PresetThumbnail({ id }: { id: DetailLayoutPresetId }) {
       </div>
     );
   }
+  if (id === "splitWorkspace") {
+    return (
+      <div
+        aria-hidden
+        className="grid h-7 w-10 shrink-0 grid-cols-3 grid-rows-3 gap-0.5 rounded bg-default-100 p-1"
+      >
+        <span className="row-span-2 rounded-[2px] bg-primary/70" />
+        <span className="col-span-2 rounded-[2px] bg-default-400/50" />
+        <span className="col-span-2 row-span-2 rounded-[2px] bg-default-400/30" />
+        <span className="rounded-[2px] bg-primary/40" />
+      </div>
+    );
+  }
   if (id === "threeColumn") {
     return (
       <div
