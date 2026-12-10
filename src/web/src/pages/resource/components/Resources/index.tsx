@@ -9,6 +9,7 @@ import React, {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,6 +17,68 @@ import React, {
 import { useUpdate, useUpdateEffect } from "react-use";
 
 import { useRectSelection } from "./useRectSelection";
+
+const DefaultRowHeight = 180;
+/** Subtle upward reveal (px) after prepending a previous page from scrollTop === 0,
+ *  so the bottom of the newly loaded page peeks into view while keeping the previous
+ *  first row clearly anchored just below it. */
+const TopPrependPeekPx = 72;
+/** Minimum silence (ms) between wheel events after scrolling up to top before arming
+ *  previous-page loading, preventing macOS trackpad inertia from triggering accidentally. */
+const TopWheelGestureGapMs = 150;
+/** Accumulated upward wheel delta (px) while armed at top required to trigger load-previous. */
+const TopWheelTriggerDeltaPx = 60;
+/** Cooldown (ms) between consecutive top-load triggers. */
+const TopWheelCooldownMs = 250;
+
+type ItemKey = string | number;
+
+type KeysTransition =
+  | { kind: "same" }
+  | { kind: "append" }
+  | { kind: "prepend"; count: number }
+  | { kind: "reset" };
+
+const classifyKeysTransition = (
+  prev: readonly ItemKey[] | undefined,
+  next: readonly ItemKey[] | undefined,
+): KeysTransition => {
+  if (!prev || !next) return { kind: "same" };
+  if (prev === next) return { kind: "same" };
+
+  if (prev.length === next.length) {
+    for (let i = 0; i < prev.length; i++) {
+      if (prev[i] !== next[i]) return { kind: "reset" };
+    }
+
+    return { kind: "same" };
+  }
+
+  if (prev.length > 0 && next.length > prev.length) {
+    let matchesPrefix = true;
+
+    for (let i = 0; i < prev.length; i++) {
+      if (next[i] !== prev[i]) {
+        matchesPrefix = false;
+        break;
+      }
+    }
+    if (matchesPrefix) return { kind: "append" };
+
+    const prependCount = next.length - prev.length;
+    let matchesSuffix = true;
+
+    for (let i = 0; i < prev.length; i++) {
+      if (next[prependCount + i] !== prev[i]) {
+        matchesSuffix = false;
+        break;
+      }
+    }
+    if (matchesSuffix) return { kind: "prepend", count: prependCount };
+  }
+
+  return { kind: "reset" };
+};
 
 type ScrollEvent = {
   clientHeight: number;
@@ -40,6 +103,11 @@ type Props = {
     measure,
   }: GridCellProps & { measure: () => void }) => any;
   cellCount: number;
+  /** Stable ordered keys matching each cell index. Enables key-based row height caching
+   *  and scroll-position anchoring when pages are prepended at the top. */
+  itemKeys?: readonly ItemKey[];
+  /** Incrementing token that resets the grid scroll position back to the top (e.g. page jump). */
+  scrollResetToken?: number;
   onScroll?: (event: ScrollEvent) => any;
   onScrollToTop?: () => any;
   /** Padding `renderCell` bakes into every cell, excluded when hit-testing a selection
@@ -64,15 +132,18 @@ export type ResourcesRef = {
    *  content updates that may change cell height (e.g., Phase 2 data, UI
    *  option toggles like inlineDisplayName / hideResourceBorder). */
   measure: () => any;
+  /** Scroll the virtualized grid back to the top immediately. */
+  scrollToTop: () => any;
 };
 
 const Resources = forwardRef<ResourcesRef, Props>(
   (
     {
       columnCount,
-      loadMore,
       renderCell,
       cellCount,
+      itemKeys,
+      scrollResetToken,
       onScroll,
       onScrollToTop,
       cellInset = 0,
@@ -87,17 +158,182 @@ const Resources = forwardRef<ResourcesRef, Props>(
     const gridRef = useRef<any>();
     const cellMeasurementsRef = useRef(new Map<string, () => void>());
     const measurementFrameRef = useRef(0);
-    const cacheRef = useRef(
-      new CellMeasurerCache({
-        defaultHeight: 180,
+
+    // Sync refs during render so keyMapper and rowHeight always reflect the current list.
+    const itemKeysRef = useRef<readonly ItemKey[] | undefined>(itemKeys);
+    const columnCountRef = useRef(columnCount);
+
+    itemKeysRef.current = itemKeys;
+    columnCountRef.current = columnCount;
+
+    const measuredRowHeightsRef = useRef(new Map<string, number>());
+    const measuredRowHeightSumRef = useRef(0);
+    const estimatedRowHeightRef = useRef(DefaultRowHeight);
+    const pendingScrollDeltaRef = useRef(0);
+    const scrollDeltaScheduledRef = useRef(false);
+    const suppressScrollCompRef = useRef(false);
+    const scrollTopRef = useRef(0);
+    const scrollLeftRef = useRef(0);
+    const containerRef = useRef<HTMLDivElement | null>(null);
+
+    // Inertia-aware upward wheel state for top-of-grid previous-page loading.
+    const topTriggerArmedRef = useRef(true);
+    const topWheelAccumRef = useRef(0);
+    const lastWheelEventAtRef = useRef(-Infinity);
+    const lastTopTriggerAtRef = useRef(-Infinity);
+
+    const getRowCacheKey = useCallback((rowIndex: number): string => {
+      const keys = itemKeysRef.current;
+
+      if (!keys) return `${rowIndex}-0`;
+      const itemKey = keys[rowIndex * columnCountRef.current];
+
+      return itemKey !== undefined ? `k:${String(itemKey)}` : `${rowIndex}-0`;
+    }, []);
+
+    const flushPendingScrollDelta = useCallback(() => {
+      scrollDeltaScheduledRef.current = false;
+      const delta = pendingScrollDeltaRef.current;
+
+      pendingScrollDeltaRef.current = 0;
+      if (delta === 0 || !containerRef.current) return;
+      const scroller = containerRef.current.querySelector<HTMLElement>(".ReactVirtualized__Grid");
+      const baseScrollTop = scroller ? scroller.scrollTop : scrollTopRef.current;
+      const nextScrollTop = Math.max(0, baseScrollTop + delta);
+
+      scrollTopRef.current = nextScrollTop;
+      if (scroller) {
+        scroller.scrollTop = nextScrollTop;
+      }
+      gridRef.current?.scrollToPosition({
+        scrollLeft: scrollLeftRef.current,
+        scrollTop: nextScrollTop,
+      });
+    }, []);
+
+    const cacheRef = useRef<CellMeasurerCache | null>(null);
+
+    if (!cacheRef.current) {
+      const cache = new CellMeasurerCache({
+        defaultHeight: DefaultRowHeight,
         defaultWidth: 160,
         fixedWidth: true,
-      }),
+        keyMapper: (rowIndex: number, columnIndex: number) => {
+          const keys = itemKeysRef.current;
+
+          if (!keys) return `${rowIndex}-${columnIndex}`;
+          const itemKey = keys[rowIndex * columnCountRef.current + columnIndex];
+
+          return itemKey !== undefined ? `k:${String(itemKey)}` : `${rowIndex}-${columnIndex}`;
+        },
+      });
+      const originalSet = cache.set.bind(cache);
+
+      cache.set = (rowIndex: number, columnIndex: number, width: number, height: number) => {
+        const rowKey = getRowCacheKey(rowIndex);
+        const prevMeasured = measuredRowHeightsRef.current.get(rowKey);
+        const prevRowHeight =
+          prevMeasured !== undefined
+            ? prevMeasured
+            : cache.has(rowIndex, 0)
+              ? cache.rowHeight({ index: rowIndex })
+              : estimatedRowHeightRef.current;
+
+        const canCompensate = scrollTopRef.current > 0 && !suppressScrollCompRef.current;
+        let rowTopBefore = 0;
+
+        if (canCompensate) {
+          for (let r = 0; r < rowIndex; r++) {
+            const rKey = getRowCacheKey(r);
+            const rHeight =
+              measuredRowHeightsRef.current.get(rKey) ??
+              (cache.has(r, 0) ? cache.rowHeight({ index: r }) : estimatedRowHeightRef.current);
+
+            rowTopBefore += rHeight;
+            if (rowTopBefore >= scrollTopRef.current) break;
+          }
+        }
+
+        originalSet(rowIndex, columnIndex, width, height);
+
+        const nextRowHeight = cache.rowHeight({ index: rowIndex });
+
+        if (prevMeasured !== undefined) {
+          measuredRowHeightSumRef.current += nextRowHeight - prevMeasured;
+        } else {
+          measuredRowHeightSumRef.current += nextRowHeight;
+        }
+        measuredRowHeightsRef.current.set(rowKey, nextRowHeight);
+        if (measuredRowHeightsRef.current.size > 0) {
+          estimatedRowHeightRef.current = Math.round(
+            measuredRowHeightSumRef.current / measuredRowHeightsRef.current.size,
+          );
+        }
+
+        const delta = nextRowHeight - prevRowHeight;
+
+        if (canCompensate && delta !== 0 && rowTopBefore < scrollTopRef.current) {
+          pendingScrollDeltaRef.current += delta;
+          if (!scrollDeltaScheduledRef.current) {
+            scrollDeltaScheduledRef.current = true;
+            queueMicrotask(flushPendingScrollDelta);
+          }
+        }
+      };
+
+      cacheRef.current = cache;
+    }
+
+    const getRowHeightValue = useCallback(
+      (rowIndex: number): number => {
+        const cache = cacheRef.current!;
+        const rowKey = getRowCacheKey(rowIndex);
+        const measured = measuredRowHeightsRef.current.get(rowKey);
+
+        if (measured !== undefined) return measured;
+        if (cache.has(rowIndex, 0)) {
+          return cache.rowHeight({ index: rowIndex });
+        }
+
+        return estimatedRowHeightRef.current;
+      },
+      [getRowCacheKey],
     );
+
+    const gridRowHeight = useCallback(
+      ({ index }: { index: number }) => getRowHeightValue(index),
+      [getRowHeightValue],
+    );
+
+    const clearCache = useCallback((resetEstimate: boolean) => {
+      cacheRef.current?.clearAll();
+      measuredRowHeightsRef.current.clear();
+      measuredRowHeightSumRef.current = 0;
+      pendingScrollDeltaRef.current = 0;
+      if (resetEstimate) {
+        estimatedRowHeightRef.current = DefaultRowHeight;
+      }
+    }, []);
+
+    const scrollToTop = useCallback(() => {
+      pendingScrollDeltaRef.current = 0;
+      scrollTopRef.current = 0;
+      scrollLeftRef.current = 0;
+      topTriggerArmedRef.current = true;
+      topWheelAccumRef.current = 0;
+      lastWheelEventAtRef.current = -Infinity;
+      lastTopTriggerAtRef.current = -Infinity;
+      const scroller = containerRef.current?.querySelector<HTMLElement>(".ReactVirtualized__Grid");
+
+      if (scroller) {
+        scroller.scrollTop = 0;
+        scroller.scrollLeft = 0;
+      }
+      gridRef.current?.scrollToPosition({ scrollLeft: 0, scrollTop: 0 });
+    }, []);
+
     const verScrollbarWidthRef = useRef(0);
     const prevContainerWidthRef = useRef<number | undefined>(undefined);
-
-    const scrollTopRef = useRef(0);
 
     const measureVisibleCells = useCallback(() => {
       if (measurementFrameRef.current) return;
@@ -120,13 +356,89 @@ const Resources = forwardRef<ResourcesRef, Props>(
       [],
     );
 
+    const prevItemKeysRef = useRef<readonly ItemKey[] | undefined>(itemKeys);
+    const prevScrollResetTokenRef = useRef<number | undefined>(scrollResetToken);
+
+    useLayoutEffect(() => {
+      const transition = classifyKeysTransition(prevItemKeysRef.current, itemKeys);
+      const resetRequested =
+        scrollResetToken !== undefined && scrollResetToken !== prevScrollResetTokenRef.current;
+
+      prevItemKeysRef.current = itemKeys;
+      prevScrollResetTokenRef.current = scrollResetToken;
+
+      if (transition.kind === "prepend") {
+        // Any heights measured during the pre-anchor render at the old scrollTop are
+        // already reflected in getRowHeightValue below, so drop stale pending deltas.
+        pendingScrollDeltaRef.current = 0;
+
+        if (columnCount > 0 && transition.count % columnCount !== 0) {
+          // Row membership shifted horizontally; clear cached per-row max heights while
+          // keeping the average row-height estimate for accurate scroll anchoring.
+          clearCache(false);
+        }
+
+        gridRef.current?.recomputeGridSize({ rowIndex: 0 });
+
+        const anchorRow = columnCount > 0 ? Math.floor(transition.count / columnCount) : 0;
+
+        if (anchorRow > 0) {
+          let anchorOffset = 0;
+
+          for (let r = 0; r < anchorRow; r++) {
+            anchorOffset += getRowHeightValue(r);
+          }
+          const prevScrollTop = scrollTopRef.current;
+          const peek =
+            prevScrollTop <= 0 && anchorOffset > 0
+              ? Math.min(TopPrependPeekPx, Math.floor(anchorOffset * 0.3))
+              : 0;
+          const targetScrollTop =
+            prevScrollTop <= 0 && anchorOffset > 0
+              ? Math.max(1, anchorOffset - peek)
+              : anchorOffset + prevScrollTop;
+
+          scrollTopRef.current = targetScrollTop;
+          topTriggerArmedRef.current = false;
+          topWheelAccumRef.current = 0;
+          const scroller =
+            containerRef.current?.querySelector<HTMLElement>(".ReactVirtualized__Grid");
+
+          if (scroller) {
+            scroller.scrollTop = targetScrollTop;
+          }
+          gridRef.current?.scrollToPosition({
+            scrollLeft: scrollLeftRef.current,
+            scrollTop: targetScrollTop,
+          });
+        }
+      } else if (transition.kind === "reset") {
+        clearCache(false);
+        gridRef.current?.recomputeGridSize({ rowIndex: 0 });
+        if (resetRequested) {
+          scrollToTop();
+        }
+        measureVisibleCells();
+      } else if (resetRequested) {
+        scrollToTop();
+      }
+    }, [
+      itemKeys,
+      scrollResetToken,
+      columnCount,
+      clearCache,
+      getRowHeightValue,
+      measureVisibleCells,
+      scrollToTop,
+    ]);
+
     useEffect(() => {
       if (!containerRef.current) return;
       const resizeObserver = new ResizeObserver(() => {
-        const clearCache = prevContainerWidthRef.current != containerRef.current?.clientWidth;
+        const clear = prevContainerWidthRef.current != containerRef.current?.clientWidth;
 
         prevContainerWidthRef.current = containerRef.current?.clientWidth;
-        onResize(clearCache);
+        onResize(clear);
       });
 
       resizeObserver.observe(containerRef.current);
@@ -136,21 +448,11 @@ const Resources = forwardRef<ResourcesRef, Props>(
 
     const forceUpdate = useUpdate();
 
-    const containerRef = useRef<HTMLDivElement | null>(null);
-
     const cellRenderer = useCallback(
-      ({
-        columnIndex,
-        key,
-        parent,
-        rowIndex,
-        style,
-        isScrolling,
-        isVisible,
-      }: GridCellProps) => (
+      ({ columnIndex, key, parent, rowIndex, style, isScrolling, isVisible }: GridCellProps) => (
         <CellMeasurer
           key={key}
-          cache={cacheRef.current}
+          cache={cacheRef.current!}
           columnIndex={columnIndex}
           parent={parent}
           rowIndex={rowIndex}
@@ -188,14 +490,16 @@ const Resources = forwardRef<ResourcesRef, Props>(
       onResize(true);
     }, [columnCount]);
 
-    const onResize = (clearCache: boolean = false) => {
+    const onResize = (shouldClearCache: boolean = false) => {
       if (!containerRef.current?.clientWidth) return;
-      if (clearCache) {
+      if (shouldClearCache) {
+        suppressScrollCompRef.current = true;
         // todo: clear cache will cause the grid scrolls to bottom when height downsized which may trigger load more behavior.
-        cacheRef.current.clearAll();
+        clearCache(true);
         // Reset Grid's row offsets as well as CellMeasurer's DOM-size cache.
         gridRef.current?.recomputeGridSize();
         forceUpdate();
+        suppressScrollCompRef.current = false;
       }
       // Grid.measureAllCells() only reads cached row sizes; CellMeasurer's
       // measure callbacks are what actually read the mounted DOM again.
@@ -209,6 +513,7 @@ const Resources = forwardRef<ResourcesRef, Props>(
       measure: () => {
         measureVisibleCells();
       },
+      scrollToTop,
     }));
 
     const containerWidth = containerRef.current?.clientWidth ?? 0;
@@ -216,14 +521,12 @@ const Resources = forwardRef<ResourcesRef, Props>(
 
     const [rectSelecting, setRectSelecting] = useState(false);
 
-    const getRowHeight = useCallback((index: number) => cacheRef.current.rowHeight({ index }), []);
-
     const rectOverlayRef = useRectSelection({
       containerRef,
       cellCount,
       columnCount,
       columnWidth,
-      getRowHeight,
+      getRowHeight: getRowHeightValue,
       cellInset,
       onStart: onRectSelectionStart,
       onChange: onRectSelectionChange,
@@ -244,6 +547,49 @@ const Resources = forwardRef<ResourcesRef, Props>(
       [rectSelecting],
     );
 
+    const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+      if (rectSelecting) return;
+
+      const deltaY =
+        e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      const now = performance.now();
+      const prevWheelAt = lastWheelEventAtRef.current;
+
+      lastWheelEventAtRef.current = now;
+
+      if (deltaY >= 0 || scrollTopRef.current > 0) {
+        topWheelAccumRef.current = 0;
+
+        return;
+      }
+
+      if (!topTriggerArmedRef.current) {
+        // Ignore continuous inertia events right after reaching scrollTop === 0;
+        // arm only after a clear pause separating the next deliberate upward gesture.
+        if (now - prevWheelAt >= TopWheelGestureGapMs) {
+          topTriggerArmedRef.current = true;
+          topWheelAccumRef.current = 0;
+        } else {
+          return;
+        }
+      }
+
+      if (now - lastTopTriggerAtRef.current < TopWheelCooldownMs) {
+        return;
+      }
+
+      if (now - prevWheelAt >= TopWheelGestureGapMs) {
+        topWheelAccumRef.current = 0;
+      }
+
+      topWheelAccumRef.current += -deltaY;
+      if (topWheelAccumRef.current >= TopWheelTriggerDeltaPx) {
+        topWheelAccumRef.current = 0;
+        lastTopTriggerAtRef.current = now;
+        onScrollToTop?.();
+      }
+    };
+
     function renderGrid() {
       return (
         <div
@@ -256,11 +602,7 @@ const Resources = forwardRef<ResourcesRef, Props>(
           className={`grow min-h-[0] overflow-hidden relative ${
             rectSelecting ? "select-none" : ""
           }`}
-          onWheel={(e) => {
-            if (e.deltaY < 0 && scrollTopRef.current == 0) {
-              onScrollToTop?.();
-            }
-          }}
+          onWheel={handleWheel}
         >
           {containerRef.current && (
             <AutoSizer>
@@ -285,7 +627,7 @@ const Resources = forwardRef<ResourcesRef, Props>(
                   })}
                   overscanRowCount={2}
                   rowCount={Math.ceil(cellCount / columnCount)}
-                  rowHeight={cacheRef.current.rowHeight}
+                  rowHeight={gridRowHeight}
                   // Grid freezes already-rendered cells while it believes it is scrolling,
                   // which would hold the selection highlight stale for the whole of an
                   // edge auto-scroll. Drop the debounce for the duration of the drag.
@@ -293,6 +635,11 @@ const Resources = forwardRef<ResourcesRef, Props>(
                   width={width}
                   onScroll={(e) => {
                     scrollTopRef.current = e.scrollTop;
+                    scrollLeftRef.current = e.scrollLeft;
+                    if (e.scrollTop > 0) {
+                      topTriggerArmedRef.current = false;
+                      topWheelAccumRef.current = 0;
+                    }
                     onScroll?.(e);
                   }}
                   onScrollbarPresenceChange={(e) => {

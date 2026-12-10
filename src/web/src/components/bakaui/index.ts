@@ -9,6 +9,7 @@ import type { TableRowProps } from "./components/Table";
 import type { NumberInputProps } from "./components/NumberInput";
 import type { CircularProgressProps } from "./components/CircularProgress";
 import type { RatingProps } from "./components/Rating";
+import type { PaginationProps } from "./components/Pagination";
 
 import { Button, ButtonGroup } from "./components/Button";
 import Select from "./components/Select";
@@ -122,6 +123,7 @@ export {
   DropdownMenu,
   DropdownItem,
   Pagination,
+  type PaginationProps,
   RadioGroup,
   Radio,
   Rating,

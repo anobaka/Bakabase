@@ -164,19 +164,34 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const resourceKeysRef = useRef(resourceKeys);
   resourceKeysRef.current = resourceKeys;
 
+  const [loadedPageRange, setLoadedPageRange] = useState<{ start: number; end: number }>({
+    start: 1,
+    end: 1,
+  });
+  const loadedPageRangeRef = useRef(loadedPageRange);
+  loadedPageRangeRef.current = loadedPageRange;
+  const keyPageMapRef = useRef<Map<ResourceSelectionKey, number>>(new Map());
+  const pendingReplacePageRef = useRef(false);
+  const [scrollResetToken, setScrollResetToken] = useState(0);
+  const [searchingMode, setSearchingMode] = useState<"replace" | "append" | "prepend" | null>(null);
+
   // Deferred keys keep heavy grid transitions low-priority so filter edits stay responsive.
-  // Defer the exposure session with the rows: the previous results can stay visible while
-  // a new search is loading, and their impressions still belong to the previous search.
+  // Defer the exposure session, start page, and scroll reset token with the rows so the
+  // virtualized grid and page calculations stay atomically in sync across deferred renders.
   const displayed = useDeferredValue(
     useMemo(
       () => ({
         resourceKeys,
         listSessionId: searchResponse?.listSessionId,
+        startPage: loadedPageRange.start,
+        scrollResetToken,
       }),
-      [resourceKeys, searchResponse?.listSessionId],
+      [resourceKeys, searchResponse?.listSessionId, loadedPageRange.start, scrollResetToken],
     ),
   );
   const displayResourceKeys = displayed.resourceKeys;
+  const displayedStartPageRef = useRef(displayed.startPage);
+  displayedStartPageRef.current = displayed.startPage;
   // Pass undefined for setResources so list impressions patch the normalized entity store
   // directly without re-rendering ResourceTabContent or the virtualized Grid.
   const observeListCard = useSeenInList(props.activated, undefined, displayed.listSessionId);
@@ -341,7 +356,6 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     [searchAllResourceKeys, invalidatePendingSelection, setSelectedIds],
   );
 
-  const initStartPageRef = useRef(1);
   const initializedSourcesRef = useRef<string>();
   const previousSourceIdentities = useRef<string>();
   const sourcesSignature = JSON.stringify(sourcesContext?.sources.map(sourceSearchRevision) ?? []);
@@ -356,8 +370,15 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
         previousSourceIdentities.current = sourceIdentities;
         // An updated metadata sequence can be our own exposure report. Rewinding
         // a paged grid on each such poll makes browsing past its first page impossible.
-        if (sourcesChanged || (searchFormRef.current?.page ?? 1) === 1) {
-          void search({ ...searchFormRef.current, page: 1 }, "replace", false, false);
+        if (sourcesChanged || (pageableRef.current?.page ?? searchFormRef.current?.page ?? 1) === 1) {
+          void search(
+            { ...searchFormRef.current, page: 1 },
+            "replace",
+            false,
+            false,
+            "refresh",
+            sourcesChanged,
+          );
         }
       }
 
@@ -589,9 +610,12 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   // Update pageable when search response changes
   useEffect(() => {
     if (searchResponse) {
+      const applyResponsePage = pendingReplacePageRef.current;
+
+      pendingReplacePageRef.current = false;
       setPageable((prev) => ({
         // Only update page on initial load (when prev is undefined) or when it's a replace search
-        page: prev?.page ?? searchResponse.pageIndex,
+        page: applyResponsePage || !prev ? searchResponse.pageIndex : prev.page,
         pageSize: searchResponse.pageSize,
         totalCount: searchResponse.totalCount,
       }));
@@ -608,10 +632,10 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
 
         if (gridElement && gridElement.scrollHeight <= gridElement.clientHeight) {
           const totalPage = Math.ceil(pageable.totalCount / pageSize);
-          const loadedPages = Math.ceil(resourceKeys.length / pageSize);
+          const nextPage = loadedPageRangeRef.current.end + 1;
 
-          if (loadedPages < totalPage) {
-            search({ page: loadedPages + 1 }, "append", false, false);
+          if (loadedPageRangeRef.current.end > 0 && nextPage <= totalPage) {
+            void search({ page: nextPage }, "append", false, false);
           }
         }
       }, 300);
@@ -664,6 +688,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       replaceSearchCriteria: boolean = false,
       save: boolean = true,
       analyticsKind: "manual" | "restored" | "refresh" = "refresh",
+      resetScrollToTop: boolean = renderMode === "replace",
     ) => {
       // Prevent concurrent searches
       if (searchingRef.current && renderMode !== "replace") {
@@ -684,25 +709,32 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
 
       const attempt = ++searchAttemptRef.current;
       searchingRef.current = true;
+      setSearchingMode(renderMode);
 
       const baseForm = replaceSearchCriteria ? {} : searchFormRef.current;
+      const activePageSize =
+        renderMode === "replace"
+          ? getPageSize(columnCountRef.current)
+          : (pageableRef.current?.pageSize ??
+            searchFormRef.current?.pageSize ??
+            getPageSize(columnCountRef.current));
 
       const newForm = {
         ...baseForm,
         ...partialForm,
-        pageSize: getPageSize(columnCountRef.current),
+        pageSize: activePageSize,
       } as SearchForm;
 
-      setSearchForm(newForm);
-
-      if (resourceKeysRef.current.length == 0 || renderMode == "replace") {
-        initStartPageRef.current = newForm.page ?? 1;
-      }
-
-      if (renderMode == "replace") {
+      if (renderMode === "replace") {
+        searchFormRef.current = newForm;
+        setSearchForm(newForm);
         lastSelectedIndexRef.current = null;
-        // Reset pageable so page will be set from searchResponse on next load
-        setPageable(undefined);
+        pendingReplacePageRef.current = true;
+        const targetPage = newForm.page ?? 1;
+        const nextRange = { start: targetPage, end: targetPage };
+
+        loadedPageRangeRef.current = nextRange;
+        setLoadedPageRange(nextRange);
       }
 
       const startedAt = performance.now();
@@ -718,6 +750,42 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
           saveSearch: save,
           searchId: props.searchId,
           mode: renderMode,
+          onPageApplied: ({ mode, pageIndex, pageSize, totalCount, keys, addedCount }) => {
+            if (attempt !== searchAttemptRef.current) return;
+            if (mode === "replace") {
+              pendingReplacePageRef.current = false;
+              keyPageMapRef.current = new Map(keys.map((key) => [key, pageIndex]));
+              const nextRange = { start: pageIndex, end: pageIndex };
+
+              loadedPageRangeRef.current = nextRange;
+              setLoadedPageRange(nextRange);
+              setPageable({ page: pageIndex, pageSize, totalCount });
+              if (resetScrollToTop) {
+                setScrollResetToken((prev) => prev + 1);
+              }
+            } else if (mode === "append") {
+              keys.forEach((key) => keyPageMapRef.current.set(key, pageIndex));
+              const nextRange = {
+                start: loadedPageRangeRef.current.start,
+                end: Math.max(loadedPageRangeRef.current.end, pageIndex),
+              };
+
+              loadedPageRangeRef.current = nextRange;
+              setLoadedPageRange(nextRange);
+            } else if (mode === "prepend") {
+              keys.forEach((key) => keyPageMapRef.current.set(key, pageIndex));
+              if (addedCount > 0 && lastSelectedIndexRef.current !== null) {
+                lastSelectedIndexRef.current += addedCount;
+              }
+              const nextRange = {
+                start: Math.min(loadedPageRangeRef.current.start, pageIndex),
+                end: loadedPageRangeRef.current.end,
+              };
+
+              loadedPageRangeRef.current = nextRange;
+              setLoadedPageRange(nextRange);
+            }
+          },
           onResult: (totalCount, outcome) => {
             if (attempt !== searchAttemptRef.current) return;
             trackAnalyticsEvent("resource_query_presented", {
@@ -733,7 +801,10 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
         });
       } finally {
         // Always reset searching flag after search completes
-        if (attempt === searchAttemptRef.current) searchingRef.current = false;
+        if (attempt === searchAttemptRef.current) {
+          searchingRef.current = false;
+          setSearchingMode(null);
+        }
       }
     },
     [progressiveSearch, props.searchId, invalidatePendingSelection],
@@ -1077,14 +1148,12 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
         const totalPage = Math.ceil(
           (pageableRef.current?.totalCount ?? 0) / (pageableRef.current?.pageSize ?? BasePageSize),
         );
+        const nextPage = loadedPageRangeRef.current.end + 1;
 
-        if (
-          searchFormRef.current?.page != undefined &&
-          searchFormRef.current.page < totalPage
-        ) {
-          search(
+        if (loadedPageRangeRef.current.end > 0 && nextPage <= totalPage) {
+          void search(
             {
-              page: searchFormRef.current.page + 1,
+              page: nextPage,
             },
             "append",
             false,
@@ -1130,20 +1199,34 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
             closest.parentElement?.getAttribute("data-resource-selection-key") ??
             closest.getAttribute("data-id") ??
             "0";
-          const pageOffset = Math.floor(
-            resourceKeysRef.current.findIndex((key) => String(key) === centerResourceKey) /
-              (searchFormRef.current?.pageSize ?? BasePageSize),
+          const matchedIndex = displayResourceKeysRef.current.findIndex(
+            (key) => String(key) === centerResourceKey,
           );
-          const currentPage = pageOffset + initStartPageRef.current;
+          const matchedKey =
+            matchedIndex >= 0 ? displayResourceKeysRef.current[matchedIndex] : undefined;
+          const mappedPage =
+            matchedKey !== undefined ? keyPageMapRef.current.get(matchedKey) : undefined;
+          const pageSize =
+            pageableRef.current?.pageSize ?? searchFormRef.current?.pageSize ?? BasePageSize;
+          const currentPage =
+            mappedPage ??
+            (matchedIndex >= 0
+              ? Math.floor(matchedIndex / pageSize) + displayedStartPageRef.current
+              : (pageableRef.current?.page ?? displayedStartPageRef.current));
 
-          if (currentPage != pageableRef.current?.page) {
+          if (pageableRef.current && currentPage != pageableRef.current.page) {
             setPageable({
-              ...pageableRef.current!,
+              ...pageableRef.current,
               page: currentPage,
             });
-            BApi.options.patchResourceOptions({
-              searchCriteria: searchFormRef.current,
-            });
+            if (searchFormRef.current) {
+              BApi.options.patchResourceOptions({
+                searchCriteria: {
+                  ...searchFormRef.current,
+                  page: currentPage,
+                },
+              });
+            }
           }
         });
       }
@@ -1151,7 +1234,24 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     [search],
   );
 
-  const handleScrollToTop = useCallback(() => {}, []);
+  const handleScrollToTop = useCallback(() => {
+    if (!activatedRef.current || searchingRef.current) {
+      return;
+    }
+    const startPage = loadedPageRangeRef.current.start;
+
+    if (startPage <= 1) {
+      return;
+    }
+    void search(
+      {
+        page: startPage - 1,
+      },
+      "prepend",
+      false,
+      false,
+    );
+  }, [search]);
 
   type GridCellRenderArgs = {
     columnIndex: number;
@@ -1317,12 +1417,13 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
               <div className={"flex items-center justify-end py-2"}>
                 <Pagination
                   showControls
+                  showQuickJumper
                   boundaries={3}
                   page={pageable.page}
                   size={"sm"}
                   total={Math.ceil(pageable.totalCount / pageable.pageSize)}
                   onChange={(p) => {
-                    search(
+                    void search(
                       {
                         page: p,
                       },
@@ -1332,28 +1433,47 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
                 />
               </div>
             )}
-          <Resources
-            ref={setResourcesComponentRef}
-            cellCount={displayResourceKeys.length}
-            // Matches the `p-0.5` wrapper renderCell puts around every card.
-            cellInset={2}
-            columnCount={columnCount}
-            renderCell={renderCell}
-            shouldStartRectSelection={shouldStartRectSelection}
-            onRectSelectionChange={onRectSelectionChange}
-            onRectSelectionEnd={onRectSelectionEnd}
-            onRectSelectionStart={onRectSelectionStart}
-            onRectSelectionSuppressClick={onRectSelectionSuppressClick}
-            onScroll={handleGridScroll}
-            onScrollToTop={handleScrollToTop}
-          />
+          <div className="relative grow min-h-[0] flex flex-col">
+            {searching && searchingMode === "prepend" && (
+              <div
+                className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20"
+                role="status"
+              >
+                <Card shadow="sm">
+                  <CardBody className="flex-row items-center gap-2 py-1.5 px-3">
+                    <Spinner size="sm" />
+                    <span className="text-xs text-default-600 whitespace-nowrap">
+                      {t("resource.search.loadingPreviousPage")}
+                    </span>
+                  </CardBody>
+                </Card>
+              </div>
+            )}
+            <Resources
+              ref={setResourcesComponentRef}
+              cellCount={displayResourceKeys.length}
+              // Matches the `p-0.5` wrapper renderCell puts around every card.
+              cellInset={2}
+              columnCount={columnCount}
+              itemKeys={displayResourceKeys}
+              renderCell={renderCell}
+              scrollResetToken={displayed.scrollResetToken}
+              shouldStartRectSelection={shouldStartRectSelection}
+              onRectSelectionChange={onRectSelectionChange}
+              onRectSelectionEnd={onRectSelectionEnd}
+              onRectSelectionStart={onRectSelectionStart}
+              onRectSelectionSuppressClick={onRectSelectionSuppressClick}
+              onScroll={handleGridScroll}
+              onScrollToTop={handleScrollToTop}
+            />
+          </div>
         </>
       )}
       <div
         className={"mt-10 flex items-center gap-2 justify-center left-0 w-full bottom-0"}
         style={{ position: resourceKeys.length == 0 ? "relative" : "absolute" }}
       >
-        {searching ? (
+        {searching && searchingMode !== "prepend" ? (
           <Card>
             <CardBody className={"w-[120px]"}>
               <Spinner label={t<string>("resource.search.searching")} />

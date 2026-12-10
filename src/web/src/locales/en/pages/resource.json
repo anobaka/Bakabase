@@ -30,6 +30,7 @@
   "resource.search.button": "Search",
   "resource.search.newTab": "View in new tab",
   "resource.search.searching": "Searching...",
+  "resource.search.loadingPreviousPage": "Loading previous page...",
   "resource.search.loadedInPage": "Resources loaded in current page",
   "resource.search.selectAll": "Select all",
   "resource.search.selectedCount": "{{count}} items selected",

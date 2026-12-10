@@ -30,6 +30,7 @@
   "resource.search.button": "搜索",
   "resource.search.newTab": "在新标签页中查看",
   "resource.search.searching": "搜索中...",
+  "resource.search.loadingPreviousPage": "正在加载上一页...",
   "resource.search.loadedInPage": "当前页面加载的资源",
   "resource.search.selectAll": "全选",
   "resource.search.selectedCount": "已选 {{count}} 项",

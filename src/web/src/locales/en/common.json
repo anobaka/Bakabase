@@ -483,5 +483,8 @@
   "filePath.hostPathUnavailable": "Host path mapping is unavailable. Showing the container path.",
   "filePath.copyFailed": "Could not copy. Select the path and copy it manually.",
   "otherDevices.canManage": "Multi-device management supported",
-  "menu.btDownloads": "BT downloads"
+  "menu.btDownloads": "BT downloads",
+  "common.pagination.jumpTo": "Go to",
+  "common.pagination.pageNumber": "Page number",
+  "common.pagination.go": "Go"
 }

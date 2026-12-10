@@ -248,4 +248,148 @@ describe("resource grid measurements", () => {
     expect(top(2)).toBe(240);
     expect(top(4)).toBe(360);
   });
+
+  it("anchors scrollTop and preserves cached heights when rows are prepended", async () => {
+    const renderKeyed = (
+      items: { key: number; height: number }[],
+      columnCount = 2,
+      extraProps?: { scrollResetToken?: number; onScrollToTop?: () => void },
+    ) => {
+      act(() => {
+        root.render(
+          <Resources
+            ref={resourcesRef}
+            cellCount={items.length}
+            columnCount={columnCount}
+            itemKeys={items.map((item) => item.key)}
+            scrollResetToken={extraProps?.scrollResetToken}
+            onScrollToTop={extraProps?.onScrollToTop}
+            renderCell={({ rowIndex, columnIndex, style }) => {
+              const index = rowIndex * columnCount + columnIndex;
+              const item = items[index];
+
+              if (!item) return null;
+
+              return (
+                <div data-cell-index={index} data-item-key={item.key} style={style}>
+                  <div data-card-height={item.height} />
+                </div>
+              );
+            }}
+          />,
+        );
+      });
+      flushFrames();
+    };
+
+    // Page 5: 4 rows x 2 cols, 220px per row
+    const page5 = Array.from({ length: 8 }, (_, i) => ({ key: 500 + i, height: 220 }));
+    renderKeyed(page5);
+    resize();
+    expect(top(2)).toBe(220);
+
+    // Prepend Page 4: 10 items = 5 rows x 2 cols, 240px per row
+    const page4 = Array.from({ length: 10 }, (_, i) => ({ key: 400 + i, height: 240 }));
+    renderKeyed([...page4, ...page5]);
+    // Flush microtasks for any above-viewport row measurement compensation
+    await act(async () => {
+      await Promise.resolve();
+    });
+    flushFrames();
+
+    const scroller = container.querySelector<HTMLElement>(".ReactVirtualized__Grid")!;
+    // Page 4 total height is 5 * 240 = 1200; initial peek reveals 72px of row 4 above row 5.
+    // Even if unmeasured rows above measured taller (240 vs 220 estimate), compensation keeps
+    // old row 0 (item 500, index 10) anchored right at `scrollTop + 72px` (or very close).
+    const firstPage5Cell = container.querySelector<HTMLElement>('[data-item-key="500"]')!;
+    const page5Top = Number.parseFloat(firstPage5Cell.style.top);
+    const visualTopInViewport = page5Top - scroller.scrollTop;
+
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+    expect(page5Top).toBe(1200);
+    expect(visualTopInViewport).toBe(72);
+    // Page 5's second row (item 502) keeps its exact 220px offset from item 500
+    const secondPage5Row = container.querySelector<HTMLElement>('[data-item-key="502"]')!;
+    expect(Number.parseFloat(secondPage5Row.style.top) - page5Top).toBe(220);
+
+    // Incrementing scrollResetToken (e.g. page jump) resets scrollTop back to 0
+    renderKeyed(page5, 2, { scrollResetToken: 1 });
+    expect(scroller.scrollTop).toBe(0);
+  });
+
+  it("triggers onScrollToTop on deliberate upward wheel at top while ignoring inertia right after scrolling up", () => {
+    const onScrollToTop = vi.fn();
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+
+    const items = Array.from({ length: 20 }, (_, i) => ({ key: 200 + i, height: 200 }));
+
+    act(() => {
+      root.render(
+        <Resources
+          ref={resourcesRef}
+          cellCount={items.length}
+          columnCount={2}
+          itemKeys={items.map((item) => item.key)}
+          onScrollToTop={onScrollToTop}
+          renderCell={({ rowIndex, columnIndex, style }) => {
+            const index = rowIndex * 2 + columnIndex;
+
+            return (
+              <div data-cell-index={index} style={style}>
+                <div data-card-height={items[index].height} />
+              </div>
+            );
+          }}
+        />,
+      );
+    });
+    flushFrames();
+
+    const wrapper = container.firstElementChild as HTMLElement;
+    const scroller = container.querySelector<HTMLElement>(".ReactVirtualized__Grid")!;
+
+    // Already at scrollTop === 0: a single deliberate upward wheel triggers immediately.
+    act(() => {
+      wrapper.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: -100 }));
+    });
+    expect(onScrollToTop).toHaveBeenCalledTimes(1);
+
+    // Downward wheel never triggers.
+    now += 400;
+    act(() => {
+      wrapper.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 120 }));
+    });
+    expect(onScrollToTop).toHaveBeenCalledTimes(1);
+
+    // Simulate user scrolled down then flicked back to top via inertia.
+    act(() => {
+      scroller.scrollTop = 400;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+    now += 20;
+    act(() => {
+      wrapper.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: -120 }));
+    });
+    act(() => {
+      scroller.scrollTop = 0;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+
+    // Continuous inertia events (< 150ms apart) at scrollTop === 0 must NOT trigger.
+    for (let i = 0; i < 4; i++) {
+      now += 16;
+      act(() => {
+        wrapper.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: -80 }));
+      });
+    }
+    expect(onScrollToTop).toHaveBeenCalledTimes(1);
+
+    // After momentum settles (>= 150ms gap), the next deliberate upward scroll triggers.
+    now += 200;
+    act(() => {
+      wrapper.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: -80 }));
+    });
+    expect(onScrollToTop).toHaveBeenCalledTimes(2);
+  });
 });
