@@ -4,7 +4,7 @@
 
 Bakabase 把散落在硬盘上的动画、漫画、电影、音声和图集整理成可搜索的媒体库。你可以查找同一位作者的作品，按标签挑一部电影，或找出哪一季动画还缺字幕。
 
-[下载正式版](https://github.com/anobaka/Bakabase/releases/latest) · [功能](#功能) · [使用方案](#使用方案) · [安装与更新](#安装与更新) · [2.4 新功能](#24-新功能)
+[下载正式版](https://github.com/anobaka/Bakabase/releases/latest) · [功能](#功能) · [使用方案](#使用方案) · [安装与更新](#安装与更新) · [开发中新功能](#开发中新功能) · [2.4 新功能](#24-新功能)
 
 ![Bakabase 媒体库界面](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v23/hero.png)
 
@@ -64,6 +64,50 @@ Bakabase 把散落在硬盘上的动画、漫画、电影、音声和图集整�
 从 2.3 之前的版本升级，请先退出旧程序、备份完整应用数据，再安装 2.4.0。程序会沿用检测到的已有数据目录。如果出现首次设置且要保留原库，选择「从已有数据导入」并指定备份副本。
 
 使用自建更新源时，在 2.4 桌面端的「关于与更新 → 桌面更新源」填写受信任的源根地址，也就是包含 `win-x64/` 等平台目录的那一层。旧客户端可在启动前设置 `BAKABASE_UPDATE_URL`。要恢复官方源，先移除该变量并重启，再选择「恢复官方更新源」。源只发布测试版时，需开启「接收测试版更新」。
+
+</details>
+
+## 开发中新功能
+
+以下功能已在 `2.5.0-beta` 测试通道持续更新（桌面端可在「关于与更新」开启「接收测试版更新」体验，Docker 可拉取最新测试版镜像）。下方截图使用全年龄向虚构作品，点击可查看原图。
+
+### 资源详情内置布局与响应式适配
+
+资源详情页内置 **3 套宽屏预设布局**，可在详情弹窗右上角一键切换，也可以在布局编辑器中继续拖拽微调：
+
+- **宽屏沉浸头图（默认）**：顶部 3:9 头图直达封面、评分、点赞、上次播放与主播放按钮，下方 9:3 并行展示多列自定义属性与媒体库/集合/资源扩展归属。
+
+<p>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-hero-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-hero-cn.png" width="740" alt="宽屏沉浸头图预设：《蓝鲸气象站》剧场版顶部展示 3:9 封面、评分、点赞、播放操作与简介，下方并行排布 3 列自定义属性和右侧归属信息"></a>
+</p>
+
+- **影库双栏工作台**（左）与 **宽屏三栏工作台**（右）：前者将封面、播放与归属收束在左栏，右栏专注标题、时间与 3 列属性；后者将操作、主内容与归属拆为 3:6:3 三栏，充分利用超宽屏空间。
+
+<p>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-split-workspace-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-split-workspace-cn.png" width="400" alt="影库双栏工作台预设：左栏放置封面、播放操作、评分点赞及归属标签，右栏展示标题、时间、简介与 3 列属性"></a>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-three-column-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-three-column-cn.png" width="400" alt="宽屏三栏工作台预设：左侧封面与操作、中间标题简介与属性、右侧播放记录和媒体库归属"></a>
+</p>
+
+- **宽/窄屏响应式与按区块自动跟随**：视口宽度小于 `880px`（分屏、平板或手机）时，详情弹窗自动切换为 4 列窄屏布局并收束封面高度与属性列数。窄屏默认自动跟随宽屏布局变化；在布局编辑器切换至「窄屏 (<880px)」后，可按区块单独设为「独立定制」或一键恢复「跟随宽屏」，无需维护两套完整布局。
+
+<p>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-compact-editor-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-compact-editor-cn.png" width="580" alt="布局编辑器窄屏模式：居中展示 4 列窄屏画布预览，右侧可逐区块切换「跟随宽屏」与「独立定制」"></a>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-mobile-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-mobile-cn.png" width="168" alt="移动端窄屏自适应效果：封面限高展示，点赞与列表状态 2+2 并排，操作按钮与单列属性清爽排布"></a>
+</p>
+
+### 其他 2.5 测试版进展
+
+- **封面快捷互动与列表出现追踪**：可在资源列表封面上直接评分、点赞并追踪是否已在列表中出现；配合全局规范化实体缓存，点赞等局部操作不再触发整张资源卡片重载。
+- **双语 MCP Server**：通过 Model Context Protocol 暴露 Bakabase API，方便 AI 客户端直接检索与调用媒体库能力。
+- **实例访问密码保护**：支持为自托管或局域网中的 Bakabase 实例设置可选访问密码。
+- **第三方源访问受限自动暂停与恢复**：下载来源遇到访问限制时自动暂停任务，并在条件恢复后继续。
+
+<details>
+<summary>查看 2.5 开发中的 GitHub 记录</summary>
+
+- [内置宽屏预设与扩展名本地化 #1733](https://github.com/anobaka/Bakabase/issues/1733) · [宽/窄屏响应式按区块跟随 #1734](https://github.com/anobaka/Bakabase/issues/1734) · [规范化资源缓存与局部渲染隔离 #1732](https://github.com/anobaka/Bakabase/issues/1732)
+- [封面评分、点赞与列表出现状态 #1729](https://github.com/anobaka/Bakabase/issues/1729) · [封面点赞细节与动效优化 #1731](https://github.com/anobaka/Bakabase/issues/1731)
+- [双语 MCP Server #1724](https://github.com/anobaka/Bakabase/issues/1724) · [实例访问密码保护 #1725](https://github.com/anobaka/Bakabase/issues/1725) · [受限源下载自动暂停与恢复 #1727](https://github.com/anobaka/Bakabase/issues/1727)
 
 </details>
 

@@ -4,7 +4,7 @@
 
 Bakabase turns folders of anime, comics, films, audio and artwork into a searchable media library. Find everything by a favorite artist, pick a film by tag, or see which season is missing subtitles.
 
-[Download the stable release](https://github.com/anobaka/Bakabase/releases/latest) · [Features](#features) · [Usage scenarios](#usage-scenarios) · [Installation and updates](#installation-and-updates) · [New in 2.4](#new-in-24)
+[Download the stable release](https://github.com/anobaka/Bakabase/releases/latest) · [Features](#features) · [Usage scenarios](#usage-scenarios) · [Installation and updates](#installation-and-updates) · [In Development](#in-development) · [New in 2.4](#new-in-24)
 
 ![The Bakabase media library](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v23/hero.png)
 
@@ -64,6 +64,50 @@ Both Docker setups support browsing on the web. To open sidecar subtitles in you
 If you’re upgrading from a version older than 2.3, quit the app and back up all application data. Install 2.4.0. The app reuses an existing data directory when it detects one. If the setup wizard appears and you want to keep your library, select **Import existing data** and choose the backup copy.
 
 For a LAN feed, open **About and updates → Desktop update source** on the 2.4 desktop app. Enter the trusted feed root containing the platform directories such as `win-x64/`. Older clients can set `BAKABASE_UPDATE_URL` before launch. To switch back, remove that variable, restart and select **Restore official source**. Enable beta updates if the feed only publishes betas.
+
+</details>
+
+## In Development
+
+The following features are currently available in the `2.5.0-beta` channel (on desktop, turn on **Receive beta updates** under **About and updates**; on Docker, pull the latest beta tag). The screenshots use fictional all-ages works in the Chinese interface. Select any preview to view it at full size.
+
+### Built-in Resource Detail Layouts & Responsive Views
+
+The resource detail view now includes **3 built-in widescreen presets** that you can switch directly from the modal toolbar and fine-tune in the layout editor:
+
+- **Widescreen Hero (default)**: A 3:9 hero header keeps the cover, rating, likes, last-played timestamp and primary Play button immediately reachable, over a 9:3 properties and metadata workspace.
+
+<p>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-hero-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-hero-cn.png" width="740" alt="Widescreen Hero preset showing a fictional animated film with a 3:9 header for cover, rating, likes, playback actions and synopsis above 3-column custom properties and a metadata rail"></a>
+</p>
+
+- **Media Split Workspace** (left) and **Widescreen 3-Column** (right): Split Workspace groups the cover, playback actions, engagement and library/collection chips in the left rail while dedicating the right pane to title, timestamps, synopsis and 3-column properties; 3-Column spreads actions, properties and organization across a 3:6:3 layout for ultrawide displays.
+
+<p>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-split-workspace-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-split-workspace-cn.png" width="400" alt="Media Split Workspace preset with cover, playback controls, rating, likes and metadata on the left and title, synopsis and 3-column properties on the right"></a>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-three-column-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-three-column-cn.png" width="400" alt="Widescreen 3-Column preset with cover and actions on the left, synopsis and custom properties in the center, and timestamps and organization metadata on the right"></a>
+</p>
+
+- **Responsive Wide / Compact Breakpoints with Per-Section Auto-Follow**: Below `880px` (split-screen windows, tablets or phones), the detail modal automatically adapts to a 4-column compact layout with responsive modal sizing, capped cover height and 1–2 column properties. By default every compact section follows your wide layout; in the layout editor’s **Compact (<880px)** tab, you can detach individual sections as **Custom** or restore **Follow wide** at any time without maintaining two full layouts.
+
+<p>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-compact-editor-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-compact-editor-cn.png" width="580" alt="Layout editor compact breakpoint tab showing a centered 4-column narrow canvas preview and per-section Follow wide / Custom controls on the right"></a>
+  <a href="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-mobile-cn.png"><img src="https://raw.githubusercontent.com/anobaka/Bakabase.Docs/8006ab0a66d19598ab5add9cba95e54791d13dca/imgs/v25/resource-detail-mobile-cn.png" width="168" alt="Mobile responsive detail modal showing a height-capped cover, paired like and seen-in-list chips, single-row action controls and single-column properties"></a>
+</p>
+
+### Other 2.5 Beta Highlights
+
+- **Cover ratings, likes and list-appearance tracking**: Rate and like works directly from cover cards and track which items have already appeared in a list, backed by a normalized resource entity store so interactions update in place without reloading cards.
+- **Bilingual MCP Server**: Exposes Bakabase APIs through the Model Context Protocol for AI clients.
+- **Optional instance access password**: Protect self-hosted or LAN Bakabase instances with a password gate.
+- **Automatic pause & resume for restricted download sources**: Pauses active downloads when an upstream source restricts access and resumes once access is restored.
+
+<details>
+<summary>GitHub issues for 2.5 in-development features</summary>
+
+- [Widescreen detail presets & profile localization #1733](https://github.com/anobaka/Bakabase/issues/1733) · [Responsive compact layout & per-section follow #1734](https://github.com/anobaka/Bakabase/issues/1734) · [Normalized resource entity store #1732](https://github.com/anobaka/Bakabase/issues/1732)
+- [Cover ratings, likes & list visibility #1729](https://github.com/anobaka/Bakabase/issues/1729) · [Cover like refinements & feedback #1731](https://github.com/anobaka/Bakabase/issues/1731)
+- [Bilingual MCP server #1724](https://github.com/anobaka/Bakabase/issues/1724) · [Instance access password #1725](https://github.com/anobaka/Bakabase/issues/1725) · [Pause & resume on source restrictions #1727](https://github.com/anobaka/Bakabase/issues/1727)
 
 </details>
 
