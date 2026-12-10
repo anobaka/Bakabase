@@ -129,8 +129,8 @@ const DetailCoverSection = ({
   }, []);
 
   const maxH = isHeroSlot ? 310 : 380;
-  const minH = 168;
-  const defaultH = isHeroSlot ? 224 : 300;
+  const minH = 160;
+  const defaultH = isHeroSlot ? 190 : 280;
   const computedHeight =
     coverRatio && width > 0
       ? Math.max(minH, Math.min(maxH, Math.round(width / coverRatio)))
@@ -157,6 +157,7 @@ const DetailCoverSection = ({
         }`}
       >
         <Popover
+          classNames={{ content: "border border-default-200/80 shadow-large" }}
           placement="bottom-start"
           trigger={
             <button
@@ -785,6 +786,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
               </Tooltip>
             )}
             <Popover
+              classNames={{ content: "border border-default-200/80 shadow-large" }}
               placement="bottom-end"
               trigger={
                 <Button
