@@ -38,7 +38,7 @@ namespace Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain
         /// display name from the current filter values; when nothing is
         /// available it falls back to a localized "Search N" placeholder.
         /// </summary>
-        public SavedSearch BuildNewSavedSearch(string? id, ResourceSearchDbModel? search, FilterDisplayMode displayMode = FilterDisplayMode.Simple)
+        public SavedSearch BuildNewSavedSearch(string? id, ResourceSearchDbModel? search, FilterDisplayMode displayMode = FilterDisplayMode.Simple, string? color = null)
         {
             id ??= Guid.NewGuid().ToString("N")[..6];
             var ss = SavedSearches.FirstOrDefault(x => x.Id == id);
@@ -49,7 +49,7 @@ namespace Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain
 
             search ??= new ResourceSearchDbModel { Page = 1, PageSize = 50 };
 
-            return new SavedSearch { Id = id, Search = search, DisplayMode = displayMode };
+            return new SavedSearch { Id = id, Search = search, DisplayMode = displayMode, Color = color };
         }
 
         public record ResourceFilter
@@ -112,6 +112,7 @@ namespace Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain
             public ResourceSearchDbModel Search { get; set; } = null!;
             public string Name { get; set; } = string.Empty;
             public FilterDisplayMode DisplayMode { get; set; } = FilterDisplayMode.Simple;
+            public string? Color { get; set; }
         }
 
         public record SynchronizationOptionsModel

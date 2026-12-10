@@ -21,16 +21,20 @@ import {
 import { ControlledMenu, MenuDivider, MenuItem } from "@szhsin/react-menu";
 import { AiOutlineClose, AiOutlinePlus } from "react-icons/ai";
 import {
+  MdBlock,
   MdCheck,
   MdContentCopy,
   MdEdit,
   MdKeyboardArrowDown,
+  MdPalette,
   MdRestartAlt,
   MdSearch,
 } from "react-icons/md";
 import clsx from "clsx";
 
 import SortableResourceTab from "./SortableResourceTab";
+import TabColorPicker from "./TabColorPicker";
+import { QUICK_MENU_TAB_COLORS, normalizeTabColor } from "./tabColors";
 
 import { Button, Input, Popover, Tooltip } from "@/components/bakaui";
 import { buildAutoTabName } from "@/pages/resource/utils/buildAutoTabName";
@@ -55,6 +59,8 @@ type Props = {
   onCloseOtherTabs: (id: string) => void;
   onCloseTabsToRight: (id: string) => void;
   onReorderTabs: (activeId: string, overId: string) => void;
+  onPreviewTabColor?: (id: string, color: string | undefined) => void;
+  onChangeTabColor: (id: string, color: string | undefined) => void;
 };
 
 const ResourceTabBar = ({
@@ -77,6 +83,8 @@ const ResourceTabBar = ({
   onCloseOtherTabs,
   onCloseTabsToRight,
   onReorderTabs,
+  onPreviewTabColor,
+  onChangeTabColor,
 }: Props) => {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -94,6 +102,13 @@ const ResourceTabBar = ({
     x: number;
     y: number;
   } | null>(null);
+
+  const [colorPickerAnchor, setColorPickerAnchor] = useState<{
+    tabId: string;
+    left: number;
+    top: number;
+  } | null>(null);
+  const colorPickerRef = useRef<HTMLDivElement | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -195,8 +210,51 @@ const ResourceTabBar = ({
     );
   }, [filteredSwitcherTabs.length]);
 
+  useEffect(() => {
+    if (!colorPickerAnchor) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (colorPickerRef.current && !colorPickerRef.current.contains(e.target as Node)) {
+        setColorPickerAnchor(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setColorPickerAnchor(null);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [colorPickerAnchor]);
+
+  const openColorPickerForTab = useCallback(
+    (tabId: string, fallbackX: number, fallbackY: number) => {
+      const tabEl = tabElementsRef.current.get(tabId);
+      const rect = tabEl?.getBoundingClientRect();
+      const pickerWidth = 264;
+      const pickerHeight = 360;
+      const viewportW = typeof window !== "undefined" ? window.innerWidth : 1280;
+      const viewportH = typeof window !== "undefined" ? window.innerHeight : 800;
+      const rawLeft = rect ? rect.left : fallbackX;
+      const rawTop = rect ? rect.bottom + 6 : fallbackY + 6;
+      const left = Math.max(8, Math.min(rawLeft, viewportW - pickerWidth - 8));
+      const top = Math.max(8, Math.min(rawTop, viewportH - pickerHeight - 8));
+
+      setColorPickerAnchor({ tabId, left, top });
+    },
+    [],
+  );
+
   const contextTabIndex = contextMenu ? tabs.findIndex((tab) => tab.id === contextMenu.tabId) : -1;
   const contextTab = contextTabIndex >= 0 ? tabs[contextTabIndex] : undefined;
+  const colorPickerTab = colorPickerAnchor
+    ? tabs.find((tab) => tab.id === colorPickerAnchor.tabId)
+    : undefined;
   const canCloseAny = tabs.length > 1;
   const canCloseRight = contextTabIndex >= 0 && contextTabIndex < tabs.length - 1;
 
@@ -350,6 +408,7 @@ const ResourceTabBar = ({
                     filteredSwitcherTabs.map(({ tab, subtitle }, idx) => {
                       const isActive = tab.id === effectiveActiveId;
                       const isHighlighted = idx === switcherHighlight;
+                      const dotColor = normalizeTabColor(tab.color);
 
                       return (
                         <div
@@ -380,6 +439,13 @@ const ResourceTabBar = ({
                             onRevealSummary(tab.id);
                           }}
                         >
+                          {dotColor && (
+                            <span
+                              aria-hidden
+                              className="h-2 w-2 shrink-0 rounded-full ring-1 ring-black/10 dark:ring-white/20"
+                              style={{ backgroundColor: dotColor }}
+                            />
+                          )}
                           <div className="min-w-0 flex-1">
                             <div className="truncate">{tab.displayName}</div>
                             {subtitle && (
@@ -466,6 +532,79 @@ const ResourceTabBar = ({
               <span>{t("resource.tab.duplicate")}</span>
             </MenuItem>
             <MenuDivider />
+            {/* Quick preset color dots right inside the context menu */}
+            <div
+              className="px-3 py-1.5"
+              role="presentation"
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-default-500">
+                <span>{t("resource.tab.color")}</span>
+                {normalizeTabColor(contextTab.color) && (
+                  <button
+                    className="inline-flex items-center gap-0.5 text-[11px] text-default-500 transition-colors hover:text-foreground"
+                    type="button"
+                    onClick={() => {
+                      onChangeTabColor(contextTab.id, undefined);
+                      setContextMenu(null);
+                    }}
+                  >
+                    <MdBlock aria-hidden className="text-xs" />
+                    {t("resource.tab.clearColor")}
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                {QUICK_MENU_TAB_COLORS.map((preset) => {
+                  const isSelected = normalizeTabColor(contextTab.color) === preset;
+
+                  return (
+                    <button
+                      key={preset}
+                      aria-label={preset}
+                      aria-pressed={isSelected}
+                      className={clsx(
+                        "flex h-4 w-4 items-center justify-center rounded-full border transition-transform hover:scale-115",
+                        isSelected
+                          ? "border-foreground ring-2 ring-primary/40"
+                          : "border-black/15 dark:border-white/20",
+                      )}
+                      style={{ backgroundColor: preset }}
+                      title={preset}
+                      type="button"
+                      onClick={() => {
+                        onChangeTabColor(contextTab.id, isSelected ? undefined : preset);
+                        setContextMenu(null);
+                      }}
+                    >
+                      {isSelected && (
+                        <MdCheck aria-hidden className="text-[10px] text-white drop-shadow" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <MenuItem
+              onClick={() => {
+                if (contextMenu) {
+                  openColorPickerForTab(contextTab.id, contextMenu.x, contextMenu.y);
+                }
+              }}
+            >
+              <MdPalette className="text-base text-default-500" />
+              <span>{t("resource.tab.customColor")}</span>
+              {normalizeTabColor(contextTab.color) && (
+                <span
+                  aria-hidden
+                  className="ml-auto h-3 w-3 rounded-full border border-black/15 dark:border-white/20"
+                  style={{ backgroundColor: normalizeTabColor(contextTab.color) }}
+                />
+              )}
+            </MenuItem>
+            <MenuDivider />
             <MenuItem
               disabled={!canCloseAny}
               onClick={() => {
@@ -495,6 +634,22 @@ const ResourceTabBar = ({
           </>
         )}
       </ControlledMenu>
+
+      {colorPickerAnchor && colorPickerTab && (
+        <div
+          ref={colorPickerRef}
+          className="fixed z-50 rounded-xl border border-default-200/80 bg-content1 shadow-xl"
+          style={{ left: colorPickerAnchor.left, top: colorPickerAnchor.top }}
+        >
+          <TabColorPicker
+            color={colorPickerTab.color}
+            tabName={colorPickerTab.displayName}
+            onClose={() => setColorPickerAnchor(null)}
+            onCommitColor={(nextColor) => onChangeTabColor(colorPickerTab.id, nextColor)}
+            onPreviewColor={(nextColor) => onPreviewTabColor?.(colorPickerTab.id, nextColor)}
+          />
+        </div>
+      )}
     </div>
   );
 };

@@ -23,13 +23,14 @@ import { buildAutoTabName } from "@/pages/resource/utils/buildAutoTabName";
 import { ResourceMovePanelDock } from "@/components/ResourceMovePanel";
 
 type SearchForm = components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchInputModel"];
+type SavedSearchTab = IdName<string> & { color?: string | null };
 
 const MaxMountedTabs = 10;
 const EmptySearchForms: Record<string, ResourceSearchForm | undefined> = {};
 
 const LocalResourcePage = () => {
   const { t } = useTranslation();
-  const [savedSearches, setSavedSearches] = useState<IdName<string>[]>([]);
+  const [savedSearches, setSavedSearches] = useState<SavedSearchTab[]>([]);
   const savedSearchesRef = useRef(savedSearches);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState<string>("");
@@ -141,7 +142,7 @@ const LocalResourcePage = () => {
   const handleOpenRecentlyPlayed = useCallback(() => setRecentlyPlayedOpen(true), []);
 
   const searchInNewTab = useCallback(
-    async (f: SearchForm, insertAfterId?: string) => {
+    async (f: SearchForm, insertAfterId?: string, initialColor?: string) => {
       if (creatingTabRef.current) return;
       creatingTabRef.current = true;
       setIsCreatingTab(true);
@@ -151,6 +152,7 @@ const LocalResourcePage = () => {
           await BApi.resource.saveNewResourceSearch({
             search: f,
             displayMode: FilterDisplayMode.Simple,
+            color: initialColor,
           })
         ).data;
 
@@ -339,8 +341,33 @@ const LocalResourcePage = () => {
     [editingId, saveTabName],
   );
 
+  const previewTabColor = useCallback((id: string, color: string | undefined) => {
+    setSavedSearches((prev) =>
+      prev.map((x) => (x.id === id ? { ...x, color: color ?? undefined } : x)),
+    );
+  }, []);
+
+  const changeTabColor = useCallback(async (id: string, color: string | undefined) => {
+    const previous = savedSearchesRef.current.find((x) => x.id === id)?.color;
+
+    setSavedSearches((prev) =>
+      prev.map((x) => (x.id === id ? { ...x, color: color ?? undefined } : x)),
+    );
+
+    try {
+      const rsp = await BApi.resource.putSavedSearchColor(color ?? "", { id });
+
+      if (rsp.code) {
+        setSavedSearches((prev) => prev.map((x) => (x.id === id ? { ...x, color: previous } : x)));
+      }
+    } catch {
+      setSavedSearches((prev) => prev.map((x) => (x.id === id ? { ...x, color: previous } : x)));
+    }
+  }, []);
+
   const duplicateTab = useCallback(
     async (id: string) => {
+      const sourceColor = savedSearchesRef.current.find((x) => x.id === id)?.color ?? undefined;
       let sourceForm = Object.prototype.hasOwnProperty.call(liveSearchForms, id)
         ? liveSearchForms[id]
         : fetchedSearchForms[id];
@@ -355,7 +382,7 @@ const LocalResourcePage = () => {
         }
       }
 
-      await searchInNewTab({ ...(sourceForm ?? { pageSize: 50 }), page: 1 }, id);
+      await searchInNewTab({ ...(sourceForm ?? { pageSize: 50 }), page: 1 }, id, sourceColor);
     },
     [liveSearchForms, fetchedSearchForms, searchInNewTab],
   );
@@ -508,6 +535,7 @@ const LocalResourcePage = () => {
           id: s.id,
           customName: s.name ?? "",
           displayName: getDisplayName(s, i),
+          color: s.color ?? undefined,
           summaryForm,
         };
       }),
@@ -530,6 +558,7 @@ const LocalResourcePage = () => {
           tabs={tabItems}
           onBeginRename={beginRename}
           onCancelRename={cancelRename}
+          onChangeTabColor={changeTabColor}
           onCloseOtherTabs={closeOtherTabs}
           onCloseTab={removeSaved}
           onCloseTabsToRight={closeTabsToRight}
@@ -537,6 +566,7 @@ const LocalResourcePage = () => {
           onCreateTab={createBlankTab}
           onDuplicateTab={duplicateTab}
           onEditingNameChange={setEditingName}
+          onPreviewTabColor={previewTabColor}
           onReorderTabs={reorderTabs}
           onResetAutoName={resetAutoName}
           onRevealSummary={revealTabSummary}

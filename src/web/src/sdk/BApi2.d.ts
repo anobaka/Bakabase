@@ -10761,6 +10761,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/resource/saved-search/color": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["PutSavedSearchColor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/resource/saved-search/order": {
         parameters: {
             query?: never;
@@ -15171,6 +15187,7 @@ export interface components {
             search: components["schemas"]["Bakabase.Modules.Search.Models.Db.ResourceSearchDbModel"];
             name: string;
             displayMode: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.FilterDisplayMode"];
+            color?: string;
         };
         "Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain.ResourceOptions+SynchronizationOptionsModel": {
             syncMarksImmediately?: boolean;
@@ -23228,6 +23245,7 @@ export interface components {
         "Bakabase.Service.Models.Input.SavedSearchAddInputModel": {
             search: components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchInputModel"];
             displayMode: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.FilterDisplayMode"];
+            color?: string;
         };
         "Bakabase.Service.Models.Input.TextEntryAddInputModel": {
             value1: string;
@@ -24074,6 +24092,7 @@ export interface components {
             search: components["schemas"]["Bakabase.Service.Models.View.ResourceSearchViewModel"];
             name: string;
             displayMode: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.FilterDisplayMode"];
+            color?: string;
         };
         "Bakabase.Service.Models.View.StorageCapacityViewModel": {
             path: string;
@@ -48225,6 +48244,37 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    PutSavedSearchColor: {
+        parameters: {
+            query?: {
+                id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": string;
+                "application/json": string;
+                "text/json": string;
+                "application/*+json": string;
+            };
+        };
         responses: {
             /** @description OK */
             200: {

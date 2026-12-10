@@ -9,6 +9,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { AiOutlineClose } from "react-icons/ai";
 import clsx from "clsx";
 
+import { normalizeTabColor } from "./tabColors";
+
 import { Input, Tooltip } from "@/components/bakaui";
 import SearchSummary from "@/pages/resource/components/SearchSummary";
 import { hasSearchSummary } from "@/pages/resource/utils/searchSummary";
@@ -17,6 +19,7 @@ export type ResourceTabItem = {
   id: string;
   customName: string;
   displayName: string;
+  color?: string;
   summaryForm: SearchForm | undefined;
 };
 
@@ -85,11 +88,13 @@ const SortableResourceTab = ({
   };
 
   const hasCriteria = hasSearchSummary(tab.summaryForm);
+  const accentColor = normalizeTabColor(tab.color);
 
-  const style: React.CSSProperties = {
+  const style = {
     transform: CSS.Translate.toString(transform),
     transition,
-  };
+    ...(accentColor ? { "--tab-accent": accentColor } : {}),
+  } as React.CSSProperties;
 
   return (
     <div
@@ -101,14 +106,19 @@ const SortableResourceTab = ({
         "group relative flex h-[31px] shrink-0 items-center gap-1.5 rounded-t-lg border border-b-0 pl-2.5 pr-1.5 text-xs transition-colors outline-none",
         canDrag && !isEditing ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
         isActive
-          ? "z-10 -mb-px pb-px border-divider/80 bg-background font-medium text-foreground shadow-[0_-1px_2px_rgba(0,0,0,0.03)] before:pointer-events-none before:absolute before:inset-x-2.5 before:bottom-0 before:h-[2px] before:rounded-t-full before:bg-primary"
-          : "border-transparent bg-transparent text-default-500 hover:bg-default-200/50 hover:text-foreground dark:hover:bg-default-100/60",
+          ? accentColor
+            ? "z-10 -mb-px pb-px border-[color-mix(in_srgb,var(--tab-accent)_40%,transparent)] bg-[color-mix(in_srgb,var(--tab-accent)_14%,hsl(var(--heroui-background)))] font-medium text-foreground shadow-[0_-1px_2px_rgba(0,0,0,0.03)] before:pointer-events-none before:absolute before:inset-x-2.5 before:bottom-0 before:h-[2px] before:rounded-t-full before:bg-[var(--tab-accent)]"
+            : "z-10 -mb-px pb-px border-divider/80 bg-background font-medium text-foreground shadow-[0_-1px_2px_rgba(0,0,0,0.03)] before:pointer-events-none before:absolute before:inset-x-2.5 before:bottom-0 before:h-[2px] before:rounded-t-full before:bg-primary"
+          : accentColor
+            ? "border-transparent bg-[color-mix(in_srgb,var(--tab-accent)_11%,transparent)] text-foreground/85 hover:bg-[color-mix(in_srgb,var(--tab-accent)_20%,transparent)] hover:text-foreground"
+            : "border-transparent bg-transparent text-default-500 hover:bg-default-200/50 hover:text-foreground dark:hover:bg-default-100/60",
         isDragging && "z-20 rounded-lg bg-content1 opacity-90 shadow-md ring-1 ring-primary/40",
         !hideTrailingDivider &&
           !isActive &&
           !isDragging &&
           "after:pointer-events-none after:absolute after:right-[-1px] after:top-2 after:bottom-2 after:w-px after:bg-divider/70 hover:after:opacity-0",
       )}
+      data-tab-color={accentColor ?? ""}
       data-tab-id={tab.id}
       role="tab"
       style={style}
@@ -148,9 +158,15 @@ const SortableResourceTab = ({
       <span
         aria-hidden
         className={clsx(
-          "h-1.5 w-1.5 shrink-0 rounded-full transition-colors",
-          isActive ? "bg-primary" : hasCriteria ? "bg-default-400" : "bg-default-300/60",
+          "shrink-0 rounded-full transition-colors",
+          accentColor
+            ? "h-2 w-2 ring-1 ring-black/10 dark:ring-white/20"
+            : clsx(
+                "h-1.5 w-1.5",
+                isActive ? "bg-primary" : hasCriteria ? "bg-default-400" : "bg-default-300/60",
+              ),
         )}
+        style={accentColor ? { backgroundColor: accentColor } : undefined}
       />
 
       <div className="relative min-w-0">

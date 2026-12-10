@@ -148,13 +148,45 @@ public partial class ResourceController(
         return new SingletonResponse<ResourceSearchViewModel?>(viewModels[0]);
     }
 
+    private static bool TryNormalizeSavedSearchColor(string? raw, out string? normalized)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            normalized = null;
+            return true;
+        }
+
+        var trimmed = raw.Trim();
+        if (trimmed.Length == 4 && trimmed[0] == '#' &&
+            trimmed.Skip(1).All(Uri.IsHexDigit))
+        {
+            normalized = $"#{trimmed[1]}{trimmed[1]}{trimmed[2]}{trimmed[2]}{trimmed[3]}{trimmed[3]}".ToLowerInvariant();
+            return true;
+        }
+
+        if (trimmed.Length == 7 && trimmed[0] == '#' &&
+            trimmed.Skip(1).All(Uri.IsHexDigit))
+        {
+            normalized = trimmed.ToLowerInvariant();
+            return true;
+        }
+
+        normalized = null;
+        return false;
+    }
+
     [HttpPost("saved-search")]
     [SwaggerOperation(OperationId = "SaveNewResourceSearch")]
     [ProductEvent("saved_search_created", "saved_search")]
     public async Task<SingletonResponse<SavedSearchViewModel>> SaveNewSearch([FromBody] SavedSearchAddInputModel model)
     {
+        if (!TryNormalizeSavedSearchColor(model.Color, out var normalizedColor))
+        {
+            return SingletonResponseBuilder<SavedSearchViewModel>.BuildBadRequest($"Invalid hex color: {model.Color}");
+        }
+
         model.Search.StandardPageable();
-        var ss = resourceOptionsManager.Value.BuildNewSavedSearch(null, model.Search.ToDbModel(), model.DisplayMode);
+        var ss = resourceOptionsManager.Value.BuildNewSavedSearch(null, model.Search.ToDbModel(), model.DisplayMode, normalizedColor);
         await resourceOptionsManager.SaveAsync(x =>
         {
             x.SavedSearches.Add(ss);
@@ -178,6 +210,31 @@ public partial class ResourceController(
             if (search != null)
             {
                 search.Name = normalized;
+            }
+        });
+        return BaseResponseBuilder.Ok;
+    }
+
+    [HttpPut("saved-search/color")]
+    [SwaggerOperation(OperationId = "PutSavedSearchColor")]
+    public async Task<BaseResponse> PutSavedSearchColor(string id, [FromBody] string? color = null)
+    {
+        if (resourceOptionsManager.Value.SavedSearches.All(x => x.Id != id))
+        {
+            return BaseResponseBuilder.BuildBadRequest($"Can't find search with id: {id}");
+        }
+
+        if (!TryNormalizeSavedSearchColor(color, out var normalizedColor))
+        {
+            return BaseResponseBuilder.BuildBadRequest($"Invalid hex color: {color}");
+        }
+
+        await resourceOptionsManager.SaveAsync(options =>
+        {
+            var search = options.SavedSearches.FirstOrDefault(x => x.Id == id);
+            if (search != null)
+            {
+                search.Color = normalizedColor;
             }
         });
         return BaseResponseBuilder.Ok;
@@ -269,7 +326,7 @@ public partial class ResourceController(
                 
         var dbModels = new[] { search.Search };
         var viewModels = await ResolveSavedSearches(dbModels);
-        return new SingletonResponse<SavedSearchViewModel>(new SavedSearchViewModel(id, viewModels[0], search.Name, search.DisplayMode));
+        return new SingletonResponse<SavedSearchViewModel>(new SavedSearchViewModel(id, viewModels[0], search.Name, search.DisplayMode, search.Color));
     }
 
     [HttpGet("saved-searches")]
@@ -280,10 +337,10 @@ public partial class ResourceController(
         // Keep IDs and presentation settings paired with the criteria captured before
         // property resolution, even if a tab is renamed or removed while it is pending.
         var searches = resourceOptionsManager.Value.SavedSearches
-            .Select(search => (search.Id, search.Search, search.Name, search.DisplayMode)).ToArray();
+            .Select(search => (search.Id, search.Search, search.Name, search.DisplayMode, search.Color)).ToArray();
         var viewModels = await ResolveSavedSearches(searches.Select(search => search.Search));
         return new ListResponse<SavedSearchViewModel>(searches.Select((search, index) =>
-            new SavedSearchViewModel(search.Id, viewModels[index], search.Name, search.DisplayMode)));
+            new SavedSearchViewModel(search.Id, viewModels[index], search.Name, search.DisplayMode, search.Color)));
     }
 
     private async Task<List<ResourceSearchViewModel>> ResolveSavedSearches(IEnumerable<ResourceSearchDbModel> searches)

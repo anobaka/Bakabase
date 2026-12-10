@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ResourcePage from "../index";
+import { normalizeTabColor } from "../components/ResourceTabBar/tabColors";
 
 import { useResourceOptionsStore } from "@/stores/options";
 import { usePendingSearchStore } from "@/stores/pendingSearch";
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   getSaved: vi.fn(),
   getAllSaved: vi.fn(),
   rename: vi.fn(),
+  setColor: vi.fn(),
   remove: vi.fn(),
   removeMany: vi.fn(),
   reorder: vi.fn(),
@@ -43,6 +45,22 @@ vi.mock("@dnd-kit/core", async () => {
   };
 });
 
+vi.mock("react-color", () => ({
+  SketchPicker: ({ color, onChange, onChangeComplete }: any) => (
+    <div data-testid="sketch-picker" data-color={color}>
+      <button
+        type="button"
+        onClick={() => {
+          onChange?.({ hex: "#12ab34" });
+          onChangeComplete?.({ hex: "#12ab34" });
+        }}
+      >
+        pick-custom-color
+      </button>
+    </div>
+  ),
+}));
+
 vi.mock("@/sdk/BApi", () => ({
   default: {
     baseUrl: "http://localhost",
@@ -51,6 +69,7 @@ vi.mock("@/sdk/BApi", () => ({
       getSavedSearch: mocks.getSaved,
       getSavedSearches: mocks.getAllSaved,
       putSavedSearchName: mocks.rename,
+      putSavedSearchColor: mocks.setColor,
       putSavedSearchOrder: mocks.reorder,
       deleteSavedSearch: mocks.remove,
       deleteSavedSearches: mocks.removeMany,
@@ -127,9 +146,10 @@ vi.mock("@/components/ResourceMovePanel", () => ({
   ResourceMovePanelDock: () => null,
 }));
 
-const makeTab = (id: string, name: string): SavedSearch => ({
+const makeTab = (id: string, name: string, color?: string): SavedSearch => ({
   id,
   name,
+  color,
   search: { page: 1, pageSize: 50 },
   displayMode: 1,
 });
@@ -150,6 +170,7 @@ beforeEach(() => {
   mocks.getSaved.mockReset().mockResolvedValue({ data: undefined });
   mocks.getAllSaved.mockReset().mockResolvedValue({ data: [] });
   mocks.rename.mockReset().mockResolvedValue({ code: 0 });
+  mocks.setColor.mockReset().mockResolvedValue({ code: 0 });
   mocks.remove.mockReset().mockResolvedValue({ code: 0 });
   mocks.removeMany.mockReset().mockResolvedValue({ code: 0 });
   mocks.reorder.mockReset().mockResolvedValue({ code: 0 });
@@ -348,5 +369,72 @@ describe("ResourceTabBar interactions", () => {
     fireEvent.keyDown(searchInput, { key: "Enter" });
     expect(screen.queryByTestId("switcher-popover")).toBeNull();
     expect(screen.getAllByRole("tab")[2]).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("normalizes 3-digit and 6-digit hex colors and rejects invalid values", () => {
+    expect(normalizeTabColor("#f0a")).toBe("#ff00aa");
+    expect(normalizeTabColor(" #3B82F6 ")).toBe("#3b82f6");
+    expect(normalizeTabColor("")).toBeUndefined();
+    expect(normalizeTabColor("red")).toBeUndefined();
+    expect(normalizeTabColor("#12345")).toBeUndefined();
+  });
+
+  it("sets preset colors from context menu, custom colors via SketchPicker, clears, rolls back on failure, and preserves color on duplicate", async () => {
+    setOptions(true, [makeTab("t1", "AV TBD"), makeTab("t2", "Movie", "#ec4899")]);
+
+    render(<ResourcePage />);
+
+    // Restored color from ResourceOptions is immediately applied
+    expect(screen.getAllByRole("tab")[1]).toHaveAttribute("data-tab-color", "#ec4899");
+    expect(screen.getAllByRole("tab")[0]).toHaveAttribute("data-tab-color", "");
+
+    // Right-click t1 -> click a preset swatch (#3b82f6)
+    fireEvent.contextMenu(screen.getAllByRole("tab")[0]);
+    await act(async () => {
+      fireEvent.click(await screen.findByLabelText("#3b82f6"));
+    });
+
+    expect(mocks.setColor).toHaveBeenCalledWith("#3b82f6", { id: "t1" });
+    expect(screen.getAllByRole("tab")[0]).toHaveAttribute("data-tab-color", "#3b82f6");
+
+    // Duplicate colored t1 -> forwards color to saveNewResourceSearch
+    mocks.save.mockResolvedValueOnce({ data: makeTab("t1_dup", "AV TBD", "#3b82f6") });
+    fireEvent.contextMenu(screen.getAllByRole("tab")[0]);
+    await act(async () => {
+      fireEvent.click(await screen.findByText("resource.tab.duplicate"));
+    });
+    expect(mocks.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        color: "#3b82f6",
+      }),
+    );
+
+    // Open custom SketchPicker palette for t1 and pick #12ab34
+    fireEvent.contextMenu(screen.getAllByRole("tab")[0]);
+    fireEvent.click(await screen.findByText("resource.tab.customColor"));
+    expect(await screen.findByTestId("sketch-picker")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByText("pick-custom-color"));
+    });
+
+    expect(mocks.setColor).toHaveBeenLastCalledWith("#12ab34", { id: "t1" });
+    expect(screen.getAllByRole("tab")[0]).toHaveAttribute("data-tab-color", "#12ab34");
+
+    // Clear color back to default
+    await act(async () => {
+      fireEvent.click(screen.getByText("resource.tab.clearColor"));
+    });
+    expect(mocks.setColor).toHaveBeenLastCalledWith("", { id: "t1" });
+    expect(screen.getAllByRole("tab")[0]).toHaveAttribute("data-tab-color", "");
+
+    // Rollback when API fails
+    mocks.setColor.mockResolvedValueOnce({ code: 500 });
+    await act(async () => {
+      fireEvent.click(screen.getByText("pick-custom-color"));
+    });
+    await waitFor(() =>
+      expect(screen.getAllByRole("tab")[0]).toHaveAttribute("data-tab-color", ""),
+    );
   });
 });
