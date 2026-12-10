@@ -227,8 +227,12 @@ describe("original resource UI owner-scoped SDK", () => {
       "resourceSearch",
       "properties",
     ]);
-    await expect(api.resource.pinResource(7, { pin: true })).rejects.toThrow("unavailable");
-    await expect(api.resource.getResourcePlayableItems(7)).rejects.toThrow("unavailable");
+    await expect(api.resource.pinResource(7, { pin: true })).rejects.toThrow(
+      "management.error.deviceUnavailable",
+    );
+    await expect(api.resource.getResourcePlayableItems(7)).rejects.toThrow(
+      "management.error.deviceUnavailable",
+    );
     expect(request).toHaveBeenCalledTimes(2);
   });
   it("launches a native batch on the manager while binding all resource IDs to one immutable owner", async () => {
@@ -265,7 +269,7 @@ describe("original resource UI owner-scoped SDK", () => {
         playerKey: "manager-potplayer",
         fileSelectionMode: 2,
       }),
-    ).rejects.toThrow("between 1 and 100");
+    ).rejects.toThrow("management.error.batchPlaySelection");
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -440,15 +444,21 @@ describe("original resource UI owner-scoped SDK", () => {
       createResourceApi({ ...source("b"), available: false }).resource.pinResource(7, {
         pin: true,
       }),
-    ).rejects.toThrow("unavailable");
+    ).rejects.toThrow("management.error.deviceUnavailable");
     const api = createResourceApi(source("b"));
 
-    await expect(api.acquisition.createAcquisition({ resourceId: 7 })).rejects.toThrow("not available");
-    await expect(api.collection.acquireMissingCollectionMembers(7)).rejects.toThrow("not available");
-    await expect(api.request({ path: "/app/restart", method: "POST" })).rejects.toThrow(
-      "not available",
+    await expect(api.acquisition.createAcquisition({ resourceId: 7 })).rejects.toThrow(
+      "management.error.unsupportedOperation",
     );
-    expect(() => api.file.getRawFileUrl({ fullname: "/secret" })).toThrow("not available");
+    await expect(api.collection.acquireMissingCollectionMembers(7)).rejects.toThrow(
+      "management.error.unsupportedOperation",
+    );
+    await expect(api.request({ path: "/app/restart", method: "POST" })).rejects.toThrow(
+      "management.error.unsupportedOperation",
+    );
+    expect(() => api.file.getRawFileUrl({ fullname: "/secret" })).toThrow(
+      "management.error.unsupportedOperation",
+    );
     await expect(
       api.request({
         path: "/resource/7/acquisition-leads/torrent",
@@ -518,7 +528,7 @@ describe("original resource UI owner-scoped SDK", () => {
 
     await expect(
       createResourceApi(source("b")).resource.addResourceAcquisitionTorrent(7, { file }),
-    ).rejects.toThrow("4 MiB");
+    ).rejects.toThrow("management.error.uploadLimit");
     expect(request).not.toHaveBeenCalled();
   });
 

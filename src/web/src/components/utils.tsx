@@ -13,6 +13,7 @@ import hoistNonReactStatic from "hoist-non-react-statics";
 import chalk from "chalk";
 import { Time } from "@internationalized/date";
 import dayjs from "dayjs";
+import i18next from "i18next";
 
 import BusinessConstants from "@/components/BusinessConstants";
 
@@ -983,5 +984,5 @@ export function extractErrorMessage(error: unknown): string {
     }
   }
 
-  return "Unknown error";
+  return i18next.t("error.unknown", "Unknown error");
 }

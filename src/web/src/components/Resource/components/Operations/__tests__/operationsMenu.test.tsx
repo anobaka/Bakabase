@@ -42,6 +42,9 @@ vi.mock("@/sdk/BApi", () => ({
 vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
   useBakabaseContext: () => ({ createPortal: state.createPortal }),
 }));
+vi.mock("@/components/Resource/components/ChangeCoverModal", () => ({
+  default: () => null,
+}));
 vi.mock("@/components/Resource/components/ResourceEnhancementsModal.tsx", () => ({
   default: () => null,
 }));
@@ -197,5 +200,24 @@ describe("independent cover aggregate menu and shortcuts", () => {
       { showErrorToast: true },
     );
     expect(onDeleted).toHaveBeenCalledExactlyOnceWith([123]);
+  });
+
+  it("exposes changeCover in menu and direct shortcuts for directory resources, and omits it for single files", () => {
+    state.options = { showAggregateOperations: true, displayOperations: ["changeCover"] };
+    show();
+    expect(screen.getByRole("button", { name: "resource.operation.changeCover" })).toBeEnabled();
+    expect(screen.getByRole("menuitem", { name: "resource.operation.changeCover" })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "resource.operation.changeCover" }));
+    expect(state.createPortal).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    show({ ...resource, isFile: true });
+    expect(
+      screen.queryByRole("button", { name: "resource.operation.changeCover" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: "resource.operation.changeCover" }),
+    ).not.toBeInTheDocument();
   });
 });

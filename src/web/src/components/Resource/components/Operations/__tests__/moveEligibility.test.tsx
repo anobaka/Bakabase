@@ -25,6 +25,9 @@ vi.mock("@/sdk/BApi", () => ({ default: {} }));
 vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
   useBakabaseContext: () => ({ createPortal: vi.fn(), createWindow: vi.fn() }),
 }));
+vi.mock("@/components/Resource/components/ChangeCoverModal", () => ({
+  default: () => null,
+}));
 vi.mock("@/components/Resource/components/ResourceEnhancementsModal.tsx", () => ({
   default: () => null,
 }));

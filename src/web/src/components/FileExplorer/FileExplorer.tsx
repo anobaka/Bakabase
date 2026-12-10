@@ -124,10 +124,16 @@ export type FileExplorerRef = {
   clearSelection: () => void;
 };
 
-type FileActivationProps = Pick<FileExplorerEntryProps, "onActivateFile" | "fileActionIcon">;
+type FileActivationProps = Pick<
+  FileExplorerEntryProps,
+  "onActivateFile" | "fileActionIcon" | "renderFileOverlay"
+>;
 type SourceProps = FileActivationProps & {
   directoryPage?: ExplorerDirectorySource;
   viewContext?: ExplorerViewContext;
+  view?: ExplorerView;
+  onViewChange?: (view: ExplorerView) => void;
+  hideViewMenu?: boolean;
 };
 
 const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & SourceProps>(
@@ -139,9 +145,13 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
       maxContentHeight,
       directoryPage: suppliedPage,
       viewContext = "filesystem",
+      view: controlledView,
+      onViewChange,
+      hideViewMenu = false,
       folderThumbnails,
       onActivateFile,
       fileActionIcon,
+      renderFileOverlay,
       getThumbnailUrl,
       toolbarContent,
       locationNotice,
@@ -167,7 +177,18 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
     ref,
   ) => {
     const { t } = useTranslation();
-    const view = useExplorerView(viewContext, defaultView);
+    const viewState = useExplorerView(viewContext, defaultView);
+    const activeView = controlledView ?? viewState.view;
+    const gridMounted = viewState.gridMounted || activeView === "grid";
+    const view = {
+      ...viewState,
+      view: activeView,
+      gridMounted,
+      update: (patch: Partial<{ view: ExplorerView; size: number }>) => {
+        if (patch.view && onViewChange) onViewChange(patch.view);
+        viewState.update(patch);
+      },
+    };
     const grid = view.view === "grid";
     const [inspectorOpen, setInspectorOpen] = useState(false);
     const playback = useExplorerPlayback(capabilities, afterPlayedFirstFile);
@@ -1347,15 +1368,23 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
             {t(storage?.roots.length ? "fileExplorer.storage.help" : "fileExplorer.storage.empty")}
           </p>
         )}
-        {onActivateFile && <div className="flex min-w-0 shrink-0 items-center justify-end gap-1">
-          {!grid && directoryPage?.directory && (
-            <Button aria-label={t("fileExplorer.navigation.parent")} size="sm" variant="light"
-              className="mr-auto h-7 max-w-full min-w-0 gap-1 px-2 text-xs" onPress={() => void navigateGrid(parentPath ?? "")}>
-              <ArrowUpOutlined aria-hidden /><span className="truncate">{directoryPage.directory}</span>
-            </Button>
-          )}
-          {viewMenu}
-        </div>}
+        {onActivateFile && ((!grid && !!directoryPage?.directory) || !hideViewMenu) && (
+          <div className="flex min-w-0 shrink-0 items-center justify-end gap-1">
+            {!grid && directoryPage?.directory && (
+              <Button
+                aria-label={t("fileExplorer.navigation.parent")}
+                className="mr-auto h-7 max-w-full min-w-0 gap-1 px-2 text-xs"
+                size="sm"
+                variant="light"
+                onPress={() => void navigateGrid(parentPath ?? "")}
+              >
+                <ArrowUpOutlined aria-hidden />
+                <span className="truncate">{directoryPage.directory}</span>
+              </Button>
+            )}
+            {!hideViewMenu && viewMenu}
+          </div>
+        )}
         <ExplorerWorkspace renderInspector={renderInspector} inspectorLabel={inspectorLabel}
           getEntryDropProps={getEntryDropProps}
           directory={root.path ? {path: root.path, name: directoryPage?.directoryLabel || root.name || root.path, isDirectory: true} : undefined}
@@ -1377,8 +1406,23 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
               event.currentTarget.focus({ preventScroll: true });
             }
           }}
-          style={fitContent && !grid ? { height: Math.min(maxContentHeight!, Math.max(MainLineHeight,
-            contentHeight?.rootId === root.id ? contentHeight.height : MainLineHeight * 6)) } : undefined}>
+          style={
+            fitContent && !grid
+              ? {
+                  height: `${Math.min(
+                    maxContentHeight!,
+                    Math.max(
+                      MainLineHeight,
+                      contentHeight?.rootId === root.id
+                        ? contentHeight.height
+                        : Math.max(1, root.filteredChildren.length || 6) * MainLineHeight,
+                    ),
+                  )}px`,
+                  maxHeight: "64dvh",
+                }
+              : undefined
+          }
+        >
           <FileExplorerEntry
             key={root.id}
             externalChildren={grid}
@@ -1389,6 +1433,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
             afterPlayedFirstFile={afterPlayedFirstFile}
             onActivateFile={onActivateFile}
             fileActionIcon={fileActionIcon}
+            renderFileOverlay={renderFileOverlay}
             capabilities={capabilities}
             entry={root}
             onContentHeightChange={fitContent ? height => {
@@ -1472,6 +1517,8 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
               onClick={event => event.stopPropagation()}>
               <ThumbnailBrowser
                 folderThumbnails={folderThumbnails}
+                fileActionIcon={fileActionIcon}
+                renderFileOverlay={renderFileOverlay ? (entry) => renderFileOverlay(entry.path) : undefined}
                 active={grid}
                 rootPath={gridRootPath}
                 rootLabel={directoryPage?.rootLabel ?? (!directoryPage && gridRootPath ? gridRootPath : undefined)}
@@ -1532,7 +1579,16 @@ type VirtualDirectoryProps = ExplorerPresentation &
 
 type SuppliedDirectoryProps = (
   | { recordedDirectory: ExplorerDirectoryPage }
-  | { directoryPage: ExplorerDirectorySource; onActivateFile: (relativePath: string) => void; fileActionIcon?: React.ReactNode }
+  | {
+      directoryPage: ExplorerDirectorySource;
+      onActivateFile: (relativePath: string) => void;
+      fileActionIcon?: React.ReactNode;
+      renderFileOverlay?: (relativePath: string) => React.ReactNode;
+      view?: ExplorerView;
+      onViewChange?: (view: ExplorerView) => void;
+      hideViewMenu?: boolean;
+      viewContext?: ExplorerViewContext;
+    }
 ) & Pick<FileExplorerProps, "getThumbnailUrl" | "maxContentHeight" | "defaultView">;
 
 const FileExplorer = forwardRef<FileExplorerRef, FileExplorerProps | SuppliedDirectoryProps | VirtualDirectoryProps>((props, ref) => {
@@ -1545,12 +1601,16 @@ const FileExplorer = forwardRef<FileExplorerRef, FileExplorerProps | SuppliedDir
   const picker = "directoryPage" in props;
   return (
     <FilesystemExplorer
-      key={picker ? "picker" : "recorded"}
-      viewContext={picker ? "picker" : "recorded"}
+      key={picker ? (props.viewContext ?? "picker") : "recorded"}
+      viewContext={picker ? (props.viewContext ?? "picker") : "recorded"}
       ref={ref}
       directoryPage={picker ? props.directoryPage : props.recordedDirectory}
       fileActionIcon={picker ? props.fileActionIcon : undefined}
+      renderFileOverlay={picker ? props.renderFileOverlay : undefined}
       onActivateFile={picker ? props.onActivateFile : undefined}
+      view={picker ? props.view : undefined}
+      onViewChange={picker ? props.onViewChange : undefined}
+      hideViewMenu={picker ? props.hideViewMenu : undefined}
       maxContentHeight={props.maxContentHeight}
       defaultView={props.defaultView}
       getThumbnailUrl={props.getThumbnailUrl}

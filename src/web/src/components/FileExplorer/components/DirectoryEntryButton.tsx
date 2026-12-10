@@ -13,27 +13,28 @@ interface Props {
   expanded: boolean;
   fileCount?: number;
   fileActionIcon?: ReactNode;
+  endContent?: ReactNode;
   style?: CSSProperties;
   onPress: () => void;
 }
 
 /** A single focusable action for a supplied directory or file. */
 export default function DirectoryEntryButton({
-  name, path, isDirectory, expanded, fileCount, fileActionIcon, style, onPress,
+  name, path, isDirectory, expanded, fileCount, fileActionIcon, endContent, style, onPress,
 }: Props) {
   const { t } = useTranslation();
   const countId = useId();
 
   return (
     <div
-      className="tree-entry w-full min-w-0 shrink-0 border-b border-[var(--theme-file-processor-entry-divider)]"
+      className="tree-entry flex w-full min-w-0 shrink-0 items-center gap-1 border-b border-[var(--theme-file-processor-entry-divider)]"
       style={style}
     >
       <Button
         aria-describedby={isDirectory && fileCount != null ? countId : undefined}
         aria-expanded={isDirectory ? expanded : undefined}
         aria-label={name}
-        className="entry-main flex w-full min-w-0 justify-start gap-1.5 rounded-md text-left text-sm"
+        className="entry-main flex min-w-0 flex-1 justify-start gap-1.5 rounded-md text-left text-sm"
         data-entry-path={path}
         size="sm"
         title={name}
@@ -59,6 +60,15 @@ export default function DirectoryEntryButton({
           <span className="entry-metadata" id={countId}>{t("fileExplorer.row.fileCount", { count: fileCount })}</span>
         )}
       </Button>
+      {endContent && (
+        <div
+          className="flex shrink-0 items-center pr-1"
+          role="presentation"
+          onClick={(event) => event.stopPropagation()}
+        >
+          {endContent}
+        </div>
+      )}
     </div>
   );
 }

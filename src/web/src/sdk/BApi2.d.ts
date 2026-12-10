@@ -11273,6 +11273,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/resource/{id}/cover/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetResourceCoverCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource/{id}/cover/from-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SaveCoverFromFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource/{id}/files/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteResourceFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/resource/{id}/likes": {
         parameters: {
             query?: never;
@@ -23146,9 +23194,16 @@ export interface components {
         "Bakabase.Service.Models.Input.RemoteAccessRequirePairingInputModel": {
             require: boolean;
         };
+        "Bakabase.Service.Models.Input.ResourceCoverSaveFromFileInputModel": {
+            filePath: string;
+            saveMode: components["schemas"]["Bakabase.InsideWorld.Models.Constants.CoverSaveMode"];
+        };
         "Bakabase.Service.Models.Input.ResourceCoverSaveInputModel": {
             base64String: string;
             saveMode: components["schemas"]["Bakabase.InsideWorld.Models.Constants.CoverSaveMode"];
+        };
+        "Bakabase.Service.Models.Input.ResourceDeleteFilesInputModel": {
+            filePaths: string[];
         };
         "Bakabase.Service.Models.Input.ResourceMaterializeInputModel": {
             path: string;
@@ -49201,6 +49256,92 @@ export interface operations {
                 "application/json": components["schemas"]["Bakabase.Service.Models.Input.ResourceCoverSaveInputModel"];
                 "text/json": components["schemas"]["Bakabase.Service.Models.Input.ResourceCoverSaveInputModel"];
                 "application/*+json": components["schemas"]["Bakabase.Service.Models.Input.ResourceCoverSaveInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    GetResourceCoverCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.String]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.String]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.String]"];
+                };
+            };
+        };
+    };
+    SaveCoverFromFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Models.Input.ResourceCoverSaveFromFileInputModel"];
+                "application/json": components["schemas"]["Bakabase.Service.Models.Input.ResourceCoverSaveFromFileInputModel"];
+                "text/json": components["schemas"]["Bakabase.Service.Models.Input.ResourceCoverSaveFromFileInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Models.Input.ResourceCoverSaveFromFileInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    DeleteResourceFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Models.Input.ResourceDeleteFilesInputModel"];
+                "application/json": components["schemas"]["Bakabase.Service.Models.Input.ResourceDeleteFilesInputModel"];
+                "text/json": components["schemas"]["Bakabase.Service.Models.Input.ResourceDeleteFilesInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Models.Input.ResourceDeleteFilesInputModel"];
             };
         };
         responses: {

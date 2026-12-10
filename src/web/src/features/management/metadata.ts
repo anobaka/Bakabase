@@ -1,5 +1,10 @@
 import type { ManagementSource } from "./api";
 
+import {
+  translateFederationErrorCode,
+  translateWithFallback,
+} from "@/core/federationErrors";
+
 export interface ManagedMetadataStatus {
   identity: { serverId: string; libraryEpoch: string };
   name: string;
@@ -82,7 +87,20 @@ export function sourceSearchRevision(source: Readonly<ManagementSource>) {
 }
 
 export function metadataReadError(source: Readonly<ManagementSource>) {
-  return source.metadata && !source.metadata.denied && !source.metadata.data.activeGeneration
-    ? "Metadata replica is not ready"
-    : source.error || "Device unavailable";
+  if (source.metadata && !source.metadata.denied && !source.metadata.data.activeGeneration) {
+    return translateWithFallback(
+      "management.error.metadataNotReady",
+      "Metadata replica is not ready",
+    );
+  }
+  const translated = translateFederationErrorCode(
+    source.errorCode || source.metadata?.sync.errorCode,
+  );
+
+  if (translated) return translated;
+
+  return (
+    source.error ||
+    translateWithFallback("management.error.deviceUnavailable", "Device unavailable")
+  );
 }

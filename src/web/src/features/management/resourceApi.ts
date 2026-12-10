@@ -9,6 +9,7 @@ import { canReadSourceMetadata, metadataReadError, metadataReadOperations } from
 
 import BApi from "@/sdk/BApi";
 import envConfig from "@/config/env";
+import { formatFederationError, translateWithFallback } from "@/core/federationErrors";
 
 import type { ResourceChangePatch } from "@/services/ResourceChangedChannel";
 
@@ -28,6 +29,8 @@ const mediaCacheOperations = new Set([
   "refreshResourceCache",
   "refreshResourcesCache",
   "saveCover",
+  "saveCoverFromFile",
+  "deleteResourceFiles",
   "enhanceResourceByEnhancer",
   "applyEnhancementContextDataForResourceByEnhancer",
   "materializeResource",
@@ -155,6 +158,9 @@ const routes: readonly Route[] = [
     "applyEnhancementContextDataForResourceByEnhancer",
   ],
   ["PUT", "/resource/{id}/cover", "saveCover"],
+  ["GET", "/resource/{id}/cover/candidates", "getResourceCoverCandidates"],
+  ["PUT", "/resource/{id}/cover/from-file", "saveCoverFromFile"],
+  ["POST", "/resource/{id}/files/delete", "deleteResourceFiles"],
   ["DELETE", "/resources/enhancements", "deleteEnhancementsByResources"],
   ["POST", "/resource/{id}/acquisition-leads", "addResourceAcquisitionLead"],
   ["GET", "/resource/{id}/acquisition-leads", "getResourceAcquisitionLeads"],
@@ -227,7 +233,9 @@ const compiledRoutes = routes.map(([method, template, operation]) => {
 
 export class UnsupportedManagedResourceOperationError extends Error {
   constructor(operation: string) {
-    super(`This resource action is not available through managed-device access: ${operation}`);
+    super(
+      `${translateWithFallback("management.error.unsupportedOperation", "This resource action is not available through managed-device access")}: ${operation}`,
+    );
     this.name = "UnsupportedManagedResourceOperationError";
   }
 }
@@ -239,7 +247,15 @@ export class ManagedResourceBatchError extends Error {
     readonly cause: unknown,
   ) {
     super(
-      `Confirmed ${confirmedCount} of ${totalCount} items. The remaining items were not retried. ${cause instanceof Error ? cause.message : String(cause)}`,
+      translateWithFallback(
+        "management.error.batchPartial",
+        "Confirmed {{confirmed}} of {{total}} items. The remaining items were not retried. {{reason}}",
+        {
+          confirmed: confirmedCount,
+          total: totalCount,
+          reason: formatFederationError(cause),
+        },
+      ),
     );
     this.name = "ManagedResourceBatchError";
   }
@@ -304,7 +320,11 @@ function encodeUpload(file: File): Promise<string> {
     const reader = new FileReader();
 
     reader.onload = () => resolve(String(reader.result).split(",", 2)[1]);
-    reader.onerror = () => reject(reader.error || new Error("Unable to read file"));
+    reader.onerror = () =>
+      reject(
+        reader.error ||
+          new Error(translateWithFallback("management.error.readFileFailed", "Unable to read file")),
+      );
     reader.readAsDataURL(file);
   });
 }
@@ -326,7 +346,7 @@ export function createResourceApi(
   api.request = async <T = any>(request: FullRequestParams): Promise<T> => {
     if (!owner.libraryEpoch || owner.metadata?.denied) throw new Error(metadataReadError(owner));
     if (request.type === "multipart/form-data") {
-      if (!owner.available) throw new Error(owner.error || "Device unavailable");
+      if (!owner.available) throw new Error(metadataReadError(owner));
       const torrent = /^\/resource\/(\d+)\/acquisition-leads\/torrent$/.exec(request.path);
       const uploadId = torrent
         ? Number(torrent[1])
@@ -343,7 +363,13 @@ export function createResourceApi(
       const limit = torrent ? 4 : 16;
 
       if (file.size > limit * 1024 * 1024)
-        throw new Error(`Managed-device uploads support files up to ${limit} MiB.`);
+        throw new Error(
+          translateWithFallback(
+            "management.error.uploadLimit",
+            "Managed-device uploads support files up to {{limit}} MiB.",
+            { limit },
+          ),
+        );
       const base64 = await encodeUpload(file);
 
       return BApi.request<T>({
@@ -373,7 +399,7 @@ export function createResourceApi(
       request.method === "POST" &&
       ["/player/batch-play/candidates", "/player/batch-play"].includes(request.path)
     ) {
-      if (!owner.available) throw new Error(owner.error || "Device unavailable");
+      if (!owner.available) throw new Error(metadataReadError(owner));
       const data = request.body as {
         resourceIds?: number[];
         playerKey?: string;
@@ -387,7 +413,10 @@ export function createResourceApi(
         data.resourceIds.some((id) => !Number.isSafeInteger(id) || id <= 0)
       ) {
         throw new Error(
-          "Select between 1 and 100 resources from the same device for batch playback.",
+          translateWithFallback(
+            "management.error.batchPlaySelection",
+            "Select between 1 and 100 resources from the same device for batch playback.",
+          ),
         );
       }
 
@@ -404,7 +433,7 @@ export function createResourceApi(
     }
 
     if (request.method === "GET" && request.path === "/resource/directory") {
-      if (!owner.available) throw new Error(owner.error || "Device unavailable");
+      if (!owner.available) throw new Error(metadataReadError(owner));
 
       return BApi.request<T>({
         path: `/federation/local/management/${encodeURIComponent(owner.serverId)}/directory`,
@@ -418,7 +447,7 @@ export function createResourceApi(
     }
 
     if (request.method === "GET" && nativePlay) {
-      if (!owner.available) throw new Error(owner.error || "Device unavailable");
+      if (!owner.available) throw new Error(metadataReadError(owner));
 
       return BApi.request<T>({
         path: `/federation/local/management/${encodeURIComponent(owner.serverId)}/play`,

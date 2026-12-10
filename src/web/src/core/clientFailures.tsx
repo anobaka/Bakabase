@@ -1,6 +1,11 @@
 import { ClientForwardingFailure } from "@/sdk/constants";
 import { toast } from "@/components/bakaui";
 import i18n from "@/i18n";
+import {
+  extractFederationErrorCode,
+  isFederationSyncingCode,
+  translateFederationErrorCode,
+} from "./federationErrors";
 
 /**
  * Refusals that came from the desktop app's relay itself rather than from the server it
@@ -51,12 +56,45 @@ export function readClientFailure(response?: Response): ClientForwardingFailure 
  */
 export function reportClientFailure(response: Response | undefined, error: any): boolean {
   const failure = readClientFailure(response);
+  const t = i18n.t.bind(i18n);
 
   if (failure === undefined || failure === ClientForwardingFailure.None) {
+    const federationCode = extractFederationErrorCode(error);
+    const translated = translateFederationErrorCode(federationCode, t, i18n);
+
+    if (translated) {
+      if (isFederationSyncingCode(federationCode)) {
+        toast.warning({
+          title: t("federation.error.syncingTitle"),
+          description: translated,
+        });
+      } else {
+        toast.danger({
+          title: t("federation.error.requestFailedTitle"),
+          description: translated,
+        });
+      }
+
+      return true;
+    }
+
+    const url = response?.url || (typeof error?.url === "string" ? error.url : "");
+
+    if (url.includes("/federation/")) {
+      const detail = error?.error?.message ?? error?.message;
+
+      toast.danger({
+        title: t("federation.error.requestFailedTitle"),
+        description:
+          typeof detail === "string" && detail.trim() ? detail : t("federation.error.network"),
+      });
+
+      return true;
+    }
+
     return false;
   }
 
-  const t = i18n.t.bind(i18n);
   const description = error?.message ?? error?.error?.message;
 
   switch (failure) {

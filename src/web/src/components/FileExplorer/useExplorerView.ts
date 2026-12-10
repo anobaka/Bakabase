@@ -3,7 +3,7 @@ import { defaultThumbnailSize, minThumbnailSize, maxThumbnailSize } from "./comp
 
 export type ExplorerView = "list" | "grid";
 
-export type ExplorerViewContext = "filesystem" | "recorded" | "picker" | "virtual";
+export type ExplorerViewContext = "filesystem" | "recorded" | "picker" | "coverPicker" | "virtual";
 
 export default function useExplorerView(context: ExplorerViewContext, defaultView: ExplorerView) {
   const key = `bakabase-file-explorer:${context}:view`;

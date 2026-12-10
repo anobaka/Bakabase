@@ -1,4 +1,5 @@
 import type { PlayableItem } from "@/core/models/Resource";
+import type { ExplorerView } from "@/components/FileExplorer/useExplorerView";
 
 import { PlayCircleOutlined } from "@ant-design/icons";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
@@ -18,9 +19,22 @@ type Props = {
   resourceId: number;
   resourceDirectory?: string;
   onPlay: (item: PlayableItem) => void;
+  view?: ExplorerView;
+  onViewChange?: (view: ExplorerView) => void;
+  hideViewMenu?: boolean;
+  maxContentHeight?: number;
 };
 
-function ResourceFilePicker({ items, resourceId, resourceDirectory, onPlay }: Props) {
+function ResourceFilePicker({
+  items,
+  resourceId,
+  resourceDirectory,
+  onPlay,
+  view,
+  onViewChange,
+  hideViewMenu,
+  maxContentHeight = 540,
+}: Props) {
   const owner = useResourceOwner();
   const [directory, setDirectory] = useState("");
   const tree = useMemo(
@@ -54,11 +68,14 @@ function ResourceFilePicker({ items, resourceId, resourceDirectory, onPlay }: Pr
         directoryPage={directoryPage}
         fileActionIcon={<PlayCircleOutlined aria-hidden />}
         getThumbnailUrl={getThumbnailUrl}
-        maxContentHeight={400}
+        hideViewMenu={hideViewMenu}
+        maxContentHeight={maxContentHeight}
+        view={view}
         onActivateFile={(path) => {
           const item = tree.itemsByPath.get(path);
           if (item) onPlay(item);
         }}
+        onViewChange={onViewChange}
       />
     </Suspense>
   );

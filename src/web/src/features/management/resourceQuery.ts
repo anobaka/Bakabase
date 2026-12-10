@@ -11,6 +11,8 @@ import {
   StandardValueType,
 } from "@/sdk/constants";
 import type { ManagementSource } from "./api";
+
+import { translateWithFallback } from "@/core/federationErrors";
 import {
   deserializeStandardValue,
   serializeStandardValue,
@@ -190,7 +192,11 @@ export function resolveQuerySources(
             isLocal: false,
             available: false,
             contractVersion: 0,
-            error: "This device or library is no longer available",
+            errorCode: "ManagedSourceUnavailable",
+            error: translateWithFallback(
+              "management.error.sourceRemoved",
+              "This device or library is no longer available",
+            ),
           } as ManagementSource,
         ];
   }

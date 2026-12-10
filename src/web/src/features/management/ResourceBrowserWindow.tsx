@@ -15,6 +15,7 @@ import { Button } from "@/components/bakaui";
 import { IwFsType } from "@/sdk/constants";
 import { selectInitialMediaIndex } from "@/components/MediaPlayer/media";
 import RemotePathMappingHint from "@/features/playback/RemotePathMappingHint";
+import { formatFederationError } from "@/core/federationErrors";
 
 export type ResourceBrowserFilesPage = {
   items: PlayableItem[];
@@ -78,7 +79,7 @@ export default function ResourceBrowserWindow({
       setPage(response.data);
       setScope(nextScope);
     } catch (failure) {
-      setError(String(failure));
+      setError(formatFederationError(failure, "mediaPlayer.filesFailed", t));
     } finally {
       setLoading(false);
     }

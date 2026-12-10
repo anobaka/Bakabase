@@ -44,6 +44,7 @@ import {
   sourceSearchIdentity,
   sourceSearchRevision,
 } from "@/features/management/metadata";
+import { formatFederationError } from "@/core/federationErrors";
 import ResizablePanelDivider from "@/components/ResizablePanelDivider";
 import ResourceCard from "@/components/Resource";
 import { getSelectionMoveBlockReasons } from "@/components/Resource/resourceMoveEligibility";
@@ -1380,7 +1381,9 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
         >
           <span className="min-w-0 flex-1">
             {[
-              sourcesContext?.error?.message,
+              sourcesContext?.error
+                ? formatFederationError(sourcesContext.error, "management.sourcesError", t)
+                : undefined,
               ...(sourceErrors ?? []).map(
                 ({ source, error }) =>
                   `${source.name}: ${
@@ -1390,7 +1393,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
                             ? "management.metadata.deniedHelp"
                             : "management.metadata.incompleteHelp",
                         )
-                      : error.message
+                      : formatFederationError(error, "federation.error.network", t)
                   }`,
               ),
             ]

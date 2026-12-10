@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ownerClient, type ManagementSource } from "./api";
+import { formatFederationError, translateFederationErrorCode } from "@/core/federationErrors";
 
 import { Button, Input, Modal, Spinner } from "@/components/bakaui";
 import PropertyModal from "@/components/PropertyModal";
@@ -47,7 +48,7 @@ export function DefinitionGroup({
         ).data ?? [],
       );
     } catch (reason) {
-      setError(String(reason));
+      setError(formatFederationError(reason, "federation.error.network", t));
     } finally {
       setLoading(false);
     }
@@ -61,7 +62,8 @@ export function DefinitionGroup({
       <section className="rounded-lg border border-warning/30 p-4">
         <h3 className="font-medium">{source.name}</h3>
         <p className="text-sm text-warning">
-          {t("management.unavailable")} {source.error}
+          {t("management.unavailable")}{" "}
+          {translateFederationErrorCode(source.errorCode, t) ?? source.error}
         </p>
       </section>
     );

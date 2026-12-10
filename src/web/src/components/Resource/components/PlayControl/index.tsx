@@ -19,6 +19,8 @@ import { isNativePlayerMediaType } from "../PlayOnThisDevice/playerSchemes";
 
 import NoPlayableFilesModal from "./NoPlayableFilesModal";
 import PlayableFilePicker from "./PlayableFilePicker";
+import ExplorerViewMenu from "@/components/FileExplorer/components/ExplorerViewMenu";
+import useExplorerView from "@/components/FileExplorer/useExplorerView";
 import { DesktopPlaybackGuide, useDesktopPlaybackGuidanceAvailable } from "./DesktopPlaybackGuide";
 import {
   pathMediaType,
@@ -194,6 +196,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
   const resolution = usePlayableItemResolution(resource, undefined, mediaToken);
 
   const [modalVisible, setModalVisible] = useState(false);
+  const pickerView = useExplorerView("picker", "list");
   const [discoveryFailureVisible, setDiscoveryFailureVisible] = useState(false);
   const [openingFailureVisible, setOpeningFailureVisible] = useState(false);
   const [retryingOpening, setRetryingOpening] = useState(false);
@@ -367,7 +370,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
     trackAnalyticsEvent("playback_handoff", { ...analyticsProperties, outcome: "success" });
     if (item.origin === DataOrigin.Steam)
       toast(t<string>("resource.playbackActions.steamRequested"));
-    else toast.success(t<string>("Opened"));
+    else toast.success(t<string>("resource.playControl.toast.opened"));
     afterPlaying?.();
   };
 
@@ -773,13 +776,30 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
       )}
       {modalVisible && (
         <Modal
-          footer={false}
-          size={"lg"}
-          title={t<string>(
+          classNames={
             isFileSystemModal
-              ? "resource.playControl.modal.selectFileTitle"
-              : "resource.playbackActions.selectSource",
-          )}
+              ? {
+                  base: "max-w-[min(92vw,68rem)]",
+                  header: "pb-2",
+                  body: "pt-0 pb-4 gap-0",
+                }
+              : undefined
+          }
+          footer={false}
+          size={isFileSystemModal ? "5xl" : "lg"}
+          title={
+            isFileSystemModal ? (
+              <div className="flex items-center justify-between gap-2 pr-8">
+                <span>{t<string>("resource.playControl.modal.selectFileTitle")}</span>
+                <ExplorerViewMenu
+                  view={pickerView.view}
+                  onChange={(view) => pickerView.update({ view })}
+                />
+              </div>
+            ) : (
+              t<string>("resource.playbackActions.selectSource")
+            )
+          }
           visible={modalVisible}
           onClose={() => {
             setModalVisible(false);
@@ -789,13 +809,17 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
         >
           {isFileSystemModal && (
             <PlayableFilePicker
+              hideViewMenu
               items={fsItems}
+              maxContentHeight={540}
               resourceDirectory={resource.isFile ? undefined : resource.path}
               resourceId={resource.id}
+              view={pickerView.view}
               onPlay={(item) => {
                 void playItem(item, modalPlaybackOverride);
                 setModalVisible(false);
               }}
+              onViewChange={(view) => pickerView.update({ view })}
             />
           )}
 
@@ -820,7 +844,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
           )}
 
           {!autoSelectFirstPlayableFile && modalItems.length > 1 && (
-            <div className={"pt-3 border-t mt-3"}>
+            <div className={"pt-3 border-t border-divider mt-3"}>
               <Button
                 color={"primary"}
                 size={"sm"}

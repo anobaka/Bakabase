@@ -188,5 +188,8 @@
   "property.referenceEditor.tree.deleteDescription": "已有引用将不再显示这些选项，此操作会在保存属性后生效。",
   "property.editor.decimalPlaces": "小数位数",
   "property.editor.decimalPlacesOption": "{{count}} 位（{{example}}）",
-  "property.editor.maximumRating": "满分"
+  "property.editor.maximumRating": "满分",
+  "property.valueCount": "{{count}} 个值",
+  "property.delete.title": "删除属性",
+  "property.delete.confirm": "此操作无法撤销，确定要删除吗？"
 }

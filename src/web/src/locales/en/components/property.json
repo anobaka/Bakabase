@@ -190,5 +190,8 @@
   "property.editor.decimalPlacesOption": "{{count}} decimal places ({{example}})",
   "property.editor.decimalPlacesOption_one": "{{count}} decimal place ({{example}})",
   "property.editor.decimalPlacesOption_other": "{{count}} decimal places ({{example}})",
-  "property.editor.maximumRating": "Maximum rating"
+  "property.editor.maximumRating": "Maximum rating",
+  "property.valueCount": "{{count}} values",
+  "property.delete.title": "Delete a property",
+  "property.delete.confirm": "This operation cannot be undone. Are you sure?"
 }

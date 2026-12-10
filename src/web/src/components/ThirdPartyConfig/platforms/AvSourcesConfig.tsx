@@ -829,8 +829,8 @@ const SourceConfigModal = ({ source, config, onSave, onDestroyed }: SourceConfig
 const copyToClipboard = (text: string) => {
   if (typeof navigator !== "undefined" && navigator.clipboard) {
     void navigator.clipboard.writeText(text).then(
-      () => toast.success("Copied"),
-      () => toast.danger("Copy failed"),
+      () => toast.success(i18next.t("common.state.copied", "Copied")),
+      () => toast.danger(i18next.t("federation.copyFailed", "Copy failed")),
     );
   }
 };

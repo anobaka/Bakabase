@@ -193,6 +193,9 @@ public static class ManagedLibraryOperations
             "markResourcesSeenInList" => (HttpMethod.Put, "/resource/seen-in-list" + ListSessionQuery()),
             "mergeResources" => (HttpMethod.Post, "/resource/merge"),
             "saveCover" => (HttpMethod.Put, $"/resource/{Id()}/cover"),
+            "getResourceCoverCandidates" => (HttpMethod.Get, $"/resource/{Id()}/cover/candidates"),
+            "saveCoverFromFile" => (HttpMethod.Put, $"/resource/{Id()}/cover/from-file"),
+            "deleteResourceFiles" => (HttpMethod.Post, $"/resource/{Id()}/files/delete"),
             "createPlaceholderResources" => (HttpMethod.Post, "/resource/placeholder"),
             "materializeResource" => (HttpMethod.Post, $"/resource/{Id()}/materialize"),
             "refreshResourceCache" => (HttpMethod.Post, $"/cache/resource/{Id()}/refresh"),
@@ -336,6 +339,22 @@ public static class ManagedLibraryOperations
                 ValidIds([ReadInt(transfer.GetValue("fromId", StringComparison.OrdinalIgnoreCase), 0),
                     ReadInt(transfer.GetValue("toId", StringComparison.OrdinalIgnoreCase), 0)]);
             if (transfers.Any(t => t is not JObject)) throw Invalid("Invalid resource transfer.");
+        }
+        if (request.Operation == "saveCoverFromFile")
+        {
+            if (body is not JObject cover ||
+                cover.GetValue("filePath", StringComparison.OrdinalIgnoreCase) is not { Type: JTokenType.String } fp ||
+                string.IsNullOrWhiteSpace(fp.Value<string>()) || fp.Value<string>()!.Length > 4096)
+                throw Invalid("An image file path is required.");
+        }
+        if (request.Operation == "deleteResourceFiles")
+        {
+            if (body is not JObject del ||
+                del.GetValue("filePaths", StringComparison.OrdinalIgnoreCase) is not JArray paths ||
+                paths.Count is < 1 or > MaximumPageSize ||
+                paths.Any(p => p.Type != JTokenType.String || string.IsNullOrWhiteSpace(p.Value<string>()) ||
+                               p.Value<string>()!.Length > 4096))
+                throw Invalid("At most 100 file paths are allowed.");
         }
         var noBody = request.Operation is "incrementResourceLikeCount" or "resourcePin" or "resourceMarkPlayed" or "refreshResourceCache" or
             "enhanceResourceByEnhancer" or "applyEnhancementContextDataForResourceByEnhancer" or
