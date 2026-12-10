@@ -204,6 +204,18 @@ namespace Bakabase.InsideWorld.Models.Configs
             public int Gap { get; set; }
             public List<ResourceDetailBlock> Blocks { get; set; } = [];
             public List<ResourceDetailBlock> Hidden { get; set; } = [];
+            public ResourceDetailCompactLayoutConfig? Compact { get; set; }
+        }
+
+        public record ResourceDetailCompactLayoutConfig
+        {
+            public int? ModalWidthPercent { get; set; }
+            public int? ModalHeightPercent { get; set; }
+            public int GridCols { get; set; } = 4;
+            public int Gap { get; set; } = 10;
+            public List<ResourceDetailBlock> Blocks { get; set; } = [];
+            public List<ResourceDetailBlock> Hidden { get; set; } = [];
+            public List<string> OverriddenSections { get; set; } = [];
         }
 
         public record ResourceDetailBlock

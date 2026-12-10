@@ -1,4 +1,16 @@
-import type { BlockPlacement, DetailLayoutConfig, SectionId, SectionMeta } from "./types";
+import type {
+  BlockPlacement,
+  CompactLayoutOverride,
+  DetailLayoutConfig,
+  SectionId,
+  SectionMeta,
+} from "./types";
+
+import {
+  COMPACT_DEFAULT_GAP,
+  COMPACT_DEFAULT_GRID_COLS,
+  hasCompactCustomization,
+} from "./responsive";
 
 export const ALL_SECTIONS: SectionMeta[] = [
   { id: "cover", label: "Cover", heightBehavior: "fixed" },
@@ -30,7 +42,7 @@ export const SECTION_HEIGHT_BEHAVIOR: Record<SectionId, "fixed" | "dynamic"> = A
 
 const VALID_SECTION_IDS = new Set<SectionId>(ALL_SECTIONS.map((s) => s.id));
 
-export type DetailLayoutPresetId = "hero" | "splitWorkspace" | "threeColumn" | "classic";
+export type DetailLayoutPresetId = "hero" | "splitWorkspace" | "threeColumn";
 
 export type DetailLayoutPreset = {
   id: DetailLayoutPresetId;
@@ -132,40 +144,10 @@ export const THREE_COLUMN_LAYOUT: DetailLayoutConfig = {
   hidden: [],
 };
 
-/**
- * Preset C: Classic 4:8 split layout (preserves the original Bakabase detail arrangement).
- */
-export const CLASSIC_LAYOUT: DetailLayoutConfig = {
-  modalWidthPercent: 80,
-  modalHeightPercent: 85,
-  gridCols: 12,
-  gap: 12,
-  blocks: [
-    { id: "cover", colStart: 0, colSpan: 4, rowStart: 0, rowSpan: 6 },
-    { id: "rating", colStart: 0, colSpan: 4, rowStart: 6, rowSpan: 1 },
-    { id: "likeCount", colStart: 0, colSpan: 2, rowStart: 7, rowSpan: 1 },
-    { id: "seenInList", colStart: 2, colSpan: 2, rowStart: 7, rowSpan: 1 },
-    { id: "actions", colStart: 0, colSpan: 4, rowStart: 8, rowSpan: 1 },
-    { id: "acquisition", colStart: 4, colSpan: 8, rowStart: 13, rowSpan: 3 },
-    { id: "basicInfo", colStart: 0, colSpan: 4, rowStart: 9, rowSpan: 2 },
-    { id: "mediaLibs", colStart: 0, colSpan: 4, rowStart: 11, rowSpan: 2 },
-    { id: "collections", colStart: 0, colSpan: 4, rowStart: 13, rowSpan: 2 },
-    { id: "profiles", colStart: 0, colSpan: 4, rowStart: 15, rowSpan: 2 },
-    { id: "name", colStart: 4, colSpan: 8, rowStart: 0, rowSpan: 1 },
-    { id: "hierarchy", colStart: 4, colSpan: 8, rowStart: 1, rowSpan: 2 },
-    { id: "introduction", colStart: 4, colSpan: 8, rowStart: 3, rowSpan: 3 },
-    { id: "playedAt", colStart: 4, colSpan: 8, rowStart: 6, rowSpan: 1 },
-    { id: "properties", colStart: 4, colSpan: 8, rowStart: 7, rowSpan: 6 },
-    { id: "relatedDataCards", colStart: 0, colSpan: 12, rowStart: 17, rowSpan: 4 },
-  ],
-  hidden: [],
-};
-
 export const DETAIL_LAYOUT_PRESETS: DetailLayoutPreset[] = [
   { id: "hero", config: HERO_LAYOUT },
   { id: "splitWorkspace", config: SPLIT_WORKSPACE_LAYOUT },
   { id: "threeColumn", config: THREE_COLUMN_LAYOUT },
-  { id: "classic", config: CLASSIC_LAYOUT },
 ];
 
 export const DEFAULT_LAYOUT: DetailLayoutConfig = HERO_LAYOUT;
@@ -175,6 +157,16 @@ export function cloneDetailLayoutConfig(config: DetailLayoutConfig): DetailLayou
     ...config,
     blocks: config.blocks.map((b) => ({ ...b })),
     hidden: config.hidden.map((h) => ({ ...h })),
+    ...(config.compact
+      ? {
+          compact: {
+            ...config.compact,
+            blocks: config.compact.blocks.map((b) => ({ ...b })),
+            hidden: config.compact.hidden.map((h) => ({ ...h })),
+            overriddenSections: [...config.compact.overriddenSections],
+          },
+        }
+      : {}),
   };
 }
 
@@ -189,6 +181,8 @@ function samePlacements(a: BlockPlacement[], b: BlockPlacement[]): boolean {
 }
 
 export function matchDetailLayoutPreset(config: DetailLayoutConfig): DetailLayoutPresetId | null {
+  if (hasCompactCustomization(config)) return null;
+
   for (const preset of DETAIL_LAYOUT_PRESETS) {
     const p = preset.config;
 
@@ -205,6 +199,68 @@ export function matchDetailLayoutPreset(config: DetailLayoutConfig): DetailLayou
   }
 
   return null;
+}
+
+function normalizeCompactOverride(raw: unknown): CompactLayoutOverride | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const c = raw as Partial<CompactLayoutOverride>;
+  const gridCols = Math.max(1, Math.min(12, Number(c.gridCols) || COMPACT_DEFAULT_GRID_COLS));
+  const gap = Math.max(0, Number.isFinite(c.gap) ? Number(c.gap) : COMPACT_DEFAULT_GAP);
+
+  const sanitizePlacement = (b: BlockPlacement): BlockPlacement => {
+    const colSpan = Math.max(1, Math.min(gridCols, b.colSpan ?? gridCols));
+    const colStart = Math.max(0, Math.min(gridCols - colSpan, b.colStart ?? 0));
+
+    return {
+      id: b.id,
+      colStart,
+      colSpan,
+      rowStart: Math.max(0, b.rowStart ?? 0),
+      rowSpan: Math.max(1, b.rowSpan ?? 1),
+    };
+  };
+
+  const blocks: BlockPlacement[] = Array.isArray(c.blocks)
+    ? c.blocks.filter((b) => b && VALID_SECTION_IDS.has(b.id)).map(sanitizePlacement)
+    : [];
+
+  const hidden: BlockPlacement[] = Array.isArray(c.hidden)
+    ? c.hidden.filter((h) => h && VALID_SECTION_IDS.has(h.id)).map(sanitizePlacement)
+    : [];
+
+  const overriddenSections: SectionId[] = Array.isArray(c.overriddenSections)
+    ? Array.from(
+        new Set(c.overriddenSections.filter((id): id is SectionId => VALID_SECTION_IDS.has(id))),
+      )
+    : [];
+
+  const modalWidthPercent =
+    typeof c.modalWidthPercent === "number" && Number.isFinite(c.modalWidthPercent)
+      ? Math.max(30, Math.min(100, Math.round(c.modalWidthPercent)))
+      : undefined;
+  const modalHeightPercent =
+    typeof c.modalHeightPercent === "number" && Number.isFinite(c.modalHeightPercent)
+      ? Math.max(30, Math.min(100, Math.round(c.modalHeightPercent)))
+      : undefined;
+
+  const normalized: CompactLayoutOverride = {
+    ...(modalWidthPercent != null ? { modalWidthPercent } : {}),
+    ...(modalHeightPercent != null ? { modalHeightPercent } : {}),
+    gridCols,
+    gap,
+    blocks,
+    hidden,
+    overriddenSections,
+  };
+
+  const hasCustom =
+    overriddenSections.length > 0 ||
+    gap !== COMPACT_DEFAULT_GAP ||
+    gridCols !== COMPACT_DEFAULT_GRID_COLS ||
+    modalWidthPercent != null ||
+    modalHeightPercent != null;
+
+  return hasCustom ? normalized : undefined;
 }
 
 // Tolerant reader for stored layouts. Sanitizes block/hidden entries, drops
@@ -241,6 +297,8 @@ export function normalizeLayoutConfig(raw: unknown): DetailLayoutConfig {
 
   if (blocks.length === 0 && hidden.length === 0) return DEFAULT_LAYOUT;
 
+  const compact = normalizeCompactOverride(r.compact);
+
   return {
     modalWidthPercent: r.modalWidthPercent ?? DEFAULT_LAYOUT.modalWidthPercent,
     modalHeightPercent: r.modalHeightPercent ?? DEFAULT_LAYOUT.modalHeightPercent,
@@ -248,5 +306,6 @@ export function normalizeLayoutConfig(raw: unknown): DetailLayoutConfig {
     gap: r.gap ?? DEFAULT_LAYOUT.gap,
     blocks,
     hidden,
+    ...(compact ? { compact } : {}),
   };
 }

@@ -3660,6 +3660,20 @@ export interface BakabaseInsideWorldModelsConfigsUIOptionsResourceDetailBlock {
   rowSpan: number;
 }
 
+export interface BakabaseInsideWorldModelsConfigsUIOptionsResourceDetailCompactLayoutConfig {
+  /** @format int32 */
+  modalWidthPercent?: number;
+  /** @format int32 */
+  modalHeightPercent?: number;
+  /** @format int32 */
+  gridCols: number;
+  /** @format int32 */
+  gap: number;
+  blocks: BakabaseInsideWorldModelsConfigsUIOptionsResourceDetailBlock[];
+  hidden: BakabaseInsideWorldModelsConfigsUIOptionsResourceDetailBlock[];
+  overriddenSections: string[];
+}
+
 export interface BakabaseInsideWorldModelsConfigsUIOptionsResourceDetailLayoutConfig {
   /** @format int32 */
   modalWidthPercent: number;
@@ -3671,6 +3685,7 @@ export interface BakabaseInsideWorldModelsConfigsUIOptionsResourceDetailLayoutCo
   gap: number;
   blocks: BakabaseInsideWorldModelsConfigsUIOptionsResourceDetailBlock[];
   hidden: BakabaseInsideWorldModelsConfigsUIOptionsResourceDetailBlock[];
+  compact?: BakabaseInsideWorldModelsConfigsUIOptionsResourceDetailCompactLayoutConfig;
 }
 
 export interface BakabaseInsideWorldModelsConfigsUIOptionsUINoticeOptions {

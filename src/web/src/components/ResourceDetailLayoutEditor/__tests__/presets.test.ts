@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   ALL_SECTIONS,
-  CLASSIC_LAYOUT,
   DEFAULT_LAYOUT,
   DETAIL_LAYOUT_PRESETS,
   HERO_LAYOUT,
@@ -13,15 +12,20 @@ import {
   normalizeLayoutConfig,
 } from "../defaultLayout";
 import { blocksOverlap, packRuntime } from "../masonry";
+import { toggleCompactSectionVisibility } from "../responsive";
 
 describe("ResourceDetailLayoutEditor presets & runtime packing", () => {
-  it("defaults to the widescreen hero preset", () => {
+  it("exposes the 3 built-in presets with widescreen hero as default", () => {
+    expect(DETAIL_LAYOUT_PRESETS.map((p) => p.id)).toEqual([
+      "hero",
+      "splitWorkspace",
+      "threeColumn",
+    ]);
     expect(DEFAULT_LAYOUT).toBe(HERO_LAYOUT);
     expect(normalizeLayoutConfig(null)).toBe(HERO_LAYOUT);
     expect(HERO_LAYOUT.modalWidthPercent).toBe(86);
     expect(SPLIT_WORKSPACE_LAYOUT.modalWidthPercent).toBe(84);
     expect(THREE_COLUMN_LAYOUT.modalWidthPercent).toBe(88);
-    expect(CLASSIC_LAYOUT.modalWidthPercent).toBe(80);
   });
 
   it("includes every section exactly once with valid non-overlapping 12-col bounds in every preset", () => {
@@ -56,7 +60,7 @@ describe("ResourceDetailLayoutEditor presets & runtime packing", () => {
     }
   });
 
-  it("matches presets accurately and returns null after customization", () => {
+  it("matches presets accurately and returns null after wide or compact customization", () => {
     expect(matchDetailLayoutPreset(cloneDetailLayoutConfig(HERO_LAYOUT))).toBe("hero");
     expect(matchDetailLayoutPreset(cloneDetailLayoutConfig(SPLIT_WORKSPACE_LAYOUT))).toBe(
       "splitWorkspace",
@@ -64,12 +68,18 @@ describe("ResourceDetailLayoutEditor presets & runtime packing", () => {
     expect(matchDetailLayoutPreset(cloneDetailLayoutConfig(THREE_COLUMN_LAYOUT))).toBe(
       "threeColumn",
     );
-    expect(matchDetailLayoutPreset(cloneDetailLayoutConfig(CLASSIC_LAYOUT))).toBe("classic");
 
-    const tweaked = cloneDetailLayoutConfig(HERO_LAYOUT);
+    const tweakedWide = cloneDetailLayoutConfig(HERO_LAYOUT);
 
-    tweaked.modalWidthPercent = 90;
-    expect(matchDetailLayoutPreset(tweaked)).toBeNull();
+    tweakedWide.modalWidthPercent = 90;
+    expect(matchDetailLayoutPreset(tweakedWide)).toBeNull();
+
+    const tweakedCompact = toggleCompactSectionVisibility(
+      cloneDetailLayoutConfig(HERO_LAYOUT),
+      "basicInfo",
+    );
+
+    expect(matchDetailLayoutPreset(tweakedCompact)).toBeNull();
   });
 
   it("skips ghost vertical gaps when empty sections have height 0", () => {

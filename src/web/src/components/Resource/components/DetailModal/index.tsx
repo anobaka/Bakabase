@@ -78,8 +78,10 @@ import {
   MasonryViewer,
   PresetThumbnail,
   cloneDetailLayoutConfig,
+  hasCompactCustomization,
   matchDetailLayoutPreset,
   normalizeLayoutConfig,
+  resolveEffectiveDetailLayout,
   type BlockPlacement,
   type DetailLayoutConfig,
   type DetailLayoutPresetId,
@@ -104,6 +106,8 @@ type DetailCoverSectionProps = {
   resource: ResourceModel;
   mediaToken?: number;
   isHeroSlot: boolean;
+  isCompact: boolean;
+  isMobile: boolean;
   onReload: (options?: { bustMedia?: boolean }) => Promise<any>;
 };
 
@@ -111,6 +115,8 @@ const DetailCoverSection = ({
   resource,
   mediaToken,
   isHeroSlot,
+  isCompact,
+  isMobile,
   onReload,
 }: DetailCoverSectionProps) => {
   const { t } = useTranslation();
@@ -127,9 +133,9 @@ const DetailCoverSection = ({
     setCoverRatio((prev) => (prev !== null && Math.abs(prev - ratio) < 0.02 ? prev : ratio));
   }, []);
 
-  const maxH = isHeroSlot ? 310 : 380;
-  const minH = 160;
-  const defaultH = isHeroSlot ? 190 : 280;
+  const maxH = isMobile ? 220 : isCompact ? 260 : isHeroSlot ? 310 : 380;
+  const minH = isMobile ? 140 : 160;
+  const defaultH = isMobile ? 180 : isCompact ? 210 : isHeroSlot ? 190 : 280;
   const computedHeight =
     coverRatio && width > 0
       ? Math.max(minH, Math.min(maxH, Math.round(width / coverRatio)))
@@ -223,19 +229,45 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
   const [refreshingCache, setRefreshingCache] = useState(false);
   const [conflictCount, setConflictCount] = useState<number>(0);
   const [presetMenuOpen, setPresetMenuOpen] = useState(false);
+  const [viewportWidth, setViewportWidth] = useState<number>(() =>
+    typeof window !== "undefined" ? window.innerWidth : 1280,
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleResize = () => setViewportWidth(window.innerWidth);
+
+    handleResize();
+    window.addEventListener("resize", handleResize);
+
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const layoutConfig = useMemo<DetailLayoutConfig>(
     () => normalizeLayoutConfig(uiOptions.resourceDetailLayout),
     [uiOptions.resourceDetailLayout],
   );
+  const resolvedResponsive = useMemo(
+    () => resolveEffectiveDetailLayout(layoutConfig, viewportWidth),
+    [layoutConfig, viewportWidth],
+  );
+  const {
+    isCompact: isCompactViewport,
+    isMobile: isMobileViewport,
+    layout: effectiveLayout,
+    modalWidthPercent,
+    modalHeightPercent,
+  } = resolvedResponsive;
+  const compactCustomized = useMemo(() => hasCompactCustomization(layoutConfig), [layoutConfig]);
   const activePreset = useMemo(() => matchDetailLayoutPreset(layoutConfig), [layoutConfig]);
   const hasNameBlock = useMemo(
-    () => layoutConfig.blocks.some((b) => b.id === "name"),
-    [layoutConfig.blocks],
+    () => effectiveLayout.blocks.some((b) => b.id === "name"),
+    [effectiveLayout.blocks],
   );
   const isHeroArrangement = useMemo(() => {
-    const coverBlock = layoutConfig.blocks.find((b) => b.id === "cover");
-    const nameBlock = layoutConfig.blocks.find((b) => b.id === "name");
+    if (isCompactViewport) return false;
+    const coverBlock = effectiveLayout.blocks.find((b) => b.id === "cover");
+    const nameBlock = effectiveLayout.blocks.find((b) => b.id === "name");
 
     return (
       !!coverBlock &&
@@ -245,7 +277,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
       nameBlock.colStart >= coverBlock.colStart + coverBlock.colSpan &&
       coverBlock.colSpan <= 3
     );
-  }, [layoutConfig.blocks]);
+  }, [effectiveLayout.blocks, isCompactViewport]);
 
   const applyPreset = useCallback(
     async (presetId: DetailLayoutPresetId) => {
@@ -353,13 +385,18 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
   const renderSection = useCallback(
     (sectionId: SectionId, placement: BlockPlacement): React.ReactNode => {
       if (!resource) return null;
-      const isWideSlot = placement.colSpan >= 5;
+      const gridCols = Math.max(1, effectiveLayout.gridCols);
+      const widthRatio = placement.colSpan / gridCols;
+      const isWideSlot = widthRatio >= 0.41;
+      const showActionLabels = isWideSlot && !isMobileViewport;
 
       switch (sectionId) {
         case "cover":
           return (
             <DetailCoverSection
-              isHeroSlot={placement.rowStart === 0 && placement.colSpan <= 3}
+              isCompact={isCompactViewport}
+              isHeroSlot={!isCompactViewport && placement.rowStart === 0 && widthRatio <= 0.26}
+              isMobile={isMobileViewport}
               mediaToken={mediaToken}
               resource={resource}
               onReload={loadResource}
@@ -425,13 +462,15 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                   <Button
                     aria-label={folderAction.label}
                     color="default"
-                    isIconOnly={!isWideSlot}
+                    isIconOnly={!showActionLabels}
                     size="sm"
-                    startContent={isWideSlot ? <FolderOpenOutlined className="text-base" /> : undefined}
+                    startContent={
+                      showActionLabels ? <FolderOpenOutlined className="text-base" /> : undefined
+                    }
                     variant={isWideSlot ? "flat" : "light"}
                     onPress={() => folderAction.open(resource)}
                   >
-                    {isWideSlot ? (
+                    {showActionLabels ? (
                       <span>{folderAction.label}</span>
                     ) : (
                       <FolderOpenOutlined className="text-base" />
@@ -444,9 +483,11 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                   <Button
                     aria-label={t<string>("common.action.viewChildren")}
                     color="default"
-                    isIconOnly={!isWideSlot}
+                    isIconOnly={!showActionLabels}
                     size="sm"
-                    startContent={isWideSlot ? <TiFlowChildren className="text-base" /> : undefined}
+                    startContent={
+                      showActionLabels ? <TiFlowChildren className="text-base" /> : undefined
+                    }
                     variant={isWideSlot ? "flat" : "light"}
                     onPress={() => {
                       createPortal(ChildrenModal, {
@@ -455,7 +496,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                       });
                     }}
                   >
-                    {isWideSlot ? (
+                    {showActionLabels ? (
                       <span>{t("common.action.viewChildren")}</span>
                     ) : (
                       <TiFlowChildren className="text-base" />
@@ -585,7 +626,11 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
             ? dayjs(resource.playedAt).format("YYYY-MM-DD HH:mm")
             : resource.playedAt;
 
-          if (placement.colSpan <= 3) {
+          const isCompactPlayedAt =
+            widthRatio <= 0.3 ||
+            (isCompactViewport && placement.colSpan <= Math.floor(gridCols / 2));
+
+          if (isCompactPlayedAt) {
             return (
               <Tooltip content={`${t<string>("resource.label.lastPlayedAt")}: ${resource.playedAt}`}>
                 <div className="flex min-h-[40px] items-center justify-between gap-1.5 rounded-xl border border-default-200/60 bg-default-50/50 px-3 text-xs text-default-600">
@@ -613,7 +658,23 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
           );
         }
         case "properties": {
-          const effectiveColumns: ColumnCount = storedColumns ?? (placement.colSpan >= 8 ? 3 : 2);
+          const maxColumns: ColumnCount = isMobileViewport ? 1 : isCompactViewport ? 2 : 3;
+          const defaultColumns: ColumnCount = isMobileViewport
+            ? 1
+            : isCompactViewport
+              ? 2
+              : widthRatio >= 0.65
+                ? 3
+                : 2;
+          const effectiveColumns = Math.min(
+            storedColumns ?? defaultColumns,
+            maxColumns,
+          ) as ColumnCount;
+          const columnOptions = [
+            { col: 1 as const, icon: <TbColumns1 className="text-base" /> },
+            { col: 2 as const, icon: <TbColumns2 className="text-base" /> },
+            { col: 3 as const, icon: <TbColumns3 className="text-base" /> },
+          ].filter((item) => item.col <= maxColumns);
 
           return (
             <section className="flex min-w-0 flex-col gap-3">
@@ -621,31 +682,29 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                 <h3 className="text-sm font-semibold text-default-700">
                   {t<string>("resource.detail.customProperties")}
                 </h3>
-                <div className="flex items-center gap-2">
-                  <ButtonGroup
-                    aria-label={t<string>("resource.detail.customPropertiesColumns")}
-                    size="sm"
-                  >
-                    {[
-                      { col: 1 as const, icon: <TbColumns1 className="text-base" /> },
-                      { col: 2 as const, icon: <TbColumns2 className="text-base" /> },
-                      { col: 3 as const, icon: <TbColumns3 className="text-base" /> },
-                    ].map(({ col, icon }) => (
-                      <Tooltip key={col} content={t("resource.detail.columnCount", { count: col })}>
-                        <Button
-                          isIconOnly
-                          aria-label={t<string>("resource.detail.columnCount", { count: col })}
-                          aria-pressed={effectiveColumns === col}
-                          color={effectiveColumns === col ? "primary" : "default"}
-                          variant={effectiveColumns === col ? "flat" : "light"}
-                          onPress={() => setStoredColumns(col)}
-                        >
-                          {icon}
-                        </Button>
-                      </Tooltip>
-                    ))}
-                  </ButtonGroup>
-                </div>
+                {columnOptions.length > 1 && (
+                  <div className="flex items-center gap-2">
+                    <ButtonGroup
+                      aria-label={t<string>("resource.detail.customPropertiesColumns")}
+                      size="sm"
+                    >
+                      {columnOptions.map(({ col, icon }) => (
+                        <Tooltip key={col} content={t("resource.detail.columnCount", { count: col })}>
+                          <Button
+                            isIconOnly
+                            aria-label={t<string>("resource.detail.columnCount", { count: col })}
+                            aria-pressed={effectiveColumns === col}
+                            color={effectiveColumns === col ? "primary" : "default"}
+                            variant={effectiveColumns === col ? "flat" : "light"}
+                            onPress={() => setStoredColumns(col)}
+                          >
+                            {icon}
+                          </Button>
+                        </Tooltip>
+                      ))}
+                    </ButtonGroup>
+                  </div>
+                )}
               </div>
               <Properties
                 card
@@ -701,6 +760,9 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
       props.onDestroyed,
       id,
       entityKey,
+      effectiveLayout.gridCols,
+      isCompactViewport,
+      isMobileViewport,
     ],
   );
 
@@ -709,17 +771,22 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
       defaultVisible
       classNames={{
         base: "max-w-[var(--detail-modal-w)] max-h-[var(--detail-modal-h)] w-[var(--detail-modal-w)] h-[var(--detail-modal-h)]",
+        ...(isMobileViewport ? { header: "px-3 py-2.5", body: "px-3 py-2" } : {}),
       }}
       footer={false}
       size={"7xl"}
       style={
         {
-          "--detail-modal-w": `${layoutConfig.modalWidthPercent}vw`,
-          "--detail-modal-h": `${layoutConfig.modalHeightPercent}vh`,
+          "--detail-modal-w": `${modalWidthPercent}vw`,
+          "--detail-modal-h": `${modalHeightPercent}vh`,
         } as React.CSSProperties
       }
       title={
-        <div className="flex items-center justify-between gap-4 pr-8">
+        <div
+          className={`flex items-center justify-between pr-8 ${
+            isMobileViewport ? "gap-2" : "gap-4"
+          }`}
+        >
           {/* Left side: Context breadcrumb when `name` block is visible, else resource title */}
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {hasNameBlock && resource ? (
@@ -805,8 +872,19 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
               onVisibleChange={setPresetMenuOpen}
             >
               <div className="flex w-72 flex-col gap-2 p-2">
-                <div className="px-1 text-xs font-medium text-default-500">
-                  {t<string>("resource.detailLayout.presetsHeader")}
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="text-xs font-medium text-default-500">
+                    {t<string>("resource.detailLayout.presetsHeader")}
+                  </span>
+                  {isCompactViewport && (
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                      {t<string>(
+                        compactCustomized
+                          ? "resource.detailLayout.compact.activeCustomBadge"
+                          : "resource.detailLayout.compact.activeAutoBadge",
+                      )}
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-col gap-1.5">
                   {DETAIL_LAYOUT_PRESETS.map((preset) => {
@@ -939,7 +1017,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                 : undefined
             }
           >
-            <MasonryViewer config={layoutConfig} renderSection={renderSection} />
+            <MasonryViewer config={effectiveLayout} renderSection={renderSection} />
           </div>
         )
       ) : null}

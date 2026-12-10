@@ -2530,6 +2530,30 @@ export const UserStoragePurposeLabel: Record<UserStoragePurpose, string> = {
   [UserStoragePurpose.Setup]: 'Setup'
 };
 
+export enum ResourceDataChangeScope {
+  None = 0,
+  Interaction = 1,
+  Metadata = 2,
+  MediaCache = 4,
+  All = 7
+}
+
+export const resourceDataChangeScopes = [
+  { label: 'None', value: ResourceDataChangeScope.None },
+  { label: 'Interaction', value: ResourceDataChangeScope.Interaction },
+  { label: 'Metadata', value: ResourceDataChangeScope.Metadata },
+  { label: 'MediaCache', value: ResourceDataChangeScope.MediaCache },
+  { label: 'All', value: ResourceDataChangeScope.All }
+] as const;
+
+export const ResourceDataChangeScopeLabel: Record<ResourceDataChangeScope, string> = {
+  [ResourceDataChangeScope.None]: 'None',
+  [ResourceDataChangeScope.Interaction]: 'Interaction',
+  [ResourceDataChangeScope.Metadata]: 'Metadata',
+  [ResourceDataChangeScope.MediaCache]: 'MediaCache',
+  [ResourceDataChangeScope.All]: 'All'
+};
+
 export enum SteamMetadataField {
   Name = 1,
   Type = 2,

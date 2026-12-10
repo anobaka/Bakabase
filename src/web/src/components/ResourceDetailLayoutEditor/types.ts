@@ -16,6 +16,8 @@ export type SectionId =
   | "collections"
   | "profiles";
 
+export type DetailLayoutBreakpoint = "wide" | "compact";
+
 // A single section placed on the grid. Width (colSpan) and column position
 // (colStart) are stable — they are honored exactly at runtime. Row position
 // (rowStart) and height (rowSpan) are only a stacking-priority hint: at
@@ -29,6 +31,19 @@ export type BlockPlacement = {
   rowSpan: number;
 };
 
+export type CompactLayoutOverride = {
+  modalWidthPercent?: number;
+  modalHeightPercent?: number;
+  gridCols: number;
+  gap: number;
+  blocks: BlockPlacement[];
+  hidden: BlockPlacement[];
+  // Section IDs explicitly detached from auto-following the wide layout.
+  // Any section NOT in this list automatically inherits visibility and derived
+  // placement from the wide layout.
+  overriddenSections: SectionId[];
+};
+
 export type DetailLayoutConfig = {
   modalWidthPercent: number;
   modalHeightPercent: number;
@@ -38,6 +53,7 @@ export type DetailLayoutConfig = {
   // Hidden blocks keep their col/row info so restore snaps back to the same
   // spot. If that spot is now occupied, the restore logic bumps neighbors.
   hidden: BlockPlacement[];
+  compact?: CompactLayoutOverride;
 };
 
 // Whether a section's height is driven by its content (dynamic) or roughly

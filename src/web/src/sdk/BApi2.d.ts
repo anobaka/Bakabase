@@ -16462,6 +16462,19 @@ export interface components {
             /** Format: int32 */
             rowSpan: number;
         };
+        "Bakabase.InsideWorld.Models.Configs.UIOptions+ResourceDetailCompactLayoutConfig": {
+            /** Format: int32 */
+            modalWidthPercent?: number;
+            /** Format: int32 */
+            modalHeightPercent?: number;
+            /** Format: int32 */
+            gridCols: number;
+            /** Format: int32 */
+            gap: number;
+            blocks: components["schemas"]["Bakabase.InsideWorld.Models.Configs.UIOptions+ResourceDetailBlock"][];
+            hidden: components["schemas"]["Bakabase.InsideWorld.Models.Configs.UIOptions+ResourceDetailBlock"][];
+            overriddenSections: string[];
+        };
         "Bakabase.InsideWorld.Models.Configs.UIOptions+ResourceDetailLayoutConfig": {
             /** Format: int32 */
             modalWidthPercent: number;
@@ -16473,6 +16486,7 @@ export interface components {
             gap: number;
             blocks: components["schemas"]["Bakabase.InsideWorld.Models.Configs.UIOptions+ResourceDetailBlock"][];
             hidden: components["schemas"]["Bakabase.InsideWorld.Models.Configs.UIOptions+ResourceDetailBlock"][];
+            compact?: components["schemas"]["Bakabase.InsideWorld.Models.Configs.UIOptions+ResourceDetailCompactLayoutConfig"];
         };
         "Bakabase.InsideWorld.Models.Configs.UIOptions+UINoticeOptions": {
             readIds: string[];
