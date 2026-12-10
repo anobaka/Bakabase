@@ -234,6 +234,65 @@ public sealed class UiEventDispatchTests
         await service.StopAsync(default);
     }
 
+    [TestMethod]
+    public async Task Resource_change_push_separates_interaction_patches_metadata_and_media_cache()
+    {
+        var events = new ResourceDataChangeEventHub();
+        var pushed = new List<Bakabase.InsideWorld.Business.Services.ResourceChangeSignal>();
+        var hub = new Hub((method, args) =>
+        {
+            if (method == "GetIncrementalData" && (string)args[0]! == "Resource")
+            {
+                pushed.Add((Bakabase.InsideWorld.Business.Services.ResourceChangeSignal)args[1]!);
+            }
+            return Task.CompletedTask;
+        });
+        using var service = new Bakabase.InsideWorld.Business.Services.ResourceChangePushService(
+            events,
+            hub,
+            NullLogger<Bakabase.InsideWorld.Business.Services.ResourceChangePushService>.Instance);
+        await service.StartAsync(default);
+
+        // Pure interaction changes carry patches only and must not trigger metadata/mediaCache reloads.
+        events.PublishResourcesChanged(
+            [10],
+            showIndexNotification: false,
+            scope: ResourceDataChangeScope.Interaction,
+            patches: new Dictionary<int, ResourceChangePatch> { [10] = new(LikeCount: 1) });
+        events.PublishResourcesChanged(
+            [10, 11],
+            showIndexNotification: false,
+            scope: ResourceDataChangeScope.Interaction,
+            patches: new Dictionary<int, ResourceChangePatch>
+            {
+                [10] = new(LikeCount: 2, SeenInList: true),
+                [11] = new(SeenInList: true),
+            });
+        await service.FlushPendingAsync();
+
+        Assert.AreEqual(1, pushed.Count);
+        Assert.AreEqual(0, pushed[0].MetadataIds.Length);
+        Assert.AreEqual(0, pushed[0].MediaCacheIds.Length);
+        Assert.IsNotNull(pushed[0].Patches);
+        Assert.AreEqual(2, pushed[0].Patches![10].LikeCount);
+        Assert.AreEqual(true, pushed[0].Patches![10].SeenInList);
+        Assert.AreEqual(true, pushed[0].Patches![11].SeenInList);
+
+        // Metadata and MediaCache stay separate; an id promoted to MediaCache is deduplicated from MetadataIds.
+        events.PublishResourceChanged(20, ResourceDataChangeScope.Metadata);
+        events.PublishResourceChanged(21, ResourceDataChangeScope.Metadata);
+        events.PublishResourcesChanged([21], scope: ResourceDataChangeScope.MediaCache);
+        events.PublishResourceCoverChanged([22]);
+        await service.FlushPendingAsync();
+
+        Assert.AreEqual(2, pushed.Count);
+        CollectionAssert.AreEquivalent(new[] { 20 }, pushed[1].MetadataIds);
+        CollectionAssert.AreEquivalent(new[] { 21, 22 }, pushed[1].MediaCacheIds);
+        Assert.IsNull(pushed[1].Patches);
+
+        await service.StopAsync(default);
+    }
+
     public class CallbackProxy : DispatchProxy
     {
         internal Func<MethodInfo, object?[], object?> Callback = null!;

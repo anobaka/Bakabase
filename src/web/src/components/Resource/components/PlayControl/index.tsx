@@ -108,6 +108,8 @@ export type PlayControlPortalProps = {
 
 type Props = {
   resource: ResourceModel;
+  /** Optional entity-store media cache revision; triggers re-resolution only when media caches rebuild. */
+  mediaToken?: number;
   PortalComponent: React.FC<PlayControlPortalProps>;
   afterPlaying?: () => any;
 };
@@ -147,21 +149,22 @@ export type PlayControlRef = {
 };
 
 const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
-  { resource, PortalComponent, afterPlaying },
+  { resource, mediaToken, PortalComponent, afterPlaying },
   ref,
 ) {
   const api = useResourceApi();
   const source = useResourceOwner();
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
-  const uiOptionsStore = useUiOptionsStore();
+  const autoSelectFirstPlayableFile = useUiOptionsStore(
+    (s) => s.data?.resource?.autoSelectFirstPlayableFile,
+  );
   const hasNativeBridge = useUserSideActionsRunHere();
   const appWindow = isDesktopAppWindow();
   const desktopGuidanceAvailable = useDesktopPlaybackGuidanceAvailable();
   const [desktopGuidanceVisible, setDesktopGuidanceVisible] = useState(false);
   const openInBrowserPlayer = useResourceBrowserPlayer();
   const folderAction = useOpenResourceDirectory();
-  const resourceUiOptions = uiOptionsStore.data?.resource;
   const currentServerId = useRemoteAccessStore((state) => state.serverId);
   const managing = useRemoteAccessStore((state) => state.clientMode === ClientMode.PureClient);
   const nested = managing && !!source && !source.isLocal;
@@ -188,7 +191,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
   };
 
   // Use the playable item resolution hook which handles SSE discovery internally
-  const resolution = usePlayableItemResolution(resource);
+  const resolution = usePlayableItemResolution(resource, undefined, mediaToken);
 
   const [modalVisible, setModalVisible] = useState(false);
   const [discoveryFailureVisible, setDiscoveryFailureVisible] = useState(false);
@@ -558,7 +561,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
       }
 
       // Multiple items - check auto-select preference
-      if (resourceUiOptions?.autoSelectFirstPlayableFile) {
+      if (autoSelectFirstPlayableFile) {
         playItem(items[0]!, selectedChoice);
 
         return;
@@ -570,7 +573,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
     },
     [
       sourceGroups,
-      resourceUiOptions?.autoSelectFirstPlayableFile,
+      autoSelectFirstPlayableFile,
       preferredPlayback,
       openingChoice,
       userSideActionsRunHere,
@@ -652,185 +655,195 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
           videoItems.length > 0 && fsDiscoveryStatus === "ready" ? handlePlayVideos : undefined
         }
       />
-      <Modal
-        footer={false}
-        size="sm"
-        title={t("resource.playback.chooseMethod")}
-        visible={openingFailureVisible}
-        onClose={() => setOpeningFailureVisible(false)}
-      >
-        <p className="mb-3 text-sm text-warning" role="alert">
-          {t("resource.playbackPolicy.rulesUnavailable")}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            isLoading={retryingOpening}
-            onPress={async () => {
-              setRetryingOpening(true);
-              await Promise.all([opening.reload(), priority.error ? priority.reload() : undefined]);
-              setRetryingOpening(false);
-              setOpeningFailureVisible(false);
-            }}
-          >
-            {t("resource.playbackPolicy.retryRules")}
-          </Button>
-          <Button
-            onPress={() => {
-              setOpeningFailureVisible(false);
-              playInBrowser();
-            }}
-          >
-            {t("resource.openingRules.browser")}
-          </Button>
-          <Button
-            onPress={() => {
-              setOpeningFailureVisible(false);
-              choosePlayback(undefined, t("resource.playbackPolicy.rulesUnavailable"));
-            }}
-          >
-            {t("resource.playback.chooseMethod")}
-          </Button>
-        </div>
-      </Modal>
-      <Modal
-        footer={false}
-        size="md"
-        title={t("resource.playbackActions.discoveryFailed")}
-        visible={discoveryFailureVisible}
-        onClose={() => setDiscoveryFailureVisible(false)}
-      >
-        <p className="text-sm text-foreground-500">
-          {t("resource.playbackActions.discoveryFailureHint")}
-        </p>
-        <div className="my-3 flex max-h-52 flex-col gap-2 overflow-y-auto">
-          {failedGroups.map((group) => (
-            <div key={group.origin} className="rounded-lg bg-warning-50 p-3 text-sm">
-              <div className="font-medium">{t(`resource.source.${DataOrigin[group.origin]}`)}</div>
-              <p className="mt-1 whitespace-pre-wrap break-words text-foreground-500">
-                {group.error || t("resource.playbackActions.discoveryUnknownError")}
-              </p>
-            </div>
-          ))}
-        </div>
-        <Button
-          color="primary"
-          onPress={() => {
-            failedGroups.forEach((group) => resolution.triggerDiscovery(group.origin));
-            setDiscoveryFailureVisible(false);
-          }}
+      {openingFailureVisible && (
+        <Modal
+          footer={false}
+          size="sm"
+          title={t("resource.playback.chooseMethod")}
+          visible={openingFailureVisible}
+          onClose={() => setOpeningFailureVisible(false)}
         >
-          {t("resource.playbackActions.retryDiscovery")}
-        </Button>
-      </Modal>
-      <Modal
-        footer={false}
-        size="md"
-        title={t("resource.playback.selectVideo")}
-        visible={videoSelectionVisible}
-        onClose={() => setVideoSelectionVisible(false)}
-      >
-        <p className="pb-2 text-xs text-foreground-500">
-          {t("resource.playback.videoCount", { count: videoItems.length })}
-        </p>
-        <div className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto">
-          {videoItems.slice(0, visibleVideoCount).map((item) => (
+          <p className="mb-3 text-sm text-warning" role="alert">
+            {t("resource.playbackPolicy.rulesUnavailable")}
+          </p>
+          <div className="flex flex-wrap gap-2">
             <Button
-              key={item.key}
-              fullWidth
-              className="h-auto justify-start gap-2 px-2 py-2 text-left"
-              size="sm"
-              variant="flat"
-              onPress={() => {
-                setVideoSelectionVisible(false);
-                choosePlayback(item);
+              isLoading={retryingOpening}
+              onPress={async () => {
+                setRetryingOpening(true);
+                await Promise.all([opening.reload(), priority.error ? priority.reload() : undefined]);
+                setRetryingOpening(false);
+                setOpeningFailureVisible(false);
               }}
             >
-              <VideoCameraOutlined className="shrink-0 text-base" />
-              <span className="min-w-0 break-all">
-                {item.displayName ?? item.key.split(/[/\\]/).pop()}
-              </span>
+              {t("resource.playbackPolicy.retryRules")}
             </Button>
-          ))}
-          {visibleVideoCount < videoItems.length && (
             <Button
-              size="sm"
-              variant="light"
-              onPress={() => setVisibleVideoCount((count) => count + VideoSelectionPageSize)}
+              onPress={() => {
+                setOpeningFailureVisible(false);
+                playInBrowser();
+              }}
             >
-              {t("resource.playback.loadMoreVideos")}
+              {t("resource.openingRules.browser")}
             </Button>
-          )}
-        </div>
-      </Modal>
-      <Modal
-        footer={false}
-        size={"lg"}
-        title={t<string>(
-          isFileSystemModal
-            ? "resource.playControl.modal.selectFileTitle"
-            : "resource.playbackActions.selectSource",
-        )}
-        visible={modalVisible}
-        onClose={() => {
-          setModalVisible(false);
-          setModalSource(null);
-          setModalPlaybackOverride(undefined);
-        }}
-      >
-        {modalVisible && isFileSystemModal && (
-          <PlayableFilePicker
-            items={fsItems}
-            resourceDirectory={resource.isFile ? undefined : resource.path}
-            resourceId={resource.id}
-            onPlay={(item) => {
-              void playItem(item, modalPlaybackOverride);
-              setModalVisible(false);
+            <Button
+              onPress={() => {
+                setOpeningFailureVisible(false);
+                choosePlayback(undefined, t("resource.playbackPolicy.rulesUnavailable"));
+              }}
+            >
+              {t("resource.playback.chooseMethod")}
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {discoveryFailureVisible && (
+        <Modal
+          footer={false}
+          size="md"
+          title={t("resource.playbackActions.discoveryFailed")}
+          visible={discoveryFailureVisible}
+          onClose={() => setDiscoveryFailureVisible(false)}
+        >
+          <p className="text-sm text-foreground-500">
+            {t("resource.playbackActions.discoveryFailureHint")}
+          </p>
+          <div className="my-3 flex max-h-52 flex-col gap-2 overflow-y-auto">
+            {failedGroups.map((group) => (
+              <div key={group.origin} className="rounded-lg bg-warning-50 p-3 text-sm">
+                <div className="font-medium">{t(`resource.source.${DataOrigin[group.origin]}`)}</div>
+                <p className="mt-1 whitespace-pre-wrap break-words text-foreground-500">
+                  {group.error || t("resource.playbackActions.discoveryUnknownError")}
+                </p>
+              </div>
+            ))}
+          </div>
+          <Button
+            color="primary"
+            onPress={() => {
+              failedGroups.forEach((group) => resolution.triggerDiscovery(group.origin));
+              setDiscoveryFailureVisible(false);
             }}
-          />
-        )}
-
-        {/* Non-FileSystem source items */}
-        {!isFileSystemModal && (
-          <div className={"flex flex-wrap gap-1 pb-2 overflow-y-auto max-h-[60vh]"}>
-            {modalItems.map((item) => (
+          >
+            {t("resource.playbackActions.retryDiscovery")}
+          </Button>
+        </Modal>
+      )}
+      {videoSelectionVisible && (
+        <Modal
+          footer={false}
+          size="md"
+          title={t("resource.playback.selectVideo")}
+          visible={videoSelectionVisible}
+          onClose={() => setVideoSelectionVisible(false)}
+        >
+          <p className="pb-2 text-xs text-foreground-500">
+            {t("resource.playback.videoCount", { count: videoItems.length })}
+          </p>
+          <div className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto">
+            {videoItems.slice(0, visibleVideoCount).map((item) => (
               <Button
-                key={`${item.origin}-${item.key}`}
-                className={"whitespace-break-spaces py-2 h-auto text-left"}
-                radius={"sm"}
-                size={"sm"}
-                onPress={() => playItem(item)}
+                key={item.key}
+                fullWidth
+                className="h-auto justify-start gap-2 px-2 py-2 text-left"
+                size="sm"
+                variant="flat"
+                onPress={() => {
+                  setVideoSelectionVisible(false);
+                  choosePlayback(item);
+                }}
               >
-                <PlayCircleOutlined className={"text-base"} />
-                <span className={"break-all overflow-hidden text-ellipsis"}>
-                  {item.displayName ?? item.key}
+                <VideoCameraOutlined className="shrink-0 text-base" />
+                <span className="min-w-0 break-all">
+                  {item.displayName ?? item.key.split(/[/\\]/).pop()}
                 </span>
               </Button>
             ))}
+            {visibleVideoCount < videoItems.length && (
+              <Button
+                size="sm"
+                variant="light"
+                onPress={() => setVisibleVideoCount((count) => count + VideoSelectionPageSize)}
+              >
+                {t("resource.playback.loadMoreVideos")}
+              </Button>
+            )}
           </div>
-        )}
-
-        {!resourceUiOptions?.autoSelectFirstPlayableFile && modalItems.length > 1 && (
-          <div className={"pt-3 border-t mt-3"}>
-            <Button
-              color={"primary"}
-              size={"sm"}
-              variant={"flat"}
-              onPress={async () => {
-                await uiOptionsStore.patch({
-                  resource: {
-                    ...resourceUiOptions,
-                    autoSelectFirstPlayableFile: true,
-                  },
-                });
+        </Modal>
+      )}
+      {modalVisible && (
+        <Modal
+          footer={false}
+          size={"lg"}
+          title={t<string>(
+            isFileSystemModal
+              ? "resource.playControl.modal.selectFileTitle"
+              : "resource.playbackActions.selectSource",
+          )}
+          visible={modalVisible}
+          onClose={() => {
+            setModalVisible(false);
+            setModalSource(null);
+            setModalPlaybackOverride(undefined);
+          }}
+        >
+          {isFileSystemModal && (
+            <PlayableFilePicker
+              items={fsItems}
+              resourceDirectory={resource.isFile ? undefined : resource.path}
+              resourceId={resource.id}
+              onPlay={(item) => {
+                void playItem(item, modalPlaybackOverride);
                 setModalVisible(false);
-                toast.success(t<string>("resource.playControl.toast.autoSelectEnabled"));
               }}
-            >
-              {t<string>("resource.playControl.modal.autoSelectFirstFile")}
-            </Button>
-          </div>
-        )}
-      </Modal>
+            />
+          )}
+
+          {/* Non-FileSystem source items */}
+          {!isFileSystemModal && (
+            <div className={"flex flex-wrap gap-1 pb-2 overflow-y-auto max-h-[60vh]"}>
+              {modalItems.map((item) => (
+                <Button
+                  key={`${item.origin}-${item.key}`}
+                  className={"whitespace-break-spaces py-2 h-auto text-left"}
+                  radius={"sm"}
+                  size={"sm"}
+                  onPress={() => playItem(item)}
+                >
+                  <PlayCircleOutlined className={"text-base"} />
+                  <span className={"break-all overflow-hidden text-ellipsis"}>
+                    {item.displayName ?? item.key}
+                  </span>
+                </Button>
+              ))}
+            </div>
+          )}
+
+          {!autoSelectFirstPlayableFile && modalItems.length > 1 && (
+            <div className={"pt-3 border-t mt-3"}>
+              <Button
+                color={"primary"}
+                size={"sm"}
+                variant={"flat"}
+                onPress={async () => {
+                  const store = useUiOptionsStore.getState();
+
+                  await store.patch({
+                    resource: {
+                      ...store.data?.resource,
+                      autoSelectFirstPlayableFile: true,
+                    },
+                  });
+                  setModalVisible(false);
+                  toast.success(t<string>("resource.playControl.toast.autoSelectEnabled"));
+                }}
+              >
+                {t<string>("resource.playControl.modal.autoSelectFirstFile")}
+              </Button>
+            </div>
+          )}
+        </Modal>
+      )}
     </>
   );
 });

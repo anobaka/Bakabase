@@ -67,11 +67,16 @@ export function useCoverResolution(
       cancelled = true;
     };
   }, [remote, resource.id, resource.reloadToken, refreshKey]);
-  // Get cover-related dataStates
-  const coverStates = useMemo(
+  // Get cover-related dataStates with content-stable memoization so re-fetched
+  // resource objects with identical states never restart cover URL resolution.
+  const rawCoverStates = useMemo(
     () => resource.dataStates?.filter((s) => s.dataType === ResourceDataType.Cover) ?? [],
     [resource.dataStates],
   );
+  const coverStatesKey = rawCoverStates.map((s) => `${s.origin}:${s.status}`).join(",");
+  const coverStates = useMemo(() => rawCoverStates, [coverStatesKey]);
+  const backendCoversKey = resource.covers?.join("\0") ?? "";
+  const stableBackendCovers = useMemo(() => resource.covers, [backendCoversKey]);
 
   // Backend-resolved covers (already priority-selected)
   const [sseCovers, setSseCovers] = useState<Map<DataOrigin, string[]>>(new Map());
@@ -142,8 +147,8 @@ export function useCoverResolution(
     }
 
     // If backend already resolved covers, use them
-    if (resource.covers?.length) {
-      return { covers: resource.covers, status: "ready" };
+    if (stableBackendCovers?.length) {
+      return { covers: stableBackendCovers, status: "ready" };
     }
 
     // Check SSE-discovered covers by priority
@@ -166,7 +171,7 @@ export function useCoverResolution(
 
     // All ready/failed but no covers
     return { covers: null, status: "not-found" };
-  }, [coverStates, resource.covers, sseCovers, finishedOrigins]);
+  }, [coverStates, stableBackendCovers, sseCovers, finishedOrigins]);
 
   return remote ? remoteCovers : result;
 }

@@ -12,6 +12,12 @@ import type { ManagementSource } from "./api";
 import type { SearchOptions } from "@/hooks/useResourceSearch";
 import { compileResourceQuery, resolveQuerySources } from "./resourceQuery";
 import { sourceSearchRevision } from "./metadata";
+import {
+  getResourceEntity,
+  getResourceLikeRevision,
+  useResourceEntitiesStore,
+  useRetainResourceKeys,
+} from "@/stores/resourceEntities";
 
 const metadata = (ResourceAdditionalItem.Cover |
   ResourceAdditionalItem.Properties |
@@ -21,11 +27,17 @@ const metadata = (ResourceAdditionalItem.Cover |
   ResourceAdditionalItem.HasChildren |
   ResourceAdditionalItem.CollectionName) as ResourceAdditionalItem;
 
-export function useManagedResourceSearch() {
+export type ManagedResourceSearchHookOptions = {
+  entitiesMode?: "full" | "keys-only";
+};
+
+export function useManagedResourceSearch(hookOptions?: ManagedResourceSearchHookOptions) {
+  const keysOnly = hookOptions?.entitiesMode === "keys-only";
   const context = useResourceSources();
   const owner = useResourceOwner();
   const enabled = !!owner || !!context?.sources.some((source) => !source.isLocal);
-  const [resources, setResources] = useState<Resource[]>([]);
+  const [resources, setResourcesState] = useState<Resource[]>([]);
+  const [resourceKeys, setResourceKeys] = useState<ResourceSelectionKey[]>([]);
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<{
     listSessionId?: string;
@@ -38,6 +50,27 @@ export function useManagedResourceSearch() {
   );
   const current = useRef(resources);
   current.current = resources;
+  const currentKeys = useRef(resourceKeys);
+  currentKeys.current = resourceKeys;
+
+  useRetainResourceKeys(resourceKeys);
+
+  const setResources: React.Dispatch<React.SetStateAction<Resource[]>> = useCallback(
+    (action) => {
+      setResourcesState((previous) => {
+        const next = typeof action === "function" ? action(previous) : action;
+
+        if (next.length > 0) {
+          useResourceEntitiesStore.getState().upsertMany(next, { mode: "full" });
+        }
+        setResourceKeys(next.map(resourceSelectionKey));
+
+        return next;
+      });
+    },
+    [],
+  );
+
   const active = useRef<{
     signature: string;
     pager: ManagedResourcePager;
@@ -120,13 +153,26 @@ export function useManagedResourceSearch() {
         reported = true;
         options?.onResult?.(result.totalCount, request.pager.failures.size ? "failed" : "success");
         const items = options?.filter ? options.filter(result.data) : result.data;
-        setResources((previous) =>
+
+        useResourceEntitiesStore.getState().upsertMany(items, { mode: "full" });
+        const itemKeys = items.map(resourceSelectionKey);
+
+        setResourceKeys((previous) =>
           mode === "replace"
-            ? items
+            ? itemKeys
             : mode === "append"
-              ? [...previous, ...items]
-              : [...items, ...previous],
+              ? [...previous, ...itemKeys]
+              : [...itemKeys, ...previous],
         );
+        if (!keysOnly) {
+          setResourcesState((previous) =>
+            mode === "replace"
+              ? items
+              : mode === "append"
+                ? [...previous, ...items]
+                : [...items, ...previous],
+          );
+        }
         setResponse({
           listSessionId: form.listSessionId,
           pageIndex: form.page || 1,
@@ -160,7 +206,7 @@ export function useManagedResourceSearch() {
         if (attempt === revision.current) setLoading(false);
       }
     },
-    [context?.sources, owner, createPager, cancelResourceSelection],
+    [context?.sources, owner, createPager, cancelResourceSelection, keysOnly],
   );
 
   useEffect(() => () => selectionRequest.current?.abort(), []);
@@ -189,7 +235,13 @@ export function useManagedResourceSearch() {
     async (keys: ResourceSelectionKey[], options?: { forceRefresh?: boolean }) => {
       const selected = new Set(keys);
       const groups = new Map<string, { source: ManagementSource; ids: number[] }>();
-      for (const resource of current.current) {
+      const displayed = keysOnly
+        ? currentKeys.current
+            .map(getResourceEntity)
+            .filter((resource): resource is Resource => Boolean(resource))
+        : current.current;
+
+      for (const resource of displayed) {
         const matches =
           selected.has(resourceSelectionKey(resource)) ||
           (owner && selected.has(resource.id)) ||
@@ -209,15 +261,22 @@ export function useManagedResourceSearch() {
           );
       for (const { source, ids } of groups.values()) {
         for (let start = 0; start < ids.length; start += 100) {
+          const chunkIds = ids.slice(start, start + 100);
+          const baselineLikeRevisions = new Map<ResourceSelectionKey, number>(
+            chunkIds.map((id) => {
+              const key = resourceSelectionKey({ id, owner: source });
+
+              return [key, getResourceLikeRevision(key)];
+            }),
+          );
           const result = await createResourceApi(source).resource.getResourcesByKeys({
-            ids: ids.slice(start, start + 100),
+            ids: chunkIds,
             additionalItems: metadata,
           });
           if (result.code) throw new Error(result.message || String(result.code));
           if (queryRevision !== revision.current) return;
           const checked = new Set(
-            ids
-              .slice(start, start + 100)
+            chunkIds
               .map((id) => resourceSelectionKey({ id, owner: source }))
               .filter((key) => refreshRevisions.current.get(key) === refreshRevision),
           );
@@ -228,47 +287,136 @@ export function useManagedResourceSearch() {
               owner: source,
               ...(options?.forceRefresh ? { reloadToken: Date.now() } : {}),
             } as Resource;
-            if (checked.has(resourceSelectionKey(updated)))
-              updates.set(resourceSelectionKey(updated), updated);
+            const updatedKey = resourceSelectionKey(updated);
+
+            if (checked.has(updatedKey)) updates.set(updatedKey, updated);
           }
-          setResources((previous) =>
-            previous
-              .filter(
-                (resource) =>
-                  !checked.has(resourceSelectionKey(resource)) ||
-                  updates.has(resourceSelectionKey(resource)),
-              )
-              .map((resource) => updates.get(resourceSelectionKey(resource)) ?? resource),
-          );
+
+          if (updates.size > 0) {
+            useResourceEntitiesStore.getState().upsertMany([...updates.values()], {
+              mode: "full",
+              bustMedia: options?.forceRefresh,
+              baselineLikeRevisions,
+            });
+          }
+
+          const pruned: ResourceSelectionKey[] = [];
+
+          for (const key of checked) {
+            if (!updates.has(key)) pruned.push(key);
+          }
+
+          if (pruned.length > 0) {
+            const prunedSet = new Set(pruned);
+
+            setResourceKeys((previous) => {
+              const next = previous.filter((key) => !prunedSet.has(key));
+
+              return next.length === previous.length ? previous : next;
+            });
+            useResourceEntitiesStore.getState().removeMany(pruned);
+          }
+
+          if (!keysOnly) {
+            setResourcesState((previous) =>
+              previous
+                .filter(
+                  (resource) =>
+                    !checked.has(resourceSelectionKey(resource)) ||
+                    updates.has(resourceSelectionKey(resource)),
+                )
+                .map((resource) => updates.get(resourceSelectionKey(resource)) ?? resource),
+            );
+          }
         }
       }
     },
-    [owner],
+    [owner, keysOnly],
   );
 
   const removeResources = useCallback(
     (keys: ResourceSelectionKey[]) => {
       const selected = new Set(keys);
-      setResources((previous) =>
-        previous.filter(
-          (resource) =>
-            !selected.has(resourceSelectionKey(resource)) &&
-            !(owner && selected.has(resource.id)) &&
-            !(!owner && resource.owner?.isLocal && selected.has(resource.id)),
-        ),
-      );
+      const removedStoreKeys: ResourceSelectionKey[] = [];
+      const matchesKey = (key: ResourceSelectionKey) => {
+        if (selected.has(key)) return true;
+        const entity = getResourceEntity(key);
+
+        if (!entity) return false;
+
+        return (
+          (!!owner && selected.has(entity.id)) ||
+          (!owner && !!entity.owner?.isLocal && selected.has(entity.id))
+        );
+      };
+
+      setResourceKeys((previous) => {
+        const next = previous.filter((key) => {
+          const drop = matchesKey(key);
+
+          if (drop) removedStoreKeys.push(key);
+
+          return !drop;
+        });
+
+        return next.length === previous.length ? previous : next;
+      });
+      if (!keysOnly) {
+        setResourcesState((previous) =>
+          previous.filter(
+            (resource) =>
+              !selected.has(resourceSelectionKey(resource)) &&
+              !(owner && selected.has(resource.id)) &&
+              !(!owner && resource.owner?.isLocal && selected.has(resource.id)),
+          ),
+        );
+      }
+      if (removedStoreKeys.length > 0) {
+        useResourceEntitiesStore.getState().removeMany(removedStoreKeys);
+      }
     },
-    [owner],
+    [owner, keysOnly],
   );
 
   useEffect(() => {
     const unsubscribers = (owner ? [owner] : (context?.sources ?? []))
       .filter((source) => !source.isLocal)
       .map((source) =>
-        subscribeResourceOwnerChanges(source, (ids) => {
+        subscribeResourceOwnerChanges(source, (ids, detail) => {
+          // Interaction writes (likes) patch the normalized store directly without
+          // aborting the pager or triggering a cover/playable reload.
+          if (detail?.scope === "interaction") {
+            if (detail.patch && ids?.length) {
+              const patchEntries = ids.map((id) => ({
+                key: resourceSelectionKey({ id, owner: source }),
+                patch: detail.patch!,
+              }));
+
+              useResourceEntitiesStore.getState().patchMany(patchEntries);
+              if (!keysOnly) {
+                const patchMap = new Map(patchEntries.map((entry) => [entry.key, entry.patch]));
+
+                setResourcesState((previous) =>
+                  previous.map((resource) => {
+                    const patch = patchMap.get(resourceSelectionKey(resource));
+
+                    return patch ? { ...resource, ...patch } : resource;
+                  }),
+                );
+              }
+            }
+
+            return;
+          }
+
           active.current?.controller.abort();
           active.current = undefined;
-          const keys = current.current
+          const displayed = keysOnly
+            ? currentKeys.current
+                .map(getResourceEntity)
+                .filter((resource): resource is Resource => Boolean(resource))
+            : current.current;
+          const keys = displayed
             .filter(
               (resource) =>
                 resource.owner?.serverId === source.serverId &&
@@ -276,15 +424,20 @@ export function useManagedResourceSearch() {
                 (!ids?.length || ids.includes(resource.id)),
             )
             .map(resourceSelectionKey);
-          if (keys.length) void reloadResources(keys, { forceRefresh: true }).catch(() => {});
+          if (keys.length) {
+            void reloadResources(keys, {
+              forceRefresh: detail?.scope === "mediaCache",
+            }).catch(() => {});
+          }
         }),
       );
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, [context?.sources, owner, reloadResources]);
+  }, [context?.sources, owner, reloadResources, keysOnly]);
 
   return {
     enabled,
     resources,
+    resourceKeys,
     setResources,
     loading,
     loadingDetails: false,

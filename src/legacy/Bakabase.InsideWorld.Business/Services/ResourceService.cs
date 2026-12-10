@@ -1753,7 +1753,9 @@ namespace Bakabase.InsideWorld.Business.Services
             // full re-search. NOTE: do NOT use PublishResourceCoverChanged here — that
             // event triggers ResourceCoverCacheInvalidationService, which would delete
             // the cover cache we just rebuilt.
-            ResourceDataChangeEventPublisher.PublishResourcesChanged([resourceId]);
+            ResourceDataChangeEventPublisher.PublishResourcesChanged(
+                [resourceId],
+                scope: ResourceDataChangeScope.MediaCache);
 
             return await GetResourceCache(resourceId);
         }
@@ -2567,7 +2569,9 @@ namespace Bakabase.InsideWorld.Business.Services
             {
                 LikeCountWriteGate.Release();
             }
-            await PublishInteractionChanges([id]);
+            await PublishInteractionChanges(
+                [id],
+                new Dictionary<int, ResourceChangePatch> { [id] = new(LikeCount: count) });
             return count;
         }
 
@@ -2586,13 +2590,20 @@ namespace Bakabase.InsideWorld.Business.Services
 
             foreach (var cached in await _orm.GetByKeys(changed, asNoTracking: false))
                 cached.FirstSeenInListSessionId = session;
-            await PublishInteractionChanges(changed);
+            var patches = changed.ToDictionary(id => id, _ => new ResourceChangePatch(SeenInList: true));
+            await PublishInteractionChanges(changed, patches);
         }
 
-        private async Task PublishInteractionChanges(int[] ids)
+        private async Task PublishInteractionChanges(
+            int[] ids,
+            IReadOnlyDictionary<int, ResourceChangePatch>? patches = null)
         {
             var index = ResourceSearchIndexService;
-            ResourceDataChangeEventPublisher.PublishResourcesChanged(ids, showIndexNotification: false);
+            ResourceDataChangeEventPublisher.PublishResourcesChanged(
+                ids,
+                showIndexNotification: false,
+                scope: ResourceDataChangeScope.Interaction,
+                patches: patches);
             try
             {
                 await index.WaitForPendingUpdatesAsync();

@@ -138,47 +138,50 @@ const Resources = forwardRef<ResourcesRef, Props>(
 
     const containerRef = useRef<HTMLDivElement | null>(null);
 
-    const cellRenderer = ({
-      columnIndex,
-      key,
-      parent,
-      rowIndex,
-      style,
-      isScrolling,
-      isVisible,
-    }: GridCellProps) => (
-      <CellMeasurer
-        key={key}
-        cache={cacheRef.current}
-        columnIndex={columnIndex}
-        parent={parent}
-        rowIndex={rowIndex}
-      >
-        {({ measure }) => {
-          const cell = renderCell({
-            columnIndex,
-            key,
-            parent,
-            rowIndex,
-            style,
-            measure,
-            isScrolling,
-            isVisible,
-          });
+    const cellRenderer = useCallback(
+      ({
+        columnIndex,
+        key,
+        parent,
+        rowIndex,
+        style,
+        isScrolling,
+        isVisible,
+      }: GridCellProps) => (
+        <CellMeasurer
+          key={key}
+          cache={cacheRef.current}
+          columnIndex={columnIndex}
+          parent={parent}
+          rowIndex={rowIndex}
+        >
+          {({ measure }) => {
+            const cell = renderCell({
+              columnIndex,
+              key,
+              parent,
+              rowIndex,
+              style,
+              measure,
+              isScrolling,
+              isVisible,
+            });
 
-          if (!cell) return null;
+            if (!cell) return null;
 
-          return React.cloneElement(cell, {
-            ref: (node: HTMLElement | null) => {
-              if (node) {
-                cellMeasurementsRef.current.set(key, measure);
-              } else {
-                cellMeasurementsRef.current.delete(key);
-              }
-            },
-          });
-        }}
-      </CellMeasurer>
+            return React.cloneElement(cell, {
+              ref: (node: HTMLElement | null) => {
+                if (node) {
+                  cellMeasurementsRef.current.set(key, measure);
+                } else {
+                  cellMeasurementsRef.current.delete(key);
+                }
+              },
+            });
+          }}
+        </CellMeasurer>
+      ),
+      [renderCell],
     );
 
     useUpdateEffect(() => {
@@ -323,4 +326,4 @@ const Resources = forwardRef<ResourcesRef, Props>(
   },
 );
 
-export default Resources;
+export default React.memo(Resources);

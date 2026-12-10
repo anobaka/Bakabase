@@ -69,7 +69,11 @@ vi.mock("@/stores/options", () => ({
 
     return selector ? selector(state) : state;
   },
-  useResourceOptionsStore: () => ({ initialized: true, data: {} }),
+  useResourceOptionsStore: (selector?: (state: any) => unknown) => {
+    const state = { initialized: true, data: {} };
+
+    return selector ? selector(state) : state;
+  },
 }));
 vi.mock("@/stores/bTasks", () => ({
   useBTasksStore: Object.assign((selector: any) => selector({ tasks: [] }), {
@@ -148,7 +152,11 @@ vi.mock("@/components/Resource", () => ({
     return (
       <button
         data-testid={name}
-        onClick={(event) => props.onSelected(props.resource.id, event.shiftKey)}
+        onClick={(event) =>
+          props.onSelectKey
+            ? props.onSelectKey(resourceSelectionKey(props.resource), event.shiftKey)
+            : props.onSelected(props.resource.id, event.shiftKey)
+        }
       >
         {name}:{String(props.selected)}
       </button>
@@ -215,11 +223,22 @@ describe("the original grid with resources from several devices", () => {
     fireEvent.click(screen.getByTestId("two"), { ctrlKey: true });
     expect(screen.getByTestId("selected-count").textContent).toBe("2");
     expect(
-      mocks.cards.get("one").selectedResourceGroups.map((group: any) => group.owner.serverId),
+      mocks.cards
+        .get("one")
+        .selectionContextRef.current.getSelectionGroups()
+        .map((group: any) => group.owner.serverId),
     ).toEqual(["one", "two"]);
-    await act(async () => mocks.cards.get("one").onSelectedResourcesChanged([7]));
+    await act(async () =>
+      mocks.cards
+        .get("one")
+        .selectionContextRef.current.onSelectedResourcesChanged(mocks.resources[1].owner, [7]),
+    );
     expect(mocks.reload).toHaveBeenCalledWith([resourceSelectionKey(mocks.resources[1])]);
-    act(() => mocks.cards.get("two").onResourcesDeleted([7]));
+    act(() =>
+      mocks.cards
+        .get("two")
+        .selectionContextRef.current.onResourcesDeleted(mocks.resources[2].owner, [7]),
+    );
     expect(mocks.remove).toHaveBeenCalledWith([resourceSelectionKey(mocks.resources[2])]);
     expect(screen.getByTestId("one").textContent).toBe("one:true");
     expect(screen.getByTestId("selected-count").textContent).toBe("1");

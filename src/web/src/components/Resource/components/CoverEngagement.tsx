@@ -1,7 +1,7 @@
 import type { MutableRefObject } from "react";
 import type { Resource } from "@/core/models/Resource";
 
-import { useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuStar, LuThumbsUp } from "react-icons/lu";
 
@@ -47,7 +47,7 @@ function useIncrementLike(
   };
 }
 
-export function CoverLikeCountBadge({
+export const CoverLikeCountBadge = React.memo(function CoverLikeCountBadge({
   count,
   disabled,
   onPress,
@@ -96,9 +96,9 @@ export function CoverLikeCountBadge({
       {content}
     </Button>
   );
-}
+});
 
-export function CoverRatingAndAppearance({
+export const CoverRatingAndAppearance = React.memo(function CoverRatingAndAppearance({
   resource,
   rating,
   reload,
@@ -178,13 +178,13 @@ export function CoverRatingAndAppearance({
       )}
     </>
   );
-}
+});
 
 export function CoverLikeIcon() {
   return <LuThumbsUp aria-hidden className="text-2xl" />;
 }
 
-export function CoverLikeButton({
+export const CoverLikeButton = React.memo(function CoverLikeButton({
   resource,
   onLikeCount,
   likeWritesRef,
@@ -214,4 +214,4 @@ export function CoverLikeButton({
       <CoverLikeIcon />
     </Button>
   );
-}
+});

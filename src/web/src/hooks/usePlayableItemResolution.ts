@@ -38,13 +38,15 @@ const ORIGIN_ORDER: DataOrigin[] = [DataOrigin.Steam, DataOrigin.FileSystem];
 export function usePlayableItemResolution(
   resource: Resource,
   callbacks?: PlayableItemResolutionCallbacks,
+  mediaToken?: number,
 ): PlayableItemResolutionState {
   const api = useResourceApi();
   const source = useResourceOwner();
   const remote = source && !source.isLocal ? source : undefined;
+  const effectiveMediaToken = mediaToken ?? resource.reloadToken;
   const identity = useMemo(
-    () => ({ id: resource.id, reloadToken: resource.reloadToken, path: resource.path, remote }),
-    [resource.id, resource.reloadToken, resource.path, remote],
+    () => ({ id: resource.id, reloadToken: effectiveMediaToken, path: resource.path, remote }),
+    [resource.id, effectiveMediaToken, resource.path, remote],
   );
   const latestIdentity = useRef(identity);
 

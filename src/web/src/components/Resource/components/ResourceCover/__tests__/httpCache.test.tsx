@@ -7,13 +7,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import ResourceCover, { type IResourceCoverRef } from "..";
 
 const coverResolution = vi.hoisted(() => ({ covers: ["/covers/local/7.jpg"], status: "ready" }));
+const endpoints = vi.hoisted(() => ({ value: ["http://127.0.0.1:34567"] }));
 
 vi.mock("@/hooks/useCoverResolution", () => ({
   useCoverResolution: () => coverResolution,
 }));
 vi.mock("@/features/management/resourceContext", () => ({ useResourceOwner: () => undefined }));
 vi.mock("@/stores/appContext", () => ({
-  useAppContextStore: (select: any) => select({ apiEndpoints: ["http://127.0.0.1:34567"] }),
+  useAppContextStore: (select: any) => select({ apiEndpoints: endpoints.value }),
 }));
 vi.mock("@/stores/remoteAccess", () => ({ useIsRemoteClient: () => false }));
 vi.mock("@/stores/options", () => ({
@@ -47,5 +48,22 @@ describe("resource thumbnail HTTP cache policy", () => {
     render(<ResourceCover resource={resource} showBiggerOnHover={false} />);
     expect(url().href).toBe(initial.href);
     expect(url().searchParams.get("cacheVersion")).toBe("2");
+  });
+
+  it("keeps the thumbnail URL deterministic across re-fetches with multiple endpoints and fresh cover arrays", () => {
+    endpoints.value = [
+      "http://127.0.0.1:34567",
+      "http://127.0.0.1:34568",
+      "http://127.0.0.1:34569",
+    ];
+    const view = render(<ResourceCover resource={resource} showBiggerOnHover={false} />);
+    const first = url().href;
+
+    for (let i = 0; i < 5; i++) {
+      coverResolution.covers = ["/covers/local/7.jpg"];
+      view.rerender(<ResourceCover resource={{ ...resource }} showBiggerOnHover={false} />);
+      expect(url().href).toBe(first);
+    }
+    endpoints.value = ["http://127.0.0.1:34567"];
   });
 });

@@ -81,7 +81,12 @@ import { useUiOptionsStore } from "@/stores/options";
 import { useOpenResourceDirectory } from "@/hooks/useOpenResourceDirectory";
 import { trackAnalyticsEvent } from "@/services/Analytics";
 import { subscribeResourcesSeenInList } from "@/services/ResourcesSeenInList";
-import { sameResourceOwner } from "@/features/management/resourceIdentity";
+import { resourceSelectionKey, sameResourceOwner } from "@/features/management/resourceIdentity";
+import {
+  useResourceEntitiesStore,
+  useResourceEntitySignalRSync,
+  useResourceMediaToken,
+} from "@/stores/resourceEntities";
 
 type ColumnCount = 1 | 2 | 3;
 const PROPERTIES_COLUMNS_KEY = "bakabase:properties:columns";
@@ -94,6 +99,14 @@ interface Props extends DestroyableProps {
 const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
   const BApi = useResourceApi();
   const analyticsOwner = useResourceOwner();
+  useResourceEntitySignalRSync();
+  const entityKey = resourceSelectionKey({
+    id,
+    owner: initialResource?.owner ?? analyticsOwner,
+  });
+  const storeLikeCount = useResourceEntitiesStore((s) => s.entities[entityKey]?.likeCount);
+  const storeSeenInList = useResourceEntitiesStore((s) => s.entities[entityKey]?.seenInList);
+  const mediaToken = useResourceMediaToken(entityKey, initialResource);
   useEffect(() => {
     trackAnalyticsEvent("resource_opened", {
       source_scope: analyticsOwner && !analyticsOwner.isLocal ? "managed" : "local",
@@ -124,17 +137,31 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
     }
   };
 
-  const loadResource = async () => {
+  const loadResource = async (options?: { bustMedia?: boolean }) => {
     // @ts-ignore
     const r = await BApi.resource.getResourcesByKeys({
       ids: [id],
       additionalItems: ResourceAdditionalItem.All,
     });
-    const d = r.data?.[0];
-    if (!d) {
+    const raw = r.data?.[0] as ResourceModel | undefined;
+    if (!raw) {
       setLoading(false);
       return;
     }
+
+    // Write raw (unconverted) API data into the normalized entity store BEFORE converting
+    // property values in place for DetailModal's local editor components.
+    const rawForStore =
+      initialResource?.owner ?? analyticsOwner
+        ? ({ ...raw, owner: initialResource?.owner ?? analyticsOwner } as ResourceModel)
+        : raw;
+
+    useResourceEntitiesStore.getState().upsertMany([rawForStore], {
+      mode: "full",
+      bustMedia: options?.bustMedia,
+    });
+
+    const d = structuredClone(raw);
 
     if (d.properties) {
       Object.values(d.properties).forEach((a) => {
@@ -164,6 +191,23 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
     });
   }, [id, analyticsOwner]);
 
+  // Keep DetailModal's live interaction fields synchronized with updates written to the entity store
+  // (e.g. likes from another tab, cover card, or SignalR interaction patch).
+  useEffect(() => {
+    if (storeLikeCount === undefined && storeSeenInList === undefined) return;
+    setResource((previous) => {
+      if (!previous) return previous;
+      const nextLikeCount = storeLikeCount !== undefined ? storeLikeCount : previous.likeCount;
+      const nextSeenInList = !!(previous.seenInList || storeSeenInList);
+
+      if (nextLikeCount === previous.likeCount && nextSeenInList === previous.seenInList) {
+        return previous;
+      }
+
+      return { ...previous, likeCount: nextLikeCount, seenInList: nextSeenInList };
+    });
+  }, [storeLikeCount, storeSeenInList]);
+
   useEffect(() => {
     // Always load full data, even if initialResource is provided
     // initialResource may be a basic resource without complete properties
@@ -183,7 +227,11 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
               className="h-[400px] max-h-[400px] overflow-hidden rounded flex items-center justify-center border-1"
               style={{ borderColor: "var(--bakaui-overlap-background)" }}
             >
-              <ResourceCover resource={resource} showBiggerOnHover={false} />
+              <ResourceCover
+                mediaToken={mediaToken}
+                resource={resource}
+                showBiggerOnHover={false}
+              />
             </div>
           );
         case "name":
@@ -213,9 +261,10 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
             <DetailLikeCount
               id={id}
               count={resource.likeCount ?? 0}
-              onCountChange={(likeCount) =>
-                setResource((previous) => previous && { ...previous, likeCount })
-              }
+              onCountChange={(likeCount) => {
+                setResource((previous) => previous && { ...previous, likeCount });
+                useResourceEntitiesStore.getState().patchOne(entityKey, { likeCount });
+              }}
             />
           );
         case "seenInList":
@@ -273,7 +322,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
 
                           if (!rsp.code) {
                             toast.success(t<string>("resource.action.refreshCache.success"));
-                            await loadResource();
+                            await loadResource({ bustMedia: true });
                           }
                         } finally {
                           setRefreshingCache(false);

@@ -45,6 +45,8 @@ type TooltipPlacement =
 
 type Props = {
   resource: ResourceModel;
+  /** Optional entity-store media cache revision; supersedes legacy `resource.reloadToken`. */
+  mediaToken?: number;
   onClick?: () => any;
   showBiggerOnHover?: boolean;
   disableMediaPreviewer?: boolean;
@@ -61,6 +63,7 @@ const ResourceCover = React.forwardRef((props: Props, ref) => {
   const source = useResourceOwner();
   const {
     resource,
+    mediaToken,
     onClick: propsOnClick,
     showBiggerOnHover = true,
     disableMediaPreviewer = false,
@@ -75,14 +78,15 @@ const ResourceCover = React.forwardRef((props: Props, ref) => {
 
   const forceUpdate = useUpdate();
   const [reloadKey, setReloadKey] = useState(0);
+  const effectiveMediaToken = mediaToken ?? resource.reloadToken ?? 0;
 
   // Use cover resolution hook which handles SSE discovery internally
-  const coverResolution = useCoverResolution(resource, undefined, reloadKey);
+  const coverResolution = useCoverResolution(resource, undefined, effectiveMediaToken + reloadKey);
 
   const [previewerVisible, setPreviewerVisible] = useState(false);
   const previewerHoverTimerRef = useRef<any>();
 
-  const appContext = useAppContextStore((state) => state);
+  const apiEndpoints = useAppContextStore((state) => state.apiEndpoints);
   const isRemoteClient = useIsRemoteClient();
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -93,20 +97,18 @@ const ResourceCover = React.forwardRef((props: Props, ref) => {
 
   const [failureUrls, setFailureUrls] = useState<Set<string>>(new Set());
 
-  const stableApiEndpoints = useMemo(
-    () => appContext.apiEndpoints,
-    [appContext.apiEndpoints?.join(",")],
-  );
+  const stableApiEndpoints = useMemo(() => apiEndpoints, [apiEndpoints?.join(",")]);
+  const coverPathsKey = coverResolution.covers?.join("\0") ?? "";
 
   // Build URLs from cover paths using coverResolution
   const urls = useMemo(() => {
     if (coverResolution.status === "loading") {
       return null;
     }
-    if (source && !source.isLocal) {
-      const bust =
-        reloadKey > 0 || resource.reloadToken ? `&v=${resource.reloadToken ?? 0}.${reloadKey}` : "";
+    const bust =
+      reloadKey > 0 || effectiveMediaToken > 0 ? `&v=${effectiveMediaToken}.${reloadKey}` : "";
 
+    if (source && !source.isLocal) {
       return (coverResolution.covers ?? []).map(
         (_, index) =>
           managedResourceCoverUrl(
@@ -128,18 +130,21 @@ const ResourceCover = React.forwardRef((props: Props, ref) => {
       : (stableApiEndpoints ?? [envConfig.apiEndpoint]);
     const resourceServerAddresses =
       serverAddresses.length === 1 ? serverAddresses : serverAddresses.slice(1);
+    // Deterministic shard by resource ID: keeps thumbnail URLs stable across metadata
+    // reloads so Carousel/Image never unmount & remount due to random endpoint switches.
     const serverAddress =
-      resourceServerAddresses[Math.floor(Math.random() * resourceServerAddresses.length)];
+      resourceServerAddresses[Math.abs(resource.id) % resourceServerAddresses.length];
 
     // Use resolved covers, or fall back to resource.path
-    const coverPaths = coverResolution.covers?.length ? coverResolution.covers : [resource.path];
+    const coverPaths = coverResolution.covers?.length
+      ? coverResolution.covers
+      : resource.path
+        ? [resource.path]
+        : [];
 
     // The policy marker bypasses images cached by the old 30-minute response policy,
     // including after a full page reload. The endpoint now revalidates cached images
-    // against its source-file ETag. Transient tokens still trigger immediate UI reloads.
-    const reloadToken = resource.reloadToken;
-    const bust = reloadKey > 0 || reloadToken ? `&v=${reloadToken ?? 0}.${reloadKey}` : "";
-
+    // against its source-file ETag. Media tokens still trigger immediate UI reloads.
     return coverPaths.map(
       (coverPath) =>
         `${serverAddress}/tool/thumbnail?path=${encodeURIComponent(coverPath)}` +
@@ -147,15 +152,17 @@ const ResourceCover = React.forwardRef((props: Props, ref) => {
     );
   }, [
     coverResolution.status,
-    coverResolution.covers,
+    coverPathsKey,
     stableApiEndpoints,
     resource.path,
     reloadKey,
-    resource.reloadToken,
+    effectiveMediaToken,
     // Starts out assuming local and flips once the server answers, so the URLs
     // have to be rebuilt when it does.
     isRemoteClient,
-    source,
+    source?.serverId,
+    source?.libraryEpoch,
+    source?.isLocal,
     resource.id,
   ]);
 
@@ -165,7 +172,7 @@ const ResourceCover = React.forwardRef((props: Props, ref) => {
 
   // Reset failure state when URLs change
   useUpdateEffect(() => {
-    setFailureUrls(new Set());
+    setFailureUrls((prev) => (prev.size === 0 ? prev : new Set()));
   }, [urls]);
 
   // Reset state when resource changes
