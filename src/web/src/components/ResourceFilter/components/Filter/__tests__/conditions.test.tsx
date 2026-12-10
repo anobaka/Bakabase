@@ -342,15 +342,15 @@ describe("filter groups", () => {
     expect(changed).toHaveBeenLastCalledWith(expect.objectContaining({ filters: [] }));
   });
 
-  it("changes only the selected nested group's AND/OR combinator", async () => {
+  it("changes only the selected nested group's AND/OR combinator via the floating between-condition icon button", async () => {
     const changed = vi.fn();
-    const nested = { ...group([filter(2)]), combinator: GroupCombinator.Or };
+    const nested = { ...group([filter(2), filter(3)]), combinator: GroupCombinator.Or };
 
     await render(
       <FilterGroup
         isRoot
         filterLayout="vertical"
-        group={{ ...group(), groups: [nested] }}
+        group={{ ...group([filter(1)]), groups: [nested] }}
         onChange={changed}
       />,
     );
@@ -358,7 +358,10 @@ describe("filter groups", () => {
       ...document.querySelectorAll('[aria-label="resourceFilter.group.changeLogic"]'),
     ];
 
+    // 1 floating button in root (between filter 1 and nested group) + 1 in nested (between filter 2 and filter 3)
     expect(logicButtons).toHaveLength(2);
+    expect(logicButtons[0]).toHaveAttribute("data-combinator", "and");
+    expect(logicButtons[1]).toHaveAttribute("data-combinator", "or");
     await click(logicButtons[1]);
     const next = changed.mock.calls[0][0];
 
@@ -366,6 +369,11 @@ describe("filter groups", () => {
     expect(next.groups[0].combinator).toBe(GroupCombinator.And);
     expect(next.groups[0].filters[0].dbValue).toBe("original");
     expect(next.filters[0].propertyId).toBe(1);
+  });
+
+  it("hides the floating combinator when a group has fewer than two conditions", async () => {
+    await render(<FilterGroup isRoot filterLayout="vertical" group={group([filter(1)])} />);
+    expect(document.querySelector('[aria-label="resourceFilter.group.changeLogic"]')).toBeNull();
   });
 
   it("keeps a disabled group's menu accessible so the group can be restored", async () => {
@@ -415,6 +423,7 @@ describe("filter groups", () => {
         onChange={changed}
       />,
     );
+    expect(document.querySelector('[role="img"][data-combinator="and"]')).not.toBeNull();
     expect(document.body).toHaveTextContent("resourceFilter.group.matchAll");
     expect(document.querySelector("button, [role=button], [tabindex='0']")).toBeNull();
     expect(changed).not.toHaveBeenCalled();
@@ -422,6 +431,44 @@ describe("filter groups", () => {
 });
 
 describe("unified filter editor", () => {
+  it("floats clickable combinator icon buttons between sibling pairs and hides them for single conditions", async () => {
+    const changed = vi.fn();
+    function Editor({ initial }: { initial: SearchFilterGroup }) {
+      const [value, setValue] = useState<SearchFilterGroup>(initial);
+
+      return (
+        <EditableFilterTree
+          filterLayout="vertical"
+          group={value}
+          onChange={(next) => {
+            setValue(next);
+            changed(next);
+          }}
+        />
+      );
+    }
+
+    await render(<Editor key="single" initial={group([filter(1)])} />);
+    expect(host.querySelectorAll('[data-combinator-seam]')).toHaveLength(0);
+
+    await render(<Editor key="multi" initial={group([filter(1), filter(2), filter(3)])} />);
+    const buttons = host.querySelectorAll<HTMLButtonElement>(
+      '[data-combinator-seam] button[data-combinator]',
+    );
+
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toHaveAttribute("data-combinator", "and");
+    expect(buttons[1]).toHaveAttribute("data-combinator", "and");
+    await click(buttons[1]);
+    expect(changed.mock.lastCall![0].combinator).toBe(GroupCombinator.Or);
+    const updated = host.querySelectorAll<HTMLButtonElement>(
+      '[data-combinator-seam] button[data-combinator]',
+    );
+
+    expect(updated[0]).toHaveAttribute("data-combinator", "or");
+    expect(updated[1]).toHaveAttribute("data-combinator", "or");
+  });
+
   it("moves a condition into another group through the keyboard-accessible controls and keeps it editable", async () => {
     const changed = vi.fn();
     function Editor() {

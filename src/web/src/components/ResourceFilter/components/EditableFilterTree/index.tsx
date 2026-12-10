@@ -7,9 +7,10 @@ import type { TreeItem } from "../../utils/filterTree";
 
 import { Fragment, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FiCornerDownRight, FiGitBranch, FiMoreHorizontal, FiPlus, FiX } from "react-icons/fi";
+import { FiCornerDownRight, FiMoreHorizontal, FiPlus, FiX } from "react-icons/fi";
 import { MdDragIndicator } from "react-icons/md";
 
+import CombinatorToggle from "../CombinatorToggle";
 import Filter from "../Filter";
 import FilterAddPopoverContent from "../FilterAddPopoverContent";
 import { GroupCombinator } from "../../models";
@@ -53,6 +54,7 @@ export default function EditableFilterTree({
   const [menu, setMenu] = useState<string>();
   const [adding, setAdding] = useState<string>();
   const [newFilter, setNewFilter] = useState<string>();
+  const [hoveredCombinatorGroup, setHoveredCombinatorGroup] = useState<string>();
   const externalNewFilter =
     externalNewFilterIndex != null ? group.filters?.[externalNewFilterIndex] : undefined;
 
@@ -237,87 +239,98 @@ export default function EditableFilterTree({
     const groupItem = { kind: "group", node: branch } as const;
     const children = childrenOf(branch);
     const and = branch.combinator !== GroupCombinator.Or;
+    const hasMultiple = children.length >= 2;
     const logic = t(and ? "resourceFilter.group.matchAll" : "resourceFilter.group.matchAny");
+    const showHeader = Boolean(parent) || branch.disabled;
+    const toggleGroupCombinator = () =>
+      editGroup(id, (g) => ({
+        ...g,
+        combinator: and ? GroupCombinator.Or : GroupCombinator.And,
+      }));
+    const nestedBorderClass = !parent
+      ? ""
+      : hasMultiple
+        ? and
+          ? "rounded-r-md border-l-2 border-primary/45 bg-default-50/30 pl-2 py-1"
+          : "rounded-r-md border-l-2 border-warning/55 bg-default-50/30 pl-2 py-1"
+        : "rounded-r-md border-l-2 border-default-300/75 bg-default-50/30 pl-2 py-1";
+
     return (
-      <section
-        aria-label={label + " · " + logic}
-        className={`min-w-0 space-y-1.5 ${parent ? "rounded-r-md border-l-2 border-default-300/75 pl-2" : ""}`}
-      >
-        <div className="flex min-w-0 items-center gap-1" {...dropHandlers({ parent: id })}>
-          {parent && handle(groupItem, label)}
-          <Button
-            aria-label={t("resourceFilter.group.changeLogic", { logic })}
-            className="h-7 min-w-0 gap-1.5 px-2 text-xs font-medium"
-            size="sm"
-            title={t("resourceFilter.group.logicHint")}
-            variant="flat"
-            onPress={() =>
-              editGroup(id, (g) => ({
-                ...g,
-                combinator: and ? GroupCombinator.Or : GroupCombinator.And,
-              }))
-            }
+      <section aria-label={label + " · " + logic} className={`min-w-0 ${nestedBorderClass}`}>
+        {showHeader && (
+          <div
+            className="mb-1.5 flex min-w-0 items-center gap-1"
+            {...dropHandlers({ parent: id })}
           >
-            <FiGitBranch aria-hidden />
-            {logic}
-          </Button>
-          {branch.disabled && (
-            <span className="text-xs text-default-500">
-              {t("resourceFilter.condition.disabled")}
-            </span>
-          )}
-          <div className="ml-auto flex shrink-0 items-center">
+            {parent && handle(groupItem, label)}
             {parent && (
-              <Popover
-                isOpen={adding === id}
-                placement="bottom-end"
-                trigger={
-                  <Button
-                    isIconOnly
-                    aria-label={t("resourceFilter.group.addCondition")}
-                    title={t("resourceFilter.group.addCondition")}
-                    className="h-7 w-7 min-w-7"
-                    size="sm"
-                    variant="light"
-                  >
-                    <FiPlus aria-hidden />
-                  </Button>
-                }
-                onOpenChange={(open) => setAdding(open ? id : undefined)}
-              >
-                <FilterAddPopoverContent
-                  showRecentFilters
-                  showTags={false}
-                  onAddFilter={(auto) => {
-                    const filter: SearchFilter = { disabled: false };
-                    if (auto) setNewFilter(nodeKey(filter));
-                    addTo(id, [{ kind: "filter", node: filter }]);
-                  }}
-                  onAddFilterGroup={() =>
-                    addTo(id, [
-                      { kind: "group", node: { combinator: GroupCombinator.And, disabled: false } },
-                    ])
-                  }
-                  onSelectFilters={(filters) =>
-                    addTo(
-                      id,
-                      filters.map((f) => ({ kind: "filter", node: { ...f } })),
-                    )
-                  }
-                  onClose={() => setAdding(undefined)}
-                />
-              </Popover>
+              <span className="truncate text-xs font-medium text-default-500">
+                {hasMultiple ? `${t("resourceFilter.group.label")} · ${logic}` : t("resourceFilter.group.label")}
+              </span>
             )}
-            {actions(
-              id,
-              branch.disabled,
-              () => editGroup(id, (g) => ({ ...g, disabled: !g.disabled })),
-              parent ? () => editGroup(parent, (g) => removeItem(g, id)) : undefined,
-              true,
+            {branch.disabled && (
+              <span className="text-xs text-default-500">
+                {t("resourceFilter.condition.disabled")}
+              </span>
             )}
+            <div className="ml-auto flex shrink-0 items-center">
+              {parent && (
+                <Popover
+                  isOpen={adding === id}
+                  placement="bottom-end"
+                  trigger={
+                    <Button
+                      isIconOnly
+                      aria-label={t("resourceFilter.group.addCondition")}
+                      title={t("resourceFilter.group.addCondition")}
+                      className="h-7 w-7 min-w-7"
+                      size="sm"
+                      variant="light"
+                    >
+                      <FiPlus aria-hidden />
+                    </Button>
+                  }
+                  onOpenChange={(open) => setAdding(open ? id : undefined)}
+                >
+                  <FilterAddPopoverContent
+                    showRecentFilters
+                    showTags={false}
+                    onAddFilter={(auto) => {
+                      const filter: SearchFilter = { disabled: false };
+                      if (auto) setNewFilter(nodeKey(filter));
+                      addTo(id, [{ kind: "filter", node: filter }]);
+                    }}
+                    onAddFilterGroup={() =>
+                      addTo(id, [
+                        {
+                          kind: "group",
+                          node: { combinator: GroupCombinator.And, disabled: false },
+                        },
+                      ])
+                    }
+                    onSelectFilters={(filters) =>
+                      addTo(
+                        id,
+                        filters.map((f) => ({ kind: "filter", node: { ...f } })),
+                      )
+                    }
+                    onClose={() => setAdding(undefined)}
+                  />
+                </Popover>
+              )}
+              {actions(
+                id,
+                branch.disabled,
+                () => editGroup(id, (g) => ({ ...g, disabled: !g.disabled })),
+                parent ? () => editGroup(parent, (g) => removeItem(g, id)) : undefined,
+                true,
+              )}
+            </div>
           </div>
-        </div>
-        <div className={`flex min-w-0 flex-col gap-1.5 ${branch.disabled ? "opacity-60" : ""}`}>
+        )}
+        <div
+          className={`flex min-w-0 flex-col ${moving ? "gap-1.5" : ""} ${branch.disabled ? "opacity-60" : ""}`}
+        >
           {children.map((item, index) => {
             const number = path ? path + "." + (index + 1) : String(index + 1);
             const childLabel =
@@ -340,6 +353,21 @@ export default function EditableFilterTree({
             };
             return (
               <Fragment key={childId}>
+                {index > 0 && !moving && (
+                  <div
+                    className="relative z-10 flex h-3 items-center justify-center"
+                    data-combinator-seam={id}
+                  >
+                    <CombinatorToggle
+                      combinator={branch.combinator}
+                      isGroupHovered={hoveredCombinatorGroup === id}
+                      onHoverChange={(hovered) =>
+                        setHoveredCombinatorGroup(hovered ? id : undefined)
+                      }
+                      onToggle={toggleGroupCombinator}
+                    />
+                  </div>
+                )}
                 {positionButton(
                   id,
                   t("resourceFilter.tree.before", { group: label, name: childLabel }),

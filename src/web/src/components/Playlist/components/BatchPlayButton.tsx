@@ -15,6 +15,7 @@ import {
   Tooltip,
   toast,
 } from "@/components/bakaui";
+import { extractErrorMessage } from "@/components/Playlist/errorUtils";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
 import { BatchPlayFileSelectionMode } from "@/sdk/constants";
 
@@ -38,6 +39,7 @@ const BatchPlayButton = ({ playlistId }: Props) => {
   const [error, setError] = useState<string>();
   const requestVersion = useRef(0);
   const isManaged = !!owner && !owner.isLocal;
+
   useEffect(() => {
     ++requestVersion.current;
     setCandidates(undefined);
@@ -50,16 +52,20 @@ const BatchPlayButton = ({ playlistId }: Props) => {
   }, [BApi, playlistId]);
   const ownedResourceIds = async () => {
     const response = await BApi.playlist.getPlaylist(playlistId);
+
     if (response.code) throw new Error(response.message || String(response.code));
     if (!response.data) throw new Error(t("playlist.label.notFound"));
     const items = response.data.items ?? [];
+
     if (items.some((item) => !item.resourceId || !!item.file))
       throw new Error(t("management.playlist.fileItems"));
+
     return items.map((item) => item.resourceId!);
   };
 
   const loadCandidates = async () => {
     const version = ++requestVersion.current;
+
     setLoading(true);
     try {
       setError(undefined);
@@ -70,8 +76,9 @@ const BatchPlayButton = ({ playlistId }: Props) => {
       if (rsp.code) throw new Error(rsp.message || String(rsp.code));
       if (version === requestVersion.current) setCandidates(rsp.data ?? []);
     } catch (failure) {
-      if (version === requestVersion.current)
-        setError(failure instanceof Error ? failure.message : String(failure));
+      const message = await extractErrorMessage(failure, t<string>("playlist.label.loadFailed"));
+
+      if (version === requestVersion.current) setError(message);
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }
@@ -98,7 +105,9 @@ const BatchPlayButton = ({ playlistId }: Props) => {
         }),
       );
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      const message = await extractErrorMessage(failure, t<string>("playlist.label.loadFailed"));
+
+      setError(message);
     }
   };
 
@@ -126,8 +135,8 @@ const BatchPlayButton = ({ playlistId }: Props) => {
             <DropdownItem
               key="error"
               isDisabled
-              textValue={error}
               className="max-w-80 whitespace-normal"
+              textValue={error}
             >
               {error}
             </DropdownItem>,

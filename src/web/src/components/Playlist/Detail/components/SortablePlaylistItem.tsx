@@ -1,127 +1,176 @@
 "use client";
 
-import type { components } from "@/sdk/BApi2";
-import type { ReactNode } from "react";
-import type { SortableElementProps } from "react-sortable-hoc";
+import type { EditablePlaylistItem, PlaylistResource } from "../../utils";
 
-import { SortableElement, SortableHandle } from "react-sortable-hoc";
-import React, { useCallback } from "react";
-import { MdVideoFile, MdImage, MdAudiotrack } from "react-icons/md";
-import { AiOutlineDelete, AiOutlineFolderOpen } from "react-icons/ai";
+import { useCallback } from "react";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useTranslation } from "react-i18next";
-import { GrResources } from "react-icons/gr";
+import {
+  AiOutlineArrowDown,
+  AiOutlineArrowUp,
+  AiOutlineDelete,
+  AiOutlineFolderOpen,
+} from "react-icons/ai";
+import { MdDragIndicator } from "react-icons/md";
 
-import { Button } from "@/components/bakaui";
-import { PlaylistItemType } from "@/sdk/constants";
-import DragHandle from "@/components/DragHandle";
-import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
+import PlaylistItemThumbnail from "../../components/PlaylistItemThumbnail";
+import { renderPlaylistItemDuration } from "../../utils";
+
+import { Button, Tooltip } from "@/components/bakaui";
+import { useResourceOwner } from "@/features/management/resourceContext";
 import { useOpenResourceDirectory } from "@/hooks/useOpenResourceDirectory";
 
-type PlayListItem =
-  components["schemas"]["Bakabase.InsideWorld.Business.Components.PlayList.Models.Domain.PlayListItem"];
-type Resource = components["schemas"]["Bakabase.Abstractions.Models.Domain.Resource"];
-
-interface SortablePlaylistItemProps extends SortableElementProps {
-  item: PlayListItem;
-  resource?: Resource;
-  onRemove: (item: PlayListItem) => void;
-}
-
-const ItemTypeIcon = {
-  [PlaylistItemType.Resource]: GrResources,
-  [PlaylistItemType.Video]: MdVideoFile,
-  [PlaylistItemType.Image]: MdImage,
-  [PlaylistItemType.Audio]: MdAudiotrack,
+type Props = {
+  item: EditablePlaylistItem;
+  index: number;
+  total: number;
+  resource?: PlaylistResource;
+  onMoveUp?: (index: number) => void;
+  onMoveDown?: (index: number) => void;
+  onRemove: (uid: string) => void;
 };
 
-const renderDuration = (item: PlayListItem): string => {
-  if (item.type === PlaylistItemType.Audio || item.type === PlaylistItemType.Video) {
-    let duration = item.startTime ?? "";
+export default function SortablePlaylistItem({
+  item,
+  index,
+  total,
+  resource,
+  onMoveUp,
+  onMoveDown,
+  onRemove,
+}: Props) {
+  const { t } = useTranslation();
+  const owner = useResourceOwner();
+  const folderAction = useOpenResourceDirectory();
 
-    if (item.endTime) {
-      duration += ` ~ ${item.endTime}`;
-    }
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: item._uid,
+  });
 
-    return duration;
-  }
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
 
-  return "";
-};
+  const duration = renderPlaylistItemDuration(item);
 
-const SortableDragHandle = SortableHandle(() => <DragHandle />);
+  const handleOpenFolder = useCallback(() => {
+    if (!resource) return;
+    folderAction.open(resource);
+  }, [folderAction, resource]);
 
-export default SortableElement<SortablePlaylistItemProps>(
-  ({ item, resource, onRemove }: SortablePlaylistItemProps) => {
-    const BApi = useResourceApi();
-    const owner = useResourceOwner();
-    const folderAction = useOpenResourceDirectory();
-    const { t } = useTranslation();
-    const renderResourceName = useCallback((): ReactNode => {
-      if (resource?.displayName) {
-        return resource.displayName;
-      }
+  const handleRemove = useCallback(() => {
+    onRemove(item._uid);
+  }, [item._uid, onRemove]);
 
-      return t("playlist.label.unknownResource");
-    }, [resource, t]);
+  const folderTooltip =
+    !resource && owner && !owner.isLocal
+      ? t<string>("management.playlist.fileItems")
+      : folderAction.label;
 
-    const handleOpenFile = useCallback(() => {
-      if (resource) {
-        if (owner && !owner.isLocal) {
-          folderAction.open(resource);
-          return;
-        }
-        BApi.tool.openFileOrDirectory({
-          path: item.file ?? resource.path,
-          openInDirectory: item.file ? true : resource.isFile,
-        });
-      }
-    }, [item.file, resource, owner, BApi, folderAction.open]);
-
-    const handleRemove = useCallback(() => {
-      onRemove(item);
-    }, [item, onRemove]);
-
-    return (
-      <div
-        className="grid grid-cols-[auto_auto_1fr_auto_auto] gap-2 items-center px-2 border-b"
-        style={{
-          borderColor: "var(--theme-border-color)",
-        }}
+  return (
+    <div
+      ref={setNodeRef}
+      className={`group flex items-center gap-2.5 border-b border-default-200/70 px-2.5 py-2 transition-colors last:border-b-0 ${
+        isDragging
+          ? "z-20 rounded-md bg-content2 shadow-md ring-1 ring-primary/40"
+          : "hover:bg-default-100/60"
+      }`}
+      style={style}
+    >
+      <button
+        aria-label={t<string>("playlist.label.reorderHint")}
+        className="flex h-6 w-5 shrink-0 cursor-grab items-center justify-center rounded text-default-400 hover:bg-default-200/60 hover:text-default-700 active:cursor-grabbing"
+        type="button"
+        {...attributes}
+        {...listeners}
       >
-        <div className="flex items-center justify-center w-8">
-          <SortableDragHandle />
+        <MdDragIndicator aria-hidden className="text-base" />
+      </button>
+
+      <PlaylistItemThumbnail itemType={item.type} resource={resource} size="md" />
+
+      <div className="min-w-0 flex-1">
+        <div
+          className={`truncate text-sm font-medium ${resource ? "text-foreground" : "italic text-default-400"}`}
+          title={resource?.displayName || t<string>("playlist.label.unknownResource")}
+        >
+          {resource?.displayName || t<string>("playlist.label.unknownResource")}
         </div>
-        <div className="flex items-center justify-center text-gray-400 w-6">
-          {React.createElement(ItemTypeIcon[item.type], { className: "text-lg" })}
-        </div>
-        <div className="flex items-center min-w-0 gap-2 truncate">
-          <span className="text-sm">{renderResourceName()}</span>
-          <Button
-            // color={"primary"}
-            isIconOnly
-            isDisabled={!resource}
-            title={
-              !resource && owner && !owner.isLocal
-                ? t<string>("management.playlist.fileItems")
-                : undefined
-            }
-            size="sm"
-            variant={"light"}
-            onPress={handleOpenFile}
-          >
-            <AiOutlineFolderOpen className="text-lg" />
-          </Button>
-          {item.file && <span className="text-sm text-gray-600 truncate">{item.file}</span>}
-        </div>
-        <div className="flex items-center justify-end text-sm text-gray-500 min-w-[120px]">
-          {renderDuration(item)}
-        </div>
-        <div className="flex items-center justify-center w-10">
-          <Button isIconOnly color={"danger"} size={"sm"} variant={"light"} onPress={handleRemove}>
-            <AiOutlineDelete className={"text-lg"} />
-          </Button>
+        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-default-500">
+          {resource?.mediaLibraryName && (
+            <span className="inline-flex max-w-[140px] truncate rounded bg-default-100 px-1.5 py-0.5 text-[11px] text-default-600">
+              {resource.mediaLibraryName}
+            </span>
+          )}
+          {item.file && (
+            <span className="truncate text-[11px] text-default-400" title={item.file}>
+              {item.file}
+            </span>
+          )}
+          {duration && <span className="shrink-0 text-[11px] text-default-400">{duration}</span>}
         </div>
       </div>
-    );
-  },
-);
+
+      <div className="flex shrink-0 items-center gap-0.5">
+        {onMoveUp && (
+          <Tooltip content={t<string>("playlist.action.moveUp")} delay={300}>
+            <Button
+              isIconOnly
+              aria-label={t<string>("playlist.action.moveUp")}
+              className="h-7 w-7 min-w-7 text-default-500"
+              isDisabled={index === 0}
+              size="sm"
+              variant="light"
+              onPress={() => onMoveUp(index)}
+            >
+              <AiOutlineArrowUp aria-hidden className="text-sm" />
+            </Button>
+          </Tooltip>
+        )}
+        {onMoveDown && (
+          <Tooltip content={t<string>("playlist.action.moveDown")} delay={300}>
+            <Button
+              isIconOnly
+              aria-label={t<string>("playlist.action.moveDown")}
+              className="h-7 w-7 min-w-7 text-default-500"
+              isDisabled={index >= total - 1}
+              size="sm"
+              variant="light"
+              onPress={() => onMoveDown(index)}
+            >
+              <AiOutlineArrowDown aria-hidden className="text-sm" />
+            </Button>
+          </Tooltip>
+        )}
+        <Tooltip content={folderTooltip} delay={300}>
+          <Button
+            isIconOnly
+            aria-label={folderTooltip}
+            className="h-7 w-7 min-w-7 text-default-500"
+            isDisabled={!resource?.path}
+            size="sm"
+            variant="light"
+            onPress={handleOpenFolder}
+          >
+            <AiOutlineFolderOpen aria-hidden className="text-base" />
+          </Button>
+        </Tooltip>
+        <Tooltip content={t<string>("playlist.action.removeItem")} delay={300}>
+          <Button
+            isIconOnly
+            aria-label={t<string>("playlist.action.removeItem")}
+            className="h-7 w-7 min-w-7"
+            color="danger"
+            size="sm"
+            variant="light"
+            onPress={handleRemove}
+          >
+            <AiOutlineDelete aria-hidden className="text-base" />
+          </Button>
+        </Tooltip>
+      </div>
+    </div>
+  );
+}
