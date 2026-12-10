@@ -53,6 +53,10 @@ type Props = {
   biggerCoverPlacement?: TooltipPlacement;
   coverFit?: CoverFit;
   disableCarousel?: boolean;
+  /** Optional callback receiving natural aspect ratio (width / height) when a cover image loads. */
+  onCoverRatioChange?: (ratio: number) => void;
+  /** Optional explicit container height override for adaptive cover containers (e.g. DetailModal). */
+  preferredHeight?: number;
 };
 
 export interface IResourceCoverRef {
@@ -70,6 +74,8 @@ const ResourceCover = React.forwardRef((props: Props, ref) => {
     biggerCoverPlacement,
     coverFit = CoverFit.Contain,
     disableCarousel = false,
+    onCoverRatioChange,
+    preferredHeight,
   } = props;
 
   const { t } = useTranslation();
@@ -164,6 +170,7 @@ const ResourceCover = React.forwardRef((props: Props, ref) => {
     source?.libraryEpoch,
     source?.isLocal,
     resource.id,
+    preferredHeight,
   ]);
 
   useUpdateEffect(() => {
@@ -235,12 +242,16 @@ const ResourceCover = React.forwardRef((props: Props, ref) => {
           maxCoverRawSizeRef.current.h = Math.max(maxCoverRawSizeRef.current.h, img.naturalHeight);
         }
 
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          onCoverRatioChange?.(img.naturalWidth / img.naturalHeight);
+        }
+
         if (maxCoverRawSizeRef.current.w !== prevW || maxCoverRawSizeRef.current.h !== prevH) {
           forceUpdate();
         }
       }
     },
-    [forceUpdate],
+    [forceUpdate, onCoverRatioChange],
   );
 
   const handleImageError = useCallback((url: string) => {
@@ -313,7 +324,7 @@ const ResourceCover = React.forwardRef((props: Props, ref) => {
                 className={"flex items-center justify-center"}
                 style={{
                   width: containerRef.current?.clientWidth,
-                  height: containerRef.current?.clientHeight,
+                  height: preferredHeight ?? containerRef.current?.clientHeight,
                 }}
               >
                 {failureUrls.has(url) ? (
@@ -348,6 +359,7 @@ const ResourceCover = React.forwardRef((props: Props, ref) => {
     hideCovers,
     fallbackName,
     resource.id,
+    preferredHeight,
   ]);
 
   const renderContainer = () => {

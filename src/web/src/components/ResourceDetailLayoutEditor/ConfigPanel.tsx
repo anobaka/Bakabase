@@ -5,7 +5,13 @@ import { Button, Input, Select, SelectItem, Slider } from "@heroui/react";
 import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
 import { useTranslation } from "react-i18next";
 
-import { ALL_SECTIONS } from "./defaultLayout";
+import {
+  ALL_SECTIONS,
+  DETAIL_LAYOUT_PRESETS,
+  cloneDetailLayoutConfig,
+  matchDetailLayoutPreset,
+  type DetailLayoutPresetId,
+} from "./defaultLayout";
 import { clampSpan, settleLayout } from "./masonry";
 
 type Props = {
@@ -15,9 +21,48 @@ type Props = {
   description?: React.ReactNode;
 };
 
+export function PresetThumbnail({ id }: { id: DetailLayoutPresetId }) {
+  if (id === "hero") {
+    return (
+      <div
+        aria-hidden
+        className="grid h-7 w-10 shrink-0 grid-cols-4 grid-rows-[10px_1fr] gap-0.5 rounded bg-default-100 p-1"
+      >
+        <span className="rounded-[2px] bg-primary/70" />
+        <span className="col-span-3 rounded-[2px] bg-primary/40" />
+        <span className="col-span-3 rounded-[2px] bg-default-400/45" />
+        <span className="rounded-[2px] bg-default-400/25" />
+      </div>
+    );
+  }
+  if (id === "threeColumn") {
+    return (
+      <div
+        aria-hidden
+        className="grid h-7 w-10 shrink-0 grid-cols-[1fr_2fr_1fr] gap-0.5 rounded bg-default-100 p-1"
+      >
+        <span className="rounded-[2px] bg-primary/65" />
+        <span className="rounded-[2px] bg-default-400/45" />
+        <span className="rounded-[2px] bg-default-400/25" />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      aria-hidden
+      className="grid h-7 w-10 shrink-0 grid-cols-[1fr_2fr] gap-0.5 rounded bg-default-100 p-1"
+    >
+      <span className="rounded-[2px] bg-primary/65" />
+      <span className="rounded-[2px] bg-default-400/45" />
+    </div>
+  );
+}
+
 export function ConfigPanel({ config, onChange, onReset, description }: Props) {
   const { t } = useTranslation();
   const visibleIds = new Set(config.blocks.map((b) => b.id));
+  const activePreset = matchDetailLayoutPreset(config);
 
   const hideSection = (id: SectionId) => {
     const target = config.blocks.find((b) => b.id === id);
@@ -67,6 +112,48 @@ export function ConfigPanel({ config, onChange, onReset, description }: Props) {
       {description ? (
         <div className="text-tiny text-default-500 leading-5">{description}</div>
       ) : null}
+
+      <div className="flex flex-col gap-1.5">
+        <div className="text-xs text-default-500">
+          {t<string>("resource.detailLayout.presetsHeader")}
+        </div>
+        <div className="flex flex-col gap-1.5">
+          {DETAIL_LAYOUT_PRESETS.map((preset) => {
+            const isSelected = activePreset === preset.id;
+
+            return (
+              <button
+                key={preset.id}
+                aria-pressed={isSelected}
+                className={`flex items-center gap-2.5 rounded-medium border p-2 text-left transition-colors ${
+                  isSelected
+                    ? "border-primary bg-primary/10"
+                    : "border-default-200 hover:bg-default-100/70"
+                }`}
+                type="button"
+                onClick={() => onChange(cloneDetailLayoutConfig(preset.config))}
+              >
+                <PresetThumbnail id={preset.id} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="truncate text-xs font-semibold">
+                      {t<string>(`resource.detailLayout.preset.${preset.id}.name`)}
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] text-default-400">
+                      {preset.config.modalWidthPercent}%×{preset.config.modalHeightPercent}%
+                    </span>
+                  </div>
+                  <div className="line-clamp-2 text-[11px] leading-4 text-default-500">
+                    {t<string>(`resource.detailLayout.preset.${preset.id}.description`)}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="h-px bg-default-200 dark:bg-default-100" />
 
       <div className="flex flex-col gap-2">
         <Slider

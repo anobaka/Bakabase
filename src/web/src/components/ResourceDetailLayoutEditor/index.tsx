@@ -80,10 +80,18 @@ export function ResourceDetailLayoutEditor({
 
 export {
   ALL_SECTIONS,
+  CLASSIC_LAYOUT,
   DEFAULT_LAYOUT,
+  DETAIL_LAYOUT_PRESETS,
+  HERO_LAYOUT,
   SECTION_HEIGHT_BEHAVIOR,
+  THREE_COLUMN_LAYOUT,
+  cloneDetailLayoutConfig,
+  matchDetailLayoutPreset,
   normalizeLayoutConfig,
 } from "./defaultLayout";
+export type { DetailLayoutPreset, DetailLayoutPresetId } from "./defaultLayout";
+export { PresetThumbnail } from "./ConfigPanel";
 export { MasonryViewer } from "./MasonryViewer";
 export { renderSamplePlaceholder } from "./SamplePlaceholders";
 export type { BlockPlacement, DetailLayoutConfig, SectionHeightBehavior, SectionId } from "./types";

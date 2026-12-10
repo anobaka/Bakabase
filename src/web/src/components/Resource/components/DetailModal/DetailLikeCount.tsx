@@ -9,10 +9,12 @@ export default function DetailLikeCount({
   id,
   count,
   onCountChange,
+  className,
 }: {
   id: number;
   count: number;
   onCountChange: (count: number) => void;
+  className?: string;
 }) {
   const { t } = useTranslation();
   const api = useResourceApi();
@@ -52,7 +54,7 @@ export default function DetailLikeCount({
   };
 
   return (
-    <div className="flex justify-center">
+    <div className={className ?? "flex justify-center"}>
       <Popover
         isNonModal
         showArrow

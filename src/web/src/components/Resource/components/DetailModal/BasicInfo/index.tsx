@@ -52,7 +52,7 @@ const BasicInfo = ({ resource }: Props) => {
   return (
     <div
       ref={containerRef}
-      className="grid gap-x-3 gap-y-2 rounded-xl bg-default-50/60 p-3"
+      className="grid gap-x-3 gap-y-2 rounded-xl border border-default-200/60 bg-default-50/50 p-3"
       style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
     >
       {dateTimes.map((dateTime) => {

@@ -78,14 +78,16 @@ export function packRuntime({ config, containerWidth, heights }: RuntimePackInpu
 
     positions[b.id] = { top, left, width, height };
 
-    const nextBottom = top + height + gap;
+    // Invisible/empty sections (e.g. absent hierarchy or playedAt) should not
+    // accumulate phantom vertical gaps between surrounding blocks.
+    const nextBottom = height > 0 ? top + height + gap : top;
 
     for (let c = colStart; c < colStart + colSpan; c++) {
       colBottoms[c] = nextBottom;
     }
   }
 
-  const containerHeight = Math.max(0, ...colBottoms.map((v) => v - gap));
+  const containerHeight = Math.max(0, ...colBottoms.map((v) => (v > 0 ? v - gap : 0)));
 
   return { positions, containerHeight };
 }

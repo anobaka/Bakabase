@@ -361,5 +361,6 @@
   "resourceProfile.processing.phase.EnhancementComputed": "Enhancement computed",
   "resourceProfile.processing.currentResource": "Current resource",
   "resourceProfile.processing.phase.WaitingForWorker": "Processing on the selected device",
-  "resourceProfile.processing.stepProcessed": "{{count}} items processed"
+  "resourceProfile.processing.stepProcessed": "{{count}} items processed",
+  "resourceProfile.legacyMigratedName": "Profile from {{name}}"
 }

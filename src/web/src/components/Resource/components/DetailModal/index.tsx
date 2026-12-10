@@ -1,25 +1,28 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocalStorage } from "react-use";
+import { useLocalStorage, useMeasure } from "react-use";
+import dayjs from "dayjs";
 
 import "./index.scss";
 import { useTranslation } from "react-i18next";
 import {
   AppstoreOutlined,
+  CheckOutlined,
+  ClockCircleOutlined,
   CloseCircleOutlined,
   FolderOpenOutlined,
   LayoutOutlined,
   LoadingOutlined,
+  PictureOutlined,
   ProfileOutlined,
   ReloadOutlined,
   SettingOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
-import { MdCalendarMonth } from "react-icons/md";
+import { MdCalendarMonth, MdTranslate } from "react-icons/md";
 import { TiFlowChildren } from "react-icons/ti";
 import { TbColumns1, TbColumns2, TbColumns3 } from "react-icons/tb";
-import { MdTranslate } from "react-icons/md";
 
 import ChildrenModal from "../ChildrenModal";
 import { ListAppearanceIcon } from "../ListAppearanceIndicator";
@@ -72,9 +75,15 @@ import AiTranslateModal from "@/components/Resource/components/DetailModal/AiTra
 import ConflictResolutionModal from "@/components/Resource/components/DetailModal/ConflictResolutionModal";
 import ResourceDetailLayoutConfigModal from "@/components/ResourceDetailLayoutConfigModal";
 import {
+  DETAIL_LAYOUT_PRESETS,
   MasonryViewer,
+  PresetThumbnail,
+  cloneDetailLayoutConfig,
+  matchDetailLayoutPreset,
   normalizeLayoutConfig,
+  type BlockPlacement,
   type DetailLayoutConfig,
+  type DetailLayoutPresetId,
   type SectionId,
 } from "@/components/ResourceDetailLayoutEditor";
 import { useUiOptionsStore } from "@/stores/options";
@@ -90,6 +99,91 @@ import {
 
 type ColumnCount = 1 | 2 | 3;
 const PROPERTIES_COLUMNS_KEY = "bakabase:properties:columns";
+const SHOW_EMPTY_PROPERTIES_KEY = "bakabase:properties:showEmpty";
+
+type DetailCoverSectionProps = {
+  resource: ResourceModel;
+  mediaToken?: number;
+  isHeroSlot: boolean;
+  onReload: (options?: { bustMedia?: boolean }) => Promise<any>;
+};
+
+const DetailCoverSection = ({
+  resource,
+  mediaToken,
+  isHeroSlot,
+  onReload,
+}: DetailCoverSectionProps) => {
+  const { t } = useTranslation();
+  const [measureRef, { width }] = useMeasure<HTMLDivElement>();
+  const [coverRatio, setCoverRatio] = useState<number | null>(null);
+  const [coverEditorOpen, setCoverEditorOpen] = useState(false);
+
+  useEffect(() => {
+    setCoverRatio(null);
+  }, [resource.id]);
+
+  const handleRatioChange = useCallback((ratio: number) => {
+    if (!Number.isFinite(ratio) || ratio <= 0) return;
+    setCoverRatio((prev) => (prev !== null && Math.abs(prev - ratio) < 0.02 ? prev : ratio));
+  }, []);
+
+  const maxH = isHeroSlot ? 310 : 380;
+  const minH = 168;
+  const defaultH = isHeroSlot ? 224 : 300;
+  const computedHeight =
+    coverRatio && width > 0
+      ? Math.max(minH, Math.min(maxH, Math.round(width / coverRatio)))
+      : defaultH;
+
+  return (
+    <div
+      ref={measureRef}
+      className="group/detail-cover relative flex w-full items-center justify-center overflow-hidden rounded-xl border border-default-200/70 bg-default-100/35 shadow-sm transition-[height] duration-150"
+      style={{ height: computedHeight }}
+    >
+      <ResourceCover
+        mediaToken={mediaToken}
+        preferredHeight={computedHeight}
+        resource={resource}
+        showBiggerOnHover={false}
+        onCoverRatioChange={handleRatioChange}
+      />
+      <div
+        className={`pointer-events-none absolute inset-x-2 bottom-2 z-[2] flex items-center justify-start transition-opacity duration-150 ${
+          coverEditorOpen
+            ? "opacity-100"
+            : "opacity-0 group-hover/detail-cover:opacity-100 group-focus-within/detail-cover:opacity-100 [@media(hover:none)]:opacity-100"
+        }`}
+      >
+        <Popover
+          placement="bottom-start"
+          trigger={
+            <button
+              className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-black/70 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md transition-colors hover:bg-primary/90"
+              type="button"
+            >
+              <PictureOutlined className="text-xs" />
+              <span>{t<string>("resource.detail.manageCover")}</span>
+            </button>
+          }
+          visible={coverEditorOpen}
+          onVisibleChange={setCoverEditorOpen}
+        >
+          <div className="min-w-[260px] max-w-[360px] p-2">
+            <Properties
+              columns={1}
+              reload={() => onReload({ bustMedia: true })}
+              resource={resource}
+              restrictedPropertyIds={[ReservedProperty.Cover]}
+              restrictedPropertyPool={PropertyPool.Reserved}
+            />
+          </div>
+        </Popover>
+      </div>
+    </div>
+  );
+};
 
 interface Props extends DestroyableProps {
   id: number;
@@ -118,13 +212,52 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
   const [resource, setResource] = useState<ResourceModel | undefined>(initialResource);
   const [loading, setLoading] = useState(!initialResource);
   const uiOptions = useUiOptionsStore((state) => state.data);
-  const [columns, setColumns] = useLocalStorage<ColumnCount>(PROPERTIES_COLUMNS_KEY, 2);
+  const [storedColumns, setStoredColumns] = useLocalStorage<ColumnCount | undefined>(
+    PROPERTIES_COLUMNS_KEY,
+    undefined,
+  );
+  const [showEmptyProperties, setShowEmptyProperties] = useLocalStorage<boolean>(
+    SHOW_EMPTY_PROPERTIES_KEY,
+    false,
+  );
   const [refreshingCache, setRefreshingCache] = useState(false);
   const [conflictCount, setConflictCount] = useState<number>(0);
+  const [presetMenuOpen, setPresetMenuOpen] = useState(false);
 
   const layoutConfig = useMemo<DetailLayoutConfig>(
     () => normalizeLayoutConfig(uiOptions.resourceDetailLayout),
     [uiOptions.resourceDetailLayout],
+  );
+  const activePreset = useMemo(() => matchDetailLayoutPreset(layoutConfig), [layoutConfig]);
+  const hasNameBlock = useMemo(
+    () => layoutConfig.blocks.some((b) => b.id === "name"),
+    [layoutConfig.blocks],
+  );
+  const isHeroArrangement = useMemo(() => {
+    const coverBlock = layoutConfig.blocks.find((b) => b.id === "cover");
+    const nameBlock = layoutConfig.blocks.find((b) => b.id === "name");
+
+    return (
+      !!coverBlock &&
+      !!nameBlock &&
+      coverBlock.rowStart === 0 &&
+      nameBlock.rowStart === 0 &&
+      nameBlock.colStart >= coverBlock.colStart + coverBlock.colSpan &&
+      coverBlock.colSpan <= 3
+    );
+  }, [layoutConfig.blocks]);
+
+  const applyPreset = useCallback(
+    async (presetId: DetailLayoutPresetId) => {
+      const target = DETAIL_LAYOUT_PRESETS.find((p) => p.id === presetId);
+
+      if (!target) return;
+      setPresetMenuOpen(false);
+      await BApi.options.patchUiOptions({
+        resourceDetailLayout: cloneDetailLayoutConfig(target.config) as any,
+      });
+    },
+    [BApi],
   );
 
   const loadConflictCount = async () => {
@@ -218,151 +351,199 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
   const hideTimeInfo = !!uiOptions.resource?.hideResourceTimeInfo;
 
   const renderSection = useCallback(
-    (sectionId: SectionId): React.ReactNode => {
+    (sectionId: SectionId, placement: BlockPlacement): React.ReactNode => {
       if (!resource) return null;
+      const isWideSlot = placement.colSpan >= 5;
+
       switch (sectionId) {
         case "cover":
           return (
-            <div
-              className="h-[400px] max-h-[400px] overflow-hidden rounded flex items-center justify-center border-1"
-              style={{ borderColor: "var(--bakaui-overlap-background)" }}
-            >
-              <ResourceCover
-                mediaToken={mediaToken}
-                resource={resource}
-                showBiggerOnHover={false}
-              />
-            </div>
+            <DetailCoverSection
+              isHeroSlot={placement.rowStart === 0 && placement.colSpan <= 3}
+              mediaToken={mediaToken}
+              resource={resource}
+              onReload={loadResource}
+            />
           );
         case "name":
           return (
-            <Properties
-              columns={1}
-              reload={loadResource}
-              resource={resource}
-              restrictedPropertyIds={[ReservedProperty.Name]}
-              restrictedPropertyPool={PropertyPool.Reserved}
-            />
+            <div className="min-w-0">
+              <Properties
+                hidePropertyName
+                columns={1}
+                propertyClassNames={{
+                  value: "text-xl font-bold leading-snug tracking-tight text-foreground",
+                }}
+                reload={loadResource}
+                resource={resource}
+                restrictedPropertyIds={[ReservedProperty.Name]}
+                restrictedPropertyPool={PropertyPool.Reserved}
+              />
+            </div>
           );
         case "rating":
           return (
-            <Properties
-              hidePropertyName
-              propertyClassNames={{ value: "justify-center" }}
-              propertyInnerDirection={"ver"}
-              reload={loadResource}
-              resource={resource}
-              restrictedPropertyIds={[ReservedProperty.Rating]}
-              restrictedPropertyPool={PropertyPool.Reserved}
-            />
+            <div className="flex min-h-[40px] items-center justify-center rounded-xl border border-default-200/60 bg-default-50/50 px-3 py-1">
+              <Properties
+                hidePropertyName
+                propertyClassNames={{ value: "justify-center" }}
+                propertyInnerDirection={"ver"}
+                reload={loadResource}
+                resource={resource}
+                restrictedPropertyIds={[ReservedProperty.Rating]}
+                restrictedPropertyPool={PropertyPool.Reserved}
+              />
+            </div>
           );
         case "likeCount":
           return (
-            <DetailLikeCount
-              id={id}
-              count={resource.likeCount ?? 0}
-              onCountChange={(likeCount) => {
-                setResource((previous) => previous && { ...previous, likeCount });
-                useResourceEntitiesStore.getState().patchOne(entityKey, { likeCount });
-              }}
-            />
+            <div className="flex min-h-[40px] items-center justify-center rounded-xl border border-default-200/60 bg-default-50/50 px-2">
+              <DetailLikeCount
+                count={resource.likeCount ?? 0}
+                id={id}
+                onCountChange={(likeCount) => {
+                  setResource((previous) => previous && { ...previous, likeCount });
+                  useResourceEntitiesStore.getState().patchOne(entityKey, { likeCount });
+                }}
+              />
+            </div>
           );
         case "seenInList":
           return (
-            <div className="flex min-h-8 items-center justify-center gap-1.5 text-sm text-default-600">
+            <div className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-default-200/60 bg-default-50/50 px-3 text-xs text-default-600">
               <ListAppearanceIcon seen={!!resource.seenInList} />
-              {t(resource.seenInList ? "resource.seenInList.yes" : "resource.seenInList.no")}
+              <span className="truncate">
+                {t(resource.seenInList ? "resource.seenInList.yes" : "resource.seenInList.no")}
+              </span>
             </div>
           );
-        case "actions":
-          return (
-            <div className="flex items-center justify-center">
-              <ButtonGroup size={"sm"}>
-                <PlayControl PortalComponent={PlayControlPortal} resource={resource} />
-                {resource.hasLocalPath && (
-                  <Tooltip content={folderAction.label}>
-                    <Button
-                      isIconOnly
-                      aria-label={folderAction.label}
-                      color="default"
-                      variant="light"
-                      onPress={() => folderAction.open(resource)}
-                    >
-                      <FolderOpenOutlined className="text-lg" />
-                    </Button>
-                  </Tooltip>
-                )}
-                {resource.hasChildren && (
-                  <Tooltip content={t("common.action.viewChildren")}>
-                    <Button
-                      isIconOnly
-                      color="default"
-                      onPress={() => {
-                        createPortal(ChildrenModal, {
-                          resourceId: resource.id,
-                          resourceDisplayName: resource.displayName,
-                        });
-                      }}
-                    >
-                      <TiFlowChildren className="text-lg" />
-                    </Button>
-                  </Tooltip>
-                )}
-                {(resource.dataStates?.length ?? 0) > 0 && (
-                  <Tooltip content={t("resource.action.refreshCache.tooltip")}>
-                    <Button
-                      isIconOnly
-                      color="default"
-                      isDisabled={refreshingCache}
-                      variant="light"
-                      onPress={async () => {
-                        setRefreshingCache(true);
-                        try {
-                          const rsp = await BApi.cache.refreshResourceCache(resource.id);
-
-                          if (!rsp.code) {
-                            toast.success(t<string>("resource.action.refreshCache.success"));
-                            await loadResource({ bustMedia: true });
-                          }
-                        } finally {
-                          setRefreshingCache(false);
-                        }
-                      }}
-                    >
-                      {refreshingCache ? (
-                        <LoadingOutlined spin className="text-lg" />
-                      ) : (
-                        <ReloadOutlined className="text-lg" />
-                      )}
-                    </Button>
-                  </Tooltip>
-                )}
-                <Tooltip
-                  content={
-                    hideTimeInfo ? t("common.action.showTimeInfo") : t("common.action.hideTimeInfo")
-                  }
-                >
+        case "actions": {
+          const secondaryButtons = (
+            <>
+              {resource.hasLocalPath && (
+                <Tooltip content={folderAction.label}>
                   <Button
-                    isIconOnly
-                    className={hideTimeInfo ? "opacity-40" : undefined}
+                    aria-label={folderAction.label}
                     color="default"
-                    variant={"light"}
+                    isIconOnly={!isWideSlot}
+                    size="sm"
+                    startContent={isWideSlot ? <FolderOpenOutlined className="text-base" /> : undefined}
+                    variant={isWideSlot ? "flat" : "light"}
+                    onPress={() => folderAction.open(resource)}
+                  >
+                    {isWideSlot ? (
+                      <span>{folderAction.label}</span>
+                    ) : (
+                      <FolderOpenOutlined className="text-base" />
+                    )}
+                  </Button>
+                </Tooltip>
+              )}
+              {resource.hasChildren && (
+                <Tooltip content={t("common.action.viewChildren")}>
+                  <Button
+                    aria-label={t<string>("common.action.viewChildren")}
+                    color="default"
+                    isIconOnly={!isWideSlot}
+                    size="sm"
+                    startContent={isWideSlot ? <TiFlowChildren className="text-base" /> : undefined}
+                    variant={isWideSlot ? "flat" : "light"}
                     onPress={() => {
-                      BApi.options.patchUiOptions({
-                        ...uiOptions,
-                        resource: {
-                          ...uiOptions.resource,
-                          hideResourceTimeInfo: !hideTimeInfo,
-                        },
+                      createPortal(ChildrenModal, {
+                        resourceId: resource.id,
+                        resourceDisplayName: resource.displayName,
                       });
                     }}
                   >
-                    <MdCalendarMonth className={"text-lg"} />
+                    {isWideSlot ? (
+                      <span>{t("common.action.viewChildren")}</span>
+                    ) : (
+                      <TiFlowChildren className="text-base" />
+                    )}
                   </Button>
                 </Tooltip>
-              </ButtonGroup>
+              )}
+              {(resource.dataStates?.length ?? 0) > 0 && (
+                <Tooltip content={t("resource.action.refreshCache.tooltip")}>
+                  <Button
+                    isIconOnly
+                    aria-label={t<string>("resource.action.refreshCache.tooltip")}
+                    color="default"
+                    isDisabled={refreshingCache}
+                    size="sm"
+                    variant={isWideSlot ? "flat" : "light"}
+                    onPress={async () => {
+                      setRefreshingCache(true);
+                      try {
+                        const rsp = await BApi.cache.refreshResourceCache(resource.id);
+
+                        if (!rsp.code) {
+                          toast.success(t<string>("resource.action.refreshCache.success"));
+                          await loadResource({ bustMedia: true });
+                        }
+                      } finally {
+                        setRefreshingCache(false);
+                      }
+                    }}
+                  >
+                    {refreshingCache ? (
+                      <LoadingOutlined spin className="text-base" />
+                    ) : (
+                      <ReloadOutlined className="text-base" />
+                    )}
+                  </Button>
+                </Tooltip>
+              )}
+              <Tooltip
+                content={
+                  hideTimeInfo ? t("common.action.showTimeInfo") : t("common.action.hideTimeInfo")
+                }
+              >
+                <Button
+                  isIconOnly
+                  aria-label={
+                    hideTimeInfo
+                      ? t<string>("common.action.showTimeInfo")
+                      : t<string>("common.action.hideTimeInfo")
+                  }
+                  className={hideTimeInfo ? "opacity-50" : undefined}
+                  color={hideTimeInfo ? "default" : "primary"}
+                  size="sm"
+                  variant={isWideSlot ? "flat" : "light"}
+                  onPress={() => {
+                    BApi.options.patchUiOptions({
+                      ...uiOptions,
+                      resource: {
+                        ...uiOptions.resource,
+                        hideResourceTimeInfo: !hideTimeInfo,
+                      },
+                    });
+                  }}
+                >
+                  <MdCalendarMonth className="text-base" />
+                </Button>
+              </Tooltip>
+            </>
+          );
+
+          if (isWideSlot) {
+            return (
+              <div className="flex flex-wrap items-center gap-2">
+                <PlayControl PortalComponent={PlayControlPortal} resource={resource} />
+                {secondaryButtons}
+              </div>
+            );
+          }
+
+          return (
+            <div className="flex flex-col items-center gap-1.5 rounded-xl border border-default-200/60 bg-default-50/40 p-2">
+              <div className="flex w-full items-center justify-center">
+                <PlayControl PortalComponent={PlayControlPortal} resource={resource} />
+              </div>
+              <div className="flex items-center justify-center gap-1">{secondaryButtons}</div>
             </div>
           );
+        }
         case "acquisition":
           // Only worth a block while there is something to acquire; once the files are here the
           // filesystem sections say everything.
@@ -379,45 +560,65 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
           return <ResourceHierarchy resource={resource} onReload={loadResource} />;
         case "introduction":
           return <IntroductionSummary resource={resource} onReload={loadResource} />;
-        case "playedAt":
-          return resource.playedAt ? (
-            <DetailTimestamp
-              action={
-                <Tooltip content={t<string>("resource.action.markAsNotPlayed")}>
-                  <Button
-                    isIconOnly
-                    aria-label={t<string>("resource.action.markAsNotPlayed")}
-                    size={"sm"}
-                    variant={"light"}
-                    onPress={() => {
-                      BApi.resource.markResourceAsNotPlayed(resource.id).then((r) => {
-                        if (!r.code) loadResource();
-                      });
-                    }}
-                  >
-                    <CloseCircleOutlined className={"text-base opacity-60"} />
-                  </Button>
-                </Tooltip>
-              }
-              label={t<string>("resource.label.lastPlayedAt")}
-              value={resource.playedAt}
-            />
-          ) : null;
-        case "properties":
+        case "playedAt": {
+          if (!resource.playedAt) return null;
+          const clearBtn = (
+            <Tooltip content={t<string>("resource.action.markAsNotPlayed")}>
+              <Button
+                isIconOnly
+                aria-label={t<string>("resource.action.markAsNotPlayed")}
+                className="min-w-6 w-6 h-6"
+                size="sm"
+                variant="light"
+                onPress={() => {
+                  BApi.resource.markResourceAsNotPlayed(resource.id).then((r) => {
+                    if (!r.code) loadResource();
+                  });
+                }}
+              >
+                <CloseCircleOutlined className="text-sm opacity-60" />
+              </Button>
+            </Tooltip>
+          );
+
+          if (placement.colSpan <= 3) {
+            const formatted = dayjs(resource.playedAt).isValid()
+              ? dayjs(resource.playedAt).format("YYYY-MM-DD HH:mm")
+              : resource.playedAt;
+
+            return (
+              <Tooltip content={`${t<string>("resource.label.lastPlayedAt")}: ${resource.playedAt}`}>
+                <div className="flex min-h-[40px] items-center justify-between gap-1.5 rounded-xl border border-default-200/60 bg-default-50/50 px-3 text-xs text-default-600">
+                  <span className="flex min-w-0 items-center gap-1.5 tabular-nums">
+                    <ClockCircleOutlined className="shrink-0 text-default-400" />
+                    <span className="truncate">{formatted}</span>
+                  </span>
+                  {clearBtn}
+                </div>
+              </Tooltip>
+            );
+          }
+
           return (
-            <div className="flex min-w-0 flex-col gap-4">
-              <Properties
-                columns={1}
-                reload={loadResource}
-                resource={resource}
-                restrictedPropertyIds={[ReservedProperty.Cover]}
-                restrictedPropertyPool={PropertyPool.Reserved}
+            <div className="rounded-xl border border-default-200/60 bg-default-50/50 px-3 py-1.5">
+              <DetailTimestamp
+                action={clearBtn}
+                label={t<string>("resource.label.lastPlayedAt")}
+                value={resource.playedAt}
               />
-              <section className="min-w-0 border-t border-default-200/60 pt-4">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-medium text-default-700">
-                    {t<string>("resource.detail.customProperties")}
-                  </h3>
+            </div>
+          );
+        }
+        case "properties": {
+          const effectiveColumns: ColumnCount = storedColumns ?? (placement.colSpan >= 8 ? 3 : 2);
+
+          return (
+            <section className="flex min-w-0 flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-default-200/60 pb-2">
+                <h3 className="text-sm font-semibold text-default-700">
+                  {t<string>("resource.detail.customProperties")}
+                </h3>
+                <div className="flex items-center gap-2">
                   <ButtonGroup
                     aria-label={t<string>("resource.detail.customPropertiesColumns")}
                     size="sm"
@@ -431,10 +632,10 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                         <Button
                           isIconOnly
                           aria-label={t<string>("resource.detail.columnCount", { count: col })}
-                          aria-pressed={columns === col}
-                          color={columns === col ? "primary" : "default"}
-                          variant={columns === col ? "flat" : "light"}
-                          onPress={() => setColumns(col)}
+                          aria-pressed={effectiveColumns === col}
+                          color={effectiveColumns === col ? "primary" : "default"}
+                          variant={effectiveColumns === col ? "flat" : "light"}
+                          onPress={() => setStoredColumns(col)}
                         >
                           {icon}
                         </Button>
@@ -442,16 +643,21 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                     ))}
                   </ButtonGroup>
                 </div>
-                <Properties
-                  columns={columns}
-                  noPropertyContent={<CustomPropertiesEmptyState onNavigate={props.onDestroyed} />}
-                  reload={loadResource}
-                  resource={resource}
-                  restrictedPropertyPool={PropertyPool.Custom}
-                />
-              </section>
-            </div>
+              </div>
+              <Properties
+                card
+                collapseEmpty
+                columns={effectiveColumns}
+                noPropertyContent={<CustomPropertiesEmptyState onNavigate={props.onDestroyed} />}
+                reload={loadResource}
+                resource={resource}
+                restrictedPropertyPool={PropertyPool.Custom}
+                showEmpty={!!showEmptyProperties}
+                onShowEmptyChange={setShowEmptyProperties}
+              />
+            </section>
           );
+        }
         case "relatedDataCards":
           return (
             <DataCardAssociationPanel
@@ -477,9 +683,12 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
     },
     [
       resource,
+      mediaToken,
       hideTimeInfo,
-      columns,
-      setColumns,
+      storedColumns,
+      setStoredColumns,
+      showEmptyProperties,
+      setShowEmptyProperties,
       uiOptions,
       refreshingCache,
       createPortal,
@@ -487,6 +696,8 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
       folderAction.label,
       t,
       props.onDestroyed,
+      id,
+      entityKey,
     ],
   );
 
@@ -505,11 +716,33 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
         } as React.CSSProperties
       }
       title={
-        <div className={"flex items-start justify-between gap-4 flex-wrap"}>
-          {/* Left side: Title (allow wrapping) */}
-          <div className="flex-shrink min-w-0 break-words">{resource?.displayName}</div>
-          {/* Right side: Conflict / AI translate / Settings */}
-          <div className="flex items-center gap-3 flex-shrink-0">
+        <div className="flex items-center justify-between gap-4 pr-8">
+          {/* Left side: Context breadcrumb when `name` block is visible, else resource title */}
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {hasNameBlock && resource ? (
+              <>
+                <span className="shrink-0 rounded-md bg-default-100 px-1.5 py-0.5 font-mono text-xs font-normal text-default-500">
+                  #{resource.id}
+                </span>
+                {resource.path ? (
+                  <span
+                    className="truncate font-mono text-xs font-normal text-default-500"
+                    title={resource.path}
+                  >
+                    {resource.path}
+                  </span>
+                ) : (
+                  <span className="truncate text-sm font-medium text-default-600">
+                    {resource.displayName}
+                  </span>
+                )}
+              </>
+            ) : (
+              <div className="min-w-0 break-words">{resource?.displayName}</div>
+            )}
+          </div>
+          {/* Right side: Conflict / AI translate / Quick Layout Presets / Settings */}
+          <div className="flex shrink-0 items-center gap-1.5">
             {resource && conflictCount > 0 && (
               <Tooltip content={t("resource.conflict.tooltip", { count: conflictCount })}>
                 <Button
@@ -528,7 +761,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                   }}
                 >
                   <WarningOutlined className={"text-base"} />
-                  <span className="absolute -top-1 -right-1 bg-warning text-white text-[10px] rounded-full w-4 h-4 flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-warning text-[10px] text-white">
                     {conflictCount}
                   </span>
                 </Button>
@@ -551,6 +784,80 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                 </Button>
               </Tooltip>
             )}
+            <Popover
+              placement="bottom-end"
+              trigger={
+                <Button
+                  isIconOnly
+                  aria-label={t<string>("resource.detailLayout.presetsHeader")}
+                  size="sm"
+                  title={t<string>("resource.detailLayout.presetsHeader")}
+                  variant="light"
+                >
+                  <LayoutOutlined className="text-base" />
+                </Button>
+              }
+              visible={presetMenuOpen}
+              onVisibleChange={setPresetMenuOpen}
+            >
+              <div className="flex w-72 flex-col gap-2 p-2">
+                <div className="px-1 text-xs font-medium text-default-500">
+                  {t<string>("resource.detailLayout.presetsHeader")}
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {DETAIL_LAYOUT_PRESETS.map((preset) => {
+                    const isSelected = activePreset === preset.id;
+
+                    return (
+                      <button
+                        key={preset.id}
+                        aria-pressed={isSelected}
+                        className={`flex cursor-pointer items-center gap-2.5 rounded-medium border p-2 text-left transition-colors ${
+                          isSelected
+                            ? "border-primary bg-primary/10"
+                            : "border-default-200 hover:bg-default-100/70"
+                        }`}
+                        type="button"
+                        onClick={() => applyPreset(preset.id)}
+                      >
+                        <PresetThumbnail id={preset.id} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="truncate text-xs font-semibold">
+                              {t<string>(`resource.detailLayout.preset.${preset.id}.name`)}
+                            </span>
+                            {isSelected ? (
+                              <CheckOutlined className="shrink-0 text-xs text-primary" />
+                            ) : (
+                              <span className="shrink-0 font-mono text-[10px] text-default-400">
+                                {preset.config.modalWidthPercent}%×{preset.config.modalHeightPercent}%
+                              </span>
+                            )}
+                          </div>
+                          <div className="line-clamp-2 text-[11px] leading-4 text-default-500">
+                            {t<string>(`resource.detailLayout.preset.${preset.id}.description`)}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="border-t border-default-200/70 pt-1.5">
+                  <Button
+                    className="w-full justify-start"
+                    size="sm"
+                    startContent={<LayoutOutlined className="text-sm" />}
+                    variant="light"
+                    onPress={() => {
+                      setPresetMenuOpen(false);
+                      createPortal(ResourceDetailLayoutConfigModal, {});
+                    }}
+                  >
+                    {t<string>("resource.detailLayout.adjustLayout")}
+                  </Button>
+                </div>
+              </div>
+            </Popover>
             <Popover
               shouldCloseOnBlur
               placement={"left-start"}
@@ -617,11 +924,19 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
     >
       {resource ? (
         loading ? (
-          <div className="flex items-center justify-center h-full min-h-[200px]">
+          <div className="flex h-full min-h-[200px] items-center justify-center">
             <Spinner label={t<string>("common.state.loadingProperties")} />
           </div>
         ) : (
-          <MasonryViewer config={layoutConfig} renderSection={renderSection} />
+          <div
+            className={
+              isHeroArrangement
+                ? "relative -mx-2 rounded-xl bg-gradient-to-b from-primary/[0.05] via-transparent to-transparent px-2 pt-1"
+                : undefined
+            }
+          >
+            <MasonryViewer config={layoutConfig} renderSection={renderSection} />
+          </div>
         )
       ) : null}
     </Modal>

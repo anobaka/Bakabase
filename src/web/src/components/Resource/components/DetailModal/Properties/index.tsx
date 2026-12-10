@@ -11,7 +11,7 @@ import { useUpdate } from "react-use";
 import { PropertyPool, PropertyValueScope, propertyValueScopes } from "@/sdk/constants";
 import { useResourceOptionsStore, useUiOptionsStore } from "@/stores/options";
 import PropertyContainer from "@/components/Resource/components/DetailModal/Properties/PropertyContainer";
-import { buildEffectiveScopePriority } from "@/core/models/Resource";
+import { buildEffectiveScopePriority, isNonEmptyValue, selectScopedValue } from "@/core/models/Resource";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
 import { useOwnerResourceDisplayOptions } from "@/features/management/useOwnerResourceDisplayOptions";
 import { buildLogger } from "@/components/utils";
@@ -33,6 +33,13 @@ type Props = {
   noPropertyContent?: any;
   sortable?: boolean;
   columns?: ColumnCount;
+  /** Render each property inside a card surface. */
+  card?: boolean;
+  /** Group empty bound properties into a compact collapsible strip below filled properties. */
+  collapseEmpty?: boolean;
+  /** Controlled expanded state for empty bound properties when `collapseEmpty` is enabled. */
+  showEmpty?: boolean;
+  onShowEmptyChange?: (show: boolean) => void;
 };
 
 type PropertyRenderContext = {
@@ -63,9 +70,20 @@ const Properties = (props: Props) => {
     noPropertyContent,
     sortable = false,
     columns = 2,
+    card = false,
+    collapseEmpty = false,
+    showEmpty: controlledShowEmpty,
+    onShowEmptyChange,
   } = props;
   const { t } = useTranslation();
   const forceUpdate = useUpdate();
+  const [internalShowEmpty, setInternalShowEmpty] = useState(false);
+  const [pinnedEmptyKeys, setPinnedEmptyKeys] = useState<Set<string>>(() => new Set());
+  const showEmpty = controlledShowEmpty ?? internalShowEmpty;
+  const setShowEmpty = (next: boolean) => {
+    if (controlledShowEmpty === undefined) setInternalShowEmpty(next);
+    onShowEmptyChange?.(next);
+  };
   const cps = resource.properties;
   const resourceOptions = useResourceOptionsStore((state) => state.data);
   const [valueScopePriority, setValueScopePriority] = useState<PropertyValueScope[]>([]);
@@ -243,21 +261,38 @@ const Properties = (props: Props) => {
     return renderContext.sort((a, b) => a.order - b.order);
   };
 
-  const renderProperty = (pCtx: PropertyRenderContext) => {
-    const { property, propertyValues, propertyPool } = pCtx;
-    const preference = preferenceMap.get(`${propertyPool}-${property.id}`);
-    const effectivePriority = buildEffectiveScopePriority(
-      valueScopePriority,
+  const resolveEffectivePriority = (pCtx: PropertyRenderContext) => {
+    const preference = preferenceMap.get(`${pCtx.propertyPool}-${pCtx.property.id}`);
+
+    return {
       preference,
-      propertyValues.profileScopePriority,
-    );
+      effectivePriority: buildEffectiveScopePriority(
+        valueScopePriority,
+        preference,
+        pCtx.propertyValues.profileScopePriority,
+      ),
+    };
+  };
+
+  const hasPropertyValue = (pCtx: PropertyRenderContext) => {
+    const { effectivePriority } = resolveEffectivePriority(pCtx);
+    const selected = selectScopedValue(pCtx.propertyValues.values, effectivePriority);
+
+    return isNonEmptyValue(selected?.aliasAppliedBizValue ?? selected?.bizValue);
+  };
+
+  const renderProperty = (pCtx: PropertyRenderContext, dashed = false) => {
+    const { property, propertyValues, propertyPool } = pCtx;
+    const { preference, effectivePriority } = resolveEffectivePriority(pCtx);
 
     // log(pCtx);
     return (
       <PropertyContainer
         key={`${propertyPool}-${property.id}`}
+        card={card}
         categoryId={resource.categoryId}
         classNames={propertyClassNames}
+        dashed={dashed}
         hidePropertyName={hidePropertyName}
         isLinked={pCtx.visible}
         layout="vertical"
@@ -299,38 +334,122 @@ const Properties = (props: Props) => {
   const visibleProperties = renderContext.filter((x) => x.visible);
   const invisibleProperties = renderContext.filter((x) => !x.visible);
 
-  // log(renderContext);
+  const filledVisibleProperties = collapseEmpty
+    ? visibleProperties.filter(
+        (p) => hasPropertyValue(p) || pinnedEmptyKeys.has(`${p.propertyPool}-${p.property.id}`),
+      )
+    : visibleProperties;
+  const collapsedEmptyProperties = collapseEmpty
+    ? visibleProperties.filter(
+        (p) => !hasPropertyValue(p) && !pinnedEmptyKeys.has(`${p.propertyPool}-${p.property.id}`),
+      )
+    : [];
+
+  const gridColumnGap = card ? "10px" : `${COLUMN_GAP}px`;
+  const gridRowGap = card ? "10px" : "0.5rem";
 
   return (
     <div className="min-w-0">
       {propertyInnerDirection == "hoz" ? (
         <>
-          {visibleProperties.length > 0 && (
+          {filledVisibleProperties.length > 0 && (
             <Masonry
               className={`${className ?? ""} min-w-0 overflow-visible`}
-              columnGap={`${COLUMN_GAP}px`}
-              columns={Math.max(1, Math.min(columns, visibleProperties.length))}
-              rowGap="0.5rem"
+              columnGap={gridColumnGap}
+              columns={Math.max(1, Math.min(columns, filledVisibleProperties.length))}
+              rowGap={gridRowGap}
             >
-              {visibleProperties.map((pCtx) => (
-                <div key={`${pCtx.propertyPool}-${pCtx.property.id}`}>{renderProperty(pCtx)}</div>
+              {filledVisibleProperties.map((pCtx) => (
+                <div key={`${pCtx.propertyPool}-${pCtx.property.id}`}>
+                  {renderProperty(pCtx, collapseEmpty && !hasPropertyValue(pCtx))}
+                </div>
               ))}
             </Masonry>
+          )}
+          {collapseEmpty && collapsedEmptyProperties.length > 0 && (
+            <div
+              className={`${filledVisibleProperties.length > 0 ? "mt-3" : ""} rounded-xl border border-dashed border-default-300/70 bg-default-50/30 p-3`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-default-500">
+                <span>
+                  {t("resource.detail.emptyPropertiesSummary", {
+                    count: collapsedEmptyProperties.length,
+                  })}
+                </span>
+                <button
+                  className="cursor-pointer font-medium text-primary hover:underline"
+                  type="button"
+                  onClick={() => setShowEmpty(!showEmpty)}
+                >
+                  {t(
+                    showEmpty
+                      ? "resource.detail.collapseEmptyProperties"
+                      : "resource.detail.expandEmptyProperties",
+                  )}
+                </button>
+              </div>
+              {showEmpty ? (
+                <div className="mt-2.5">
+                  <Masonry
+                    className={`${className ?? ""} min-w-0 overflow-visible`}
+                    columnGap={gridColumnGap}
+                    columns={Math.max(1, Math.min(columns, collapsedEmptyProperties.length))}
+                    rowGap={gridRowGap}
+                  >
+                    {collapsedEmptyProperties.map((pCtx) => (
+                      <div key={`${pCtx.propertyPool}-${pCtx.property.id}`}>
+                        {renderProperty(pCtx, true)}
+                      </div>
+                    ))}
+                  </Masonry>
+                </div>
+              ) : (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {collapsedEmptyProperties.map((pCtx) => {
+                    const key = `${pCtx.propertyPool}-${pCtx.property.id}`;
+
+                    return (
+                      <button
+                        key={key}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-default-200/80 bg-default-50/70 px-2.5 py-1 text-xs text-default-600 transition-colors hover:border-primary/60 hover:bg-primary/10 hover:text-primary"
+                        type="button"
+                        onClick={() =>
+                          setPinnedEmptyKeys((prev) => {
+                            const next = new Set(prev);
+
+                            next.add(key);
+
+                            return next;
+                          })
+                        }
+                      >
+                        <span aria-hidden className="opacity-60">+</span>
+                        <span>{pCtx.property.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
           {invisibleProperties.length > 0 && (
             <>
               <div className="my-3 flex items-center gap-2">
-                {visibleProperties.length > 0 && <Divider className="flex-1" />}
+                {(filledVisibleProperties.length > 0 || collapsedEmptyProperties.length > 0) && (
+                  <Divider className="flex-1" />
+                )}
                 <span className="min-w-0 text-xs leading-relaxed text-default-500">
                   {t("The following properties are not bound to resource profiles")}
                 </span>
-                {visibleProperties.length > 0 && <Divider className="flex-1" />}
+                {(filledVisibleProperties.length > 0 || collapsedEmptyProperties.length > 0) && (
+                  <Divider className="flex-1" />
+                )}
               </div>
               <Masonry
                 className={`${className ?? ""} min-w-0 overflow-visible`}
-                columnGap={`${COLUMN_GAP}px`}
+                columnGap={gridColumnGap}
                 columns={Math.max(1, Math.min(columns, invisibleProperties.length))}
-                rowGap="0.5rem"
+                rowGap={gridRowGap}
               >
                 {invisibleProperties.map((pCtx) => (
                   <div key={`${pCtx.propertyPool}-${pCtx.property.id}`}>{renderProperty(pCtx)}</div>
