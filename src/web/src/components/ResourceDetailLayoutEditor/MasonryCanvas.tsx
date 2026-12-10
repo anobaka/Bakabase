@@ -1,7 +1,7 @@
 import type { BlockPlacement, DetailLayoutConfig, SectionId } from "./types";
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AiOutlineClose, AiOutlinePlus } from "react-icons/ai";
+import { AiOutlineClose, AiOutlineLink, AiOutlinePlus } from "react-icons/ai";
 import { TbWaveSine } from "react-icons/tb";
 import { Popover, PopoverTrigger, PopoverContent } from "@heroui/react";
 import { useTranslation } from "react-i18next";
@@ -26,7 +26,11 @@ const DRAG_START = 6;
 type Props = {
   config: DetailLayoutConfig;
   renderSection: (id: SectionId) => React.ReactNode;
-  onConfigChange?: (next: DetailLayoutConfig) => void;
+  onConfigChange?: (next: DetailLayoutConfig, changedSectionId?: SectionId) => void;
+  /** When set, highlights independently overridden blocks in compact mode. */
+  overriddenIds?: ReadonlySet<SectionId>;
+  /** Quick action on an overridden compact block to restore auto-follow. */
+  onResetFollow?: (id: SectionId) => void;
 };
 
 // One in-flight pointer gesture (whole-block move, or edge/corner resize).
@@ -53,7 +57,13 @@ type Session = {
     }
 );
 
-export function MasonryCanvas({ config, renderSection, onConfigChange }: Props) {
+export function MasonryCanvas({
+  config,
+  renderSection,
+  onConfigChange,
+  overriddenIds,
+  onResetFollow,
+}: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
   const [hoverCell, setHoverCell] = useState<{ col: number; row: number } | null>(null);
@@ -261,7 +271,7 @@ export function MasonryCanvas({ config, renderSection, onConfigChange }: Props) 
       if (!s || !commit || !s.live || !s.preview) return;
       const compacted = settleLayout(s.preview.blocks, { movedId: s.id });
 
-      onConfigChangeRef.current?.({ ...s.preview, blocks: compacted });
+      onConfigChangeRef.current?.({ ...s.preview, blocks: compacted }, s.id);
     };
     const onUp = () => endSession(true);
     const onCancel = () => endSession(false);
@@ -327,11 +337,14 @@ export function MasonryCanvas({ config, renderSection, onConfigChange }: Props) 
     if (!block) return;
     const remaining = config.blocks.filter((b) => b.id !== id);
 
-    onConfigChange?.({
-      ...config,
-      blocks: settleLayout(remaining),
-      hidden: [...config.hidden, block],
-    });
+    onConfigChange?.(
+      {
+        ...config,
+        blocks: settleLayout(remaining),
+        hidden: [...config.hidden, block],
+      },
+      id,
+    );
   };
 
   const handleAddAtCell = (id: SectionId, cell: { col: number; row: number }) => {
@@ -350,11 +363,14 @@ export function MasonryCanvas({ config, renderSection, onConfigChange }: Props) 
     const withNew = [...config.blocks, candidate];
     const resolved = settleLayout(withNew, { movedId: id });
 
-    onConfigChange?.({
-      ...config,
-      blocks: resolved,
-      hidden: config.hidden.filter((h) => h.id !== id),
-    });
+    onConfigChange?.(
+      {
+        ...config,
+        blocks: resolved,
+        hidden: config.hidden.filter((h) => h.id !== id),
+      },
+      id,
+    );
     setHoverCell(null);
   };
 
@@ -394,9 +410,11 @@ export function MasonryCanvas({ config, renderSection, onConfigChange }: Props) 
             key={b.id}
             block={b}
             interactive={activeId !== b.id}
+            isOverridden={overriddenIds?.has(b.id) ?? false}
             pos={pos}
             onDragStart={(e) => onBlockDragStart(e, b.id, pos.left, pos.top)}
             onHide={() => handleHide(b.id)}
+            onResetFollow={onResetFollow ? () => onResetFollow(b.id) : undefined}
             onResizeStart={(e, axis) => onResizeStart(e, b.id, axis)}
           >
             {renderSection(b.id)}
@@ -479,9 +497,11 @@ type DesignerBlockProps = {
   block: BlockPlacement;
   pos: { top: number; left: number; width: number; height: number };
   interactive: boolean;
+  isOverridden: boolean;
   onDragStart: (e: React.PointerEvent<HTMLElement>) => void;
   onResizeStart: (e: React.PointerEvent<HTMLElement>, axis: "x" | "y" | "xy") => void;
   onHide: () => void;
+  onResetFollow?: () => void;
   children: React.ReactNode;
 };
 
@@ -489,16 +509,20 @@ function DesignerBlock({
   block,
   pos,
   interactive,
+  isOverridden,
   onDragStart,
   onResizeStart,
   onHide,
+  onResetFollow,
   children,
 }: DesignerBlockProps) {
   const { t } = useTranslation();
   const isDynamicHeight = SECTION_HEIGHT_BEHAVIOR[block.id] === "dynamic";
-  const outlineClass = isDynamicHeight
-    ? "outline outline-1 outline-dashed outline-warning/60"
-    : "outline outline-1 outline-dashed outline-primary/50";
+  const outlineClass = isOverridden
+    ? "outline outline-2 outline-primary/80"
+    : isDynamicHeight
+      ? "outline outline-1 outline-dashed outline-warning/60"
+      : "outline outline-1 outline-dashed outline-primary/50";
 
   return (
     <div
@@ -519,29 +543,54 @@ function DesignerBlock({
         {children}
       </div>
 
-      {isDynamicHeight && (
-        <Tooltip content={t<string>("resource.detailLayout.dynamicHeightHint")}>
-          <span
-            aria-label={t<string>("resource.detailLayout.dynamicHeightLabel")}
-            className="absolute top-1 left-1 z-10 w-5 h-5 flex items-center justify-center rounded-small bg-warning/20 text-warning text-[11px]"
-          >
-            <TbWaveSine />
+      <div className="absolute top-1 left-1 z-10 flex items-center gap-1">
+        {isDynamicHeight && (
+          <Tooltip content={t<string>("resource.detailLayout.dynamicHeightHint")}>
+            <span
+              aria-label={t<string>("resource.detailLayout.dynamicHeightLabel")}
+              className="w-5 h-5 flex items-center justify-center rounded-small bg-warning/20 text-warning text-[11px]"
+            >
+              <TbWaveSine />
+            </span>
+          </Tooltip>
+        )}
+        {isOverridden && (
+          <span className="rounded-small bg-primary/90 px-1.5 py-0.5 text-[10px] font-medium leading-none text-white shadow-sm">
+            {t<string>("resource.detailLayout.compact.customTag")}
           </span>
+        )}
+      </div>
+
+      <div className="absolute top-1 right-1 z-10 flex items-center gap-1">
+        {isOverridden && onResetFollow && (
+          <Tooltip content={t<string>("resource.detailLayout.compact.restoreFollowTooltip")}>
+            <button
+              aria-label={t<string>("resource.detailLayout.compact.restoreFollowTooltip")}
+              className="w-6 h-6 flex items-center justify-center rounded-small bg-primary/90 hover:bg-primary text-white cursor-pointer opacity-0 group-hover:opacity-100 data-[bakabase-tooltip-open=true]:opacity-100 focus-visible:opacity-100 transition-opacity"
+              onClick={(e) => {
+                e.stopPropagation();
+                onResetFollow();
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <AiOutlineLink className="text-xs" />
+            </button>
+          </Tooltip>
+        )}
+        <Tooltip content={t<string>("resource.detailLayout.hideSection")}>
+          <button
+            aria-label={t<string>("resource.detailLayout.hideSection")}
+            className="w-6 h-6 flex items-center justify-center rounded-small bg-default-200/90 hover:bg-danger-300 text-default-700 hover:text-white cursor-pointer opacity-0 group-hover:opacity-100 data-[bakabase-tooltip-open=true]:opacity-100 focus-visible:opacity-100 transition-opacity"
+            onClick={(e) => {
+              e.stopPropagation();
+              onHide();
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <AiOutlineClose />
+          </button>
         </Tooltip>
-      )}
-      <Tooltip content={t<string>("resource.detailLayout.hideSection")}>
-        <button
-          aria-label={t<string>("resource.detailLayout.hideSection")}
-          className="absolute top-1 right-1 z-10 w-6 h-6 flex items-center justify-center rounded-small bg-default-200/90 hover:bg-danger-300 text-default-700 hover:text-white cursor-pointer opacity-0 group-hover:opacity-100 data-[bakabase-tooltip-open=true]:opacity-100 focus-visible:opacity-100 transition-opacity"
-          onClick={(e) => {
-            e.stopPropagation();
-            onHide();
-          }}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <AiOutlineClose />
-        </button>
-      </Tooltip>
+      </div>
 
       {/* right edge — width resize */}
       <div

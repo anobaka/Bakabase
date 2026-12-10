@@ -46,6 +46,7 @@ import type {
 import { create } from "zustand";
 
 import BApi from "@/sdk/BApi";
+import { structuralShare } from "@/utils/structuralShare";
 
 // 通用工厂
 function createOptionStore<T, TPatch>(
@@ -62,10 +63,19 @@ function createOptionStore<T, TPatch>(
     data: {} as T,
     initialized: false,
     update: (payload) =>
-      set((state) => ({
-        data: { ...state.data, ...payload },
-        initialized: true,
-      })),
+      set((state) => {
+        const merged = { ...state.data, ...payload };
+        const shared = structuralShare(state.data, merged);
+
+        if (shared === state.data && state.initialized) {
+          return state;
+        }
+
+        return {
+          data: shared,
+          initialized: true,
+        };
+      }),
     patch: async (patches) => {
       await updateApi(patches);
     },

@@ -457,42 +457,44 @@ export const ResourceDetailPlaybackButton = (props: PlayControlPortalProps) => {
   }, [fsDiscoveryStatus, triggerFsDiscovery]);
 
   const mainSource = sources[0];
+  const primaryLabel = mainSource
+    ? (sourceActionLabel?.(mainSource.source) ?? t("common.action.play"))
+    : t("common.action.play");
+  const tooltipContent =
+    mainSource?.source === DataOrigin.FileSystem && playbackCaption
+      ? playbackCaption
+      : mainSource
+        ? primaryLabel
+        : status === "failed"
+          ? t("resource.playbackActions.discoveryFailed")
+          : t("common.action.play");
+
+  const mainIcon =
+    status === "loading" || status === "idle" ? (
+      <LoadingOutlined spin className="text-base" />
+    ) : status === "not-found" || status === "failed" ? (
+      <QuestionCircleOutlined className="text-base text-warning-200" />
+    ) : (
+      <PlayCircleOutlined className="text-base" />
+    );
 
   return (
-    <div className="flex items-center gap-0.5">
-      <Tooltip
-        content={
-          mainSource?.source === DataOrigin.FileSystem && playbackCaption
-            ? playbackCaption
-            : mainSource
-              ? (sourceActionLabel?.(mainSource.source) ?? t("common.action.play"))
-              : status === "failed"
-                ? t("resource.playbackActions.discoveryFailed")
-                : t("common.action.play")
-        }
-      >
+    <div className="flex items-center gap-1.5">
+      <Tooltip content={tooltipContent}>
         <Button
-          isIconOnly
-          aria-label={
-            mainSource
-              ? (sourceActionLabel?.(mainSource.source) ?? t("common.action.play"))
-              : t("common.action.play")
-          }
+          aria-label={primaryLabel}
+          className="font-medium px-3.5 shadow-sm"
           color="primary"
           isDisabled={
             status === "loading" ||
             status === "idle" ||
             (mainSource?.source === DataOrigin.FileSystem && playbackReady === false)
           }
+          size="sm"
+          startContent={mainIcon}
           onPress={() => (mainSource ? onPlaySource(mainSource.source) : onNotFound())}
         >
-          {status === "loading" || status === "idle" ? (
-            <LoadingOutlined spin className="text-lg" />
-          ) : status === "not-found" || status === "failed" ? (
-            <QuestionCircleOutlined className="text-lg text-warning" />
-          ) : (
-            <PlayCircleOutlined className="text-lg" />
-          )}
+          <span className="truncate max-w-[140px]">{primaryLabel}</span>
         </Button>
       </Tooltip>
       {discoveryFailed && mainSource && (
@@ -501,7 +503,8 @@ export const ResourceDetailPlaybackButton = (props: PlayControlPortalProps) => {
             isIconOnly
             aria-label={t("resource.playbackActions.discoveryFailed")}
             color="warning"
-            variant="light"
+            size="sm"
+            variant="flat"
             onPress={onDiscoveryFailure}
           >
             <QuestionCircleOutlined />

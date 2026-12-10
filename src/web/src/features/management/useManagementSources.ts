@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getManagementSources, type ManagementSource } from "./api";
 
@@ -52,5 +52,5 @@ export function useManagementSources() {
     };
   }, [revision]);
 
-  return { sources, error, loading, refresh };
+  return useMemo(() => ({ sources, error, loading, refresh }), [sources, error, loading, refresh]);
 }

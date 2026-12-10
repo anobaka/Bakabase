@@ -2,8 +2,11 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useManagedResourceSearch } from "../useManagedResourceSearch";
 import type { ManagementSource } from "../api";
+import type { ResourceOwnerChangeDetail } from "../resourceApi";
 import { InternalProperty, PropertyPool, SearchOperation } from "@/sdk/constants";
 import type { Resource } from "@/core/models/Resource";
+import { resourceSelectionKey } from "../resourceIdentity";
+import { useResourceEntitiesStore } from "@/stores/resourceEntities";
 
 const mocks = vi.hoisted(() => ({
   sources: [] as ManagementSource[],
@@ -11,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   search: vi.fn(),
   save: vi.fn(),
   get: vi.fn(),
+  ownerListeners: new Map<string, Set<(ids?: readonly number[], detail?: ResourceOwnerChangeDetail) => void>>(),
 }));
 vi.mock("@/features/management/resourceSourcesContext", () => ({
   useResourceSources: () => ({ sources: mocks.sources }),
@@ -26,7 +30,19 @@ vi.mock("../resourceApi", () => ({
       getResourcesByKeys: (...args: any[]) => mocks.get(source, ...args),
     },
   }),
-  subscribeResourceOwnerChanges: () => () => {},
+  subscribeResourceOwnerChanges: (
+    source: ManagementSource,
+    listener: (ids?: readonly number[], detail?: ResourceOwnerChangeDetail) => void,
+  ) => {
+    const set = mocks.ownerListeners.get(source.serverId) ?? new Set();
+
+    set.add(listener);
+    mocks.ownerListeners.set(source.serverId, set);
+
+    return () => {
+      set.delete(listener);
+    };
+  },
 }));
 const source = (serverId: string, isLocal = false): ManagementSource => ({
   serverId,
@@ -37,6 +53,8 @@ const source = (serverId: string, isLocal = false): ManagementSource => ({
   contractVersion: 1,
 });
 beforeEach(() => {
+  useResourceEntitiesStore.getState().reset();
+  mocks.ownerListeners.clear();
   mocks.owner = undefined;
   mocks.sources = [source("local", true), source("remote")];
   mocks.search.mockReset().mockResolvedValue({ code: 0, data: [{ id: 1 }], totalCount: 1 });
@@ -376,5 +394,41 @@ describe("unified search state", () => {
     expect(result.current.resources.map((resource) => resource.id)).toEqual([2]);
     expect(result.current.loading).toBe(false);
     expect(result.current.sourceErrors).toEqual([]);
+  });
+
+  it("applies remote interaction patches without refetching or busting media, and only busts media on mediaCache changes", async () => {
+    mocks.owner = mocks.sources[1];
+    const { result } = renderHook(() => useManagedResourceSearch({ entitiesMode: "keys-only" }));
+    await act(() => result.current.search({ page: 1, pageSize: 20 }));
+
+    const key = resourceSelectionKey({ id: 1, owner: mocks.owner });
+    const emit = (ids: number[], detail: ResourceOwnerChangeDetail) => {
+      mocks.ownerListeners.get("remote")?.forEach((fn) => fn(ids, detail));
+    };
+
+    // 1. Interaction patch (like): updates entity store in place, 0 HTTP calls, 0 mediaToken bump.
+    act(() => emit([1], { scope: "interaction", patch: { likeCount: 9 } }));
+    expect(mocks.get).not.toHaveBeenCalled();
+    expect(useResourceEntitiesStore.getState().entities[key]?.likeCount).toBe(9);
+    expect(useResourceEntitiesStore.getState().mediaTokens[key] ?? 0).toBe(0);
+
+    // 2. Metadata mutation: reloads entity WITHOUT bumping mediaToken.
+    mocks.get.mockResolvedValueOnce({ code: 0, data: [{ id: 1, displayName: "Renamed", likeCount: 9 }] });
+    await act(async () => {
+      emit([1], { scope: "metadata" });
+      await waitFor(() =>
+        expect(useResourceEntitiesStore.getState().entities[key]?.displayName).toBe("Renamed"),
+      );
+    });
+    expect(useResourceEntitiesStore.getState().mediaTokens[key] ?? 0).toBe(0);
+
+    // 3. MediaCache mutation: reloads entity AND bumps mediaToken.
+    mocks.get.mockResolvedValueOnce({ code: 0, data: [{ id: 1, displayName: "Renamed", likeCount: 9 }] });
+    await act(async () => {
+      emit([1], { scope: "mediaCache" });
+      await waitFor(() =>
+        expect(useResourceEntitiesStore.getState().mediaTokens[key]).toBe(1),
+      );
+    });
   });
 });

@@ -11,12 +11,13 @@ import {
   notifyResourcesSeenInList,
   subscribeResourcesSeenInList,
 } from "@/services/ResourcesSeenInList";
+import { useResourceEntitiesStore } from "@/stores/resourceEntities";
 
 // Observe the actual card rectangles. Overscan, zero-area intersections and cards in
 // a background tab must not consume results from a "never seen" search.
 export function useSeenInList(
   active: boolean,
-  setResources: React.Dispatch<React.SetStateAction<Resource[]>>,
+  setResources?: React.Dispatch<React.SetStateAction<Resource[]>>,
   listSessionId?: string,
 ) {
   const cards = useRef(new Map<Element, Resource>());
@@ -26,11 +27,21 @@ export function useSeenInList(
   useEffect(
     () =>
       subscribeResourcesSeenInList((owner, ids) => {
-        const keys = new Set(ids.map((id) => resourceSelectionKey({ id, owner })));
+        const keys = ids.map((id) => resourceSelectionKey({ id, owner }));
+
+        // Always patch the normalized entity store so store-backed cards update in place
+        // without re-rendering ResourceTabContent or the virtualized Grid.
+        useResourceEntitiesStore
+          .getState()
+          .patchMany(keys.map((key) => ({ key, patch: { seenInList: true } })));
+
+        if (!setResources) return;
+        const keySet = new Set(keys);
+
         setResources((previous) => {
           let changed = false;
           const next = previous.map((resource) => {
-            if (resource.seenInList || !keys.has(resourceSelectionKey(resource))) return resource;
+            if (resource.seenInList || !keySet.has(resourceSelectionKey(resource))) return resource;
             changed = true;
             return { ...resource, seenInList: true };
           });

@@ -26,7 +26,7 @@ import { optionsStores } from "@/stores/options";
 import { usePathMarksStore } from "@/stores/pathMarks";
 import { useCollectionsStore } from "@/stores/collections";
 import { useNotificationsStore, type NotificationViewModel } from "@/stores/notifications";
-import { resourceChangedChannel } from "@/services/ResourceChangedChannel";
+import { resourceChangedChannel, type ResourceChangeInput } from "@/services/ResourceChangedChannel";
 import { applyDataSyncHubData } from "@/features/data-sync/stores/dataSync";
 
 import { refreshAccessSession } from "@/features/access/session";
@@ -158,9 +158,8 @@ export const UIHubConnection = () => {
           useCollectionsStore.getState().updateCollection(data);
           break;
         case "Resource":
-          // Backend announced these resource ids changed (e.g. cache rebuilt).
-          // Fan out to the active resource list, which reloads just the ones it shows.
-          resourceChangedChannel.publish(data as number[]);
+          // Backend announced resource changes (interaction patches, metadata updates, or rebuilt caches).
+          resourceChangedChannel.publish(data as ResourceChangeInput);
           break;
       }
     });

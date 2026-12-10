@@ -10,8 +10,33 @@ import { canReadSourceMetadata, metadataReadError, metadataReadOperations } from
 import BApi from "@/sdk/BApi";
 import envConfig from "@/config/env";
 
-type OwnerChangeListener = (resourceIds?: readonly number[]) => void;
+import type { ResourceChangePatch } from "@/services/ResourceChangedChannel";
+
+export type ResourceOwnerChangeScope = "interaction" | "metadata" | "mediaCache";
+export type ResourceOwnerChangeDetail = {
+  scope: ResourceOwnerChangeScope;
+  patch?: ResourceChangePatch;
+};
+
+type OwnerChangeListener = (
+  resourceIds?: readonly number[],
+  detail?: ResourceOwnerChangeDetail,
+) => void;
 const ownerChangeListeners = new Map<string, Set<OwnerChangeListener>>();
+
+const mediaCacheOperations = new Set([
+  "refreshResourceCache",
+  "refreshResourcesCache",
+  "saveCover",
+  "enhanceResourceByEnhancer",
+  "applyEnhancementContextDataForResourceByEnhancer",
+  "materializeResource",
+]);
+
+const interactionLikeOperations = new Set([
+  "incrementResourceLikeCount",
+  "resetResourceLikeCount",
+]);
 
 export function subscribeResourceOwnerChanges(
   source: Readonly<ManagementSource>,
@@ -32,10 +57,11 @@ export function subscribeResourceOwnerChanges(
 export function notifyResourceOwnerChanged(
   source: Readonly<ManagementSource>,
   resourceIds?: readonly number[],
+  detail?: ResourceOwnerChangeDetail,
 ) {
   for (const listener of ownerChangeListeners.get(sourceKey(source)) ?? []) {
     try {
-      listener(resourceIds);
+      listener(resourceIds, detail);
     } catch (error) {
       console.error("Failed to refresh managed resource view", error);
     }
@@ -476,11 +502,23 @@ export function createResourceApi(
 
         // Visibility acknowledgements patch the displayed rows in place. Re-running an
         // unseen-only query here would remove the cards the user is still looking at.
-        if (route.operation !== "markResourcesSeenInList")
+        if (route.operation !== "markResourcesSeenInList") {
+          const scope: ResourceOwnerChangeScope = interactionLikeOperations.has(route.operation)
+            ? "interaction"
+            : mediaCacheOperations.has(route.operation)
+              ? "mediaCache"
+              : "metadata";
+          const patch: ResourceChangePatch | undefined =
+            scope === "interaction" && typeof (response as any)?.data === "number"
+              ? { likeCount: (response as any).data }
+              : undefined;
+
           notifyResourceOwnerChanged(
             owner,
             changedIds ?? (resourceMutation && id ? [id] : undefined),
+            { scope, ...(patch ? { patch } : {}) },
           );
+        }
       }
 
       return response;

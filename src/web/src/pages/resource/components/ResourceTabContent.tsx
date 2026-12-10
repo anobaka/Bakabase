@@ -3,6 +3,8 @@
 import type { ResourcesRef } from "./Resources";
 import type { RectSelectionEnd, RectSelectionMode } from "./Resources/useRectSelection";
 import type { SearchForm } from "@/pages/resource/models";
+import type { Resource } from "@/core/models/Resource";
+import type { ResourceCardSelectionContext } from "@/components/Resource";
 
 import React, {
   useCallback,
@@ -14,7 +16,7 @@ import React, {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { usePrevious, useUpdate } from "react-use";
+import { usePrevious } from "react-use";
 import { FolderOpenOutlined } from "@ant-design/icons";
 import isEqual from "lodash/isEqual";
 
@@ -33,21 +35,26 @@ import { trackAnalyticsEvent } from "@/services/Analytics";
 import {
   type ResourceSelectionKey,
   resourceSelectionKey,
-  sameResourceOwner,
 } from "@/features/management/resourceIdentity";
 import DeviceDot from "@/features/management/DeviceDot";
 import { groupResourceSelection } from "@/features/management/resourceSelection";
 import { useResourceSources } from "@/features/management/resourceSourcesContext";
-import { canReadSourceMetadata, sourceSearchIdentity, sourceSearchRevision } from "@/features/management/metadata";
+import {
+  canReadSourceMetadata,
+  sourceSearchIdentity,
+  sourceSearchRevision,
+} from "@/features/management/metadata";
 import ResizablePanelDivider from "@/components/ResizablePanelDivider";
 import ResourceCard from "@/components/Resource";
 import { getSelectionMoveBlockReasons } from "@/components/Resource/resourceMoveEligibility";
 import { useResourceOptionsStore, useUiOptionsStore } from "@/stores/options";
+import {
+  getResourceEntity,
+  useResourceEntitySignalRSync,
+} from "@/stores/resourceEntities";
 import BusinessConstants from "@/components/BusinessConstants";
 import { Button, Card, CardBody, Link, Pagination, Spinner } from "@/components/bakaui";
-import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { useResourceSearch } from "@/hooks/useResourceSearch";
-import { resourceChangedChannel } from "@/services/ResourceChangedChannel";
 import { selectResourceMovingTask, useBTasksStore } from "@/stores/bTasks";
 import { BTaskStatus, BTaskType, InternalProperty, PropertyPool } from "@/sdk/constants";
 import {
@@ -97,21 +104,31 @@ const hasActiveFilters = (group: SearchForm["group"]): boolean =>
   (!!group.filters?.some((filter) => !filter.disabled) || !!group.groups?.some(hasActiveFilters));
 
 const filtersSeenInList = (group: SearchForm["group"]): boolean =>
-  !!group && !group.disabled &&
-  (!!group.filters?.some(filter => !filter.disabled && filter.propertyPool === PropertyPool.Internal &&
-    filter.propertyId === InternalProperty.SeenInList) || !!group.groups?.some(filtersSeenInList));
+  !!group &&
+  !group.disabled &&
+  (!!group.filters?.some(
+    (filter) =>
+      !filter.disabled &&
+      filter.propertyPool === PropertyPool.Internal &&
+      filter.propertyId === InternalProperty.SeenInList,
+  ) ||
+    !!group.groups?.some(filtersSeenInList));
 
 const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props, ref) => {
   const { t } = useTranslation();
-  const forceUpdate = useUpdate();
+
+  // Single ref-counted SignalR -> ResourceEntityStore sync across all mounted tabs/modals.
+  useResourceEntitySignalRSync();
 
   const [pageable, setPageable] = useState<IPageable>();
   const pageableRef = useRef(pageable);
 
-  // Use the progressive search hook for two-phase loading
+  // Keys-only mode: this tab tracks ordered ResourceSelectionKeys and pagination while
+  // entity data lives in the normalized ResourceEntitiesStore. Phase 2 enrichment, likes,
+  // seenInList, ratings, and SignalR updates never re-render this tab or the virtualized Grid.
   const {
-    resources,
-    setResources,
+    resources: fallbackResources,
+    resourceKeys: rawResourceKeys,
     loading: searching,
     response: searchResponse,
     search: progressiveSearch,
@@ -120,30 +137,70 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     sourceErrors,
     searchAllResourceKeys,
     cancelResourceSelection,
-  } = useResourceSearch();
-  const resourcesRef = useRef(resources);
-  // Deferred resources keep the heavy grid render low-priority so filter edits stay responsive.
+  } = useResourceSearch({ entitiesMode: "keys-only" });
+
+  // Graceful fallback for unit tests that mock `useResourceSearch` with `resources` only.
+  const hasKeysMode = rawResourceKeys !== undefined;
+  const fallbackMap = useMemo(
+    () =>
+      hasKeysMode
+        ? undefined
+        : new Map((fallbackResources ?? []).map((r) => [resourceSelectionKey(r), r])),
+    [hasKeysMode, fallbackResources],
+  );
+  const resourceKeys = useMemo(
+    () => rawResourceKeys ?? (fallbackResources ?? []).map(resourceSelectionKey),
+    [rawResourceKeys, fallbackResources],
+  );
+
+  const resolveEntity = useCallback(
+    (key: ResourceSelectionKey): Resource | undefined =>
+      hasKeysMode ? getResourceEntity(key) : fallbackMap?.get(key),
+    [hasKeysMode, fallbackMap],
+  );
+  const resolveEntityRef = useRef(resolveEntity);
+  resolveEntityRef.current = resolveEntity;
+
+  const resourceKeysRef = useRef(resourceKeys);
+  resourceKeysRef.current = resourceKeys;
+
+  // Deferred keys keep heavy grid transitions low-priority so filter edits stay responsive.
   // Defer the exposure session with the rows: the previous results can stay visible while
   // a new search is loading, and their impressions still belong to the previous search.
-  const displayed = useDeferredValue(useMemo(() => ({
-    resources, listSessionId: searchResponse?.listSessionId,
-  }), [resources, searchResponse?.listSessionId]));
-  const displayResources = displayed.resources;
-  const observeListCard = useSeenInList(props.activated, setResources, displayed.listSessionId);
+  const displayed = useDeferredValue(
+    useMemo(
+      () => ({
+        resourceKeys,
+        listSessionId: searchResponse?.listSessionId,
+      }),
+      [resourceKeys, searchResponse?.listSessionId],
+    ),
+  );
+  const displayResourceKeys = displayed.resourceKeys;
+  // Pass undefined for setResources so list impressions patch the normalized entity store
+  // directly without re-rendering ResourceTabContent or the virtualized Grid.
+  const observeListCard = useSeenInList(props.activated, undefined, displayed.listSessionId);
   // Rectangle selection resolves grid indices against whatever the grid is currently
-  // rendering, which is the deferred list rather than `resources`.
-  const displayResourcesRef = useRef(displayResources);
+  // rendering, which is the deferred list rather than `resourceKeys`.
+  const displayResourceKeysRef = useRef(displayResourceKeys);
+  displayResourceKeysRef.current = displayResourceKeys;
 
-  const uiOptionsStore = useUiOptionsStore();
-  const uiOptions = uiOptionsStore.data;
-
-  const resourceOptions = useResourceOptionsStore();
+  // Narrow option selectors paired with structuralShare in stores/options.ts so unrelated
+  // option writes (e.g. saving searchCriteria on scroll) never re-render tabs or cards.
+  const uiOptionsInitialized = useUiOptionsStore((s) => s.initialized);
+  const configuredColCount = useUiOptionsStore((s) => s.data?.resource?.colCount);
+  const inlineDisplayName = useUiOptionsStore((s) => s.data?.resource?.inlineDisplayName);
+  const hideResourceBorder = useUiOptionsStore((s) => s.data?.resource?.hideResourceBorder);
+  const displayProperties = useUiOptionsStore((s) => s.data?.resource?.displayProperties);
+  const resourceOptionsInitialized = useResourceOptionsStore((s) => s.initialized);
   const resourceOptionsInitializedRef = useRef(false);
 
   const [columnCount, setColumnCount] = useState<number>(0);
   const [searchForm, setSearchForm] = useState<SearchForm>();
   const searchFormRef = useRef(searchForm);
   const listSession = useRef<string>();
+  const activatedRef = useRef(props.activated);
+  activatedRef.current = props.activated;
 
   const searchingRef = useRef(false);
   const searchAttemptRef = useRef(0);
@@ -164,36 +221,50 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     [invalidatePendingSelection],
   );
   useEffect(() => () => invalidatePendingSelection(), [invalidatePendingSelection]);
+
   const sourcesContext = useResourceSources();
   const sourcesRef = useRef(sourcesContext?.sources ?? []);
   sourcesRef.current = sourcesContext?.sources ?? [];
+
+  const localSelection = (keys: ResourceSelectionKey[]) =>
+    keys.filter((key): key is number => typeof key === "number");
+  const resolveLoadedResources = useCallback(
+    (keys: ResourceSelectionKey[]): Resource[] =>
+      keys.map((key) => resolveEntityRef.current(key)).filter((r): r is Resource => Boolean(r)),
+    [],
+  );
+  const localResourcesFromKeys = useCallback(
+    (keys: ResourceSelectionKey[]): Resource[] =>
+      resolveLoadedResources(keys).filter((item) => !item.owner || item.owner.isLocal),
+    [resolveLoadedResources],
+  );
+
   const selectionGroups = useMemo(
-    () => groupResourceSelection(selectedIds, resources, sourcesContext?.sources),
-    [selectedIds, resources, sourcesContext?.sources],
+    () =>
+      groupResourceSelection(
+        selectedIds,
+        resolveLoadedResources(resourceKeys),
+        sourcesContext?.sources,
+      ),
+    [selectedIds, resourceKeys, resolveLoadedResources, sourcesContext?.sources],
   );
   const selectionGroupsRef = useRef(selectionGroups);
   selectionGroupsRef.current = selectionGroups;
-  const localSelection = (keys: ResourceSelectionKey[]) =>
-    keys.filter((key): key is number => typeof key === "number");
-  const localResources = (items: typeof resources) =>
-    items.filter((item) => !item.owner || item.owner.isLocal);
+
   const allSelectedMovesKnownBlocked = useMemo(
     () =>
       selectedIds.some((key) => typeof key !== "number") ||
-      getSelectionMoveBlockReasons(localSelection(selectedIds), localResources(resources)).length >
-        0,
-    [selectedIds, resources],
+      getSelectionMoveBlockReasons(
+        localSelection(selectedIds),
+        localResourcesFromKeys(resourceKeys),
+      ).length > 0,
+    [selectedIds, resourceKeys, localResourcesFromKeys],
   );
   const movePanelEnabled = useResourceMovePanelStore(
     (state) => state.panelEnabled && !!state.sourceContext && !state.sourceContextInvalidated,
   );
   const selectedIdsRef = useRef(selectedIds);
   const selectedIdSetRef = useRef<Set<ResourceSelectionKey>>(new Set());
-  // Mirror of selectedIds as a stable RefObject<Resource[]> so we can pass
-  // a stable reference to each ResourceCard. The contents update on selection
-  // change but the ref object itself never changes, which keeps React.memo
-  // effective on ResourceCard.
-  const selectedResourcesRef = useRef<typeof resources>([]);
   const multiSelectionRef = useRef(false);
   const lastSelectedIndexRef = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -205,16 +276,19 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const suppressNextClickRef = useRef(false);
 
   const resourcesComponentRef = useRef<ResourcesRef | null>();
+  const setResourcesComponentRef = useCallback((r: ResourcesRef | null) => {
+    resourcesComponentRef.current = r;
+  }, []);
   const measureCards = useCallback(() => {
     resourcesComponentRef.current?.measure();
   }, []);
+
   // Settings can open from any card or the toolbar. Invalidate cached row heights
   // after the new layout is rendered, regardless of which entry opened the modal.
-  const cardLayout = JSON.stringify([
-    uiOptions.resource?.inlineDisplayName,
-    uiOptions.resource?.hideResourceBorder,
-    uiOptions.resource?.displayProperties,
-  ]);
+  const cardLayout = useMemo(
+    () => JSON.stringify([inlineDisplayName, hideResourceBorder, displayProperties]),
+    [inlineDisplayName, hideResourceBorder, displayProperties],
+  );
   useEffect(() => {
     resourcesComponentRef.current?.rearrange();
   }, [cardLayout]);
@@ -244,9 +318,10 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
           invalidatePendingSelection();
           const version = selectionVersionRef.current;
           try {
-            const ids = await searchAllResourceKeys(
-              { ...(searchFormRef.current ?? { page: 1, pageSize: 100000000 }), listSessionId: listSession.current },
-            );
+            const ids = await searchAllResourceKeys({
+              ...(searchFormRef.current ?? { page: 1, pageSize: 100000000 }),
+              listSessionId: listSession.current,
+            });
             if (version === selectionVersionRef.current) setSelectedIds(ids);
           } catch (error) {
             if (
@@ -257,7 +332,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
             throw error;
           }
         } else {
-          setSelectedIds(resourcesRef.current.map(resourceSelectionKey));
+          setSelectedIds(resourceKeysRef.current);
         }
       } else {
         setSelectedIds([]);
@@ -265,8 +340,6 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     },
     [searchAllResourceKeys, invalidatePendingSelection, setSelectedIds],
   );
-
-  const { createPortal } = useBakabaseContext();
 
   const initStartPageRef = useRef(1);
   const initializedSourcesRef = useRef<string>();
@@ -291,7 +364,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       return;
     }
     let cancelled = false;
-    if (resourceOptions.initialized) {
+    if (resourceOptionsInitialized) {
       BApi.resource.getSavedSearch({ id: props.searchId }).then((r) => {
         if (cancelled) return;
         const sf = r.data!;
@@ -307,7 +380,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     return () => {
       cancelled = true;
     };
-  }, [resourceOptions.initialized, sourcesContext?.loading, sourcesSignature, sourceIdentities]);
+  }, [resourceOptionsInitialized, sourcesContext?.loading, sourcesSignature, sourceIdentities]);
 
   const selectionKey = primaryModifierKey();
 
@@ -326,7 +399,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     // Ctrl+A / Cmd+A: Select all loaded resources
     if (matchesPrimaryShortcut(e, "a")) {
       e.preventDefault();
-      setSelectedIds(resourcesRef.current.map(resourceSelectionKey));
+      setSelectedIds(resourceKeysRef.current);
 
       return;
     }
@@ -422,15 +495,17 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   }, [props.activated]);
 
   useEffect(() => {
-    if (uiOptionsStore.initialized) {
-      const c = uiOptions?.resource?.colCount
-        ? uiOptions.resource.colCount
+    if (uiOptionsInitialized) {
+      const c = configuredColCount
+        ? configuredColCount
         : BusinessConstants.DefaultResourceColumnCount;
 
-      if (!uiOptions.resource || uiOptions.resource.colCount == 0) {
+      if (!configuredColCount) {
+        const currentUiResource = useUiOptionsStore.getState().data?.resource;
+
         BApi.options.patchUiOptions({
           resource: {
-            ...(uiOptions.resource || {}),
+            ...(currentUiResource || {}),
             colCount: c,
           },
         });
@@ -439,30 +514,15 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
         setColumnCount(c);
       }
     }
-  }, [uiOptions]);
+  }, [uiOptionsInitialized, configuredColCount, columnCount]);
 
   useEffect(() => {
     searchFormRef.current = searchForm;
   }, [searchForm]);
 
-  // Intentionally NOT mirroring `searching` into searchingRef here.
-  // `searching` only tracks Phase 1 (it flips to false the instant Phase 1's
-  // `setLoading(false)` fires, while Phase 2 — which fetches displayName,
-  // properties, etc. — is still in flight). Mirroring it would prematurely
-  // unlock concurrent searches: a new "append" started during Phase 2 would
-  // increment the hook's internal searchIdRef, causing the older Phase 2 to
-  // abort on its searchIdRef mismatch check. Those resources stay forever
-  // without a displayName until something triggers a full re-search.
-  // The manual `searchingRef.current = true / false` around progressiveSearch
-  // in `search()` below already guards the full P1+P2 lifetime correctly.
-
   useEffect(() => {
     pageableRef.current = pageable;
   }, [pageable]);
-
-  useEffect(() => {
-    resourcesRef.current = resources;
-  }, [resources]);
 
   // Bubble the live search form up so the page can derive an auto-generated
   // tab name from the current filter values. Stable identity so FilterPanel's
@@ -479,36 +539,28 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     onSearchFormChange?.(props.searchId, searchForm);
   }, [searchForm, props.searchId, onSearchFormChange]);
 
-  // Keep selectedResourcesRef.current in sync with the current selection.
-  // Computed in an effect so the work only happens when either resources or
-  // selectedIds change, not on every render.
-  useEffect(() => {
-    if (selectedIds.length === 0) {
-      selectedResourcesRef.current = [];
-
-      return;
-    }
-    const set = new Set(selectedIds);
-
-    selectedResourcesRef.current = resources.filter((r) => set.has(resourceSelectionKey(r)));
-  }, [resources, selectedIds]);
-
   useEffect(() => {
     if (!props.activated) return;
+    const localItems = localResourcesFromKeys(resourceKeys);
+
     setMovePanelContext({
       tabId: props.searchId,
       tabName: props.searchName,
-      resources: localResources(resources).map(({ id, path, displayName }) => ({
+      resources: localItems.map(({ id, path, displayName }) => ({
         id,
         path,
         displayName,
       })),
-      selectedResources: snapshotMoveSelection(
-        localSelection(selectedIds),
-        localResources(resources),
-      ),
+      selectedResources: snapshotMoveSelection(localSelection(selectedIds), localItems),
     });
-  }, [props.activated, props.searchId, props.searchName, resources, selectedIds]);
+  }, [
+    props.activated,
+    props.searchId,
+    props.searchName,
+    resourceKeys,
+    selectedIds,
+    localResourcesFromKeys,
+  ]);
 
   useEffect(() => () => clearMovePanelContext(props.searchId), [props.searchId]);
 
@@ -531,9 +583,8 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     return () => window.removeEventListener(RESOURCE_MOVE_SUBMITTED_EVENT, onSubmitted);
   }, [props.searchId]);
 
-  // Measure after the deferred list is committed, which can be later than
-  // Phase 2 finishing. Display options can change the natural card height too.
-  useEffect(measureCards, [displayResources, uiOptions.resource, measureCards]);
+  // Measure after the deferred list or layout-affecting options change.
+  useEffect(measureCards, [displayResourceKeys, cardLayout, measureCards]);
 
   // Update pageable when search response changes
   useEffect(() => {
@@ -551,14 +602,13 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   useEffect(() => {
     const pageSize = pageable?.pageSize;
 
-    if (pageable && pageSize && props.activated && !searching && resources.length > 0) {
+    if (pageable && pageSize && props.activated && !searching && resourceKeys.length > 0) {
       const timer = setTimeout(() => {
         const gridElement = pageContainerRef.current?.querySelector(".ReactVirtualized__Grid");
 
         if (gridElement && gridElement.scrollHeight <= gridElement.clientHeight) {
           const totalPage = Math.ceil(pageable.totalCount / pageSize);
-          // Calculate loaded pages from resources.length
-          const loadedPages = Math.ceil(resources.length / pageSize);
+          const loadedPages = Math.ceil(resourceKeys.length / pageSize);
 
           if (loadedPages < totalPage) {
             search({ page: loadedPages + 1 }, "append", false, false);
@@ -568,7 +618,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
 
       return () => clearTimeout(timer);
     }
-  }, [pageable, props.activated, searching, resources.length]);
+  }, [pageable, props.activated, searching, resourceKeys.length]);
 
   // Sync ref during render phase to ensure renderCell gets the latest value
   if (selectedIdsRef.current !== selectedIds) {
@@ -578,8 +628,6 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     // has to be O(1) rather than a scan of the whole list.
     selectedIdSetRef.current = new Set(selectedIds);
   }
-
-  displayResourcesRef.current = displayResources;
 
   const pageContainerRef = useRef<any>();
 
@@ -606,6 +654,9 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     };
   }, []);
 
+  const columnCountRef = useRef(columnCount);
+  columnCountRef.current = columnCount;
+
   const search = useCallback(
     async (
       partialForm: Partial<SearchForm>,
@@ -614,8 +665,6 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       save: boolean = true,
       analyticsKind: "manual" | "restored" | "refresh" = "refresh",
     ) => {
-      console.trace();
-
       // Prevent concurrent searches
       if (searchingRef.current && renderMode !== "replace") {
         return;
@@ -623,7 +672,12 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       if (renderMode === "replace") {
         invalidatePendingSelection();
         const fields = ["group", "keyword", "deviceIds", "owner", "tags"] as const;
-        if (replaceSearchCriteria || fields.some(key => key in partialForm && !isEqual(partialForm[key], searchFormRef.current?.[key]))) {
+        if (
+          replaceSearchCriteria ||
+          fields.some(
+            (key) => key in partialForm && !isEqual(partialForm[key], searchFormRef.current?.[key]),
+          )
+        ) {
           updateSelectedIds([]);
         }
       }
@@ -636,12 +690,12 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       const newForm = {
         ...baseForm,
         ...partialForm,
-        pageSize: getPageSize(columnCount),
+        pageSize: getPageSize(columnCountRef.current),
       } as SearchForm;
 
       setSearchForm(newForm);
 
-      if (resourcesRef.current.length == 0 || renderMode == "replace") {
+      if (resourceKeysRef.current.length == 0 || renderMode == "replace") {
         initStartPageRef.current = newForm.page ?? 1;
       }
 
@@ -651,15 +705,15 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
         setPageable(undefined);
       }
 
-      // Use the progressive search hook for two-phase loading
-      // Pageable will be automatically updated via the searchResponse effect
       const startedAt = performance.now();
       try {
         // A submitted search restarts "never seen". Paging and automatic replica
         // refreshes continue the same result set while the user browses it.
         if (!filtersSeenInList(newForm.group)) listSession.current = undefined;
         else if (!listSession.current || analyticsKind !== "refresh") listSession.current = uuidv4();
-        const request = listSession.current ? { ...newForm, listSessionId: listSession.current } : newForm;
+        const request = listSession.current
+          ? { ...newForm, listSessionId: listSession.current }
+          : newForm;
         return await progressiveSearch(request, {
           saveSearch: save,
           searchId: props.searchId,
@@ -682,89 +736,86 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
         if (attempt === searchAttemptRef.current) searchingRef.current = false;
       }
     },
-    [progressiveSearch, props.searchId],
+    [progressiveSearch, props.searchId, invalidatePendingSelection],
   );
 
   searchActionRef.current = search;
 
-  const onSelect = useCallback((id: ResourceSelectionKey, shiftKey: boolean = false) => {
-    const currentIndex = resourcesRef.current.findIndex((r) => resourceSelectionKey(r) === id);
+  const onSelect = useCallback(
+    (id: ResourceSelectionKey, shiftKey: boolean = false) => {
+      const currentIndex = resourceKeysRef.current.indexOf(id);
 
-    // Shift+Click range selection
-    if (shiftKey && lastSelectedIndexRef.current !== null && currentIndex !== -1) {
-      const start = Math.min(lastSelectedIndexRef.current, currentIndex);
-      const end = Math.max(lastSelectedIndexRef.current, currentIndex);
-      const rangeIds = resourcesRef.current.slice(start, end + 1).map(resourceSelectionKey);
+      // Shift+Click range selection
+      if (shiftKey && lastSelectedIndexRef.current !== null && currentIndex !== -1) {
+        const start = Math.min(lastSelectedIndexRef.current, currentIndex);
+        const end = Math.max(lastSelectedIndexRef.current, currentIndex);
+        const rangeIds = resourceKeysRef.current.slice(start, end + 1);
 
-      // Merge with existing selection
-      const newSelectedIds = [...new Set([...selectedIdsRef.current, ...rangeIds])];
+        const newSelectedIds = [...new Set([...selectedIdsRef.current, ...rangeIds])];
 
-      setSelectedIds(newSelectedIds);
-
-      // Update last selected index to current position for subsequent shift selections
-      lastSelectedIndexRef.current = currentIndex;
-    } else {
-      // Normal toggle selection
-      const selected = selectedIdsRef.current.includes(id);
-
-      if (selected) {
-        setSelectedIds(selectedIdsRef.current.filter((x) => x != id));
-      } else {
-        setSelectedIds([...selectedIdsRef.current, id]);
-      }
-
-      // Update last selected index for future range selection
-      if (currentIndex !== -1) {
+        setSelectedIds(newSelectedIds);
         lastSelectedIndexRef.current = currentIndex;
-      }
-    }
-  }, []);
+      } else {
+        const selected = selectedIdsRef.current.includes(id);
 
-  const onSelectedResourcesChanged = useCallback(
-    (ids: number[]) => {
-      reloadResources(ids);
+        if (selected) {
+          setSelectedIds(selectedIdsRef.current.filter((x) => x != id));
+        } else {
+          setSelectedIds([...selectedIdsRef.current, id]);
+        }
+
+        if (currentIndex !== -1) {
+          lastSelectedIndexRef.current = currentIndex;
+        }
+      }
     },
-    [reloadResources],
+    [setSelectedIds],
   );
 
   const onRectSelectionStart = useCallback(() => {
     rectSelectionBaseRef.current = selectedIdsRef.current;
   }, []);
 
-  // `indices` are positions in the grid, which renders displayResources.
-  const onRectSelectionChange = useCallback((indices: number[], mode: RectSelectionMode) => {
-    const list = displayResourcesRef.current;
-    const boxedIds: ResourceSelectionKey[] = [];
+  // `indices` are positions in the grid, which renders displayResourceKeys.
+  const onRectSelectionChange = useCallback(
+    (indices: number[], mode: RectSelectionMode) => {
+      const list = displayResourceKeysRef.current;
+      const boxedIds: ResourceSelectionKey[] = [];
 
-    for (const index of indices) {
-      const resource = list[index];
+      for (const index of indices) {
+        const key = list[index];
 
-      if (resource) {
-        boxedIds.push(resourceSelectionKey(resource));
+        if (key !== undefined) {
+          boxedIds.push(key);
+        }
       }
-    }
 
-    const base = rectSelectionBaseRef.current;
+      const base = rectSelectionBaseRef.current;
 
-    if (mode === "append") {
-      setSelectedIds([...new Set([...base, ...boxedIds])]);
-    } else if (mode === "subtract") {
-      const boxed = new Set(boxedIds);
+      if (mode === "append") {
+        setSelectedIds([...new Set([...base, ...boxedIds])]);
+      } else if (mode === "subtract") {
+        const boxed = new Set(boxedIds);
 
-      setSelectedIds(base.filter((id) => !boxed.has(id)));
-    } else {
-      setSelectedIds(boxedIds);
-    }
+        setSelectedIds(base.filter((id) => !boxed.has(id)));
+      } else {
+        setSelectedIds(boxedIds);
+      }
 
-    // Keeps a following Shift+Click extending from where the rectangle stopped.
-    lastSelectedIndexRef.current = indices.length > 0 ? indices[indices.length - 1] : null;
-  }, []);
+      // Keeps a following Shift+Click extending from where the rectangle stopped.
+      lastSelectedIndexRef.current = indices.length > 0 ? indices[indices.length - 1] : null;
+    },
+    [setSelectedIds],
+  );
 
-  const onRectSelectionEnd = useCallback(({ cancelled }: RectSelectionEnd) => {
-    if (cancelled) {
-      setSelectedIds(rectSelectionBaseRef.current);
-    }
-  }, []);
+  const onRectSelectionEnd = useCallback(
+    ({ cancelled }: RectSelectionEnd) => {
+      if (cancelled) {
+        setSelectedIds(rectSelectionBaseRef.current);
+      }
+    },
+    [setSelectedIds],
+  );
 
   // The window-level click handler above was registered before the grid's own, so it
   // runs first and would clear the selection before the grid could stop the event.
@@ -777,21 +828,24 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     }, 0);
   }, []);
 
-  const shouldStartRectSelection = useCallback((event: MouseEvent) => {
-    const card = (event.target as HTMLElement)?.closest<HTMLElement>("[data-resource-move-card]");
-    const state = useResourceMovePanelStore.getState();
+  const shouldStartRectSelection = useCallback(
+    (event: MouseEvent) => {
+      const card = (event.target as HTMLElement)?.closest<HTMLElement>("[data-resource-move-card]");
+      const state = useResourceMovePanelStore.getState();
 
-    return !shouldStartResourceMove(
-      state.panelEnabled && !!state.sourceContext && !state.sourceContextInvalidated,
-      !!card && selectedIdSetRef.current.has(Number(card.dataset.resourceMoveCard)),
-      event,
-      selectedIdsRef.current.some((key) => typeof key !== "number") ||
-        getSelectionMoveBlockReasons(
-          localSelection(selectedIdsRef.current),
-          localResources(resourcesRef.current),
-        ).length > 0,
-    );
-  }, []);
+      return !shouldStartResourceMove(
+        state.panelEnabled && !!state.sourceContext && !state.sourceContextInvalidated,
+        !!card && selectedIdSetRef.current.has(Number(card.dataset.resourceMoveCard)),
+        event,
+        selectedIdsRef.current.some((key) => typeof key !== "number") ||
+          getSelectionMoveBlockReasons(
+            localSelection(selectedIdsRef.current),
+            localResourcesFromKeys(resourceKeysRef.current),
+          ).length > 0,
+      );
+    },
+    [localResourcesFromKeys],
+  );
 
   const startResourceDrag = useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {
@@ -799,10 +853,8 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       const selected = selectedIdSetRef.current.has(cardId);
       const state = useResourceMovePanelStore.getState();
       const taskState = useBTasksStore.getState();
-      const snapshot = snapshotMoveSelection(
-        localSelection(selectedIdsRef.current),
-        localResources(resourcesRef.current),
-      );
+      const localItems = localResourcesFromKeys(resourceKeysRef.current);
+      const snapshot = snapshotMoveSelection(localSelection(selectedIdsRef.current), localItems);
 
       if (
         !state.sourceContext ||
@@ -812,10 +864,8 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
           selected,
           event,
           selectedIdsRef.current.some((key) => typeof key !== "number") ||
-            getSelectionMoveBlockReasons(
-              localSelection(selectedIdsRef.current),
-              localResources(resourcesRef.current),
-            ).length > 0,
+            getSelectionMoveBlockReasons(localSelection(selectedIdsRef.current), localItems)
+              .length > 0,
         ) ||
         snapshot.some(
           (resource) =>
@@ -853,32 +903,13 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       setTimeout(() => preview.remove(), 0);
       setMovePanelDragging(true);
     },
-    [props.searchId, props.searchName, t],
+    [props.searchId, props.searchName, t, localResourcesFromKeys],
   );
 
   const endResourceDrag = useCallback(() => {
     setMovePanelDragging(false);
     onRectSelectionSuppressClick();
   }, [onRectSelectionSuppressClick]);
-
-  // Reload resources when the backend announces they changed (e.g. cache rebuilt by a
-  // single or batch refresh). Only the ids currently shown in this tab are reloaded;
-  // forceRefresh makes cover and playable UI re-resolve even when their paths are
-  // unchanged (regenerated thumbnail, rediscovered playable files).
-  useEffect(() => {
-    const unsubscribe = resourceChangedChannel.subscribe((ids) => {
-      const currentIds = new Set(
-        localResources(resourcesRef.current).map((resource) => resource.id),
-      );
-      const relevant = ids.filter((id) => currentIds.has(id));
-
-      if (relevant.length > 0) {
-        reloadResources(relevant, { forceRefresh: true });
-      }
-    });
-
-    return unsubscribe;
-  }, [reloadResources]);
 
   // Prune deleted resources from the grid immediately (and drop them from the
   // current selection) so the card disappears without waiting for a re-search.
@@ -892,8 +923,27 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
 
       setSelectedIds((prev) => prev.filter((id) => !idSet.has(id)));
     },
-    [removeResources],
+    [removeResources, setSelectedIds],
   );
+
+  // Stable ref read lazily by ResourceCard's context menu & operations slot, eliminating
+  // fresh selection arrays and per-card inline callbacks from renderCell props.
+  const onResourcesDeletedRef = useRef(onResourcesDeleted);
+  onResourcesDeletedRef.current = onResourcesDeleted;
+  const reloadResourcesRef = useRef(reloadResources);
+  reloadResourcesRef.current = reloadResources;
+
+  const selectionContextRef = useRef<ResourceCardSelectionContext>({
+    getSelectionGroups: () => selectionGroupsRef.current,
+    onResourcesDeleted: (owner, ids) =>
+      onResourcesDeletedRef.current(ids.map((id) => resourceSelectionKey({ id, owner }))),
+    onSelectedResourcesChanged: (owner, ids) =>
+      reloadResourcesRef.current(ids.map((id) => resourceSelectionKey({ id, owner }))),
+    onSelectedResourceGroupChanged: (owner, ids) =>
+      reloadResourcesRef.current(ids.map((id) => resourceSelectionKey({ id, owner }))),
+    onResourceGroupDeleted: (owner, ids) =>
+      onResourcesDeletedRef.current(ids.map((id) => resourceSelectionKey({ id, owner }))),
+  });
 
   // Reconcile all affected ids, including a cancelled batch that already moved some
   // resources. The index is asynchronous, so bounded follow-up reads converge after
@@ -909,10 +959,9 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       for (const delay of [200, 1500, 4000]) {
         const timer = setTimeout(async () => {
           pruneTimersRef.current.delete(timer);
-          const shownIds = resourcesRef.current
-            .filter((resource) => !resource.owner || resource.owner.isLocal)
-            .map((resource) => resource.id)
-            .filter((id) => pendingMoveIdsRef.current.has(id));
+          const shownIds = localSelection(resourceKeysRef.current).filter((id) =>
+            pendingMoveIdsRef.current.has(id),
+          );
           const form = searchFormRef.current;
 
           if (!shownIds.length) {
@@ -921,17 +970,16 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
             return;
           }
           try {
-            const rsp = await BApi.resource.searchAllResourceIds(
-              { ...(form ?? { page: 1, pageSize: 100000000 }), listSessionId: listSession.current },
-            );
+            const rsp = await BApi.resource.searchAllResourceIds({
+              ...(form ?? { page: 1, pageSize: 100000000 }),
+              listSessionId: listSession.current,
+            });
 
             // A tab search changed while the query was in flight; never prune its new results
             // using the previous search's matches.
             if (rsp.code || !rsp.data || form !== searchFormRef.current) return;
             const stillMatched = new Set(rsp.data);
-            const currentIds = new Set(
-              localResources(resourcesRef.current).map((resource) => resource.id),
-            );
+            const currentIds = new Set(localSelection(resourceKeysRef.current));
             const toRemove = shownIds.filter((id) => currentIds.has(id) && !stillMatched.has(id));
             const toReload = shownIds.filter((id) => currentIds.has(id) && stillMatched.has(id));
 
@@ -1010,6 +1058,101 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       reconcileMovedResources(changed.flatMap((task) => (task.resourceKeys ?? []).map(Number)));
   }, [finishedMoveTasksFingerprint, reconcileMovedResources]);
 
+  const handleGridScroll = useCallback(
+    (e: {
+      clientHeight: number;
+      clientWidth: number;
+      scrollHeight: number;
+      scrollLeft: number;
+      scrollTop: number;
+      scrollWidth: number;
+    }) => {
+      if (!activatedRef.current) {
+        return;
+      }
+
+      // Load-more check is cheap, run it unthrottled so we react
+      // immediately when the user hits the bottom.
+      if (e.scrollHeight < e.scrollTop + e.clientHeight + 200 && !searchingRef.current) {
+        const totalPage = Math.ceil(
+          (pageableRef.current?.totalCount ?? 0) / (pageableRef.current?.pageSize ?? BasePageSize),
+        );
+
+        if (
+          searchFormRef.current?.page != undefined &&
+          searchFormRef.current.page < totalPage
+        ) {
+          search(
+            {
+              page: searchFormRef.current.page + 1,
+            },
+            "append",
+            false,
+            false,
+          );
+        }
+      }
+
+      // Heavy: DOM query + center-resource calc + setPageable + persistence call.
+      // Coalesce to once per frame, always using the most recent scroll event.
+      lastScrollEventRef.current = e;
+      if (scrollRafIdRef.current === 0) {
+        scrollRafIdRef.current = requestAnimationFrame(() => {
+          scrollRafIdRef.current = 0;
+          const ev = lastScrollEventRef.current;
+
+          if (!ev) return;
+
+          const items = pageContainerRef.current?.querySelectorAll("div[data-id]");
+
+          if (!items || items.length === 0) return;
+
+          const x = ev.clientWidth / 2;
+          const y = ev.scrollTop + ev.clientHeight / 2;
+
+          let closest = items[0];
+          let minDis = Number.MAX_VALUE;
+
+          for (const item of items) {
+            const parent = item.parentElement;
+
+            if (!parent) continue;
+            const ix = parent.offsetLeft + parent.clientWidth / 2;
+            const iy = parent.offsetTop + parent.clientHeight / 2;
+            const dis = (ix - x) ** 2 + (iy - y) ** 2;
+
+            if (dis < minDis) {
+              minDis = dis;
+              closest = item;
+            }
+          }
+          const centerResourceKey =
+            closest.parentElement?.getAttribute("data-resource-selection-key") ??
+            closest.getAttribute("data-id") ??
+            "0";
+          const pageOffset = Math.floor(
+            resourceKeysRef.current.findIndex((key) => String(key) === centerResourceKey) /
+              (searchFormRef.current?.pageSize ?? BasePageSize),
+          );
+          const currentPage = pageOffset + initStartPageRef.current;
+
+          if (currentPage != pageableRef.current?.page) {
+            setPageable({
+              ...pageableRef.current!,
+              page: currentPage,
+            });
+            BApi.options.patchResourceOptions({
+              searchCriteria: searchFormRef.current,
+            });
+          }
+        });
+      }
+    },
+    [search],
+  );
+
+  const handleScrollToTop = useCallback(() => {}, []);
+
   type GridCellRenderArgs = {
     columnIndex: number;
     key: string;
@@ -1019,25 +1162,19 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     measure: () => void;
   };
 
-  // No `onLoad={measure}` here on purpose: the cover grid sizes itself from
-  // its width and overlays. The card resize observer re-measures when wrapping
-  // changes the row height, including when hover reveals the cover buttons.
+  // Every prop passed to `<ResourceCard>` is primitive or referentially stable so
+  // `React.memo(ResourceCard)` skips all unchanged cards when selection toggles.
   const renderCell = useCallback(
     ({ columnIndex, rowIndex, style }: GridCellRenderArgs) => {
       const index = rowIndex * columnCount + columnIndex;
 
-      if (index >= displayResources.length) {
+      if (index >= displayResourceKeys.length) {
         return null;
       }
-      const resource = displayResources[index];
-      const selectionKey = resourceSelectionKey(resource);
+      const selectionKey = displayResourceKeys[index];
       const selected = selectedIdSetRef.current.has(selectionKey);
-      const selectionGroups = selectionGroupsRef.current;
-      const ownedSelection = selectionGroups.find((group) =>
-        sameResourceOwner(group.owner, resource.owner),
-      );
-      const ownedKeys = (ids: number[]) =>
-        ids.map((id) => resourceSelectionKey({ id, owner: resource.owner }));
+      const fallbackEntity = fallbackMap?.get(selectionKey);
+      const owner = (hasKeysMode ? getResourceEntity(selectionKey) : fallbackEntity)?.owner;
 
       return (
         <div
@@ -1051,9 +1188,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
             selected &&
             !allSelectedMovesKnownBlocked
           }
-          style={{
-            ...style,
-          }}
+          style={style}
           onDragEnd={endResourceDrag}
           onDragStart={startResourceDrag}
           onMouseDownCapture={(event) => {
@@ -1070,48 +1205,38 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
           }}
         >
           <ResourceCard
-            observeListCard={observeListCard}
-            onCardResize={measureCards}
             biggerCoverPlacement={index % columnCount < columnCount / 2 ? "right" : "left"}
-            resource={resource}
+            observeListCard={observeListCard}
+            resource={fallbackEntity}
+            resourceKey={hasKeysMode ? selectionKey : undefined}
             selected={selected}
-            selectedResourceIds={ownedSelection?.ids ?? []}
-            selectedResources={ownedSelection?.resources ?? []}
-            selectedResourceGroups={selectionGroups}
+            selectionContextRef={selectionContextRef}
             selectionModeRef={multiSelectionRef}
             sourceTabId={props.searchId}
             sourceTabName={props.searchName}
-            onResourcesDeleted={(ids) => onResourcesDeleted(ownedKeys(ids))}
-            onSelected={(id, shiftKey) =>
-              onSelect(resourceSelectionKey({ id, owner: resource.owner }), shiftKey)
-            }
-            onSelectedResourcesChanged={(ids) => reloadResources(ownedKeys(ids))}
-            onSelectedResourceGroupChanged={(owner, ids) =>
-              reloadResources(ids.map((id) => resourceSelectionKey({ id, owner })))
-            }
-            onResourceGroupDeleted={(owner, ids) =>
-              onResourcesDeleted(ids.map((id) => resourceSelectionKey({ id, owner })))
-            }
+            onCardResize={measureCards}
+            onSelectKey={onSelect}
           />
-          {resource.owner && !resource.owner.isLocal && sourcesRef.current.length > 1 && (
+          {owner && !owner.isLocal && sourcesRef.current.length > 1 && (
             <DeviceDot
               isSource
-              name={resource.owner.name}
-              serverId={resource.owner.serverId}
               className="absolute right-2 top-2 z-10 h-2.5 w-2.5 rounded-full ring-2 ring-black/35"
+              name={owner.name}
+              serverId={owner.serverId}
             />
           )}
         </div>
       );
     },
     [
-      displayResources,
+      displayResourceKeys,
+      hasKeysMode,
+      fallbackMap,
+      selectedIds,
       observeListCard,
       measureCards,
       columnCount,
       onSelect,
-      onSelectedResourcesChanged,
-      onResourcesDeleted,
       movePanelEnabled,
       allSelectedMovesKnownBlocked,
       startResourceDrag,
@@ -1133,10 +1258,10 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     <div className="h-full pr-2">
       <FilterPanel
         reloadResources={reloadResources}
-        resourceCount={resources.length}
+        resourceCount={resourceKeys.length}
         searchForm={searchForm}
-        selectedResourceIds={localSelection(selectedIds)}
         selectedResourceCount={selectedIds.length}
+        selectedResourceIds={localSelection(selectedIds)}
         totalFilteredResourceCount={pageable?.totalCount}
         onOpenRecentlyPlayed={props.onOpenRecentlyPlayed}
         onSearch={onSearch}
@@ -1184,7 +1309,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
           </Button>
         </div>
       )}
-      {columnCount > 0 && displayResources.length > 0 && (
+      {columnCount > 0 && displayResourceKeys.length > 0 && (
         <>
           {pageable &&
             pageable.pageSize != undefined &&
@@ -1208,9 +1333,10 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
               </div>
             )}
           <Resources
-            ref={(r) => {
-              resourcesComponentRef.current = r;
-            }}
+            ref={setResourcesComponentRef}
+            cellCount={displayResourceKeys.length}
+            // Matches the `p-0.5` wrapper renderCell puts around every card.
+            cellInset={2}
             columnCount={columnCount}
             renderCell={renderCell}
             shouldStartRectSelection={shouldStartRectSelection}
@@ -1218,103 +1344,14 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
             onRectSelectionEnd={onRectSelectionEnd}
             onRectSelectionStart={onRectSelectionStart}
             onRectSelectionSuppressClick={onRectSelectionSuppressClick}
-            onScroll={(e) => {
-              if (!props.activated) {
-                return;
-              }
-
-              // Load-more check is cheap, run it unthrottled so we react
-              // immediately when the user hits the bottom.
-              if (e.scrollHeight < e.scrollTop + e.clientHeight + 200 && !searchingRef.current) {
-                const totalPage = Math.ceil(
-                  (pageable?.totalCount ?? 0) / (pageable?.pageSize ?? BasePageSize),
-                );
-
-                if (
-                  searchFormRef.current?.page != undefined &&
-                  searchFormRef.current.page < totalPage
-                ) {
-                  search(
-                    {
-                      page: searchFormRef.current.page + 1,
-                    },
-                    "append",
-                    false,
-                    false,
-                  );
-                }
-              }
-
-              // Heavy: DOM query + center-resource calc + setPageable +
-              // persistence call. Coalesce to once per frame, always using
-              // the most recent scroll event (rAF auto-trails: when scroll
-              // stops, the last scheduled frame still runs).
-              lastScrollEventRef.current = e;
-              if (scrollRafIdRef.current === 0) {
-                scrollRafIdRef.current = requestAnimationFrame(() => {
-                  scrollRafIdRef.current = 0;
-                  const ev = lastScrollEventRef.current;
-
-                  if (!ev) return;
-
-                  // data-id is the only attribute unique to ResourceCard root
-                  // divs (we can't use role='resource' — not a valid ARIA value).
-                  const items = pageContainerRef.current?.querySelectorAll("div[data-id]");
-
-                  if (!items || items.length === 0) return;
-
-                  const x = ev.clientWidth / 2;
-                  const y = ev.scrollTop + ev.clientHeight / 2;
-
-                  let closest = items[0];
-                  let minDis = Number.MAX_VALUE;
-
-                  for (const item of items) {
-                    const parent = item.parentElement;
-
-                    if (!parent) continue;
-                    const ix = parent.offsetLeft + parent.clientWidth / 2;
-                    const iy = parent.offsetTop + parent.clientHeight / 2;
-                    const dis = (ix - x) ** 2 + (iy - y) ** 2;
-
-                    if (dis < minDis) {
-                      minDis = dis;
-                      closest = item;
-                    }
-                  }
-                  const centerResourceKey =
-                    closest.parentElement?.getAttribute("data-resource-selection-key") ??
-                    closest.getAttribute("data-id") ??
-                    "0";
-                  const pageOffset = Math.floor(
-                    resourcesRef.current.findIndex(
-                      (r) => String(resourceSelectionKey(r)) === centerResourceKey,
-                    ) / (searchFormRef.current?.pageSize ?? BasePageSize),
-                  );
-                  const currentPage = pageOffset + initStartPageRef.current;
-
-                  if (currentPage != pageableRef.current?.page) {
-                    setPageable({
-                      ...pageableRef.current!,
-                      page: currentPage,
-                    });
-                    BApi.options.patchResourceOptions({
-                      searchCriteria: searchFormRef.current,
-                    });
-                  }
-                });
-              }
-            }}
-            onScrollToTop={() => {}}
-            cellCount={displayResources.length}
-            // Matches the `p-0.5` wrapper renderCell puts around every card.
-            cellInset={2}
+            onScroll={handleGridScroll}
+            onScrollToTop={handleScrollToTop}
           />
         </>
       )}
       <div
         className={"mt-10 flex items-center gap-2 justify-center left-0 w-full bottom-0"}
-        style={{ position: resources.length == 0 ? "relative" : "absolute" }}
+        style={{ position: resourceKeys.length == 0 ? "relative" : "absolute" }}
       >
         {searching ? (
           <Card>
@@ -1323,7 +1360,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
             </CardBody>
           </Card>
         ) : (
-          resources.length == 0 &&
+          resourceKeys.length == 0 &&
           (sourceErrors?.length || sourcesContext?.error ? (
             <p className="max-w-lg px-6 py-10 text-center text-sm text-default-500" role="status">
               {t("management.metadata.partialHelp")}
@@ -1337,8 +1374,12 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
                 </div>
                 <p className="text-sm text-default-500">{t("resource.empty.checkCriteriaDesc")}</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button size="sm" variant="flat" onPress={() => search({page:1},"replace",true)}>{t("resource.empty.resetCriteria")}</Button>
-                  <Button as={Link} href="#/path-mark-config" size="sm" variant="light">{t("menu.mediaLibrary.setup")}</Button>
+                  <Button size="sm" variant="flat" onPress={() => search({ page: 1 }, "replace", true)}>
+                    {t("resource.empty.resetCriteria")}
+                  </Button>
+                  <Button as={Link} href="#/path-mark-config" size="sm" variant="light">
+                    {t("menu.mediaLibrary.setup")}
+                  </Button>
                 </div>
               </CardBody>
             </Card>

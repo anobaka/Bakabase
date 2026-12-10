@@ -37,6 +37,10 @@ export type PropertyContainerProps = {
   resourceId?: number;
   propertyPool?: PropertyPool;
   scopePreference?: PropertyValueScopePreference;
+  /** Render inside a subtle card surface (used for custom properties in DetailModal). */
+  card?: boolean;
+  /** Subtle dashed border for empty property cards when expanded for editing. */
+  dashed?: boolean;
 };
 
 const log = buildLogger("PropertyContainer");
@@ -59,6 +63,8 @@ const PropertyContainer = (props: PropertyContainerProps) => {
     resourceId,
     propertyPool,
     scopePreference,
+    card = false,
+    dashed = false,
   } = props;
   const { t } = useTranslation();
 
@@ -153,10 +159,14 @@ const PropertyContainer = (props: PropertyContainerProps) => {
   );
 
   if (layout === "vertical") {
+    const containerClass = card
+      ? `group group/property flex min-w-0 flex-col gap-1.5 rounded-xl border ${
+          dashed ? "border-dashed border-default-300/70 bg-default-50/30" : "border-default-200/60 bg-default-50/50"
+        } px-3 py-2.5 transition-colors hover:border-default-300/80 hover:bg-default-100/60 focus-within:border-primary/50 focus-within:bg-default-100/60`
+      : `group group/property flex min-w-0 flex-col gap-1.5 rounded-lg transition-colors ${hidePropertyName ? "" : "-mx-2 px-2 py-2 hover:bg-default-50/60 focus-within:bg-default-50/60"}`;
+
     return (
-      <div
-        className={`group group/property flex min-w-0 flex-col gap-1.5 rounded-lg transition-colors ${hidePropertyName ? "" : "-mx-2 px-2 py-2 hover:bg-default-50/60 focus-within:bg-default-50/60"}`}
-      >
+      <div className={containerClass}>
         {!hidePropertyName && titleNode}
         <div
           className={`flex min-w-0 max-w-full items-center gap-2 text-sm leading-relaxed text-default-700 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full ${classNames?.value ?? ""}`}

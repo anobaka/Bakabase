@@ -7,9 +7,18 @@ import { useState, useCallback, useRef } from "react";
 import BApi from "@/sdk/BApi";
 import { useManagedResourceSearch } from "@/features/management/useManagedResourceSearch";
 import { hasQualifiedMediaLibraryChoices } from "@/features/management/mediaLibraryFilter";
-import type { ResourceSelectionKey } from "@/features/management/resourceIdentity";
+import {
+  resourceSelectionKey,
+  type ResourceSelectionKey,
+} from "@/features/management/resourceIdentity";
 import type { ManagementSource } from "@/features/management/api";
 import { ResourceAdditionalItem } from "@/sdk/constants";
+import {
+  getResourceEntity,
+  getResourceLikeRevision,
+  useResourceEntitiesStore,
+  useRetainResourceKeys,
+} from "@/stores/resourceEntities";
 
 type SearchForm = components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchInputModel"];
 
@@ -41,6 +50,17 @@ export type SearchOptions = {
   filter?: (resources: Resource[]) => Resource[];
 };
 
+export type UseResourceSearchHookOptions = {
+  /**
+   * - `"full"` (default): keeps an in-hook `resources: Resource[]` state alongside the normalized
+   *   entity store for simple callers (modals, drawers, tests).
+   * - `"keys-only"`: keeps only `resourceKeys: ResourceSelectionKey[]` in React state and writes
+   *   entity payloads exclusively to `useResourceEntitiesStore`, so Phase 2 enrichment, likes,
+   *   seenInList, and per-card reloads never re-render the parent grid.
+   */
+  entitiesMode?: "full" | "keys-only";
+};
+
 type SearchResponse = {
   listSessionId?: string;
   pageIndex: number;
@@ -52,8 +72,10 @@ type UseResourceSearchResult = {
   sourceErrors?: { source: ManagementSource; error: Error }[];
   searchAllResourceKeys: (form: SearchForm) => Promise<ResourceSelectionKey[]>;
   cancelResourceSelection?: () => void;
-  /** Current resources list */
+  /** Current resources list (populated in `"full"` mode) */
   resources: Resource[];
+  /** Ordered resource entity keys for the current search results */
+  resourceKeys: ResourceSelectionKey[];
   /** Whether the initial (basic) search is in progress */
   loading: boolean;
   /** Whether the full details are being loaded in background */
@@ -75,43 +97,42 @@ type UseResourceSearchResult = {
 };
 
 /**
- * Hook for searching resources with two-phase loading optimization.
+ * Hook for searching resources with two-phase loading optimization backed by the
+ * normalized resource entity store.
  *
- * Phase 1: Quick search with Cache data for fast initial display
- * Phase 2: Background fetch of full details (additionalItems=All) for complete data
- *
- * @example
- * const { resources, loading, loadingDetails, search, reloadResources } = useResourceSearch();
- *
- * // Basic usage
- * useEffect(() => {
- *   search({ page: 1, pageSize: 20, group: { ... } });
- * }, []);
- *
- * // Append mode for infinite scroll
- * const loadMore = () => {
- *   search({ page: currentPage + 1, pageSize: 20 }, { mode: 'append' });
- * };
- *
- * // With filter
- * search({ page: 1, pageSize: 20 }, {
- *   filter: (resources) => resources.filter(r => r.playedAt)
- * });
+ * Phase 1: Quick search with Cover data for fast initial display -> writes partial entities + ordered keys.
+ * Phase 2: Background fetch of full details (additionalItems=All) -> merges full entities in store without
+ * changing ordered keys in `"keys-only"` mode.
  */
-export const useResourceSearch = (): UseResourceSearchResult => {
-  const managed = useManagedResourceSearch();
+export const useResourceSearch = (
+  hookOptions?: UseResourceSearchHookOptions,
+): UseResourceSearchResult => {
+  const keysOnly = hookOptions?.entitiesMode === "keys-only";
+  const managed = useManagedResourceSearch(hookOptions);
   const [queryUsesManaged, setQueryUsesManaged] = useState(false);
-  const [resources, setResources] = useState<Resource[]>([]);
+  const [resources, setResourcesState] = useState<Resource[]>([]);
+  const [resourceKeys, setResourceKeys] = useState<ResourceSelectionKey[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [response, setResponse] = useState<SearchResponse>();
 
+  useRetainResourceKeys(resourceKeys);
+
   // Use ref to track the latest search to avoid race conditions
   const searchIdRef = useRef(0);
-  // Keep a ref to resources for use in callbacks
-  const resourcesRef = useRef(resources);
 
-  resourcesRef.current = resources;
+  const setResources: React.Dispatch<React.SetStateAction<Resource[]>> = useCallback((action) => {
+    setResourcesState((prev) => {
+      const next = typeof action === "function" ? action(prev) : action;
+
+      if (next.length > 0) {
+        useResourceEntitiesStore.getState().upsertMany(next, { mode: "full" });
+      }
+      setResourceKeys(next.map(resourceSelectionKey));
+
+      return next;
+    });
+  }, []);
 
   const localSearch = useCallback(
     async (form: SearchForm, options?: SearchOptions): Promise<Resource[]> => {
@@ -126,8 +147,7 @@ export const useResourceSearch = (): UseResourceSearchResult => {
       // down the virtualized grid on every search.
 
       try {
-        // Step 1: Quick search with Cache for fast initial response
-        // Cache allows ResourceCover and PlayableFiles to use cached data immediately
+        // Step 1: Quick search with Cover for fast initial response
         const rsp = await BApi.resource.searchResources(form, {
           additionalItems: ResourceAdditionalItem.Cover,
           saveSearch: options?.saveSearch,
@@ -144,35 +164,38 @@ export const useResourceSearch = (): UseResourceSearchResult => {
 
         let basicResources = (rsp.data || []) as Resource[];
 
-        console.log(
-          "[useResourceSearch] Phase 1 (Cache) loaded",
-          basicResources.length,
-          "resources. Sample properties:",
-          basicResources.slice(0, 3).map((r) => ({
-            id: r.id,
-            hasProperties: !!r.properties,
-            propertyKeys: r.properties ? Object.keys(r.properties) : [],
-            mediaLibraries: r.mediaLibraries,
-            category: r.category?.name,
-          })),
-        );
-
         // Apply filter if provided
         if (filter) {
           basicResources = filter(basicResources);
         }
 
-        // Update resources based on mode
-        setResources((prev) => {
+        // Write Phase 1 partial entities into the normalized store and update ordered keys.
+        useResourceEntitiesStore.getState().upsertMany(basicResources, { mode: "partial" });
+        const basicKeys = basicResources.map(resourceSelectionKey);
+
+        setResourceKeys((prev) => {
           switch (mode) {
             case "append":
-              return [...prev, ...basicResources];
+              return [...prev, ...basicKeys];
             case "prepend":
-              return [...basicResources, ...prev];
+              return [...basicKeys, ...prev];
             default:
-              return basicResources;
+              return basicKeys;
           }
         });
+
+        if (!keysOnly) {
+          setResourcesState((prev) => {
+            switch (mode) {
+              case "append":
+                return [...prev, ...basicResources];
+              case "prepend":
+                return [...basicResources, ...prev];
+              default:
+                return basicResources;
+            }
+          });
+        }
 
         setResponse({
           listSessionId: form.listSessionId ?? undefined,
@@ -187,7 +210,9 @@ export const useResourceSearch = (): UseResourceSearchResult => {
           setLoadingDetails(true);
 
           const ids = basicResources.map((r) => r.id);
-          const likesBeforeRead = new Map(basicResources.map((r) => [r.id, r.likeCount]));
+          const baselineLikeRevisions = new Map<ResourceSelectionKey, number>(
+            ids.map((id) => [id, getResourceLikeRevision(id)]),
+          );
           const fullRsp = await BApi.resource.getResourcesByKeys({
             ids,
             additionalItems: ResourceAdditionalItem.All,
@@ -195,74 +220,45 @@ export const useResourceSearch = (): UseResourceSearchResult => {
 
           // Check again if this search is still the latest one
           if (currentSearchId !== searchIdRef.current) {
-            console.log(
-              "[useResourceSearch] Phase 2 aborted: searchId mismatch",
-              currentSearchId,
-              "!==",
-              searchIdRef.current,
-            );
-
             return [];
           }
 
           if (!fullRsp.code) {
             let fullResources = (fullRsp.data || []) as Resource[];
 
-            console.log(
-              "[useResourceSearch] Phase 2 (All) loaded",
-              fullResources.length,
-              "resources. Sample properties:",
-              fullResources.slice(0, 3).map((r) => ({
-                id: r.id,
-                hasProperties: !!r.properties,
-                propertyPools: r.properties
-                  ? Object.keys(r.properties).map((pool) => ({
-                      pool,
-                      propIds: Object.keys(r.properties![pool as any] || {}),
-                    }))
-                  : [],
-                mediaLibraries: r.mediaLibraries,
-                category: r.category?.name,
-              })),
-            );
-
             // Apply filter to full resources as well
             if (filter) {
               fullResources = filter(fullResources);
             }
 
-            // For append/prepend mode, we need to replace only the newly added resources
-            const fullResourcesMap = new Map(fullResources.map((r) => [r.id, r]));
-
-            setResources((prev) => {
-              const next = prev.map((r) => {
-                const fresh = fullResourcesMap.get(r.id);
-                if (!fresh) return r;
-                // A visible Phase 1 card may already have accepted a like or a
-                // seen notification after this background read started.
-                if (r.likeCount !== likesBeforeRead.get(r.id)) fresh.likeCount = r.likeCount;
-                if (r.seenInList) fresh.seenInList = true;
-                return fresh;
-              });
-
-              console.log(
-                "[useResourceSearch] Phase 2 setResources: prev refs === next refs?",
-                prev.map((r, i) => r === next[i]),
-              );
-
-              return next;
+            // Merge full details into the normalized store; in keys-only mode this updates
+            // only subscribed card slices without re-rendering ResourceTabContent or Grid.
+            useResourceEntitiesStore.getState().upsertMany(fullResources, {
+              mode: "full",
+              baselineLikeRevisions,
             });
+
+            if (filter) {
+              const allowed = new Set(fullResources.map(resourceSelectionKey));
+              const basicSet = new Set(basicKeys);
+
+              setResourceKeys((prev) =>
+                prev.filter((key) => !basicSet.has(key) || allowed.has(key)),
+              );
+            }
+
+            if (!keysOnly) {
+              const fullIds = new Set(fullResources.map((r) => r.id));
+
+              setResourcesState((prev) =>
+                prev.map((r) => (fullIds.has(r.id) ? (getResourceEntity(r.id) ?? r) : r)),
+              );
+            }
             setLoadingDetails(false);
 
             return fullResources;
           }
 
-          console.log(
-            "[useResourceSearch] Phase 2 API error, code:",
-            fullRsp.code,
-            "message:",
-            fullRsp.message,
-          );
           setLoadingDetails(false);
         }
 
@@ -276,7 +272,7 @@ export const useResourceSearch = (): UseResourceSearchResult => {
         throw error;
       }
     },
-    [],
+    [keysOnly],
   );
 
   const reloadResources = useCallback(
@@ -285,6 +281,9 @@ export const useResourceSearch = (): UseResourceSearchResult => {
       if (ids.length === 0) {
         return;
       }
+      const baselineLikeRevisions = new Map<ResourceSelectionKey, number>(
+        ids.map((id) => [id, getResourceLikeRevision(id)]),
+      );
       const rsp = await BApi.resource.getResourcesByKeys({
         ids,
         additionalItems: ResourceAdditionalItem.All,
@@ -292,34 +291,52 @@ export const useResourceSearch = (): UseResourceSearchResult => {
 
       if (!rsp.code && rsp.data) {
         const updatedResources = rsp.data as Resource[];
-        // After a cache refresh paths can be unchanged while the underlying files were
-        // regenerated/rediscovered. Stamp a token so cover URLs bust the browser cache
-        // and playable-item resolution re-resolves instead of reusing stale state.
-        const reloadToken = options?.forceRefresh ? Date.now() : undefined;
-        const updatedMap = new Map(
-          updatedResources.map((r) => [
-            r.id,
-            reloadToken !== undefined ? { ...r, reloadToken } : r,
-          ]),
-        );
 
-        setResources((prev) => prev.map((r) => updatedMap.get(r.id) ?? r));
+        useResourceEntitiesStore.getState().upsertMany(updatedResources, {
+          mode: "full",
+          bustMedia: options?.forceRefresh,
+          baselineLikeRevisions,
+        });
+
+        if (!keysOnly) {
+          const reloadToken = options?.forceRefresh ? Date.now() : undefined;
+          const updatedMap = new Map(
+            updatedResources.map((r) => {
+              const merged = getResourceEntity(r.id) ?? r;
+
+              return [r.id, reloadToken !== undefined ? { ...merged, reloadToken } : merged];
+            }),
+          );
+
+          setResourcesState((prev) => prev.map((r) => updatedMap.get(r.id) ?? r));
+        }
       }
     },
-    [],
+    [keysOnly],
   );
 
   // Drop resources from the list immediately after they are deleted. reloadResources
   // can't do this: getResourcesByKeys returns nothing for deleted ids, and its
-  // `updatedMap.get(r.id) ?? r` fallback would keep the stale row in the list.
-  const removeResources = useCallback((ids: ResourceSelectionKey[]) => {
-    if (ids.length === 0) {
-      return;
-    }
-    const idSet = new Set(ids);
+  // fallback would keep the stale row in the list.
+  const removeResources = useCallback(
+    (ids: ResourceSelectionKey[]) => {
+      if (ids.length === 0) {
+        return;
+      }
+      const idSet = new Set(ids);
 
-    setResources((prev) => prev.filter((r) => !idSet.has(r.id)));
-  }, []);
+      setResourceKeys((prev) => {
+        const next = prev.filter((key) => !idSet.has(key));
+
+        return next.length === prev.length ? prev : next;
+      });
+      if (!keysOnly) {
+        setResourcesState((prev) => prev.filter((r) => !idSet.has(r.id)));
+      }
+      useResourceEntitiesStore.getState().removeMany(ids);
+    },
+    [keysOnly],
+  );
 
   const localSearchAllResourceKeys = useCallback(async (form: SearchForm) => {
     const response = await BApi.resource.searchAllResourceIds(form);
@@ -367,6 +384,7 @@ export const useResourceSearch = (): UseResourceSearchResult => {
 
   return {
     resources,
+    resourceKeys,
     loading,
     loadingDetails,
     response,
@@ -381,21 +399,13 @@ export const useResourceSearch = (): UseResourceSearchResult => {
 /**
  * Standalone progressive search function for cases where you manage state externally.
  * Useful for simple one-off searches without needing the full hook.
- *
- * @example
- * const [resources, setResources] = useState<Resource[]>([]);
- * progressiveSearch(
- *   { page: 1, pageSize: 20 },
- *   setResources,
- *   (r) => r.filter(res => res.playedAt)
- * );
  */
 export const progressiveSearch = async (
   searchParams: SearchForm,
   setState: React.Dispatch<React.SetStateAction<Resource[]>>,
   filter?: (resources: Resource[]) => Resource[],
 ): Promise<Resource[]> => {
-  // Step 1: Quick search with Cache for fast initial response
+  // Step 1: Quick search with Cover for fast initial response
   const quickRes = await BApi.resource.searchResources(searchParams, {
     additionalItems: ResourceAdditionalItem.Cover,
   });
@@ -406,7 +416,7 @@ export const progressiveSearch = async (
     basicResources = filter(basicResources);
   }
 
-  // Set basic resources immediately for quick display
+  useResourceEntitiesStore.getState().upsertMany(basicResources, { mode: "partial" });
   setState(basicResources);
 
   // Step 2: Fetch full details for the resources
@@ -423,6 +433,7 @@ export const progressiveSearch = async (
       fullResources = filter(fullResources);
     }
 
+    useResourceEntitiesStore.getState().upsertMany(fullResources, { mode: "full" });
     setState(fullResources);
 
     return fullResources;

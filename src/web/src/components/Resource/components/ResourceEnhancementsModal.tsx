@@ -17,6 +17,7 @@ import {
 import { Dayjs } from "dayjs";
 
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
+import { formatResourceProfileName } from "@/utils/resourceProfileDisplayName";
 import {
   Accordion,
   AccordionItem,
@@ -156,7 +157,7 @@ const ConfigureEnhancerButton = ({
           }}
         >
           {profiles.map((profile) => (
-            <ListboxItem key={profile.id!}>{profile.name}</ListboxItem>
+            <ListboxItem key={profile.id!}>{formatResourceProfileName(profile.name, t)}</ListboxItem>
           ))}
         </Listbox>
       </Popover>

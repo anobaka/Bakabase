@@ -10,6 +10,7 @@ import type { SearchFilterGroup } from "@/components/ResourceFilter/models";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { formatResourceProfileName } from "@/utils/resourceProfileDisplayName";
 import {
   AppstoreOutlined,
   CheckOutlined,
@@ -262,9 +263,16 @@ export default function ResourceProfilePage() {
       defaultSourceDeviceId: defaultSourceId,
       onSaved: onCreated,
     });
-  const filtered = profiles.filter((profile) =>
-    profile.name.toLocaleLowerCase().includes(keyword.trim().toLocaleLowerCase()),
-  );
+  const filtered = profiles.filter((profile) => {
+    const q = keyword.trim().toLocaleLowerCase();
+
+    if (!q) return true;
+
+    return (
+      profile.name.toLocaleLowerCase().includes(q) ||
+      formatResourceProfileName(profile.name, t).toLocaleLowerCase().includes(q)
+    );
+  });
   const selected = profiles.find((profile) => profile.id === selectedId);
   const [remoteMetadata, setRemoteMetadata] = useState<{
     key: string;
@@ -636,7 +644,9 @@ export default function ResourceProfilePage() {
                   type="button"
                   onClick={() => setSelectedId(profile.id)}
                 >
-                  <div className="break-words text-sm font-medium">{profile.name}</div>
+                  <div className="break-words text-sm font-medium">
+                    {formatResourceProfileName(profile.name, t)}
+                  </div>
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-default-500">
                     <span className="w-full">
                       {profile.sourceDeviceId
@@ -670,7 +680,9 @@ export default function ResourceProfilePage() {
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-divider pb-5">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="break-words text-lg font-semibold">{selected.name}</h2>
+                      <h2 className="break-words text-lg font-semibold">
+                        {formatResourceProfileName(selected.name, t)}
+                      </h2>
                       <Chip size="sm" variant="flat">
                         {t("resourceProfile.label.priority")} {selected.priority}
                       </Chip>

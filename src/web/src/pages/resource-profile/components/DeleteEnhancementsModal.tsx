@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { DeleteOutlined } from "@ant-design/icons";
 
 import { checkProfileResponse } from "../profileUtils";
+import { formatResourceProfileName } from "@/utils/resourceProfileDisplayName";
 
 import { useProfileModalSave } from "./useProfileModalSave";
 
@@ -104,7 +105,7 @@ const DeleteEnhancementsModal = ({ profile, onDeleted, onDestroyed }: Props) => 
         <div className="text-sm">
           {t("resourceProfile.tip.deleteEnhancementsForProfile")}:{" "}
           <Chip color="primary" size="sm" variant="flat">
-            {profile.name}
+            {formatResourceProfileName(profile.name, t)}
           </Chip>
         </div>
 

@@ -53,7 +53,8 @@ const LocalResourcePage = () => {
     batchPending: boolean;
     requestedIds: Set<string>;
   }>();
-  const resourceOptions = useResourceOptionsStore();
+  const resourceOptionsInitialized = useResourceOptionsStore((s) => s.initialized);
+  const storeSavedSearches = useResourceOptionsStore((s) => s.data.savedSearches);
   const sourcesContext = useResourceSources();
   const localSource = sourcesContext?.sources.find((source) => source.isLocal);
   const searchScope = JSON.stringify([
@@ -69,7 +70,7 @@ const LocalResourcePage = () => {
   currentSearchScopeRef.current = searchScope;
   savedSearchIdsRef.current = new Set(savedSearches.map((search) => search.id));
   const canLoadSearchForms =
-    resourceOptions.initialized && !sourcesContext?.loading && savedSearches.length > 0;
+    resourceOptionsInitialized && !sourcesContext?.loading && savedSearches.length > 0;
   const pendingSearch = usePendingSearchStore((s) => s.pendingSearch);
   const consumePendingSearch = usePendingSearchStore((s) => s.consumePendingSearch);
   const optionsInitialized = useRef(false);
@@ -174,12 +175,12 @@ const LocalResourcePage = () => {
   // Initialize saved tabs and apply incoming searches in one place. An incoming
   // search must win over the default tab, including when options arrive later.
   useEffect(() => {
-    if (!resourceOptions.initialized) return;
+    if (!resourceOptionsInitialized) return;
     let needsInitialTab = false;
 
     if (!optionsInitialized.current) {
       optionsInitialized.current = true;
-      const saved = resourceOptions.data.savedSearches ?? [];
+      const saved = storeSavedSearches ?? [];
 
       setSavedSearches(saved);
       needsInitialTab = saved.length === 0;
@@ -201,8 +202,8 @@ const LocalResourcePage = () => {
       void searchInNewTab(incoming ?? { page: 1, pageSize: 50 });
     }
   }, [
-    resourceOptions.initialized,
-    resourceOptions.data.savedSearches,
+    resourceOptionsInitialized,
+    storeSavedSearches,
     pendingSearch,
     isCreatingTab,
     consumePendingSearch,
@@ -334,7 +335,7 @@ const LocalResourcePage = () => {
     }
   };
 
-  if (!resourceOptions.initialized) {
+  if (!resourceOptionsInitialized) {
     return null;
   }
 

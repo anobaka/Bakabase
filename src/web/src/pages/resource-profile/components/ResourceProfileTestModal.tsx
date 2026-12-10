@@ -11,6 +11,7 @@ import { AiOutlineArrowRight, AiOutlineFile, AiOutlineReload } from "react-icons
 
 import { profileSourceApi } from "../sourceProfiles";
 import { checkProfileResponse, profilePreviewSearch } from "../profileUtils";
+import { formatResourceProfileName } from "@/utils/resourceProfileDisplayName";
 
 import { Modal, Chip, Button, Pagination, Spinner } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
@@ -125,7 +126,9 @@ export default function ResourceProfileTestModal({ profile, isDraft = false, onD
       }
       onDestroyed={onDestroyed}
     >
-      <p className="break-words text-sm font-medium">{profile.name}</p>
+      <p className="break-words text-sm font-medium">
+        {formatResourceProfileName(profile.name, t)}
+      </p>
       <p className="text-xs leading-5 text-default-500">
         {t<string>("resourceProfile.preview.description")}
       </p>

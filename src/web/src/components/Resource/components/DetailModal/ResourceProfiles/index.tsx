@@ -9,11 +9,12 @@ import { useNavigate } from "react-router-dom";
 
 import { Chip, Spinner, Tooltip } from "@/components/bakaui";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
+import { formatResourceProfileName } from "@/utils/resourceProfileDisplayName";
 
 interface Props {
   resourceId: number;
   onClose?: () => void;
-  /** Compact mode: only show chips without label */
+  /** Compact card mode for the detail modal's block layout. */
   compact?: boolean;
 }
 
@@ -47,21 +48,30 @@ const ResourceProfiles = ({ resourceId, onClose, compact = false }: Props) => {
   const handleNavigateToProfile = (profileId: number) => {
     onClose?.();
     if (owner && !owner.isLocal) {
-      navigate(`/resource-profile?sourceDeviceId=${encodeURIComponent(`node:${owner.serverId}:${owner.libraryEpoch}`)}`);
+      navigate(
+        `/resource-profile?sourceDeviceId=${encodeURIComponent(`node:${owner.serverId}:${owner.libraryEpoch}`)}`,
+      );
+
       return;
     }
     navigate(`/resource-profile?highlight=${profileId}`);
   };
 
   if (loading) {
-    return (
+    return compact ? (
+      <div className="flex flex-col gap-2 rounded-xl border border-default-200/60 bg-default-50/50 p-3">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-default-500">
+          <ProfileOutlined />
+          <span>{t("resource.label.resourceProfiles")}</span>
+        </div>
+        <Spinner size="sm" />
+      </div>
+    ) : (
       <div className="flex items-center gap-2">
-        {!compact && (
-          <div className="flex items-center gap-1 text-sm text-default-500 shrink-0">
-            <ProfileOutlined />
-            <span>{t("resource.label.resourceProfiles")}</span>
-          </div>
-        )}
+        <div className="flex items-center gap-1 text-sm text-default-500 shrink-0">
+          <ProfileOutlined />
+          <span>{t("resource.label.resourceProfiles")}</span>
+        </div>
         <Spinner size="sm" />
       </div>
     );
@@ -72,34 +82,60 @@ const ResourceProfiles = ({ resourceId, onClose, compact = false }: Props) => {
     return null;
   }
 
-  return (
-    <div className="flex items-start gap-2">
-      {!compact && (
-        <div className="flex items-center gap-1 text-sm text-default-500 shrink-0 pt-0.5">
-          <ProfileOutlined />
-          <span>{t("resource.label.resourceProfiles")}</span>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center gap-1 flex-1">
-        {profiles.length === 0 ? (
-          <span className="text-sm text-default-400">{t("common.label.none")}</span>
-        ) : (
-          profiles.map((profile) => (
-            <Tooltip key={profile.id} content={t(owner && !owner.isLocal ? "management.profileOnThisDevice" : "resource.tip.clickToViewEditProfile", { device: owner?.name })}>
+  const chips = (
+    <div className="flex flex-wrap items-center gap-1.5 flex-1">
+      {profiles.length === 0 ? (
+        <span className="text-xs text-default-400">{t("common.label.none")}</span>
+      ) : (
+        profiles.map((profile) => {
+          const displayName = formatResourceProfileName(profile.name, t);
+
+          return (
+            <Tooltip
+              key={profile.id}
+              content={t(
+                owner && !owner.isLocal
+                  ? "management.profileOnThisDevice"
+                  : "resource.tip.clickToViewEditProfile",
+                { device: owner?.name },
+              )}
+            >
               <Chip
                 className="cursor-pointer"
                 color="primary"
-                endContent={<RightOutlined className="text-xs" />}
+                endContent={<RightOutlined className="text-[10px]" />}
                 size="sm"
                 variant="flat"
                 onClick={() => handleNavigateToProfile(profile.id!)}
               >
-                {profile.name}
+                {displayName}
               </Chip>
             </Tooltip>
-          ))
-        )}
+          );
+        })
+      )}
+    </div>
+  );
+
+  if (compact) {
+    return (
+      <div className="flex flex-col gap-2 rounded-xl border border-default-200/60 bg-default-50/50 p-3">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-default-500">
+          <ProfileOutlined />
+          <span>{t("resource.label.resourceProfiles")}</span>
+        </div>
+        {chips}
       </div>
+    );
+  }
+
+  return (
+    <div className="flex items-start gap-2">
+      <div className="flex items-center gap-1 text-sm text-default-500 shrink-0 pt-0.5">
+        <ProfileOutlined />
+        <span>{t("resource.label.resourceProfiles")}</span>
+      </div>
+      {chips}
     </div>
   );
 };

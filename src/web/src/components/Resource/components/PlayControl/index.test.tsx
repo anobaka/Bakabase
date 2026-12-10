@@ -49,7 +49,11 @@ vi.mock("@/utils/clientSurface", () => ({
 vi.mock("@/utils/openExternalUrl", () => ({ openExternalUrl: fixture.external }));
 vi.mock("./NoPlayableFilesModal", () => ({ default: () => null }));
 vi.mock("@/stores/options", () => ({
-  useUiOptionsStore: () => ({ data: { resource: { autoSelectFirstPlayableFile: fixture.first } } }),
+  useUiOptionsStore: (selector?: (state: any) => any) => {
+    const state = { data: { resource: { autoSelectFirstPlayableFile: fixture.first } } };
+
+    return selector ? selector(state) : state;
+  },
 }));
 vi.mock("@/stores/remoteAccess", () => ({
   useUserSideActionsRunHere: () => fixture.desktop,

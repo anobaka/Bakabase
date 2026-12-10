@@ -80,7 +80,10 @@ vi.mock("@/components/Resource/components/PlayControl/PlaybackButtons", () => ({
 }));
 vi.mock("@/components/Resource/components/ResourceSourceIcon", () => ({ default: () => null }));
 vi.mock("@/components/BTask", () => ({ BTaskStopButton: () => null }));
-vi.mock("@/components/utils", () => ({ autoBackgroundColor: () => "" }));
+vi.mock("@/components/utils", () => ({
+  autoBackgroundColor: () => "",
+  buildLogger: () => () => {},
+}));
 vi.mock("@/components/bakaui", () => ({
   Button: ({ children }: any) => <button>{children}</button>,
   Chip: ({ children }: any) => <span>{children}</span>,

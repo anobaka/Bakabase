@@ -48,7 +48,7 @@ interface IProps {
   sourceTabId?: string;
   sourceTabName?: string;
   coverRef?: IResourceCoverRef;
-  reload?: (ct?: AbortSignal) => Promise<any>;
+  reload?: (ct?: AbortSignal, options?: { bustMedia?: boolean }) => Promise<any>;
   onResourcesDeleted?: (ids: number[]) => any;
 }
 
@@ -72,7 +72,10 @@ const Operations = ({
         : undefined;
   const { createPortal } = useBakabaseContext();
   const folderAction = useOpenResourceDirectory();
-  const uiOptions = useUiOptionsStore((state) => state.data);
+  const displayOperations = useUiOptionsStore((state) => state.data?.resource?.displayOperations);
+  const showAggregateOperations = useUiOptionsStore(
+    (state) => state.data?.resource?.showAggregateOperations,
+  );
   const [refreshingCache, setRefreshingCache] = useState(false);
 
   const hasCacheData = (resource.dataStates?.length ?? 0) > 0;
@@ -85,14 +88,17 @@ const Operations = ({
 
       if (!rsp.code) {
         toast.success(t<string>("resource.action.refreshCache.success"));
-        await reload?.();
+        await reload?.(undefined, { bustMedia: true });
       }
     } finally {
       setRefreshingCache(false);
     }
   };
 
-  const { showAggregate, directOperations } = resolveCoverOperations(uiOptions?.resource);
+  const { showAggregate, directOperations } = resolveCoverOperations({
+    displayOperations,
+    showAggregateOperations,
+  });
 
   const openBrowserPlayer = useResourceBrowserPlayer();
   const showResourceMediaPlayer = () => openBrowserPlayer(resource);
@@ -166,7 +172,9 @@ const Operations = ({
         : t<string>("resource.operation.pin"),
       color: resource.pinned ? "warning" : undefined,
       onAction: () => {
-        BApi.resource.pinResource(resource.id, { pin: !resource.pinned }).then(() => reload?.());
+        BApi.resource
+          .pinResource(resource.id, { pin: !resource.pinned })
+          .then(() => reload?.(undefined, { bustMedia: false }));
       },
     },
     ...(resource.path
@@ -325,6 +333,8 @@ const Operations = ({
   );
 };
 
-Operations.displayName = "Operations";
+const OperationsMemo = React.memo(Operations);
 
-export default Operations;
+OperationsMemo.displayName = "Operations";
+
+export default OperationsMemo;

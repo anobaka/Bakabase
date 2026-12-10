@@ -10,6 +10,7 @@ import { InfoCircleOutlined, RightOutlined, SettingOutlined } from "@ant-design/
 
 import { Button, Chip, Modal, Spinner } from "@/components/bakaui";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
+import { formatResourceProfileName } from "@/utils/resourceProfileDisplayName";
 
 type Props = {
   resourceId: number;
@@ -122,7 +123,7 @@ const NoPlayableFilesModal = ({ resourceId, hasPath = true, onDestroyed }: Props
                       variant="flat"
                       onClick={() => handleNavigateToProfile(profile.id)}
                     >
-                      {profile.name}
+                      {formatResourceProfileName(profile.name, t)}
                     </Chip>
                   ))}
                 </div>

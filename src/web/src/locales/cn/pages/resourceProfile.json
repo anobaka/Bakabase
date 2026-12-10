@@ -361,5 +361,6 @@
   "resourceProfile.processing.phase.EnhancementComputed": "增强结果已生成",
   "resourceProfile.processing.currentResource": "当前资源",
   "resourceProfile.processing.phase.WaitingForWorker": "所选设备正在处理",
-  "resourceProfile.processing.stepProcessed": "已处理 {{count}} 项"
+  "resourceProfile.processing.stepProcessed": "已处理 {{count}} 项",
+  "resourceProfile.legacyMigratedName": "来自 {{name}} 的配置"
 }

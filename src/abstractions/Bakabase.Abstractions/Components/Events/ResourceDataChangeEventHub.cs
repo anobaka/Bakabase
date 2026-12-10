@@ -9,15 +9,24 @@ public class ResourceDataChangeEventHub : IResourceDataChangeEvent, IResourceDat
     public event Action<ResourceRemovedEventArgs>? OnResourceRemoved;
     public event Action<ResourceCoverChangedEventArgs>? OnResourceCoverChanged;
 
-    public void PublishResourceChanged(int resourceId)
+    public void PublishResourceChanged(
+        int resourceId,
+        ResourceDataChangeScope scope = ResourceDataChangeScope.Metadata,
+        ResourceChangePatch? patch = null)
     {
         OnResourceDataChanged?.Invoke(new ResourceDataChangedEventArgs
         {
-            ResourceIds = [resourceId]
+            ResourceIds = [resourceId],
+            Scope = scope,
+            Patches = patch is null ? null : new Dictionary<int, ResourceChangePatch> { [resourceId] = patch },
         });
     }
 
-    public void PublishResourcesChanged(IEnumerable<int> resourceIds, bool showIndexNotification = true)
+    public void PublishResourcesChanged(
+        IEnumerable<int> resourceIds,
+        bool showIndexNotification = true,
+        ResourceDataChangeScope scope = ResourceDataChangeScope.Metadata,
+        IReadOnlyDictionary<int, ResourceChangePatch>? patches = null)
     {
         var ids = resourceIds as IReadOnlyCollection<int> ?? resourceIds.ToList();
         if (ids.Count > 0)
@@ -25,7 +34,9 @@ public class ResourceDataChangeEventHub : IResourceDataChangeEvent, IResourceDat
             OnResourceDataChanged?.Invoke(new ResourceDataChangedEventArgs
             {
                 ResourceIds = ids,
-                ShowIndexNotification = showIndexNotification
+                ShowIndexNotification = showIndexNotification,
+                Scope = scope,
+                Patches = patches,
             });
         }
     }
