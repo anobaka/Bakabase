@@ -79,6 +79,7 @@ export type FileExplorerEntryProps = ExplorerRowPresentation & {
   afterPlayedFirstFile?: (entry: Entry) => void;
   onActivateFile?: (relativePath: string) => void;
   fileActionIcon?: React.ReactNode;
+  renderFileOverlay?: (relativePath: string) => React.ReactNode;
   /** The grid consumes the root model directly, bypassing recursive list rows. */
   externalChildren?: boolean;
 
@@ -106,6 +107,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     afterPlayedFirstFile,
     onActivateFile,
     fileActionIcon,
+    renderFileOverlay,
     externalChildren,
     getEntryBadges, getEntryHighlight, getEntryDropProps, onInspectEntry,
     renderAfterName,
@@ -362,6 +364,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
         return (
           <DirectoryEntryButton
             key={e.id}
+            endContent={renderFileOverlay?.(e.path)}
             expanded={false}
             fileActionIcon={fileActionIcon}
             isDirectory={false}
@@ -383,6 +386,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
           afterPlayedFirstFile={afterPlayedFirstFile}
           onActivateFile={onActivateFile}
           fileActionIcon={fileActionIcon}
+          renderFileOverlay={renderFileOverlay}
           capabilities={capabilities}
           entry={e}
           expandable={expandable}
@@ -414,6 +418,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
       afterPlayedFirstFile,
       onActivateFile,
       fileActionIcon,
+      renderFileOverlay,
       capabilities,
       filter,
       switchSelective,
@@ -709,6 +714,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     >
       {!entryRef.current.isRoot && onActivateFile && (
         <DirectoryEntryButton
+          endContent={!entry.isDirectoryOrDrive ? renderFileOverlay?.(entry.path) : undefined}
           expanded={entry.expanded}
           fileActionIcon={fileActionIcon}
           fileCount={entry.fileCount}

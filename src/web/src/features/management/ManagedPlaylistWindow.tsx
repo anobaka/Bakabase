@@ -10,6 +10,7 @@ import type { MediaPlayerEntry } from "@/components/MediaPlayer/types";
 import MediaPlayer from "@/components/MediaPlayer";
 import { Button, Spinner } from "@/components/bakaui";
 import { IwFsType } from "@/sdk/constants";
+import { formatFederationError } from "@/core/federationErrors";
 
 type Cursor = { item: number; offset: number };
 
@@ -61,7 +62,7 @@ export default function ManagedPlaylistWindow({
         setPage(response.data);
       })
       .catch((failure) => {
-        if (!cancelled) setError(String(failure));
+        if (!cancelled) setError(formatFederationError(failure, "mediaPlayer.filesFailed", t));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

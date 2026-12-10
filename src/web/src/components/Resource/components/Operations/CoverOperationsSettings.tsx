@@ -10,6 +10,7 @@ import {
   VideoCameraAddOutlined,
 } from "@ant-design/icons";
 import { AiOutlinePicture } from "react-icons/ai";
+import { LuImagePlus } from "react-icons/lu";
 import { useTranslation } from "react-i18next";
 
 import { resolveCoverOperations, updateCoverShortcut } from "./coverOperations";
@@ -29,6 +30,7 @@ export default function CoverOperationsSettings({ options, onChange }: Props) {
     { key: "openFolder", icon: <FolderOpenOutlined />, label: "resource.display.openFolder" },
     { key: "enhancements", icon: <FireOutlined />, label: "resource.display.enhancements" },
     { key: "preview", icon: <AiOutlinePicture />, label: "resource.display.preview" },
+    { key: "changeCover", icon: <LuImagePlus />, label: "resource.operation.changeCover" },
     {
       key: "addToPlaylist",
       icon: <VideoCameraAddOutlined />,

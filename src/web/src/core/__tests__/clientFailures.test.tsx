@@ -6,6 +6,8 @@ import { readClientFailure, reportClientFailure } from "../clientFailures";
 import i18n from "@/i18n";
 import enCommon from "@/locales/en/common.json";
 import cnCommon from "@/locales/cn/common.json";
+import enFederation from "@/locales/en/pages/federation.json";
+import cnFederation from "@/locales/cn/pages/federation.json";
 import { ClientForwardingFailure, ClientForwardingFailureLabel } from "@/sdk/constants";
 
 const toast = vi.hoisted(() => ({ warning: vi.fn(), danger: vi.fn() }));
@@ -20,7 +22,10 @@ describe("the relay's own refusals", () => {
   beforeAll(async () => {
     await i18n.init({
       lng: "en",
-      resources: { en: { translation: enCommon }, cn: { translation: cnCommon } },
+      resources: {
+        en: { translation: { ...enCommon, ...enFederation } },
+        cn: { translation: { ...cnCommon, ...cnFederation } },
+      },
       interpolation: { escapeValue: false },
     });
   });
@@ -95,5 +100,48 @@ describe("the relay's own refusals", () => {
       expect((enCommon as Record<string, string>)[key]).not.toMatch(/client/i);
       expect((cnCommon as Record<string, string>)[key]).not.toMatch(/客户端/);
     }
+  });
+
+  it.each([
+    ["cn", cnFederation],
+    ["en", enFederation],
+  ] as const)(
+    "translates MetadataRefreshPending into a localized warning toast in %s",
+    async (language, words) => {
+      await i18n.changeLanguage(language);
+      const response = new Response(null, { status: 503 });
+      const error = {
+        error: {
+          code: "MetadataRefreshPending",
+          message:
+            "The latest resource data is still syncing. The current view is retained; refresh before submitting the change again.",
+          retryable: true,
+        },
+      };
+
+      expect(reportClientFailure(response, error)).toBe(true);
+      expect(toast.warning).toHaveBeenCalledExactlyOnceWith({
+        title: words["federation.error.syncingTitle"],
+        description: words["federation.error.MetadataRefreshPending"],
+      });
+      expect(toast.danger).not.toHaveBeenCalled();
+    },
+  );
+
+  it("translates other federation error codes into localized danger toasts", async () => {
+    await i18n.changeLanguage("cn");
+    const response = new Response(null, { status: 503 });
+    const error = {
+      error: {
+        code: "ManagedSourceUnavailable",
+        message: "The device is unavailable.",
+      },
+    };
+
+    expect(reportClientFailure(response, error)).toBe(true);
+    expect(toast.danger).toHaveBeenCalledExactlyOnceWith({
+      title: cnFederation["federation.error.requestFailedTitle"],
+      description: cnFederation["federation.error.ManagedSourceUnavailable"],
+    });
   });
 });

@@ -17,7 +17,7 @@ import { sharingNeeded, twoWayConfirmation } from "../viewModels";
 
 import DataSyncDialog from "./DataSyncDialog";
 import InlineConfirmation from "./InlineConfirmation";
-import { buttonClass, DataSyncErrorNotice, primaryClass } from "./common";
+import { buttonClass, DataSyncErrorNotice, primaryClass, taskFailureText } from "./common";
 
 import {
   DataSyncFirstSyncAction,
@@ -282,7 +282,9 @@ export default function FirstSyncPreview({
               data-testid="data-sync-review-failed"
               role="alert"
             >
-              {t("dataSync.review.failed", { reason: task?.error || "" })}
+              {t("dataSync.review.failed", {
+                reason: taskFailureText(t, task?.task, t("dataSync.error.server")),
+              })}
             </p>
           )}
           <PreviewGroups

@@ -9,6 +9,10 @@ import {
 
 import BApi from "@/sdk/BApi";
 import envConfig from "@/config/env";
+import {
+  translateFederationErrorCode,
+  translateWithFallback,
+} from "@/core/federationErrors";
 import { analyticsRequestHeaders } from "@/services/analyticsContext";
 import { PropertyPool, ResourceAdditionalItem } from "@/sdk/constants";
 
@@ -104,7 +108,10 @@ export async function getManagementSources(signal?: AbortSignal): Promise<Manage
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
   const body = await response.json();
 
-  if (!Array.isArray(body.sources)) throw new Error("Invalid management sources");
+  if (!Array.isArray(body.sources))
+    throw new Error(
+      translateWithFallback("management.error.invalidSources", "Invalid management sources"),
+    );
 
   return body.sources;
 }
@@ -119,7 +126,13 @@ export async function setMetadataSyncPaused(source: ManagementSource, paused: bo
   });
 
   if ((response as Envelope<unknown>)?.code)
-    throw new Error((response as Envelope<unknown>).message || "Unable to update sync settings");
+    throw new Error(
+      (response as Envelope<unknown>).message ||
+        translateWithFallback(
+          "management.error.updateSyncSettingsFailed",
+          "Unable to update sync settings",
+        ),
+    );
 }
 
 /** An immutable binding to the owner. No global SDK URL, selection or credentials are changed. */
@@ -227,15 +240,20 @@ export function ownerClient(source: ManagementSource) {
       );
       const payload = await response.json().catch(() => undefined);
 
-      if (!response.ok)
+      if (!response.ok) {
+        const code = payload?.code ?? payload?.error?.code;
+        const translated = typeof code === "string" ? translateFederationErrorCode(code) : undefined;
+
         throw Object.assign(
           new Error(
-            payload?.message ||
+            translated ||
+              payload?.message ||
               payload?.error?.message ||
               `${response.status} ${response.statusText}`,
           ),
-          { code: payload?.code ?? payload?.error?.code },
+          { code },
         );
+      }
       result = payload;
     }
     if (result?.code) throw new Error(result.message || String(result.code));

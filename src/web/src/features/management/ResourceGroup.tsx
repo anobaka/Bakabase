@@ -8,6 +8,7 @@ import { ResourceEditor } from "./ResourceEditor";
 import OwnedResourcePlay from "./OwnedResourcePlay";
 
 import { Button, Spinner } from "@/components/bakaui";
+import { formatFederationError, translateFederationErrorCode } from "@/core/federationErrors";
 
 const pageSize = 30;
 
@@ -46,7 +47,7 @@ export function ResourceGroup({ source, keyword }: { source: ManagementSource; k
       .catch((reason) => {
         if (sequence === searchSequence.current) {
           setResources([]);
-          setError(String(reason));
+          setError(formatFederationError(reason, "federation.error.network", t));
         }
       })
       .finally(() => {
@@ -81,7 +82,8 @@ export function ResourceGroup({ source, keyword }: { source: ManagementSource; k
       </header>
       {!source.available ? (
         <p className="p-4 text-sm text-warning" role="status">
-          {t("management.unavailable")} {source.error}
+          {t("management.unavailable")}{" "}
+          {translateFederationErrorCode(source.errorCode, t) ?? source.error}
         </p>
       ) : error ? (
         <div className="p-4 text-sm text-danger" role="alert">

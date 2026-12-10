@@ -17,10 +17,12 @@ import {
   VideoCameraAddOutlined,
 } from "@ant-design/icons";
 import { AiOutlinePicture } from "react-icons/ai";
+import { LuImagePlus } from "react-icons/lu";
 
 import { resolveCoverOperations } from "./coverOperations";
 
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
+import ChangeCoverModal from "@/components/Resource/components/ChangeCoverModal";
 import ResourceEnhancementsModal from "@/components/Resource/components/ResourceEnhancementsModal.tsx";
 import { openMovePanel } from "@/stores/resourceMovePanel";
 import { getKnownMoveBlockReason } from "@/components/Resource/resourceMoveEligibility";
@@ -213,6 +215,22 @@ const Operations = ({
             label: t<string>("resource.operation.preview"),
             onAction: showResourceMediaPlayer,
           },
+          ...(!resource.isFile
+            ? [
+                {
+                  key: "changeCover",
+                  icon: <LuImagePlus />,
+                  label: t<string>("resource.operation.changeCover"),
+                  onAction: () =>
+                    createPortal(ChangeCoverModal, {
+                      resource,
+                      owner,
+                      api: BApi,
+                      onCoverChanged: () => reload?.(undefined, { bustMedia: true }),
+                    }),
+                },
+              ]
+            : []),
         ]
       : []),
     {

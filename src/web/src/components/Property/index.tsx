@@ -65,7 +65,7 @@ const Property = ({
     return (
       <div className={`${styles.bottom} mt-1 pt-1 flex flex-wrap gap-2`}>
         <Tooltip
-          content={t<string>("{{count}} values", {
+          content={t<string>("property.valueCount", {
             count: property.valueCount,
           })}
           placement={"bottom"}
@@ -118,7 +118,7 @@ const Property = ({
       }}
     >
       <Modal
-        title={t<string>("Delete a property")}
+        title={t<string>("property.delete.title")}
         visible={removeConfirmingDialogVisible}
         onClose={() => setRemoveConfirmingDialogVisible(false)}
         onOk={async () => {
@@ -126,7 +126,7 @@ const Property = ({
           onRemoved?.();
         }}
       >
-        {t<string>("This operation can not be undone, are you sure?")}
+        {t<string>("property.delete.confirm")}
       </Modal>
       <div className={`${styles.line1} flex item-center justify-between gap-1`}>
         <div className={`${styles.left}`}>

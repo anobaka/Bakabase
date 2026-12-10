@@ -185,7 +185,7 @@ const ThirdParty = ({
       </div>
       <div className="grid grid-cols-2 gap-4">
         <Input
-          label="Max Concurrency"
+          label={t<string>("thirdPartyConfig.label.maxConcurrency")}
           size="sm"
           type="number"
           value={String(options.maxConcurrency || 1)}
@@ -197,7 +197,7 @@ const ThirdParty = ({
           }}
         />
         <Input
-          label="Request Interval (ms)"
+          label={t<string>("thirdPartyConfig.label.requestInterval")}
           size="sm"
           type="number"
           value={String(options.requestInterval ?? 1000)}
@@ -216,7 +216,7 @@ const ThirdParty = ({
       />
       <div>
         <Input
-          label="Naming Convention"
+          label={t<string>("thirdPartyConfig.label.namingConvention")}
           size="sm"
           value={options.namingConvention || ""}
           onValueChange={(v) => {
@@ -229,7 +229,7 @@ const ThirdParty = ({
       </div>
       <div className="grid grid-cols-2 gap-4">
         <Input
-          label="Max Retries"
+          label={t<string>("thirdPartyConfig.label.maxRetries")}
           size="sm"
           type="number"
           value={String(options.maxRetries || 0)}
@@ -416,7 +416,7 @@ const ThirdParty = ({
           </div>
           <div>
             <Input
-              label="Auto Buy Threshold"
+              label={t<string>("thirdPartyConfig.label.autoBuyThreshold")}
               size="sm"
               type="number"
               value={String(tmpSoulPlusOptions.autoBuyThreshold || 0)}
@@ -467,7 +467,7 @@ const ThirdParty = ({
           </div>
           <div className="grid grid-cols-2 gap-4">
             <Input
-              label="Max Concurrency"
+              label={t<string>("thirdPartyConfig.label.maxConcurrency")}
               size="sm"
               type="number"
               value={String(tmpBangumiOptions.maxConcurrency || 1)}
@@ -479,7 +479,7 @@ const ThirdParty = ({
               }}
             />
             <Input
-              label="Request Interval (ms)"
+              label={t<string>("thirdPartyConfig.label.requestInterval")}
               size="sm"
               type="number"
               value={String(tmpBangumiOptions.requestInterval ?? 1000)}
@@ -627,7 +627,7 @@ const ThirdParty = ({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <Input
-              label="Max Concurrency"
+              label={t<string>("thirdPartyConfig.label.maxConcurrency")}
               size="sm"
               type="number"
               value={String(tmpTmdbOptions.maxConcurrency || 1)}
@@ -639,7 +639,7 @@ const ThirdParty = ({
               }}
             />
             <Input
-              label="Request Interval (ms)"
+              label={t<string>("thirdPartyConfig.label.requestInterval")}
               size="sm"
               type="number"
               value={String(tmpTmdbOptions.requestInterval ?? 1000)}

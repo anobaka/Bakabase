@@ -90,7 +90,7 @@ const FallbackCover = ({ id, name, afterClearingCache }: Props) => {
                     toast.success(t<string>("resource.action.refreshCache.success"));
                   }
                 } catch (err) {
-                  toast.danger("Failed");
+                  toast.danger(t<string>("status.failed"));
                 }
               }}
             >

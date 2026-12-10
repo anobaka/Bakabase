@@ -11542,10 +11542,20 @@ export interface BakabaseServiceModelsInputRemoteAccessRequirePairingInputModel 
   require: boolean;
 }
 
+export interface BakabaseServiceModelsInputResourceCoverSaveFromFileInputModel {
+  filePath: string;
+  /** [1: Replace, 2: Prepend] */
+  saveMode: BakabaseInsideWorldModelsConstantsCoverSaveMode;
+}
+
 export interface BakabaseServiceModelsInputResourceCoverSaveInputModel {
   base64String: string;
   /** [1: Replace, 2: Prepend] */
   saveMode: BakabaseInsideWorldModelsConstantsCoverSaveMode;
+}
+
+export interface BakabaseServiceModelsInputResourceDeleteFilesInputModel {
+  filePaths: string[];
 }
 
 export interface BakabaseServiceModelsInputResourceMaterializeInputModel {
@@ -21187,6 +21197,63 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
       this.request<BootstrapModelsResponseModelsBaseResponse, any>({
         path: `/resource/${id}/cover`,
         method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource
+     * @name GetResourceCoverCandidates
+     * @request GET:/resource/{id}/cover/candidates
+     */
+    getResourceCoverCandidates: (id: number, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsListResponse1SystemString, any>({
+        path: `/resource/${id}/cover/candidates`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource
+     * @name SaveCoverFromFile
+     * @request PUT:/resource/{id}/cover/from-file
+     */
+    saveCoverFromFile: (
+      id: number,
+      data: BakabaseServiceModelsInputResourceCoverSaveFromFileInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/resource/${id}/cover/from-file`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource
+     * @name DeleteResourceFiles
+     * @request POST:/resource/{id}/files/delete
+     */
+    deleteResourceFiles: (
+      id: number,
+      data: BakabaseServiceModelsInputResourceDeleteFilesInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/resource/${id}/files/delete`,
+        method: "POST",
         body: data,
         type: ContentType.Json,
         format: "json",

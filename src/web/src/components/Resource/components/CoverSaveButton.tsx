@@ -15,8 +15,8 @@ type Props = {
 };
 
 const modeTips: Record<CoverSaveMode, string> = {
-  [CoverSaveMode.Prepend]: "As the first cover",
-  [CoverSaveMode.Replace]: "Current covers will be discard",
+  [CoverSaveMode.Prepend]: "resource.coverSave.prependTip",
+  [CoverSaveMode.Replace]: "resource.coverSave.replaceTip",
 };
 const CoverSaveButton = (props: Props) => {
   const BApi = useResourceApi();
@@ -31,7 +31,7 @@ const CoverSaveButton = (props: Props) => {
     <Tooltip
       content={
         <div className={"flex flex-col gap-2 p-2"}>
-          <div>{t<string>("Please select mode")}</div>
+          <div>{t<string>("resource.coverSave.selectMode")}</div>
           {coverSaveModes.map((c) => {
             return (
               <div key={c.value} className={"flex items-center gap-2"}>
@@ -67,8 +67,8 @@ const CoverSaveButton = (props: Props) => {
                 base64String: getDataURL(),
                 saveMode,
               })
-              .then((r) => {
-                toast.success(t<string>("Saved"));
+              .then(() => {
+                toast.success(t<string>("resource.coverSave.saved"));
               });
           }
         }}
@@ -76,10 +76,10 @@ const CoverSaveButton = (props: Props) => {
         {externalDisabled
           ? disabledReason
           : saveMode == undefined
-            ? t<string>("Please select cover save mode first")
+            ? t<string>("resource.coverSave.selectModeFirst")
             : saveMode == CoverSaveMode.Prepend
-              ? t<string>("Prepend to covers")
-              : t<string>("Replace cover")}
+              ? t<string>("resource.coverSave.prepend")
+              : t<string>("resource.coverSave.replace")}
       </Button>
     </Tooltip>
   );

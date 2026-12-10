@@ -6,6 +6,7 @@ import { HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/s
 import delay from "delay";
 import { v4 as uuidv4 } from "uuid";
 
+import i18next from "i18next";
 import { toast } from "../bakaui";
 
 import { buildLogger } from "@/components/utils";
@@ -183,7 +184,7 @@ export const UIHubConnection = () => {
 
     conn.on("GetResponse", (rsp) => {
       if (rsp.code == 0) {
-        toast.success("Success");
+        toast.success(i18next.t("status.success", "Success"));
       } else {
         toast.danger(`[${rsp.code}]${rsp.message}`);
       }

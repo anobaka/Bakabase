@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 
 import { useConfiguredMediaLibraryChoices } from "./mediaLibraryChoiceOrder";
 import { ownerClient, type ManagementSource } from "./api";
+import { formatFederationError } from "@/core/federationErrors";
 
 import { Button, Modal, Spinner } from "@/components/bakaui";
 import { useResourceOptionsStore } from "@/stores/options";
@@ -91,7 +92,7 @@ export function ResourceEditor({
           .map((library) => library.id),
       );
     } catch (reason) {
-      setError(String(reason));
+      setError(formatFederationError(reason, "federation.error.network", t));
     } finally {
       setLoading(false);
     }

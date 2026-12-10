@@ -19,6 +19,8 @@ export interface ThumbnailBrowserProps extends ExplorerRowPresentation {
   onContextMenu?: (event: MouseEvent, path: string) => void;
   selectedPaths?: readonly string[];
   renderDetails?: (entry: ThumbnailEntry) => ReactNode;
+  renderFileOverlay?: (entry: ThumbnailEntry) => ReactNode;
+  fileActionIcon?: ReactNode;
   singleClickActivation: boolean;
   getThumbnailUrl?: (entry: ThumbnailEntry) => string | null | undefined;
   folderThumbnails?: boolean;

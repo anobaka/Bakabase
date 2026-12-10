@@ -1,6 +1,10 @@
 using Bakabase.Service.Services.Telemetry;
 using System;
+using Bakabase.Abstractions.Components.Configuration;
+using Bakabase.Abstractions.Components.FileSystem;
 using Bakabase.Abstractions.Components.Identity;
+using Bakabase.Service.Components.Federation;
+using Bootstrap.Components.Storage;
 using System.Threading;
 using System.Collections.Generic;
 using System.IO;
@@ -1012,6 +1016,138 @@ public partial class ResourceController(
         var data = Convert.FromBase64String(model.Base64String.Split(',')[1]);
         await service.SaveCover(id, data, model.SaveMode);
         return BaseResponseBuilder.Ok;
+    }
+
+    [HttpGet("{id:int}/cover/candidates")]
+    [SwaggerOperation(OperationId = "GetResourceCoverCandidates")]
+    [RemoteAccessible]
+    public async Task<ListResponse<string>> GetCoverCandidates(int id,
+        [FromServices] IUserStoragePolicy storagePolicy, CancellationToken ct)
+    {
+        var resource = await service.Get(id, ResourceAdditionalItem.None);
+        if (resource == null) return ListResponseBuilder<string>.NotFound;
+        if (!resource.HasLocalPath || string.IsNullOrWhiteSpace(resource.Path))
+            return new ListResponse<string>([]);
+        storagePolicy.EnsurePathAllowed(resource.Path);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(resource.Path));
+        if (!System.IO.File.Exists(root) && !Directory.Exists(root))
+            return new ListResponse<string>([]);
+
+        const int maxCandidates = 5000;
+        var results = new List<string>();
+        if (Directory.Exists(root))
+        {
+            var files = Directory.EnumerateFiles(root, "*", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                AttributesToSkip = FileAttributes.ReparsePoint
+            });
+            foreach (var file in files)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!InternalOptions.ImageExtensions.Contains(Path.GetExtension(file),
+                        StringComparer.OrdinalIgnoreCase)) continue;
+                if (!storagePolicy.IsPathAllowed(file)) continue;
+                results.Add(file.StandardizePath()!);
+                if (results.Count >= maxCandidates) break;
+            }
+            results.Sort(StringComparer.OrdinalIgnoreCase);
+        }
+        else if (InternalOptions.ImageExtensions.Contains(Path.GetExtension(root), StringComparer.OrdinalIgnoreCase) &&
+                 storagePolicy.IsPathAllowed(root))
+        {
+            results.Add(root.StandardizePath()!);
+        }
+
+        return new ListResponse<string>(results);
+    }
+
+    [HttpPut("{id:int}/cover/from-file")]
+    [SwaggerOperation(OperationId = "SaveCoverFromFile")]
+    [RemoteAccessible]
+    public async Task<BaseResponse> SaveCoverFromFile(int id,
+        [FromBody] ResourceCoverSaveFromFileInputModel model,
+        [FromServices] IUserStoragePolicy storagePolicy, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(model?.FilePath) || model.FilePath.Length > 4096 ||
+            !Enum.IsDefined(model.SaveMode))
+            return BaseResponseBuilder.BuildBadRequest("Choose an image file from this resource.");
+
+        var resource = await service.Get(id, ResourceAdditionalItem.None);
+        if (resource == null) return BaseResponseBuilder.NotFound;
+        if (!ManagedLibraryResourceFiles.IsWithin(resource, model.FilePath) || !System.IO.File.Exists(model.FilePath))
+            return BaseResponseBuilder.BuildBadRequest("Choose an image file belonging to this resource.");
+        if (!InternalOptions.ImageExtensions.Contains(Path.GetExtension(model.FilePath),
+                StringComparer.OrdinalIgnoreCase))
+            return BaseResponseBuilder.BuildBadRequest("Only image files can be used as a cover.");
+
+        storagePolicy.EnsurePathAllowed(model.FilePath);
+        var bytes = await System.IO.File.ReadAllBytesAsync(model.FilePath, ct);
+        await service.SaveCover(id, bytes, model.SaveMode);
+        return BaseResponseBuilder.Ok;
+    }
+
+    [HttpPost("{id:int}/files/delete")]
+    [SwaggerOperation(OperationId = "DeleteResourceFiles")]
+    [RemoteAccessible]
+    public async Task<BaseResponse> DeleteResourceFiles(int id,
+        [FromBody] ResourceDeleteFilesInputModel model,
+        [FromServices] IUserStoragePolicy storagePolicy, CancellationToken ct)
+    {
+        if (model?.FilePaths is not { Length: > 0 and <= 100 })
+            return BaseResponseBuilder.BuildBadRequest("Choose between 1 and 100 files to delete.");
+
+        var resource = await service.Get(id, ResourceAdditionalItem.None);
+        if (resource == null) return BaseResponseBuilder.NotFound;
+        if (!resource.HasLocalPath || resource.IsFile || string.IsNullOrWhiteSpace(resource.Path) ||
+            !Directory.Exists(resource.Path))
+            return BaseResponseBuilder.BuildBadRequest("Files can only be deleted from a directory resource.");
+
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(resource.Path));
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var targets = new List<string>(model.FilePaths.Length);
+        foreach (var path in model.FilePaths)
+        {
+            if (string.IsNullOrWhiteSpace(path) || path.Length > 4096 ||
+                !ManagedLibraryResourceFiles.IsWithin(resource, path))
+                return BaseResponseBuilder.BuildBadRequest("Choose files belonging to this resource.");
+            var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            if (string.Equals(full, root, comparison) || !System.IO.File.Exists(full))
+                return BaseResponseBuilder.BuildBadRequest("Choose existing files inside this resource.");
+            storagePolicy.EnsureTreeMutationAllowed(full);
+            targets.Add(full);
+        }
+
+        var errors = new List<string>();
+        var deletedAny = false;
+        foreach (var target in targets.Distinct(OperatingSystem.IsWindows()
+                     ? StringComparer.OrdinalIgnoreCase
+                     : StringComparer.Ordinal))
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                if (System.IO.File.Exists(target))
+                {
+                    FileUtils.Delete(target, false, true);
+                    deletedAny = true;
+                }
+            }
+            catch (Exception e)
+            {
+                errors.Add($"[{Path.GetFileName(target)}] {e.Message}");
+            }
+        }
+
+        if (deletedAny)
+        {
+            await service.RefreshResourceCache(id, ct);
+        }
+
+        return errors.Count > 0
+            ? BaseResponseBuilder.Build(ResponseCode.SystemError, string.Join(Environment.NewLine, errors))
+            : BaseResponseBuilder.Ok;
     }
 
     [HttpPost("{id:int}/likes")]

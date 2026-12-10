@@ -44,6 +44,7 @@ function Thumbnail({ entry, url }: { entry: ThumbnailEntry; url?: string | null 
 export default function ThumbnailGrid({
   entries, size, onSizeChange, width, height, initialTop, onScrollTop, onNaturalHeight, focusPath, onFocusPath,
   selectedPaths, onSelect, onActivate, onNavigate, onContextMenu, getThumbnailUrl, folderThumbnails, renderDetails,
+  renderFileOverlay, fileActionIcon,
   getEntryBadges, getEntryHighlight, getEntryDropProps, onInspectEntry, singleClickActivation,
 }: GridProps) {
   const { t } = useTranslation();
@@ -82,7 +83,17 @@ export default function ThumbnailGrid({
 
   useLayoutEffect(() => {
     list.current?.recomputeRowHeights();
-  }, [fileHeight, folderHeight, fileHeader, folderColumns, fileColumns, entries]);
+    list.current?.forceUpdateGrid();
+  }, [
+    fileHeight,
+    folderHeight,
+    fileHeader,
+    folderColumns,
+    fileColumns,
+    entries,
+    selectedPaths,
+    renderFileOverlay,
+  ]);
 
   useLayoutEffect(() => {
     const target = items.findIndex(item => item.path === focusPath);
@@ -209,9 +220,18 @@ export default function ThumbnailGrid({
                   <span className="thumbnail-name">{entry.name}</span>
                   {entry.isDirectory && entry.fileCount != null && <small>{t("fileExplorer.row.fileCount", { count: entry.fileCount })}</small>}
                   {selected ? <LuCheck aria-hidden /> : entry.isDirectory ? (singleClickActivation && <LuChevronRight aria-hidden />) :
-                    singleClickActivation && onActivate ? <LuPlayCircle aria-hidden /> : null}
+                    singleClickActivation && onActivate ? (fileActionIcon ?? <LuPlayCircle aria-hidden />) : null}
                 </span>
               </Button>
+              {!entry.isDirectory && renderFileOverlay && (
+                <div
+                  className="thumbnail-card-overlay"
+                  onClick={(event) => event.stopPropagation()}
+                  onDoubleClick={(event) => event.stopPropagation()}
+                >
+                  {renderFileOverlay(entry)}
+                </div>
+              )}
               {entry.isDirectory && !singleClickActivation && <Button isIconOnly size="sm" variant="light"
                 className="thumbnail-enter" aria-label={`${t("fileExplorer.shortcut.enterDirectory")} ${entry.name}`}
                 onClick={event => { event.stopPropagation(); onNavigate(entry.path, event); }}><LuChevronRight /></Button>}
@@ -231,6 +251,7 @@ export default function ThumbnailGrid({
   return (
     <div ref={grid} data-thumbnail-grid="" onKeyDownCapture={moveFocus}>
       {rowCount > 0 ? <List ref={list} width={width} height={height} overscanRowCount={2}
+        entries={entries} selectedPaths={selectedPaths} renderFileOverlay={renderFileOverlay}
         estimatedRowSize={files.length ? fileHeight : folderHeight}
         role="group" aria-label={t("fileExplorer.thumbnails.files")} tabIndex={-1} rowCount={rowCount}
         rowHeight={rowHeight} rowRenderer={rowRenderer} onScroll={({ scrollTop }) => onScrollTop(scrollTop)} /> :

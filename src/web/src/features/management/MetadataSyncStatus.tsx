@@ -8,6 +8,7 @@ import DeviceDot from "./DeviceDot";
 import { useManagementSources } from "./useManagementSources";
 
 import { Button, Popover } from "@/components/bakaui";
+import { formatFederationError, translateFederationErrorCode } from "@/core/federationErrors";
 
 export function MetadataSyncStatus({
   sources,
@@ -118,7 +119,9 @@ export function MetadataSyncStatus({
                     await setMetadataSyncPaused(source, !metadata.sync.paused);
                     onRefresh();
                   } catch (cause) {
-                    setError(cause instanceof Error ? cause.message : String(cause));
+                    setError(
+                      formatFederationError(cause, "management.error.updateSyncSettingsFailed", t),
+                    );
                   } finally {
                     setBusy(undefined);
                   }
@@ -144,8 +147,11 @@ export function MetadataSyncStatus({
                             ? "management.metadata.cachedHelp"
                             : "management.metadata.incompleteHelp",
                   )}
-                  {metadata.sync.error && (
-                    <span className="ml-1 break-words">{metadata.sync.error}</span>
+                  {(metadata.sync.errorCode || metadata.sync.error) && (
+                    <span className="ml-1 break-words">
+                      {translateFederationErrorCode(metadata.sync.errorCode, t) ??
+                        metadata.sync.error}
+                    </span>
                   )}
                 </p>
               )}
