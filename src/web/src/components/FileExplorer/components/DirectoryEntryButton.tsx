@@ -63,6 +63,7 @@ export default function DirectoryEntryButton({
       {endContent && (
         <div
           className="flex shrink-0 items-center pr-1"
+          role="presentation"
           onClick={(event) => event.stopPropagation()}
         >
           {endContent}

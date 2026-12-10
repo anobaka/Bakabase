@@ -1,4 +1,5 @@
 import type { Resource } from "@/core/models/Resource";
+import type * as Bakaui from "@/components/bakaui";
 import type * as ReactI18next from "react-i18next";
 
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -30,7 +31,7 @@ vi.mock("@/components/FolderSelector", () => ({ default: () => null }));
 vi.mock("@/components/MediaPlayer", () => ({ default: () => null }));
 
 vi.mock("@/components/bakaui", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/components/bakaui")>();
+  const actual = await importOriginal<typeof Bakaui>();
 
   return {
     ...actual,

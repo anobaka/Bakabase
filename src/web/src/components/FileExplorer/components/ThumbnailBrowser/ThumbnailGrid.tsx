@@ -226,6 +226,7 @@ export default function ThumbnailGrid({
               {!entry.isDirectory && renderFileOverlay && (
                 <div
                   className="thumbnail-card-overlay"
+                  role="presentation"
                   onClick={(event) => event.stopPropagation()}
                   onDoubleClick={(event) => event.stopPropagation()}
                 >
