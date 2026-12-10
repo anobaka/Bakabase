@@ -32,6 +32,8 @@ const mocks = vi.hoisted(() => ({
   getAllSaved: vi.fn(),
   rename: vi.fn(),
   remove: vi.fn(),
+  removeMany: vi.fn(),
+  reorder: vi.fn(),
   tabProps: new Map<string, any>(),
   libraryEpoch: "library",
 }));
@@ -43,7 +45,9 @@ vi.mock("@/sdk/BApi", () => ({
       getSavedSearch: mocks.getSaved,
       getSavedSearches: mocks.getAllSaved,
       putSavedSearchName: mocks.rename,
+      putSavedSearchOrder: mocks.reorder,
       deleteSavedSearch: mocks.remove,
+      deleteSavedSearches: mocks.removeMany,
     },
   },
 }));
@@ -54,7 +58,19 @@ vi.mock("@/features/management/useManagementSources", () => ({
     refresh: vi.fn(),
   }),
 }));
-vi.mock("@/components/bakaui", async () => await vi.importActual("@heroui/react"));
+vi.mock("@/components/bakaui", async () => {
+  const actual = await vi.importActual<Record<string, any>>("@heroui/react");
+
+  return {
+    ...actual,
+    Popover: ({ trigger, children, visible }: any) => (
+      <div>
+        {trigger}
+        {visible ? children : null}
+      </div>
+    ),
+  };
+});
 vi.mock("@/stores/options", async () => {
   const { create } = await vi.importActual<typeof Zustand>("zustand");
 
@@ -169,6 +185,8 @@ beforeEach(() => {
   mocks.getAllSaved.mockReset().mockResolvedValue({ data: [] });
   mocks.rename.mockReset().mockResolvedValue({ code: 0 });
   mocks.remove.mockReset().mockResolvedValue({ code: 0 });
+  mocks.removeMany.mockReset().mockResolvedValue({ code: 0 });
+  mocks.reorder.mockReset().mockResolvedValue({ code: 0 });
   mocks.tabProps.clear();
   mocks.libraryEpoch = "library";
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -456,7 +474,9 @@ describe("initial resource tab names", () => {
     const removedLabel = [...host.querySelectorAll("span")].find(
       (element) => element.textContent === "common.action.search 2",
     )!;
-    const close = removedLabel.closest("button")!.querySelectorAll('div[role="button"]')[1];
+    const close = removedLabel
+      .closest('[role="tab"]')!
+      .querySelector('button[aria-label="resource.tab.close"]')!;
 
     await act(async () => fireEvent.click(close));
     await act(async () =>

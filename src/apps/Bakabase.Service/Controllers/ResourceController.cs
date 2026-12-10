@@ -164,17 +164,59 @@ public partial class ResourceController(
 
     [HttpPut("saved-search")]
     [SwaggerOperation(OperationId = "PutSavedSearchName")]
-    public async Task<BaseResponse> PutSavedSearchName(string id, [FromBody] string name)
+    public async Task<BaseResponse> PutSavedSearchName(string id, [FromBody] string? name = null)
     {
-        var searches = resourceOptionsManager.Value.SavedSearches;
-        var search = searches.FirstOrDefault(x => x.Id == id);
-        if (search == null)
+        if (resourceOptionsManager.Value.SavedSearches.All(x => x.Id != id))
         {
             return BaseResponseBuilder.BuildBadRequest($"Can't find search with id: {id}");
         }
 
-        search.Name = name;
-        await resourceOptionsManager.SaveAsync(x => { x.SavedSearches = searches; });
+        var normalized = (name ?? string.Empty).Trim();
+        await resourceOptionsManager.SaveAsync(options =>
+        {
+            var search = options.SavedSearches.FirstOrDefault(x => x.Id == id);
+            if (search != null)
+            {
+                search.Name = normalized;
+            }
+        });
+        return BaseResponseBuilder.Ok;
+    }
+
+    [HttpPut("saved-search/order")]
+    [SwaggerOperation(OperationId = "PutSavedSearchOrder")]
+    public async Task<BaseResponse> PutSavedSearchOrder([FromBody] string[] ids)
+    {
+        await resourceOptionsManager.SaveAsync(options =>
+        {
+            var byId = new Dictionary<string, ResourceOptions.SavedSearch>(options.SavedSearches.Count);
+            foreach (var item in options.SavedSearches)
+            {
+                byId.TryAdd(item.Id, item);
+            }
+
+            var reordered = new List<ResourceOptions.SavedSearch>(options.SavedSearches.Count);
+            var seen = new HashSet<string>();
+
+            foreach (var id in ids ?? [])
+            {
+                if (seen.Add(id) && byId.TryGetValue(id, out var item))
+                {
+                    reordered.Add(item);
+                }
+            }
+
+            foreach (var item in options.SavedSearches)
+            {
+                if (seen.Add(item.Id))
+                {
+                    reordered.Add(item);
+                }
+            }
+
+            options.SavedSearches = reordered;
+        });
+
         return BaseResponseBuilder.Ok;
     }
 
@@ -258,6 +300,23 @@ public partial class ResourceController(
         await resourceOptionsManager.SaveAsync(x =>
         {
             x.SavedSearches.RemoveAll(z => z.Id == id);
+        });
+        return BaseResponseBuilder.Ok;
+    }
+
+    [HttpDelete("saved-searches")]
+    [SwaggerOperation(OperationId = "DeleteSavedSearches")]
+    public async Task<BaseResponse> DeleteSavedSearches([FromQuery] string[] ids)
+    {
+        var idSet = new HashSet<string>(ids ?? []);
+        if (idSet.Count == 0)
+        {
+            return BaseResponseBuilder.Ok;
+        }
+
+        await resourceOptionsManager.SaveAsync(x =>
+        {
+            x.SavedSearches.RemoveAll(z => idSet.Contains(z.Id));
         });
         return BaseResponseBuilder.Ok;
     }

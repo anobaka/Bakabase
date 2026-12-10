@@ -20102,6 +20102,34 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      * No description
      *
      * @tags Resource
+     * @name PutSavedSearchOrder
+     * @request PUT:/resource/saved-search/order
+     */
+    putSavedSearchOrder: (data: string[], params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/resource/saved-search/order`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for putSavedSearchOrder
+     * @name putSavedSearchOrderUrl
+     */
+    putSavedSearchOrderUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource/saved-search/order`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Resource
      * @name PutSavedSearchDisplayMode
      * @request PUT:/resource/saved-search/display-mode
      */
@@ -20221,6 +20249,52 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
     getSavedSearchesUrl: () => {
       const baseUrl = this.baseUrl || "";
       let path = `/resource/saved-searches`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Resource
+     * @name DeleteSavedSearches
+     * @request DELETE:/resource/saved-searches
+     */
+    deleteSavedSearches: (
+      query?: {
+        ids?: string[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/resource/saved-searches`,
+        method: "DELETE",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for deleteSavedSearches
+     * @name deleteSavedSearchesUrl
+     */
+    deleteSavedSearchesUrl: (query?: {
+        ids?: string[];
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource/saved-searches`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
 
       return baseUrl + path;
     },
