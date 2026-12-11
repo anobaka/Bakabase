@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { LeftOutlined, RightOutlined } from "@ant-design/icons";
+import { useTranslation } from "react-i18next";
+import { LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
+
+import { Button } from "@/components/bakaui";
 
 interface Props {
   /** Default width in pixels */
@@ -49,6 +52,7 @@ const ResizablePanelDivider: React.FC<Props> = ({
   collapsedStorageKey,
   onCollapsedChange,
 }) => {
+  const { t } = useTranslation();
   const [panelWidth, setPanelWidth] = useState<number>(() => {
     if (storageKey && typeof window !== "undefined") {
       const stored = localStorage.getItem(storageKey);
@@ -230,6 +234,7 @@ const ResizablePanelDivider: React.FC<Props> = ({
 
   // Calculate actual left panel width (used when overlay is not active)
   const actualLeftWidth = collapsed ? 0 : panelWidth;
+  const toggleLabel = t(collapsed ? "common.panel.expand" : "common.panel.collapse");
 
   return (
     <div ref={containerRef} className={`flex flex-row h-full ${className}`}>
@@ -251,7 +256,7 @@ const ResizablePanelDivider: React.FC<Props> = ({
         {/* Draggable divider bar - hide when collapsed and no overlay */}
         {(!collapsed || overlayState) && (
           <div
-            aria-label="Resize panel"
+            aria-label={t("common.panel.resize")}
             aria-orientation="vertical"
             aria-valuemax={100}
             aria-valuemin={0}
@@ -267,18 +272,23 @@ const ResizablePanelDivider: React.FC<Props> = ({
 
         {/* Collapse/Expand button */}
         {collapsible && (
-          <button
-            className={`absolute top-1/2 -translate-y-1/2 z-10 w-5 h-10 flex items-center justify-center bg-default-100 hover:bg-default-200 border border-default-300 rounded-r-md transition-colors ${collapsed && !overlayState ? "left-0" : "right-0"}`}
-            title={collapsed ? "Expand panel" : "Collapse panel"}
+          <Button
+            isIconOnly
+            aria-expanded={!collapsed}
+            aria-label={toggleLabel}
+            className={`absolute top-1/2 z-10 h-6 w-6 min-w-6 -translate-y-1/2 rounded-md bg-content1 p-0 text-default-600 ${collapsed ? "left-0" : "right-0"}`}
+            size="sm"
+            title={toggleLabel}
             type="button"
-            onClick={toggleCollapse}
+            variant="light"
+            onPress={toggleCollapse}
           >
-            {collapsed && !overlayState ? (
-              <RightOutlined className="text-xs text-default-600" />
+            {collapsed ? (
+              <LuPanelLeftOpen aria-hidden size={12} />
             ) : (
-              <LeftOutlined className="text-xs text-default-600" />
+              <LuPanelLeftClose aria-hidden size={12} />
             )}
-          </button>
+          </Button>
         )}
       </div>
 
