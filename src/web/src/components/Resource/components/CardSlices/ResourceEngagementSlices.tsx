@@ -8,7 +8,7 @@ import {
   CoverLikeButton,
   CoverRatingAndAppearance,
 } from "@/components/Resource/components/CoverEngagement";
-import { resolveScopedValue } from "@/core/models/Resource";
+import { createScopePreferenceLookup, resolveScopedValue } from "@/core/models/Resource";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
 import { resourceSelectionKey } from "@/features/management/resourceIdentity";
 import { PropertyPool, ResourceProperty } from "@/sdk/constants";
@@ -17,7 +17,7 @@ import {
   useResourceEntitiesStore,
   useResourceEntityShallowSlice,
 } from "@/stores/resourceEntities";
-import { useValueScopePriority } from "./useScopePriority";
+import { useValueScopePriority } from "@/components/Property/ScopePriority/useScopePriority";
 
 type EngagementBadgesProps = ResourceSliceProps & {
   likeWritesRef: MutableRefObject<Promise<void>>;
@@ -43,10 +43,7 @@ export const ResourceEngagementBadges = React.memo(function ResourceEngagementBa
     likeCount: r?.likeCount,
     seenInList: r?.seenInList,
     ratingProperty: r?.properties?.[PropertyPool.Reserved]?.[ResourceProperty.Rating],
-    ratingScopePref: r?.scopePreferences?.find(
-      (p) =>
-        p.propertyPool === PropertyPool.Reserved && p.propertyId === ResourceProperty.Rating,
-    ),
+    scopePreferences: r?.scopePreferences,
   }));
 
   const effectiveKey =
@@ -81,10 +78,13 @@ export const ResourceEngagementBadges = React.memo(function ResourceEngagementBa
       resolveScopedValue(
         slice.ratingProperty?.values,
         valueScopePriority,
-        slice.ratingScopePref,
+        createScopePreferenceLookup(slice.scopePreferences)(
+          PropertyPool.Reserved,
+          ResourceProperty.Rating,
+        ),
         slice.ratingProperty?.profileScopePriority,
       )?.bizValue,
-    [slice.ratingProperty, valueScopePriority, slice.ratingScopePref],
+    [slice.ratingProperty, valueScopePriority, slice.scopePreferences],
   );
 
   const engagementResource = useMemo(

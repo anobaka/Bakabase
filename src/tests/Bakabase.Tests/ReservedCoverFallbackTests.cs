@@ -12,7 +12,10 @@ using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
 using Bakabase.InsideWorld.Business;
 using Bakabase.InsideWorld.Business.Components;
+using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
 using Bakabase.InsideWorld.Business.Components.Providers.Cover;
+using Bakabase.InsideWorld.Business.Services;
+using Bakabase.TestKit.Implementations;
 using Bakabase.InsideWorld.Business.Extensions;
 using Bakabase.InsideWorld.Business.Models.Db;
 using Bakabase.InsideWorld.Models.Constants.AdditionalItems;
@@ -27,6 +30,8 @@ namespace Bakabase.Tests;
 [TestClass]
 public sealed class ReservedCoverFallbackTests
 {
+    private readonly ManualCoverProvider _provider = new(
+        new PropertyValueScopeResolver(new TestBOptions<ResourceOptions>(new ResourceOptions())));
     private string _root = null!;
     private IServiceProvider? _services;
     private FixtureFileManager _files = null!;
@@ -47,13 +52,35 @@ public sealed class ReservedCoverFallbackTests
     }
 
     [TestMethod]
+    public async Task ResourceScopeOrderIsUsedForCoverDisplayAndCacheRefresh()
+    {
+        var resource = await SeedResource();
+        var manual = await ImageFile("manual.jpg");
+        var site = await ImageFile("site.jpg");
+        await ReservedService.Add(new ReservedPropertyValue
+            {ResourceId = resource.Id, Scope = (int)PropertyValueScope.Manual, CoverPaths = [manual]});
+        await ReservedService.Add(new ReservedPropertyValue
+            {ResourceId = resource.Id, Scope = (int)PropertyValueScope.Bangumi, CoverPaths = [site]});
+        await _services!.GetRequiredService<IPropertyValueScopePreferenceService>().Upsert(new()
+        {
+            ResourceId = resource.Id, PropertyPool = PropertyPool.All, PropertyId = 0,
+            Priorities = [new() {Scope = PropertyValueScope.Bangumi, FallbackOnEmpty = true}]
+        });
+        CollectionAssert.AreEqual(new[] {site}, (await ResourceService.Get(resource.Id, ResourceAdditionalItem.Cover))!.Covers);
+        CollectionAssert.AreEqual(new[] {site},
+            (await ResourceService.RefreshResourceCache(resource.Id, CancellationToken.None))!.CoverPaths);
+        File.Delete(site);
+        CollectionAssert.AreEqual(new[] {manual}, (await ResourceService.Get(resource.Id, ResourceAdditionalItem.Cover))!.Covers);
+    }
+
+    [TestMethod]
     public async Task MissingEarlierScope_UsesExistingLaterScopeWithoutChangingMetadata()
     {
         var missing = Path.Combine(_root, "missing-manual.jpg");
         var enhancer = await ImageFile("enhancer.jpg");
         var resource = WithCovers((PropertyValueScope.Av, [enhancer]), (PropertyValueScope.Manual, [missing]));
 
-        var covers = await new ManualCoverProvider().GetCoversAsync(resource, CancellationToken.None);
+        var covers = await _provider.GetCoversAsync(resource, CancellationToken.None);
 
         CollectionAssert.AreEqual(new[] { enhancer }, covers);
         CollectionAssert.AreEqual(new[] { missing }, CoverValues(resource).Single(v => v.Scope == 0).Value as List<string>);
@@ -68,7 +95,7 @@ public sealed class ReservedCoverFallbackTests
         List<string> original = [Path.Combine(_root, "missing.jpg"), first, second];
         var resource = WithCovers((PropertyValueScope.Av, [later]), (PropertyValueScope.Manual, original));
 
-        var covers = await new ManualCoverProvider().GetCoversAsync(resource, CancellationToken.None);
+        var covers = await _provider.GetCoversAsync(resource, CancellationToken.None);
 
         CollectionAssert.AreEqual(new[] { first, second }, covers);
         Assert.AreEqual(3, original.Count, "Filtering a display result must not delete stored cover references.");
@@ -84,10 +111,10 @@ public sealed class ReservedCoverFallbackTests
         var resource = WithCovers((PropertyValueScope.Manual, [cover]));
 
         CollectionAssert.AreEqual(new[] { cover },
-            await new ManualCoverProvider().GetCoversAsync(resource, CancellationToken.None));
+            await _provider.GetCoversAsync(resource, CancellationToken.None));
 
         File.Delete(archivePath);
-        Assert.IsNull(await new ManualCoverProvider().GetCoversAsync(resource, CancellationToken.None));
+        Assert.IsNull(await _provider.GetCoversAsync(resource, CancellationToken.None));
     }
 
     [TestMethod]
@@ -95,7 +122,7 @@ public sealed class ReservedCoverFallbackTests
     {
         const string url = "https://example.invalid/cover.jpg";
 
-        CollectionAssert.AreEqual(new[] { url }, await new ManualCoverProvider().GetCoversAsync(
+        CollectionAssert.AreEqual(new[] { url }, await _provider.GetCoversAsync(
             WithCovers((PropertyValueScope.Manual, [url])), CancellationToken.None));
     }
 

@@ -1,0 +1,238 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import ScopePriorityModal from "..";
+
+import { resourceScopeKey } from "@/core/models/Resource";
+import {
+  PropertyPool,
+  PropertyType,
+  PropertyValueScope,
+  ReservedProperty,
+  StandardValueType,
+} from "@/sdk/constants";
+
+const { put, reset, reload } = vi.hoisted(() => ({
+  put: vi.fn().mockResolvedValue({ code: 0 }),
+  reset: vi.fn().mockResolvedValue({ code: 0 }),
+  reload: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@/features/management/resourceContext", () => ({
+  useResourceOwner: () => undefined,
+  useResourceApi: () => ({
+    resource: {
+      putResourcePropertyValueScopePreference: put,
+      deleteResourcePropertyValueScopePreference: reset,
+    },
+  }),
+}));
+vi.mock("@/components/Property/ScopePriority/useScopePriority", () => ({
+  useValueScopePriority: () => [
+    PropertyValueScope.Manual,
+    PropertyValueScope.Synchronization,
+    PropertyValueScope.Bangumi,
+  ],
+}));
+vi.mock("@/stores/options", () => ({
+  useResourceOptionsStore: (selector: (s: unknown) => unknown) => selector({ update: vi.fn() }),
+}));
+vi.mock("@/features/management/useResourceCoverProperties", () => ({
+  useResourceCoverProperties: () => ({}),
+}));
+vi.mock("@/components/Property/components/PropertyValueRenderer", () => ({
+  default: ({ bizValue }: { bizValue?: string }) => <span>{bizValue}</span>,
+}));
+vi.mock("@/components/StandardValue/ValueRenderer", () => ({
+  default: ({ value }: { value: string }) => <span>{value}</span>,
+}));
+
+const { Manual, Synchronization, Bangumi } = PropertyValueScope;
+const property = {
+  type: PropertyType.SingleLineText,
+  dbValueType: StandardValueType.String,
+  bizValueType: StandardValueType.String,
+  order: 0,
+};
+const individual = {
+  resourceId: 11,
+  propertyPool: PropertyPool.Custom,
+  propertyId: 1,
+  priorities: [{ scope: Manual, fallbackOnEmpty: false }],
+};
+const resource = {
+  id: 11,
+  scopePreferences: [individual],
+  properties: {
+    [PropertyPool.Reserved]: {
+      [ReservedProperty.Name]: {
+        ...property,
+        name: "Name",
+        values: [
+          { scope: Manual, bizValue: "Original" },
+          { scope: Bangumi, bizValue: "Updated" },
+        ],
+      },
+    },
+    [PropertyPool.Custom]: {
+      1: {
+        ...property,
+        name: "Genre",
+        values: [
+          { scope: Manual, bizValue: "Pinned" },
+          { scope: Bangumi, bizValue: "Other" },
+        ],
+      },
+    },
+  },
+};
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("resource source order", () => {
+  it("previews a reorder before saving one owner-scoped preference and keeps hidden sources", async () => {
+    render(<ScopePriorityModal resource={resource} onSaved={reload} />);
+    const dialog = within(await screen.findByRole("dialog"));
+    const save = dialog.getByText("resource.scopeOrder.save");
+
+    expect(save).toBeDisabled();
+    await waitFor(() => expect(dialog.getByText("Original")).toBeVisible());
+    expect(dialog.queryByText("PropertyValueScope.Synchronization")).toBeNull();
+    fireEvent.click(
+      dialog.getAllByRole("button", { name: "resourceProfile.scopePriority.moveUp" })[1],
+    );
+    expect(dialog.getByText("Updated")).toBeVisible();
+    expect(dialog.getByText("Pinned")).toBeVisible();
+    expect(dialog.queryByText("Other")).toBeNull();
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.click(save);
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(put).toHaveBeenCalledExactlyOnceWith(11, {
+      ...resourceScopeKey,
+      priorities: [Bangumi, Synchronization, Manual].map((scope) => ({
+        scope,
+        fallbackOnEmpty: true,
+      })),
+    });
+    expect(reset).not.toHaveBeenCalled();
+  });
+
+  it("previews inheritance before deleting just the resource default", async () => {
+    const saved = {
+      ...resourceScopeKey,
+      resourceId: 11,
+      priorities: [{ scope: Bangumi, fallbackOnEmpty: true }],
+    };
+
+    render(
+      <ScopePriorityModal
+        resource={{ ...resource, scopePreferences: [saved, individual] }}
+        onSaved={reload}
+      />,
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+
+    await waitFor(() => expect(dialog.getByText("Updated")).toBeVisible());
+    fireEvent.click(dialog.getByText("resource.scopeOrder.inherit"));
+    expect(dialog.getByText("Original")).toBeVisible();
+    expect(dialog.getByText("Pinned")).toBeVisible();
+    expect(reset).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByText("resource.scopeOrder.save"));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(reset).toHaveBeenCalledExactlyOnceWith(11, resourceScopeKey);
+    expect(put).not.toHaveBeenCalled();
+  });
+});
+
+describe("switching between levels", () => {
+  it("keeps a dirty draft until the user explicitly discards it and saves only the new target", async () => {
+    render(<ScopePriorityModal resource={resource} onSaved={reload} />);
+    const dialog = within(await screen.findByRole("dialog"));
+
+    fireEvent.click(
+      dialog.getAllByRole("button", { name: "resourceProfile.scopePriority.moveUp" })[1],
+    );
+    fireEvent.click(dialog.getByText("resource.scopeOrder.global"));
+    expect(dialog.getByRole("alert")).toHaveTextContent("resource.scopeOrder.discardHint");
+    expect(dialog.getByText("resource.scopeOrder.save")).toBeDisabled();
+    fireEvent.click(dialog.getByText("resource.scopeOrder.keepEditing"));
+    expect(dialog.getByText("Updated")).toBeInTheDocument();
+    fireEvent.click(dialog.getByText("resource.scopeOrder.global"));
+    fireEvent.click(dialog.getByText("resource.scopeOrder.discard"));
+    expect(dialog.getByText("Original")).toBeInTheDocument();
+    expect(dialog.getByText("resourceProfile.globalScopePriority.save")).toBeDisabled();
+
+    fireEvent.click(dialog.getAllByRole("button", { name: "resource.scopeOrder.editProperty" })[0]);
+    fireEvent.click(dialog.getAllByRole("button", { name: "resource.scopeOrder.onlyLabel" })[1]);
+    expect(put).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByText("resource.scopeOrder.saveProperty"));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(put).toHaveBeenCalledExactlyOnceWith(11, {
+      propertyPool: PropertyPool.Reserved,
+      propertyId: ReservedProperty.Name,
+      priorities: [{ scope: Bangumi, fallbackOnEmpty: true }],
+    });
+    expect(reset).not.toHaveBeenCalled();
+  });
+
+  it("opens at a property and restores its resource order without removing that resource default", async () => {
+    const saved = {
+      ...resourceScopeKey,
+      resourceId: 11,
+      priorities: [{ scope: Bangumi, fallbackOnEmpty: true }],
+    };
+
+    render(
+      <ScopePriorityModal
+        initialTarget={{ pool: PropertyPool.Custom, id: 1 }}
+        resource={{ ...resource, scopePreferences: [saved, individual] }}
+        onSaved={reload}
+      />,
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+
+    expect(dialog.getByText("resource.scopeOrder.property")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(dialog.getByText("resource.scopeOrder.inherit"));
+    expect(dialog.getByText("resource.scopeOrder.inheritedFrom")).toBeInTheDocument();
+    expect(
+      dialog.getByText("PropertyValueScope.Manual → PropertyValueScope.Bangumi"),
+    ).toHaveAttribute("role", "status");
+    fireEvent.click(dialog.getByText("resource.scopeOrder.saveProperty"));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(reset).toHaveBeenCalledExactlyOnceWith(11, {
+      propertyPool: PropertyPool.Custom,
+      propertyId: 1,
+    });
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("keeps an empty cutoff in the list and stops the preview at it", async () => {
+    render(
+      <ScopePriorityModal
+        initialTarget={{ pool: PropertyPool.Reserved, id: ReservedProperty.Name }}
+        resource={resource}
+      />,
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+
+    fireEvent.click(dialog.getByText("resource.scopeOrder.showEmpty"));
+    fireEvent.click(
+      dialog.getAllByRole("button", { name: "resourceProfile.scopePriority.moveUp" })[1],
+    );
+    fireEvent.click(dialog.getAllByRole("switch")[0]);
+    expect(dialog.getByText("property.scopePreference.currentlyBlank")).toBeInTheDocument();
+    fireEvent.click(dialog.getByText("resource.scopeOrder.saveProperty"));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    expect(put.mock.calls[0][1].priorities).toEqual([
+      { scope: Synchronization, fallbackOnEmpty: false },
+      { scope: Manual, fallbackOnEmpty: true },
+      { scope: Bangumi, fallbackOnEmpty: true },
+    ]);
+  });
+});

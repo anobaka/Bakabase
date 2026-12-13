@@ -1,17 +1,17 @@
-import type { Property, PropertyValueScopePreference } from "@/core/models/Resource";
+import type { Property } from "@/core/models/Resource";
 import type { TagValue } from "@/components/StandardValue/models";
 import type { ResourceSliceProps } from "./types";
 
 import React, { useMemo } from "react";
 
-import { resolveScopedValue } from "@/core/models/Resource";
+import { createScopePreferenceLookup, resolveScopedValue } from "@/core/models/Resource";
 import { Link } from "@/components/bakaui";
 import { useResourceOwner } from "@/features/management/resourceContext";
 import { useOwnerResourceDisplayOptions } from "@/features/management/useOwnerResourceDisplayOptions";
 import { PropertyPool, StandardValueType } from "@/sdk/constants";
 import { useUiOptionsStore } from "@/stores/options";
 import { useResourceEntityShallowSlice } from "@/stores/resourceEntities";
-import { useValueScopePriority } from "./useScopePriority";
+import { useValueScopePriority } from "@/components/Property/ScopePriority/useScopePriority";
 
 type Props = ResourceSliceProps & {
   highContrastBackground?: boolean;
@@ -48,11 +48,7 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
 
   const { firstTagsValue, firstTagsValuePropertyId } = useMemo(() => {
     const customPropertyValues = slice.customProperties || {};
-    const scopePrefMap = new Map<string, PropertyValueScopePreference>();
-
-    for (const p of slice.scopePreferences ?? []) {
-      scopePrefMap.set(`${p.propertyPool}-${p.propertyId}`, p);
-    }
+    const preferenceFor = createScopePreferenceLookup(slice.scopePreferences);
 
     let tagsResult: TagValue[] | undefined;
     let propIdResult: number | undefined;
@@ -65,7 +61,7 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
         const selectedValue = resolveScopedValue(
           p.values,
           valueScopePriority,
-          scopePrefMap.get(`${PropertyPool.Custom}-${id}`),
+          preferenceFor(PropertyPool.Custom, id),
           p.profileScopePriority,
         );
         const tags = (selectedValue?.aliasAppliedBizValue ?? selectedValue?.bizValue) as

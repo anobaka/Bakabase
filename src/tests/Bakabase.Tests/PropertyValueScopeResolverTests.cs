@@ -132,6 +132,37 @@ public class PropertyValueScopeResolverTests
     }
 
     [TestMethod]
+    public void ResourceOrderAppliesAcrossPoolsAndPropertyOverridesRemainIndependent()
+    {
+        var resolver = MakeResolver(PropertyValueScope.Manual, PropertyValueScope.Av);
+        var order = Preference((PropertyValueScope.Synchronization, true));
+        order.PropertyPool = PropertyPool.All;
+        order.PropertyId = 0;
+        var resource = MakeResource(
+            [(PropertyValueScope.Manual, "Manual"), (PropertyValueScope.Av, "Profile"),
+                (PropertyValueScope.Synchronization, "Resource")], order, [PropertyValueScope.Av]);
+        resource.Properties![(int)PropertyPool.Custom] = new()
+        {
+            [PropId] = new Resource.Property("Custom", PropertyType.Boolean,
+                [new((int)PropertyValueScope.Manual, true, true, true),
+                    new((int)PropertyValueScope.Synchronization, false, false, false)])
+        };
+
+        Assert.AreEqual("Resource", Resolve(resolver, resource));
+        Assert.AreEqual(false, resolver.Resolve(resource, PropertyPool.Custom, PropId)?.BizValue);
+        resource.ScopePreferences = [order, Preference((PropertyValueScope.Manual, false))];
+        Assert.AreEqual("Manual", Resolve(resolver, resource));
+        Assert.AreEqual(false, resolver.Resolve(resource, PropertyPool.Custom, PropId)?.BizValue);
+        resource.ScopePreferences = [Preference((PropertyValueScope.Bangumi, false)), order];
+        Assert.IsNull(Resolve(resolver, resource));
+        resource.ScopePreferences = [Preference(), order];
+        Assert.AreEqual("Resource", Resolve(resolver, resource));
+        order.Priorities![0].Scope = PropertyValueScope.Bangumi;
+        Assert.AreEqual("Profile", Resolve(resolver, resource));
+        Assert.AreEqual(true, resolver.Resolve(resource, PropertyPool.Custom, PropId)?.BizValue);
+    }
+
+    [TestMethod]
     public void ResourceCutoffStillBlocksProfileAndGlobalFallback()
     {
         var resource = MakeResource(

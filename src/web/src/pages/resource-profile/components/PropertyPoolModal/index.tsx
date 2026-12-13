@@ -21,7 +21,7 @@ import {
 } from "react-icons/ai";
 
 import ScopePriorityEditor from "../ScopePriorityEditor";
-import GlobalScopePriorityModal from "../GlobalScopePriorityModal";
+import ScopePriorityModal from "@/components/Property/ScopePriority";
 import { enhancerIdToScope } from "../EnhancementConfigPanel/utils";
 
 import { Button, Input, Modal, Tooltip } from "@/components/bakaui";
@@ -286,7 +286,7 @@ export default function PropertyPoolModal({
           size="sm"
           startContent={<AiOutlineGlobal />}
           variant="light"
-          onPress={() => createPortal(GlobalScopePriorityModal, {})}
+          onPress={() => createPortal(ScopePriorityModal, {})}
         >
           {t<string>("resourceProfile.propertyPool.globalScopePriority")}
         </Button>

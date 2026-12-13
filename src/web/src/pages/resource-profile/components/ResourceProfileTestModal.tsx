@@ -17,7 +17,7 @@ import { Modal, Chip, Button, Pagination, Spinner } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import ResourceDetailModal from "@/components/Resource/components/DetailModal";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import { resolveScopedValue } from "@/core/models/Resource";
+import { createScopePreferenceLookup, resolveScopedValue } from "@/core/models/Resource";
 import {
   PropertyPool,
   PropertyValueScope,
@@ -183,10 +183,9 @@ export default function ResourceProfileTestModal({ profile, isDraft = false, onD
             const nameValue = resolveScopedValue(
               nameProperty?.values,
               valueScopePriority,
-              resource.scopePreferences?.find(
-                (preference) =>
-                  preference.propertyPool === PropertyPool.Reserved &&
-                  preference.propertyId === ReservedProperty.Name,
+              createScopePreferenceLookup(resource.scopePreferences)(
+                PropertyPool.Reserved,
+                ReservedProperty.Name,
               ),
               nameProperty?.profileScopePriority,
             );

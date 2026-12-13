@@ -7,8 +7,9 @@ import { useTranslation } from "react-i18next";
 import { Popover, PopoverContent, PopoverTrigger } from "@heroui/react";
 import { AiOutlineDown, AiOutlinePlus, AiOutlineUndo } from "react-icons/ai";
 
-import ScopePriorityList, { scopeLabel } from "./ScopePriorityList";
-
+import ScopePriorityList, {
+  scopeLabel,
+} from "@/components/Property/ScopePriority/ScopePriorityList";
 import { Button } from "@/components/bakaui";
 
 type Props = {

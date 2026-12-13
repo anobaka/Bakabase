@@ -574,7 +574,9 @@ namespace Bakabase.InsideWorld.Business.Services
                                         {
                                             var parallelOptions = GetParallelOptions();
                                             // Pre-fetch scope priority map to avoid repeated calls in parallel tasks
-                                            var scopePriorityMap = GetScopePriorityMap();
+                                            var globalPriority = PropertyValueScopeResolver.NormalizeGlobalPriority(
+                                                _optionsManager.Value.PropertyValueScopePriority);
+                                            var scopePriorityMap = BuildScopePriorityMap(globalPriority);
 
                                             await Parallel.ForEachAsync(doList, parallelOptions, (r, ct) =>
                                             {
@@ -682,14 +684,8 @@ namespace Bakabase.InsideWorld.Business.Services
                                                         property.ProfileScopePriority = prop.ScopePriority.ToArray();
                                                     }
                                                 }
-                                                SortPropertyValuesByScope(r, scopePriorityMap, profilePropOptions);
-
-                                                // Attach per-resource scope preferences (most granular layer): used by the
-                                                // display-name resolver and re-resolved by the frontend per property.
-                                                if (scopePreferencesByResource.TryGetValue(r.Id, out var prefs))
-                                                {
-                                                    r.ScopePreferences = prefs;
-                                                }
+                                                r.ScopePreferences = scopePreferencesByResource.GetValueOrDefault(r.Id);
+                                                SortPropertyValuesByScope(r, globalPriority, scopePriorityMap);
 
                                                 return ValueTask.CompletedTask;
                                             });
@@ -973,61 +969,34 @@ namespace Bakabase.InsideWorld.Business.Services
             }
         }
 
-        /// <summary>
-        /// Gets the scope priority map for sorting property values.
-        /// </summary>
-        private Dictionary<int, int> GetScopePriorityMap() =>
-            BuildScopePriorityMap(PropertyValueScopeResolver.NormalizeGlobalPriority(
-                _optionsManager.Value.PropertyValueScopePriority).ToArray());
+        private static Dictionary<int, int> BuildScopePriorityMap(IEnumerable<PropertyValueScope> scopes) =>
+            scopes.Distinct().Select((scope, index) => (scope, index)).ToDictionary(p => (int)p.scope, p => p.index);
 
-        private static Dictionary<int, int> BuildScopePriorityMap(PropertyValueScope[] scopes) =>
-            scopes.Cast<int>().Select((x, i) => (Scope: x, Index: i)).ToDictionary(d => d.Scope, d => d.Index);
-
-        private void SortPropertyValuesByScope(List<Resource> resources)
+        // Keep owner-sorted metadata in sync with the displayed value, retaining all other
+        // entries so the user can still inspect them and change their order.
+        private static void SortPropertyValuesByScope(Resource resource, IReadOnlyList<PropertyValueScope> globalPriority,
+            Dictionary<int, int> globalMap)
         {
-            var scopePriorityMap = GetScopePriorityMap();
-            foreach (var resource in resources)
+            Dictionary<int, int>? resourceMap = null;
+            foreach (var (pool, properties) in resource.Properties!)
             {
-                SortPropertyValuesByScope(resource, scopePriorityMap);
-            }
-        }
-
-        private void SortPropertyValuesByScope(Resource resource) =>
-            SortPropertyValuesByScope(resource, GetScopePriorityMap());
-
-        private static void SortPropertyValuesByScope(Resource resource, Dictionary<int, int> globalScopePriorityMap,
-            ResourceProfilePropertyOptions? propertyOptions = null)
-        {
-            if (resource.Properties == null) return;
-
-            // Build per-property scope priority map lookup if available
-            Dictionary<(int Pool, int Id), Dictionary<int, int>>? perPropertyMaps = null;
-            if (propertyOptions?.Properties != null)
-            {
-                var globalPriority = globalScopePriorityMap.OrderBy(p => p.Value)
-                    .Select(p => (PropertyValueScope)p.Key).ToArray();
-                foreach (var prop in propertyOptions.Properties)
+                foreach (var (id, property) in properties)
                 {
-                    if (prop.ScopePriority is { Length: > 0 })
+                    if (property.Values is not { Count: > 1 } values) continue;
+                    var preference = PropertyValueScopeResolver.FindPreference(resource, (PropertyPool)pool, id);
+                    var map = globalMap;
+                    if (property.ProfileScopePriority is { Length: > 0 } || preference != null)
                     {
-                        perPropertyMaps ??= new Dictionary<(int Pool, int Id), Dictionary<int, int>>();
-                        perPropertyMaps[((int)prop.Pool, prop.Id)] = BuildScopePriorityMap(
-                            PropertyValueScopeResolver.BuildEffectiveScopePriority(globalPriority, null,
-                                prop.ScopePriority).ToArray());
+                        // Most properties share one resource order. A profile can supply additional
+                        // scopes for a partial order and therefore needs its own map.
+                        var shared = preference?.IsResourceDefault() == true && property.ProfileScopePriority == null;
+                        map = shared && resourceMap != null ? resourceMap : BuildScopePriorityMap(
+                            PropertyValueScopeResolver.BuildEffectiveScopePriority(
+                                globalPriority, preference, property.ProfileScopePriority));
+                        if (shared) resourceMap = map;
                     }
-                }
-            }
-
-            foreach (var (pool, ps) in resource.Properties)
-            {
-                foreach (var (propertyId, p) in ps)
-                {
-                    var effectiveMap = perPropertyMaps?.GetValueOrDefault((pool, propertyId))
-                                      ?? globalScopePriorityMap;
-
-                    p.Values?.Sort((a, b) =>
-                        effectiveMap.GetValueOrDefault(a.Scope, int.MaxValue) -
-                        effectiveMap.GetValueOrDefault(b.Scope, int.MaxValue));
+                    values.Sort((a, b) => map.GetValueOrDefault(a.Scope, int.MaxValue)
+                        .CompareTo(map.GetValueOrDefault(b.Scope, int.MaxValue)));
                 }
             }
         }
@@ -1669,12 +1638,8 @@ namespace Bakabase.InsideWorld.Business.Services
                 // no stale file behind for next load.
                 TryDeleteLocalCoverThumbnail(resourceId);
 
-                // Check for existing covers from ReservedPropertyValue first
-                var reservedCoversByPriority = (await _reservedPropertyValueService.GetAll(
-                        x => x.ResourceId == resourceId && x.CoverPaths != null && x.CoverPaths.Any()))
-                    .OrderBy(x => x.Scope)
-                    .Select(x => x.CoverPaths);
-                var existingCovers = CoverPathSelection.FirstAvailable(reservedCoversByPriority);
+                var coverResource = await Get(resourceId, ResourceAdditionalItem.Properties);
+                var existingCovers = coverResource == null ? null : ManualCoverProvider.SelectCovers(coverResource, _scopeResolver);
 
                 if (existingCovers?.Any() == true)
                 {
@@ -1685,7 +1650,6 @@ namespace Bakabase.InsideWorld.Business.Services
                     var coverProviders = GetRequiredService<IEnumerable<ICoverProvider>>();
                     var localCoverProvider = coverProviders.FirstOrDefault(p => p.Origin == DataOrigin.FileSystem);
                     string? coverPath = null;
-                    var coverResource = await Get(resourceId, ResourceAdditionalItem.Cover);
                     if (coverResource != null && localCoverProvider != null && localCoverProvider.AppliesTo(coverResource))
                     {
                         var covers = await localCoverProvider.GetCoversAsync(coverResource, ct);
@@ -2839,7 +2803,7 @@ namespace Bakabase.InsideWorld.Business.Services
             return ResourceUtils.SplitDisplayNameTemplateIntoSegments(template, replacements, wrappers);
         }
 
-        // The scope resolver applies resource preference > profile > global priority and skips
+        // The scope resolver applies property > resource > profile > global priority and skips
         // empty scopes (see IPropertyValueScopeResolver).
         private string? GetReservedNameForDisplayName(Resource resource) =>
             _scopeResolver.Resolve(resource, PropertyPool.Reserved, (int)ResourceProperty.Name)?.BizValue as string;

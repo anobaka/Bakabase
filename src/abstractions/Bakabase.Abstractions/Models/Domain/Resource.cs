@@ -70,8 +70,7 @@ public record Resource
     public Dictionary<int, Dictionary<int, Property>>? Properties { get; set; }
 
     /// <summary>
-    /// Per-(propertyPool, propertyId) value scope preferences for this resource. Most granular layer
-    /// in the resolution chain (per-resource → profile → global). Populated alongside Properties.
+    /// Individual property overrides and the resource default (All, 0), populated alongside Properties.
     /// </summary>
     public List<PropertyValueScopePreference>? ScopePreferences { get; set; }
 

@@ -21,7 +21,7 @@ export function useValueScopePriority(): PropertyValueScope[] {
       : propertyValueScopePriority;
     const vsp =
       configured && configured.length > 0
-        ? configured.slice()
+        ? [...new Set(configured)]
         : propertyValueScopes.map((s) => s.value);
 
     for (const scope of propertyValueScopes) {
@@ -35,5 +35,9 @@ export function useValueScopePriority(): PropertyValueScope[] {
     }
 
     return vsp;
-  }, [propertyValueScopePriority, isRemoteOwner, ownerDisplayOptions.data?.propertyValueScopePriority]);
+  }, [
+    propertyValueScopePriority,
+    isRemoteOwner,
+    ownerDisplayOptions.data?.propertyValueScopePriority,
+  ]);
 }

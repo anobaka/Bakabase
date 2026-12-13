@@ -20,7 +20,7 @@ import {
   SettingOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
-import { MdCalendarMonth, MdTranslate } from "react-icons/md";
+import { MdCalendarMonth, MdTranslate, MdTune } from "react-icons/md";
 import { TiFlowChildren } from "react-icons/ti";
 import { TbColumns1, TbColumns2, TbColumns3 } from "react-icons/tb";
 
@@ -42,6 +42,7 @@ import ResourceCover from "@/components/Resource/components/ResourceCover";
 import DataCardAssociationPanel from "@/components/DataCardAssociationPanel";
 
 import type { Resource as ResourceModel } from "@/core/models/Resource";
+import { isResourceScopePreference } from "@/core/models/Resource";
 
 import {
   Button,
@@ -65,7 +66,7 @@ import {
 import { PropertyPool, ReservedProperty, ResourceAdditionalItem } from "@/sdk/constants";
 import { convertFromApiValue } from "@/components/StandardValue/helpers";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import PropertyValueScopePicker from "@/components/Resource/components/DetailModal/PropertyValueScopePicker";
+import ScopePriorityModal from "@/components/Property/ScopePriority";
 import PlayControl from "@/components/Resource/components/PlayControl";
 import { ResourceDetailPlaybackButton as PlayControlPortal } from "@/components/Resource/components/PlayControl/PlaybackButtons";
 
@@ -216,6 +217,9 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
   const { createPortal } = useBakabaseContext();
   const folderAction = useOpenResourceDirectory();
   const [resource, setResource] = useState<ResourceModel | undefined>(initialResource);
+  const hasScopeOrder = resource?.scopePreferences?.some(
+    (preference) => isResourceScopePreference(preference) && preference.priorities?.length,
+  );
   const [loading, setLoading] = useState(!initialResource);
   const uiOptions = useUiOptionsStore((state) => state.data);
   const [storedColumns, setStoredColumns] = useLocalStorage<ColumnCount | undefined>(
@@ -811,8 +815,28 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
               <div className="min-w-0 break-words">{resource?.displayName}</div>
             )}
           </div>
-          {/* Right side: Conflict / AI translate / Quick Layout Presets / Settings */}
+          {/* Right side: Source priority / Conflict / AI translate / Layout / Settings */}
           <div className="flex shrink-0 items-center gap-1.5">
+            {resource && (
+              <Button
+                aria-label={t<string>("resource.scopeOrder.title")}
+                color={hasScopeOrder ? "primary" : "default"}
+                isDisabled={!resource.properties}
+                isIconOnly={isCompactViewport}
+                size="sm"
+                startContent={<MdTune aria-hidden className="text-base" />}
+                title={t<string>("resource.scopeOrder.title")}
+                variant={hasScopeOrder ? "flat" : "light"}
+                onPress={() =>
+                  createPortal(ScopePriorityModal, {
+                    resource,
+                    onSaved: () => loadResource({ bustMedia: true }),
+                  })
+                }
+              >
+                {!isCompactViewport && t<string>("resource.scopeOrder.action")}
+              </Button>
+            )}
             {resource && conflictCount > 0 && (
               <Tooltip content={t("resource.conflict.tooltip", { count: conflictCount })}>
                 <Button
@@ -956,7 +980,11 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                     switch (key) {
                       case "AdjustPropertyScopePriority": {
                         if (resource) {
-                          createPortal(PropertyValueScopePicker, { resource });
+                          createPortal(ScopePriorityModal, {
+                            resource,
+                            initialTarget: "global",
+                            onSaved: () => loadResource({ bustMedia: true }),
+                          });
                         }
                         break;
                       }

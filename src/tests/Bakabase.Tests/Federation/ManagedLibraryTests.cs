@@ -261,6 +261,12 @@ public class ManagedLibraryTests
         var scope = ManagedLibraryOperations.Build(new(Epoch, "resourceScopePreferencesDelete", Id: 3,
             Query: new() {{"propertyPool", ["4"]}, {"propertyId", ["11"]}}));
         StringAssert.Contains(scope.Path, "/resource/3/property-value-scope-preference?propertyPool=4&propertyId=11");
+        var reset = new ManagedLibraryRequest(Epoch, "resourceScopePreferencesDelete", Id: 3,
+            Query: new() {{"propertyPool", ["7"]}, {"propertyId", ["0"]}});
+        StringAssert.Contains(ManagedLibraryOperations.Build(reset).Path,
+            "/resource/3/property-value-scope-preference?propertyPool=7&propertyId=0");
+        Assert.ThrowsExactly<FederationAccessException>(() => ManagedLibraryOperations.Build(
+            reset with {Query = new() {{"propertyPool", ["4"]}, {"propertyId", ["0"]}}}));
         Assert.ThrowsExactly<FederationAccessException>(() => ManagedLibraryOperations.Build(new(Epoch, "properties",
             Query: new() {{"pool", ["7/../../gui/url"]}})));
     }

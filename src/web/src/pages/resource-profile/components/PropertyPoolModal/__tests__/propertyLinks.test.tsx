@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import PropertyPoolModal from "../index";
 import ScopePriorityEditor from "../../ScopePriorityEditor";
-import GlobalScopePriorityModal from "../../GlobalScopePriorityModal";
+import ScopePriorityModal from "@/components/Property/ScopePriority";
 
 import SharedModal from "@/components/bakaui/components/Modal";
 import { PropertyPool, PropertyType, PropertyValueScope } from "@/sdk/constants";
@@ -26,6 +26,17 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/sdk/BApi", () => ({
   default: { options: { patchResourceOptions: mocks.patch } },
+}));
+
+// The profile page opens the shared editor without a resource or owner.
+vi.mock("@/components/Property/ScopePriority/ScopeValues", () => ({ default: () => null }));
+vi.mock("@/components/Property/ScopePriority/Preview", () => ({ default: () => null }));
+vi.mock("@/features/management/resourceContext", () => ({
+  useResourceOwner: () => undefined,
+  useResourceApi: () => ({ options: { patchResourceOptions: mocks.patch } }),
+}));
+vi.mock("@/features/management/useOwnerResourceDisplayOptions", () => ({
+  useOwnerResourceDisplayOptions: () => ({}),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -284,7 +295,7 @@ describe("scope priority editing", () => {
     const pending = deferred<{ code: number }>();
 
     mocks.patch.mockReturnValueOnce(pending.promise);
-    await render(<GlobalScopePriorityModal />);
+    await render(<ScopePriorityModal />);
     expect(document.body).toHaveTextContent("resourceProfile.globalScopePriority.scopeHint");
     const before = [...document.querySelectorAll("ol li")].map((row) => row.textContent);
 
@@ -318,7 +329,7 @@ describe("scope priority editing", () => {
     mocks.patch
       .mockResolvedValueOnce({ code: 409, message: "Priority update rejected" })
       .mockResolvedValueOnce({ code: 0 });
-    await render(<GlobalScopePriorityModal />);
+    await render(<ScopePriorityModal />);
     await click(labelledButton("resourceProfile.scopePriority.moveDown"));
     const draft = [...document.querySelectorAll("ol li")].map((row) => row.textContent);
 
@@ -339,7 +350,7 @@ describe("scope priority editing", () => {
   });
 
   it("discards a global draft when cancelled", async () => {
-    await render(<GlobalScopePriorityModal />);
+    await render(<ScopePriorityModal />);
     await click(labelledButton("resourceProfile.scopePriority.moveDown"));
     await click(button("common.action.cancel"));
     expect(mocks.patch).not.toHaveBeenCalled();

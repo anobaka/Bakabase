@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Bakabase.Abstractions.Components.Events;
 using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
@@ -10,7 +11,8 @@ using Bootstrap.Components.Orm;
 namespace Bakabase.InsideWorld.Business.Services;
 
 public class PropertyValueScopePreferenceService(
-    FullMemoryCacheResourceService<BakabaseDbContext, PropertyValueScopePreferenceDbModel, int> orm)
+    FullMemoryCacheResourceService<BakabaseDbContext, PropertyValueScopePreferenceDbModel, int> orm,
+    IResourceDataChangeEventPublisher changes)
     : IPropertyValueScopePreferenceService
 {
     public async Task<PropertyValueScopePreference?> Get(int resourceId, PropertyPool pool, int propertyId)
@@ -46,11 +48,15 @@ public class PropertyValueScopePreferenceService(
                 PropertyId = preference.PropertyId,
                 Priorities = serialized
             });
-            return ToDomain(inserted.Data!);
+            existing = inserted.Data!;
+        }
+        else
+        {
+            existing.Priorities = serialized;
+            await orm.Update(existing);
         }
 
-        existing.Priorities = serialized;
-        await orm.Update(existing);
+        changes.PublishResourcesChanged([preference.ResourceId], showIndexNotification: false);
         return ToDomain(existing);
     }
 
@@ -58,6 +64,7 @@ public class PropertyValueScopePreferenceService(
     {
         await orm.RemoveAll(x =>
             x.ResourceId == resourceId && x.PropertyPool == pool && x.PropertyId == propertyId);
+        changes.PublishResourcesChanged([resourceId], showIndexNotification: false);
     }
 
     public async Task RemoveByResourceIds(IEnumerable<int> resourceIds)

@@ -11,7 +11,11 @@ import { formatFederationError } from "@/core/federationErrors";
 
 import { Button, Modal, Spinner } from "@/components/bakaui";
 import { useResourceOptionsStore } from "@/stores/options";
-import { buildEffectiveScopePriority, selectScopedValue } from "@/core/models/Resource";
+import {
+  buildEffectiveScopePriority,
+  createScopePreferenceLookup,
+  selectScopedValue,
+} from "@/core/models/Resource";
 import PropertyValueRenderer from "@/components/Property/components/PropertyValueRenderer";
 import { serializeStandardValue } from "@/components/StandardValue/helpers";
 import { getDbValueType, getBizValueType } from "@/components/Property/PropertySystem";
@@ -134,6 +138,10 @@ export function ResourceEditor({
     setBusy(false);
   };
   const resource = resources[0];
+  const preferenceFor = useMemo(
+    () => createScopePreferenceLookup(resource?.scopePreferences),
+    [resource?.scopePreferences],
+  );
   const bulk = ids.length > 1;
 
   return (
@@ -206,16 +214,13 @@ export function ResourceEditor({
                 )
                 .map((property) => {
                   const values = resource.properties?.[property.pool]?.[property.id];
-                  const preference = resource.scopePreferences?.find(
-                    (p) => p.propertyPool === property.pool && p.propertyId === property.id,
-                  );
                   const priority = buildEffectiveScopePriority(
                     // The owner sorts values using its own global/profile configuration.
                     // Never substitute this manager's settings for a foreign resource.
                     source.isLocal
                       ? localPriority
                       : (values?.values?.map((value) => value.scope) ?? []),
-                    preference,
+                    preferenceFor(property.pool, property.id),
                     values?.profileScopePriority,
                   );
                   const value = bulk ? undefined : selectScopedValue(values?.values, priority);

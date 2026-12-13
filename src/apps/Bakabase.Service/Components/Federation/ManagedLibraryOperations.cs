@@ -102,6 +102,13 @@ public static class ManagedLibraryOperations
                 ? $"?listSessionId={session:D}" : throw Invalid("Invalid list session.");
         string Pool(string key, string? fallback = null) => int.TryParse(Value(key, fallback), out var n) &&
             n > 0 && (n & ~(int) PropertyPool.All) == 0 ? n.ToString() : throw Invalid($"Invalid {key}.");
+        string ScopePreferenceKey()
+        {
+            var pool = Pool("propertyPool");
+            var id = pool == ((int)PropertyPool.All).ToString() && Value("propertyId") == "0"
+                ? "0" : Number("propertyId");
+            return $"propertyPool={pool}&propertyId={id}";
+        }
         string Boolean(string key, string? fallback = null) => bool.TryParse(Value(key, fallback), out var b)
             ? b.ToString().ToLowerInvariant() : throw Invalid($"Invalid {key}.");
         string BoundedNumber(string key, int fallback, int min, int max) => int.TryParse(Value(key, fallback.ToString()), out var n) &&
@@ -264,7 +271,7 @@ public static class ManagedLibraryOperations
             "resourceMappings" => (HttpMethod.Post, "/resource/media-library-mappings"),
             "resourceScopePreferencesGet" => (HttpMethod.Get, $"/resource/{Id()}/property-value-scope-preference"),
             "resourceScopePreferencesPut" => (HttpMethod.Put, $"/resource/{Id()}/property-value-scope-preference"),
-            "resourceScopePreferencesDelete" => (HttpMethod.Delete, $"/resource/{Id()}/property-value-scope-preference?propertyPool={Pool("propertyPool")}&propertyId={Number("propertyId")}"),
+            "resourceScopePreferencesDelete" => (HttpMethod.Delete, $"/resource/{Id()}/property-value-scope-preference?{ScopePreferenceKey()}"),
             "resourcePin" => (HttpMethod.Put, $"/resource/{Id()}/pin?pin={Boolean("pin")}"),
             "resourceMarkPlayed" => (HttpMethod.Post, $"/resource/{Id()}/played-at?item={Uri.EscapeDataString(Value("item", ""))}"),
             _ => throw Invalid("This library operation is not supported.")

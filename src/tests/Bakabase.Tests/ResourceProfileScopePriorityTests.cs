@@ -47,6 +47,39 @@ public sealed class ResourceProfileScopePriorityTests
     }
 
     [TestMethod]
+    public async Task ResourceDefaultIsIsolatedAndResetKeepsIndividualRules()
+    {
+        var services = await TestServiceBuilder.BuildServiceProvider();
+        var resources = services.GetRequiredService<IResourceService>();
+        var placeholders = services.GetRequiredService<IPlaceholderResourceService>();
+        var first = (await placeholders.CreateByTitle("First")).ResourceId;
+        var other = (await placeholders.CreateByTitle("Other")).ResourceId;
+        var values = services.GetRequiredService<IReservedPropertyValueService>();
+        foreach (var id in new[] {first, other})
+            await values.Add(new ReservedPropertyValue
+                {ResourceId = id, Scope = (int)PropertyValueScope.Bangumi, Name = "From Bangumi"});
+        var preferences = services.GetRequiredService<IPropertyValueScopePreferenceService>();
+        await preferences.Upsert(new PropertyValueScopePreference
+        {
+            ResourceId = first, PropertyPool = PropertyPool.Reserved, PropertyId = (int)ReservedProperty.Rating,
+            Priorities = [new() {Scope = PropertyValueScope.Manual}]
+        });
+        await preferences.Upsert(new PropertyValueScopePreference
+        {
+            ResourceId = first, PropertyPool = PropertyPool.All, PropertyId = 0,
+            Priorities = [new() {Scope = PropertyValueScope.Bangumi, FallbackOnEmpty = true}]
+        });
+
+        async Task<object?> FirstName(int id) => (await resources.Get(id, ResourceAdditionalItem.Properties))!
+            .Properties![(int)PropertyPool.Reserved][(int)ReservedProperty.Name].Values![0].BizValue;
+        Assert.AreEqual("From Bangumi", await FirstName(first));
+        Assert.AreEqual("Other", await FirstName(other));
+        await preferences.Delete(first, PropertyPool.All, 0);
+        Assert.AreEqual("First", await FirstName(first));
+        Assert.AreEqual((int)ReservedProperty.Rating, (await preferences.GetByResourceIds([first])).Single().PropertyId);
+    }
+
+    [TestMethod]
     public async Task LoadedProfileOrderFallsBackToNormalizedGlobalOrder()
     {
         var services = await TestServiceBuilder.BuildServiceProvider();
