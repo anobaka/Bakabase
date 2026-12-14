@@ -107,6 +107,8 @@ const StandardValueRenderer = <T extends StandardValueType = StandardValueType>(
     }
     case StandardValueType.ListTag:
       return <TagsValueRenderer value={value as TagValue[]} variant={variant} />;
+    default:
+      return null;
   }
 };
 

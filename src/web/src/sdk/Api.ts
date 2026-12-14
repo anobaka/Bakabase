@@ -2128,6 +2128,10 @@ export interface BakabaseInsideWorldBusinessComponentsConfigurationsModelsDomain
   coverOptions: BakabaseInsideWorldBusinessComponentsConfigurationsModelsDomainResourceOptionsCoverOptionsModel;
   hideChildren: boolean;
   propertyValueScopePriority: BakabaseAbstractionsModelsDomainConstantsPropertyValueScope[];
+  propertyScopePriorities: Record<
+    string,
+    BakabaseAbstractionsModelsDomainPropertyValueScopePriority[]
+  >;
   additionalCoverDiscoveringSources: BakabaseInsideWorldModelsConstantsAdditionalCoverDiscoveringSource[];
   savedSearches: BakabaseInsideWorldBusinessComponentsConfigurationsModelsDomainResourceOptionsSavedSearch[];
   idsOfMediaLibraryRecentlyMovedTo?: number[];
@@ -11106,10 +11110,15 @@ export interface BakabaseServiceControllersManagedMetadataControlInput {
 export interface BakabaseServiceControllersManagedResourceDisplayOptions {
   uiResource: BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions;
   propertyValueScopePriority: BakabaseAbstractionsModelsDomainConstantsPropertyValueScope[];
+  propertyScopePriorities: Record<
+    string,
+    BakabaseAbstractionsModelsDomainPropertyValueScopePriority[]
+  >;
 }
 
 export interface BakabaseServiceControllersManagedResourceDisplayOptionsPatch {
-  propertyValueScopePriority: BakabaseAbstractionsModelsDomainConstantsPropertyValueScope[];
+  propertyValueScopePriority?: BakabaseAbstractionsModelsDomainConstantsPropertyValueScope[];
+  propertyScopePreference?: BakabaseAbstractionsModelsInputResourcePropertyValueScopePreferencePutInputModel;
 }
 
 export interface BakabaseServiceControllersManagedServerAddressRequest {
@@ -11587,6 +11596,7 @@ export interface BakabaseServiceModelsInputResourceOptionsPatchInputModel {
   additionalCoverDiscoveringSources?: BakabaseInsideWorldModelsConstantsAdditionalCoverDiscoveringSource[];
   coverOptions?: BakabaseInsideWorldBusinessComponentsConfigurationsModelsDomainResourceOptionsCoverOptionsModel;
   propertyValueScopePriority?: BakabaseAbstractionsModelsDomainConstantsPropertyValueScope[];
+  propertyScopePreference?: BakabaseAbstractionsModelsInputResourcePropertyValueScopePreferencePutInputModel;
   searchCriteria?: BakabaseServiceModelsInputResourceSearchInputModel;
   synchronizationOptions?: BakabaseInsideWorldBusinessComponentsConfigurationsModelsDomainResourceOptionsSynchronizationOptionsModel;
   recentFilters?: BakabaseInsideWorldBusinessComponentsConfigurationsModelsDomainResourceOptionsResourceFilter[];

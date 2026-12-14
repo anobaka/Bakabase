@@ -13,12 +13,38 @@ namespace Bakabase.InsideWorld.Business.Services;
 /// <summary>
 /// Resolves a resource property's per-scope values to the single effective value. Owns where the
 /// global scope priority comes from (ResourceOptions.PropertyValueScopePriority), so callers never
-/// pass priority configuration. The per-resource preference wins over profile and global priority;
+/// pass priority configuration. Property-specific overrides win over resource, profile and global priority;
 /// empty scopes are skipped. C# counterpart of the frontend core/models/Resource.ts
 /// resolver — keep the two in sync.
 /// </summary>
 public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptions) : IPropertyValueScopeResolver
 {
+    internal static PropertyValueScopePreference? FindPreference(Resource resource, PropertyPool pool, int propertyId)
+    {
+        if (pool is not (PropertyPool.Reserved or PropertyPool.Custom) || resource.ScopePreferences == null)
+            return null;
+
+        PropertyValueScopePreference? resourceDefault = null;
+        foreach (var preference in resource.ScopePreferences)
+        {
+            if (preference.Priorities is not { Length: > 0 }) continue;
+            if (preference.PropertyPool == pool && preference.PropertyId == propertyId) return preference;
+            if (preference.IsResourceDefault()) resourceDefault = preference;
+        }
+
+        return resourceDefault;
+    }
+
+    public IReadOnlyList<PropertyValueScope> GetPriority(Resource resource, PropertyPool pool, int propertyId)
+    {
+        var options = resourceOptions.Value;
+        var rule = options.PropertyScopePriorities.GetValueOrDefault(ResourceOptions.ScopeKey(pool, propertyId));
+        return BuildEffectiveScopePriority(
+            rule is {Length: > 0} ? PropertyChain(rule) : NormalizeGlobalPriority(options.PropertyValueScopePriority),
+            FindPreference(resource, pool, propertyId),
+            resource.Properties?.GetValueOrDefault((int)pool)?.GetValueOrDefault(propertyId)?.ProfileScopePriority);
+    }
+
     public Resource.Property.PropertyValue? Resolve(Resource resource, PropertyPool pool, int propertyId)
     {
         var property = resource.Properties?
@@ -30,13 +56,7 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
             return null;
         }
 
-        var preference = resource.ScopePreferences?
-            .FirstOrDefault(p => p.PropertyPool == pool && p.PropertyId == propertyId);
-        var effectivePriority = BuildEffectiveScopePriority(
-            NormalizeGlobalPriority(resourceOptions.Value.PropertyValueScopePriority), preference,
-            property?.ProfileScopePriority);
-
-        foreach (var scope in effectivePriority)
+        foreach (var scope in GetPriority(resource, pool, propertyId))
         {
             var value = values.FirstOrDefault(v => v.Scope == (int)scope);
             if (value != null && IsNonEmptyValue(value.AliasAppliedBizValue ?? value.BizValue))
@@ -76,7 +96,7 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
     internal static List<PropertyValueScope> NormalizeGlobalPriority(IEnumerable<PropertyValueScope>? configuredPriority)
     {
         var allScopes = Enum.GetValues<PropertyValueScope>();
-        var ordered = configuredPriority?.ToList() is { Count: > 0 } configured ? configured : allScopes.ToList();
+        var ordered = configuredPriority?.Distinct().ToList() is { Count: > 0 } configured ? configured : allScopes.ToList();
 
         foreach (var scope in allScopes)
         {
@@ -98,22 +118,25 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
         return ordered;
     }
 
-    // Builds the effective scope chain for one property. When a per-resource preference carries
-    // priorities it fully replaces the profile/global order; an entry with FallbackOnEmpty == false
-    // truncates the chain there. Otherwise profile scopes lead, followed by remaining global scopes.
-    // Mirrors the frontend buildEffectiveScopePriority.
+    // A property order (local or global) is a closed chain. Resource and profile orders
+    // precede the global order for the property. Mirrors buildEffectiveScopePriority.
     internal static IReadOnlyList<PropertyValueScope> BuildEffectiveScopePriority(
         IReadOnlyList<PropertyValueScope> globalPriority, PropertyValueScopePreference? preference,
         PropertyValueScope[]? profilePriority)
     {
         var priorities = preference?.Priorities;
-        if (priorities is not { Length: > 0 })
+        if (priorities is not { Length: > 0 } || preference?.IsResourceDefault() == true)
         {
-            return profilePriority is { Length: > 0 }
-                ? profilePriority.Concat(globalPriority).Distinct().ToArray()
-                : globalPriority;
+            if (priorities is not { Length: > 0 } && profilePriority is not { Length: > 0 }) return globalPriority;
+            return (priorities ?? []).Select(p => p.Scope).Concat(profilePriority ?? [])
+                .Concat(globalPriority).Distinct().ToArray();
         }
 
+        return PropertyChain(priorities);
+    }
+
+    internal static IReadOnlyList<PropertyValueScope> PropertyChain(PropertyValueScopePriority[] priorities)
+    {
         var chain = new List<PropertyValueScope>(priorities.Length);
         foreach (var p in priorities)
         {

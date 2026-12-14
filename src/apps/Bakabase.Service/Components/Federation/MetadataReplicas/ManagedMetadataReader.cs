@@ -49,7 +49,8 @@ public sealed class ManagedMetadataReader(MetadataReplicaCoordinator coordinator
             {
                 var options = (await CatalogAsync(owner, "resourceOptions", ct)).Single();
                 return Json(new {code = 0, data = new {uiResource = uiOptions.Value.Resource,
-                    propertyValueScopePriority = options["propertyValueScopePriority"]}});
+                    propertyValueScopePriority = options["propertyValueScopePriority"],
+                    propertyScopePriorities = options["propertyScopePriorities"]}});
             }
             if (request.Operation is "resourceSearch" or "resourceGet")
                 return await ReadResourcesAsync(owner, request, ct);

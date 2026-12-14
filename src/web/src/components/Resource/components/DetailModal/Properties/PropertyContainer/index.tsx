@@ -6,19 +6,17 @@ import type { IProperty } from "@/components/Property/models";
 
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { useUpdate } from "react-use";
+import { MdTune } from "react-icons/md";
 import { AiOutlinePlusCircle } from "react-icons/ai";
 
-import ScopePreferencePopover from "./ScopePreferencePopover";
-
 import { useResourceApi } from "@/features/management/resourceContext";
-import { propertyValueScopes, PropertyType } from "@/sdk/constants";
-import { selectScopedValue } from "@/core/models/Resource";
+import { PropertyType } from "@/sdk/constants";
+import { isResourceScopePreference, selectScopedValue } from "@/core/models/Resource";
 import PropertyValueRenderer from "@/components/Property/components/PropertyValueRenderer";
 import { buildLogger } from "@/components/utils";
 import { convertFromApiValue, serializeStandardValue } from "@/components/StandardValue/helpers";
 import BriefProperty from "@/components/Chips/Property/BriefProperty";
-import { Tooltip } from "@/components/bakaui";
+import { Button, Tooltip } from "@/components/bakaui";
 
 export type PropertyContainerProps = {
   valueScopePriority: PropertyValueScope[];
@@ -37,6 +35,7 @@ export type PropertyContainerProps = {
   resourceId?: number;
   propertyPool?: PropertyPool;
   scopePreference?: PropertyValueScopePreference;
+  onConfigurePriority: () => void;
   /** Render inside a subtle card surface (used for custom properties in DetailModal). */
   card?: boolean;
   /** Subtle dashed border for empty property cards when expanded for editing. */
@@ -46,7 +45,6 @@ export type PropertyContainerProps = {
 const log = buildLogger("PropertyContainer");
 const PropertyContainer = (props: PropertyContainerProps) => {
   const BApi = useResourceApi();
-  const forceUpdate = useUpdate();
 
   log(props);
   const {
@@ -63,28 +61,19 @@ const PropertyContainer = (props: PropertyContainerProps) => {
     resourceId,
     propertyPool,
     scopePreference,
+    onConfigurePriority,
     card = false,
     dashed = false,
   } = props;
   const { t } = useTranslation();
 
   const [isLinked, setIsLinked] = React.useState(propsIsLinked);
-  const [isScopePopoverOpen, setIsScopePopoverOpen] = React.useState(false);
-
-  const scopedValueCandidates = propertyValueScopes.map((s) => {
-    return {
-      key: s.value,
-      scope: s.value,
-      value: values?.find((x) => x.scope == s.value),
-    };
-  });
+  const hasOverride = !!scopePreference && !isResourceScopePreference(scopePreference);
 
   const selectedValue = selectScopedValue(values, valueScopePriority);
   const bizValue = selectedValue?.aliasAppliedBizValue ?? selectedValue?.bizValue;
   const dbValue = selectedValue?.value;
 
-  const canShowPopover =
-    !hidePropertyName && resourceId !== undefined && propertyPool !== undefined;
   const canBindToProfiles =
     !hidePropertyName && !isLinked && resourceId !== undefined && propertyPool !== undefined;
 
@@ -133,26 +122,18 @@ const PropertyContainer = (props: PropertyContainerProps) => {
             </button>
           </Tooltip>
         )}
-        {canShowPopover && (
-          <span
-            className={`transition-opacity duration-150 ${
-              isScopePopoverOpen
-                ? "opacity-100"
-                : "opacity-40 group-hover/property:opacity-100 group-focus-within/property:opacity-100"
-            }`}
+        {!hidePropertyName && (
+          <Button
+            isIconOnly
+            aria-label={t<string>("resource.scopeOrder.editProperty", { name: property.name })}
+            className={`h-5 w-5 min-w-5 ${hasOverride ? "text-primary" : "text-default-400 hover:text-primary"}`}
+            size="sm"
+            title={t<string>("property.scopePreference.title")}
+            variant="light"
+            onPress={onConfigurePriority}
           >
-            <ScopePreferencePopover
-              effectivePriority={valueScopePriority}
-              preference={scopePreference}
-              property={property}
-              propertyId={property.id}
-              propertyPool={propertyPool!}
-              resourceId={resourceId!}
-              values={values}
-              onChanged={() => onValueScopePriorityChange(valueScopePriority)}
-              onOpenChange={setIsScopePopoverOpen}
-            />
-          </span>
+            <MdTune aria-hidden size={14} />
+          </Button>
         )}
       </div>
     </div>

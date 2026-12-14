@@ -1,5 +1,6 @@
 import type { BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions } from "@/sdk/Api";
-import type { PropertyValueScope } from "@/sdk/constants";
+import type { PropertyScopePriorities, PropertyValueScopePriority } from "@/core/models/Resource";
+import type { PropertyPool, PropertyValueScope } from "@/sdk/constants";
 
 import { QueryClient, useQuery } from "@tanstack/react-query";
 
@@ -10,6 +11,7 @@ import { canReadSourceMetadata } from "./metadata";
 export interface OwnerResourceDisplayOptions {
   uiResource?: Partial<BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions>;
   propertyValueScopePriority?: PropertyValueScope[];
+  propertyScopePriorities?: PropertyScopePriorities;
 }
 
 // Cards share one request per owner/epoch; their custom-property IDs never enter
@@ -18,9 +20,17 @@ const displayOptionsQueryClient = new QueryClient();
 
 export async function patchOwnerResourceScopePriority(
   owner: ManagementSource,
-  propertyValueScopePriority: PropertyValueScope[],
+  body:
+    | { propertyValueScopePriority: PropertyValueScope[] }
+    | {
+        propertyScopePreference: {
+          propertyPool: PropertyPool;
+          propertyId: number;
+          priorities: PropertyValueScopePriority[];
+        };
+      },
 ) {
-  await ownerClient(owner)("resourceDisplayOptionsPatch", { body: { propertyValueScopePriority } });
+  await ownerClient(owner)("resourceDisplayOptionsPatch", { body });
   await displayOptionsQueryClient.invalidateQueries({
     queryKey: ["owner-resource-display-options", sourceKey(owner)],
   });

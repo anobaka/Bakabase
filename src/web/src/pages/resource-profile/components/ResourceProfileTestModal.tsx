@@ -11,13 +11,17 @@ import { AiOutlineArrowRight, AiOutlineFile, AiOutlineReload } from "react-icons
 
 import { profileSourceApi } from "../sourceProfiles";
 import { checkProfileResponse, profilePreviewSearch } from "../profileUtils";
-import { formatResourceProfileName } from "@/utils/resourceProfileDisplayName";
 
+import { formatResourceProfileName } from "@/utils/resourceProfileDisplayName";
 import { Modal, Chip, Button, Pagination, Spinner } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import ResourceDetailModal from "@/components/Resource/components/DetailModal";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import { resolveScopedValue } from "@/core/models/Resource";
+import {
+  createScopePreferenceLookup,
+  globalOrderFor,
+  resolveScopedValue,
+} from "@/core/models/Resource";
 import {
   PropertyPool,
   PropertyValueScope,
@@ -44,6 +48,7 @@ export default function ResourceProfileTestModal({ profile, isDraft = false, onD
   const configuredPriority = useResourceOptionsStore(
     (state) => state.data?.propertyValueScopePriority,
   );
+  const rules = useResourceOptionsStore((s) => s.data?.propertyScopePriorities);
   const valueScopePriority = useMemo(() => {
     const priority = configuredPriority?.length
       ? [...configuredPriority]
@@ -182,11 +187,15 @@ export default function ResourceProfileTestModal({ profile, isDraft = false, onD
               resource.properties?.[PropertyPool.Reserved]?.[ReservedProperty.Name];
             const nameValue = resolveScopedValue(
               nameProperty?.values,
-              valueScopePriority,
-              resource.scopePreferences?.find(
-                (preference) =>
-                  preference.propertyPool === PropertyPool.Reserved &&
-                  preference.propertyId === ReservedProperty.Name,
+              globalOrderFor(
+                valueScopePriority,
+                profile.sourceDeviceId ? undefined : rules,
+                PropertyPool.Reserved,
+                ReservedProperty.Name,
+              ),
+              createScopePreferenceLookup(resource.scopePreferences)(
+                PropertyPool.Reserved,
+                ReservedProperty.Name,
               ),
               nameProperty?.profileScopePriority,
             );

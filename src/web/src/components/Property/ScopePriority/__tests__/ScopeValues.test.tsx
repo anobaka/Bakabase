@@ -1,23 +1,22 @@
-import type { ReactElement, ReactNode } from "react";
 import type { IProperty } from "@/components/Property/models";
 import type { Property } from "@/core/models/Resource";
 import type * as Utils from "@/components/utils";
 
-import { act, cloneElement } from "react";
+import { act } from "@testing-library/react";
 import { createRoot } from "react-dom/client";
 import dayjs from "dayjs";
 import duration from "dayjs/plugin/duration";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import ScopePreferencePopover from "../ScopePreferencePopover";
+import ScopeValues from "../ScopeValues";
 
 import { getBizValueType, getDbValueType } from "@/components/Property/PropertySystem";
 import { PropertyPool, PropertyType, PropertyValueScope } from "@/sdk/constants";
 
-const { createPortal, savePreference, onChanged } = vi.hoisted(() => ({
+const { createPortal, savePreference, onUseOnly } = vi.hoisted(() => ({
   createPortal: vi.fn(),
   savePreference: vi.fn(),
-  onChanged: vi.fn(),
+  onUseOnly: vi.fn(),
 }));
 
 vi.mock("@/sdk/BApi", () => ({
@@ -59,24 +58,11 @@ vi.mock("@/components/StandardValue", async () => ({
 }));
 vi.mock("@/components/bakaui", async () => ({
   ...(await import("@heroui/react")),
-  // Only replace positioning/portal behavior; chips, buttons and switches are real HeroUI.
-  Popover: ({
-    trigger,
-    children,
-    visible,
-    onVisibleChange,
-  }: {
-    trigger: ReactElement;
-    children: ReactNode;
-    visible: boolean;
-    onVisibleChange: (visible: boolean) => void;
-  }) => (
-    <>
-      {cloneElement(trigger, { onClick: () => onVisibleChange(!visible) })}
-      {visible && <div role="dialog">{children}</div>}
-    </>
-  ),
 }));
+vi.mock("@/features/management/useResourceCoverProperties", () => ({
+  useResourceCoverProperties: () => ({ data: new Map([[10, definition]]) }),
+}));
+let definition: IProperty;
 
 dayjs.extend(duration);
 
@@ -100,6 +86,7 @@ afterEach(async () => {
 function propertyOf(type: PropertyType, options?: unknown): IProperty {
   return {
     id: 10,
+    order: 0,
     pool: PropertyPool.Custom,
     name: "Preview property",
     type,
@@ -111,25 +98,29 @@ function propertyOf(type: PropertyType, options?: unknown): IProperty {
   };
 }
 
-async function openPopover(property: IProperty, values: Property["values"]) {
+async function renderValues(property: IProperty, values: Property["values"], expanded = false) {
+  definition = property;
   await act(async () => {
     root.render(
-      <ScopePreferencePopover
-        effectivePriority={[PropertyValueScope.Manual, PropertyValueScope.Synchronization]}
-        property={property}
-        propertyId={property.id}
-        propertyPool={property.pool}
-        resourceId={5}
-        values={values}
-        onChanged={onChanged}
+      <ScopeValues
+        disabled={false}
+        expanded={expanded}
+        row={{
+          id: property.id,
+          pool: property.pool,
+          property: { ...property, values },
+          after: undefined,
+          before: undefined,
+          changed: false,
+          source: "global",
+        }}
+        scopes={[PropertyValueScope.Manual, PropertyValueScope.Synchronization]}
+        onUseOnly={onUseOnly}
       />,
     );
   });
-  await act(async () => {
-    container.querySelector<HTMLButtonElement>("button")!.click();
-  });
 
-  return container.querySelector<HTMLElement>('[role="dialog"]')!;
+  return container;
 }
 
 describe("scope preference value previews", () => {
@@ -145,7 +136,7 @@ describe("scope preference value previews", () => {
     const property = propertyOf(PropertyType.Tags, {
       tags: tags.map((tag, index) => ({ ...tag, value: `tag-id-${index}`, color: "#cc2244" })),
     });
-    const dialog = await openPopover(property, [
+    const dialog = await renderValues(property, [
       {
         scope: PropertyValueScope.Manual,
         value: tags.map((_, index) => `tag-id-${index}`),
@@ -170,47 +161,41 @@ describe("scope preference value previews", () => {
 
     await act(async () => chips[0].click());
     expect(createPortal).not.toHaveBeenCalled();
-    expect(onChanged).not.toHaveBeenCalled();
+    expect(onUseOnly).not.toHaveBeenCalled();
     expect(savePreference).not.toHaveBeenCalled();
 
     await act(async () => {
       dialog
-        .querySelector<HTMLButtonElement>('[title="property.scopePreference.addToList"]')!
+        .querySelector<HTMLButtonElement>('[aria-label="resource.scopeOrder.onlyLabel"]')!
         .click();
     });
-    await act(async () => {
-      Array.from(dialog.querySelectorAll("button"))
-        .find((button) => button.textContent === "property.scopePreference.save")!
-        .click();
-    });
-    expect(savePreference).toHaveBeenCalledExactlyOnceWith(5, {
-      propertyPool: PropertyPool.Custom,
-      propertyId: 10,
-      priorities: [{ scope: PropertyValueScope.Manual, fallbackOnEmpty: true }],
-    });
+    expect(onUseOnly).toHaveBeenCalledExactlyOnceWith(PropertyValueScope.Manual);
+    expect(savePreference).not.toHaveBeenCalled();
   });
 
   it("keeps each source's own tag values separate", async () => {
-    const dialog = await openPopover(propertyOf(PropertyType.Tags), [
+    const dialog = await renderValues(propertyOf(PropertyType.Tags), [
       { scope: PropertyValueScope.Manual, bizValue: [{ name: "Manual tag" }] },
       { scope: PropertyValueScope.Synchronization, bizValue: [{ name: "Synced tag" }] },
     ]);
     const labels = Array.from(dialog.querySelectorAll(".font-medium"));
 
     expect(
-      labels.find((label) => label.textContent === "PropertyValueScope.Manual")?.parentElement,
+      labels.find((label) => label.textContent === "PropertyValueScope.Manual")?.parentElement
+        ?.parentElement,
     ).toHaveTextContent("Manual tag");
     expect(
-      labels.find((label) => label.textContent === "PropertyValueScope.Manual")?.parentElement,
+      labels.find((label) => label.textContent === "PropertyValueScope.Manual")?.parentElement
+        ?.parentElement,
     ).not.toHaveTextContent("Synced tag");
     expect(
       labels.find((label) => label.textContent === "PropertyValueScope.Synchronization")
-        ?.parentElement,
+        ?.parentElement?.parentElement,
     ).toHaveTextContent("Synced tag");
   });
 
   it("does not recover raw reference IDs when the resolved business value is empty", async () => {
-    const dialog = await openPopover(
+    const dialog = await renderValues(
       propertyOf(PropertyType.Tags, {
         tags: [{ value: "stale-tag-id", name: "Old option" }],
       }),
@@ -218,18 +203,20 @@ describe("scope preference value previews", () => {
     );
 
     expect(dialog).toHaveTextContent("property.scopePreference.noValues");
-    await act(async () =>
-      dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(),
+    await renderValues(
+      definition,
+      [{ scope: PropertyValueScope.Manual, value: ["stale-tag-id"] }],
+      true,
     );
 
     expect(dialog).toHaveTextContent("common.label.notSet");
     expect(dialog).not.toHaveTextContent("stale-tag-id");
     expect(dialog).not.toHaveTextContent("Old option");
-    expect(dialog.querySelector('[title="property.scopePreference.addToList"]')).not.toBeNull();
+    expect(dialog.querySelector('[aria-label="resource.scopeOrder.onlyLabel"]')).not.toBeNull();
   });
 
   it("uses the standard link label for object values instead of JSON", async () => {
-    const dialog = await openPopover(propertyOf(PropertyType.Link), [
+    const dialog = await renderValues(propertyOf(PropertyType.Link), [
       {
         scope: PropertyValueScope.Manual,
         bizValue: { text: "Resource, source", url: "https://example.com/share/resource" },
@@ -247,7 +234,7 @@ describe("scope preference value previews", () => {
   ])(
     "converts API $name values before passing them to the standard renderer",
     async ({ type, value, expected }) => {
-      const dialog = await openPopover(propertyOf(type), [
+      const dialog = await renderValues(propertyOf(type), [
         { scope: PropertyValueScope.Manual, bizValue: value },
       ]);
 

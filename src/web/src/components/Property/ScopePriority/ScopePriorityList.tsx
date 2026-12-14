@@ -1,4 +1,5 @@
 import type { DragEndEvent } from "@dnd-kit/core";
+import type { ReactNode } from "react";
 import type { TFunction } from "i18next";
 
 import { useTranslation } from "react-i18next";
@@ -21,7 +22,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { AiOutlineArrowDown, AiOutlineArrowUp, AiOutlineHolder } from "react-icons/ai";
 
 import { Button } from "@/components/bakaui";
-import { PropertyValueScope, PropertyValueScopeLabel } from "@/sdk/constants";
+import { type PropertyValueScope, PropertyValueScopeLabel } from "@/sdk/constants";
 
 export function scopeLabel(scope: PropertyValueScope, t: TFunction): string {
   const label = PropertyValueScopeLabel[scope];
@@ -35,6 +36,8 @@ type Props = {
   scopes: PropertyValueScope[];
   onChange: (scopes: PropertyValueScope[]) => void;
   isDisabled?: boolean;
+  actions?: (scope: PropertyValueScope) => ReactNode;
+  inactive?: (scope: PropertyValueScope) => boolean;
 };
 
 function ScopeRow({
@@ -42,12 +45,16 @@ function ScopeRow({
   index,
   count,
   onMove,
+  actions,
+  inactive,
   isDisabled,
 }: {
   scope: PropertyValueScope;
   index: number;
   count: number;
   onMove: (offset: number) => void;
+  actions?: ReactNode;
+  inactive?: boolean;
   isDisabled?: boolean;
 }) {
   const { t } = useTranslation();
@@ -60,11 +67,11 @@ function ScopeRow({
   return (
     <li
       ref={setNodeRef}
-      className="flex items-center gap-2 rounded-lg bg-default-100/60 px-2 py-1.5"
+      className="flex items-center gap-1 rounded-lg bg-default-100/60 px-2 py-1.5"
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
-        opacity: isDragging ? 0.5 : 1,
+        opacity: isDragging || inactive ? 0.5 : 1,
       }}
     >
       <button
@@ -78,11 +85,7 @@ function ScopeRow({
         <AiOutlineHolder className="text-lg" />
       </button>
       <span className="w-5 shrink-0 text-xs tabular-nums text-default-400">{index + 1}</span>
-      <span
-        className={`min-w-0 flex-1 text-sm ${scope === PropertyValueScope.Manual ? "text-primary" : ""}`}
-      >
-        {label}
-      </span>
+      <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{label}</span>
       <Button
         isIconOnly
         aria-label={t<string>("resourceProfile.scopePriority.moveUp", { name: label })}
@@ -105,11 +108,18 @@ function ScopeRow({
       >
         <AiOutlineArrowDown />
       </Button>
+      {actions}
     </li>
   );
 }
 
-export default function ScopePriorityList({ scopes, onChange, isDisabled }: Props) {
+export default function ScopePriorityList({
+  scopes,
+  onChange,
+  isDisabled,
+  actions,
+  inactive,
+}: Props) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -133,7 +143,9 @@ export default function ScopePriorityList({ scopes, onChange, isDisabled }: Prop
           {scopes.map((scope, index) => (
             <ScopeRow
               key={scope}
+              actions={actions?.(scope)}
               count={scopes.length}
+              inactive={inactive?.(scope)}
               index={index}
               isDisabled={isDisabled}
               scope={scope}

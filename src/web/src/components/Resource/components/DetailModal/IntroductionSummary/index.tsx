@@ -7,7 +7,9 @@ import { useTranslation } from "react-i18next";
 import { EditOutlined, FileTextOutlined, RightOutlined } from "@ant-design/icons";
 import { Drawer, DrawerBody, DrawerContent, DrawerHeader } from "@heroui/react";
 
-import { isNonEmptyValue } from "@/core/models/Resource";
+import { useValueScopePriority } from "@/components/Property/ScopePriority/useScopePriority";
+
+import { createScopePreferenceLookup, resolveScopedValue } from "@/core/models/Resource";
 import { PropertyPool, ReservedProperty } from "@/sdk/constants";
 import { Button, Card, CardBody, Textarea } from "@/components/bakaui";
 import { useResourceApi } from "@/features/management/resourceContext";
@@ -31,23 +33,19 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
   const [editValue, setEditValue] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
+  const { forProperty: priorityFor } = useValueScopePriority();
   const introduction = useMemo(() => {
-    const reservedProps = resource.properties?.[PropertyPool.Reserved];
-
-    if (!reservedProps) return null;
-
-    const introProperty = reservedProps[ReservedProperty.Introduction];
-
-    if (!introProperty?.values?.length) return null;
-
-    // `values` has one entry per scope, including empty ones; the highest-priority scope can be
-    // empty (e.g. a Manual-scope row from editing Rating/Cover) and would hide an enhancer value.
-    const value = introProperty.values.find((v) =>
-      isNonEmptyValue(v?.aliasAppliedBizValue ?? v?.bizValue),
+    const property = resource.properties?.[PropertyPool.Reserved]?.[ReservedProperty.Introduction];
+    const preferenceFor = createScopePreferenceLookup(resource.scopePreferences);
+    const value = resolveScopedValue(
+      property?.values,
+      priorityFor(PropertyPool.Reserved, ReservedProperty.Introduction),
+      preferenceFor(PropertyPool.Reserved, ReservedProperty.Introduction),
+      property?.profileScopePriority,
     );
 
-    return (value?.bizValue as string) ?? null;
-  }, [resource]);
+    return (value?.aliasAppliedBizValue ?? value?.bizValue) as string | undefined;
+  }, [resource, priorityFor]);
 
   const handleOpenDrawer = () => {
     setEditValue(introduction || "");

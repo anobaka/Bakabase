@@ -1,13 +1,14 @@
-import type { PropertyValueScope } from "@/sdk/constants";
+import type { PropertyPool, PropertyValueScope } from "@/sdk/constants";
 
 import { useMemo } from "react";
 
+import { globalOrderFor } from "@/core/models/Resource";
 import { useResourceOwner } from "@/features/management/resourceContext";
 import { useOwnerResourceDisplayOptions } from "@/features/management/useOwnerResourceDisplayOptions";
 import { PropertyValueScope as PropertyValueScopeEnum, propertyValueScopes } from "@/sdk/constants";
 import { useResourceOptionsStore } from "@/stores/options";
 
-export function useValueScopePriority(): PropertyValueScope[] {
+export function useValueScopePriority() {
   const owner = useResourceOwner();
   const isRemoteOwner = !!owner && !owner.isLocal;
   const ownerDisplayOptions = useOwnerResourceDisplayOptions();
@@ -15,13 +16,16 @@ export function useValueScopePriority(): PropertyValueScope[] {
     (s) => s.data?.propertyValueScopePriority,
   );
 
-  return useMemo<PropertyValueScope[]>(() => {
+  const localRules = useResourceOptionsStore((s) => s.data?.propertyScopePriorities);
+  const rules = isRemoteOwner ? ownerDisplayOptions.data?.propertyScopePriorities : localRules;
+
+  return useMemo(() => {
     const configured = isRemoteOwner
       ? ownerDisplayOptions.data?.propertyValueScopePriority
       : propertyValueScopePriority;
-    const vsp =
+    const vsp: PropertyValueScope[] =
       configured && configured.length > 0
-        ? configured.slice()
+        ? [...new Set(configured)]
         : propertyValueScopes.map((s) => s.value);
 
     for (const scope of propertyValueScopes) {
@@ -34,6 +38,15 @@ export function useValueScopePriority(): PropertyValueScope[] {
       }
     }
 
-    return vsp;
-  }, [propertyValueScopePriority, isRemoteOwner, ownerDisplayOptions.data?.propertyValueScopePriority]);
+    return {
+      globalPriority: vsp,
+      rules,
+      forProperty: (pool: PropertyPool, id: number) => globalOrderFor(vsp, rules, pool, id),
+    };
+  }, [
+    propertyValueScopePriority,
+    rules,
+    isRemoteOwner,
+    ownerDisplayOptions.data?.propertyValueScopePriority,
+  ]);
 }

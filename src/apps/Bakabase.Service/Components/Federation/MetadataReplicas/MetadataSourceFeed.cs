@@ -166,7 +166,9 @@ public sealed class MetadataSourceFeed(MetadataSourceJournal journal, MetadataRe
 
     private string OptionsJson() => JsonConvert.SerializeObject(new
     {
-        propertyValueScopePriority = resourceOptions.Value.PropertyValueScopePriority
+        propertyValueScopePriority = resourceOptions.Value.PropertyValueScopePriority,
+        propertyScopePriorities = resourceOptions.Value.PropertyScopePriorities.ToDictionary(kv => kv.Key,
+            kv => kv.Value.Select(p => new {scope = p.Scope, fallbackOnEmpty = p.FallbackOnEmpty}))
     });
 
     private async Task<MetadataSourceHead> HeadAsync(CancellationToken ct)

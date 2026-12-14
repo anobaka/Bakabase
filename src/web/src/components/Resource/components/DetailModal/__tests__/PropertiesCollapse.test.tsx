@@ -74,7 +74,11 @@ vi.mock("@/components/Property/components/PropertyValueRenderer", () => ({
   ),
 }));
 
-vi.mock("@/components/Resource/components/DetailModal/Properties/PropertyContainer/ScopePreferencePopover", () => ({
+vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
+  useBakabaseContext: () => ({ createPortal: vi.fn() }),
+}));
+
+vi.mock("@/components/Property/ScopePriority", () => ({
   default: () => null,
 }));
 

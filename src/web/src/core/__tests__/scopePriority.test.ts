@@ -2,7 +2,13 @@ import type { PropertyValueScopePreference, Value } from "@/core/models/Resource
 
 import { describe, expect, it } from "vitest";
 
-import { buildEffectiveScopePriority, resolveScopedValue } from "@/core/models/Resource";
+import {
+  buildEffectiveScopePriority,
+  createScopePreferenceLookup,
+  globalOrderFor,
+  resolveScopedValue,
+  resourceScopeKey,
+} from "@/core/models/Resource";
 import { PropertyPool, PropertyValueScope } from "@/sdk/constants";
 
 const { Manual, Synchronization, Av } = PropertyValueScope;
@@ -17,6 +23,56 @@ const preference = (...entries: [PropertyValueScope, boolean][]): PropertyValueS
 });
 
 describe("resource property scope priority", () => {
+  it("applies a global property cutoff only to the matching pool and ID, under profile and resource orders", () => {
+    const rules = {
+      [`${PropertyPool.Custom}-7`]: [
+        { scope: Av, fallbackOnEmpty: false },
+        { scope: Manual, fallbackOnEmpty: true },
+      ],
+    };
+    const baseline = globalOrderFor(globalPriority, rules, PropertyPool.Custom, 7);
+
+    expect(baseline).toEqual([Av]);
+    expect(globalOrderFor(globalPriority, rules, PropertyPool.Reserved, 7)).toEqual(globalPriority);
+    expect(globalOrderFor(globalPriority, rules, PropertyPool.Custom, 8)).toEqual(globalPriority);
+    expect(buildEffectiveScopePriority(baseline, undefined, [Synchronization])).toEqual([
+      Synchronization,
+      Av,
+    ]);
+    expect(
+      buildEffectiveScopePriority(
+        baseline,
+        { ...preference([Manual, true]), ...resourceScopeKey },
+        [Synchronization],
+      ),
+    ).toEqual([Manual, Synchronization, Av]);
+  });
+
+  it("uses the resource order across pools without replacing individual overrides", () => {
+    const order = { ...preference([Av, true]), ...resourceScopeKey };
+    const individual = preference([Manual, false]);
+    const lookup = createScopePreferenceLookup([order, individual]);
+    const candidates = values([Manual, null], [Av, "Resource"]);
+
+    expect(lookup(PropertyPool.Internal, 7)).toBeUndefined();
+    expect(lookup(PropertyPool.Reserved, 7)).toBe(order);
+    expect(lookup(PropertyPool.Custom, 8)).toBe(order);
+    expect(
+      resolveScopedValue(candidates, globalPriority, lookup(PropertyPool.Custom, 7)),
+    ).toBeUndefined();
+    expect(createScopePreferenceLookup([preference(), order])(PropertyPool.Custom, 7)).toBe(order);
+    expect(buildEffectiveScopePriority(globalPriority, order, [Synchronization, Av])).toEqual([
+      Av,
+      Synchronization,
+      Manual,
+    ]);
+    expect(
+      resolveScopedValue(values([Manual, false], [Synchronization, 0]), globalPriority, order, [
+        Synchronization,
+      ])?.bizValue,
+    ).toBe(0);
+  });
+
   it.each([undefined, null, []])(
     "preserves global behavior without profile priority (%s)",
     (profile) => {

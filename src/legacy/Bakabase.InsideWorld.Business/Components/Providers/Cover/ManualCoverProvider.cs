@@ -15,7 +15,7 @@ namespace Bakabase.InsideWorld.Business.Components.Providers.Cover;
 /// Does NOT fall back to custom Attachment properties to avoid overriding
 /// higher-accuracy providers (Steam, DLsite, local file discovery).
 /// </summary>
-public class ManualCoverProvider : ICoverProvider
+public class ManualCoverProvider(IPropertyValueScopeResolver scopeResolver) : ICoverProvider
 {
     public DataOrigin Origin => DataOrigin.Manual;
     public int Priority => 0;
@@ -24,15 +24,20 @@ public class ManualCoverProvider : ICoverProvider
 
     public DataStatus GetStatus(DomainResource resource) => DataStatus.Ready;
 
-    public Task<List<string>?> GetCoversAsync(DomainResource resource, CancellationToken ct)
-    {
-        var values = resource.Properties?.GetValueOrDefault((int)PropertyPool.Reserved)
-            ?.GetValueOrDefault((int)Abstractions.Models.Domain.Constants.ReservedProperty.Cover)?.Values?.OrderBy(x => x.Scope)
-            .Select(x => x.Value as List<string>)
-            .OfType<List<string>>();
-        var covers = values == null ? null : CoverPathSelection.FirstAvailable(values);
+    public Task<List<string>?> GetCoversAsync(DomainResource resource, CancellationToken ct) =>
+        Task.FromResult(SelectCovers(resource, scopeResolver));
 
-        return Task.FromResult(covers);
+    internal static List<string>? SelectCovers(DomainResource resource, IPropertyValueScopeResolver resolver)
+    {
+        const int coverId = (int)ResourceProperty.Cover;
+        var values = resource.Properties?.GetValueOrDefault((int)PropertyPool.Reserved)
+            ?.GetValueOrDefault(coverId)?.Values;
+        if (values == null || !values.Any(v => v.Value is List<string> { Count: > 0 })) return null;
+
+        // Missing files count as empty here, so try the next allowed scope even for a non-empty list.
+        var priority = resolver.GetPriority(resource, PropertyPool.Reserved, coverId);
+        return CoverPathSelection.FirstAvailable(priority.Select(scope =>
+            values.FirstOrDefault(v => v.Scope == (int)scope)?.Value as List<string>));
     }
 
     public Task InvalidateAsync(int resourceId)

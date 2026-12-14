@@ -10,7 +10,8 @@ import type {
   ResourceTag,
   StandardValueType,
 } from "@/sdk/constants";
-import type { PropertyPool } from "@/sdk/constants";
+
+import { PropertyPool } from "@/sdk/constants";
 
 export type Value = {
   scope: PropertyValueScope;
@@ -67,36 +68,79 @@ export type PropertyValueScopePreference = {
   resourceId: number;
   propertyPool: PropertyPool;
   propertyId: number;
-  /** Ordered scope priorities with per-scope fallback flag; null = no override (falls through to profile/global) */
+  /** Empty priorities inherit the next applicable rule. */
   priorities?: PropertyValueScopePriority[];
 };
 
+/** One resource default in the existing preference collection, separate from all real properties. */
+export const resourceScopeKey = { propertyPool: PropertyPool.All, propertyId: 0 } as const;
+
+export const isResourceScopePreference = (p?: PropertyValueScopePreference) =>
+  p?.propertyPool === resourceScopeKey.propertyPool && p.propertyId === resourceScopeKey.propertyId;
+
+export const createScopePreferenceLookup = (preferences?: PropertyValueScopePreference[]) => {
+  const byProperty = new Map<string, PropertyValueScopePreference>();
+  let resourceDefault: PropertyValueScopePreference | undefined;
+
+  for (const p of preferences ?? []) {
+    if (!p.priorities?.length) continue;
+    if (isResourceScopePreference(p)) resourceDefault = p;
+    else byProperty.set(`${p.propertyPool}-${p.propertyId}`, p);
+  }
+
+  return (pool: PropertyPool, id: number) =>
+    pool === PropertyPool.Custom || pool === PropertyPool.Reserved
+      ? (byProperty.get(`${pool}-${id}`) ?? resourceDefault)
+      : undefined;
+};
+
+export type PropertyScopePriorities = Record<string, PropertyValueScopePriority[]>;
+
+function propertyChain(priorities: PropertyValueScopePriority[]) {
+  const chain: PropertyValueScope[] = [];
+
+  for (const p of priorities) {
+    chain.push(p.scope);
+    if (!p.fallbackOnEmpty) break;
+  }
+
+  return chain;
+}
+
+/** Global baseline for this property. Profile and resource rules take precedence. */
+export function globalOrderFor(
+  global: PropertyValueScope[],
+  rules: PropertyScopePriorities | undefined,
+  pool: PropertyPool,
+  id: number,
+) {
+  const order = rules?.[`${pool}-${id}`];
+
+  return order?.length ? propertyChain(order) : global;
+}
+
 /**
- * Resolve the effective scope chain for one property. A per-resource preference, when it carries
- * priorities, fully replaces the profile/global priority. Within a preference an entry with
- * `fallbackOnEmpty: false` truncates the chain there — later scopes become unreachable, so an
- * empty value at that scope renders blank instead of falling through. Otherwise profile scopes
- * come first, followed by scopes not listed there in global order; both layers skip empty values.
+ * Only a single-property override defines a closed chain with optional cutoffs.
+ * The resource order is followed by any remaining profile and global scopes.
  */
 export const buildEffectiveScopePriority = (
   globalPriority: PropertyValueScope[],
   preference?: PropertyValueScopePreference,
   profilePriority?: PropertyValueScope[] | null,
 ): PropertyValueScope[] => {
-  if (!preference?.priorities || preference.priorities.length === 0) {
-    return profilePriority?.length
-      ? [...new Set([...profilePriority, ...globalPriority])]
-      : globalPriority;
+  if (!preference?.priorities?.length || isResourceScopePreference(preference)) {
+    if (!preference?.priorities?.length && !profilePriority?.length) return globalPriority;
+
+    return [
+      ...new Set([
+        ...(preference?.priorities?.map((p) => p.scope) ?? []),
+        ...(profilePriority ?? []),
+        ...globalPriority,
+      ]),
+    ];
   }
 
-  const chain: PropertyValueScope[] = [];
-
-  for (const p of preference.priorities) {
-    chain.push(p.scope);
-    if (!p.fallbackOnEmpty) break;
-  }
-
-  return chain;
+  return propertyChain(preference.priorities);
 };
 
 /** Walk `effectivePriority` and return the first scope that holds a non-empty value. */
@@ -189,7 +233,7 @@ export type Resource = {
   /** Final resolved playable items from all sources */
   playableItems?: PlayableItem[];
 
-  /** Per-(propertyPool, propertyId) scope priority overrides for this resource */
+  /** Resource default and individual property overrides. */
   scopePreferences?: PropertyValueScopePreference[];
 
   /**

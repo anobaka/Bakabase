@@ -1,5 +1,4 @@
 import type { CSSProperties } from "react";
-import type { PropertyValueScopePreference } from "@/core/models/Resource";
 import type { PropertyType } from "@/sdk/constants";
 import type { ResourceSliceProps } from "./types";
 
@@ -8,7 +7,7 @@ import moment from "moment";
 
 import StandardValueRenderer from "@/components/StandardValue/ValueRenderer";
 import { convertFromApiValue } from "@/components/StandardValue/helpers";
-import { resolveScopedValue } from "@/core/models/Resource";
+import { createScopePreferenceLookup, resolveScopedValue } from "@/core/models/Resource";
 import { isReferenceValueType } from "@/components/Property/PropertySystem";
 import CoverPropertyValue from "@/components/Resource/components/CoverPropertyValue";
 import { Chip } from "@/components/bakaui";
@@ -19,7 +18,7 @@ import { useResourceCoverProperties } from "@/features/management/useResourceCov
 import { PropertyPool, ResourceProperty, StandardValueType } from "@/sdk/constants";
 import { useUiOptionsStore } from "@/stores/options";
 import { useResourceEntityShallowSlice } from "@/stores/resourceEntities";
-import { useValueScopePriority } from "./useScopePriority";
+import { useValueScopePriority } from "@/components/Property/ScopePriority/useScopePriority";
 
 const EmptyDisplayProperties: { pool: PropertyPool; id: number }[] = [];
 
@@ -36,7 +35,7 @@ const ResourceDisplayProperties = React.memo(function ResourceDisplayProperties(
   const isRemoteOwner = !!owner && !owner.isLocal;
   const ownerDisplayOptions = useOwnerResourceDisplayOptions();
   const displayProperties = useUiOptionsStore((s) => s.data?.resource?.displayProperties);
-  const valueScopePriority = useValueScopePriority();
+  const { forProperty: priorityFor } = useValueScopePriority();
 
   const displayPropertyKeys = isRemoteOwner
     ? (ownerDisplayOptions.data?.uiResource?.displayProperties ?? EmptyDisplayProperties)
@@ -67,15 +66,10 @@ const ResourceDisplayProperties = React.memo(function ResourceDisplayProperties(
     seenInList: needsSeenInList ? r?.seenInList : undefined,
   }));
 
-  const scopePreferenceMap = useMemo(() => {
-    const map = new Map<string, PropertyValueScopePreference>();
-
-    for (const p of slice.scopePreferences ?? []) {
-      map.set(`${p.propertyPool}-${p.propertyId}`, p);
-    }
-
-    return map;
-  }, [slice.scopePreferences]);
+  const preferenceFor = useMemo(
+    () => createScopePreferenceLookup(slice.scopePreferences),
+    [slice.scopePreferences],
+  );
 
   const customCoverPropertyIds = useMemo(() => {
     const hasReference = displayPropertyKeys.some((key) => {
@@ -216,8 +210,8 @@ const ResourceDisplayProperties = React.memo(function ResourceDisplayProperties(
               const property = slice.properties?.[dpk.pool as PropertyPool]?.[dpk.id];
               const selectedValue = resolveScopedValue(
                 property?.values,
-                valueScopePriority,
-                scopePreferenceMap.get(`${dpk.pool}-${dpk.id}`),
+                priorityFor(dpk.pool, dpk.id),
+                preferenceFor(dpk.pool, dpk.id),
                 property?.profileScopePriority,
               );
               const rawBizValue =

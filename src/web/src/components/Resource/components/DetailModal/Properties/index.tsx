@@ -8,12 +8,20 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUpdate } from "react-use";
 
-import { PropertyPool, PropertyValueScope, propertyValueScopes } from "@/sdk/constants";
-import { useResourceOptionsStore, useUiOptionsStore } from "@/stores/options";
+import { useValueScopePriority } from "@/components/Property/ScopePriority/useScopePriority";
+
+import { PropertyPool, PropertyValueScope } from "@/sdk/constants";
+import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
+import ScopePriorityModal from "@/components/Property/ScopePriority";
+import { useUiOptionsStore } from "@/stores/options";
 import PropertyContainer from "@/components/Resource/components/DetailModal/Properties/PropertyContainer";
-import { buildEffectiveScopePriority, isNonEmptyValue, selectScopedValue } from "@/core/models/Resource";
+import {
+  buildEffectiveScopePriority,
+  createScopePreferenceLookup,
+  isNonEmptyValue,
+  selectScopedValue,
+} from "@/core/models/Resource";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
-import { useOwnerResourceDisplayOptions } from "@/features/management/useOwnerResourceDisplayOptions";
 import { buildLogger } from "@/components/utils";
 import { deserializeStandardValue } from "@/components/StandardValue/helpers";
 import { Divider, Masonry } from "@/components/bakaui";
@@ -55,9 +63,9 @@ export type RenderContext = PropertyRenderContext[];
 const log = buildLogger("Properties");
 const Properties = (props: Props) => {
   const BApi = useResourceApi();
+  const { createPortal } = useBakabaseContext();
   const owner = useResourceOwner();
   const isRemoteOwner = !!owner && !owner.isLocal;
-  const ownerDisplayOptions = useOwnerResourceDisplayOptions();
   const {
     resource,
     className,
@@ -85,29 +93,9 @@ const Properties = (props: Props) => {
     onShowEmptyChange?.(next);
   };
   const cps = resource.properties;
-  const resourceOptions = useResourceOptionsStore((state) => state.data);
-  const [valueScopePriority, setValueScopePriority] = useState<PropertyValueScope[]>([]);
+  const { forProperty: priorityFor } = useValueScopePriority();
   const [builtinPropertyMap, setBuiltinPropertyMap] = useState<Record<number, IProperty>>({});
   const [customPropertyMap, setCustomPropertyMap] = useState<Record<number, IProperty>>({});
-
-  useEffect(() => {
-    const c = isRemoteOwner
-      ? ownerDisplayOptions.data?.propertyValueScopePriority
-      : resourceOptions.propertyValueScopePriority;
-    const vsp = c && c.length > 0 ? c.slice() : propertyValueScopes.map((s) => s.value);
-
-    for (const scope of propertyValueScopes) {
-      if (!vsp.includes(scope.value)) {
-        if (scope.value == PropertyValueScope.Manual) {
-          vsp.splice(0, 0, scope.value);
-        } else {
-          vsp.push(scope.value);
-        }
-      }
-    }
-    // console.log(vsp);
-    setValueScopePriority(vsp);
-  }, [resourceOptions.propertyValueScopePriority, isRemoteOwner, ownerDisplayOptions.data]);
 
   useEffect(() => {
     // @ts-ignore
@@ -147,15 +135,10 @@ const Properties = (props: Props) => {
 
   const uiOptionsStore = useUiOptionsStore();
 
-  const preferenceMap = React.useMemo(() => {
-    const map = new Map<string, NonNullable<Resource["scopePreferences"]>[number]>();
-
-    for (const p of resource.scopePreferences ?? []) {
-      map.set(`${p.propertyPool}-${p.propertyId}`, p);
-    }
-
-    return map;
-  }, [resource.scopePreferences]);
+  const preferenceFor = React.useMemo(
+    () => createScopePreferenceLookup(resource.scopePreferences),
+    [resource.scopePreferences],
+  );
 
   if (!cps || Object.keys(cps).length == 0) {
     return (
@@ -262,12 +245,12 @@ const Properties = (props: Props) => {
   };
 
   const resolveEffectivePriority = (pCtx: PropertyRenderContext) => {
-    const preference = preferenceMap.get(`${pCtx.propertyPool}-${pCtx.property.id}`);
+    const preference = preferenceFor(pCtx.propertyPool, pCtx.property.id);
 
     return {
       preference,
       effectivePriority: buildEffectiveScopePriority(
-        valueScopePriority,
+        priorityFor(pCtx.propertyPool, pCtx.property.id),
         preference,
         pCtx.propertyValues.profileScopePriority,
       ),
@@ -300,6 +283,13 @@ const Properties = (props: Props) => {
         propertyPool={propertyPool}
         resourceId={resource.id}
         scopePreference={preference}
+        onConfigurePriority={() =>
+          createPortal(ScopePriorityModal, {
+            resource,
+            initialTarget: { pool: propertyPool, id: property.id },
+            onSaved: reload,
+          })
+        }
         valueScopePriority={effectivePriority}
         values={propertyValues.values}
         onValueChange={(sdv, sbv) => {
