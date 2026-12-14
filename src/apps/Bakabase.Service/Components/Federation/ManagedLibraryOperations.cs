@@ -4,6 +4,8 @@ using System.Linq;
 using System.Net.Http;
 using System.Text;
 using Bakabase.Abstractions.Models.Domain.Constants;
+using Bakabase.Abstractions.Models.Input;
+using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
 using Bakabase.InsideWorld.Models.Constants.AdditionalItems;
 using Bakabase.Modules.Federation.Security;
 using Bakabase.Modules.Collection.Abstractions.Models.Domain.Constants;
@@ -299,10 +301,7 @@ public static class ManagedLibraryOperations
                 throw Invalid("A new device name and its expected current name are required.");
             name["libraryEpoch"] = request.LibraryEpoch;
         }
-        if (request.Operation == "resourceDisplayOptionsPatch" &&
-            (body is not JObject display || display.Properties().Any(p => p.Name != "propertyValueScopePriority") ||
-             display["propertyValueScopePriority"] is not JArray priorities || priorities.Count > 32 ||
-             priorities.Any(p => p.Type != JTokenType.Integer || !Enum.IsDefined((PropertyValueScope) ReadInt(p, -1)))))
+        if (request.Operation == "resourceDisplayOptionsPatch" && !IsDisplayOrderPatch(body))
             throw Invalid("Only valid property value priorities can be changed here.");
         if (request.Operation == "resourceLibrariesPut")
         {
@@ -379,6 +378,26 @@ public static class ManagedLibraryOperations
         if (ManagedSummaryEdits.IsEdit(request.Operation))
             path += "&managedEditorVersion=" + Uri.EscapeDataString(ManagedSummaryEdits.ServerVersion);
         return new ManagedLibraryOperation(method, path, json);
+    }
+
+    private static bool IsDisplayOrderPatch(JToken? body)
+    {
+        if (body is not JObject { Count: 1 } display) return false;
+        if (display["propertyValueScopePriority"] is JArray scopes)
+            return scopes.Count <= 32 && scopes.All(p => Enum.IsDefined((PropertyValueScope)ReadInt(p, -1)));
+        if (display["propertyScopePreference"] is not JObject { Count: 3 } rule ||
+            rule["propertyPool"]?.Type != JTokenType.Integer || rule["propertyId"]?.Type != JTokenType.Integer ||
+            rule["priorities"] is not JArray entries || entries.Count > 32 ||
+            entries.Any(p => p is not JObject { Count: 2 } entry ||
+                entry["scope"]?.Type != JTokenType.Integer || entry["fallbackOnEmpty"]?.Type != JTokenType.Boolean))
+            return false;
+        return ResourceOptions.ValidPropertyOrder(new ResourcePropertyValueScopePreferencePutInputModel
+        {
+            PropertyPool = (PropertyPool)ReadInt(rule["propertyPool"], 0),
+            PropertyId = ReadInt(rule["propertyId"], 0),
+            Priorities = entries.Select(p => new Bakabase.Abstractions.Models.Domain.PropertyValueScopePriority
+                { Scope = (PropertyValueScope)ReadInt(p["scope"], -1) }).ToArray()
+        });
     }
 
     private static int ReadInt(JToken? token, int fallback) => token == null ? fallback :

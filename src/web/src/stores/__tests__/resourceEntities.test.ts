@@ -6,6 +6,7 @@ import {
   applyLocalResourceChangeSignal,
   getResourceEntity,
   getResourceLikeRevision,
+  refreshScopeDisplays,
   useResourceEntitiesStore,
 } from "../resourceEntities";
 
@@ -47,6 +48,40 @@ afterEach(() => {
 });
 
 describe("useResourceEntitiesStore", () => {
+  it("refreshes derived fields only for retained cards on the edited owner", async () => {
+    const store = useResourceEntitiesStore.getState();
+    const remote = {
+      serverId: "peer",
+      libraryEpoch: "epoch",
+      isLocal: false,
+      name: "Peer",
+      available: true,
+      contractVersion: 1,
+    };
+    const foreignKey = JSON.stringify(["peer", "epoch", 1]);
+
+    store.upsertMany([
+      makeResource(1, { likeCount: 7 }),
+      makeResource(2),
+      makeResource(1, { owner: remote }),
+    ]);
+    store.retainKeys([1, foreignKey]);
+    getResourcesByKeys.mockResolvedValue({
+      code: 0,
+      data: [makeResource(1, { displayName: "Updated", covers: ["new.jpg"] })],
+    });
+    await refreshScopeDisplays();
+    expect(getResourcesByKeys).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ ids: [1] }),
+    );
+    expect(getResourceEntity(1)).toMatchObject({
+      displayName: "Updated",
+      covers: ["new.jpg"],
+      likeCount: 7,
+    });
+    expect(getResourceEntity(foreignKey)?.displayName).toBeUndefined();
+  });
+
   it("preserves full fields on partial upserts and reuses unchanged array references", () => {
     const store = useResourceEntitiesStore.getState();
 

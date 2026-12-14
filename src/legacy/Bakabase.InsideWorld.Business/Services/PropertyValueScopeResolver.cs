@@ -35,10 +35,15 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
         return resourceDefault;
     }
 
-    public IReadOnlyList<PropertyValueScope> GetPriority(Resource resource, PropertyPool pool, int propertyId) =>
-        BuildEffectiveScopePriority(NormalizeGlobalPriority(resourceOptions.Value.PropertyValueScopePriority),
+    public IReadOnlyList<PropertyValueScope> GetPriority(Resource resource, PropertyPool pool, int propertyId)
+    {
+        var options = resourceOptions.Value;
+        var rule = options.PropertyScopePriorities.GetValueOrDefault(ResourceOptions.ScopeKey(pool, propertyId));
+        return BuildEffectiveScopePriority(
+            rule is {Length: > 0} ? PropertyChain(rule) : NormalizeGlobalPriority(options.PropertyValueScopePriority),
             FindPreference(resource, pool, propertyId),
             resource.Properties?.GetValueOrDefault((int)pool)?.GetValueOrDefault(propertyId)?.ProfileScopePriority);
+    }
 
     public Resource.Property.PropertyValue? Resolve(Resource resource, PropertyPool pool, int propertyId)
     {
@@ -113,8 +118,8 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
         return ordered;
     }
 
-    // Only an individual property defines a closed chain. The resource order, like a profile,
-    // lets unlisted sources (e.g. a new enhancer) follow it. Mirrors buildEffectiveScopePriority.
+    // A property order (local or global) is a closed chain. Resource and profile orders
+    // precede the global order for the property. Mirrors buildEffectiveScopePriority.
     internal static IReadOnlyList<PropertyValueScope> BuildEffectiveScopePriority(
         IReadOnlyList<PropertyValueScope> globalPriority, PropertyValueScopePreference? preference,
         PropertyValueScope[]? profilePriority)
@@ -127,6 +132,11 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
                 .Concat(globalPriority).Distinct().ToArray();
         }
 
+        return PropertyChain(priorities);
+    }
+
+    internal static IReadOnlyList<PropertyValueScope> PropertyChain(PropertyValueScopePriority[] priorities)
+    {
         var chain = new List<PropertyValueScope>(priorities.Length);
         foreach (var p in priorities)
         {

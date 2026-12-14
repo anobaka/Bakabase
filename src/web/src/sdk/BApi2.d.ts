@@ -15213,6 +15213,9 @@ export interface components {
             coverOptions: components["schemas"]["Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain.ResourceOptions+CoverOptionsModel"];
             hideChildren: boolean;
             propertyValueScopePriority: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PropertyValueScope"][];
+            propertyScopePriorities: {
+                [key: string]: components["schemas"]["Bakabase.Abstractions.Models.Domain.PropertyValueScopePriority"][];
+            };
             additionalCoverDiscoveringSources: components["schemas"]["Bakabase.InsideWorld.Models.Constants.AdditionalCoverDiscoveringSource"][];
             savedSearches: components["schemas"]["Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain.ResourceOptions+SavedSearch"][];
             idsOfMediaLibraryRecentlyMovedTo?: number[];
@@ -22841,9 +22844,13 @@ export interface components {
         "Bakabase.Service.Controllers.ManagedResourceDisplayOptions": {
             uiResource: components["schemas"]["Bakabase.InsideWorld.Models.Configs.UIOptions+UIResourceOptions"];
             propertyValueScopePriority: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PropertyValueScope"][];
+            propertyScopePriorities: {
+                [key: string]: components["schemas"]["Bakabase.Abstractions.Models.Domain.PropertyValueScopePriority"][];
+            };
         };
         "Bakabase.Service.Controllers.ManagedResourceDisplayOptionsPatch": {
-            propertyValueScopePriority: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PropertyValueScope"][];
+            propertyValueScopePriority?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PropertyValueScope"][];
+            propertyScopePreference?: components["schemas"]["Bakabase.Abstractions.Models.Input.ResourcePropertyValueScopePreferencePutInputModel"];
         };
         "Bakabase.Service.Controllers.ManagedServerAddressRequest": {
             address: string;
@@ -23229,6 +23236,7 @@ export interface components {
             additionalCoverDiscoveringSources?: components["schemas"]["Bakabase.InsideWorld.Models.Constants.AdditionalCoverDiscoveringSource"][];
             coverOptions?: components["schemas"]["Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain.ResourceOptions+CoverOptionsModel"];
             propertyValueScopePriority?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PropertyValueScope"][];
+            propertyScopePreference?: components["schemas"]["Bakabase.Abstractions.Models.Input.ResourcePropertyValueScopePreferencePutInputModel"];
             searchCriteria?: components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchInputModel"];
             synchronizationOptions?: components["schemas"]["Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain.ResourceOptions+SynchronizationOptionsModel"];
             recentFilters?: components["schemas"]["Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain.ResourceOptions+ResourceFilter"][];

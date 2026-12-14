@@ -218,6 +218,31 @@ public class ManagedLibraryTests
     }
 
     [DataTestMethod]
+    [DataRow(4, 1, true)]
+    [DataRow(2, (int)ReservedProperty.Rating, true)]
+    [DataRow(2, 999, false)]
+    [DataRow(1, 1, false)]
+    [DataRow(7, 0, false)]
+    [DataRow(4, 0, false)]
+    public void Global_property_order_patch_allows_only_a_single_scoped_property(int pool, int id, bool valid)
+    {
+        var rule = new JObject { ["propertyPool"] = pool, ["propertyId"] = id,
+            ["priorities"] = new JArray(new JObject {["scope"] = 0, ["fallbackOnEmpty"] = false}) };
+        var request = new ManagedLibraryRequest(Epoch, "resourceDisplayOptionsPatch",
+            Body: new JObject {["propertyScopePreference"] = rule});
+        if (!valid)
+        {
+            Assert.ThrowsExactly<FederationAccessException>(() => ManagedLibraryOperations.Build(request));
+            return;
+        }
+        Assert.AreEqual(HttpMethod.Patch, ManagedLibraryOperations.Build(request).Method);
+        rule["priorities"] = new JArray();
+        Assert.AreEqual(HttpMethod.Patch, ManagedLibraryOperations.Build(request).Method);
+        rule["resourceId"] = 1;
+        Assert.ThrowsExactly<FederationAccessException>(() => ManagedLibraryOperations.Build(request));
+    }
+
+    [DataTestMethod]
     [DataRow(0)]
     [DataRow(101)]
     [DataRow(int.MaxValue)]

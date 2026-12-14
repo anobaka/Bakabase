@@ -8,7 +8,7 @@ import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 
 import BApi from "@/sdk/BApi";
-import { resourceSelectionKey } from "@/features/management/resourceIdentity";
+import { resourceSelectionKey, sameResourceOwner } from "@/features/management/resourceIdentity";
 import { createResourceApi } from "@/features/management/resourceApi";
 import { ResourceAdditionalItem } from "@/sdk/constants";
 import { resourceChangedChannel } from "@/services/ResourceChangedChannel";
@@ -360,6 +360,60 @@ export function getResourceEntity(key: ResourceSelectionKey): Resource | undefin
   return useResourceEntitiesStore.getState().entities[key];
 }
 
+// Most property values are resolved reactively in the browser. Display names and covers
+// are derived by the owner, so refresh just those fields for rows retained by open views.
+const displayRefreshes = new Map<string, symbol>();
+
+export async function refreshScopeDisplays(owner?: ManagementSource): Promise<void> {
+  const identity =
+    owner && !owner.isLocal ? JSON.stringify([owner.serverId, owner.libraryEpoch]) : "local";
+  const token = Symbol();
+
+  displayRefreshes.set(identity, token);
+  try {
+    const keys = [...retainedCounts.keys()].filter((key) => {
+      const resource = getResourceEntity(key);
+
+      return resource && sameResourceOwner(resource.owner, owner);
+    });
+    const api = createResourceApi(owner);
+
+    for (let start = 0; start < keys.length; start += 100) {
+      const batch = keys.slice(start, start + 100);
+      const baseline = useResourceEntitiesStore.getState().versions;
+      const ids = batch.flatMap((key) => {
+        const resource = getResourceEntity(key);
+
+        return resource && retainedCounts.has(key) ? [resource.id] : [];
+      });
+
+      if (!ids.length) continue;
+      const response = await api.resource.getResourcesByKeys({
+        ids,
+        additionalItems: (ResourceAdditionalItem.DisplayName |
+          ResourceAdditionalItem.Cover) as ResourceAdditionalItem,
+      });
+
+      if (displayRefreshes.get(identity) !== token || response.code) return;
+      const store = useResourceEntitiesStore.getState();
+
+      store.patchMany(
+        (response.data ?? []).flatMap(({ id, displayName, covers }) => {
+          const key = resourceSelectionKey({ id, owner });
+
+          return retainedCounts.has(key) && store.versions[key] === baseline[key]
+            ? [{ key, patch: { displayName, covers } }]
+            : [];
+        }),
+      );
+    }
+  } catch {
+    // The rule is already saved. Keep existing rows if a background read fails.
+  } finally {
+    if (displayRefreshes.get(identity) === token) displayRefreshes.delete(identity);
+  }
+}
+
 export function getResourceLikeRevision(key: ResourceSelectionKey): number {
   return useResourceEntitiesStore.getState().likeRevisions[key] ?? 0;
 }
@@ -523,7 +577,7 @@ export async function reloadResourceEntity(
     throw new Error(rsp.message || String(rsp.code));
   }
 
-  const fetched = (rsp.data?.[0] as Resource | undefined);
+  const fetched = rsp.data?.[0] as Resource | undefined;
 
   if (!fetched) return undefined;
   const enriched = options?.owner ? ({ ...fetched, owner: options.owner } as Resource) : fetched;

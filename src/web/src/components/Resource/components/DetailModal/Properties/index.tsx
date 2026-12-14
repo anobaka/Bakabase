@@ -93,7 +93,7 @@ const Properties = (props: Props) => {
     onShowEmptyChange?.(next);
   };
   const cps = resource.properties;
-  const valueScopePriority = useValueScopePriority();
+  const { forProperty: priorityFor } = useValueScopePriority();
   const [builtinPropertyMap, setBuiltinPropertyMap] = useState<Record<number, IProperty>>({});
   const [customPropertyMap, setCustomPropertyMap] = useState<Record<number, IProperty>>({});
 
@@ -250,7 +250,7 @@ const Properties = (props: Props) => {
     return {
       preference,
       effectivePriority: buildEffectiveScopePriority(
-        valueScopePriority,
+        priorityFor(pCtx.propertyPool, pCtx.property.id),
         preference,
         pCtx.propertyValues.profileScopePriority,
       ),

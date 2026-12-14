@@ -47,6 +47,38 @@ public sealed class ResourceProfileScopePriorityTests
     }
 
     [TestMethod]
+    public async Task GlobalPropertyOrderAppliesAcrossResourcesAndResetLeavesUnrelatedRulesUntouched()
+    {
+        var services = await TestServiceBuilder.BuildServiceProvider();
+        var options = services.GetRequiredService<IBOptionsManager<ResourceOptions>>().Value;
+        var placeholders = services.GetRequiredService<IPlaceholderResourceService>();
+        var values = services.GetRequiredService<IReservedPropertyValueService>();
+        var first = (await placeholders.CreateByTitle("First")).ResourceId;
+        var second = (await placeholders.CreateByTitle("Second")).ResourceId;
+        foreach (var id in new[] {first, second})
+            await values.Add(new ReservedPropertyValue
+                {ResourceId = id, Scope = (int)PropertyValueScope.Bangumi, Name = $"Site {id}"});
+        var resources = services.GetRequiredService<IResourceService>();
+        const int nameId = (int)ReservedProperty.Name;
+        options.SetPropertyOrder(new() {PropertyPool = PropertyPool.Reserved, PropertyId = nameId,
+            Priorities = [new() {Scope = PropertyValueScope.Bangumi, FallbackOnEmpty = true}]});
+        options.SetPropertyOrder(new() {PropertyPool = PropertyPool.Custom, PropertyId = nameId,
+            Priorities = [new() {Scope = PropertyValueScope.Manual}]});
+        var loaded = await resources.GetByKeys([first, second], ResourceAdditionalItem.Properties);
+        Assert.AreEqual(2, loaded.Count);
+        foreach (var resource in loaded)
+        {
+            Assert.AreEqual($"Site {resource.Id}",
+                resource.Properties![(int)PropertyPool.Reserved][nameId].Values![0].BizValue);
+            Assert.IsNull(resource.ScopePreferences);
+        }
+        options.SetPropertyOrder(new() {PropertyPool = PropertyPool.Reserved, PropertyId = nameId, Priorities = []});
+        Assert.AreEqual("First", (await resources.Get(first, ResourceAdditionalItem.Properties))!
+            .Properties![(int)PropertyPool.Reserved][nameId].Values![0].BizValue);
+        Assert.IsTrue(options.PropertyScopePriorities.ContainsKey(ResourceOptions.ScopeKey(PropertyPool.Custom, nameId)));
+    }
+
+    [TestMethod]
     public async Task ResourceDefaultIsIsolatedAndResetKeepsIndividualRules()
     {
         var services = await TestServiceBuilder.BuildServiceProvider();

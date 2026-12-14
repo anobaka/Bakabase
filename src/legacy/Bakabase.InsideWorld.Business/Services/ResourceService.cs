@@ -574,9 +574,12 @@ namespace Bakabase.InsideWorld.Business.Services
                                         {
                                             var parallelOptions = GetParallelOptions();
                                             // Pre-fetch scope priority map to avoid repeated calls in parallel tasks
-                                            var globalPriority = PropertyValueScopeResolver.NormalizeGlobalPriority(
-                                                _optionsManager.Value.PropertyValueScopePriority);
-                                            var scopePriorityMap = BuildScopePriorityMap(globalPriority);
+                                            var options = _optionsManager.Value;
+                                            var globalOrder = new ScopeOrder(PropertyValueScopeResolver.NormalizeGlobalPriority(
+                                                options.PropertyValueScopePriority));
+                                            var propertyOrders = options.PropertyScopePriorities
+                                                .Where(p => p.Value is {Length: > 0})
+                                                .ToDictionary(p => p.Key, p => new ScopeOrder(PropertyValueScopeResolver.PropertyChain(p.Value)));
 
                                             await Parallel.ForEachAsync(doList, parallelOptions, (r, ct) =>
                                             {
@@ -685,7 +688,7 @@ namespace Bakabase.InsideWorld.Business.Services
                                                     }
                                                 }
                                                 r.ScopePreferences = scopePreferencesByResource.GetValueOrDefault(r.Id);
-                                                SortPropertyValuesByScope(r, globalPriority, scopePriorityMap);
+                                                SortPropertyValuesByScope(r, globalOrder, propertyOrders);
 
                                                 return ValueTask.CompletedTask;
                                             });
@@ -972,10 +975,15 @@ namespace Bakabase.InsideWorld.Business.Services
         private static Dictionary<int, int> BuildScopePriorityMap(IEnumerable<PropertyValueScope> scopes) =>
             scopes.Distinct().Select((scope, index) => (scope, index)).ToDictionary(p => (int)p.scope, p => p.index);
 
+        private sealed record ScopeOrder(IReadOnlyList<PropertyValueScope> Scopes)
+        {
+            public Dictionary<int, int> Map { get; } = BuildScopePriorityMap(Scopes);
+        }
+
         // Keep owner-sorted metadata in sync with the displayed value, retaining all other
         // entries so the user can still inspect them and change their order.
-        private static void SortPropertyValuesByScope(Resource resource, IReadOnlyList<PropertyValueScope> globalPriority,
-            Dictionary<int, int> globalMap)
+        private static void SortPropertyValuesByScope(Resource resource, ScopeOrder globalOrder,
+            Dictionary<string, ScopeOrder> propertyOrders)
         {
             Dictionary<int, int>? resourceMap = null;
             foreach (var (pool, properties) in resource.Properties!)
@@ -984,15 +992,18 @@ namespace Bakabase.InsideWorld.Business.Services
                 {
                     if (property.Values is not { Count: > 1 } values) continue;
                     var preference = PropertyValueScopeResolver.FindPreference(resource, (PropertyPool)pool, id);
-                    var map = globalMap;
+                    var baseline = propertyOrders.Count == 0 ? globalOrder : propertyOrders.GetValueOrDefault(
+                        ResourceOptions.ScopeKey((PropertyPool)pool, id), globalOrder);
+                    var map = baseline.Map;
                     if (property.ProfileScopePriority is { Length: > 0 } || preference != null)
                     {
                         // Most properties share one resource order. A profile can supply additional
                         // scopes for a partial order and therefore needs its own map.
-                        var shared = preference?.IsResourceDefault() == true && property.ProfileScopePriority == null;
+                        var shared = baseline == globalOrder && preference?.IsResourceDefault() == true &&
+                                     property.ProfileScopePriority == null;
                         map = shared && resourceMap != null ? resourceMap : BuildScopePriorityMap(
                             PropertyValueScopeResolver.BuildEffectiveScopePriority(
-                                globalPriority, preference, property.ProfileScopePriority));
+                                baseline.Scopes, preference, property.ProfileScopePriority));
                         if (shared) resourceMap = map;
                     }
                     values.Sort((a, b) => map.GetValueOrDefault(a.Scope, int.MaxValue)

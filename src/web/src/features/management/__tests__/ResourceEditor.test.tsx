@@ -65,6 +65,7 @@ function client(owner: string, reject?: number) {
           properties: {},
         })),
       };
+    if (operation === "resourceDisplayOptions") return { data: {} };
     if (operation === "properties")
       return {
         data: [property, { ...property, id: 2, name: "Attachment", type: PropertyType.Attachment }],

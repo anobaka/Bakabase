@@ -11,8 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import PropertyPoolModal from "../index";
 import ScopePriorityEditor from "../../ScopePriorityEditor";
-import ScopePriorityModal from "@/components/Property/ScopePriority";
 
+import ScopePriorityModal from "@/components/Property/ScopePriority";
 import SharedModal from "@/components/bakaui/components/Modal";
 import { PropertyPool, PropertyType, PropertyValueScope } from "@/sdk/constants";
 
@@ -29,6 +29,8 @@ vi.mock("@/sdk/BApi", () => ({
 }));
 
 // The profile page opens the shared editor without a resource or owner.
+vi.mock("@/stores/resourceEntities", () => ({ refreshScopeDisplays: vi.fn() }));
+vi.mock("@/components/Property/ScopePriority/PropertyPicker", () => ({ default: () => null }));
 vi.mock("@/components/Property/ScopePriority/ScopeValues", () => ({ default: () => null }));
 vi.mock("@/components/Property/ScopePriority/Preview", () => ({ default: () => null }));
 vi.mock("@/features/management/resourceContext", () => ({

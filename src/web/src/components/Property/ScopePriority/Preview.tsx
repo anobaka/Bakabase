@@ -37,15 +37,13 @@ export default function Preview({ rows, global, disabled, onSelect }: Props) {
       </div>
       <div className="mt-1 divide-y divide-divider overflow-y-auto">
         {visible.map((row) => {
-          const { property, before, after, override, viaResource, changed } = row;
+          const { property, before, after, source, changed } = row;
           const value = after?.aliasAppliedBizValue ?? after?.bizValue;
-          const rule = override
-            ? "individual"
-            : global && viaResource
-              ? "resource"
-              : !viaResource && property.profileScopePriority?.length
-                ? "profile"
-                : null;
+          const rule = source === "global" || (!global && source === "resource") ? null : source;
+          const editLabel = t<string>(
+            global ? "resource.scopeOrder.editGlobalProperty" : "resource.scopeOrder.editProperty",
+            { name: property.name },
+          );
 
           return (
             <div key={keyOf(row)} className="group relative py-2.5 pr-8">
@@ -86,11 +84,11 @@ export default function Preview({ rows, global, disabled, onSelect }: Props) {
               </div>
               <Button
                 isIconOnly
-                aria-label={t<string>("resource.scopeOrder.editProperty", { name: property.name })}
+                aria-label={editLabel}
                 className="absolute right-0 top-1/2 h-7 w-7 min-w-7 -translate-y-1/2 text-default-400 group-hover:text-primary"
                 isDisabled={disabled}
                 size="sm"
-                title={t<string>("resource.scopeOrder.editProperty", { name: property.name })}
+                title={editLabel}
                 variant="light"
                 onPress={() => onSelect({ pool: row.pool, id: row.id })}
               >

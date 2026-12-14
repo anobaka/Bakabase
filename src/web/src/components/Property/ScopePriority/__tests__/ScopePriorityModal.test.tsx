@@ -12,7 +12,10 @@ import {
   StandardValueType,
 } from "@/sdk/constants";
 
-const { put, reset, reload } = vi.hoisted(() => ({
+const { put, reset, reload, patch, update, catalog } = vi.hoisted(() => ({
+  patch: vi.fn().mockResolvedValue({ code: 0 }),
+  update: vi.fn(),
+  catalog: vi.fn().mockResolvedValue({ code: 0, data: [] }),
   put: vi.fn().mockResolvedValue({ code: 0 }),
   reset: vi.fn().mockResolvedValue({ code: 0 }),
   reload: vi.fn().mockResolvedValue(undefined),
@@ -21,6 +24,8 @@ const { put, reset, reload } = vi.hoisted(() => ({
 vi.mock("@/features/management/resourceContext", () => ({
   useResourceOwner: () => undefined,
   useResourceApi: () => ({
+    property: { getPropertiesByPool: catalog },
+    options: { patchResourceOptions: patch },
     resource: {
       putResourcePropertyValueScopePreference: put,
       deleteResourcePropertyValueScopePreference: reset,
@@ -28,14 +33,16 @@ vi.mock("@/features/management/resourceContext", () => ({
   }),
 }));
 vi.mock("@/components/Property/ScopePriority/useScopePriority", () => ({
-  useValueScopePriority: () => [
-    PropertyValueScope.Manual,
-    PropertyValueScope.Synchronization,
-    PropertyValueScope.Bangumi,
-  ],
+  useValueScopePriority: () => ({
+    globalPriority: [
+      PropertyValueScope.Manual,
+      PropertyValueScope.Synchronization,
+      PropertyValueScope.Bangumi,
+    ],
+  }),
 }));
 vi.mock("@/stores/options", () => ({
-  useResourceOptionsStore: (selector: (s: unknown) => unknown) => selector({ update: vi.fn() }),
+  useResourceOptionsStore: (selector: (s: unknown) => unknown) => selector({ update }),
 }));
 vi.mock("@/features/management/useResourceCoverProperties", () => ({
   useResourceCoverProperties: () => ({}),
@@ -148,6 +155,41 @@ describe("resource source order", () => {
 });
 
 describe("switching between levels", () => {
+  it("keeps the global arrow on the global property tab and never writes a resource preference", async () => {
+    render(<ScopePriorityModal resource={resource} onSaved={reload} />);
+    const dialog = within(await screen.findByRole("dialog"));
+
+    fireEvent.click(dialog.getByText("resource.scopeOrder.tab.global"));
+    fireEvent.click(
+      dialog.getAllByRole("button", { name: "resource.scopeOrder.editGlobalProperty" })[0],
+    );
+    expect(dialog.getByText("resource.scopeOrder.tab.globalProperty")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(dialog.getByText("PropertyPool.Abbreviation.Reserved")).toBeInTheDocument();
+    fireEvent.click(dialog.getAllByRole("button", { name: "resource.scopeOrder.onlyLabel" })[1]);
+    expect(patch).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByText("resource.scopeOrder.saveGlobalProperty"));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    const priorities = [{ scope: Bangumi, fallbackOnEmpty: true }];
+
+    expect(patch).toHaveBeenCalledExactlyOnceWith({
+      propertyScopePreference: {
+        propertyPool: PropertyPool.Reserved,
+        propertyId: ReservedProperty.Name,
+        priorities,
+      },
+    });
+    expect(update).toHaveBeenCalledWith({
+      propertyScopePriorities: {
+        [`${PropertyPool.Reserved}-${ReservedProperty.Name}`]: priorities,
+      },
+    });
+    expect(put).not.toHaveBeenCalled();
+    expect(reset).not.toHaveBeenCalled();
+  });
+
   it("keeps a dirty draft until the user explicitly discards it and saves only the new target", async () => {
     render(<ScopePriorityModal resource={resource} onSaved={reload} />);
     const dialog = within(await screen.findByRole("dialog"));
@@ -155,16 +197,17 @@ describe("switching between levels", () => {
     fireEvent.click(
       dialog.getAllByRole("button", { name: "resourceProfile.scopePriority.moveUp" })[1],
     );
-    fireEvent.click(dialog.getByText("resource.scopeOrder.global"));
+    fireEvent.click(dialog.getByText("resource.scopeOrder.tab.global"));
     expect(dialog.getByRole("alert")).toHaveTextContent("resource.scopeOrder.discardHint");
     expect(dialog.getByText("resource.scopeOrder.save")).toBeDisabled();
     fireEvent.click(dialog.getByText("resource.scopeOrder.keepEditing"));
     expect(dialog.getByText("Updated")).toBeInTheDocument();
-    fireEvent.click(dialog.getByText("resource.scopeOrder.global"));
+    fireEvent.click(dialog.getByText("resource.scopeOrder.tab.global"));
     fireEvent.click(dialog.getByText("resource.scopeOrder.discard"));
     expect(dialog.getByText("Original")).toBeInTheDocument();
     expect(dialog.getByText("resourceProfile.globalScopePriority.save")).toBeDisabled();
 
+    fireEvent.click(dialog.getByText("resource.scopeOrder.tab.resource"));
     fireEvent.click(dialog.getAllByRole("button", { name: "resource.scopeOrder.editProperty" })[0]);
     fireEvent.click(dialog.getAllByRole("button", { name: "resource.scopeOrder.onlyLabel" })[1]);
     expect(put).not.toHaveBeenCalled();
@@ -194,7 +237,7 @@ describe("switching between levels", () => {
     );
     const dialog = within(await screen.findByRole("dialog"));
 
-    expect(dialog.getByText("resource.scopeOrder.property")).toHaveAttribute(
+    expect(dialog.getByText("resource.scopeOrder.tab.property")).toHaveAttribute(
       "aria-pressed",
       "true",
     );

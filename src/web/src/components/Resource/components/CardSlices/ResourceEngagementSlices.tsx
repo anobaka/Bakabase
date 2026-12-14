@@ -35,7 +35,7 @@ export const ResourceEngagementBadges = React.memo(function ResourceEngagementBa
 }: EngagementBadgesProps) {
   const api = useResourceApi();
   const owner = useResourceOwner();
-  const valueScopePriority = useValueScopePriority();
+  const { forProperty: priorityFor } = useValueScopePriority();
 
   const slice = useResourceEntityShallowSlice(resourceKey, fallbackResource, (r) => ({
     id: r?.id,
@@ -77,14 +77,14 @@ export const ResourceEngagementBadges = React.memo(function ResourceEngagementBa
     () =>
       resolveScopedValue(
         slice.ratingProperty?.values,
-        valueScopePriority,
+        priorityFor(PropertyPool.Reserved, ResourceProperty.Rating),
         createScopePreferenceLookup(slice.scopePreferences)(
           PropertyPool.Reserved,
           ResourceProperty.Rating,
         ),
         slice.ratingProperty?.profileScopePriority,
       )?.bizValue,
-    [slice.ratingProperty, valueScopePriority, slice.scopePreferences],
+    [slice.ratingProperty, priorityFor, slice.scopePreferences],
   );
 
   const engagementResource = useMemo(

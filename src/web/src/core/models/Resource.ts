@@ -94,6 +94,31 @@ export const createScopePreferenceLookup = (preferences?: PropertyValueScopePref
       : undefined;
 };
 
+export type PropertyScopePriorities = Record<string, PropertyValueScopePriority[]>;
+
+function propertyChain(priorities: PropertyValueScopePriority[]) {
+  const chain: PropertyValueScope[] = [];
+
+  for (const p of priorities) {
+    chain.push(p.scope);
+    if (!p.fallbackOnEmpty) break;
+  }
+
+  return chain;
+}
+
+/** Global baseline for this property. Profile and resource rules take precedence. */
+export function globalOrderFor(
+  global: PropertyValueScope[],
+  rules: PropertyScopePriorities | undefined,
+  pool: PropertyPool,
+  id: number,
+) {
+  const order = rules?.[`${pool}-${id}`];
+
+  return order?.length ? propertyChain(order) : global;
+}
+
 /**
  * Only a single-property override defines a closed chain with optional cutoffs.
  * The resource order is followed by any remaining profile and global scopes.
@@ -115,14 +140,7 @@ export const buildEffectiveScopePriority = (
     ];
   }
 
-  const chain: PropertyValueScope[] = [];
-
-  for (const p of preference.priorities) {
-    chain.push(p.scope);
-    if (!p.fallbackOnEmpty) break;
-  }
-
-  return chain;
+  return propertyChain(preference.priorities);
 };
 
 /** Walk `effectivePriority` and return the first scope that holds a non-empty value. */

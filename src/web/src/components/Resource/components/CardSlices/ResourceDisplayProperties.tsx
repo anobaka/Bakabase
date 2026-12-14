@@ -35,7 +35,7 @@ const ResourceDisplayProperties = React.memo(function ResourceDisplayProperties(
   const isRemoteOwner = !!owner && !owner.isLocal;
   const ownerDisplayOptions = useOwnerResourceDisplayOptions();
   const displayProperties = useUiOptionsStore((s) => s.data?.resource?.displayProperties);
-  const valueScopePriority = useValueScopePriority();
+  const { forProperty: priorityFor } = useValueScopePriority();
 
   const displayPropertyKeys = isRemoteOwner
     ? (ownerDisplayOptions.data?.uiResource?.displayProperties ?? EmptyDisplayProperties)
@@ -210,7 +210,7 @@ const ResourceDisplayProperties = React.memo(function ResourceDisplayProperties(
               const property = slice.properties?.[dpk.pool as PropertyPool]?.[dpk.id];
               const selectedValue = resolveScopedValue(
                 property?.values,
-                valueScopePriority,
+                priorityFor(dpk.pool, dpk.id),
                 preferenceFor(dpk.pool, dpk.id),
                 property?.profileScopePriority,
               );

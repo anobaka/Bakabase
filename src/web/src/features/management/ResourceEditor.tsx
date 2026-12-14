@@ -1,4 +1,4 @@
-import type { Resource } from "@/core/models/Resource";
+import type { PropertyScopePriorities, Resource } from "@/core/models/Resource";
 import type { IProperty } from "@/components/Property/models";
 import type { Library } from "./Definitions";
 
@@ -7,13 +7,14 @@ import { useTranslation } from "react-i18next";
 
 import { useConfiguredMediaLibraryChoices } from "./mediaLibraryChoiceOrder";
 import { ownerClient, type ManagementSource } from "./api";
-import { formatFederationError } from "@/core/federationErrors";
 
+import { formatFederationError } from "@/core/federationErrors";
 import { Button, Modal, Spinner } from "@/components/bakaui";
 import { useResourceOptionsStore } from "@/stores/options";
 import {
   buildEffectiveScopePriority,
   createScopePreferenceLookup,
+  globalOrderFor,
   selectScopedValue,
 } from "@/core/models/Resource";
 import PropertyValueRenderer from "@/components/Property/components/PropertyValueRenderer";
@@ -42,6 +43,8 @@ export function ResourceEditor({
   const configuredLocalPriority = useResourceOptionsStore(
     (state) => state.data?.propertyValueScopePriority,
   );
+  const localRules = useResourceOptionsStore((s) => s.data?.propertyScopePriorities);
+  const [ownerRules, setOwnerRules] = useState<PropertyScopePriorities>();
   const localPriority = useMemo(() => {
     const priority = configuredLocalPriority?.length
       ? [...configuredLocalPriority]
@@ -76,14 +79,20 @@ export function ResourceEditor({
     setLoading(true);
     setError(undefined);
     try {
-      const [r, p, l] = await Promise.all([
+      const [r, p, l, options] = await Promise.all([
         request<Resource[]>("resourceGet", { ids }),
         request<IProperty[]>("properties"),
         request<Library[]>("libraries"),
+        source.isLocal
+          ? undefined
+          : request<{ propertyScopePriorities?: PropertyScopePriorities }>(
+              "resourceDisplayOptions",
+            ),
       ]);
 
       if (r.data?.length !== ids.length) throw new Error(t("management.resourcesChanged"));
       setResources(r.data);
+      setOwnerRules(options?.data?.propertyScopePriorities);
       setProperties((p.data ?? []).filter((p) => p.pool !== PropertyPool.Internal));
       setLibraries(l.data ?? []);
       setChosenLibraries(
@@ -100,7 +109,7 @@ export function ResourceEditor({
     } finally {
       setLoading(false);
     }
-  }, [request, ids]);
+  }, [request, ids, source.isLocal]);
 
   useEffect(() => {
     void load();
@@ -217,9 +226,14 @@ export function ResourceEditor({
                   const priority = buildEffectiveScopePriority(
                     // The owner sorts values using its own global/profile configuration.
                     // Never substitute this manager's settings for a foreign resource.
-                    source.isLocal
-                      ? localPriority
-                      : (values?.values?.map((value) => value.scope) ?? []),
+                    globalOrderFor(
+                      source.isLocal
+                        ? localPriority
+                        : (values?.values?.map((value) => value.scope) ?? []),
+                      source.isLocal ? localRules : ownerRules,
+                      property.pool,
+                      property.id,
+                    ),
                     preferenceFor(property.pool, property.id),
                     values?.profileScopePriority,
                   );

@@ -1,6 +1,8 @@
+import type { IProperty } from "@/components/Property/models";
 import type { PropertyValueScope } from "@/sdk/constants";
 import type {
   Property,
+  PropertyScopePriorities,
   PropertyValueScopePreference,
   PropertyValueScopePriority,
   Resource,
@@ -9,6 +11,7 @@ import type {
 import {
   buildEffectiveScopePriority,
   createScopePreferenceLookup,
+  globalOrderFor,
   isNonEmptyValue,
   isResourceScopePreference,
   resolveScopedValue,
@@ -21,7 +24,7 @@ export type PreviewResource = Pick<
   "id" | "displayName" | "scopePreferences" | "properties"
 >;
 export type PropertyKey = { pool: PropertyPool; id: number };
-export type Target = "global" | "resource" | PropertyKey;
+export type Target = "global" | "resource" | (PropertyKey & { global?: boolean });
 export type Order = PropertyValueScopePriority[];
 export type PropertyRow = PropertyKey & {
   property: Property;
@@ -31,31 +34,42 @@ export type PropertyRow = PropertyKey & {
 export const keyOf = (target: Target) =>
   typeof target === "string" ? target : `${target.pool}-${target.id}`;
 
+export const levelOf = (target: Target) =>
+  typeof target === "string" ? target : target.global ? "globalProperty" : "property";
+
 export const asOrder = (scopes: PropertyValueScope[]): Order =>
   scopes.map((scope) => ({ scope, fallbackOnEmpty: true }));
 
 export const preferenceKey = (target: Exclude<Target, "global">) =>
   target === "resource" ? resourceScopeKey : { propertyPool: target.pool, propertyId: target.id };
 
-export function propertyRows(resource?: PreviewResource): PropertyRow[] {
+export function propertyRows(resource?: PreviewResource, catalog?: IProperty[]): PropertyRow[] {
   const lookup = createScopePreferenceLookup(resource?.scopePreferences);
-  const rows = [PropertyPool.Reserved, PropertyPool.Custom].flatMap((pool) =>
-    Object.entries(resource?.properties?.[pool] ?? {}).map(([key, property]) => {
+  const rows = new Map<string, PropertyRow>();
+
+  for (const pool of [PropertyPool.Reserved, PropertyPool.Custom]) {
+    for (const [key, property] of Object.entries(resource?.properties?.[pool] ?? {})) {
       const id = Number(key);
       const preference = lookup(pool, id);
 
-      return {
+      rows.set(keyOf({ pool, id }), {
         pool,
         id,
         property,
         override: isResourceScopePreference(preference) ? undefined : preference,
-      };
-    }),
-  );
+      });
+    }
+  }
+  for (const property of catalog ?? []) {
+    const { pool, id } = property;
+
+    if (pool !== PropertyPool.Reserved && pool !== PropertyPool.Custom) continue;
+    if (!rows.has(keyOf(property))) rows.set(keyOf(property), { pool, id, property });
+  }
   const isName = (row: PropertyRow) =>
     row.pool === PropertyPool.Reserved && row.id === ReservedProperty.Name;
 
-  return rows.sort(
+  return [...rows.values()].sort(
     (a, b) => Number(isName(b)) - Number(isName(a)) || a.property.order - b.property.order,
   );
 }
@@ -65,63 +79,92 @@ export const filledScopes = (property: Property) =>
     ?.filter((v) => isNonEmptyValue(v.aliasAppliedBizValue ?? v.bizValue))
     .map((v) => v.scope) ?? [];
 
-// A null draft removes just this override. Build the preview with the same resolver used
-// by cards and details, including unlisted sources and the property's fallback cutoff.
+// Undefined leaves the saved rule alone. Null removes only the currently edited override.
 export function scopeOrderState(
   resource: PreviewResource | undefined,
   global: PropertyValueScope[],
   rows: PropertyRow[],
   target: Target,
   draft: Order | null | undefined,
+  rules?: PropertyScopePriorities,
 ) {
+  const level = levelOf(target);
   const selected =
     typeof target === "string" ? undefined : rows.find((r) => keyOf(r) === keyOf(target));
   const saved = resource?.scopePreferences?.find(
     (p) => isResourceScopePreference(p) && p.priorities?.length,
   );
+  const propertyDefault = selected && rules?.[keyOf(selected)];
   const original =
-    target === "global"
-      ? asOrder(global)
-      : ((target === "resource" ? saved : selected?.override)?.priorities ?? null);
+    {
+      global: asOrder(global),
+      resource: saved?.priorities,
+      property: selected?.override?.priorities,
+      globalProperty: propertyDefault,
+    }[level] ?? null;
   const current = draft === undefined ? original : draft;
-  const inherited = selected
-    ? buildEffectiveScopePriority(global, saved, selected.property.profileScopePriority)
-    : global;
+  const inherited =
+    selected && level === "property"
+      ? buildEffectiveScopePriority(
+          globalOrderFor(global, rules, selected.pool, selected.id),
+          saved,
+          selected.property.profileScopePriority,
+        )
+      : global;
   const order = current
     ? selected
       ? current
       : asOrder([...new Set([...current.map((p) => p.scope), ...global])])
     : asOrder(inherited);
   const dirty = JSON.stringify(current) !== JSON.stringify(original);
-  const scopes = order.map((p) => p.scope);
   const changedPreference =
     target !== "global" && resource && current
       ? { ...preferenceKey(target), resourceId: resource.id, priorities: current }
       : undefined;
-  const afterGlobal = target === "global" ? scopes : global;
-  const resourceOrder = target === "resource" ? changedPreference : saved;
-  const used = new Set((selected ? [selected] : rows).flatMap((r) => filledScopes(r.property)));
-  const preview = (selected ? [selected] : rows).map((row) => {
+  const afterGlobal = level === "global" ? order.map((p) => p.scope) : global;
+  const afterRules = level === "globalProperty" ? { [keyOf(target)]: current ?? [] } : rules;
+  const resourceOrder = level === "resource" ? changedPreference : saved;
+  const shown = selected ? [selected] : rows;
+  const used = new Set(shown.flatMap((r) => filledScopes(r.property)));
+  const preview = shown.map((row) => {
     const { values, profileScopePriority } = row.property;
-    const propertyOrder = selected ? changedPreference : row.override;
-    const before = resolveScopedValue(values, global, row.override ?? saved, profileScopePriority);
+    const propertyOrder = level === "property" ? changedPreference : row.override;
+    const before = resolveScopedValue(
+      values,
+      globalOrderFor(global, rules, row.pool, row.id),
+      row.override ?? saved,
+      profileScopePriority,
+    );
     const after = resolveScopedValue(
       values,
-      afterGlobal,
+      globalOrderFor(afterGlobal, afterRules, row.pool, row.id),
       propertyOrder ?? resourceOrder,
       profileScopePriority,
     );
+    const source = propertyOrder
+      ? "individual"
+      : resourceOrder
+        ? "resource"
+        : profileScopePriority?.length
+          ? "profile"
+          : afterRules?.[keyOf(row)]?.length
+            ? "globalProperty"
+            : "global";
 
-    return {
-      ...row,
-      before,
-      after,
-      changed: before?.scope !== after?.scope,
-      viaResource: !!resourceOrder && !propertyOrder,
-    };
+    return { ...row, before, after, changed: before?.scope !== after?.scope, source };
   });
+  const inheritedFrom =
+    level === "globalProperty"
+      ? "global"
+      : saved
+        ? "resource"
+        : selected?.property.profileScopePriority?.length
+          ? "profile"
+          : propertyDefault?.length
+            ? "globalProperty"
+            : "global";
 
-  return { current, order, dirty, selected, used, preview, saved };
+  return { current, order, dirty, selected, used, preview, inheritedFrom };
 }
 
 export type PreviewRow = ReturnType<typeof scopeOrderState>["preview"][number];

@@ -730,6 +730,9 @@ namespace Bakabase.Service.Controllers
         [SwaggerOperation(OperationId = "PatchResourceOptions")]
         public async Task<BaseResponse> PatchResourceOptions([FromBody] ResourceOptionsPatchInputModel model)
         {
+            if (model.PropertyScopePreference != null && !ResourceOptions.ValidPropertyOrder(model.PropertyScopePreference))
+                return BaseResponseBuilder.BuildBadRequest("Choose a valid property and distinct value sources.");
+
             var prev = _bakabaseOptionsManager.Get<ResourceOptions>().Value;
             var prevKeep = prev.KeepResourcesOnPathChange;
 
@@ -749,6 +752,8 @@ namespace Bakabase.Service.Controllers
                 {
                     options.PropertyValueScopePriority = model.PropertyValueScopePriority;
                 }
+
+                if (model.PropertyScopePreference != null) options.SetPropertyOrder(model.PropertyScopePreference);
 
                 if (model.SearchCriteria != null)
                 {

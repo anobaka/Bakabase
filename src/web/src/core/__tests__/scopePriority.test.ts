@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildEffectiveScopePriority,
   createScopePreferenceLookup,
+  globalOrderFor,
   resolveScopedValue,
   resourceScopeKey,
 } from "@/core/models/Resource";
@@ -22,6 +23,31 @@ const preference = (...entries: [PropertyValueScope, boolean][]): PropertyValueS
 });
 
 describe("resource property scope priority", () => {
+  it("applies a global property cutoff only to the matching pool and ID, under profile and resource orders", () => {
+    const rules = {
+      [`${PropertyPool.Custom}-7`]: [
+        { scope: Av, fallbackOnEmpty: false },
+        { scope: Manual, fallbackOnEmpty: true },
+      ],
+    };
+    const baseline = globalOrderFor(globalPriority, rules, PropertyPool.Custom, 7);
+
+    expect(baseline).toEqual([Av]);
+    expect(globalOrderFor(globalPriority, rules, PropertyPool.Reserved, 7)).toEqual(globalPriority);
+    expect(globalOrderFor(globalPriority, rules, PropertyPool.Custom, 8)).toEqual(globalPriority);
+    expect(buildEffectiveScopePriority(baseline, undefined, [Synchronization])).toEqual([
+      Synchronization,
+      Av,
+    ]);
+    expect(
+      buildEffectiveScopePriority(
+        baseline,
+        { ...preference([Manual, true]), ...resourceScopeKey },
+        [Synchronization],
+      ),
+    ).toEqual([Manual, Synchronization, Av]);
+  });
+
   it("uses the resource order across pools without replacing individual overrides", () => {
     const order = { ...preference([Av, true]), ...resourceScopeKey };
     const individual = preference([Manual, false]);

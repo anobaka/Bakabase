@@ -2,7 +2,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Bakabase.Abstractions.Models.Domain.Constants;
+using Bakabase.Abstractions.Models.Domain;
+using Bakabase.Abstractions.Models.Input;
 using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
 using Bakabase.InsideWorld.Models.Configs;
 using Bootstrap.Components.Configuration.Abstractions;
@@ -17,9 +20,10 @@ using Bakabase.Service.Components.Federation.MetadataReplicas;
 namespace Bakabase.Service.Controllers;
 
 public sealed record ManagedResourceDisplayOptions(UIOptions.UIResourceOptions UiResource,
-    PropertyValueScope[] PropertyValueScopePriority);
+    PropertyValueScope[] PropertyValueScopePriority, Dictionary<string, PropertyValueScopePriority[]> PropertyScopePriorities);
 
-public sealed record ManagedResourceDisplayOptionsPatch(PropertyValueScope[] PropertyValueScopePriority);
+public sealed record ManagedResourceDisplayOptionsPatch(PropertyValueScope[]? PropertyValueScopePriority = null,
+    ResourcePropertyValueScopePreferencePutInputModel? PropertyScopePreference = null);
 public sealed record ManagedMetadataControlInput(string LibraryEpoch, bool Paused);
 
 [ApiController]
@@ -58,7 +62,7 @@ public sealed class ManagedLibraryController(ManagedLibraryService service) : Fe
         [FromServices] IBOptionsManager<UIOptions> uiOptions,
         [FromServices] IBOptionsManager<ResourceOptions> resourceOptions) =>
         new(new ManagedResourceDisplayOptions(uiOptions.Value.Resource,
-            resourceOptions.Value.PropertyValueScopePriority));
+            resourceOptions.Value.PropertyValueScopePriority, resourceOptions.Value.PropertyScopePriorities));
 
     [HttpPatch("resource-display-options")]
     [RemoteAccessible]
@@ -66,6 +70,14 @@ public sealed class ManagedLibraryController(ManagedLibraryService service) : Fe
     public async Task<IActionResult> PatchResourceDisplayOptions([FromBody] ManagedResourceDisplayOptionsPatch model,
         [FromServices] IBOptionsManager<ResourceOptions> resourceOptions)
     {
+        if (model.PropertyScopePreference != null)
+        {
+            if (model.PropertyValueScopePriority != null || !ResourceOptions.ValidPropertyOrder(model.PropertyScopePreference))
+                return BadRequest(new {code = 400, message = "Choose a valid property and distinct value sources."});
+            await resourceOptions.SaveAsync(options => options.SetPropertyOrder(model.PropertyScopePreference));
+            return Ok(new {code = 0});
+        }
+
         if (model.PropertyValueScopePriority == null || model.PropertyValueScopePriority.Length > 32 ||
             model.PropertyValueScopePriority.Any(scope => !Enum.IsDefined(scope)))
             return BadRequest(new {code = 400, message = "Choose valid property value sources."});

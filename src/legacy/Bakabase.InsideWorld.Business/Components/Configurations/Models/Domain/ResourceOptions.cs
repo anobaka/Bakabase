@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bakabase.Abstractions.Models.Db;
+using Bakabase.Abstractions.Models.Domain;
+using Bakabase.Abstractions.Models.Input;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.InsideWorld.Business.Models.Db;
 using Bakabase.InsideWorld.Models.Constants;
@@ -22,6 +24,33 @@ namespace Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain
         public CoverOptionsModel CoverOptions { get; set; } = new();
         public bool HideChildren { get; set; }
         public PropertyValueScope[] PropertyValueScopePriority { get; set; } = [];
+        // Keys are "pool-id". A patch changes only one rule so independent edits don't overwrite each other.
+        public Dictionary<string, PropertyValueScopePriority[]> PropertyScopePriorities { get; set; } = [];
+
+        public static string ScopeKey(PropertyPool pool, int id) => $"{(int)pool}-{id}";
+
+        public static bool ValidPropertyOrder(ResourcePropertyValueScopePreferencePutInputModel input)
+        {
+            if (input.PropertyPool == PropertyPool.Reserved)
+            {
+                if (!Enum.IsDefined((Bakabase.Abstractions.Models.Domain.Constants.ReservedProperty)input.PropertyId)) return false;
+            }
+            else if (input.PropertyPool != PropertyPool.Custom || input.PropertyId <= 0) return false;
+            var priorities = input.Priorities;
+            return priorities == null || (priorities.Length <= 32 &&
+                priorities.All(p => p != null && Enum.IsDefined(p.Scope)) &&
+                priorities.DistinctBy(p => p.Scope).Count() == priorities.Length);
+        }
+
+        public void SetPropertyOrder(ResourcePropertyValueScopePreferencePutInputModel input)
+        {
+            var key = ScopeKey(input.PropertyPool, input.PropertyId);
+            var updated = new Dictionary<string, PropertyValueScopePriority[]>(PropertyScopePriorities);
+            if (input.Priorities is { Length: > 0 }) updated[key] = input.Priorities;
+            else updated.Remove(key);
+            PropertyScopePriorities = updated;
+        }
+
         public AdditionalCoverDiscoveringSource[] AdditionalCoverDiscoveringSources { get; set; } = [];
         public List<SavedSearch> SavedSearches { get; set; } = [];
         public int[]? IdsOfMediaLibraryRecentlyMovedTo { get; set; }

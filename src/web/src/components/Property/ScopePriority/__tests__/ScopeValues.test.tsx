@@ -112,7 +112,7 @@ async function renderValues(property: IProperty, values: Property["values"], exp
           after: undefined,
           before: undefined,
           changed: false,
-          viaResource: false,
+          source: "global",
         }}
         scopes={[PropertyValueScope.Manual, PropertyValueScope.Synchronization]}
         onUseOnly={onUseOnly}

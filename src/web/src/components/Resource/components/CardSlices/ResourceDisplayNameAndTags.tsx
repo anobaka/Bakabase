@@ -34,7 +34,7 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
   const isRemoteOwner = !!owner && !owner.isLocal;
   const ownerDisplayOptions = useOwnerResourceDisplayOptions();
   const displayProperties = useUiOptionsStore((s) => s.data?.resource?.displayProperties);
-  const valueScopePriority = useValueScopePriority();
+  const { forProperty: priorityFor } = useValueScopePriority();
 
   const displayPropertyKeys = isRemoteOwner
     ? (ownerDisplayOptions.data?.uiResource?.displayProperties ?? EmptyDisplayProperties)
@@ -60,7 +60,7 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
       if (p.bizValueType == StandardValueType.ListTag) {
         const selectedValue = resolveScopedValue(
           p.values,
-          valueScopePriority,
+          priorityFor(PropertyPool.Custom, id),
           preferenceFor(PropertyPool.Custom, id),
           p.profileScopePriority,
         );
@@ -87,7 +87,7 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
     });
 
     return { firstTagsValue: tagsResult, firstTagsValuePropertyId: propIdResult };
-  }, [slice.customProperties, slice.scopePreferences, valueScopePriority, displayPropertyKeys]);
+  }, [slice.customProperties, slice.scopePreferences, priorityFor, displayPropertyKeys]);
 
   // inline 模式下 (highContrastBackground=true) 父元素是 w-fit，不能用 container queries
   // 非 inline 模式下可以用 container queries 实现字体随容器缩放

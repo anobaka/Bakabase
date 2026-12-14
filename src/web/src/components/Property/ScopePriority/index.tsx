@@ -1,39 +1,52 @@
 "use client";
 
+import type { IProperty } from "@/components/Property/models";
 import type { DestroyableProps } from "@/components/bakaui/types";
 import type { Order, PreviewResource, Target } from "./scopeOrder";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineGlobal, AiOutlineUndo } from "react-icons/ai";
 import { MdOutlineArticle, MdOutlineLabel } from "react-icons/md";
 
 import { useValueScopePriority } from "./useScopePriority";
-import { asOrder, keyOf, preferenceKey, propertyRows, scopeOrderState } from "./scopeOrder";
+import {
+  asOrder,
+  keyOf,
+  levelOf,
+  preferenceKey,
+  propertyRows,
+  scopeOrderState,
+} from "./scopeOrder";
 import OrderEditor from "./OrderEditor";
 import Preview from "./Preview";
 import ScopeValues from "./ScopeValues";
+import PropertyPicker from "./PropertyPicker";
 
-import { Button, ButtonGroup, Modal, Select } from "@/components/bakaui";
+import { Button, Modal } from "@/components/bakaui";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
 import { patchOwnerResourceScopePriority } from "@/features/management/useOwnerResourceDisplayOptions";
-import { propertyValueScopes } from "@/sdk/constants";
+import { PropertyPool, propertyValueScopes } from "@/sdk/constants";
 import { useResourceOptionsStore } from "@/stores/options";
+import { refreshScopeDisplays } from "@/stores/resourceEntities";
 
 type Props = DestroyableProps & {
   resource?: PreviewResource;
+  properties?: IProperty[];
   initialTarget?: Target;
   onSaved?: () => Promise<void>;
 };
 
 const levels = [
   { id: "global", icon: AiOutlineGlobal },
+  { id: "globalProperty", icon: MdOutlineLabel },
   { id: "resource", icon: MdOutlineArticle },
   { id: "property", icon: MdOutlineLabel },
 ] as const;
 
 export default function ScopePriorityModal({
   resource,
+  properties,
   initialTarget,
   onSaved,
   onDestroyed,
@@ -42,34 +55,67 @@ export default function ScopePriorityModal({
   const api = useResourceApi();
   const owner = useResourceOwner();
   const updateOptions = useResourceOptionsStore((s) => s.update);
-  const globalPriority = useValueScopePriority();
-  const rows = useMemo(() => propertyRows(resource), [resource]);
+  const { globalPriority, rules } = useValueScopePriority();
+  const [catalog, setCatalog] = useState(properties);
   const [target, setTarget] = useState<Target>(resource ? (initialTarget ?? "resource") : "global");
+  const level = levelOf(target);
+  const globalProperty = level === "globalProperty";
+  const isGlobal = level === "global";
+  const isProperty = typeof target !== "string";
   const [lastProperty, setLastProperty] = useState(
-    typeof initialTarget === "object" ? initialTarget : rows[0],
+    typeof initialTarget === "object" ? initialTarget : undefined,
   );
+  const resourceRows = useMemo(() => propertyRows(resource), [resource]);
+  const allRows = useMemo(() => propertyRows(resource, catalog), [resource, catalog]);
+  const rows = globalProperty ? allRows : resourceRows;
+
+  useEffect(() => {
+    if (!globalProperty || catalog) return;
+    let active = true;
+
+    // A global rule may target a property that has no values on the sample resource.
+    api.property
+      .getPropertiesByPool(PropertyPool.All)
+      .then((response) => {
+        if (active && response.data) setCatalog(response.data as IProperty[]);
+      })
+      .catch(() => {
+        /* The owner SDK reports the error. The resource's own rows remain usable. */
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [globalProperty, catalog, api]);
+
   const [pending, setPending] = useState<Target>();
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState<Order | null>();
-  const level = typeof target === "string" ? target : "property";
-  const { current, order, dirty, selected, used, preview, saved } = useMemo(
-    () => scopeOrderState(resource, globalPriority, rows, target, draft),
-    [resource, globalPriority, rows, target, draft],
+  const { current, order, dirty, selected, used, preview, inheritedFrom } = useMemo(
+    () => scopeOrderState(resource, globalPriority, rows, target, draft, rules),
+    [resource, globalPriority, rows, target, draft, rules],
   );
   const disabled = saving || !!pending;
-  const isGlobal = target === "global";
-  const isProperty = typeof target !== "string";
   const available = [...new Set([...globalPriority, ...order.map((p) => p.scope)])];
   const defaults = asOrder([
     ...new Set([...propertyValueScopes.map((p) => p.value), ...globalPriority]),
   ]);
-  const saveLabel = isGlobal
-    ? "resourceProfile.globalScopePriority.save"
-    : isProperty
-      ? "resource.scopeOrder.saveProperty"
-      : "resource.scopeOrder.save";
+  const saveLabel = globalProperty
+    ? "resource.scopeOrder.saveGlobalProperty"
+    : isGlobal
+      ? "resourceProfile.globalScopePriority.save"
+      : isProperty
+        ? "resource.scopeOrder.saveProperty"
+        : "resource.scopeOrder.save";
 
+  const targetFor = (id: (typeof levels)[number]["id"]): Target | undefined => {
+    if (id === "resource" || id === "global") return id;
+    const choices = id === "property" ? resourceRows : allRows;
+    const row = choices.find((r) => lastProperty && keyOf(r) === keyOf(lastProperty)) ?? choices[0];
+
+    return row && { pool: row.pool, id: row.id, global: id === "globalProperty" };
+  };
   const switchTo = (next: Target) => {
     setPending(undefined);
     setDraft(undefined);
@@ -78,7 +124,7 @@ export default function ScopePriorityModal({
     setTarget(next);
   };
   const requestSwitch = (next: Target) => {
-    if (keyOf(next) === keyOf(target)) return;
+    if (levelOf(next) === level && keyOf(next) === keyOf(target)) return;
     if (dirty) setPending(next);
     else switchTo(next);
   };
@@ -94,12 +140,25 @@ export default function ScopePriorityModal({
         const scopes = order.map((p) => p.scope);
 
         if (owner && !owner.isLocal) {
-          await patchOwnerResourceScopePriority(owner, scopes);
+          await patchOwnerResourceScopePriority(owner, { propertyValueScopePriority: scopes });
         } else {
           const update = { propertyValueScopePriority: scopes };
 
           check(await api.options.patchResourceOptions(update));
           updateOptions(update);
+        }
+      } else if (typeof target === "object" && target.global) {
+        const propertyScopePreference = { ...preferenceKey(target), priorities: current ?? [] };
+
+        if (owner && !owner.isLocal) {
+          await patchOwnerResourceScopePriority(owner, { propertyScopePreference });
+        } else {
+          check(await api.options.patchResourceOptions({ propertyScopePreference }));
+          const updated = { ...rules };
+
+          if (current) updated[keyOf(target)] = current;
+          else delete updated[keyOf(target)];
+          updateOptions({ propertyScopePriorities: updated });
         }
       } else if (resource) {
         const key = preferenceKey(target);
@@ -113,26 +172,28 @@ export default function ScopePriorityModal({
             : await api.resource.deleteResourcePropertyValueScopePreference(resource.id, key),
         );
       }
+      if (isGlobal || globalProperty) void refreshScopeDisplays(owner);
       await onSaved?.();
     } finally {
       setSaving(false);
     }
   };
 
-  const hint = isGlobal
-    ? resource
-      ? "resource.scopeOrder.globalHint"
-      : "resourceProfile.globalScopePriority.scopeHint"
-    : isProperty
-      ? "resource.scopeOrder.propertyHint"
-      : current
-        ? "resource.scopeOrder.customHint"
-        : "resource.scopeOrder.defaultHint";
-  const inherited = saved
-    ? "resource"
-    : selected?.property.profileScopePriority?.length
-      ? "profile"
-      : "global";
+  const hint = globalProperty
+    ? "resource.scopeOrder.globalPropertyHint"
+    : isGlobal
+      ? resource
+        ? "resource.scopeOrder.globalHint"
+        : "resourceProfile.globalScopePriority.scopeHint"
+      : isProperty
+        ? "resource.scopeOrder.propertyHint"
+        : current
+          ? "resource.scopeOrder.customHint"
+          : "resource.scopeOrder.defaultHint";
+  const affectedByOverride =
+    globalProperty &&
+    resource &&
+    ["individual", "resource", "profile"].includes(preview[0]?.source);
 
   return (
     <Modal
@@ -173,23 +234,34 @@ export default function ScopePriorityModal({
       onDestroyed={onDestroyed}
       onOk={save}
     >
-      {resource && (
-        <ButtonGroup fullWidth aria-label={t<string>("resource.scopeOrder.level")} size="sm">
-          {levels.map(({ id, icon: Icon }) => (
-            <Button
-              key={id}
-              aria-pressed={level === id}
-              className="min-w-0 gap-1 px-1"
-              color={level === id ? "primary" : "default"}
-              isDisabled={disabled || (id === "property" && !lastProperty)}
-              startContent={<Icon aria-hidden className="shrink-0 text-base" />}
-              variant="flat"
-              onPress={() => requestSwitch(id === "property" ? lastProperty : id)}
-            >
-              {t<string>(`resource.scopeOrder.${id}`)}
-            </Button>
-          ))}
-        </ButtonGroup>
+      {(resource || properties) && (
+        <div
+          aria-label={t<string>("resource.scopeOrder.level")}
+          className={`grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-default-100 p-1 ${resource ? "sm:grid-cols-4" : ""}`}
+          role="group"
+        >
+          {levels
+            .filter(({ id }) => resource || id === "global" || id === "globalProperty")
+            .map(({ id, icon: Icon }) => {
+              const next = targetFor(id);
+
+              return (
+                <Button
+                  key={id}
+                  aria-pressed={level === id}
+                  className="min-w-0 gap-1.5 px-1"
+                  color={level === id ? "primary" : "default"}
+                  isDisabled={disabled || !next}
+                  size="sm"
+                  startContent={<Icon aria-hidden className="shrink-0 text-base" />}
+                  variant={level === id ? "solid" : "light"}
+                  onPress={() => next && requestSwitch(next)}
+                >
+                  {t<string>(`resource.scopeOrder.tab.${id}`)}
+                </Button>
+              );
+            })}
+        </div>
       )}
       {pending ? (
         <div
@@ -206,25 +278,14 @@ export default function ScopePriorityModal({
         </div>
       ) : (
         <div
-          className={`flex min-h-10 shrink-0 flex-wrap items-center gap-2 text-xs leading-5 text-default-600 ${isGlobal ? "rounded-lg bg-primary/5 px-3 py-2" : ""}`}
+          className={`flex min-h-10 shrink-0 flex-wrap items-center gap-2 text-xs leading-5 text-default-600 ${isGlobal || globalProperty ? "rounded-lg bg-primary/5 px-3 py-2" : ""}`}
         >
-          {isProperty && (
-            <Select
-              disallowEmptySelection
-              aria-label={t<string>("common.label.property")}
-              className="w-full sm:w-48"
-              dataSource={rows.map((r) => ({
-                value: keyOf(r),
-                label: r.property.name || `#${r.id}`,
-              }))}
-              isDisabled={saving}
-              selectedKeys={[keyOf(target)]}
-              size="sm"
-              onSelectionChange={(keys) => {
-                const next = rows.find((r) => keys !== "all" && keys.has(keyOf(r)));
-
-                if (next) requestSwitch(next);
-              }}
+          {selected && (
+            <PropertyPicker
+              disabled={saving}
+              rows={rows}
+              selected={selected}
+              onSelect={(key) => requestSwitch({ ...key, global: globalProperty })}
             />
           )}
           <span className="min-w-48 flex-1">{t<string>(hint)}</span>
@@ -247,7 +308,7 @@ export default function ScopePriorityModal({
                   ? t<string>("resource.scopeOrder.custom")
                   : isProperty
                     ? t<string>("resource.scopeOrder.inheritedFrom", {
-                        source: t<string>(`resource.scopeOrder.${inherited}`),
+                        source: t<string>(`resource.scopeOrder.${inheritedFrom}`),
                       })
                     : t<string>("resource.scopeOrder.inherit")}
               </span>
@@ -273,13 +334,13 @@ export default function ScopePriorityModal({
             </Button>
           </div>
           <OrderEditor
-            key={keyOf(target)}
+            key={level + keyOf(target)}
             available={available}
             disabled={disabled}
             expanded={expanded}
             individual={isProperty}
             order={order}
-            used={isGlobal ? new Set(available) : used}
+            used={isGlobal || globalProperty ? new Set(available) : used}
             onChange={setDraft}
             onExpandedChange={setExpanded}
           />
@@ -294,20 +355,35 @@ export default function ScopePriorityModal({
         {resource && (
           <section className="flex min-h-0 min-w-0 flex-col sm:border-l sm:border-divider sm:pl-5">
             {selected ? (
-              <ScopeValues
-                key={keyOf(target)}
-                disabled={disabled}
-                expanded={expanded || !used.size}
-                row={preview[0]}
-                scopes={[...new Set([...order.map((p) => p.scope), ...available])]}
-                onUseOnly={(scope) => setDraft(asOrder([scope]))}
-              />
+              <>
+                {affectedByOverride && (
+                  <p className="mb-2 rounded-lg bg-default-100 px-3 py-2 text-xs leading-5 text-default-600">
+                    {t<string>("resource.scopeOrder.higherPriority", {
+                      source: t<string>(
+                        preview[0].source === "individual"
+                          ? "resource.scopeOrder.tab.property"
+                          : preview[0].source === "resource"
+                            ? "resource.scopeOrder.tab.resource"
+                            : "resource.scopeOrder.profile",
+                      ),
+                    })}
+                  </p>
+                )}
+                <ScopeValues
+                  key={level + keyOf(target)}
+                  disabled={disabled}
+                  expanded={!globalProperty && (expanded || !used.size)}
+                  row={preview[0]}
+                  scopes={[...new Set([...order.map((p) => p.scope), ...available])]}
+                  onUseOnly={(scope) => setDraft(asOrder([scope]))}
+                />
+              </>
             ) : (
               <Preview
                 disabled={disabled}
                 global={isGlobal}
                 rows={preview}
-                onSelect={requestSwitch}
+                onSelect={(key) => requestSwitch({ ...key, global: isGlobal })}
               />
             )}
           </section>

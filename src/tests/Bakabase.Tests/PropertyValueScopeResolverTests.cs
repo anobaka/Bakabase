@@ -163,6 +163,51 @@ public class PropertyValueScopeResolverTests
     }
 
     [TestMethod]
+    public void GlobalPropertyIsPoolSpecificAndRespectsTheProfileAndBothResourceOverrides()
+    {
+        var options = new ResourceOptions();
+        var resolver = new PropertyValueScopeResolver(new TestBOptions<ResourceOptions>(options));
+        var resource = MakeResource([(PropertyValueScope.Manual, "Local"), (PropertyValueScope.Av, "Global property"),
+            (PropertyValueScope.Synchronization, "Profile")]);
+        var name = resource.Properties![(int)PropertyPool.Reserved][PropId];
+        resource.Properties[(int)PropertyPool.Custom] = new() {[PropId] = name with {}};
+        options.SetPropertyOrder(new()
+        {
+            PropertyPool = PropertyPool.Custom, PropertyId = PropId,
+            Priorities = [new() {Scope = PropertyValueScope.Av, FallbackOnEmpty = true}]
+        });
+        var custom = resource.Properties[(int)PropertyPool.Custom][PropId];
+        object? CustomValue() => resolver.Resolve(resource, PropertyPool.Custom, PropId)?.BizValue;
+        Assert.AreEqual("Global property", CustomValue());
+        Assert.AreEqual("Local", Resolve(resolver, resource));
+        custom.ProfileScopePriority = [PropertyValueScope.Synchronization];
+        Assert.AreEqual("Profile", CustomValue());
+        resource.ScopePreferences =
+        [
+            new() {ResourceId = 1, PropertyPool = PropertyPool.All, PropertyId = 0,
+                Priorities = [new() {Scope = PropertyValueScope.Manual, FallbackOnEmpty = true}]}
+        ];
+        Assert.AreEqual("Local", CustomValue());
+        resource.ScopePreferences.Add(new()
+        {
+            ResourceId = 1, PropertyPool = PropertyPool.Custom, PropertyId = PropId,
+            Priorities = [new() {Scope = PropertyValueScope.Bangumi, FallbackOnEmpty = false}]
+        });
+        Assert.IsNull(CustomValue());
+        resource.ScopePreferences = null;
+        custom.ProfileScopePriority = null;
+        options.SetPropertyOrder(new()
+        {
+            PropertyPool = PropertyPool.Custom, PropertyId = PropId,
+            Priorities = [new() {Scope = PropertyValueScope.Bangumi, FallbackOnEmpty = false},
+                new() {Scope = PropertyValueScope.Av}]
+        });
+        Assert.IsNull(CustomValue());
+        options.SetPropertyOrder(new() {PropertyPool = PropertyPool.Custom, PropertyId = PropId, Priorities = []});
+        Assert.AreEqual("Local", CustomValue());
+    }
+
+    [TestMethod]
     public void ResourceCutoffStillBlocksProfileAndGlobalFallback()
     {
         var resource = MakeResource(
