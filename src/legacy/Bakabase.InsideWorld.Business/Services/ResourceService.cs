@@ -575,10 +575,9 @@ namespace Bakabase.InsideWorld.Business.Services
                                             var parallelOptions = GetParallelOptions();
                                             // Pre-fetch scope priority map to avoid repeated calls in parallel tasks
                                             var options = _optionsManager.Value;
-                                            var globalOrder = new ScopeOrder(PropertyValueScopeResolver.NormalizeGlobalPriority(
-                                                options.PropertyValueScopePriority));
+                                            var globalOrder = new ScopeOrder(PropertyValueScopeResolver.GlobalPriority(options));
                                             var propertyOrders = options.PropertyScopePriorities
-                                                .Where(p => p.Value is {Length: > 0})
+                                                .Where(p => p.Key != ResourceOptions.GlobalScopeKey && p.Value is {Length: > 0})
                                                 .ToDictionary(p => p.Key, p => new ScopeOrder(PropertyValueScopeResolver.PropertyChain(p.Value)));
 
                                             await Parallel.ForEachAsync(doList, parallelOptions, (r, ct) =>
@@ -997,10 +996,9 @@ namespace Bakabase.InsideWorld.Business.Services
                     var map = baseline.Map;
                     if (property.ProfileScopePriority is { Length: > 0 } || preference != null)
                     {
-                        // Most properties share one resource order. A profile can supply additional
-                        // scopes for a partial order and therefore needs its own map.
-                        var shared = baseline == globalOrder && preference?.IsResourceDefault() == true &&
-                                     property.ProfileScopePriority == null;
+                        // Only old resource prefixes depend on the underlying property/profile order.
+                        var shared = preference?.IsResourceDefault() == true && (preference.AppendUnlistedScopes != true ||
+                            baseline == globalOrder && property.ProfileScopePriority == null);
                         map = shared && resourceMap != null ? resourceMap : BuildScopePriorityMap(
                             PropertyValueScopeResolver.BuildEffectiveScopePriority(
                                 baseline.Scopes, preference, property.ProfileScopePriority));

@@ -81,7 +81,7 @@ public sealed class ManagedLibraryController(ManagedLibraryService service) : Fe
         if (model.PropertyValueScopePriority == null || model.PropertyValueScopePriority.Length > 32 ||
             model.PropertyValueScopePriority.Any(scope => !Enum.IsDefined(scope)))
             return BadRequest(new {code = 400, message = "Choose valid property value sources."});
-        await resourceOptions.SaveAsync(options => options.PropertyValueScopePriority = model.PropertyValueScopePriority.Distinct().ToArray());
+        await resourceOptions.SaveAsync(options => options.SetGlobalOrder(model.PropertyValueScopePriority));
         return Ok(new {code = 0});
     }
 

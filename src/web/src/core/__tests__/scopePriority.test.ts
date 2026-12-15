@@ -6,6 +6,7 @@ import {
   buildEffectiveScopePriority,
   createScopePreferenceLookup,
   globalOrderFor,
+  globalScopeKey,
   resolveScopedValue,
   resourceScopeKey,
 } from "@/core/models/Resource";
@@ -23,6 +24,33 @@ const preference = (...entries: [PropertyValueScope, boolean][]): PropertyValueS
 });
 
 describe("resource property scope priority", () => {
+  it("keeps excluded scopes out of explicit global and resource orders", () => {
+    const candidates = values([Manual, "Manual"], [Av, "Site"]);
+    const rules = {
+      [globalScopeKey]: [
+        { scope: Synchronization, fallbackOnEmpty: true },
+        { scope: Av, fallbackOnEmpty: true },
+      ],
+      [`${PropertyPool.Custom}-7`]: [{ scope: Manual, fallbackOnEmpty: true }],
+    };
+    const global = globalOrderFor(globalPriority, rules, PropertyPool.Reserved, 7);
+
+    expect(global).toEqual([Synchronization, Av]);
+    expect(resolveScopedValue(candidates, global)?.bizValue).toBe("Site");
+    expect(globalOrderFor(globalPriority, rules, PropertyPool.Custom, 7)).toEqual([Manual]);
+    const explicit = {
+      ...resourceScopeKey,
+      resourceId: 1,
+      priorities: [{ scope: Synchronization, fallbackOnEmpty: true }],
+    };
+
+    expect(resolveScopedValue(candidates, global, explicit, [Manual])).toBeUndefined();
+    rules[globalScopeKey][0].fallbackOnEmpty = false;
+    expect(globalOrderFor(globalPriority, rules, PropertyPool.Reserved, 7)).toEqual([
+      Synchronization,
+    ]);
+  });
+
   it("applies a global property cutoff only to the matching pool and ID, under profile and resource orders", () => {
     const rules = {
       [`${PropertyPool.Custom}-7`]: [
@@ -42,14 +70,14 @@ describe("resource property scope priority", () => {
     expect(
       buildEffectiveScopePriority(
         baseline,
-        { ...preference([Manual, true]), ...resourceScopeKey },
+        { ...preference([Manual, true]), ...resourceScopeKey, appendUnlistedScopes: true },
         [Synchronization],
       ),
     ).toEqual([Manual, Synchronization, Av]);
   });
 
   it("uses the resource order across pools without replacing individual overrides", () => {
-    const order = { ...preference([Av, true]), ...resourceScopeKey };
+    const order = { ...preference([Av, true]), ...resourceScopeKey, appendUnlistedScopes: true };
     const individual = preference([Manual, false]);
     const lookup = createScopePreferenceLookup([order, individual]);
     const candidates = values([Manual, null], [Av, "Resource"]);

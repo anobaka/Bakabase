@@ -14103,6 +14103,7 @@ export interface components {
             propertyPool: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PropertyPool"];
             /** Format: int32 */
             propertyId: number;
+            appendUnlistedScopes?: boolean;
             priorities?: components["schemas"]["Bakabase.Abstractions.Models.Domain.PropertyValueScopePriority"][];
         };
         "Bakabase.Abstractions.Models.Domain.PropertyValueScopePriority": {

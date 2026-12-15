@@ -38,6 +38,9 @@ public class PropertyValueScopePreferenceService(
             x.PropertyId == preference.PropertyId)).FirstOrDefault();
 
         var serialized = SerializePriorities(preference.Priorities);
+        // The original reader uses just the first two fields of each entry, so the
+        // suffix is also readable by older installations. No schema migration is needed.
+        if (serialized != null && preference.IsResourceDefault()) serialized += ExplicitOrderSuffix;
 
         if (existing == null)
         {
@@ -74,6 +77,8 @@ public class PropertyValueScopePreferenceService(
         await orm.RemoveAll(x => ids.Contains(x.ResourceId));
     }
 
+    private const string ExplicitOrderSuffix = ":only";
+
     private static string? SerializePriorities(PropertyValueScopePriority[]? priorities) =>
         priorities is not {Length: > 0}
             ? null
@@ -100,6 +105,9 @@ public class PropertyValueScopePreferenceService(
         ResourceId = row.ResourceId,
         PropertyPool = row.PropertyPool,
         PropertyId = row.PropertyId,
+        AppendUnlistedScopes = row.PropertyPool == PropertyPool.All && row.PropertyId == 0
+            ? row.Priorities?.EndsWith(ExplicitOrderSuffix, System.StringComparison.Ordinal) == false
+            : null,
         Priorities = DeserializePriorities(row.Priorities)
     };
 }

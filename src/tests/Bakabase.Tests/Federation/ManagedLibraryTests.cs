@@ -222,9 +222,10 @@ public class ManagedLibraryTests
     [DataRow(2, (int)ReservedProperty.Rating, true)]
     [DataRow(2, 999, false)]
     [DataRow(1, 1, false)]
-    [DataRow(7, 0, false)]
+    [DataRow(7, 0, true)]
+    [DataRow(7, 1, false)]
     [DataRow(4, 0, false)]
-    public void Global_property_order_patch_allows_only_a_single_scoped_property(int pool, int id, bool valid)
+    public void Global_order_patch_allows_all_properties_or_one_scoped_property(int pool, int id, bool valid)
     {
         var rule = new JObject { ["propertyPool"] = pool, ["propertyId"] = id,
             ["priorities"] = new JArray(new JObject {["scope"] = 0, ["fallbackOnEmpty"] = false}) };

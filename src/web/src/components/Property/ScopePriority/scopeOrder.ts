@@ -12,6 +12,7 @@ import {
   buildEffectiveScopePriority,
   createScopePreferenceLookup,
   globalOrderFor,
+  globalScopeKey,
   isNonEmptyValue,
   isResourceScopePreference,
   resolveScopedValue,
@@ -95,35 +96,50 @@ export function scopeOrderState(
     (p) => isResourceScopePreference(p) && p.priorities?.length,
   );
   const propertyDefault = selected && rules?.[keyOf(selected)];
+  const globalOrder = rules?.[globalScopeKey] ?? asOrder(global);
+  // Show the whole editable order (including entries below a cutoff). Expanding a
+  // legacy resource prefix is only necessary until the user saves an explicit list.
+  const resourceOrder = saved?.appendUnlistedScopes
+    ? asOrder(buildEffectiveScopePriority(global, saved))
+    : saved?.priorities;
   const original =
     {
-      global: asOrder(global),
-      resource: saved?.priorities,
+      global: globalOrder,
+      resource: resourceOrder,
       property: selected?.override?.priorities,
       globalProperty: propertyDefault,
     }[level] ?? null;
   const current = draft === undefined ? original : draft;
-  const inherited =
-    selected && level === "property"
-      ? buildEffectiveScopePriority(
+  let inherited = globalOrder;
+
+  if (selected && level === "property") {
+    const profile = selected.property.profileScopePriority;
+    const baseline = propertyDefault ?? globalOrder;
+
+    if (saved && !saved.appendUnlistedScopes) inherited = saved.priorities!;
+    else if (saved || profile?.length) {
+      inherited = asOrder(
+        buildEffectiveScopePriority(
           globalOrderFor(global, rules, selected.pool, selected.id),
           saved,
-          selected.property.profileScopePriority,
-        )
-      : global;
-  const order = current
-    ? selected
-      ? current
-      : asOrder([...new Set([...current.map((p) => p.scope), ...global])])
-    : asOrder(inherited);
+          profile,
+        ),
+      );
+    } else inherited = baseline;
+  }
+  const order = current ?? inherited;
   const dirty = JSON.stringify(current) !== JSON.stringify(original);
   const changedPreference =
     target !== "global" && resource && current
       ? { ...preferenceKey(target), resourceId: resource.id, priorities: current }
       : undefined;
-  const afterGlobal = level === "global" ? order.map((p) => p.scope) : global;
-  const afterRules = level === "globalProperty" ? { [keyOf(target)]: current ?? [] } : rules;
-  const resourceOrder = level === "resource" ? changedPreference : saved;
+  const afterRules =
+    level === "global"
+      ? { ...rules, [globalScopeKey]: order }
+      : level === "globalProperty"
+        ? { ...rules, [keyOf(target)]: current ?? globalOrder }
+        : rules;
+  const afterResource = level === "resource" && dirty ? changedPreference : saved;
   const shown = selected ? [selected] : rows;
   const used = new Set(shown.flatMap((r) => filledScopes(r.property)));
   const preview = shown.map((row) => {
@@ -137,13 +153,13 @@ export function scopeOrderState(
     );
     const after = resolveScopedValue(
       values,
-      globalOrderFor(afterGlobal, afterRules, row.pool, row.id),
-      propertyOrder ?? resourceOrder,
+      globalOrderFor(global, afterRules, row.pool, row.id),
+      propertyOrder ?? afterResource,
       profileScopePriority,
     );
     const source = propertyOrder
       ? "individual"
-      : resourceOrder
+      : afterResource
         ? "resource"
         : profileScopePriority?.length
           ? "profile"

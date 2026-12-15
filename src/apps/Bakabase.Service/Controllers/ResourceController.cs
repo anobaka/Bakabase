@@ -668,6 +668,9 @@ public partial class ResourceController(
     public async Task<SingletonResponse<PropertyValueScopePreference>> PutPropertyValueScopePreference(
         int id, [FromBody] ResourcePropertyValueScopePreferencePutInputModel model)
     {
+        if (!ResourceOptions.ValidPropertyOrder(model))
+            return SingletonResponseBuilder<PropertyValueScopePreference>.BuildBadRequest(
+                "Choose a valid property and distinct value sources.");
         var pref = await scopePreferenceService.Upsert(new PropertyValueScopePreference
         {
             ResourceId = id,

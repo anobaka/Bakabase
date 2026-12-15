@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
+using Bakabase.InsideWorld.Business;
 using Bakabase.TestKit.Utils;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -35,6 +36,30 @@ public sealed class PropertyValueScopePreferenceServiceTests
             Priorities = scopes.Select(s => new PropertyValueScopePriority { Scope = s, FallbackOnEmpty = true })
                 .ToArray()
         };
+
+    [TestMethod]
+    public async Task EditingLegacyResourcePrefixPersistsAnExplicitList()
+    {
+        var db = _sp.GetRequiredService<BakabaseDbContext>();
+        db.PropertyValueScopePreferences.Add(new()
+        {
+            ResourceId = 22, PropertyPool = PropertyPool.All, PropertyId = 0, Priorities = "1:1"
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var old = (await _service.Get(22, PropertyPool.All, 0))!;
+        Assert.IsTrue(old.AppendUnlistedScopes);
+        old.Priorities = [new() {Scope = PropertyValueScope.Synchronization, FallbackOnEmpty = false},
+            new() {Scope = PropertyValueScope.Bangumi, FallbackOnEmpty = true}];
+        await _service.Upsert(old);
+        var saved = (await _service.Get(22, PropertyPool.All, 0))!;
+        Assert.IsFalse(saved.AppendUnlistedScopes);
+        Assert.IsNotNull(saved.Priorities);
+        CollectionAssert.AreEqual(new[] {PropertyValueScope.Synchronization, PropertyValueScope.Bangumi},
+            saved.Priorities.Select(p => p.Scope).ToArray());
+        Assert.IsFalse(saved.Priorities[0].FallbackOnEmpty);
+        Assert.IsTrue(saved.Priorities[1].FallbackOnEmpty);
+    }
 
     [TestMethod]
     public async Task Get_NoPreference_ReturnsNull()

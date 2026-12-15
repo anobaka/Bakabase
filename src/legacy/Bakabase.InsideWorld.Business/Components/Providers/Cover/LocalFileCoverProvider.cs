@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Bakabase.Abstractions.Components.Cover;
@@ -79,7 +80,16 @@ public class LocalFileCoverProvider : ICoverProvider
             if (resource.Cache.CoverPaths is not { Count: > 0 }) return null;
 
             var available = CoverPathSelection.Available(resource.Cache.CoverPaths);
-            if (available.Count > 0) return available;
+            if (available.Count > 0)
+            {
+                // A cache refresh can copy the then-selected reserved cover into this
+                // cache. Only ManualCoverProvider may choose from those scoped paths.
+                var reserved = resource.Properties?.GetValueOrDefault((int)PropertyPool.Reserved)?
+                    .GetValueOrDefault((int)ResourceProperty.Cover)?.Values;
+                if (reserved != null)
+                    available.RemoveAll(path => reserved.Any(v => v.Value is List<string> paths && paths.Contains(path)));
+                return available.Count > 0 ? available : null;
+            }
         }
 
         if (!resource.HasLocalPath)
