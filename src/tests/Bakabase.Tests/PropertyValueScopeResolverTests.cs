@@ -158,8 +158,36 @@ public class PropertyValueScopeResolverTests
         resource.ScopePreferences = [Preference(), order];
         Assert.AreEqual("Resource", Resolve(resolver, resource));
         order.Priorities![0].Scope = PropertyValueScope.Bangumi;
+        Assert.IsNull(Resolve(resolver, resource), "An excluded source cannot be reintroduced by the profile.");
+        Assert.IsNull(resolver.Resolve(resource, PropertyPool.Custom, PropId));
+        resource.ScopePreferences = [new() {PropertyPool = PropertyPool.All, PropertyId = 0,
+            Priorities = order.Priorities, AppendUnlistedScopes = true}];
         Assert.AreEqual("Profile", Resolve(resolver, resource));
         Assert.AreEqual(true, resolver.Resolve(resource, PropertyPool.Custom, PropId)?.BizValue);
+    }
+
+    [TestMethod]
+    public void GlobalAndResourceOrdersHonorExclusionsCutoffsAndReset()
+    {
+        var options = new ResourceOptions();
+        var resolver = new PropertyValueScopeResolver(new TestBOptions<ResourceOptions>(options));
+        var resource = MakeResource([(PropertyValueScope.Manual, "Manual"), (PropertyValueScope.Av, "Site")]);
+        var rule = Preference((PropertyValueScope.Synchronization, false), (PropertyValueScope.Av, true));
+        options.SetPropertyOrder(new() {PropertyPool = PropertyPool.All, PropertyId = 0, Priorities = rule.Priorities});
+        Assert.IsNull(Resolve(resolver, resource));
+        rule.Priorities![0].FallbackOnEmpty = true;
+        Assert.AreEqual("Site", Resolve(resolver, resource));
+        options.SetPropertyOrder(new() {PropertyPool = PropertyPool.Reserved, PropertyId = (int)ReservedProperty.Name,
+            Priorities = [new() {Scope = PropertyValueScope.Manual}]});
+        options.SetGlobalOrder([PropertyValueScope.Manual, PropertyValueScope.Av]);
+        Assert.AreEqual("Manual", Resolve(resolver, resource));
+        Assert.AreEqual(1, options.PropertyScopePriorities.Count);
+        rule.PropertyPool = PropertyPool.All;
+        rule.PropertyId = 0;
+        resource.ScopePreferences = [rule];
+        Assert.AreEqual("Site", Resolve(resolver, resource));
+        rule.Priorities[0].FallbackOnEmpty = false;
+        Assert.IsNull(Resolve(resolver, resource));
     }
 
     [TestMethod]

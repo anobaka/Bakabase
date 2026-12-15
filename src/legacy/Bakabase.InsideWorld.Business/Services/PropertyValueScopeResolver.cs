@@ -40,7 +40,7 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
         var options = resourceOptions.Value;
         var rule = options.PropertyScopePriorities.GetValueOrDefault(ResourceOptions.ScopeKey(pool, propertyId));
         return BuildEffectiveScopePriority(
-            rule is {Length: > 0} ? PropertyChain(rule) : NormalizeGlobalPriority(options.PropertyValueScopePriority),
+            rule is {Length: > 0} ? PropertyChain(rule) : GlobalPriority(options),
             FindPreference(resource, pool, propertyId),
             resource.Properties?.GetValueOrDefault((int)pool)?.GetValueOrDefault(propertyId)?.ProfileScopePriority);
     }
@@ -90,7 +90,12 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
         }
     }
 
-    // Expands the configured global priority into a full ordered scope list: every scope appears
+    internal static IReadOnlyList<PropertyValueScope> GlobalPriority(ResourceOptions options) =>
+        options.PropertyScopePriorities.GetValueOrDefault(ResourceOptions.GlobalScopeKey) is {Length: > 0} order
+            ? PropertyChain(order)
+            : NormalizeGlobalPriority(options.PropertyValueScopePriority);
+
+    // Expands the legacy global priority into a full ordered scope list: every scope appears
     // exactly once; scopes missing from the configuration are appended, Manual first. An empty
     // configuration yields every scope in declaration order. Mirrors the frontend valueScopePriority.
     internal static List<PropertyValueScope> NormalizeGlobalPriority(IEnumerable<PropertyValueScope>? configuredPriority)
@@ -118,14 +123,14 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
         return ordered;
     }
 
-    // A property order (local or global) is a closed chain. Resource and profile orders
-    // precede the global order for the property. Mirrors buildEffectiveScopePriority.
+    // Explicit orders are closed at every level. A profile and legacy resource prefixes
+    // can still add higher-priority scopes. Mirrors buildEffectiveScopePriority.
     internal static IReadOnlyList<PropertyValueScope> BuildEffectiveScopePriority(
         IReadOnlyList<PropertyValueScope> globalPriority, PropertyValueScopePreference? preference,
         PropertyValueScope[]? profilePriority)
     {
         var priorities = preference?.Priorities;
-        if (priorities is not { Length: > 0 } || preference?.IsResourceDefault() == true)
+        if (priorities is not { Length: > 0 } || preference?.AppendUnlistedScopes == true)
         {
             if (priorities is not { Length: > 0 } && profilePriority is not { Length: > 0 }) return globalPriority;
             return (priorities ?? []).Select(p => p.Scope).Concat(profilePriority ?? [])

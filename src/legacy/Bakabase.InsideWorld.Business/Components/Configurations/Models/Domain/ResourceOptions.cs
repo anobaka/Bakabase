@@ -24,14 +24,30 @@ namespace Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain
         public CoverOptionsModel CoverOptions { get; set; } = new();
         public bool HideChildren { get; set; }
         public PropertyValueScope[] PropertyValueScopePriority { get; set; } = [];
-        // Keys are "pool-id". A patch changes only one rule so independent edits don't overwrite each other.
+        // The same (All, 0) key as the resource editor stores an explicit global list.
+        // Legacy numeric orders still expand omitted sources until exclusions are saved.
         public Dictionary<string, PropertyValueScopePriority[]> PropertyScopePriorities { get; set; } = [];
 
         public static string ScopeKey(PropertyPool pool, int id) => $"{(int)pool}-{id}";
 
+        public static readonly string GlobalScopeKey = ScopeKey(PropertyPool.All, 0);
+
+        public void SetGlobalOrder(PropertyValueScope[] order)
+        {
+            PropertyValueScopePriority = order.Distinct().ToArray();
+            if (!PropertyScopePriorities.ContainsKey(GlobalScopeKey)) return;
+            var updated = new Dictionary<string, PropertyValueScopePriority[]>(PropertyScopePriorities);
+            updated.Remove(GlobalScopeKey);
+            PropertyScopePriorities = updated;
+        }
+
         public static bool ValidPropertyOrder(ResourcePropertyValueScopePreferencePutInputModel input)
         {
-            if (input.PropertyPool == PropertyPool.Reserved)
+            if (input.PropertyPool == PropertyPool.All)
+            {
+                if (input.PropertyId != 0) return false;
+            }
+            else if (input.PropertyPool == PropertyPool.Reserved)
             {
                 if (!Enum.IsDefined((Bakabase.Abstractions.Models.Domain.Constants.ReservedProperty)input.PropertyId)) return false;
             }
@@ -45,6 +61,8 @@ namespace Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain
         public void SetPropertyOrder(ResourcePropertyValueScopePreferencePutInputModel input)
         {
             var key = ScopeKey(input.PropertyPool, input.PropertyId);
+            if (key == GlobalScopeKey)
+                PropertyValueScopePriority = input.Priorities?.Select(p => p.Scope).ToArray() ?? [];
             var updated = new Dictionary<string, PropertyValueScopePriority[]>(PropertyScopePriorities);
             if (input.Priorities is { Length: > 0 }) updated[key] = input.Priorities;
             else updated.Remove(key);

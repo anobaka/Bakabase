@@ -68,12 +68,17 @@ export type PropertyValueScopePreference = {
   resourceId: number;
   propertyPool: PropertyPool;
   propertyId: number;
+  /** Only legacy resource-wide orders inherit unlisted sources. */
+  appendUnlistedScopes?: boolean;
   /** Empty priorities inherit the next applicable rule. */
   priorities?: PropertyValueScopePriority[];
 };
 
 /** One resource default in the existing preference collection, separate from all real properties. */
 export const resourceScopeKey = { propertyPool: PropertyPool.All, propertyId: 0 } as const;
+
+/** All properties use the same key in the global rules dictionary and on each resource. */
+export const globalScopeKey = `${resourceScopeKey.propertyPool}-${resourceScopeKey.propertyId}`;
 
 export const isResourceScopePreference = (p?: PropertyValueScopePreference) =>
   p?.propertyPool === resourceScopeKey.propertyPool && p.propertyId === resourceScopeKey.propertyId;
@@ -114,21 +119,21 @@ export function globalOrderFor(
   pool: PropertyPool,
   id: number,
 ) {
-  const order = rules?.[`${pool}-${id}`];
+  const order = rules?.[`${pool}-${id}`] ?? rules?.[globalScopeKey];
 
   return order?.length ? propertyChain(order) : global;
 }
 
 /**
- * Only a single-property override defines a closed chain with optional cutoffs.
- * The resource order is followed by any remaining profile and global scopes.
+ * Every explicit order uses only its listed sources. Older resource-wide orders
+ * were prefixes of the profile and global priorities.
  */
 export const buildEffectiveScopePriority = (
   globalPriority: PropertyValueScope[],
   preference?: PropertyValueScopePreference,
   profilePriority?: PropertyValueScope[] | null,
 ): PropertyValueScope[] => {
-  if (!preference?.priorities?.length || isResourceScopePreference(preference)) {
+  if (!preference?.priorities?.length || preference.appendUnlistedScopes) {
     if (!preference?.priorities?.length && !profilePriority?.length) return globalPriority;
 
     return [

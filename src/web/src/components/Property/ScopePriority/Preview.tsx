@@ -62,6 +62,11 @@ export default function Preview({ rows, global, disabled, onSelect }: Props) {
                     <AiOutlineArrowRight aria-hidden />
                   </span>
                 )}
+                {changed && !after && (
+                  <span className="font-medium text-warning">
+                    {t<string>("resource.scopeOrder.blank")}
+                  </span>
+                )}
                 {after && (
                   <span className={changed ? "font-medium text-primary" : "text-default-500"}>
                     {scopeLabel(after.scope, t)}

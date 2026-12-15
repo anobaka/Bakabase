@@ -806,6 +806,7 @@ export interface BakabaseAbstractionsModelsDomainPropertyValueScopePreference {
   propertyPool: BakabaseAbstractionsModelsDomainConstantsPropertyPool;
   /** @format int32 */
   propertyId: number;
+  appendUnlistedScopes?: boolean;
   priorities?: BakabaseAbstractionsModelsDomainPropertyValueScopePriority[];
 }
 

@@ -64,13 +64,33 @@ public sealed class ReservedCoverFallbackTests
         await _services!.GetRequiredService<IPropertyValueScopePreferenceService>().Upsert(new()
         {
             ResourceId = resource.Id, PropertyPool = PropertyPool.All, PropertyId = 0,
-            Priorities = [new() {Scope = PropertyValueScope.Bangumi, FallbackOnEmpty = true}]
+            Priorities = [new() {Scope = PropertyValueScope.Bangumi, FallbackOnEmpty = true},
+                new() {Scope = PropertyValueScope.Manual, FallbackOnEmpty = true}]
         });
         CollectionAssert.AreEqual(new[] {site}, (await ResourceService.Get(resource.Id, ResourceAdditionalItem.Cover))!.Covers);
         CollectionAssert.AreEqual(new[] {site},
             (await ResourceService.RefreshResourceCache(resource.Id, CancellationToken.None))!.CoverPaths);
         File.Delete(site);
         CollectionAssert.AreEqual(new[] {manual}, (await ResourceService.Get(resource.Id, ResourceAdditionalItem.Cover))!.Covers);
+    }
+
+    [TestMethod]
+    public async Task CachedReservedCoverCannotBypassResourceExclusion()
+    {
+        var resource = await SeedResource();
+        var manual = await ImageFile("manual.jpg");
+        await ReservedService.Add(new ReservedPropertyValue
+            {ResourceId = resource.Id, Scope = (int)PropertyValueScope.Manual, CoverPaths = [manual]});
+        await SetCache(resource.Id, [manual]);
+        await _services!.GetRequiredService<IPropertyValueScopePreferenceService>().Upsert(new()
+        {
+            ResourceId = resource.Id, PropertyPool = PropertyPool.All, PropertyId = 0,
+            Priorities = [new() {Scope = PropertyValueScope.Bangumi, FallbackOnEmpty = true}]
+        });
+        var loaded = (await ResourceService.Get(resource.Id, ResourceAdditionalItem.Cover))!;
+        Assert.IsNull(loaded.Covers);
+        Assert.IsNull(await LocalProvider.GetCoversAsync(loaded, CancellationToken.None));
+        CollectionAssert.AreEqual(new[] {manual}, CoverValues(loaded).Single().Value as List<string>);
     }
 
     [TestMethod]

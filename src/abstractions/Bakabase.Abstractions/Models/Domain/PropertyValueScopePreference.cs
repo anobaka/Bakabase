@@ -13,9 +13,13 @@ public class PropertyValueScopePreference
     public int PropertyId { get; set; }
 
     /// <summary>
-    /// The resource default orders sources, skipping empty ones. Null means inherit.
-    /// For a single property, each entry carries a FallbackOnEmpty flag: when that scope has no value,
-    /// the chain continues only if the flag is true; otherwise it stops and renders blank.
+    /// Older resource-wide orders were prefixes. Keep appending profile/global scopes for
+    /// those rows until edited. All newly saved preferences use only their listed sources.
+    /// </summary>
+    public bool? AppendUnlistedScopes { get; init; }
+
+    /// <summary>
+    /// Null means inherit. On an empty source, continue only when FallbackOnEmpty is set.
     /// </summary>
     public PropertyValueScopePriority[]? Priorities { get; set; }
 }

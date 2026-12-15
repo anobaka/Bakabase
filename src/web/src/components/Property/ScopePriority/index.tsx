@@ -23,6 +23,7 @@ import Preview from "./Preview";
 import ScopeValues from "./ScopeValues";
 import PropertyPicker from "./PropertyPicker";
 
+import { globalScopeKey, resourceScopeKey } from "@/core/models/Resource";
 import { Button, Modal } from "@/components/bakaui";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
 import { patchOwnerResourceScopePriority } from "@/features/management/useOwnerResourceDisplayOptions";
@@ -136,29 +137,32 @@ export default function ScopePriorityModal({
     if (!dirty || disabled) return;
     setSaving(true);
     try {
-      if (target === "global") {
+      if (target === "global" || (typeof target === "object" && target.global)) {
+        // Preserve the legacy payload for a simple, complete reorder. Saving it
+        // also clears a previously restricted global rule.
         const scopes = order.map((p) => p.scope);
+        const simple =
+          target === "global" &&
+          scopes.length === defaults.length &&
+          order.every((p) => p.fallbackOnEmpty);
+        const key = target === "global" ? resourceScopeKey : preferenceKey(target);
+        const patch = simple
+          ? { propertyValueScopePriority: scopes }
+          : { propertyScopePreference: { ...key, priorities: current ?? [] } };
 
         if (owner && !owner.isLocal) {
-          await patchOwnerResourceScopePriority(owner, { propertyValueScopePriority: scopes });
+          await patchOwnerResourceScopePriority(owner, patch);
         } else {
-          const update = { propertyValueScopePriority: scopes };
-
-          check(await api.options.patchResourceOptions(update));
-          updateOptions(update);
-        }
-      } else if (typeof target === "object" && target.global) {
-        const propertyScopePreference = { ...preferenceKey(target), priorities: current ?? [] };
-
-        if (owner && !owner.isLocal) {
-          await patchOwnerResourceScopePriority(owner, { propertyScopePreference });
-        } else {
-          check(await api.options.patchResourceOptions({ propertyScopePreference }));
+          check(await api.options.patchResourceOptions(patch));
+          const ruleKey = target === "global" ? globalScopeKey : keyOf(target);
           const updated = { ...rules };
 
-          if (current) updated[keyOf(target)] = current;
-          else delete updated[keyOf(target)];
-          updateOptions({ propertyScopePriorities: updated });
+          if (current && !simple) updated[ruleKey] = current;
+          else delete updated[ruleKey];
+          updateOptions({
+            ...(target === "global" ? { propertyValueScopePriority: scopes } : {}),
+            ...(!simple || rules?.[globalScopeKey] ? { propertyScopePriorities: updated } : {}),
+          });
         }
       } else if (resource) {
         const key = preferenceKey(target);
@@ -317,7 +321,10 @@ export default function ScopePriorityModal({
               className="px-2"
               color="primary"
               isDisabled={
-                disabled || (isGlobal && order.every((p, i) => p.scope === defaults[i]?.scope))
+                disabled ||
+                (isGlobal &&
+                  order.length === defaults.length &&
+                  order.every((p, i) => p.scope === defaults[i]?.scope && p.fallbackOnEmpty))
               }
               size="sm"
               startContent={current ? <AiOutlineUndo /> : undefined}
@@ -338,18 +345,13 @@ export default function ScopePriorityModal({
             available={available}
             disabled={disabled}
             expanded={expanded}
-            individual={isProperty}
             order={order}
             used={isGlobal || globalProperty ? new Set(available) : used}
             onChange={setDraft}
             onExpandedChange={setExpanded}
           />
           <p className="mt-2 shrink-0 text-xs leading-5 text-default-500">
-            {t<string>(
-              isProperty
-                ? "resource.scopeOrder.reorderHint"
-                : "resourceProfile.scopePriority.orderHint",
-            )}
+            {t<string>("resource.scopeOrder.reorderHint")}
           </p>
         </section>
         {resource && (
