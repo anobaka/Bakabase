@@ -37,7 +37,9 @@ public sealed class BakabaseUpdateSource : IAppUpdateSource
     }
 
     internal sealed record Preference(string? Url, Guid Revision);
-    internal sealed record Snapshot(string Url, Guid Revision);
+    // Even an override pointing at our normal CDN must not opt the installation into
+    // contacting the public website for illustrated release notes.
+    internal sealed record Snapshot(string Url, Guid Revision, bool IsDefault = false);
 
     private Preference ReadPreference()
     {
@@ -55,7 +57,7 @@ public sealed class BakabaseUpdateSource : IAppUpdateSource
     {
         if (EnvironmentUrl is { } configured) return new(configured, Guid.Empty);
         var preference = ReadPreference();
-        return new(preference.Url ?? DefaultBaseUrl, preference.Revision);
+        return new(preference.Url ?? DefaultBaseUrl, preference.Revision, preference.Url == null);
     }
 
     public string GetBaseUrl() => GetSnapshot().Url;

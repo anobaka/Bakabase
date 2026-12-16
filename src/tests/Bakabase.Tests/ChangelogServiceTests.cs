@@ -71,6 +71,71 @@ public class ChangelogServiceTests
         Assert.IsNull(await service.GetAsync("2.4.0", default));
     }
 
+    [TestMethod]
+    public async Task AvailableMarkdownDoesNotWaitForTheIndexOrUseAnotherMirrorsLink()
+    {
+        var source = new ChangeableSource {Url = "https://first.test/"};
+        var delayed = new SlowIndex();
+        using var http = new HttpClient(delayed);
+        var service = new ChangelogService(source, NullLogger<ChangelogService>.Instance, http);
+        Assert.IsNotNull(await service.GetIndexAsync(default));
+        source.Url = "https://slow.test/";
+        using var caller = new CancellationTokenSource();
+        try
+        {
+            var release = await service.GetAsync("2.4.0", caller.Token).WaitAsync(TimeSpan.FromSeconds(1));
+            Assert.IsTrue(delayed.Started.Task.IsCompleted);
+            Assert.AreEqual("Readable", release?.Markdown);
+            Assert.AreEqual($"{ChangelogService.ReleasesUrl}/tag/v2.4.0", release?.HtmlUrl);
+        }
+        finally
+        {
+            caller.Cancel();
+        }
+    }
+
+    [TestMethod]
+    public async Task IndexTimeoutReturnsNoRangeAndAllowsAnImmediateRetry()
+    {
+        var source = new ChangeableSource {Url = "https://slow.test/"};
+        using var http = new HttpClient(new SlowIndex());
+        var service = new ChangelogService(source, NullLogger<ChangelogService>.Instance, http,
+            TimeSpan.FromMilliseconds(100));
+        Assert.IsNull(await service.GetRangeAsync("2.3.0", "2.4.0", default).WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.AreEqual("2.4.0", (await service.GetRangeAsync("2.3.0", "2.4.0", default))?.To);
+    }
+
+    [TestMethod]
+    public async Task CallerCancellationIsPropagatedWithoutPoisoningTheIndex()
+    {
+        var delayed = new SlowIndex();
+        using var http = new HttpClient(delayed);
+        var service = new ChangelogService(new ChangeableSource {Url = "https://slow.test/"},
+            NullLogger<ChangelogService>.Instance, http);
+        using var caller = new CancellationTokenSource();
+        var pending = service.GetIndexAsync(caller.Token);
+        await delayed.Started.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        caller.Cancel();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => pending);
+        Assert.IsNotNull(await service.GetIndexAsync(default));
+    }
+
+    private sealed class SlowIndex : HttpMessageHandler
+    {
+        public readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var uri = request.RequestUri!;
+            if (uri.AbsolutePath.EndsWith("/README.md"))
+                return new HttpResponseMessage(HttpStatusCode.OK) {Content = new StringContent("Readable")};
+            if (uri.Host == "slow.test" && Started.TrySetResult())
+                await Task.Delay(Timeout.Infinite, ct);
+            const string index = """{"releases":[{"version":"2.4.0","htmlUrl":"https://first.test/notes"}]}""";
+            return new HttpResponseMessage(HttpStatusCode.OK) {Content = new StringContent(index)};
+        }
+    }
+
     private sealed class ChangeableSource : IAppUpdateSource
     {
         public string Url { get; set; } = "";

@@ -351,6 +351,8 @@
   "GetBulkModification": ["Get bulk modification.", "查看批量修改方案。"],
   "GetCacheOverview": ["Get cache overview.", "查看缓存概况。"],
   "GetChangelog": ["Get changelog.", "读取版本更新日志。"],
+  "GetChangelogHighlights": ["Get bilingual release highlights from the current update source.", "读取当前更新源的双语版本亮点。"],
+  "GetChangelogIllustration": ["Get a release illustration or screenshot by its built-in key.", "按内置标识读取更新说明中的插图或功能截图。"],
   "GetChangelogRange": ["Get changelog range.", "读取版本范围内的更新日志。"],
   "GetChangelogReleases": ["Get changelog releases.", "列出有更新日志的版本。"],
   "GetChatConversation": ["Get chat conversation.", "读取聊天会话。"],

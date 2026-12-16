@@ -1,95 +1,210 @@
 "use client";
 
-import type { BakabaseServiceModelsViewChangelogReleaseViewModel } from "@/sdk/Api";
+import type { ArchiveRow, Highlights, Release } from "./highlights";
 
-import React from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { TbArrowRight, TbBrandGithub, TbChevronRight, TbSparkles, TbWorld } from "react-icons/tb";
 
-import { ChangelogViewer } from "./ChangelogViewer";
+import { ChangelogViewer, RELEASES_URL } from "./ChangelogViewer";
+import { SummaryThumb } from "./HighlightArt";
+import { siteUrl, useCopy } from "./highlights";
 
-import { Chip } from "@/components/bakaui";
+import { Button } from "@/components/bakaui";
+import ExternalLink from "@/components/ExternalLink";
 
-interface ChangelogBrowserProps {
-  /** Already filtered and ordered by the caller — this component decides nothing. */
-  releases: BakabaseServiceModelsViewChangelogReleaseViewModel[];
-  selected?: string;
-  onSelect: (version: string) => void;
-  /** Marked in the rail so a reader can see where they are. */
-  currentVersion?: string;
-  /**
-   * Drop the rail when there is only one release to read. The history page keeps its
-   * rail either way — a one-row list still reads as a list there — while a modal
-   * opened on a single version should just show the notes.
-   */
-  hideRailWhenSingle?: boolean;
-  className?: string;
-}
-
-/**
- * The version rail beside one release's notes. Shared by the /changelog page and the
- * update modal so the two cannot drift apart; both own their own filtering and
- * selection state and hand this component the result.
- */
-export const ChangelogBrowser = ({
-  releases,
-  selected,
-  onSelect,
-  currentVersion,
-  hideRailWhenSingle,
-  className,
-}: ChangelogBrowserProps) => {
-  const { t } = useTranslation();
-
-  const showRail = !(hideRailWhenSingle && releases.length <= 1);
+export function NoteLinks({
+  row,
+  highlight,
+  fallbackUrl,
+}: {
+  row?: ArchiveRow;
+  highlight?: Release;
+  fallbackUrl?: string;
+}) {
+  const { lang, tx } = useCopy();
+  const version = row?.version;
+  const github =
+    row?.htmlUrl ||
+    fallbackUrl ||
+    (version ? `${RELEASES_URL}/tag/v${encodeURIComponent(version)}` : RELEASES_URL);
 
   return (
-    <div className={`flex gap-3 min-h-0 ${className ?? "flex-1"}`}>
-      {showRail && (
-        <div className="w-[240px] shrink-0 overflow-y-auto rounded-md border border-default-200">
-          {releases.map((r) => {
-            const isSelected = r.version === selected;
+    <div className="rn-links">
+      {highlight?.official && (
+        <ExternalLink className="rn-site" href={siteUrl(lang, highlight.version)} size="sm">
+          <TbWorld />
+          {tx("web")}
+        </ExternalLink>
+      )}
+      <ExternalLink className="rn-gh" href={github} size="sm">
+        <TbBrandGithub />
+        {tx("github")}
+      </ExternalLink>
+    </div>
+  );
+}
 
-            return (
-              <button
-                key={r.version}
-                className={`flex w-full flex-col items-start gap-1 border-b border-default-100 px-3 py-2 text-left last:border-b-0 ${
-                  isSelected ? "bg-default-100" : "hover:bg-default-50"
-                }`}
-                type="button"
-                onClick={() => onSelect(r.version)}
-              >
-                <div className="flex items-center gap-1 flex-wrap">
-                  <span className="text-sm font-medium break-all">{r.version}</span>
-                  {r.version === currentVersion && (
-                    <Chip color="success" radius="sm" size="sm" variant="flat">
-                      {t<string>("changelog.current")}
-                    </Chip>
-                  )}
-                  {r.prerelease && (
-                    <Chip color="warning" radius="sm" size="sm" variant="flat">
-                      {t<string>("changelog.preRelease")}
-                    </Chip>
-                  )}
-                </div>
-                {r.publishedAt && (
-                  <span className="text-xs text-foreground-400">
-                    {new Date(r.publishedAt).toLocaleDateString()}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-          {releases.length === 0 && (
-            <div className="p-3 text-sm text-foreground-500">{t<string>("changelog.empty")}</div>
+interface BrowserProps {
+  releases: ArchiveRow[];
+  highlights: Highlights;
+  currentVersion?: string;
+  selected: string | null;
+  onSelect: (v: string | null) => void;
+  history?: boolean;
+  overview?: boolean;
+  onMode?: (folder: boolean) => void;
+}
+
+function Overview({ releases, highlights, onSelect }: BrowserProps) {
+  const { tx, lang } = useCopy();
+  const illustrated = releases.filter((row) => highlights.has(row.version));
+
+  return (
+    <div className="rn-overview">
+      <h2>{tx("roundTitle")}</h2>
+      <p className="rn-lede">
+        {tx("roundIntro", { total: releases.length, count: illustrated.length })}
+      </p>
+      <div className="rn-briefs">
+        {illustrated.map(({ version }) => {
+          const story = highlights.get(version)!;
+
+          return (
+            <Button
+              key={version}
+              className="rn-brief"
+              variant="light"
+              onPress={() => onSelect(version)}
+            >
+              <SummaryThumb r={story} />
+              <span className="rn-brief-info">
+                <small>{version}</small>
+                <strong>{story.title[lang]}</strong>
+                <span>{story.intro[lang]}</span>
+              </span>
+              <TbChevronRight />
+            </Button>
+          );
+        })}
+        {releases
+          .filter((r) => !highlights.has(r.version))
+          .map((row) => (
+            <Button
+              key={row.version}
+              className="rn-text-release"
+              variant="light"
+              onPress={() => onSelect(row.version)}
+            >
+              <strong>{row.version}</strong>
+              <span>{tx("missing")}</span>
+              <TbArrowRight />
+            </Button>
+          ))}
+      </div>
+    </div>
+  );
+}
+
+function VersionRail({
+  releases,
+  highlights,
+  selected,
+  onSelect,
+  overview,
+  currentVersion,
+}: BrowserProps) {
+  const { tx, lang } = useCopy();
+  const { t } = useTranslation();
+  const rail = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = rail.current;
+    const item = container?.querySelector<HTMLElement>("[aria-pressed=true]");
+
+    if (!container || !item) return;
+    if (
+      item.offsetLeft < container.scrollLeft ||
+      item.offsetLeft + item.offsetWidth > container.scrollLeft + container.clientWidth
+    )
+      container.scrollLeft = item.offsetLeft;
+    if (
+      item.offsetTop < container.scrollTop ||
+      item.offsetTop + item.offsetHeight > container.scrollTop + container.clientHeight
+    )
+      container.scrollTop = item.offsetTop;
+  }, [selected, releases]);
+
+  return (
+    <div ref={rail} className="rn-rail">
+      {overview && (
+        <Button
+          aria-pressed={selected === null}
+          className="rn-sum-choice"
+          variant="light"
+          onPress={() => onSelect(null)}
+        >
+          <TbSparkles />
+          {tx("overview")}
+        </Button>
+      )}
+      {releases.map((r) => {
+        const story = highlights.get(r.version);
+        const label =
+          story?.short[lang] ||
+          (r.publishedAt
+            ? new Date(r.publishedAt).toLocaleDateString(lang ? "en-US" : "zh-CN")
+            : tx("plain"));
+
+        return (
+          <Button
+            key={r.version}
+            aria-pressed={selected === r.version}
+            className="rn-rail-item"
+            title={label}
+            variant="light"
+            onPress={() => onSelect(r.version)}
+          >
+            <span>
+              <b>{r.version}</b>
+              {r.version === currentVersion && <em>{t<string>("changelog.current")}</em>}
+            </span>
+            <small>{label}</small>
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The server supplies the rows and order. The optional stories only decorate those rows. */
+export const ChangelogBrowser = (props: BrowserProps) => {
+  const { selected, releases, highlights, onMode, history, overview } = props;
+  const { tx } = useCopy();
+  const row = releases.find((r) => r.version === selected);
+  const highlight = row && highlights.get(row.version);
+
+  return (
+    <div className="rn-layout">
+      {(history || releases.length > 1) && <VersionRail {...props} />}
+      <div className="rn-history-main">
+        {history && row && (
+          <div className="rn-history-header">
+            <strong>{row.version}</strong>
+            <span className={row.prerelease ? "rn-badge beta" : "rn-badge stable"}>
+              {tx(row.prerelease ? "beta" : "stable")}
+            </span>
+            <NoteLinks highlight={highlight} row={row} />
+          </div>
+        )}
+        <div key={selected} className="rn-scroll">
+          {overview && selected === null ? (
+            <Overview {...props} />
+          ) : (
+            <ChangelogViewer highlight={highlight} row={row} onMode={onMode} />
           )}
         </div>
-      )}
-
-      <div className="flex-1 min-w-0 overflow-y-auto rounded-md border border-default-200 p-4">
-        <ChangelogViewer version={selected} />
       </div>
     </div>
   );
 };
-
-ChangelogBrowser.displayName = "ChangelogBrowser";

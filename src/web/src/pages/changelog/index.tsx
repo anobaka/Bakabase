@@ -2,104 +2,143 @@
 
 import type { BakabaseServiceModelsViewChangelogIndexViewModel } from "@/sdk/Api";
 
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router-dom";
 
 import { Spinner, Switch } from "@/components/bakaui";
 import { ChangelogBrowser, RELEASES_URL } from "@/components/Changelog";
+import {
+  archiveKey,
+  artworkStyle,
+  releaseRows,
+  useHighlights,
+  useCopy,
+} from "@/components/Changelog/highlights";
 import ExternalLink from "@/components/ExternalLink";
 import BApi from "@/sdk/BApi";
+import { useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 
-/**
- * The release history, read from the archive CI mirrors onto the update CDN
- * (never the GitHub API from the user's machine — see ChangelogService).
- */
-const ChangelogPage = () => {
+function History({ requested }: { requested?: string }) {
   const { t } = useTranslation();
-
-  const [index, setIndex] = useState<
-    BakabaseServiceModelsViewChangelogIndexViewModel | null | undefined
-  >();
-  const [currentVersion, setCurrentVersion] = useState<string>();
-  const [selected, setSelected] = useState<string>();
-  // Pre-releases outnumber stable releases by more than an order of magnitude,
-  // so the stable line would be unfindable if they were mixed in by default.
-  const [showPreReleases, setShowPreReleases] = useState(false);
+  const { tx } = useCopy();
+  const highlights = useHighlights();
+  const [index, setIndex] = useState<BakabaseServiceModelsViewChangelogIndexViewModel | null>();
+  const [current, setCurrent] = useState<string>();
+  const [selected, select] = useState(requested);
+  const [filter, showBeta] = useState<boolean>();
 
   useEffect(() => {
+    let cancelled = false;
+
     BApi.changelog
-      .getChangelogReleases()
-      .then((rsp) => setIndex(rsp.data ?? null))
-      .catch(() => setIndex(null));
+      .getChangelogReleases({ showErrorToast: false })
+      .then(({ data }) => {
+        if (!cancelled) setIndex(data ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setIndex(null);
+      });
     BApi.app
       .getAppInfo()
-      .then((rsp) => setCurrentVersion(rsp.data?.coreVersion ?? undefined))
+      .then(({ data }) => {
+        if (!cancelled && data?.coreVersion) setCurrent(archiveKey(data.coreVersion));
+      })
       .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
+  // Publish-date order remains authoritative. A cached website copy can still help
+  // while the archive is unavailable, without inventing an update range.
+  const rows = useMemo(() => {
+    const stories = highlights ? releaseRows(highlights) : [];
 
-  const releases = useMemo(() => {
-    const all = index?.releases ?? [];
+    if (!index) return stories;
+    // The archive index can lag behind a new version. Keep the running release
+    // and a requested update destination visible without reordering the archive.
+    const extra = stories.filter(
+      (story) =>
+        (story.version === requested || story.version === current) &&
+        !index.releases.some((r) => r.version === story.version),
+    );
 
-    // The running build stays listed whatever the filter says: hiding the
-    // version the user is on is the one thing this page must never do.
-    return all.filter((r) => showPreReleases || !r.prerelease || r.version === currentVersion);
-  }, [index, showPreReleases, currentVersion]);
+    return [...extra, ...index.releases];
+  }, [index, highlights, current, requested]);
+  const includeBeta =
+    filter ??
+    (!!requested &&
+      requested !== current &&
+      rows.some((r) => r.version === requested && r.prerelease));
+  const releases = useMemo(
+    () => rows.filter((r) => includeBeta || !r.prerelease || r.version === current),
+    [rows, current, includeBeta],
+  );
+  const shown = releases.find((r) => r.version === selected)?.version ?? releases[0]?.version;
 
-  useEffect(() => {
-    if (releases.length === 0) {
-      setSelected(undefined);
-
-      return;
-    }
-    if (!selected || !releases.some((r) => r.version === selected)) {
-      setSelected(releases[0].version);
-    }
-  }, [releases, selected]);
-
-  if (index === undefined) {
+  if (!highlights || (index === undefined && !highlights.size))
     return (
-      <div className="flex items-center justify-center py-16">
+      <div className="rn-loading">
         <Spinner size="sm" />
       </div>
     );
-  }
+  const all = (
+    <ExternalLink href={index?.releasesUrl ?? RELEASES_URL} size="sm">
+      {t<string>("changelog.viewAllOnGithub")}
+    </ExternalLink>
+  );
 
-  if (index === null) {
+  if (!index && !highlights.size)
     return (
       <div className="flex flex-col items-center gap-2 py-16 text-sm text-foreground-500">
-        <span>{t<string>("changelog.indexUnavailable")}</span>
-        <ExternalLink href={RELEASES_URL}>{t<string>("changelog.viewOnGithub")}</ExternalLink>
+        {t<string>("changelog.indexUnavailable")}
+        {all}
       </div>
     );
-  }
 
   return (
-    <div className="flex flex-col gap-3 h-full min-h-0 p-2">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="text-lg font-semibold">{t<string>("changelog.title")}</div>
-        <div className="flex items-center gap-4">
-          <label className="flex items-center gap-2 text-sm text-foreground-500">
-            {t<string>("changelog.showPreReleases")}
-            <Switch isSelected={showPreReleases} size="sm" onValueChange={setShowPreReleases} />
-          </label>
-          <ExternalLink href={index.releasesUrl ?? RELEASES_URL} size="sm">
-            {t<string>("changelog.viewAllOnGithub")}
-          </ExternalLink>
-        </div>
+    <div className="rn rn-history" style={artworkStyle()}>
+      <div className="rn-history-top">
+        <h1>{t<string>("changelog.title")}</h1>
+        <label className="rn-filter">
+          {t<string>("changelog.showPreReleases")}
+          <Switch
+            aria-label={t<string>("changelog.showPreReleases")}
+            isSelected={includeBeta}
+            size="sm"
+            onValueChange={(checked) => {
+              showBeta(checked);
+              if (
+                !checked &&
+                shown !== current &&
+                releases.find((r) => r.version === shown)?.prerelease
+              )
+                select(undefined);
+            }}
+          />
+        </label>
+        {all}
       </div>
-
-      {/* The rail and notes pane are shared with the update modal so the two surfaces
-          cannot drift; filtering and selection stay here. */}
-      <ChangelogBrowser
-        currentVersion={currentVersion}
-        releases={releases}
-        selected={selected}
-        onSelect={setSelected}
-      />
+      {index === null && <div className="rn-range-msg">{tx("showWebsiteOnly")}</div>}
+      {shown ? (
+        <ChangelogBrowser
+          history
+          currentVersion={current}
+          highlights={highlights}
+          releases={releases}
+          selected={shown}
+          onSelect={(v) => select(v ?? undefined)}
+        />
+      ) : (
+        <p>{t<string>("changelog.empty")}</p>
+      )}
     </div>
   );
-};
+}
+export default function ChangelogPage() {
+  const revision = useAppUpdaterStateStore((s) => s.sourceRevision);
+  const { state, key } = useLocation();
 
-ChangelogPage.displayName = "ChangelogPage";
-
-export default ChangelogPage;
+  return <History key={key + revision} requested={state?.changelogVersion} />;
+}

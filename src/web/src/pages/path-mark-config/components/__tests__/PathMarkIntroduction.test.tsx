@@ -45,3 +45,14 @@ it("persists the explicit choice while keeping deep-linked editing unobstructed"
   expect(screen.getByText("pathMarkIntro.instruction")).toBeVisible();
   expect(screen.queryByText("pathMarkIntro.twoFiles")).toBeNull();
 });
+
+it("opens a requested release-note example without changing the saved preference", () => {
+  localStorage.setItem("pathMarkConfig.showExample", "false");
+  const demo = render(<PathMarkIntroduction editing={false} example="folder" />);
+
+  expect(screen.getByText("pathMarkIntro.oneFolder")).toBeVisible();
+  expect(localStorage.getItem("pathMarkConfig.showExample")).toBe("false");
+  demo.unmount();
+  render(<PathMarkIntroduction editing={false} />);
+  expect(screen.getByText("pathMarkIntro.show")).toBeVisible();
+});

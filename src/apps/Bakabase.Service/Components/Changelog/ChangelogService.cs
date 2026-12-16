@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -51,14 +52,19 @@ namespace Bakabase.Service.Components.Changelog
         /// <summary>
         /// Whether a client-supplied version may be turned into an archive URL.
         /// </summary>
-        public static bool IsSupportedVersion(string? version) =>
+        public static bool IsSupportedVersion([NotNullWhen(true)] string? version) =>
             !string.IsNullOrWhiteSpace(version) && VersionPattern.IsMatch(version);
 
         private static readonly HttpClient SharedHttp = new() {Timeout = TimeSpan.FromSeconds(15)};
         private readonly HttpClient _http = SharedHttp;
+        private readonly TimeSpan _indexTimeout = TimeSpan.FromSeconds(3);
 
-        internal ChangelogService(IAppUpdateSource updateSource, ILogger<ChangelogService> logger, HttpClient http)
-            : this(updateSource, logger) => _http = http;
+        internal ChangelogService(IAppUpdateSource updateSource, ILogger<ChangelogService> logger, HttpClient http,
+            TimeSpan? indexTimeout = null) : this(updateSource, logger)
+        {
+            _http = http;
+            if (indexTimeout.HasValue) _indexTimeout = indexTimeout.Value;
+        }
 
         private readonly SemaphoreSlim _indexLock = new(1, 1);
 
@@ -85,7 +91,19 @@ namespace Bakabase.Service.Components.Changelog
 
         private async Task<ChangelogIndexViewModel?> GetIndexAsync(string archive, CancellationToken ct)
         {
-            await _indexLock.WaitAsync(ct);
+            // One budget across queueing and fetching. A stalled index must not make
+            // every dialog wait through another full timeout behind the previous one.
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(_indexTimeout);
+            try
+            {
+                await _indexLock.WaitAsync(deadline.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                return null;
+            }
+
             try
             {
                 if (_cachedArchive != archive)
@@ -102,7 +120,8 @@ namespace Bakabase.Service.Components.Changelog
                 // The CDN caches the index object; a fresh query string asks it for the
                 // origin's current version without needing a cache purge.
                 var url = $"{archive}/index.json?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
-                var json = await _http.GetStringAsync(url, ct);
+                var json = await _http.GetStringAsync(url, deadline.Token);
+                deadline.Token.ThrowIfCancellationRequested();
                 var index = JsonConvert.DeserializeObject<ChangelogIndexViewModel>(json);
 
                 if (index?.Releases is {Count: > 0})
@@ -114,7 +133,7 @@ namespace Bakabase.Service.Components.Changelog
 
                 return _cachedIndex;
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (!ct.IsCancellationRequested)
             {
                 // Offline host, blocked CDN, nothing published yet — all fine;
                 // yesterday's cache (if any) keeps serving.
@@ -261,17 +280,24 @@ namespace Bakabase.Service.Components.Changelog
             }
 
             var archive = ArchiveBaseUrl;
+            // Only use the index's optional link if it is ready by the time the body
+            // arrives. A blocked index cannot prevent reading an available README.
+            var lookup = GetIndexAsync(archive, ct);
             var markdown = await GetMarkdownAsync(archive, version, ct);
+            ct.ThrowIfCancellationRequested();
             if (markdown == null)
             {
                 return null;
             }
 
+            var index = lookup.IsCompletedSuccessfully ? await lookup : null;
+            var entry = index?.Releases.FirstOrDefault(r =>
+                string.Equals(r.Version, version, StringComparison.OrdinalIgnoreCase));
             return new ChangelogViewModel
             {
                 Version = version,
                 Markdown = markdown,
-                HtmlUrl = await ResolveHtmlUrlAsync(archive, version, ct)
+                HtmlUrl = entry?.HtmlUrl ?? $"{ReleasesUrl}/tag/v{version}"
             };
         }
 
@@ -320,6 +346,7 @@ namespace Bakabase.Service.Components.Changelog
             try
             {
                 var markdown = await _http.GetStringAsync(url, ct);
+                ct.ThrowIfCancellationRequested();
                 if (string.IsNullOrWhiteSpace(markdown))
                 {
                     return null;
@@ -335,25 +362,11 @@ namespace Bakabase.Service.Components.Changelog
                 logger.LogInformation("No changelog published for {Version}", version);
                 return null;
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (!ct.IsCancellationRequested)
             {
                 logger.LogWarning(e, "Could not fetch the changelog of {Version}", version);
                 return null;
             }
-        }
-
-        /// <summary>
-        /// The GitHub release page for this version. Taken from the index when it is
-        /// available; otherwise assembled from the tag convention, which is the same
-        /// answer for every release the pipeline has ever produced.
-        /// </summary>
-        private async Task<string> ResolveHtmlUrlAsync(string archive, string version, CancellationToken ct)
-        {
-            var index = await GetIndexAsync(archive, ct);
-            var entry = index?.Releases.FirstOrDefault(r =>
-                string.Equals(r.Version, version, StringComparison.OrdinalIgnoreCase));
-
-            return entry?.HtmlUrl ?? $"{ReleasesUrl}/tag/v{version}";
         }
     }
 }

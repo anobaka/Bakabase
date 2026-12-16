@@ -3178,6 +3178,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/changelog/highlights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetChangelogHighlights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/changelog/illustration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetChangelogIllustration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/changelog/releases": {
         parameters: {
             query?: never;
@@ -23629,6 +23661,26 @@ export interface components {
             /** Format: int32 */
             resourceDiffCount: number;
         };
+        "Bakabase.Service.Models.View.ChangelogChangeViewModel": {
+            /** Format: int32 */
+            issue: number;
+            title: string[];
+            body: string[];
+        };
+        "Bakabase.Service.Models.View.ChangelogHighlightViewModel": {
+            version: string;
+            date: string;
+            channel: string;
+            title: string[];
+            short: string[];
+            intro: string[];
+            demo?: string;
+            changes: components["schemas"]["Bakabase.Service.Models.View.ChangelogChangeViewModel"][];
+        };
+        "Bakabase.Service.Models.View.ChangelogHighlightsViewModel": {
+            official: boolean;
+            releases: components["schemas"]["Bakabase.Service.Models.View.ChangelogHighlightViewModel"][];
+        };
         "Bakabase.Service.Models.View.ChangelogIndexViewModel": {
             /** Format: date-time */
             generatedAt?: string;
@@ -26544,6 +26596,12 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Service.Models.View.BulkModificationViewModel"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.ChangelogHighlightsViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Service.Models.View.ChangelogHighlightsViewModel"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.ChangelogIndexViewModel]": {
             /** Format: int32 */
@@ -33088,6 +33146,48 @@ export interface operations {
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                 };
+            };
+        };
+    };
+    GetChangelogHighlights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.ChangelogHighlightsViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.ChangelogHighlightsViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.ChangelogHighlightsViewModel]"];
+                };
+            };
+        };
+    };
+    GetChangelogIllustration: {
+        parameters: {
+            query?: {
+                key?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -12024,6 +12024,29 @@ export interface BakabaseServiceModelsViewBulkModificationViewModel {
   resourceDiffCount: number;
 }
 
+export interface BakabaseServiceModelsViewChangelogChangeViewModel {
+  /** @format int32 */
+  issue: number;
+  title: string[];
+  body: string[];
+}
+
+export interface BakabaseServiceModelsViewChangelogHighlightViewModel {
+  version: string;
+  date: string;
+  channel: string;
+  title: string[];
+  short: string[];
+  intro: string[];
+  demo?: string;
+  changes: BakabaseServiceModelsViewChangelogChangeViewModel[];
+}
+
+export interface BakabaseServiceModelsViewChangelogHighlightsViewModel {
+  official: boolean;
+  releases: BakabaseServiceModelsViewChangelogHighlightViewModel[];
+}
+
 export interface BakabaseServiceModelsViewChangelogIndexViewModel {
   /** @format date-time */
   generatedAt?: string;
@@ -15405,6 +15428,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceM
   code: number;
   message?: string;
   data?: BakabaseServiceModelsViewBulkModificationViewModel;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsViewChangelogHighlightsViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseServiceModelsViewChangelogHighlightsViewModel;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsViewChangelogIndexViewModel {
@@ -25993,6 +26023,80 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
     },
   };
   changelog = {
+    /**
+     * No description
+     *
+     * @tags Changelog
+     * @name GetChangelogHighlights
+     * @request GET:/changelog/highlights
+     */
+    getChangelogHighlights: (params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsViewChangelogHighlightsViewModel,
+        any
+      >({
+        path: `/changelog/highlights`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getChangelogHighlights
+     * @name getChangelogHighlightsUrl
+     */
+    getChangelogHighlightsUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/changelog/highlights`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Changelog
+     * @name GetChangelogIllustration
+     * @request GET:/changelog/illustration
+     */
+    getChangelogIllustration: (
+      query?: {
+        key?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/changelog/illustration`,
+        method: "GET",
+        query: query,
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getChangelogIllustration
+     * @name getChangelogIllustrationUrl
+     */
+    getChangelogIllustrationUrl: (query?: {
+        key?: string;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/changelog/illustration`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
+
     /**
      * No description
      *

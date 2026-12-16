@@ -26,10 +26,16 @@ function initialVisibility() {
   }
 }
 
-export default function PathMarkIntroduction({ editing }: { editing: boolean }) {
+export default function PathMarkIntroduction({
+  editing,
+  example,
+}: {
+  editing: boolean;
+  example?: "file" | "folder";
+}) {
   const { t } = useTranslation();
-  const [visible, setVisible] = useState(initialVisibility);
-  const [perFile, setPerFile] = useState(true);
+  const [visible, setVisible] = useState(() => !!example || initialVisibility());
+  const [perFile, setPerFile] = useState(example !== "folder");
   const id = useId();
   const open = visible && !editing;
   const author = t<string>("pathMarkIntro.author");
