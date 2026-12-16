@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="342" viewBox="0 0 880 342" role="img" aria-labelledby="title desc">
+<title id="title">Books, volumes or editions</title>
+<desc id="desc">Tides gets one card as a whole book, two for the EPUB volumes, or three if you also import the PDF of volume 01.</desc>
+<defs>
+<g id="folder"><path fill="#d29223" d="M1 6Q1 3 4 3H9L12 6H20Q23 6 23 9V18Q23 21 20 21H4Q1 21 1 18Z"/><rect x="1" y="8" width="22" height="13" rx="3" fill="#ffd374"/></g>
+<g id="book"><rect x="3" y="1" width="18" height="22" rx="3" fill="#8464cb"/><path d="M7 1V20M7 19H20M11 6H18M11 10H16" stroke="#f8f4ff" stroke-width="1.7"/></g>
+<g id="page"><path d="M4 4Q4 1 7 1H14L20 7V20Q20 23 17 23H7Q4 23 4 20Z" fill="#6383aa"/><path fill="#cee2fa" d="M14 1V7H20Z"/><path d="M8 12H16M8 16H14" stroke="white" stroke-width="1.8"/></g>
+</defs>
+<rect x="1" y="1" width="878" height="340" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<rect x="15" y="14" width="407" height="314" rx="12" fill="#fff" stroke="#d6e1ec" />
+<rect x="35" y="30" width="5" height="20" rx="2" fill="#165bb5" />
+<text x="50" y="47" font-size="20" font-weight="700" fill="#152f47">Two volumes, three files</text>
+<rect x="454" y="30" width="5" height="20" rx="2" fill="#087359" />
+<text x="469" y="47" font-size="20" font-weight="700" fill="#152f47">Choose how to organize</text>
+<path d="M30 63h376" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M452 63h400" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(37 73.5) scale(0.917)"/>
+<text x="69" y="91.5" font-size="20" font-weight="650" fill="#152f47">Books</text>
+<path d="M48 97.5V116.5q0 7 7 7H61" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(66 112.5) scale(0.917)"/>
+<text x="98" y="129.5" font-size="18" font-weight="650" fill="#152f47">Lin Zhou</text>
+<path d="M77 136.5V155.5q0 7 7 7H90" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(95 151.5) scale(0.917)"/>
+<text x="127" y="168.5" font-size="18" font-weight="650" fill="#152f47">Tides</text>
+<path d="M106 175.5V194.5q0 7 7 7H119" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="119" y="183" width="285" height="37" rx="7" fill="#def4ec" />
+<use xlink:href="#book" transform="translate(124 190.5) scale(0.917)"/>
+<text x="156" y="207.5" font-size="18" font-weight="650" fill="#087359">01.epub</text>
+<path d="M106 175.5V233.5q0 7 7 7H119" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#page" transform="translate(124 229.5) scale(0.917)"/>
+<text x="156" y="246.5" font-size="18" font-weight="470" fill="#455f79">01.pdf</text>
+<path d="M106 175.5V272.5q0 7 7 7H119" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="119" y="261" width="285" height="37" rx="7" fill="#def4ec" />
+<use xlink:href="#book" transform="translate(124 268.5) scale(0.917)"/>
+<text x="156" y="285.5" font-size="18" font-weight="650" fill="#087359">02.epub</text>
+<rect x="449" y="76" width="411" height="72" rx="11" fill="#fff" stroke="#d6e1ec" />
+<rect x="460" y="86" width="57" height="52" rx="10" fill="#e5efff" />
+<text x="488.5" y="122" font-size="28" font-weight="750" fill="#165bb5" text-anchor="middle">1</text>
+<text x="533" y="107" font-size="19" font-weight="650" fill="#152f47">Import the book folder</text>
+<text x="533" y="131" font-size="17" font-weight="450" fill="#455f79">One set of notes for the book</text>
+<rect x="449" y="162" width="411" height="72" rx="11" fill="#fff" stroke="#d6e1ec" />
+<rect x="460" y="172" width="57" height="52" rx="10" fill="#def4ec" />
+<text x="488.5" y="208" font-size="28" font-weight="750" fill="#087359" text-anchor="middle">2</text>
+<text x="533" y="193" font-size="19" font-weight="650" fill="#152f47">Import only EPUBs</text>
+<text x="533" y="217" font-size="17" font-weight="450" fill="#455f79">Vol. 01 and Vol. 02</text>
+<rect x="449" y="248" width="411" height="72" rx="11" fill="#fff" stroke="#d6e1ec" />
+<rect x="460" y="258" width="57" height="52" rx="10" fill="#f0eaff" />
+<text x="488.5" y="294" font-size="28" font-weight="750" fill="#6e4eb1" text-anchor="middle">3</text>
+<text x="533" y="279" font-size="19" font-weight="650" fill="#152f47">Import EPUBs and PDFs</text>
+<text x="533" y="303" font-size="17" font-weight="450" fill="#455f79">Two entries for Vol. 01</text>
+</g>
+</svg>

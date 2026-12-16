@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="347" viewBox="0 0 880 347" role="img" aria-labelledby="title desc">
+<title id="title">Checking covers and subtitle files</title>
+<desc id="desc">A folder starts at 100 points, scores 80 without external subtitles and scores 70 if the cover is also missing.</desc>
+<defs>
+<g id="folder"><path fill="#d29223" d="M1 6Q1 3 4 3H9L12 6H20Q23 6 23 9V18Q23 21 20 21H4Q1 21 1 18Z"/><rect x="1" y="8" width="22" height="13" rx="3" fill="#ffd374"/></g>
+<g id="ok"><circle cx="12" cy="12" r="11" fill="#0d876d"/><path d="M6.5 12L10.5 16 17.5 8.5" stroke="white" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></g>
+<g id="skip"><circle cx="12" cy="12" r="10" stroke="#869bb0" stroke-width="2" fill="none"/><path d="M7 12H17" stroke="#6b839c" stroke-linecap="round" stroke-width="2.5"/></g>
+</defs>
+<rect x="1" y="1" width="878" height="345" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<text x="26" y="43" font-size="22" font-weight="700" fill="#152f47">Folder health score</text>
+<rect x="329" y="19" width="148" height="32" rx="16" fill="#e5efff" />
+<text x="403" y="41" font-size="16" font-weight="650" fill="#165bb5" text-anchor="middle">Start at 100</text>
+<rect x="487" y="19" width="154" height="32" rx="16" fill="#ffefd6" />
+<text x="564" y="41" font-size="16" font-weight="650" fill="#9e4b0b" text-anchor="middle">No cover −10</text>
+<rect x="651" y="19" width="205" height="32" rx="16" fill="#ffefd6" />
+<text x="753.5" y="41" font-size="16" font-weight="650" fill="#9e4b0b" text-anchor="middle">No subtitle file −20</text>
+<text x="40" y="92" font-size="17" font-weight="650" fill="#455f79">Folder</text>
+<text x="264" y="92" font-size="17" font-weight="650" fill="#455f79">Cover</text>
+<text x="475" y="92" font-size="17" font-weight="650" fill="#455f79">Subtitle files</text>
+<text x="753" y="92" font-size="17" font-weight="650" fill="#455f79">Score</text>
+<rect x="22" y="107" width="835" height="54" rx="9" fill="#fff" stroke="#d6e1ec" />
+<use xlink:href="#folder" transform="translate(40 122.5) scale(0.958)"/>
+<text x="75" y="141" font-size="19" font-weight="700" fill="#152f47">Folder A</text>
+<use xlink:href="#ok" transform="translate(264 122.5) scale(0.958)"/>
+<text x="295" y="140" font-size="18" font-weight="500" fill="#152f47">cover.jpg</text>
+<use xlink:href="#ok" transform="translate(475 122.5) scale(0.958)"/>
+<text x="507" y="140" font-size="18" font-weight="500" fill="#152f47">S01E01.ass</text>
+<rect x="738" y="116" width="95" height="36" rx="18" fill="#def4ec" />
+<text x="785.5" y="141" font-size="21" font-weight="650" fill="#087359" text-anchor="middle">100</text>
+<rect x="22" y="171" width="835" height="54" rx="9" fill="#fff" stroke="#d6e1ec" />
+<use xlink:href="#folder" transform="translate(40 186.5) scale(0.958)"/>
+<text x="75" y="205" font-size="19" font-weight="700" fill="#152f47">Folder B</text>
+<use xlink:href="#ok" transform="translate(264 186.5) scale(0.958)"/>
+<text x="295" y="204" font-size="18" font-weight="500" fill="#152f47">cover.jpg</text>
+<use xlink:href="#skip" transform="translate(475 186.5) scale(0.958)"/>
+<text x="507" y="204" font-size="18" font-weight="500" fill="#455f79">None</text>
+<rect x="738" y="180" width="95" height="36" rx="18" fill="#ffefd6" />
+<text x="785.5" y="205" font-size="21" font-weight="650" fill="#9e4b0b" text-anchor="middle">80</text>
+<rect x="22" y="235" width="835" height="54" rx="9" fill="#fff" stroke="#d6e1ec" />
+<use xlink:href="#folder" transform="translate(40 250.5) scale(0.958)"/>
+<text x="75" y="269" font-size="19" font-weight="700" fill="#152f47">Folder C</text>
+<use xlink:href="#skip" transform="translate(264 250.5) scale(0.958)"/>
+<text x="295" y="268" font-size="18" font-weight="500" fill="#455f79">None</text>
+<use xlink:href="#skip" transform="translate(475 250.5) scale(0.958)"/>
+<text x="507" y="268" font-size="18" font-weight="500" fill="#455f79">None</text>
+<rect x="738" y="244" width="95" height="36" rx="18" fill="#ffefd6" />
+<text x="785.5" y="269" font-size="21" font-weight="650" fill="#9e4b0b" text-anchor="middle">70</text>
+<text x="440" y="326" font-size="17" font-weight="500" fill="#455f79" text-anchor="middle">Just one subtitle file passes this check, even if other episodes lack subtitles.</text>
+</g>
+</svg>

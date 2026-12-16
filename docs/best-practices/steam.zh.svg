@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="305" viewBox="0 0 880 305" role="img" aria-labelledby="title desc">
+<title id="title">账号同步、安装检测与本机启动</title>
+<desc id="desc">同步后能看到 Steam 账号里的游戏。已安装状态取决于服务端能找到的目录，启动请求交给当前设备的 Steam。</desc>
+<defs>
+<g id="ok"><circle cx="12" cy="12" r="11" fill="#0d876d"/><path d="M6.5 12L10.5 16 17.5 8.5" stroke="white" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></g>
+<g id="drive"><path d="M1 14L5 4H19L23 14V20H1Z" fill="#c3d7f0" stroke="#3f6794" stroke-width="1.5" stroke-linejoin="round"/><rect x="1" y="13" width="22" height="8" rx="2" fill="#3f6794"/><circle cx="6" cy="17" r="1.5" fill="#a5f3da"/></g>
+<g id="pc"><g fill="none" stroke="#316597" stroke-width="2" stroke-linecap="round"><rect x="1.5" y="3" width="21" height="14" rx="2" fill="#e3edff"/><path d="M12 17V21M7 21H17"/></g></g>
+</defs>
+<rect x="1" y="1" width="878" height="303" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<text x="26" y="43" font-size="22" font-weight="700" fill="#152f47">同一款游戏，三种状态</text>
+<rect x="21" y="66" width="838" height="219" rx="13" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art1"><rect x="38" y="87" width="205" height="127" rx="8"/></clipPath>
+<g clip-path="url(#art1)"><g transform="translate(38 86.43) scale(1.2813)"><defs><linearGradient id="art1joy" x2="0" y2="1"><stop stop-color="#724999"/><stop offset="1" stop-color="#e68d91"/></linearGradient></defs><path fill="url(#art1joy)" d="M0 0H160V100H0Z"/><circle fill="#ffc482" cx="81" cy="46" r="38"/><path fill="#d25e84" d="M0 68h19v-9h31v13h17v-8h54V54h15v8h24v38H0z"/><path fill="#513971" d="M0 76h10v-8h25v11h14v-5h44v8h21v-5h16V66h21v6h9v28H0z"/><path fill="#fff1ba" d="M18 14h4v6h6v4h-6v6h-4v-6h-6v-4h6zm116 18h4v5h5v4h-5v5h-4v-5h-5v-4h5zm-32-22h4v4h-4zm-60 5h4v4h-4zm103 1h4v4h-4z"/><g transform="rotate(-10 80 52)"><path d="M78 34C71 12 48 32 49-11" stroke="#302746" stroke-width="5" fill="none"/><path fill="#302746" d="M46 27h68a27 27 0 1 1-17 48H63a27 27 0 1 1-17-48"/><path fill="#aca6c5" d="M46 30h68a24 24 0 1 1-15 43H61a24 24 0 1 1-15-43"/><path fill="#fff1d0" d="M46 29h68a22 22 0 1 1-13 40H59a22 22 0 1 1-13-40"/><circle fill="#cec3c8" cx="47" cy="51" r="17"/><path fill="#322e51" d="M43 38h8v9h9v8h-9v9h-8v-9h-9v-8h9z"/><path stroke="#555168" stroke-width="4" stroke-linecap="round" d="M70 58l6-2m6 2 6-2"/><g stroke="#463553" stroke-width="2"><circle fill="#ea5454" cx="121" cy="46" r="7"/><circle fill="#1fa9a3" cx="105" cy="56" r="7"/></g></g></g></g>
+<text x="141" y="247" font-size="20" font-weight="700" fill="#152f47" text-anchor="middle">雾港</text>
+<use xlink:href="#ok" transform="translate(278 89) scale(1.167)"/>
+<text x="322" y="101" font-size="19" font-weight="680" fill="#152f47">账号游戏库</text>
+<text x="322" y="124" font-size="16" font-weight="500" fill="#455f79">可在资源页添加「想玩」</text>
+<rect x="667" y="87" width="174" height="32" rx="16" fill="#def4ec" />
+<text x="754" y="109" font-size="16" font-weight="650" fill="#087359" text-anchor="middle">已同步</text>
+<path d="M279 142h556" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#drive" transform="translate(278 159) scale(1.167)"/>
+<text x="322" y="171" font-size="19" font-weight="680" fill="#152f47">服务端 · Docker</text>
+<text x="322" y="194" font-size="16" font-weight="500" fill="#455f79">检查服务端能否看到游戏目录</text>
+<rect x="667" y="157" width="174" height="32" rx="16" fill="#ffefd6" />
+<text x="754" y="179" font-size="16" font-weight="650" fill="#9e4b0b" text-anchor="middle">未检测到安装</text>
+<path d="M279 212h556" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#pc" transform="translate(278 229) scale(1.167)"/>
+<text x="322" y="241" font-size="19" font-weight="680" fill="#152f47">当前设备 · 游戏电脑</text>
+<text x="322" y="264" font-size="16" font-weight="500" fill="#455f79">向这台电脑的 Steam 发送打开请求</text>
+<rect x="667" y="227" width="174" height="32" rx="16" fill="#e5efff" />
+<text x="754" y="249" font-size="16" font-weight="650" fill="#165bb5" text-anchor="middle">通过 Steam 启动</text>
+</g>
+</svg>

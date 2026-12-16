@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="300" viewBox="0 0 880 300" role="img" aria-labelledby="title desc">
+<title id="title">同一部电影，两种剪辑版</title>
+<desc id="desc">《海岸线》的院线版和导演版可以共用一张卡，播放时选版本，也可以分成两张卡，分别评分。</desc>
+<defs>
+<g id="video"><rect x="1" y="4" width="22" height="16" rx="4" fill="#4275dc"/><path d="M10 8L16.5 12 10 16Z" fill="white"/></g>
+</defs>
+<rect x="1" y="1" width="878" height="298" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<rect x="25" y="24" width="5" height="20" rx="2" fill="#165bb5" />
+<text x="40" y="41" font-size="20" font-weight="700" fill="#152f47">共用评分 · 1 张卡</text>
+<rect x="456" y="24" width="5" height="20" rx="2" fill="#087359" />
+<text x="471" y="41" font-size="20" font-weight="700" fill="#152f47">分别评分 · 2 张卡</text>
+<rect x="22" y="64" width="399" height="178" rx="12" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art1"><rect x="36" y="78" width="138" height="88" rx="8"/></clipPath>
+<g clip-path="url(#art1)"><g transform="translate(34.6 78) scale(0.88)"><defs><linearGradient id="art1mist" x2="0" y2="1"><stop stop-color="#7dc8c4"/><stop offset="1" stop-color="#ffebc6"/></linearGradient></defs><path fill="url(#art1mist)" d="M0 0H160V100H0Z"/><circle fill="#ffebbc" cx="60" cy="34" r="18"/><path fill="#67aab0" d="M0 33l19-5 20 13 19 6 26-7 25 3 25-18 26-5v42H0z"/><path fill="#bee0d3" d="M0 26l68 19 25-2 67-11v21H0z"/><path fill="#46818e" d="M0 42l14 5v-5h10v8h6V39h3v11h7v3h63l9-3v-7l7-5 7 5v5h6V36h5v12l23-9v21H0z"/><path stroke="#356675" stroke-width="2" fill="none" d="M7 47V22l21 9H3m15 1v7m127 4V18l-31 12h40m-32 0v5"/><path fill="#488e98" d="M0 54h160v46H0z"/><path fill="#ffd99c" d="M29 54h59L58 58l23 1-39 3 15-4zm16 12 22-2 5 2zm-7 7 29-2 1 2zm15 7h20l-10 2z"/><path stroke="#a2d6ce" stroke-width="2" d="M6 60h22m-5 8h11m80-10h39m-29 8h17M8 85h33m76-3h35M36 91h45"/><path fill="#17415b" d="M50 67l55-2 9-3-9 12H61zm21-16h26v4H71zm8 0V35h2v16zM58 77h50l-14 4-30-1z"/><path fill="#fb8057" d="M56 70h52l-4 5H64zm25-35 11 3-11 3z"/><path fill="#fff0d0" d="M72 54h21l6 12H67z"/><path fill="#25536a" d="M74 56h7v6h-8zm10 0h6l2 6h-8z"/><path stroke="#28516a" stroke-width="1.7" fill="none" d="M40 19q4-1 7 3 2-5 7-5m31 5q4-1 6 3 2-4 6-4"/></g></g>
+<text x="195" y="109" font-size="22" font-weight="700" fill="#152f47">海岸线</text>
+<text x="195" y="147" font-size="24" font-weight="500" fill="#9e4b0b">★★★★☆</text>
+<use xlink:href="#video" transform="translate(38 192) scale(0.917)"/>
+<text x="69" y="209" font-size="18" font-weight="600" fill="#455f79">院线版</text>
+<use xlink:href="#video" transform="translate(208 192) scale(0.917)"/>
+<text x="239" y="209" font-size="18" font-weight="600" fill="#455f79">导演版</text>
+<rect x="456" y="64" width="401" height="80" rx="12" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art2"><rect x="465" y="73" width="98" height="62" rx="8"/></clipPath>
+<g clip-path="url(#art2)"><g transform="translate(464.4 73) scale(0.62)"><defs><linearGradient id="art2mist" x2="0" y2="1"><stop stop-color="#7dc8c4"/><stop offset="1" stop-color="#ffebc6"/></linearGradient></defs><path fill="url(#art2mist)" d="M0 0H160V100H0Z"/><circle fill="#ffebbc" cx="60" cy="34" r="18"/><path fill="#67aab0" d="M0 33l19-5 20 13 19 6 26-7 25 3 25-18 26-5v42H0z"/><path fill="#bee0d3" d="M0 26l68 19 25-2 67-11v21H0z"/><path fill="#46818e" d="M0 42l14 5v-5h10v8h6V39h3v11h7v3h63l9-3v-7l7-5 7 5v5h6V36h5v12l23-9v21H0z"/><path stroke="#356675" stroke-width="2" fill="none" d="M7 47V22l21 9H3m15 1v7m127 4V18l-31 12h40m-32 0v5"/><path fill="#488e98" d="M0 54h160v46H0z"/><path fill="#ffd99c" d="M29 54h59L58 58l23 1-39 3 15-4zm16 12 22-2 5 2zm-7 7 29-2 1 2zm15 7h20l-10 2z"/><path stroke="#a2d6ce" stroke-width="2" d="M6 60h22m-5 8h11m80-10h39m-29 8h17M8 85h33m76-3h35M36 91h45"/><path fill="#17415b" d="M50 67l55-2 9-3-9 12H61zm21-16h26v4H71zm8 0V35h2v16zM58 77h50l-14 4-30-1z"/><path fill="#fb8057" d="M56 70h52l-4 5H64zm25-35 11 3-11 3z"/><path fill="#fff0d0" d="M72 54h21l6 12H67z"/><path fill="#25536a" d="M74 56h7v6h-8zm10 0h6l2 6h-8z"/><path stroke="#28516a" stroke-width="1.7" fill="none" d="M40 19q4-1 7 3 2-5 7-5m31 5q4-1 6 3 2-4 6-4"/></g></g>
+<text x="578" y="98" font-size="19" font-weight="670" fill="#152f47">海岸线 · 院线版</text>
+<text x="578" y="124" font-size="17" font-weight="500" fill="#455f79">我的评分   4 / 5</text>
+<rect x="456" y="162" width="401" height="80" rx="12" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art3"><rect x="465" y="171" width="98" height="62" rx="8"/></clipPath>
+<g clip-path="url(#art3)"><g transform="translate(464.4 171) scale(0.62)"><defs><linearGradient id="art3surf" x2="0" y2="1"><stop stop-color="#61bdcf"/><stop offset="1" stop-color="#f4edc3"/></linearGradient></defs><path fill="url(#art3surf)" d="M0 0H160V100H0Z"/><circle fill="#ffe5a2" cx="110" cy="34" r="22"/><path fill="#effadf" d="m5 42 26-5 24 2 13 3zm83-12 10-2 21 1 8 1zm27 18 21-6 24 3v3z"/><path fill="#5babb9" d="M0 60q16 5 36-2t35 1 42-1 47 1v41H0z"/><path fill="#2286a2" d="M0 66Q22 66 42 40T90 24q20 7 17 22-12-12-24-1t6 21q18 12 44-1 17-7 27-3v38H0z"/><path fill="#12557f" d="M0 78q31-7 52-32 14-17 31-10-17 8-11 26 8 21 46 16l42-8v30H0z"/><path fill="#22b2b6" d="M0 90q26 4 56-37-12 35-29 47H0zm36 10q22-24 24-45 4 28-12 45zm18 0q8-9 11-34 2 17 24 34zm21-23q18 15 50 6-25 25-50-6"/><path fill="#f6fcdf" d="M0 63q23-3 38-26 6-11 13-10 4-11 15-9 6-7 16-2 9-3 15 5 11 0 13 11 10 8 2 17l-7-7-2 9q-8-18-22-7 13-23 26-6-12-22-37-6l-4-5-9 9v-6Q34 64 0 68zm78-4q14 16 39 9l14-6 4 2q17-15 25-8v10q-12-7-29 3-33 18-53-10z"/><g fill="#f6fcdf"><circle cx="42" cy="19" r="3"/><circle cx="57" cy="10" r="2"/><circle cx="120" cy="43" r="3"/><circle cx="112" cy="55" r="2"/><circle cx="90" cy="56" r="3"/></g></g></g>
+<text x="578" y="196" font-size="19" font-weight="670" fill="#152f47">海岸线 · 导演版</text>
+<text x="578" y="222" font-size="17" font-weight="500" fill="#455f79">我的评分   5 / 5</text>
+<text x="221" y="277" font-size="17" font-weight="600" fill="#455f79" text-anchor="middle">播放时再选版本</text>
+<text x="657" y="277" font-size="17" font-weight="600" fill="#455f79" text-anchor="middle">按版本筛选或写短评</text>
+</g>
+</svg>

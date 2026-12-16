@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="434" viewBox="0 0 880 434" role="img" aria-labelledby="title desc">
+<title id="title">跨库查找同一位作者</title>
+<desc id="desc">按作者林舟找到三条资源。漫画/林舟/潮汐/ 下有含 001.jpg、002.jpg 的 01/ 目录和 02.cbz，画集/林舟/沿海速写/ 下有 001.jpg。</desc>
+<defs>
+<g id="folder"><path fill="#d29223" d="M1 6Q1 3 4 3H9L12 6H20Q23 6 23 9V18Q23 21 20 21H4Q1 21 1 18Z"/><rect x="1" y="8" width="22" height="13" rx="3" fill="#ffd374"/></g>
+<g id="pic"><rect x="1" y="3" rx="4" width="22" height="18" fill="#15997a"/><circle cx="8" cy="9" r="2" fill="white"/><path d="M4 18L10 12L13 15L17 10L21 18Z" fill="white"/></g>
+<g id="book"><rect x="3" y="1" width="18" height="22" rx="3" fill="#8464cb"/><path d="M7 1V20M7 19H20M11 6H18M11 10H16" stroke="#f8f4ff" stroke-width="1.7"/></g>
+</defs>
+<rect x="1" y="1" width="878" height="432" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<rect x="15" y="14" width="407" height="406" rx="12" fill="#fff" stroke="#d6e1ec" />
+<rect x="35" y="30" width="5" height="20" rx="2" fill="#165bb5" />
+<text x="50" y="47" font-size="20" font-weight="700" fill="#152f47">漫画按卷，画集按本</text>
+<rect x="454" y="30" width="5" height="20" rx="2" fill="#087359" />
+<text x="469" y="47" font-size="20" font-weight="700" fill="#152f47">作者 = 林舟 · 3 条资源</text>
+<path d="M30 63h376" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M452 63h400" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(37 69.5) scale(0.917)"/>
+<text x="69" y="87.5" font-size="20" font-weight="650" fill="#152f47">漫画</text>
+<path d="M48 93.5V104.5q0 7 7 7H61" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(66 100.5) scale(0.917)"/>
+<text x="98" y="117.5" font-size="18" font-weight="650" fill="#152f47">林舟</text>
+<path d="M77 124.5V135.5q0 7 7 7H90" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(95 131.5) scale(0.917)"/>
+<text x="127" y="148.5" font-size="18" font-weight="650" fill="#152f47">潮汐</text>
+<path d="M106 155.5V166.5q0 7 7 7H119" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="119" y="159" width="285" height="29" rx="7" fill="#e5efff" />
+<use xlink:href="#folder" transform="translate(124 162.5) scale(0.917)"/>
+<text x="156" y="179.5" font-size="18" font-weight="650" fill="#165bb5">01</text>
+<path d="M135 186.5V197.5q0 7 7 7H148" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#pic" transform="translate(153 193.5) scale(0.917)"/>
+<text x="185" y="210.5" font-size="18" font-weight="470" fill="#152f47">001.jpg</text>
+<path d="M135 186.5V228.5q0 7 7 7H148" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#pic" transform="translate(153 224.5) scale(0.917)"/>
+<text x="185" y="241.5" font-size="18" font-weight="470" fill="#152f47">002.jpg</text>
+<path d="M106 155.5V259.5q0 7 7 7H119" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="119" y="252" width="285" height="29" rx="7" fill="#e5efff" />
+<use xlink:href="#book" transform="translate(124 255.5) scale(0.917)"/>
+<text x="156" y="272.5" font-size="18" font-weight="650" fill="#165bb5">02.cbz</text>
+<use xlink:href="#folder" transform="translate(37 286.5) scale(0.917)"/>
+<text x="69" y="304.5" font-size="20" font-weight="650" fill="#152f47">画集</text>
+<path d="M48 310.5V321.5q0 7 7 7H61" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(66 317.5) scale(0.917)"/>
+<text x="98" y="334.5" font-size="18" font-weight="650" fill="#152f47">林舟</text>
+<path d="M77 341.5V352.5q0 7 7 7H90" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="90" y="345" width="314" height="29" rx="7" fill="#e5efff" />
+<use xlink:href="#folder" transform="translate(95 348.5) scale(0.917)"/>
+<text x="127" y="365.5" font-size="18" font-weight="650" fill="#165bb5">沿海速写</text>
+<path d="M106 372.5V383.5q0 7 7 7H119" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#pic" transform="translate(124 379.5) scale(0.917)"/>
+<text x="156" y="396.5" font-size="18" font-weight="470" fill="#152f47">001.jpg</text>
+<rect x="449" y="88" width="411" height="80" rx="12" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art1"><rect x="458" y="97" width="98" height="62" rx="8"/></clipPath>
+<g clip-path="url(#art1)"><g transform="translate(457.4 97) scale(0.62)"><defs><linearGradient id="art1pages" x2="0" y2="1"><stop stop-color="#327986"/><stop offset="1" stop-color="#91cdbc"/></linearGradient></defs><path fill="url(#art1pages)" d="M0 0H160V100H0Z"/><circle fill="#f5d38c" cx="80" cy="44" r="41"/><path fill="#216773" d="M0 70q35-19 80 1t80-5v34H0z"/><path fill="#125065" d="M0 81q33-14 71 0t89-1v20H0z"/><path fill="#182f49" d="M16 25l62 9 66-9v55l-64 9-64-9z"/><path fill="#eb924c" d="M19 23l60 9 62-9v54l-61 9-61-9z"/><path fill="#ffc98c" d="M24 19l56 11 56-11v54l-56 11-56-11z"/><path fill="#fff5d5" d="M28 13q34 0 52 15 18-15 52-15v56q-28-1-52 13-24-14-52-13z"/><path fill="#dfceab" d="M74 24l6 4 6-4-4 57-2 1-2-1z"/><path fill="#217e92" d="M35 21q19 1 34 9v20q-15-7-34-8z"/><circle fill="#ffd383" cx="50" cy="31" r="6"/><path fill="#24455d" d="M35 34l9-2 12 8 5-4 8 7v7l-34-6z"/><path fill="none" stroke="#5d8281" stroke-width="2" d="M35 50q20 1 34 8M35 56q20 1 34 8M35 62l22 4M91 31q15-8 34-9m-34 15q15-8 34-9m-34 15 20-6"/><path fill="#2f9da1" d="M91 51q13-8 34-9v20q-20 1-34 8z"/><path fill="#fcf7d7" d="M91 61q8-1 15-9t13 1q-5-3-8 4t14-2v5q-21 7-18-5z"/><path fill="#de5440" d="M96 77l10-4v20l-5-4-5 6z"/></g></g>
+<text x="571" y="122" font-size="19" font-weight="670" fill="#152f47">潮汐 · 第 01 卷</text>
+<text x="571" y="148" font-size="17" font-weight="500" fill="#455f79">散图目录 · 2 页</text>
+<rect x="449" y="190" width="411" height="80" rx="12" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art2"><rect x="458" y="199" width="98" height="62" rx="8"/></clipPath>
+<g clip-path="url(#art2)"><g transform="translate(457.4 199) scale(0.62)"><defs><linearGradient id="art2surf" x2="0" y2="1"><stop stop-color="#61bdcf"/><stop offset="1" stop-color="#f4edc3"/></linearGradient></defs><path fill="url(#art2surf)" d="M0 0H160V100H0Z"/><circle fill="#ffe5a2" cx="110" cy="34" r="22"/><path fill="#effadf" d="m5 42 26-5 24 2 13 3zm83-12 10-2 21 1 8 1zm27 18 21-6 24 3v3z"/><path fill="#5babb9" d="M0 60q16 5 36-2t35 1 42-1 47 1v41H0z"/><path fill="#2286a2" d="M0 66Q22 66 42 40T90 24q20 7 17 22-12-12-24-1t6 21q18 12 44-1 17-7 27-3v38H0z"/><path fill="#12557f" d="M0 78q31-7 52-32 14-17 31-10-17 8-11 26 8 21 46 16l42-8v30H0z"/><path fill="#22b2b6" d="M0 90q26 4 56-37-12 35-29 47H0zm36 10q22-24 24-45 4 28-12 45zm18 0q8-9 11-34 2 17 24 34zm21-23q18 15 50 6-25 25-50-6"/><path fill="#f6fcdf" d="M0 63q23-3 38-26 6-11 13-10 4-11 15-9 6-7 16-2 9-3 15 5 11 0 13 11 10 8 2 17l-7-7-2 9q-8-18-22-7 13-23 26-6-12-22-37-6l-4-5-9 9v-6Q34 64 0 68zm78-4q14 16 39 9l14-6 4 2q17-15 25-8v10q-12-7-29 3-33 18-53-10z"/><g fill="#f6fcdf"><circle cx="42" cy="19" r="3"/><circle cx="57" cy="10" r="2"/><circle cx="120" cy="43" r="3"/><circle cx="112" cy="55" r="2"/><circle cx="90" cy="56" r="3"/></g></g></g>
+<text x="571" y="224" font-size="19" font-weight="670" fill="#152f47">潮汐 · 第 02 卷</text>
+<text x="571" y="250" font-size="17" font-weight="500" fill="#455f79">CBZ 压缩卷</text>
+<rect x="449" y="292" width="411" height="80" rx="12" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art3"><rect x="458" y="301" width="98" height="62" rx="8"/></clipPath>
+<g clip-path="url(#art3)"><g transform="translate(457.4 301) scale(0.62)"><defs><linearGradient id="art3cape" x2="0" y2="1"><stop stop-color="#ec7065"/><stop offset="1" stop-color="#ffdf9a"/></linearGradient></defs><path fill="url(#art3cape)" d="M0 0H160V100H0Z"/><circle cx="53" cy="40" r="25" fill="#fff1ad"/><path fill="#ffda9d" d="M4 24h31l-9-2h-9zm105 12h48l-26-4-13 3zM4 45h35l-10-2H13z"/><path fill="#b45960" d="M0 49l18 5 19 8H0zm160-7-15 3-24 13-18 4h57z"/><path fill="#306780" d="M0 61h160v39H0z"/><path fill="#ffb66e" d="M18 61h73l-31 4 19 1-25 2 13 2-28 5 9-5-24-1 26-4z"/><path fill="#20445c" d="M0 94l19-9 15 1 11-10 18-3 11-7 28 2 12 13 23 4 23 7v8H0z"/><path fill="#fff1cc" d="M74 35h12l6 35H68zM92 59h11v12H92z"/><path fill="#da4d3f" d="M73 41h14l1 7H72zm-3 15h20l1 7H69zm18 4 6-7h9l5 7z"/><path fill="#1e354d" d="M77 70v-6h5v6zm-8-34v-4h4V22h14v10h4v4zm1-14 9-7v-5h2v5l9 7zM77 50h4v4h-4zm19 13h4v8h-4z"/><path fill="#ffdd7a" d="M76 24h8v8h-8zM62 73l22-5 17 5z"/><path fill="#142b44" d="M0 88l22 4 16-4 9 3 14-11 21-3 17 10 19-3 7 4 23-3 12 5v10H0z"/><path fill="none" stroke="#56374c" stroke-width="1.8" d="M101 15q5-1 7 4 2-5 7-5m4 10q4-1 6 2 1-4 5-4"/></g></g>
+<text x="571" y="326" font-size="19" font-weight="670" fill="#152f47">沿海速写</text>
+<text x="571" y="352" font-size="17" font-weight="500" fill="#455f79">画集目录</text>
+<text x="655" y="407" font-size="17" font-weight="600" fill="#087359" text-anchor="middle">两个库共用「作者」属性</text>
+</g>
+</svg>

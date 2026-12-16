@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="338" viewBox="0 0 880 338" role="img" aria-labelledby="title desc">
+<title id="title">指定游戏启动程序</title>
+<desc id="desc">游戏/雾港/ 只收一张卡。启动规则选中 Start.exe，跳过 Config.exe、Uninstall.exe 和原声带/01 序曲.flac。</desc>
+<defs>
+<g id="folder"><path fill="#d29223" d="M1 6Q1 3 4 3H9L12 6H20Q23 6 23 9V18Q23 21 20 21H4Q1 21 1 18Z"/><rect x="1" y="8" width="22" height="13" rx="3" fill="#ffd374"/></g>
+<g id="exe"><rect x="1" y="3" width="22" height="18" rx="3" fill="#506f9c"/><path d="M1 8H23" stroke="white"/><path d="M5 13L8 15L5 17M11 17H16" fill="none" stroke="white" stroke-width="1.6"/></g>
+<g id="song"><path d="M8 6L20 3V16M8 6V19M8 10L20 7" stroke="#7958bf" stroke-width="2.5" fill="none" stroke-linejoin="round"/><ellipse cx="5.6" cy="18.3" rx="4" ry="3.3" fill="#7958bf"/><ellipse cx="17.6" cy="15.2" rx="4" ry="3.3" fill="#7958bf"/></g>
+<g id="ok"><circle cx="12" cy="12" r="11" fill="#0d876d"/><path d="M6.5 12L10.5 16 17.5 8.5" stroke="white" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></g>
+</defs>
+<rect x="1" y="1" width="878" height="336" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<rect x="15" y="14" width="407" height="310" rx="12" fill="#fff" stroke="#d6e1ec" />
+<rect x="35" y="30" width="5" height="20" rx="2" fill="#165bb5" />
+<text x="50" y="47" font-size="20" font-weight="700" fill="#152f47">一款游戏，一个目录</text>
+<rect x="454" y="30" width="5" height="20" rx="2" fill="#087359" />
+<text x="469" y="47" font-size="20" font-weight="700" fill="#152f47">只启动核对过的程序</text>
+<path d="M30 63h376" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M452 63h400" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(37 71.5) scale(0.917)"/>
+<text x="69" y="89.5" font-size="20" font-weight="650" fill="#152f47">游戏</text>
+<path d="M48 95.5V110.5q0 7 7 7H61" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(66 106.5) scale(0.917)"/>
+<text x="98" y="123.5" font-size="18" font-weight="650" fill="#152f47">雾港</text>
+<path d="M77 130.5V145.5q0 7 7 7H90" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="90" y="136" width="314" height="33" rx="7" fill="#def4ec" />
+<use xlink:href="#exe" transform="translate(95 141.5) scale(0.917)"/>
+<text x="127" y="158.5" font-size="18" font-weight="650" fill="#087359">Start.exe</text>
+<path d="M77 130.5V180.5q0 7 7 7H90" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#exe" transform="translate(95 176.5) scale(0.917)"/>
+<text x="127" y="193.5" font-size="18" font-weight="470" fill="#152f47">Config.exe</text>
+<path d="M77 130.5V215.5q0 7 7 7H90" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#exe" transform="translate(95 211.5) scale(0.917)"/>
+<text x="127" y="228.5" font-size="18" font-weight="470" fill="#152f47">Uninstall.exe</text>
+<path d="M77 130.5V250.5q0 7 7 7H90" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(95 246.5) scale(0.917)"/>
+<text x="127" y="263.5" font-size="18" font-weight="650" fill="#152f47">原声带</text>
+<path d="M106 270.5V285.5q0 7 7 7H119" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#song" transform="translate(124 281.5) scale(0.917)"/>
+<text x="156" y="298.5" font-size="18" font-weight="470" fill="#152f47">01 序曲.flac</text>
+<rect x="449" y="79" width="411" height="80" rx="12" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art1"><rect x="458" y="88" width="98" height="62" rx="8"/></clipPath>
+<g clip-path="url(#art1)"><g transform="translate(457.4 88) scale(0.62)"><defs><linearGradient id="art1joy" x2="0" y2="1"><stop stop-color="#724999"/><stop offset="1" stop-color="#e68d91"/></linearGradient></defs><path fill="url(#art1joy)" d="M0 0H160V100H0Z"/><circle fill="#ffc482" cx="81" cy="46" r="38"/><path fill="#d25e84" d="M0 68h19v-9h31v13h17v-8h54V54h15v8h24v38H0z"/><path fill="#513971" d="M0 76h10v-8h25v11h14v-5h44v8h21v-5h16V66h21v6h9v28H0z"/><path fill="#fff1ba" d="M18 14h4v6h6v4h-6v6h-4v-6h-6v-4h6zm116 18h4v5h5v4h-5v5h-4v-5h-5v-4h5zm-32-22h4v4h-4zm-60 5h4v4h-4zm103 1h4v4h-4z"/><g transform="rotate(-10 80 52)"><path d="M78 34C71 12 48 32 49-11" stroke="#302746" stroke-width="5" fill="none"/><path fill="#302746" d="M46 27h68a27 27 0 1 1-17 48H63a27 27 0 1 1-17-48"/><path fill="#aca6c5" d="M46 30h68a24 24 0 1 1-15 43H61a24 24 0 1 1-15-43"/><path fill="#fff1d0" d="M46 29h68a22 22 0 1 1-13 40H59a22 22 0 1 1-13-40"/><circle fill="#cec3c8" cx="47" cy="51" r="17"/><path fill="#322e51" d="M43 38h8v9h9v8h-9v9h-8v-9h-9v-8h9z"/><path stroke="#555168" stroke-width="4" stroke-linecap="round" d="M70 58l6-2m6 2 6-2"/><g stroke="#463553" stroke-width="2"><circle fill="#ea5454" cx="121" cy="46" r="7"/><circle fill="#1fa9a3" cx="105" cy="56" r="7"/></g></g></g></g>
+<text x="571" y="113" font-size="19" font-weight="670" fill="#152f47">雾港</text>
+<text x="571" y="139" font-size="17" font-weight="500" fill="#455f79">本地游戏 · 1 条资源</text>
+<text x="458" y="199" font-size="17" font-weight="600" fill="#455f79">文件名模式</text>
+<text x="845" y="200" font-size="19" font-weight="660" fill="#165bb5" text-anchor="end">^Start\.exe$</text>
+<rect x="449" y="221" width="411" height="54" rx="10" fill="#fff" stroke="#d6e1ec" />
+<use xlink:href="#ok" transform="translate(461 236.5) scale(0.958)"/>
+<text x="495" y="254" font-size="18" font-weight="600" fill="#152f47">Start.exe</text>
+<rect x="740" y="232" width="109" height="32" rx="16" fill="#def4ec" />
+<text x="794.5" y="254" font-size="16" font-weight="650" fill="#087359" text-anchor="middle">启动游戏</text>
+<text x="653" y="310" font-size="16" font-weight="500" fill="#455f79" text-anchor="middle">跳过设置、卸载程序和原声带</text>
+</g>
+</svg>

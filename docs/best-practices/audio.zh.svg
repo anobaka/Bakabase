@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="338" viewBox="0 0 880 338" role="img" aria-labelledby="title desc">
+<title id="title">专辑里的两首正曲</title>
+<desc id="desc">《潮汐原声》只播放编号曲目《序曲》和《夜航》，跳过试听和封面。</desc>
+<defs>
+<g id="folder"><path fill="#d29223" d="M1 6Q1 3 4 3H9L12 6H20Q23 6 23 9V18Q23 21 20 21H4Q1 21 1 18Z"/><rect x="1" y="8" width="22" height="13" rx="3" fill="#ffd374"/></g>
+<g id="song"><path d="M8 6L20 3V16M8 6V19M8 10L20 7" stroke="#7958bf" stroke-width="2.5" fill="none" stroke-linejoin="round"/><ellipse cx="5.6" cy="18.3" rx="4" ry="3.3" fill="#7958bf"/><ellipse cx="17.6" cy="15.2" rx="4" ry="3.3" fill="#7958bf"/></g>
+<g id="pic"><rect x="1" y="3" rx="4" width="22" height="18" fill="#15997a"/><circle cx="8" cy="9" r="2" fill="white"/><path d="M4 18L10 12L13 15L17 10L21 18Z" fill="white"/></g>
+<g id="play"><circle cx="12" cy="12" r="11" fill="#236bcd"/><path d="M9 6.5L18 12L9 17.5Z" fill="white"/></g>
+</defs>
+<rect x="1" y="1" width="878" height="336" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<rect x="15" y="14" width="407" height="310" rx="12" fill="#fff" stroke="#d6e1ec" />
+<rect x="35" y="30" width="5" height="20" rx="2" fill="#165bb5" />
+<text x="50" y="47" font-size="20" font-weight="700" fill="#152f47">一张专辑，一个目录</text>
+<rect x="454" y="30" width="5" height="20" rx="2" fill="#087359" />
+<text x="469" y="47" font-size="20" font-weight="700" fill="#152f47">匹配编号曲目 · 2 首</text>
+<path d="M30 63h376" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M452 63h400" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(37 71.5) scale(0.917)"/>
+<text x="69" y="89.5" font-size="20" font-weight="650" fill="#152f47">音乐</text>
+<path d="M48 95.5V110.5q0 7 7 7H61" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(66 106.5) scale(0.917)"/>
+<text x="98" y="123.5" font-size="18" font-weight="650" fill="#152f47">林舟</text>
+<path d="M77 130.5V145.5q0 7 7 7H90" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(95 141.5) scale(0.917)"/>
+<text x="127" y="158.5" font-size="18" font-weight="650" fill="#152f47">潮汐原声</text>
+<path d="M106 165.5V180.5q0 7 7 7H119" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="119" y="171" width="285" height="33" rx="7" fill="#def4ec" />
+<use xlink:href="#song" transform="translate(124 176.5) scale(0.917)"/>
+<text x="156" y="193.5" font-size="18" font-weight="650" fill="#087359">01 序曲.flac</text>
+<path d="M106 165.5V215.5q0 7 7 7H119" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="119" y="206" width="285" height="33" rx="7" fill="#def4ec" />
+<use xlink:href="#song" transform="translate(124 211.5) scale(0.917)"/>
+<text x="156" y="228.5" font-size="18" font-weight="650" fill="#087359">02 夜航.flac</text>
+<path d="M106 165.5V250.5q0 7 7 7H119" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#song" transform="translate(124 246.5) scale(0.917)"/>
+<text x="156" y="263.5" font-size="18" font-weight="470" fill="#152f47">试听.flac</text>
+<path d="M106 165.5V285.5q0 7 7 7H119" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#pic" transform="translate(124 281.5) scale(0.917)"/>
+<text x="156" y="298.5" font-size="18" font-weight="470" fill="#152f47">封面.jpg</text>
+<clipPath id="art1"><rect x="454" y="83" width="118" height="75" rx="8"/></clipPath>
+<g clip-path="url(#art1)"><g transform="translate(453 83) scale(0.75)"><defs><linearGradient id="art1surf" x2="0" y2="1"><stop stop-color="#61bdcf"/><stop offset="1" stop-color="#f4edc3"/></linearGradient></defs><path fill="url(#art1surf)" d="M0 0H160V100H0Z"/><circle fill="#ffe5a2" cx="110" cy="34" r="22"/><path fill="#effadf" d="m5 42 26-5 24 2 13 3zm83-12 10-2 21 1 8 1zm27 18 21-6 24 3v3z"/><path fill="#5babb9" d="M0 60q16 5 36-2t35 1 42-1 47 1v41H0z"/><path fill="#2286a2" d="M0 66Q22 66 42 40T90 24q20 7 17 22-12-12-24-1t6 21q18 12 44-1 17-7 27-3v38H0z"/><path fill="#12557f" d="M0 78q31-7 52-32 14-17 31-10-17 8-11 26 8 21 46 16l42-8v30H0z"/><path fill="#22b2b6" d="M0 90q26 4 56-37-12 35-29 47H0zm36 10q22-24 24-45 4 28-12 45zm18 0q8-9 11-34 2 17 24 34zm21-23q18 15 50 6-25 25-50-6"/><path fill="#f6fcdf" d="M0 63q23-3 38-26 6-11 13-10 4-11 15-9 6-7 16-2 9-3 15 5 11 0 13 11 10 8 2 17l-7-7-2 9q-8-18-22-7 13-23 26-6-12-22-37-6l-4-5-9 9v-6Q34 64 0 68zm78-4q14 16 39 9l14-6 4 2q17-15 25-8v10q-12-7-29 3-33 18-53-10z"/><g fill="#f6fcdf"><circle cx="42" cy="19" r="3"/><circle cx="57" cy="10" r="2"/><circle cx="120" cy="43" r="3"/><circle cx="112" cy="55" r="2"/><circle cx="90" cy="56" r="3"/></g></g></g>
+<text x="588" y="110" font-size="21" font-weight="700" fill="#152f47">潮汐原声</text>
+<text x="588" y="143" font-size="18" font-weight="500" fill="#455f79">林舟</text>
+<use xlink:href="#play" transform="translate(456 194) scale(1.083)"/>
+<text x="497" y="213" font-size="18" font-weight="600" fill="#152f47">01  序曲</text>
+<rect x="667" y="203" width="3" height="8" rx="1.5" fill="#087359" />
+<rect x="672" y="195" width="3" height="24" rx="1.5" fill="#087359" />
+<rect x="677" y="194" width="3" height="26" rx="1.5" fill="#087359" />
+<rect x="682" y="199" width="3" height="16" rx="1.5" fill="#087359" />
+<rect x="687" y="203" width="3" height="8" rx="1.5" fill="#087359" />
+<rect x="692" y="202" width="3" height="10" rx="1.5" fill="#087359" />
+<rect x="697" y="198" width="3" height="18" rx="1.5" fill="#087359" />
+<rect x="702" y="199" width="3" height="16" rx="1.5" fill="#087359" />
+<rect x="707" y="199" width="3" height="16" rx="1.5" fill="#087359" />
+<rect x="712" y="192" width="3" height="30" rx="1.5" fill="#087359" />
+<rect x="717" y="193" width="3" height="28" rx="1.5" fill="#a0cdc5" />
+<rect x="722" y="200" width="3" height="14" rx="1.5" fill="#a0cdc5" />
+<rect x="727" y="199" width="3" height="16" rx="1.5" fill="#a0cdc5" />
+<rect x="732" y="200" width="3" height="14" rx="1.5" fill="#a0cdc5" />
+<rect x="737" y="203" width="3" height="8" rx="1.5" fill="#a0cdc5" />
+<rect x="742" y="202" width="3" height="10" rx="1.5" fill="#a0cdc5" />
+<rect x="747" y="198" width="3" height="18" rx="1.5" fill="#a0cdc5" />
+<rect x="752" y="192" width="3" height="30" rx="1.5" fill="#a0cdc5" />
+<rect x="757" y="195" width="3" height="24" rx="1.5" fill="#a0cdc5" />
+<rect x="762" y="202" width="3" height="10" rx="1.5" fill="#a0cdc5" />
+<rect x="767" y="195" width="3" height="24" rx="1.5" fill="#a0cdc5" />
+<rect x="772" y="195" width="3" height="24" rx="1.5" fill="#a0cdc5" />
+<rect x="777" y="201" width="3" height="12" rx="1.5" fill="#a0cdc5" />
+<rect x="782" y="203" width="3" height="8" rx="1.5" fill="#a0cdc5" />
+<rect x="787" y="200" width="3" height="14" rx="1.5" fill="#a0cdc5" />
+<rect x="792" y="196" width="3" height="22" rx="1.5" fill="#a0cdc5" />
+<rect x="797" y="199" width="3" height="16" rx="1.5" fill="#a0cdc5" />
+<rect x="802" y="198" width="3" height="18" rx="1.5" fill="#a0cdc5" />
+<rect x="807" y="192" width="3" height="30" rx="1.5" fill="#a0cdc5" />
+<rect x="812" y="193" width="3" height="28" rx="1.5" fill="#a0cdc5" />
+<rect x="817" y="201" width="3" height="12" rx="1.5" fill="#a0cdc5" />
+<rect x="822" y="200" width="3" height="14" rx="1.5" fill="#a0cdc5" />
+<rect x="827" y="202" width="3" height="10" rx="1.5" fill="#a0cdc5" />
+<rect x="832" y="201" width="3" height="12" rx="1.5" fill="#a0cdc5" />
+<use xlink:href="#play" transform="translate(456 249) scale(1.083)"/>
+<text x="497" y="268" font-size="18" font-weight="600" fill="#152f47">02  夜航</text>
+<rect x="667" y="253" width="3" height="18" rx="1.5" fill="#087359" />
+<rect x="672" y="249" width="3" height="26" rx="1.5" fill="#087359" />
+<rect x="677" y="253" width="3" height="18" rx="1.5" fill="#087359" />
+<rect x="682" y="254" width="3" height="16" rx="1.5" fill="#087359" />
+<rect x="687" y="248" width="3" height="28" rx="1.5" fill="#087359" />
+<rect x="692" y="250" width="3" height="24" rx="1.5" fill="#087359" />
+<rect x="697" y="256" width="3" height="12" rx="1.5" fill="#087359" />
+<rect x="702" y="257" width="3" height="10" rx="1.5" fill="#087359" />
+<rect x="707" y="256" width="3" height="12" rx="1.5" fill="#087359" />
+<rect x="712" y="253" width="3" height="18" rx="1.5" fill="#087359" />
+<rect x="717" y="257" width="3" height="10" rx="1.5" fill="#a0cdc5" />
+<rect x="722" y="251" width="3" height="22" rx="1.5" fill="#a0cdc5" />
+<rect x="727" y="246" width="3" height="32" rx="1.5" fill="#a0cdc5" />
+<rect x="732" y="250" width="3" height="24" rx="1.5" fill="#a0cdc5" />
+<rect x="737" y="257" width="3" height="10" rx="1.5" fill="#a0cdc5" />
+<rect x="742" y="253" width="3" height="18" rx="1.5" fill="#a0cdc5" />
+<rect x="747" y="255" width="3" height="14" rx="1.5" fill="#a0cdc5" />
+<rect x="752" y="258" width="3" height="8" rx="1.5" fill="#a0cdc5" />
+<rect x="757" y="257" width="3" height="10" rx="1.5" fill="#a0cdc5" />
+<rect x="762" y="251" width="3" height="22" rx="1.5" fill="#a0cdc5" />
+<rect x="767" y="248" width="3" height="28" rx="1.5" fill="#a0cdc5" />
+<rect x="772" y="253" width="3" height="18" rx="1.5" fill="#a0cdc5" />
+<rect x="777" y="253" width="3" height="18" rx="1.5" fill="#a0cdc5" />
+<rect x="782" y="248" width="3" height="28" rx="1.5" fill="#a0cdc5" />
+<rect x="787" y="251" width="3" height="22" rx="1.5" fill="#a0cdc5" />
+<rect x="792" y="257" width="3" height="10" rx="1.5" fill="#a0cdc5" />
+<rect x="797" y="258" width="3" height="8" rx="1.5" fill="#a0cdc5" />
+<rect x="802" y="254" width="3" height="16" rx="1.5" fill="#a0cdc5" />
+<rect x="807" y="252" width="3" height="20" rx="1.5" fill="#a0cdc5" />
+<rect x="812" y="257" width="3" height="10" rx="1.5" fill="#a0cdc5" />
+<rect x="817" y="250" width="3" height="24" rx="1.5" fill="#a0cdc5" />
+<rect x="822" y="246" width="3" height="32" rx="1.5" fill="#a0cdc5" />
+<rect x="827" y="251" width="3" height="22" rx="1.5" fill="#a0cdc5" />
+<rect x="832" y="257" width="3" height="10" rx="1.5" fill="#a0cdc5" />
+<text x="651" y="313" font-size="16" font-weight="510" fill="#455f79" text-anchor="middle">试听和封面仍在原目录</text>
+</g>
+</svg>

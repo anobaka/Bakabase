@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="301" viewBox="0 0 880 301" role="img" aria-labelledby="title desc">
+<title id="title">Choose by runtime and subtitle language</title>
+<desc id="desc">The 118-minute sci-fi film Blue Whale Weather Station has Simplified Chinese subtitles and fits the two-hour limit. The 145-minute cut is too long.</desc>
+<defs>
+<g id="ok"><circle cx="12" cy="12" r="11" fill="#0d876d"/><path d="M6.5 12L10.5 16 17.5 8.5" stroke="white" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"/></g>
+<g id="skip"><circle cx="12" cy="12" r="10" stroke="#869bb0" stroke-width="2" fill="none"/><path d="M7 12H17" stroke="#6b839c" stroke-linecap="round" stroke-width="2.5"/></g>
+</defs>
+<rect x="1" y="1" width="878" height="299" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<text x="26" y="43" font-size="22" font-weight="700" fill="#152f47">Sci-fi for tonight</text>
+<rect x="466" y="20" width="204" height="32" rx="16" fill="#e5efff" />
+<text x="568" y="42" font-size="17" font-weight="650" fill="#165bb5" text-anchor="middle">Simplified Chinese</text>
+<rect x="682" y="20" width="174" height="32" rx="16" fill="#def4ec" />
+<text x="769" y="42" font-size="17" font-weight="650" fill="#087359" text-anchor="middle">Up to 120 min</text>
+<rect x="21" y="69" width="838" height="189" rx="12" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art1"><rect x="37" y="84" width="126" height="72" rx="8"/></clipPath>
+<g clip-path="url(#art1)"><g transform="translate(37 80.63) scale(0.7875)"><defs><linearGradient id="art1cape" x2="0" y2="1"><stop stop-color="#ec7065"/><stop offset="1" stop-color="#ffdf9a"/></linearGradient></defs><path fill="url(#art1cape)" d="M0 0H160V100H0Z"/><circle cx="53" cy="40" r="25" fill="#fff1ad"/><path fill="#ffda9d" d="M4 24h31l-9-2h-9zm105 12h48l-26-4-13 3zM4 45h35l-10-2H13z"/><path fill="#b45960" d="M0 49l18 5 19 8H0zm160-7-15 3-24 13-18 4h57z"/><path fill="#306780" d="M0 61h160v39H0z"/><path fill="#ffb66e" d="M18 61h73l-31 4 19 1-25 2 13 2-28 5 9-5-24-1 26-4z"/><path fill="#20445c" d="M0 94l19-9 15 1 11-10 18-3 11-7 28 2 12 13 23 4 23 7v8H0z"/><path fill="#fff1cc" d="M74 35h12l6 35H68zM92 59h11v12H92z"/><path fill="#da4d3f" d="M73 41h14l1 7H72zm-3 15h20l1 7H69zm18 4 6-7h9l5 7z"/><path fill="#1e354d" d="M77 70v-6h5v6zm-8-34v-4h4V22h14v10h4v4zm1-14 9-7v-5h2v5l9 7zM77 50h4v4h-4zm19 13h4v8h-4z"/><path fill="#ffdd7a" d="M76 24h8v8h-8zM62 73l22-5 17 5z"/><path fill="#142b44" d="M0 88l22 4 16-4 9 3 14-11 21-3 17 10 19-3 7 4 23-3 12 5v10H0z"/><path fill="none" stroke="#56374c" stroke-width="1.8" d="M101 15q5-1 7 4 2-5 7-5m4 10q4-1 6 2 1-4 5-4"/></g></g>
+<text x="184" y="108" font-size="18" font-weight="650" fill="#152f47">Blue Whale Weather Station</text>
+<rect x="184" y="129" width="495" height="14" rx="6" fill="#eaf0f6" />
+<rect x="184" y="129" width="389.4" height="14" rx="6" fill="#159279" />
+<text x="697" y="141" font-size="18" font-weight="650" fill="#152f47">118 min</text>
+<use xlink:href="#ok" transform="translate(800 122.5) scale(1.042)"/>
+<clipPath id="art2"><rect x="37" y="171" width="126" height="72" rx="8"/></clipPath>
+<g clip-path="url(#art2)"><g transform="translate(37 167.63) scale(0.7875)"><defs><linearGradient id="art2cape" x2="0" y2="1"><stop stop-color="#ec7065"/><stop offset="1" stop-color="#ffdf9a"/></linearGradient></defs><path fill="url(#art2cape)" d="M0 0H160V100H0Z"/><circle cx="53" cy="40" r="25" fill="#fff1ad"/><path fill="#ffda9d" d="M4 24h31l-9-2h-9zm105 12h48l-26-4-13 3zM4 45h35l-10-2H13z"/><path fill="#b45960" d="M0 49l18 5 19 8H0zm160-7-15 3-24 13-18 4h57z"/><path fill="#306780" d="M0 61h160v39H0z"/><path fill="#ffb66e" d="M18 61h73l-31 4 19 1-25 2 13 2-28 5 9-5-24-1 26-4z"/><path fill="#20445c" d="M0 94l19-9 15 1 11-10 18-3 11-7 28 2 12 13 23 4 23 7v8H0z"/><path fill="#fff1cc" d="M74 35h12l6 35H68zM92 59h11v12H92z"/><path fill="#da4d3f" d="M73 41h14l1 7H72zm-3 15h20l1 7H69zm18 4 6-7h9l5 7z"/><path fill="#1e354d" d="M77 70v-6h5v6zm-8-34v-4h4V22h14v10h4v4zm1-14 9-7v-5h2v5l9 7zM77 50h4v4h-4zm19 13h4v8h-4z"/><path fill="#ffdd7a" d="M76 24h8v8h-8zM62 73l22-5 17 5z"/><path fill="#142b44" d="M0 88l22 4 16-4 9 3 14-11 21-3 17 10 19-3 7 4 23-3 12 5v10H0z"/><path fill="none" stroke="#56374c" stroke-width="1.8" d="M101 15q5-1 7 4 2-5 7-5m4 10q4-1 6 2 1-4 5-4"/></g></g>
+<text x="184" y="195" font-size="18" font-weight="650" fill="#152f47">Extended cut</text>
+<rect x="184" y="216" width="495" height="14" rx="6" fill="#eaf0f6" />
+<rect x="184" y="216" width="478.5" height="14" rx="6" fill="#d29043" />
+<text x="697" y="228" font-size="18" font-weight="650" fill="#152f47">145 min</text>
+<use xlink:href="#skip" transform="translate(800 209.5) scale(1.042)"/>
+<path d="M580 87V241" fill="none" stroke="#165bb5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 5"/>
+<text x="580" y="283" font-size="16" font-weight="600" fill="#165bb5" text-anchor="middle">120 min limit</text>
+</g>
+</svg>

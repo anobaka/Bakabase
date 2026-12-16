@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="291" viewBox="0 0 880 291" role="img" aria-labelledby="title desc">
+<title id="title">视频和字幕成对改名</title>
+<desc id="desc">同时去掉视频和字幕的发布组前缀，得到同名的雾港 S02E03.mkv 和雾港 S02E03.ass。</desc>
+<defs>
+<g id="video"><rect x="1" y="4" width="22" height="16" rx="4" fill="#4275dc"/><path d="M10 8L16.5 12 10 16Z" fill="white"/></g>
+<g id="sub"><rect x="1" y="4" rx="4" width="22" height="16" fill="#8395a8"/><path d="M5 12H9M12 12H19M5 16H15M18 16H19" stroke="white" stroke-width="1.7"/></g>
+<g id="wait"><circle cx="12" cy="12" r="10" stroke="#cb782d" stroke-width="2" stroke-dasharray="4 2" fill="none"/><path d="M12 6V12L16 14" stroke="#aa5715" stroke-linecap="round" stroke-width="2" fill="none"/></g>
+</defs>
+<rect x="1" y="1" width="878" height="289" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<rect x="26" y="28" width="5" height="20" rx="2" fill="#165bb5" />
+<text x="41" y="45" font-size="20" font-weight="700" fill="#152f47">原文件名</text>
+<rect x="513" y="28" width="5" height="20" rx="2" fill="#087359" />
+<text x="528" y="45" font-size="20" font-weight="700" fill="#152f47">改名计划</text>
+<rect x="22" y="70" width="401" height="58" rx="11" fill="#fff" stroke="#d6e1ec" />
+<use xlink:href="#video" transform="translate(39 87) scale(1.000)"/>
+<rect x="73" y="81" width="77" height="36" rx="7" fill="#ffefd6" />
+<text x="111.5" y="105" font-size="17" font-weight="670" fill="#9e4b0b" text-anchor="middle">[发布组]</text>
+<text x="158" y="106" font-size="19" font-weight="620" fill="#152f47">雾港 S02E03.mkv</text>
+<path d="M439 99H493m-7 -7l7 7 -7 7" fill="none" stroke="#5e89b7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="511" y="70" width="346" height="58" rx="11" fill="#fff" stroke="#d6e1ec" />
+<use xlink:href="#video" transform="translate(530 87) scale(1.000)"/>
+<text x="569" y="106" font-size="19" font-weight="650" fill="#087359">雾港 S02E03.mkv</text>
+<rect x="22" y="144" width="401" height="58" rx="11" fill="#fff" stroke="#d6e1ec" />
+<use xlink:href="#sub" transform="translate(39 161) scale(1.000)"/>
+<rect x="73" y="155" width="77" height="36" rx="7" fill="#ffefd6" />
+<text x="111.5" y="179" font-size="17" font-weight="670" fill="#9e4b0b" text-anchor="middle">[发布组]</text>
+<text x="158" y="180" font-size="19" font-weight="620" fill="#152f47">雾港 S02E03.ass</text>
+<path d="M439 173H493m-7 -7l7 7 -7 7" fill="none" stroke="#5e89b7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="511" y="144" width="346" height="58" rx="11" fill="#fff" stroke="#d6e1ec" />
+<use xlink:href="#sub" transform="translate(530 161) scale(1.000)"/>
+<text x="569" y="180" font-size="19" font-weight="650" fill="#087359">雾港 S02E03.ass</text>
+<path d="M24 224h831" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#wait" transform="translate(31 246) scale(1.000)"/>
+<text x="67" y="264" font-size="17" font-weight="550" fill="#455f79">2 项待应用 · 视频和字幕同名，核对之前磁盘文件保持原名。</text>
+</g>
+</svg>

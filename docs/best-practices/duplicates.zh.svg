@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="307" viewBox="0 0 880 307" role="img" aria-labelledby="title desc">
+<title id="title">同名电影的去重候选</title>
+<desc id="desc">《海岸线》同名同年的两个剪辑版需要复核，不同年份的翻拍版被排除。</desc>
+<rect x="1" y="1" width="878" height="305" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<text x="26" y="43" font-size="22" font-weight="700" fill="#152f47">海岸线 · 同名作品复核</text>
+<rect x="545" y="20" width="309" height="32" rx="16" fill="#e5efff" />
+<text x="699.5" y="42" font-size="16" font-weight="650" fill="#165bb5" text-anchor="middle">片名和上映年份都要相同</text>
+<rect x="22" y="68" width="463" height="64" rx="11" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art1"><rect x="31" y="75" width="79" height="50" rx="8"/></clipPath>
+<g clip-path="url(#art1)"><g transform="translate(30.5 75) scale(0.5)"><defs><linearGradient id="art1mist" x2="0" y2="1"><stop stop-color="#7dc8c4"/><stop offset="1" stop-color="#ffebc6"/></linearGradient></defs><path fill="url(#art1mist)" d="M0 0H160V100H0Z"/><circle fill="#ffebbc" cx="60" cy="34" r="18"/><path fill="#67aab0" d="M0 33l19-5 20 13 19 6 26-7 25 3 25-18 26-5v42H0z"/><path fill="#bee0d3" d="M0 26l68 19 25-2 67-11v21H0z"/><path fill="#46818e" d="M0 42l14 5v-5h10v8h6V39h3v11h7v3h63l9-3v-7l7-5 7 5v5h6V36h5v12l23-9v21H0z"/><path stroke="#356675" stroke-width="2" fill="none" d="M7 47V22l21 9H3m15 1v7m127 4V18l-31 12h40m-32 0v5"/><path fill="#488e98" d="M0 54h160v46H0z"/><path fill="#ffd99c" d="M29 54h59L58 58l23 1-39 3 15-4zm16 12 22-2 5 2zm-7 7 29-2 1 2zm15 7h20l-10 2z"/><path stroke="#a2d6ce" stroke-width="2" d="M6 60h22m-5 8h11m80-10h39m-29 8h17M8 85h33m76-3h35M36 91h45"/><path fill="#17415b" d="M50 67l55-2 9-3-9 12H61zm21-16h26v4H71zm8 0V35h2v16zM58 77h50l-14 4-30-1z"/><path fill="#fb8057" d="M56 70h52l-4 5H64zm25-35 11 3-11 3z"/><path fill="#fff0d0" d="M72 54h21l6 12H67z"/><path fill="#25536a" d="M74 56h7v6h-8zm10 0h6l2 6h-8z"/><path stroke="#28516a" stroke-width="1.7" fill="none" d="M40 19q4-1 7 3 2-5 7-5m31 5q4-1 6 3 2-4 6-4"/></g></g>
+<text x="124" y="106" font-size="18" font-weight="700" fill="#152f47">海岸线</text>
+<text x="244" y="106" font-size="18" font-weight="650" fill="#455f79">2016</text>
+<text x="322" y="106" font-size="18" font-weight="500" fill="#152f47">院线版</text>
+<rect x="22" y="144" width="463" height="64" rx="11" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art2"><rect x="31" y="151" width="79" height="50" rx="8"/></clipPath>
+<g clip-path="url(#art2)"><g transform="translate(30.5 151) scale(0.5)"><defs><linearGradient id="art2mist" x2="0" y2="1"><stop stop-color="#7dc8c4"/><stop offset="1" stop-color="#ffebc6"/></linearGradient></defs><path fill="url(#art2mist)" d="M0 0H160V100H0Z"/><circle fill="#ffebbc" cx="60" cy="34" r="18"/><path fill="#67aab0" d="M0 33l19-5 20 13 19 6 26-7 25 3 25-18 26-5v42H0z"/><path fill="#bee0d3" d="M0 26l68 19 25-2 67-11v21H0z"/><path fill="#46818e" d="M0 42l14 5v-5h10v8h6V39h3v11h7v3h63l9-3v-7l7-5 7 5v5h6V36h5v12l23-9v21H0z"/><path stroke="#356675" stroke-width="2" fill="none" d="M7 47V22l21 9H3m15 1v7m127 4V18l-31 12h40m-32 0v5"/><path fill="#488e98" d="M0 54h160v46H0z"/><path fill="#ffd99c" d="M29 54h59L58 58l23 1-39 3 15-4zm16 12 22-2 5 2zm-7 7 29-2 1 2zm15 7h20l-10 2z"/><path stroke="#a2d6ce" stroke-width="2" d="M6 60h22m-5 8h11m80-10h39m-29 8h17M8 85h33m76-3h35M36 91h45"/><path fill="#17415b" d="M50 67l55-2 9-3-9 12H61zm21-16h26v4H71zm8 0V35h2v16zM58 77h50l-14 4-30-1z"/><path fill="#fb8057" d="M56 70h52l-4 5H64zm25-35 11 3-11 3z"/><path fill="#fff0d0" d="M72 54h21l6 12H67z"/><path fill="#25536a" d="M74 56h7v6h-8zm10 0h6l2 6h-8z"/><path stroke="#28516a" stroke-width="1.7" fill="none" d="M40 19q4-1 7 3 2-5 7-5m31 5q4-1 6 3 2-4 6-4"/></g></g>
+<text x="124" y="182" font-size="18" font-weight="700" fill="#152f47">海岸线</text>
+<text x="244" y="182" font-size="18" font-weight="650" fill="#455f79">2016</text>
+<text x="322" y="182" font-size="18" font-weight="500" fill="#152f47">导演版</text>
+<rect x="22" y="220" width="463" height="64" rx="11" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art3"><rect x="31" y="227" width="79" height="50" rx="8"/></clipPath>
+<g clip-path="url(#art3)"><g transform="translate(30.5 227) scale(0.5)"><defs><linearGradient id="art3luna" x2="0" y2="1"><stop stop-color="#392965"/><stop offset="1" stop-color="#db96ce"/></linearGradient></defs><path fill="url(#art3luna)" d="M0 0H160V100H0Z"/><circle fill="#f6bfd1" opacity=".2" cx="100" cy="32" r="29"/><circle fill="#fff1d7" cx="100" cy="32" r="22"/><path fill="#fff1d7" d="m38 11 1 4 4 1-4 1-1 4-1-4-4-1 4-1zm95 11 1 3 3 1-3 1-1 3-1-3-3-1 3-1zM19 30h2v2h-2zm40-7h2v2h-2zm7-12h2v2h-2zm79 4h2v2h-2z"/><path fill="#8463aa" d="M0 47l31-13 28 18 15-9 17 9 34-20 35 18v50H0z"/><path fill="#574686" d="M0 38l21 8 20 15 17-5 30 8 41-16 31-9v61H0z"/><path fill="#393261" d="M0 51l32 15 58 6 28-12 42-8v48H0z"/><path fill="#f29992" d="M48 53h46v20H48z"/><path fill="#ffd791" d="M64 53l15-11 14 11v20H64z"/><path fill="#322b58" d="M50 46V36h5v7l3-2h23l17 14h-6L79 45 66 56H41zm23 27V61h9v12zm-21-14h7v8h-7zm33 0h5v7h-5z"/><path fill="#ff995b" d="M75 63h5v10h-5zM53 60h5v6h-5zm33 0h3v5h-3z"/><path fill="#f9b79e" d="M76 73h6q-19 6-1 9 26 5 31 18H73q19-6-2-13T76 73"/><path fill="#231f47" d="M0 60l21 9-6-1 12-26 12 28-6-2 5 9 23 9-19 1 12 13H0zm160-10-20 16-13-31-10 24 5-2-10 17 5-1-16 7 24 6-9 3 28 11h16z"/></g></g>
+<text x="124" y="258" font-size="18" font-weight="700" fill="#152f47">海岸线</text>
+<text x="244" y="258" font-size="18" font-weight="650" fill="#9e4b0b">2024</text>
+<text x="322" y="258" font-size="18" font-weight="500" fill="#152f47">翻拍版</text>
+<path d="M496 100H505Q513 100 513 108V168Q513 176 505 176H496" fill="none" stroke="#087359" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M513 138H548m-7 -7l7 7 -7 7" fill="none" stroke="#087359" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="564" y="68" width="294" height="140" rx="12" fill="#def4ec" />
+<text x="582" y="107" font-size="19" font-weight="700" fill="#087359">同名同年 · 保留为候选</text>
+<text x="582" y="143" font-size="17" font-weight="500" fill="#152f47">核对片长、音轨和字幕</text>
+<text x="582" y="174" font-size="17" font-weight="500" fill="#152f47">再决定是否保留两个版本</text>
+<path d="M496 252H548m-7 -7l7 7 -7 7" fill="none" stroke="#5e89b7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="564" y="220" width="294" height="64" rx="11" fill="#ffefd6" />
+<text x="582" y="258" font-size="18" font-weight="650" fill="#9e4b0b">年份不同 · 排除</text>
+</g>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="325" viewBox="0 0 880 325" role="img" aria-labelledby="title desc">
+<title id="title">手写简介与网站简介</title>
+<desc id="desc">这部影片优先显示手写简介，手动值为空时才显示 TMDB 简介。其他影片沿用原设置。</desc>
+<rect x="1" y="1" width="878" height="323" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<text x="26" y="43" font-size="22" font-weight="700" fill="#152f47">简介 · 手动优先，空值回退</text>
+<rect x="542" y="19" width="313" height="32" rx="16" fill="#e5efff" />
+<text x="698.5" y="41" font-size="17" font-weight="650" fill="#165bb5" text-anchor="middle">本资源 · 单个属性</text>
+<text x="34" y="95" font-size="18" font-weight="650" fill="#455f79">① 手动</text>
+<text x="310" y="95" font-size="18" font-weight="650" fill="#455f79">② TMDB</text>
+<text x="608" y="95" font-size="18" font-weight="650" fill="#455f79">最终展示</text>
+<rect x="23" y="114" width="260" height="64" rx="10" fill="#def4ec" />
+<text x="153" y="152" font-size="18" font-weight="610" fill="#087359" text-anchor="middle">适合周末重看的海岛故事。</text>
+<rect x="300" y="114" width="260" height="64" rx="10" fill="#fff" stroke="#d6e1ec" />
+<text x="430" y="152" font-size="18" font-weight="490" fill="#455f79" text-anchor="middle">一座灯塔收到神秘信号。</text>
+<rect x="597" y="114" width="260" height="64" rx="10" fill="#def4ec" />
+<text x="727" y="152" font-size="18" font-weight="610" fill="#087359" text-anchor="middle">适合周末重看的海岛故事。</text>
+<path d="M566 146H589m-7 -7l7 7 -7 7" fill="none" stroke="#087359" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="23" y="197" width="260" height="64" rx="10" fill="#fff" stroke="#d6e1ec" />
+<text x="153" y="235" font-size="18" font-weight="490" fill="#455f79" text-anchor="middle">未填写</text>
+<rect x="300" y="197" width="260" height="64" rx="10" fill="#e5efff" />
+<text x="430" y="235" font-size="18" font-weight="610" fill="#165bb5" text-anchor="middle">一座灯塔收到神秘信号。</text>
+<rect x="597" y="197" width="260" height="64" rx="10" fill="#e5efff" />
+<text x="727" y="235" font-size="18" font-weight="610" fill="#165bb5" text-anchor="middle">一座灯塔收到神秘信号。</text>
+<path d="M566 229H589m-7 -7l7 7 -7 7" fill="none" stroke="#165bb5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="440" y="302" font-size="17" font-weight="500" fill="#455f79" text-anchor="middle">只改变这部电影的简介显示顺序，两个来源的值分别保留。</text>
+</g>
+</svg>

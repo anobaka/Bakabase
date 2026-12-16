@@ -36,6 +36,8 @@ Bakabase turns folders of movies, TV shows, anime, comics, novels, audio and art
 
 You can give a show one rating, track each season separately or put favorite episodes on a playlist. Start with what you want to see in the library, then choose which files or folders to import.
 
+[![The same two seasons of Fog Harbor yield one series card, two season cards or four episode cards.](docs/best-practices/seasons.en.svg)](docs/best-practices.en.md#tv-shows-by-series-season-or-episode)
+
 | Your collection | What you can do |
 | --- | --- |
 | Standalone movies, extras and alternate cuts | [Skip extras or pick a cut at playback](docs/best-practices.en.md#movies-and-alternate-cuts) · [Find a sci-fi movie you can finish in two hours](docs/best-practices.en.md#what-to-watch-tonight) |
