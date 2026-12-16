@@ -103,6 +103,7 @@ describe("quick import", () => {
     fireEvent.click(screen.getByText("Arrival"));
     await screen.findByText("quickImport.previewCount 8");
     expect(screen.getByText("quickImport.sampleCount 5")).toBeTruthy();
+    expect(screen.getByTitle("/films/0")).toHaveTextContent(/^0$/);
     expect(screen.getByText("library 7")).toBeTruthy();
     fireEvent.click(screen.getByText("quickImport.saveSync"));
     await screen.findByText("quickImport.resultCount 8");

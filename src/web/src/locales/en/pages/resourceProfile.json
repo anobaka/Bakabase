@@ -165,7 +165,7 @@
   "resourceProfile.scopePriority.customizeTooltip": "Customize value display priority for this property, overriding the global setting",
   "resourceProfile.scopePriority.customLabel": "Custom priority",
   "resourceProfile.scopePriority.resetTooltip": "Reset to use global setting",
-  "resourceProfile.page.description": "Apply shared properties, display names, playback settings and metadata enhancement to matching resources.",
+  "resourceProfile.page.description": "Set display names, linked properties, playback and metadata enhancement for resources that match your filters.",
   "resourceProfile.page.howItWorks": "How do matching profiles work together?",
   "resourceProfile.page.selectedHint": "Configure each area independently. Other matching profiles can supply settings left unspecified here.",
   "resourceProfile.label.profiles": "Profiles",

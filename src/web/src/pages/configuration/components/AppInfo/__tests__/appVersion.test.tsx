@@ -15,6 +15,7 @@ import cnConfiguration from "@/locales/cn/pages/configuration.json";
 import enConfiguration from "@/locales/en/pages/configuration.json";
 import AppUpdateBanner from "@/layouts/BasicLayout/components/AppUpdateBanner";
 import { UpdaterStatus } from "@/sdk/constants";
+import { invalidateVersionCheck } from "@/stores/appVersionChecks";
 import { useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 import { normalizeQuery } from "@/pages/configuration/components/SettingsSection";
 
@@ -35,6 +36,8 @@ const mocks = vi.hoisted(() => ({
   context: {
     mode: 0,
     known: true,
+    optionsReady: true,
+    serverId: "server-a",
     remote: false,
     pure: false,
     localRestarting: false,
@@ -57,12 +60,16 @@ vi.mock("@/sdk/BApi", () => ({
 }));
 vi.mock("@/stores/options", () => ({
   useAppOptionsStore: (selector: (state: unknown) => unknown) =>
-    selector({ data: { enablePreReleaseChannel: mocks.context.enablePreReleaseChannel } }),
+    selector({
+      initialized: mocks.context.optionsReady,
+      data: { enablePreReleaseChannel: mocks.context.enablePreReleaseChannel },
+    }),
 }));
 vi.mock("@/stores/remoteAccess", () => ({
   useRemoteAccessStore: (select: (state: unknown) => unknown) =>
     select({
       context: mocks.context.known ? "known" : "asking",
+      serverId: mocks.context.serverId,
       clientMode: mocks.context.mode,
       isLocal: !mocks.context.remote,
     }),
@@ -222,6 +229,7 @@ const fixture = (query = "") => (
 
 beforeEach(() => {
   vi.clearAllMocks();
+  invalidateVersionCheck();
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 BakabaseDesktop/1.0");
   mocks.check.mockResolvedValue({ code: 0, data: versionInfo() });
   mocks.source.mockResolvedValue({ code: 0, data: { supported: false } });
@@ -230,6 +238,8 @@ beforeEach(() => {
   Object.assign(mocks.context, {
     mode: 0,
     known: true,
+    optionsReady: true,
+    serverId: "server-a",
     remote: false,
     pure: false,
     localRestarting: false,
@@ -904,4 +914,229 @@ describe("desktop update sources", () => {
       expect(screen.getByRole("switch", { name: key("preReleaseChannel") })).toBeEnabled();
     },
   );
+});
+
+describe("automatic update schedule", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    invalidateVersionCheck();
+  });
+
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  const interval = 5 * 60 * 1000;
+  const banner = <AppUpdateBanner collapsed={false} />;
+
+  it("waits for host and settings, and checks again only for a different server or channel", async () => {
+    mocks.context.known = false;
+    mocks.context.optionsReady = false;
+    mocks.check.mockResolvedValue({ code: 0, data: versionInfo({ version: undefined }) });
+    const view = render(<AppUpdateBanner collapsed={false} />);
+
+    await advance(0);
+    expect(mocks.check).not.toHaveBeenCalled();
+    mocks.context.known = true;
+    view.rerender(<AppUpdateBanner collapsed={false} />);
+    expect(mocks.check).not.toHaveBeenCalled();
+    mocks.context.optionsReady = true;
+    view.rerender(<AppUpdateBanner collapsed={false} />);
+    await advance(0);
+    expect(mocks.check).toHaveBeenCalledOnce();
+    mocks.context.serverId = "server-b";
+    view.rerender(<AppUpdateBanner collapsed />);
+    await advance(0);
+    expect(mocks.check).toHaveBeenCalledTimes(2);
+    mocks.context.enablePreReleaseChannel = true;
+    view.rerender(<AppUpdateBanner collapsed />);
+    await advance(0);
+    expect(mocks.check).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not automatically download a failed offer twice, but accepts a later version", async () => {
+    render(banner);
+    await advance(0);
+    expect(mocks.download).toHaveBeenCalledOnce();
+    act(() => useAppUpdaterStateStore.setState({ status: UpdaterStatus.Failed }));
+    await advance(interval);
+    act(() => useAppUpdaterStateStore.setState({ status: UpdaterStatus.Idle }));
+    await advance(0);
+    expect(mocks.download).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "appUpdate.clickToRetry" })).toBeVisible();
+    expect(screen.queryByText(/appUpdate.downloading/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "appUpdate.dismiss" }));
+    await advance(interval);
+    expect(screen.queryByRole("button", { name: "appUpdate.clickToRetry" })).toBeNull();
+    expect(screen.queryByText(/appUpdate.downloading/)).toBeNull();
+    mocks.check.mockResolvedValue({ code: 0, data: versionInfo({ version: "2.4.2" }) });
+    await advance(interval);
+    expect(mocks.download).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([UpdaterStatus.Running, UpdaterStatus.PendingRestart])(
+    "retains the active version on reload after the cooldown with status %s",
+    async (status) => {
+      const view = render(banner);
+
+      await advance(0);
+      view.unmount();
+      const key = "bakabase.version-check.v1";
+      const stored = localStorage.getItem(key)!;
+
+      invalidateVersionCheck();
+      localStorage.setItem(key, stored);
+      await advance(interval * 2);
+      useAppUpdaterStateStore.setState({ status });
+      render(banner);
+      await advance(0);
+      fireEvent.click(screen.getByRole("button", { name: "changelog.view" }));
+      expect(mocks.changelog).toHaveBeenCalledWith("2.4.1", { from: "2.4.0" });
+      expect(mocks.check).toHaveBeenCalledOnce();
+      expect(mocks.download).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("preserves pending release notes and allows an immediate manual check within the cooldown", async () => {
+    const first = render(banner);
+
+    await advance(0);
+    first.unmount();
+    useAppUpdaterStateStore.setState({ status: UpdaterStatus.PendingRestart });
+    render(banner);
+    await advance(0);
+    fireEvent.click(screen.getByRole("button", { name: "changelog.view" }));
+    expect(mocks.changelog).toHaveBeenCalledWith("2.4.1", { from: "2.4.0" });
+    act(() => useAppUpdaterStateStore.setState({ status: UpdaterStatus.Idle }));
+    render(fixture());
+    await advance(0);
+    expect(mocks.check).toHaveBeenCalledOnce();
+    fireEvent.click(checkButton());
+    await advance(0);
+    expect(mocks.check).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([true, false])(
+    "shares a channel switch when its notification arrives first=%s",
+    async (first) => {
+      const view = render(fixture());
+
+      await advance(0);
+      const pending = deferred<CheckResponse>();
+
+      mocks.check.mockReturnValueOnce(pending.promise);
+      let accepted!: () => void;
+
+      mocks.applyPatches.mockImplementationOnce((_api, _patches, done) => {
+        accepted = done;
+      });
+      fireEvent.click(screen.getByRole("switch", { name: key("preReleaseChannel") }));
+      const notify = () => {
+        mocks.context.enablePreReleaseChannel = true;
+        view.rerender(fixture());
+      };
+
+      if (first) notify();
+      act(() => accepted());
+      if (!first) notify();
+      await act(async () =>
+        pending.resolve({ code: 0, data: versionInfo({ version: "2.5.0-beta.2" }) }),
+      );
+      expect(mocks.check).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("2.5.0-beta.2")).toBeVisible();
+    },
+  );
+
+  it("shares the first check with Settings and keeps the original deadline after remounting", async () => {
+    mocks.check.mockResolvedValue({ code: 0, data: versionInfo({ version: undefined }) });
+    const first = render(
+      <>
+        {fixture()}
+        {banner}
+      </>,
+    );
+
+    await advance(0);
+    expect(mocks.check).toHaveBeenCalledOnce();
+    await advance(interval - 100);
+    first.unmount();
+    const second = render(banner);
+
+    await advance(99);
+    expect(mocks.check).toHaveBeenCalledOnce();
+    mocks.check.mockResolvedValue({ code: 0, data: versionInfo() });
+    await advance(1);
+    expect(mocks.check).toHaveBeenCalledTimes(2);
+    expect(mocks.download).toHaveBeenCalledOnce();
+    second.unmount();
+    await advance(interval * 2);
+    expect(mocks.check).toHaveBeenCalledTimes(2);
+  });
+
+  it("restores a check from another window without downloading again or storing private links", async () => {
+    mocks.check.mockResolvedValue({
+      code: 0,
+      data: versionInfo({
+        installers: [{ name: "Installer", url: "https://private.lan/update.exe" } as never],
+      }),
+    });
+    const first = render(banner);
+
+    await advance(0);
+    expect(mocks.download).toHaveBeenCalledOnce();
+    const key = "bakabase.version-check.v1";
+    const stored = localStorage.getItem(key)!;
+
+    expect(stored).not.toContain("private.lan");
+    first.unmount();
+    invalidateVersionCheck();
+    localStorage.setItem(key, stored);
+    render(banner);
+    await advance(interval - 1);
+    expect(mocks.check).toHaveBeenCalledOnce();
+    expect(mocks.download).toHaveBeenCalledOnce();
+  });
+
+  it("keeps failures on the same schedule and resumes after an unavailable network", async () => {
+    mocks.check.mockRejectedValueOnce(new Error("https://private.lan unavailable"));
+    const first = render(banner);
+
+    await advance(0);
+    first.unmount();
+    render(banner);
+    await advance(interval - 1);
+    expect(mocks.check).toHaveBeenCalledOnce();
+    expect(localStorage.getItem("bakabase.version-check.v1")).not.toContain("private.lan");
+    await advance(1);
+    expect(mocks.check).toHaveBeenCalledTimes(2);
+    expect(mocks.download).toHaveBeenCalledOnce();
+  });
+
+  it("does not overlap requests or check again during an update", async () => {
+    const pending = deferred<CheckResponse>();
+
+    mocks.check.mockReturnValueOnce(pending.promise);
+    render(banner);
+    await advance(interval * 2);
+    expect(mocks.check).toHaveBeenCalledOnce();
+    await act(async () => pending.resolve({ code: 0, data: versionInfo() }));
+    act(() => useAppUpdaterStateStore.setState({ status: UpdaterStatus.Running }));
+    await advance(interval * 2);
+    act(() => useAppUpdaterStateStore.setState({ status: UpdaterStatus.PendingRestart }));
+    await advance(interval);
+    expect(mocks.check).toHaveBeenCalledOnce();
+  });
+
+  it("does not poll unsupported installations", async () => {
+    mocks.check.mockResolvedValue({
+      code: 0,
+      data: versionInfo({ version: undefined, updateCheckUnavailable: true }),
+    });
+    render(banner);
+    await advance(interval * 3);
+    expect(mocks.check).toHaveBeenCalledOnce();
+  });
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import "./CompactExplorer.scss";
+
 import type { FileExplorerEntryProps } from "./FileExplorerEntry";
 import type { ExplorerEntry, ExplorerPresentation } from "./entryPresentation";
 import { isExplorerBadgeTarget } from "./entryPresentation";
@@ -1266,7 +1268,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
             file this explorer showed — and no path mapping can change that, because
             there is nothing to map it to.
           */}
-          {!directoryPage && !filesAreElsewhere && (
+          {!directoryPage && !filesAreElsewhere && (!compact || capabilities?.includes("delete")) && (
             <Button
               className={"shrink-0"}
               radius={"none"}

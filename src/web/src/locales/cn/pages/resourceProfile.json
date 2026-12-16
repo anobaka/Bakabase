@@ -165,7 +165,7 @@
   "resourceProfile.scopePriority.customizeTooltip": "为此属性自定义值展示优先级，覆盖全局设置",
   "resourceProfile.scopePriority.customLabel": "自定义优先级",
   "resourceProfile.scopePriority.resetTooltip": "恢复为使用全局设置",
-  "resourceProfile.page.description": "为匹配的资源统一设置关联属性、显示名称、播放方式和元数据增强。",
+  "resourceProfile.page.description": "按条件为已收录的资源设置显示名称、关联属性、播放方式和元数据增强。",
   "resourceProfile.page.howItWorks": "多个方案如何一起生效？",
   "resourceProfile.page.selectedHint": "按用途配置；未设置的项目可由其他匹配方案提供。",
   "resourceProfile.label.profiles": "配置方案",

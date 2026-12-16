@@ -209,11 +209,11 @@
   "menu.resource": "资源",
   "menu.mediaLibrary": "媒体库",
   "menu.mediaLibrary.overview": "概览",
-  "menu.mediaLibrary.setup": "媒体库设置",
-  "menu.mediaLibrary.paths": "路径标记",
+  "menu.mediaLibrary.setup": "收录与归类",
+  "menu.mediaLibrary.paths": "已配置规则",
   "menu.mediaLibraryConfiguration": "媒体库设置",
   "menu.pathMarks": "路径标记",
-  "menu.resourceProfile": "资源配置",
+  "menu.resourceProfile": "资源扩展设置",
   "menu.data": "数据管理",
   "menu.customProperty": "自定义属性",
   "menu.extensionGroup": "文件类型分组",
@@ -489,5 +489,7 @@
   "menu.btDownloads": "BT 下载",
   "common.pagination.jumpTo": "跳至",
   "common.pagination.pageNumber": "目标页码",
-  "common.pagination.go": "跳转"
+  "common.pagination.go": "跳转",
+  "menu.previous.paths": "路径标记",
+  "menu.previous.resourceProfile": "资源配置"
 }

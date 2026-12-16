@@ -8,6 +8,7 @@ import type {
 import type { ManagedMappingTreePage } from "./components/managedMappingTypes";
 
 import { FederationError, federationRequest, jsonBody } from "./transport";
+
 import { trackAnalyticsEvent } from "@/services/Analytics";
 import { ManagedServerOutcome } from "@/sdk/constants";
 
@@ -19,6 +20,20 @@ export interface ManagedDeviceName {
 
 const prefix = "/servers";
 const server = (serverId: string) => `${prefix}/${encodeURIComponent(serverId)}`;
+
+// Devices already re-reads the list after pairing, approval and removal. Share
+// those responses with the menu so it can stay hidden without a polling timer.
+const listeners = new Set<(view: ManagedServersView) => void>();
+let sequence = 0;
+let latestListed = 0;
+
+export function subscribeManagedServerList(listener: (view: ManagedServersView) => void) {
+  listeners.add(listener);
+
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 /**
  * Servers this device manages in full, each shown in this window through a signed
@@ -33,8 +48,21 @@ const server = (serverId: string) => `${prefix}/${encodeURIComponent(serverId)}`
  */
 export const managedServerApi = {
   /** `probe` also asks every server how it is — bounded server-side to a couple of seconds. */
-  list: (probe = false, signal?: AbortSignal) =>
-    federationRequest<ManagedServersView>(probe ? `${prefix}?probe=true` : prefix, { signal }),
+  list: async (probe = false, signal?: AbortSignal) => {
+    const request = ++sequence;
+    const view = await federationRequest<ManagedServersView>(
+      probe ? `${prefix}?probe=true` : prefix,
+      { signal },
+    );
+
+    // A slow probe for a server that was just forgotten must not bring the menu back.
+    if (!signal?.aborted && request > latestListed) {
+      latestListed = request;
+      for (const listener of listeners) listener(view);
+    }
+
+    return view;
+  },
   /**
    * Servers announcing themselves nearby, from their remote-access beacons. Takes a few
    * seconds — it listens rather than asks.
@@ -51,12 +79,14 @@ export const managedServerApi = {
   pair: async (address: string, code?: string) => {
     const method = code ? "code" : "request";
     const started = performance.now();
+
     trackAnalyticsEvent("pairing_started", { method });
     try {
       const result = await federationRequest<ManagedServerPairing>(
         `${prefix}/pair`,
         jsonBody(code ? { address, code } : { address }),
       );
+
       trackAnalyticsEvent("pairing_result", {
         method,
         duration_ms: performance.now() - started,
@@ -67,6 +97,7 @@ export const managedServerApi = {
               ? "pending"
               : "failed",
       });
+
       return result;
     } catch (error) {
       trackAnalyticsEvent("pairing_result", {

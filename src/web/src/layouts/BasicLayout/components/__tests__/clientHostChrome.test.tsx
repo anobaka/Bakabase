@@ -21,6 +21,9 @@ vi.mock("@/sdk/BApi", () => ({
     },
   },
 }));
+vi.mock("@/stores/options", () => ({
+  useAppOptionsStore: (select: (state: unknown) => unknown) => select({ data: {} }),
+}));
 vi.mock("@/core/clientApi", () => ({
   LOCAL_SWITCHER_TARGET: "local",
   clientApi: { status: vi.fn() },
@@ -170,9 +173,27 @@ describe("the sidebar's update banner", () => {
     expect(BApi.updater.startUpdatingApp).not.toHaveBeenCalled();
   });
 
+  it("waits for a reliable server identity and never guesses the console is local", async () => {
+    renderChrome();
+    await act(async () => {});
+    expect(BApi.updater.getNewAppVersion).not.toHaveBeenCalled();
+    act(() => useRemoteAccessStore.setState({ context: "unknown", initialized: true }));
+    expect(BApi.updater.getNewAppVersion).not.toHaveBeenCalled();
+    act(() =>
+      useRemoteAccessStore.setState({
+        context: "known",
+        initialized: true,
+        clientMode: ClientMode.PureClient,
+        isLocal: false,
+      }),
+    );
+    expect(BApi.updater.getNewAppVersion).not.toHaveBeenCalled();
+  });
+
   it("is the desktop app's own updater in its own window", async () => {
     useRemoteAccessStore.setState({
       initialized: true,
+      context: "known",
       isLocal: true,
       clientMode: ClientMode.AllInOne,
     });

@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router-dom";
 import {
   LuHelpCircle,
   LuMoon,
@@ -15,6 +16,7 @@ import MainMenu from "./components/AntdMenu";
 import ServerSwitcher from "./components/ServerSwitcher";
 import styles from "./index.module.scss";
 
+import { useMediaQuery } from "@/features/federation/map/useMediaQuery";
 import AppUpdateBanner from "@/layouts/BasicLayout/components/AppUpdateBanner";
 import ResourceUsage from "@/layouts/BasicLayout/components/ResourceUsage";
 import { Button, Popover } from "@/components/bakaui";
@@ -33,7 +35,15 @@ const toolRow = "h-8 w-full justify-start gap-2 rounded-md px-2 text-xs";
 export default function Navigation() {
   const { t } = useTranslation();
   const { isDarkMode } = useBakabaseContext();
-  const collapsed = useUiOptionsStore((s) => !!s.data.isMenuCollapsed);
+  const savedCollapsed = useUiOptionsStore((s) => !!s.data.isMenuCollapsed);
+  const narrow = useMediaQuery("(max-width: 639px)");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const { pathname } = useLocation();
+  const collapsed = narrow ? !mobileOpen : savedCollapsed;
+
+  useLayoutEffect(() => {
+    setMobileOpen(false);
+  }, [pathname, narrow]);
   const [helpVisible, setHelpVisible] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [savingCollapse, setSavingCollapse] = useState(false);
@@ -53,6 +63,13 @@ export default function Navigation() {
 
   const toggleCollapsed = async () => {
     restoreToggleFocus.current = true;
+    // A narrow window needs room for the page. Never overwrite the desktop preference.
+    if (narrow) {
+      setMoreOpen(false);
+      setMobileOpen(!mobileOpen);
+
+      return;
+    }
     setSavingCollapse(true);
     try {
       const options = { isMenuCollapsed: !collapsed };

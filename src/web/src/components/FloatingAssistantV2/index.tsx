@@ -185,6 +185,7 @@ const FloatingAssistantV2: React.FC = () => {
       {isDocked && (
         <div
           className="baka-dock-hitbox"
+          data-edge={machine.dockedEdge}
           style={getDockHitboxStyle(machine.dockedEdge, position)}
           onMouseEnter={handleMouseEnter}
         />

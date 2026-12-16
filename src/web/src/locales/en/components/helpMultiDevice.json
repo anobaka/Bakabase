@@ -82,7 +82,7 @@
   "helpCenter.multiDevice.browse.card.coverage.desc": "Cached metadata remains searchable while a device is offline. File access and edits require the owner online; sync status shows whether metadata needs refreshing.",
   "helpCenter.multiDevice.browse.boundary": "Metadata management needs no path mappings. Local apps need a valid mapped path or a stream they support to open files.",
   "helpCenter.multiDevice.switch.headline": "Manage several devices in one place",
-  "helpCenter.multiDevice.switch.intro": "Desktop apps and headless servers can both be managers. Managed resources use the normal resource page and filters. Device management holds connections and mappings. The window switcher below is an additional desktop feature for opening a managed device’s full interface.",
+  "helpCenter.multiDevice.switch.intro": "Desktop apps and headless servers can both be managers. Managed resources use the normal resource page and filters. Device management holds connections and mappings. Once you add a managed device in the desktop app, the switcher above the left menu opens its full interface.",
   "helpCenter.multiDevice.switch.mock.window": "Bakabase on the desktop PC",
   "helpCenter.multiDevice.switch.mock.listLabel": "Devices this window can show",
   "helpCenter.multiDevice.switch.mock.ownUi": "{{name}}: its own interface",

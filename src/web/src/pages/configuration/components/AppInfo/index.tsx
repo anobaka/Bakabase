@@ -1,18 +1,15 @@
 "use client";
 
-import type {
-  BakabaseInfrastructuresComponentsAppModelsResponseModelsAppInfo,
-  BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo,
-} from "@/sdk/Api";
-import type { UpdateErrorMessageKey } from "@/utils/describeUpdateError";
+import type { BakabaseInfrastructuresComponentsAppModelsResponseModelsAppInfo } from "@/sdk/Api";
 import type { SettingItem } from "@/pages/configuration/components/SettingsSection";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React from "react";
 import { useTranslation } from "react-i18next";
 
 import AppVersionPanel from "./AppVersionPanel";
 import { useUpdateSourceSetting } from "./UpdateSourceEditor";
 
+import { useAppVersionCheck } from "@/stores/appVersionChecks";
 import { Switch } from "@/components/bakaui";
 import { startAppUpdate, useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 import { useIsPureClient, useIsRemoteClient, useRemoteAccessStore } from "@/stores/remoteAccess";
@@ -36,8 +33,6 @@ interface AppInfoProps {
 
 const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
   const { t } = useTranslation();
-  const [newVersion, setNewVersion] =
-    useState<BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo>();
   const appUpdaterState = useAppUpdaterStateStore((state) => state);
   const appOptions = useAppOptionsStore((state) => state.data);
   // Every value in this section is forwarded, so in the desktop app showing a server it
@@ -61,59 +56,10 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
     pendingRestart: appUpdaterState.status === UpdaterStatus.PendingRestart,
   });
 
-  const [checking, setChecking] = useState(true);
-  const [checkErrorKey, setCheckError] = useState<
-    UpdateErrorMessageKey | "configuration.appInfo.failedToGetLatestVersion"
-  >();
-  const checkRequestRef = useRef(0);
-  const checkingRef = useRef(false);
-
-  const checkNewAppVersion = useCallback(async (supersede = false) => {
-    // Normal checks cannot be started twice; a saved channel change must be able
-    // to replace an in-flight check for the previous channel.
-    if (checkingRef.current && !supersede) return;
-
-    const request = ++checkRequestRef.current;
-
-    checkingRef.current = true;
-    setChecking(true);
-    setCheckError(undefined);
-    try {
-      const response = await BApi.updater.getNewAppVersion({ showErrorToast: false });
-
-      if (request !== checkRequestRef.current) return;
-
-      if (response.code || !response.data) {
-        setCheckError(
-          describeUpdateError(response.message)?.messageKey ??
-            "configuration.appInfo.failedToGetLatestVersion",
-        );
-      } else {
-        setNewVersion(response.data);
-      }
-    } catch (error) {
-      if (request !== checkRequestRef.current) return;
-
-      setCheckError(
-        describeUpdateError(error)?.messageKey ?? "configuration.appInfo.failedToGetLatestVersion",
-      );
-    } finally {
-      if (request === checkRequestRef.current) {
-        checkingRef.current = false;
-        setChecking(false);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    setNewVersion(undefined);
-    void checkNewAppVersion();
-
-    return () => {
-      ++checkRequestRef.current;
-      checkingRef.current = false;
-    };
-  }, [checkNewAppVersion, appUpdaterState.sourceRevision]);
+  const { checking, newVersion, checkErrorKey, checkNow } = useAppVersionCheck(
+    appUpdaterState.sourceRevision,
+    false,
+  );
 
   const betaLabel = t<string>("configuration.appInfo.preReleaseChannel");
   const items: SettingItem[] = [
@@ -149,7 +95,7 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
           status={appUpdaterState.status}
           updateErrorKey={describeUpdateError(appUpdaterState.error)?.messageKey}
           version={appInfo.coreVersion}
-          onCheck={() => void checkNewAppVersion()}
+          onCheck={() => void checkNow()}
           onDownload={() => void startAppUpdate(t)}
           onRestart={() => {
             if (isRemoteClient) {
@@ -184,7 +130,7 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
             applyPatches(
               BApi.options.patchAppOptions,
               { enablePreReleaseChannel: checked },
-              () => void checkNewAppVersion(true),
+              () => void checkNow(checked),
             )
           }
         />
