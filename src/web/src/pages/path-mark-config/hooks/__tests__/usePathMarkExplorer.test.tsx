@@ -22,6 +22,7 @@ vi.mock("react-i18next", () => ({
     t: (key: string, options?: { name?: string }) => options?.name ?? key,
   }),
 }));
+vi.mock("../../components/CopyMarks", () => ({ default: () => null }));
 vi.mock("../../components/MarkConfigModal", () => ({ default: () => null }));
 vi.mock("../../components/DeletePathMarkModal", () => ({ default: () => null }));
 vi.mock("../../components/MarkTransferDestination", () => ({ default: () => null }));
@@ -81,6 +82,36 @@ describe("path mark explorer integration", () => {
     const props = inspector(explorer.renderInspector({ selectedEntries: [], directory }));
     expect(props.marks.map((rule) => rule.id)).toEqual([1]);
     expect(props.items).toEqual([{ entry: directory, path }]);
+  });
+
+  it("tracks each saved mark independently in both the row and inspector across live updates", () => {
+    const a = { ...mark(1, path), syncStatus: PathMarkSyncStatus.Pending };
+    const b = mark(2, path);
+    const { result } = renderHook(() => usePathMarkExplorer({ allMarks: [a, b], onChanged: vi.fn() }));
+    const badges = () => result.current.getEntryBadges(entry(path));
+    const details = () => {
+      const props = inspector(result.current.renderInspector({ selectedEntries: [entry(path)] }));
+
+      return props.marks.map(props.actions.describe);
+    };
+
+    expect(badges()[0].pending).toBeUndefined();
+    expect(badges()[0].syncStatus).toEqual({ state: "pending", label: "pathMarkConfig.action.pendingSync" });
+    expect(details()[0].syncStatus).toEqual(badges()[0].syncStatus);
+    act(() => usePathMarksStore.getState().updateMark({ ...a, syncStatus: PathMarkSyncStatus.Syncing }));
+    expect(badges()[0].syncStatus?.state).toBe("syncing");
+    expect(details()[0].syncStatus?.state).toBe("syncing");
+    expect(badges()[1].syncStatus).toBeUndefined();
+    expect(details()[1].syncStatus).toBeUndefined();
+    act(() => {
+      usePathMarksStore.getState().updateMark({ ...a, syncStatus: PathMarkSyncStatus.Failed, syncError: "offline" });
+    });
+    expect(badges()[0].syncStatus?.state).toBe("failed");
+    expect(badges()[0].title).toContain("offline");
+    expect(badges()[0].title).toContain("common.label.resource");
+    act(() => usePathMarksStore.getState().updateMark({ ...a, syncStatus: PathMarkSyncStatus.Synced }));
+    expect(badges()[0].syncStatus).toBeUndefined();
+    expect(details()[0].syncStatus).toBeUndefined();
   });
 
   it("keeps the editor open and shows a translated warning on duplicate creation", async () => {

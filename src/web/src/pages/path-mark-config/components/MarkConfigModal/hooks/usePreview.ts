@@ -27,6 +27,7 @@ export const usePreview = (
   debounceMs: number = 500,
   rootPaths?: string[],
 ) => {
+  const [allMatches, setAllMatches] = useState<PathMarkPreviewResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<PathMarkPreviewResult[]>([]);
   const [resultsByPath, setResultsByPath] = useState<PreviewResultsByPath[]>([]);
@@ -54,6 +55,7 @@ export const usePreview = (
     if (effectivePaths.length === 0 || !hasValidConfig) {
       setLoading(false);
       setError(null);
+      setAllMatches([]);
       setResults([]);
       setResultsByPath([]);
       setMatchedPathCount(undefined);
@@ -66,6 +68,7 @@ export const usePreview = (
     const controller = new AbortController();
 
     setLoading(true);
+    setAllMatches([]);
     setMatchedPathCount(undefined);
     setError(null);
     const timeout = setTimeout(async () => {
@@ -88,14 +91,21 @@ export const usePreview = (
               { signal: controller.signal, showErrorToast: false },
             );
 
+            if (!active) return;
             if (!rsp.code && rsp.data) {
               matchCount += rsp.data.length;
+              if (effectivePaths.length === 1) setAllMatches(rsp.data);
               const pathResults = rsp.data.slice(0, 5);
 
               allResults.push(...pathResults);
               allResultsByPath.push({ path, results: pathResults });
             } else {
-              previewError = rsp.message || "pathMarkConfig.error.previewFailed";
+              if (rsp.code === 422) previewError = "pathMarkGuide.invalidRegex";
+              else if (previewError !== "pathMarkGuide.invalidRegex")
+                previewError =
+                  rsp.code === 404
+                    ? "pathMarkGuide.inaccessible"
+                    : rsp.message || "pathMarkConfig.error.previewFailed";
             }
           }),
         );
@@ -110,6 +120,7 @@ export const usePreview = (
       } catch (err) {
         if (!active) return;
         setError(err instanceof Error ? err.message : "pathMarkConfig.error.previewFailed");
+        setAllMatches([]);
         setResults([]);
         setResultsByPath([]);
       } finally {
@@ -127,6 +138,7 @@ export const usePreview = (
   return {
     loading,
     results,
+    allMatches,
     resultsByPath,
     matchedPathCount,
     error,

@@ -132,6 +132,7 @@
   "ControlManagedResourceProcessingWorker": ["Control managed resource processing worker.", "控制受管资源处理工作器。"],
   "ControlResourceProcessing": ["Control resource processing.", "控制资源处理任务。"],
   "CopyEntries": ["Copy entries.", "复制文件系统条目。"],
+  "CopyPathMarks": ["Preview path mark copies or apply a reviewed set of copies to existing directories.", "预览批量复制路径标记，或将核对后的标记复制到已有目录。"],
   "CorrectAcquisitionSourceAccessCode": ["Correct acquisition source access code.", "更正来源链接的提取码。"],
   "CountPendingResourceMatchSuggestions": ["Count pending resource match suggestions.", "统计待确认的资源匹配建议。"],
   "CreateAcquisition": ["Create acquisition.", "创建获取任务。"],

@@ -13,27 +13,33 @@ type ExtensionGroup = {
 };
 
 type Props = {
+  groups?: ExtensionGroup[];
   value?: number[];
   onSelectionChange?: (ids: number[]) => void;
   size?: "sm" | "md" | "lg";
   className?: string;
 };
-const ExtensionGroupSelect = ({ value = [], onSelectionChange, size, className }: Props) => {
+const ExtensionGroupSelect = ({
+  value = [],
+  onSelectionChange,
+  size,
+  className,
+  groups,
+}: Props) => {
   const { t } = useTranslation();
   const [extensionGroups, setExtensionGroups] = useState<ExtensionGroup[]>([]);
 
-  // console.log(extensionGroups, value);
-
   useEffect(() => {
+    if (groups) return;
     BApi.extensionGroup.getAllExtensionGroups().then((res) => {
       setExtensionGroups(res.data ?? []);
     });
-  }, []);
+  }, [groups]);
 
   return (
     <Select
       className={className}
-      dataSource={extensionGroups?.map((l) => ({
+      dataSource={(groups ?? extensionGroups).map((l) => ({
         label: extensionGroupName(l.name, t),
         value: l.id.toString(),
       }))}

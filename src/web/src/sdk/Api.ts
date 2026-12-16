@@ -1280,6 +1280,27 @@ export interface BakabaseAbstractionsModelsInputMediaLibraryV2PatchInputModel {
   templateId?: number;
 }
 
+export interface BakabaseAbstractionsModelsInputPathMarkCopyInputModel {
+  items: BakabaseAbstractionsModelsInputPathMarkCopyItem[];
+  previewOnly: boolean;
+  revision?: string;
+  confirmConflicts: boolean;
+}
+
+export interface BakabaseAbstractionsModelsInputPathMarkCopyItem {
+  targetPath: string;
+  /** [1: Resource, 2: Property, 3: MediaLibrary] */
+  type: BakabaseAbstractionsModelsDomainConstantsPathMarkType;
+  configJson: string;
+  /** @format int32 */
+  priority: number;
+  /** @format int32 */
+  expiresInSeconds?: number;
+  /** @format int32 */
+  sourceId?: number;
+  sourcePath?: string;
+}
+
 export interface BakabaseAbstractionsModelsInputPathMarkExampleInputModel {
   matchedPaths: string[];
   createLayerRule: boolean;
@@ -1513,6 +1534,18 @@ export interface BakabaseAbstractionsModelsViewMediaLibraryTemplateImportConfigu
   noNeedToConfigure: boolean;
   uniqueCustomProperties?: BakabaseAbstractionsModelsDomainProperty[];
   uniqueExtensionGroups?: BakabaseAbstractionsModelsDomainExtensionGroup[];
+}
+
+export interface BakabaseAbstractionsModelsViewPathMarkCopyResult {
+  rows: BakabaseAbstractionsModelsViewPathMarkCopyRow[];
+  revision: string;
+  previewChanged: boolean;
+  /** @format int32 */
+  createdCount: number;
+}
+
+export interface BakabaseAbstractionsModelsViewPathMarkCopyRow {
+  status: string;
 }
 
 export interface BakabaseAbstractionsModelsViewPathMarkExampleMatch {
@@ -13902,6 +13935,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstract
   code: number;
   message?: string;
   data?: BakabaseAbstractionsModelsViewMediaLibraryTemplateImportConfigurationViewModel;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewPathMarkCopyResult {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseAbstractionsModelsViewPathMarkCopyResult;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewPathMarkExamplePreview {
@@ -39669,6 +39709,58 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
     addPathMarksUrl: () => {
       const baseUrl = this.baseUrl || "";
       let path = `/path-mark/batch`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags PathMark
+     * @name CopyPathMarks
+     * @request POST:/path-mark/copy
+     */
+    copyPathMarks: (
+      data: BakabaseAbstractionsModelsInputPathMarkCopyInputModel,
+      query?: {
+        targetRoot?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewPathMarkCopyResult,
+        any
+      >({
+        path: `/path-mark/copy`,
+        method: "POST",
+        query: query,
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for copyPathMarks
+     * @name copyPathMarksUrl
+     */
+    copyPathMarksUrl: (query?: {
+        targetRoot?: string;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/path-mark/copy`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
 
       return baseUrl + path;
     },

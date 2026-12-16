@@ -16,7 +16,10 @@ import {
 } from "@/sdk/constants";
 
 type Props = {
-  mark: BakabaseAbstractionsModelsDomainPathMark;
+  mark: Pick<
+    BakabaseAbstractionsModelsDomainPathMark,
+    "configJson" | "type" | "property" | "mediaLibrary" | "mediaLibraries"
+  >;
   className?: string;
   /** Mark type label (e.g., "Resource", "Property", "Media Library") */
   label?: string;
@@ -133,7 +136,11 @@ const MarkDescription = ({ mark, className, label, priority }: Props) => {
             parts.push(`${prefix}${t("markDescription.value.legacyRegex", { regex: valueRegex })}`);
           } else if (mode === PathMatchMode.Regex && valueRegex) {
             parts.push(`${prefix}${t("markDescription.value.regex", { base, regex: valueRegex })}`);
-          } else if (mode === PathMatchMode.Layer && valueLayer != null && Number.isInteger(valueLayer)) {
+          } else if (
+            mode === PathMatchMode.Layer &&
+            valueLayer != null &&
+            Number.isInteger(valueLayer)
+          ) {
             if (resourceBase && valueLayer > 0) parts.push(t("markDescription.invalid"));
             else
               parts.push(

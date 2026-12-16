@@ -18,10 +18,21 @@ export type MarkConfigModalProps = {
   /** Root paths for preview matching (multiple paths) - takes precedence over rootPath */
   rootPaths?: string[];
   onResourceChangeSaved?: () => void;
+  onCopyFrom?: () => void;
+  allowTypeChange?: boolean;
   onSave?: (mark: BakabaseAbstractionsModelsDomainPathMark) => Promise<void | boolean> | void;
 } & DestroyableProps;
 
+export type QuickMatch = {
+  level: number | "all";
+  includeChildren?: boolean;
+  nameMode: "any" | "equals" | "contains" | "excludes" | "starts" | "ends" | "digits";
+  text: string;
+};
+
 export interface MarkConfig {
+  /** Editor-only shorthand, compiled into the existing layer or regex fields. */
+  quick?: QuickMatch;
   unreadable?: boolean;
   matchMode: PathMatchMode;
   layer?: number;

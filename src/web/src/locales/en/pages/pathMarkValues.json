@@ -1,0 +1,17 @@
+{
+  "pathMarkValues.property.title": "How should the property be filled in?",
+  "pathMarkValues.library.title": "Which library should resources go to?",
+  "pathMarkValues.property.fixed": "Fixed value",
+  "pathMarkValues.library.fixed": "Choose libraries",
+  "pathMarkValues.property.dynamic": "Value from path",
+  "pathMarkValues.library.dynamic": "Library name from path",
+  "pathMarkValues.quick.parent": "Parent folder",
+  "pathMarkValues.quick.self": "Resource name",
+  "pathMarkValues.quick.mark": "Marked item name",
+  "pathMarkValues.quick.first": "First level below the mark",
+  "pathMarkValues.hint.parent": "Use the name of each resource’s parent folder.",
+  "pathMarkValues.hint.self": "Use each resource’s own name, including the extension for files.",
+  "pathMarkValues.hint.mark": "Use the name of the marked file or folder for all matching resources.",
+  "pathMarkValues.hint.first": "Use the first file or folder name below the mark on each resource’s path.",
+  "pathMarkValues.library.autoCreate": "Sync creates a library if there is no existing library with that name."
+}

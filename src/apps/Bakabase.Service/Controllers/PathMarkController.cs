@@ -1,5 +1,7 @@
 using Bakabase.Service.Services.Telemetry;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -112,6 +114,13 @@ public partial class PathMarkController(IPathMarkService service, IPathMarkSyncS
         return BaseResponseBuilder.Ok;
     }
 
+    [HttpPost("copy")]
+    [Bakabase.Service.Components.RemoteAccess.RemoteAccessible(PathParameters = [nameof(targetRoot)])]
+    [SwaggerOperation(OperationId = "CopyPathMarks")]
+    public async Task<SingletonResponse<PathMarkCopyResult>> CopyMarks([FromQuery] string targetRoot,
+        [FromBody] PathMarkCopyInputModel input, CancellationToken ct) =>
+        new(await service.CopyMarks(targetRoot, input, ct));
+
     [HttpGet("by-example")]
     [Bakabase.Service.Components.RemoteAccess.RemoteAccessible(PathParameters = [nameof(rootPath), nameof(samplePath)])]
     [SwaggerOperation(OperationId = "PreviewPathMarkExample")]
@@ -136,7 +145,10 @@ public partial class PathMarkController(IPathMarkService service, IPathMarkSyncS
     [SwaggerOperation(OperationId = "PreviewResourceMarkChange")]
     public async Task<SingletonResponse<ResourceMarkChangePreview>> PreviewResourceChange(int id,
         [FromBody] ResourceMarkChangePreviewRequest request, CancellationToken ct)
-        => new(data: await service.PreviewResourceChange(id, request.ConfigJson, ct));
+    {
+        try { return new(data: await service.PreviewResourceChange(id, request.ConfigJson, ct)); }
+        catch (RegexParseException) { return new(422, "Invalid regular expression."); }
+    }
 
     [HttpPut("{id:int}/resource-change")]
     [SwaggerOperation(OperationId = "ApplyResourceMarkChange")]
@@ -220,8 +232,21 @@ public partial class PathMarkController(IPathMarkService service, IPathMarkSyncS
     public async Task<ListResponse<PathMarkPreviewResult>> PreviewMatchedPaths([FromBody] PathMarkPreviewRequest request,
         CancellationToken ct)
     {
-        var results = await service.PreviewMatchedPaths(request, ct);
-        return new ListResponse<PathMarkPreviewResult>(results);
+        try
+        {
+            var results = await service.PreviewMatchedPaths(request, ct);
+            if (results.Count == 0 && !System.IO.File.Exists(request.Path))
+            {
+                // Only probe the selected root, after the storage policy check in the service.
+                _ = Directory.EnumerateFileSystemEntries(request.Path).Any();
+            }
+            return new(results);
+        }
+        catch (RegexParseException) { return new(422, "Invalid regular expression."); }
+        catch (System.Exception error) when (error is IOException or System.UnauthorizedAccessException)
+        {
+            return new(404, "The selected path is unavailable.");
+        }
     }
 
     /// <summary>

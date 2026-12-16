@@ -1,5 +1,7 @@
 import type { MarkConfig } from "./types";
 
+import { asQuickMatch, quickNeedsText } from "./guided";
+
 import {
   PathMarkType,
   PathMatchMode,
@@ -109,7 +111,7 @@ export const parseMarkConfig = (configJson?: string, markType?: PathMarkType): M
     const isNewMark = configJson === undefined;
     const config: RawMarkConfig = isNewMark ? {} : readMarkConfig(configJson, markType);
 
-    return {
+    const result: MarkConfig = {
       matchMode: config.matchMode ?? PathMatchMode.Layer,
       unreadable:
         !isNewMark &&
@@ -145,6 +147,14 @@ export const parseMarkConfig = (configJson?: string, markType?: PathMarkType): M
       layerToMediaLibrary: config.layerToMediaLibrary ?? 0,
       regexToMediaLibrary: config.regexToMediaLibrary ?? "",
     };
+
+    if (markType != null && result.matchMode === PathMatchMode.Regex) {
+      const quick = asQuickMatch(result, markType);
+
+      if (quick) result.quick = quick;
+    }
+
+    return result;
   } catch {
     return {
       unreadable: true,
@@ -190,6 +200,18 @@ export const hasValidValueExtractor = (config: MarkConfig, markType: PathMarkTyp
 export const hasValidPropertyValueExtractor = hasValidValueExtractor;
 
 export const getPreviewConfigurationHint = (config: MarkConfig, markType: PathMarkType) => {
+  if (config.quick && quickNeedsText(config.quick) && !config.quick.text.trim())
+    return "pathMarkGuide.enterName";
+  if (config.quick && quickNeedsText(config.quick) && config.quick.text.includes("/"))
+    return "pathMarkGuide.onlyName";
+  if (config.matchMode === PathMatchMode.Regex && !config.regex?.trim())
+    return "pathMarkGuide.enterRegex";
+  if (
+    config.matchMode === PathMatchMode.Layer &&
+    config.layer != null &&
+    !Number.isInteger(config.layer)
+  )
+    return "pathMarkGuide.enterLayer";
   if (
     markType === PathMarkType.MediaLibrary &&
     (config.mediaLibraryValueType ?? PropertyValueType.Fixed) === PropertyValueType.Fixed

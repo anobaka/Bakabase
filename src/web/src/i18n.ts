@@ -40,6 +40,10 @@ import enPostParser from "@/locales/en/pages/postParser.json";
 import enPostMedia from "@/locales/en/components/postMedia.json";
 import enPathMarks from "@/locales/en/pages/pathMarks.json";
 import enPathMarkConfig from "@/locales/en/pages/pathMarkConfig.json";
+import enPathMarkValues from "@/locales/en/pages/pathMarkValues.json";
+import enPathMarkGuided from "@/locales/en/pages/pathMarkGuided.json";
+import enPathMarkSample from "@/locales/en/pages/pathMarkSample.json";
+import enPathMarkCopy from "@/locales/en/pages/pathMarkCopy.json";
 import enComparisonPreferences from "@/locales/en/pages/comparisonPreferences.json";
 import enComparison from "@/locales/en/pages/comparison.json";
 import enClientPathMapping from "@/locales/en/pages/clientPathMapping.json";
@@ -137,6 +141,10 @@ import cnPostParser from "@/locales/cn/pages/postParser.json";
 import cnPostMedia from "@/locales/cn/components/postMedia.json";
 import cnPathMarks from "@/locales/cn/pages/pathMarks.json";
 import cnPathMarkConfig from "@/locales/cn/pages/pathMarkConfig.json";
+import cnPathMarkValues from "@/locales/cn/pages/pathMarkValues.json";
+import cnPathMarkGuided from "@/locales/cn/pages/pathMarkGuided.json";
+import cnPathMarkSample from "@/locales/cn/pages/pathMarkSample.json";
+import cnPathMarkCopy from "@/locales/cn/pages/pathMarkCopy.json";
 import cnComparisonPreferences from "@/locales/cn/pages/comparisonPreferences.json";
 import cnComparison from "@/locales/cn/pages/comparison.json";
 import cnClientPathMapping from "@/locales/cn/pages/clientPathMapping.json";
@@ -234,6 +242,10 @@ const enResources = {
   ...enPostMedia,
   ...enPathMarks,
   ...enPathMarkConfig,
+  ...enPathMarkValues,
+  ...enPathMarkGuided,
+  ...enPathMarkSample,
+  ...enPathMarkCopy,
   ...enComparison,
   ...enComparisonPreferences,
   ...enClientPathMapping,
@@ -331,6 +343,10 @@ const cnResources = {
   ...cnPostMedia,
   ...cnPathMarks,
   ...cnPathMarkConfig,
+  ...cnPathMarkValues,
+  ...cnPathMarkGuided,
+  ...cnPathMarkSample,
+  ...cnPathMarkCopy,
   ...cnComparison,
   ...cnComparisonPreferences,
   ...cnClientPathMapping,

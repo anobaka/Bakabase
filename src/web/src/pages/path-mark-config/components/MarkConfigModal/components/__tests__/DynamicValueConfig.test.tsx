@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import DynamicValueConfig from "../DynamicValueConfig";
+import GuidedValueConfig from "../GuidedValueConfig";
 import { hasValidValueExtractor } from "../../utils";
 
 import {
@@ -15,6 +16,11 @@ import {
   PropertyValueType,
 } from "@/sdk/constants";
 import translations from "@/locales/en/pages/pathMarkConfig.json";
+import valueLabels from "@/locales/en/pages/pathMarkValues.json";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
 
 vi.mock("@/components/bakaui", () => ({
   RadioGroup: ({
@@ -104,7 +110,8 @@ vi.mock("@/components/bakaui", () => ({
   ),
 }));
 
-const t = (key: string) => (translations as Record<string, string>)[key] ?? key;
+const labels: Record<string, string> = { ...translations, ...valueLabels };
+const t = (key: string) => labels[key] ?? key;
 const Harness = ({ markType, initial }: { markType: PathMarkType; initial: MarkConfig }) => {
   const [config, setConfig] = useState(initial);
 
@@ -200,4 +207,142 @@ it("keeps migrated full-path regexes until the user explicitly converts them", (
     valueBasePath: PathMarkValueBasePath.ResourcePath,
     valueMatchMode: PathMatchMode.Regex,
   });
+});
+
+function GuidedEditor({
+  markType,
+  draft,
+}: {
+  markType: PathMarkType.Property | PathMarkType.MediaLibrary;
+  draft: MarkConfig;
+}) {
+  const [current, set] = useState(draft);
+
+  return (
+    <>
+      <GuidedValueConfig
+        config={current}
+        markType={markType}
+        t={t}
+        updateConfig={(patch) => set((previous) => ({ ...previous, ...patch }))}
+      >
+        <span>Fixed editor</span>
+      </GuidedValueConfig>
+      <output data-testid="config">{JSON.stringify(current)}</output>
+    </>
+  );
+}
+
+const draft = () => JSON.parse(screen.getByTestId("config").textContent!) as MarkConfig;
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+describe.each([PathMarkType.Property, PathMarkType.MediaLibrary] as const)(
+  "guided mark values, type %s",
+  (markType) => {
+    const library = markType === PathMarkType.MediaLibrary;
+    const typeKey = library ? "mediaLibraryValueType" : "valueType";
+    const layerKey = library ? "layerToMediaLibrary" : "valueLayer";
+    const regexKey = library ? "regexToMediaLibrary" : "valueRegex";
+    const scope = library ? "library" : "property";
+    const saved: MarkConfig = {
+      matchMode: PathMatchMode.Regex,
+      regex: "^comics/",
+      fixedValue: "initial",
+      propertyId: 5,
+      mediaLibraryIds: [1, 2],
+    };
+
+    it("keeps the fixed editor and scopes each shortcut to value extraction only", () => {
+      render(<GuidedEditor draft={saved} markType={markType} />);
+      expect(screen.getByText("Fixed editor")).toBeVisible();
+      expect(draft()).toEqual(saved);
+      for (const [key, base, layer] of [
+        ["parent", PathMarkValueBasePath.ResourcePath, -1],
+        ["self", PathMarkValueBasePath.ResourcePath, 0],
+        ["mark", PathMarkValueBasePath.MarkPath, 0],
+        ["first", PathMarkValueBasePath.MarkPath, 1],
+      ] as const) {
+        click(t(`pathMarkValues.quick.${key}`));
+        expect(draft()).toMatchObject({
+          ...saved,
+          [typeKey]: PropertyValueType.Dynamic,
+          valueBasePath: base,
+          valueMatchMode: PathMatchMode.Layer,
+          [layerKey]: layer,
+        });
+        expect(draft()).not.toHaveProperty(library ? "valueLayer" : "layerToMediaLibrary");
+        expect(screen.queryByText("Fixed editor")).toBeNull();
+        if (library) expect(screen.getByText(t("pathMarkValues.library.autoCreate"))).toBeVisible();
+      }
+      click("pathMarkGuide.advanced");
+      expect(screen.getByRole("spinbutton")).toHaveValue(1);
+      click("pathMarkGuide.collapse");
+      click(t(`pathMarkValues.${scope}.fixed`));
+      expect(draft()).toMatchObject({ ...saved, [typeKey]: PropertyValueType.Fixed });
+      expect(screen.getByText("Fixed editor")).toBeVisible();
+    });
+
+    it("opens custom regexes, retains edits in a collapsed summary and only replaces on confirmation", () => {
+      const rule = {
+        ...saved,
+        [typeKey]: PropertyValueType.Dynamic,
+        valueBasePath: PathMarkValueBasePath.ResourcePath,
+        valueMatchMode: PathMatchMode.Regex,
+        [regexKey]: "(original)",
+      };
+
+      render(<GuidedEditor draft={rule} markType={markType} />);
+      expect(draft()).toEqual(rule);
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: "(updated)" } });
+      click("pathMarkGuide.collapse");
+      expect(screen.getByText("Each resource · Value Regex · (updated)")).toBeVisible();
+      expect(screen.queryByRole("textbox")).toBeNull();
+      click("pathMarkGuide.shortcuts");
+      click("common.action.cancel");
+      expect(draft()).toEqual({ ...rule, [regexKey]: "(updated)" });
+      click("pathMarkGuide.advanced");
+      expect(screen.getByRole("textbox")).toHaveValue("(updated)");
+      click("pathMarkGuide.collapse");
+      click("pathMarkGuide.shortcuts");
+      click("pathMarkGuide.replace");
+      expect(draft()).toMatchObject({
+        ...saved,
+        [typeKey]: PropertyValueType.Fixed,
+        [layerKey]: 0,
+        valueMatchMode: PathMatchMode.Layer,
+        valueBasePath: PathMarkValueBasePath.MarkPath,
+      });
+      expect(draft()).not.toHaveProperty(regexKey);
+      expect(screen.getByText("Fixed editor")).toBeVisible();
+    });
+
+    it("does not silently remap uncommon value layers", () => {
+      const rule = { ...initial, [layerKey]: -3 };
+
+      render(<GuidedEditor draft={rule} markType={markType} />);
+      expect(screen.getByRole("spinbutton")).toHaveValue(-3);
+      click("pathMarkGuide.collapse");
+      expect(screen.getByText("Mark location · Value Layer · -3")).toBeVisible();
+      expect(draft()).toEqual(rule);
+    });
+  },
+);
+
+it("does not convert a legacy full-path regex when toggling the advanced editor", () => {
+  const rule = {
+    ...initial,
+    valueMatchMode: PathMatchMode.Regex,
+    valueRegex: "folder/(name)",
+    valueRegexMatchesResourcePath: true,
+  };
+
+  render(<GuidedEditor draft={rule} markType={PathMarkType.Property} />);
+  expect(screen.getByText("Preserving legacy full-path extraction")).toBeVisible();
+  click("pathMarkGuide.collapse");
+  expect(
+    screen.getByText("Preserving legacy full-path extraction · Value Regex · folder/(name)"),
+  ).toBeVisible();
+  click("pathMarkGuide.advanced");
+  expect(screen.getByRole("textbox")).toHaveValue("folder/(name)");
+  expect(draft()).toEqual(rule);
 });

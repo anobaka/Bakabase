@@ -1,0 +1,17 @@
+{
+  "pathMarkValues.property.title": "如何填写属性？",
+  "pathMarkValues.library.title": "归入哪个媒体库？",
+  "pathMarkValues.property.fixed": "指定值",
+  "pathMarkValues.library.fixed": "选择媒体库",
+  "pathMarkValues.property.dynamic": "从路径取值",
+  "pathMarkValues.library.dynamic": "从路径提取库名",
+  "pathMarkValues.quick.parent": "上级目录名",
+  "pathMarkValues.quick.self": "资源名称",
+  "pathMarkValues.quick.mark": "标记路径名称",
+  "pathMarkValues.quick.first": "标记下第一级",
+  "pathMarkValues.hint.parent": "取每个资源所在的上一级目录名。",
+  "pathMarkValues.hint.self": "取每个资源自己的名称，文件名包含扩展名。",
+  "pathMarkValues.hint.mark": "所有匹配的资源都使用标记所在文件或目录的名称。",
+  "pathMarkValues.hint.first": "沿每个资源的路径，取标记下第一级文件或目录的名称。",
+  "pathMarkValues.library.autoCreate": "同步时，如果找不到同名媒体库，系统会自动创建。"
+}

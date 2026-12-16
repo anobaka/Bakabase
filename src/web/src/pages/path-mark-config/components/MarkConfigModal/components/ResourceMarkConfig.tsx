@@ -9,11 +9,12 @@ import ExtensionsInput from "@/components/ExtensionsInput";
 
 type Props = {
   config: MarkConfig;
+  groups?: { id: number; name: string }[];
   updateConfig: (updates: Partial<MarkConfig>) => void;
   t: (key: string) => string;
 };
 
-const ResourceMarkConfig = ({ config, updateConfig, t }: Props) => (
+const ResourceMarkConfig = ({ config, updateConfig, t, groups }: Props) => (
   <div className="flex flex-col gap-4">
     <div className="flex gap-2">
       <Select
@@ -40,6 +41,7 @@ const ResourceMarkConfig = ({ config, updateConfig, t }: Props) => (
       {(config.fsTypeFilter === undefined || config.fsTypeFilter === PathFilterFsType.File) && (
         <ExtensionGroupSelect
           className="flex-1"
+          groups={groups}
           size="sm"
           value={config.extensionGroupIds}
           onSelectionChange={(ids) => updateConfig({ extensionGroupIds: ids })}

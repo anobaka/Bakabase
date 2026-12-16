@@ -231,7 +231,11 @@ it("uses the same badges, inspector selection and host-owned drag events across 
   const transfer = { setData: vi.fn(), getData: () => "host-value", dropEffect: "move" };
   const presentation: ExplorerPresentation = {
     getEntryBadges: entry => entry.path !== indexedFile.relativePath ? [] : [
-      { id: "a", label: "Cover", title: "Drag this label", onDragStart: event => event.dataTransfer.setData("example/label", "host-value") },
+      {
+        id: "a", label: "Cover", title: "Drag this label", onPress: vi.fn(),
+        syncStatus: { state: "syncing", label: "Syncing" },
+        onDragStart: event => event.dataTransfer.setData("example/label", "host-value"),
+      },
       { id: "b", label: "Published", pending: true, title: "To add · Published" },
       { id: "c", label: "Archive" },
     ],
@@ -266,7 +270,11 @@ it("uses the same badges, inspector selection and host-owned drag events across 
     const pending = within(container).getByRole("img", { name: "To add · Published" });
     expect(pending).toHaveTextContent(/^Published$/);
     expect(pending).toHaveAttribute("draggable", "false");
-    expect(pending.querySelector("svg")).toBeVisible();
+    expect(pending.querySelector('[data-badge-corner="planned"]')).toBeVisible();
+    const syncing = within(container).getByRole("button", { name: "Cover · Syncing" });
+    expect(syncing).toHaveTextContent(/^Cover$/);
+    expect(syncing.querySelector('[data-badge-corner="syncing"]')).toBeVisible();
+    expect(syncing).not.toHaveAttribute("data-pending");
   };
   const file = await row("image");
   expectPendingBadge(file);

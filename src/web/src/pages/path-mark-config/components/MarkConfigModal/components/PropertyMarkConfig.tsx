@@ -6,11 +6,11 @@ import type { IProperty } from "@/components/Property/models";
 import { useState, useEffect } from "react";
 import { EditOutlined } from "@ant-design/icons";
 
-import DynamicValueConfig from "./DynamicValueConfig";
+import GuidedValueConfig from "./GuidedValueConfig";
 import FixedPropertyValueEditor from "./FixedPropertyValueEditor";
 
-import { Button, Chip, RadioGroup, Radio } from "@/components/bakaui";
-import { PropertyValueType, PropertyPool, PathMarkType } from "@/sdk/constants";
+import { Button, Chip } from "@/components/bakaui";
+import { PropertyPool, PathMarkType } from "@/sdk/constants";
 import PropertySelector from "@/components/PropertySelector";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import BApi from "@/sdk/BApi";
@@ -147,17 +147,12 @@ const PropertyMarkConfig = ({ config, updateConfig, t }: Props) => {
         )}
       </div>
 
-      <RadioGroup
-        label={t("pathMarkConfig.label.valueType")}
-        orientation="horizontal"
-        size="sm"
-        value={String(config.valueType ?? PropertyValueType.Fixed)}
-        onValueChange={(value) => updateConfig({ valueType: Number(value) })}
+      <GuidedValueConfig
+        config={config}
+        markType={PathMarkType.Property}
+        t={t}
+        updateConfig={updateConfig}
       >
-        <Radio value={String(PropertyValueType.Fixed)}>{t("pathMarkConfig.label.fixed")}</Radio>
-        <Radio value={String(PropertyValueType.Dynamic)}>{t("pathMarkConfig.label.dynamic")}</Radio>
-      </RadioGroup>
-      {(config.valueType ?? PropertyValueType.Fixed) === PropertyValueType.Fixed ? (
         <div className="flex flex-col gap-1">
           <span className="text-sm">{t("pathMarkConfig.label.fixedValue")}</span>
           {property ? (
@@ -178,14 +173,7 @@ const PropertyMarkConfig = ({ config, updateConfig, t }: Props) => {
             </span>
           )}
         </div>
-      ) : (
-        <DynamicValueConfig
-          config={config}
-          markType={PathMarkType.Property}
-          t={t}
-          updateConfig={updateConfig}
-        />
-      )}
+      </GuidedValueConfig>
     </div>
   );
 };

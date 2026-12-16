@@ -343,3 +343,44 @@ describe("usePreview", () => {
     expect(result.current.loading).toBe(false);
   });
 });
+
+describe("sample preview consistency", () => {
+  it("keeps the complete result for a tree and ignores late replies from previous samples", async () => {
+    const slow = deferred();
+    const matches = Array.from({ length: 12 }, (_, i) => ({ path: "/series/" + i }));
+
+    previewRequest
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValueOnce({ code: 0, data: matches });
+    const { result, rerender, initialProps } = renderPreview(
+      { matchMode: PathMatchMode.Layer, layer: 1 },
+      PathMarkType.Resource,
+    );
+
+    await advanceDebounce();
+    rerender({ ...initialProps, rootPath: "/series" });
+    await advanceDebounce();
+    await act(async () => slow.resolve({ code: 0, data: [{ path: "/old" }] }));
+    expect(result.current.matchedPathCount).toBe(12);
+    expect(result.current.results).toHaveLength(5);
+    expect(result.current.allMatches).toEqual(matches);
+  });
+  it.each([
+    [404, "pathMarkGuide.inaccessible"],
+    [422, "pathMarkGuide.invalidRegex"],
+  ] as const)(
+    "reports preview failure %i separately from an empty result",
+    async (code, expected) => {
+      previewRequest.mockResolvedValueOnce({ code });
+      const { result } = renderPreview(
+        { matchMode: PathMatchMode.Regex, regex: "abc" },
+        PathMarkType.Resource,
+      );
+
+      await advanceDebounce();
+      expect(result.current.error).toBe(expected);
+      expect(result.current.matchedPathCount).toBeUndefined();
+      expect(result.current.allMatches).toEqual([]);
+    },
+  );
+});
