@@ -30,7 +30,7 @@ PEER_RESET = 3
 FIELD_CONFLICT, CHILD_DELETED_IN_USE, LINK_SUGGESTION = 1, 5, 7
 KEEP_LOCAL, LINK = 1, 10
 RESOLVED_ELSEWHERE = 2
-PREVIEW_CREATE, PREVIEW_NAME_MATCH = 1, 5
+PREVIEW_CREATE, PREVIEW_UNCHANGED, PREVIEW_NAME_MATCH = 1, 3, 5
 RESUME = 1
 INCOMING = 1
 SINGLE_CHOICE, NUMBER, MULTILEVEL, TAGS, SINGLE_LINE_TEXT = 3, 5, 15, 16, 1
@@ -39,6 +39,10 @@ SHARED = ("Artist", "Genre", "Mood", "Studio", "Series", "Label")
 COLOURS = ("Red", "Green", "Blue")
 TAG_COUNT = 2000
 DATA_SYNC_SOURCE = "DataSync"
+DEFAULT_GROUPS = {"bakabase:images": ".jpg", "bakabase:video": ".mp4", "bakabase:audio": ".mp3",
+                  "bakabase:subtitles": ".srt", "bakabase:documents": ".pdf", "bakabase:archives": ".zip",
+                  "bakabase:applications": ".exe"}
+EXTRA_GROUPS = {f"Group {i}": [f".g{i}a", f".g{i}b"] for i in range(1, 5)}
 
 
 def free_port():
@@ -354,7 +358,18 @@ def steps(smoke):
         smoke.evidence(f"step{number}")
 
 
+def extension_groups(smoke, node):
+    groups = smoke.api(node, "/extension-group")
+    by_name = {group["name"]: sorted(group["extensions"]) for group in groups}
+    assert len(groups) == len(by_name), f"Duplicate extension groups on {node['label']}"
+    return by_name
+
+
 def step0_hosts(smoke, a, b, c):
+    defaults = extension_groups(smoke, a)
+    assert defaults.keys() == DEFAULT_GROUPS.keys(), defaults
+    assert all(ext in defaults[name] for name, ext in DEFAULT_GROUPS.items()), defaults
+    assert defaults == extension_groups(smoke, b) == extension_groups(smoke, c)
     for node in (a, b):
         overview = smoke.ds(node, "overview")
         assert overview["isHeadless"] is False and overview["sharingEnabled"] is False, overview
@@ -369,6 +384,7 @@ def step0_hosts(smoke, a, b, c):
     assert "BAKABASE_DATASYNC_SHARING is set" in off, off
     assert smoke.ds(c, "overview")["sharingEnabled"] is False
     smoke.restart("c", {"BAKABASE_DATASYNC_SHARING": "true"})
+    assert extension_groups(smoke, c) == defaults, "Restart must not reseed extension groups"
     smoke.wait("C's sharing turned on again at its next start",
                lambda: smoke.ds(c, "overview")["sharingEnabled"], bound=20)
     for node in (a, b):
@@ -380,13 +396,13 @@ def step0_hosts(smoke, a, b, c):
 
 def step1_seed(smoke, a, b):
     smoke.api(a, "/custom-property/batch", "POST", seed_a())
-    for i in range(1, 5):
-        smoke.api(a, "/extension-group", "POST", {"name": f"Group {i}", "extensions": [f".g{i}a", f".g{i}b"]})
+    for name, extensions in EXTRA_GROUPS.items():
+        smoke.api(a, "/extension-group", "POST", {"name": name, "extensions": extensions})
     smoke.api(b, "/custom-property/batch", "POST", seed_b())
     shape = smoke.shape(a)
     assert len(shape) == 100 and len(shape["Big tags"][1]) == TAG_COUNT, len(shape)
     assert len(smoke.shape(b)) == 6
-    return ("A holds 100 properties (a 2,000-tag property, a multilevel one) and 4 extension groups; "
+    return ("A holds 100 properties (a 2,000-tag property, a multilevel one) and 4 extra extension groups; "
             "B holds 6 of the same names")
 
 
@@ -437,16 +453,20 @@ def step2_a_links_with_c(smoke, a, c):
     # C read A back through A's reciprocal offer, and waits for A's first sync (§8.3).
     c_link = smoke.link(c, a)
     assert c_link["state"] == WAITING_FOR_PEER_REVIEW and c_link["mode"] == TWO_WAY, c_link
-    # A's first sync is empty: C has nothing yet. Starting it completes the counterpart.
-    assert start_first_sync(smoke, a, c) == {}
-    smoke.wait("C's first pull from A: 100 properties and 4 extension groups",
+    # Identical built-in groups link automatically without creating duplicates or asking for review.
+    expected = extension_groups(smoke, c) | EXTRA_GROUPS
+    counts = start_first_sync(smoke, a, c)
+    assert counts == {("extensionGroup", PREVIEW_UNCHANGED): len(DEFAULT_GROUPS)}, counts
+    assert not open_items(smoke, a, LINK_SUGGESTION)
+    smoke.wait("C's first pull from A: 100 properties and 4 additional extension groups",
                lambda: (found := smoke.link(c, a))["state"] == ACTIVE and found["lastSyncedAt"]
-               and len(smoke.properties(c)) == 100 and len(smoke.api(c, "/extension-group")) == 4,
+               and len(smoke.properties(c)) == 100 and extension_groups(smoke, c) == expected,
                nudge=lambda: smoke.sync_now(c, a))
+    assert extension_groups(smoke, a) == expected
     assert smoke.shape(c) == smoke.shape(a), "C must hold exactly A's definitions"
     readers = smoke.ds(c, "readers")
     assert [r["nodeId"] for r in readers] == [a["id"]], readers
-    return ("A asks C for a two-way link; C approves on its CLI and reads A back; A's empty first sync; "
+    return ("A asks C for a two-way link; C approves on its CLI and reads A back; A links the default groups; "
             "C's first pull creates all 100 properties")
 
 
@@ -456,7 +476,9 @@ def step3_b_links_with_c(smoke, a, b, c):
     approve_on_cli(smoke, c, b)
     counts = start_first_sync(smoke, b, c)
     assert counts == {("customProperty", PREVIEW_CREATE): 94, ("customProperty", PREVIEW_NAME_MATCH): 6,
-                      ("extensionGroup", PREVIEW_CREATE): 4}, counts
+                      ("extensionGroup", PREVIEW_CREATE): len(EXTRA_GROUPS),
+                      ("extensionGroup", PREVIEW_UNCHANGED): len(DEFAULT_GROUPS)}, counts
+    assert extension_groups(smoke, a) == extension_groups(smoke, b) == extension_groups(smoke, c)
     # C pulls B's extra options, and A pulls them from C.
     extra = {f"B extra {i + 1}" for i in range(len(SHARED))}
 
