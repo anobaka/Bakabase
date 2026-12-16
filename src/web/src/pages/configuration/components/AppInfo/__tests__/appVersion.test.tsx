@@ -966,10 +966,39 @@ describe("automatic update schedule", () => {
     act(() => useAppUpdaterStateStore.setState({ status: UpdaterStatus.Idle }));
     await advance(0);
     expect(mocks.download).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "appUpdate.clickToRetry" })).toBeVisible();
+    expect(screen.queryByText(/appUpdate.downloading/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "appUpdate.dismiss" }));
+    await advance(interval);
+    expect(screen.queryByRole("button", { name: "appUpdate.clickToRetry" })).toBeNull();
+    expect(screen.queryByText(/appUpdate.downloading/)).toBeNull();
     mocks.check.mockResolvedValue({ code: 0, data: versionInfo({ version: "2.4.2" }) });
     await advance(interval);
     expect(mocks.download).toHaveBeenCalledTimes(2);
   });
+
+  it.each([UpdaterStatus.Running, UpdaterStatus.PendingRestart])(
+    "retains the active version on reload after the cooldown with status %s",
+    async (status) => {
+      const view = render(banner);
+
+      await advance(0);
+      view.unmount();
+      const key = "bakabase.version-check.v1";
+      const stored = localStorage.getItem(key)!;
+
+      invalidateVersionCheck();
+      localStorage.setItem(key, stored);
+      await advance(interval * 2);
+      useAppUpdaterStateStore.setState({ status });
+      render(banner);
+      await advance(0);
+      fireEvent.click(screen.getByRole("button", { name: "changelog.view" }));
+      expect(mocks.changelog).toHaveBeenCalledWith("2.4.1", { from: "2.4.0" });
+      expect(mocks.check).toHaveBeenCalledOnce();
+      expect(mocks.download).toHaveBeenCalledOnce();
+    },
+  );
 
   it("preserves pending release notes and allows an immediate manual check within the cooldown", async () => {
     const first = render(banner);

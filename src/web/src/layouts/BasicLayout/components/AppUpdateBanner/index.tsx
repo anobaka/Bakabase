@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   CloseOutlined,
@@ -266,13 +266,26 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
       appUpdaterState.status === UpdaterStatus.PendingRestart,
   );
   const autoStartedRef = useRef<string>();
+  const [failedOffer, setFailedOffer] = useState<{ version: string; dismissed: boolean }>();
+  const { status, failureDismissed } = appUpdaterState;
+
+  // Rechecking an available version can move the updater from Failed back to
+  // Idle. That does not mean its download has resumed. Keep Retry until it has.
+  useEffect(() => {
+    const version = newVersion?.version;
+
+    if (status === UpdaterStatus.Failed && version && version === autoStartedRef.current) {
+      setFailedOffer({ version, dismissed: failureDismissed });
+    } else if (status !== UpdaterStatus.Idle || failedOffer?.version !== version) {
+      setFailedOffer(undefined);
+    }
+  }, [status, failureDismissed, newVersion?.version, failedOffer?.version]);
 
   // Auto-start download once a new version is known and we're not already busy.
   useEffect(() => {
     if (!shouldDownload || appUpdaterState.changingSource) return;
     if (!newVersion?.version || autoStartedRef.current === newVersion.version) return;
 
-    const status = appUpdaterState.status;
     const busy =
       status === UpdaterStatus.Running ||
       status === UpdaterStatus.PendingRestart ||
@@ -282,10 +295,9 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
 
     autoStartedRef.current = newVersion.version;
     void startAppUpdate(t);
-  }, [shouldDownload, newVersion, appUpdaterState.status, appUpdaterState.changingSource, t]);
+  }, [shouldDownload, newVersion, status, appUpdaterState.changingSource, t]);
 
   const hasNewVersion = shouldDownload && Boolean(newVersion?.version);
-  const status = appUpdaterState.status;
 
   let viewState: AppUpdateBannerViewState;
 
@@ -293,12 +305,16 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
     viewState = { kind: "checking" };
   } else if (status === UpdaterStatus.PendingRestart) {
     viewState = { kind: "pendingRestart", version: newVersion?.version };
-  } else if (status === UpdaterStatus.Failed) {
+  } else if (
+    status === UpdaterStatus.Failed ||
+    (status === UpdaterStatus.Idle && failedOffer && failedOffer.version === newVersion?.version)
+  ) {
     // Let the user dismiss the failed banner for the current run so a transient
     // network failure doesn't leave a persistent warning icon in the sidebar.
-    viewState = appUpdaterState.failureDismissed
-      ? { kind: "hidden" }
-      : { kind: "failed", error: appUpdaterState.error };
+    viewState =
+      failureDismissed || failedOffer?.dismissed
+        ? { kind: "hidden" }
+        : { kind: "failed", error: appUpdaterState.error };
   } else if (
     status === UpdaterStatus.Running ||
     (hasNewVersion && status !== UpdaterStatus.UpToDate)
@@ -319,7 +335,10 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
       restartUnconfirmed={isRemoteClient && remoteRestart.timedOut}
       restarting={restarting}
       state={viewState}
-      onDismiss={() => appUpdaterState.dismissFailure()}
+      onDismiss={() => {
+        setFailedOffer((offer) => offer && { ...offer, dismissed: true });
+        appUpdaterState.dismissFailure();
+      }}
       onRestart={restart}
       onRetry={() => void startAppUpdate(t)}
       onShowChangelog={

@@ -23,18 +23,24 @@ let pending: { scope: string; result: Promise<Check | undefined> } | undefined;
 let revision = 0;
 const listeners = new Set<(check: Check) => void>();
 
-function recent(check: Check | undefined, scope: string) {
+function recent(check: Check | undefined, scope: string, activeUpdate: boolean) {
   if (!check || check.scope !== scope) return;
   const age = Date.now() - check.checkedAt;
 
-  if (age >= 0 && age < checkInterval) return check;
+  // Download and restart banners still need the version when the polling window expires.
+  // Only a fresh check can authorize a new automatic download.
+  if (age >= 0 && (age < checkInterval || (activeUpdate && check.data?.version))) return check;
 }
 
-function cached(scope: string) {
-  const inMemory = recent(latest, scope);
+function cached(scope: string, activeUpdate = false) {
+  const inMemory = recent(latest, scope, activeUpdate);
 
   try {
-    const stored = recent(JSON.parse(localStorage.getItem(storageKey) ?? "null"), scope);
+    const stored = recent(
+      JSON.parse(localStorage.getItem(storageKey) ?? "null"),
+      scope,
+      activeUpdate,
+    );
 
     if (stored && (!inMemory || stored.checkedAt > inMemory.checkedAt)) {
       // A persisted result is for display only. Never accept a stored download link or initiate a download from it.
@@ -151,7 +157,7 @@ export function useAppVersionCheck(sourceRevision: number, periodic: boolean, bu
   const version = useAppOptionsStore((s) => s.data.version);
   const channel = useAppOptionsStore((s) => s.data.enablePreReleaseChannel);
   const scope = JSON.stringify([server, version, channel]);
-  const [result, setResult] = useState(() => cached(scope));
+  const [result, setResult] = useState(() => cached(scope, busy));
   const [manual, setManual] = useState(false);
   const [offer, setOffer] = useState<Check>();
 
@@ -168,7 +174,7 @@ export function useAppVersionCheck(sourceRevision: number, periodic: boolean, bu
       }
     };
     const refresh = () => {
-      const snapshot = cached(scope);
+      const snapshot = cached(scope, busy);
 
       if (snapshot) receive(snapshot);
       else if (!busy) {
@@ -196,7 +202,7 @@ export function useAppVersionCheck(sourceRevision: number, periodic: boolean, bu
 
     listeners.add(receive);
     window.addEventListener("storage", changed);
-    setResult(cached(scope));
+    setResult(cached(scope, busy));
     refresh();
 
     return () => {
