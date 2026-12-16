@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ServerSwitcher from "..";
 
+import { managedServerApi } from "@/features/federation/serverApi";
 import { ClientMode, ManagedServerState } from "@/sdk/constants";
 import { useRemoteAccessStore } from "@/stores/remoteAccess";
 
@@ -85,7 +86,9 @@ const renderSwitcher = (collapsed = false, initialEntry = "/resource") =>
   );
 
 const trigger = () => screen.getByRole("button", { name: "federation.switcher.label" });
+const waitForTrigger = () => screen.findByRole("button", { name: "federation.switcher.label" });
 const openMenu = async () => {
+  await waitForTrigger();
   await act(async () => {
     fireEvent.click(trigger());
   });
@@ -127,7 +130,9 @@ describe("this device's own window", () => {
       const brand = screen.getByRole("link", { name: "Bakabase" });
 
       expect(brand).toHaveTextContent(collapsed ? "B" : "Bakabase");
-      expect(trigger()).toHaveAttribute("title", "Desk");
+      expect(screen.queryByTestId("server-switcher")).not.toBeInTheDocument();
+      await act(async () => {});
+      expect(screen.queryByTestId("server-switcher")).not.toBeInTheDocument();
       await act(async () => fireEvent.click(brand));
       expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/);
       expect(screen.queryByRole("menu")).not.toBeInTheDocument();
@@ -153,7 +158,8 @@ describe("this device's own window", () => {
       }),
     ];
     renderSwitcher(false, "/resource?owner=mac&resourceId=123#selection");
-    expect(within(trigger()).getByText("Desk")).toBeInTheDocument();
+    expect(within(await waitForTrigger()).getByText("Desk")).toBeInTheDocument();
+    expect(within(screen.getByTestId("server-switcher")).getAllByRole("button")).toHaveLength(1);
     expect(screen.queryByText("federation.switcher.managing")).not.toBeInTheDocument();
     await waitFor(() => expect(requestsTo("GET", "/federation/local/servers")).toHaveLength(1));
 
@@ -197,45 +203,121 @@ describe("this device's own window", () => {
 
   it("choosing this device only closes the menu", async () => {
     routes = [
-      on("GET", "/federation/local/servers", { available: true, servers: [], requests: [] }),
+      on("GET", "/federation/local/servers", {
+        available: true,
+        servers: [server()],
+        requests: [],
+      }),
     ];
     routes.push(
       on("GET", "/federation/local/servers?probe=true", {
         available: true,
-        servers: [],
+        servers: [server()],
         requests: [],
       }),
     );
     renderSwitcher();
     const menu = await openMenu();
 
-    expect(within(menu.parentElement!).getByText("federation.switcher.empty")).toBeInTheDocument();
+    expect(
+      within(menu).queryByRole("menuitem", { name: /openControllerConfiguration/ }),
+    ).not.toBeInTheDocument();
     fireEvent.click(within(menu).getAllByRole("menuitem")[0]);
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     expect(assign).not.toHaveBeenCalled();
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   });
 
-  it("opens this controller's configuration directly from the settings button", async () => {
+  it("shows the first paired server without a reload, even offline, and hides after forgetting it", async () => {
+    let connected = false;
+
+    routes = [
+      (url) =>
+        url === "/federation/local/servers"
+          ? {
+              body: {
+                available: true,
+                servers: connected ? [server({ state: ManagedServerState.Offline })] : [],
+                requests: [],
+              },
+            }
+          : undefined,
+    ];
+    renderSwitcher();
+    await act(async () => {});
+    expect(screen.queryByTestId("server-switcher")).not.toBeInTheDocument();
+    connected = true;
+    await act(async () => {
+      await managedServerApi.list();
+    });
+    expect(await waitForTrigger()).toHaveAttribute("title", "Desk");
+    connected = false;
+    await act(async () => {
+      await managedServerApi.list();
+    });
+    await waitFor(() => expect(screen.queryByTestId("server-switcher")).not.toBeInTheDocument());
+    expect(requestsTo("GET", "/federation/local/servers?probe=true")).toHaveLength(0);
+  });
+
+  it("ignores a late response from before the last device was removed", async () => {
+    let finish!: (response: Response) => void;
+
+    fetchMock.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+    );
     routes = [
       on("GET", "/federation/local/servers", { available: true, servers: [], requests: [] }),
     ];
     renderSwitcher();
-    fireEvent.click(
-      screen.getByRole("button", { name: "federation.switcher.controllerSettingsNamed" }),
-    );
-    expect(screen.getByTestId("location")).toHaveTextContent("/configuration");
+    await act(async () => {
+      await managedServerApi.list();
+    });
+    await act(async () => {
+      finish({
+        ok: true,
+        json: async () => ({ available: true, servers: [server()], requests: [] }),
+      } as Response);
+    });
+    expect(screen.queryByTestId("server-switcher")).not.toBeInTheDocument();
+  });
+
+  it("keeps pending requests hidden and picks up approval on window focus", async () => {
+    let approved = false;
+
+    routes = [
+      (url) =>
+        url === "/federation/local/servers"
+          ? {
+              body: {
+                available: true,
+                servers: approved ? [server()] : [],
+                requests: approved ? [] : [{ active: true }],
+              },
+            }
+          : undefined,
+    ];
+    renderSwitcher();
     await act(async () => {});
-    expect(assign).not.toHaveBeenCalled();
-    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    expect(screen.queryByTestId("server-switcher")).not.toBeInTheDocument();
+    approved = true;
+    fireEvent.focus(window);
+    expect(await waitForTrigger()).toHaveAttribute("title", "Desk");
+    expect(requestsTo("GET", "/federation/local/servers")).toHaveLength(2);
+    expect(requestsTo("GET", "/federation/local/servers?probe=true")).toHaveLength(0);
   });
 
   it("leads to the devices page in this window", async () => {
     routes = [
-      on("GET", "/federation/local/servers", { available: true, servers: [], requests: [] }),
+      on("GET", "/federation/local/servers", {
+        available: true,
+        servers: [server()],
+        requests: [],
+      }),
       on("GET", "/federation/local/servers?probe=true", {
         available: true,
-        servers: [],
+        servers: [server()],
         requests: [],
       }),
     ];
@@ -272,9 +354,6 @@ describe("this device's own window", () => {
     expect(await within(menu.parentElement!).findByRole("alert")).toHaveTextContent(
       "federation.switcher.listFailed",
     );
-    expect(
-      within(menu.parentElement!).queryByText("federation.switcher.empty"),
-    ).not.toBeInTheDocument();
     fail = false;
     await act(async () => {
       fireEvent.click(within(menu).getByRole("menuitem", { name: "federation.retry" }));
@@ -389,15 +468,19 @@ describe("this device's own window", () => {
 
   it("closes on Escape and hands focus back to the button", async () => {
     routes = [
-      on("GET", "/federation/local/servers", { available: true, servers: [], requests: [] }),
+      on("GET", "/federation/local/servers", {
+        available: true,
+        servers: [server()],
+        requests: [],
+      }),
       on("GET", "/federation/local/servers?probe=true", {
         available: true,
-        servers: [],
+        servers: [server()],
         requests: [],
       }),
     ];
     renderSwitcher();
-    trigger().focus();
+    (await waitForTrigger()).focus();
     await openMenu();
     expect(trigger()).toHaveAttribute("aria-expanded", "true");
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
@@ -419,7 +502,7 @@ describe("this device's own window", () => {
       }),
     ];
     renderSwitcher(true);
-    expect(trigger()).toHaveTextContent("D");
+    expect(await waitForTrigger()).toHaveTextContent("D");
     expect(trigger()).toHaveAttribute("title", "Desk");
     const menu = await openMenu();
 
@@ -649,12 +732,8 @@ describe("the console (the desktop app showing a managed server)", () => {
         }),
       );
       renderSwitcher(collapsed);
-      await act(async () =>
-        fireEvent.click(
-          screen.getByRole("button", { name: "federation.switcher.controllerSettingsNamed" }),
-        ),
-      );
-      const menu = screen.getByRole("menu");
+      expect(within(screen.getByTestId("server-switcher")).getAllByRole("button")).toHaveLength(1);
+      const menu = await openMenu();
 
       expect(
         within(menu).getByRole("menuitem", { name: /menu.client.pathMapping/ }),
@@ -676,11 +755,7 @@ describe("the console (the desktop app showing a managed server)", () => {
 
   it("keeps the active-server path mapping in the controlling desktop relay", async () => {
     renderSwitcher();
-    await act(async () =>
-      fireEvent.click(
-        screen.getByRole("button", { name: "federation.switcher.controllerSettingsNamed" }),
-      ),
-    );
+    await openMenu();
     await act(async () =>
       fireEvent.click(screen.getByRole("menuitem", { name: /menu.client.pathMapping/ })),
     );
@@ -689,14 +764,10 @@ describe("the console (the desktop app showing a managed server)", () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   });
 
-  it("keeps settings open with an error when returning to the controller fails", async () => {
+  it("keeps the device menu open with an error when returning to the controller fails", async () => {
     routes.push(on("POST", "/client/switcher/local/open", { code: 500 }, 500));
     renderSwitcher();
-    await act(async () =>
-      fireEvent.click(
-        screen.getByRole("button", { name: "federation.switcher.controllerSettingsNamed" }),
-      ),
-    );
+    await openMenu();
     await act(async () =>
       fireEvent.click(
         screen.getByRole("menuitem", { name: "federation.switcher.openControllerConfiguration" }),

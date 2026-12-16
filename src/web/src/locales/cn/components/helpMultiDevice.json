@@ -82,7 +82,7 @@
   "helpCenter.multiDevice.browse.card.coverage.desc": "离线设备已同步的元数据仍可搜索。访问文件和提交修改需要所属设备在线，同步状态会提示数据是否需要更新。",
   "helpCenter.multiDevice.browse.boundary": "管理元数据不需要路径映射。本机应用打开文件则需要有效的本机路径，或该应用支持的媒体流。",
   "helpCenter.multiDevice.switch.headline": "在一个页面中管理多个设备",
-  "helpCenter.multiDevice.switch.intro": "一体版和纯服务端都能作为管理者。受管理设备的资源使用原有资源页的布局和筛选功能。设备管理负责连接和路径映射。下面的窗口切换是一体版附加功能，可打开受管理设备的完整界面。",
+  "helpCenter.multiDevice.switch.intro": "一体版和纯服务端都能作为管理者。受管理设备的资源使用原有资源页的布局和筛选功能。设备管理负责连接和路径映射。一体版添加受管理设备后，左侧菜单上方会出现设备切换入口，可打开该设备的完整界面。",
   "helpCenter.multiDevice.switch.mock.window": "台式机上的 Bakabase",
   "helpCenter.multiDevice.switch.mock.listLabel": "此窗口可以显示的设备",
   "helpCenter.multiDevice.switch.mock.ownUi": "{{name}} 自己的界面",

@@ -15,7 +15,7 @@ import {
 } from "react-icons/ai";
 
 import { clientApi, LOCAL_SWITCHER_TARGET } from "@/core/clientApi";
-import { managedServerApi } from "@/features/federation/serverApi";
+import { managedServerApi, subscribeManagedServerList } from "@/features/federation/serverApi";
 import {
   CONFIGURATION_ROUTE,
   devicesRoute,
@@ -103,12 +103,7 @@ const LocalSwitcher: React.FC<Props> = ({ collapsed }) => {
     const run = ++generation.current;
 
     try {
-      const fresh = await managedServerApi.list(probe);
-
-      if (run === generation.current) {
-        setView(fresh);
-        setListFailed(false);
-      }
+      await managedServerApi.list(probe);
     } catch {
       // Said inside the menu, where the missing servers would be; this device is still
       // listed, and the devices page explains the failure in full.
@@ -117,15 +112,28 @@ const LocalSwitcher: React.FC<Props> = ({ collapsed }) => {
   }, []);
 
   useEffect(() => {
-    void load(false);
+    const refresh = () => void load(false);
+    const unsubscribe = subscribeManagedServerList((fresh) => {
+      generation.current += 1;
+      setView(fresh);
+      setListFailed(false);
+    });
+
+    refresh();
+    window.addEventListener("focus", refresh);
 
     return () => {
+      unsubscribe();
+      window.removeEventListener("focus", refresh);
       generation.current += 1;
     };
   }, [load]);
 
-  // A headless server has nothing to switch to; its dashboard brand remains above.
-  if (view && (!view.available || view.canOpenDesktopView === false)) return null;
+  // Keep the dashboard link. Only a desktop with a destination needs a switcher.
+  // On a failed initial read keep the retry action accessible.
+  if (!view && !listFailed) return null;
+  if (view && (!view.available || view.canOpenDesktopView === false || !view.servers.length))
+    return null;
 
   const localName = serverName || t<string>("federation.thisDevice");
   const entries: SwitcherEntry[] = [
@@ -142,12 +150,10 @@ const LocalSwitcher: React.FC<Props> = ({ collapsed }) => {
   return (
     <SwitcherView
       collapsed={collapsed}
-      controllerName={localName}
       currentName={localName}
       entries={entries}
       listError={listFailed ? t<string>("federation.switcher.listFailed") : undefined}
       managing={false}
-      onControllerSettings={() => navigate(CONFIGURATION_ROUTE)}
       onManageDevices={() => navigate(MANAGE_DEVICES_ROUTE)}
       onOpen={() => void load(true)}
       onSelect={(entry) => openManagedServer(entry.id, deviceSwitchRoute(pathname))}
@@ -206,7 +212,6 @@ const ConsoleSwitcher: React.FC<Props> = ({ collapsed }) => {
     <SwitcherView
       managing
       collapsed={collapsed}
-      controllerName={entries.find((entry) => entry.isLocal)?.name || localName}
       currentName={currentName}
       entries={entries}
       listError={listFailed ? t<string>("federation.switcher.listFailed") : undefined}
@@ -245,7 +250,6 @@ const dotState = (state?: ManagedServerState): ManagedServerState =>
 export const SwitcherView: React.FC<{
   collapsed: boolean;
   currentName: string;
-  controllerName?: string;
   /** The window shows another server: say so wherever the name appears. */
   managing: boolean;
   entries: SwitcherEntry[];
@@ -253,13 +257,12 @@ export const SwitcherView: React.FC<{
   onOpen: () => void;
   onSelect: (entry: SwitcherEntry) => Promise<void>;
   onManageDevices: () => unknown;
-  onControllerSettings: () => unknown;
+  onControllerSettings?: () => unknown;
   /** Only relays can edit the controlling app's mapping to the device currently shown. */
   onPathMapping?: () => unknown;
 }> = ({
   collapsed,
   currentName,
-  controllerName,
   managing,
   entries,
   listError,
@@ -271,10 +274,8 @@ export const SwitcherView: React.FC<{
 }) => {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [busyId, setBusyId] = useState<string>();
   const [error, setError] = useState<string>();
-  const [settingsError, setSettingsError] = useState<string>();
   const [settingsBusy, setSettingsBusy] = useState(false);
   const mounted = useRef(true);
 
@@ -324,39 +325,24 @@ export const SwitcherView: React.FC<{
     }
   };
 
-  const openSettings = async (pathMapping: boolean) => {
+  const openSettings = async (action: () => unknown) => {
     setSettingsBusy(true);
-    setSettingsError(undefined);
+    setError(undefined);
     try {
-      await (pathMapping ? onPathMapping?.() : onControllerSettings());
-      if (mounted.current) setSettingsOpen(false);
+      await action();
+      if (mounted.current) setOpen(false);
     } catch {
-      if (mounted.current) setSettingsError(t("federation.switcher.controllerSettingsFailed"));
+      if (mounted.current) setError(t("federation.switcher.controllerSettingsFailed"));
     } finally {
       if (mounted.current) setSettingsBusy(false);
     }
   };
 
-  const busy = busyId !== undefined;
+  const busy = busyId !== undefined || settingsBusy;
   const label = managing
     ? t("federation.switcher.managingName", { name: currentName })
     : currentName;
-  const controllerLabel = controllerName
-    ? t("federation.switcher.controllerSettingsNamed", { name: controllerName })
-    : t("federation.switcher.controllerSettings");
   const CurrentIcon = managing ? AiOutlineCloudServer : AiOutlineDesktop;
-  const settingsTrigger = (
-    <button
-      aria-label={controllerLabel}
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-default-500 outline-none transition hover:bg-default-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-50"
-      disabled={busy || settingsBusy}
-      title={controllerLabel}
-      type="button"
-      onClick={onPathMapping ? undefined : () => void openSettings(false)}
-    >
-      <AiOutlineSetting aria-hidden className="text-lg" />
-    </button>
-  );
 
   return (
     <div
@@ -412,11 +398,6 @@ export const SwitcherView: React.FC<{
           aria-label={t("federation.switcher.menu")}
           bottomContent={
             <>
-              {entries.length === 1 && !listError && (
-                <p className="px-2 py-1 text-xs text-default-400">
-                  {t("federation.switcher.empty")}
-                </p>
-              )}
               {listError && (
                 <p className="px-2 py-1 text-xs text-danger" role="alert">
                   {listError}
@@ -430,7 +411,11 @@ export const SwitcherView: React.FC<{
             </>
           }
           className="w-64 font-sans text-left"
-          disabledKeys={busy ? [...entries.map((entry) => entry.id), "retry", "manage"] : []}
+          disabledKeys={
+            busy
+              ? [...entries.map((entry) => entry.id), "retry", "manage", "mapping", "configuration"]
+              : []
+          }
           itemClasses={{ base: "px-2 py-2", title: "w-full min-w-0" }}
           topContent={
             <div className="px-2 pt-1.5 pb-1 text-xs text-default-500">
@@ -441,6 +426,9 @@ export const SwitcherView: React.FC<{
           onAction={(key) => {
             if (key === "retry") onOpen();
             else if (key === "manage") void manageDevices();
+            else if (key === "mapping" && onPathMapping) void openSettings(onPathMapping);
+            else if (key === "configuration" && onControllerSettings)
+              void openSettings(onControllerSettings);
             else {
               const entry = entries.find((item) => item.id === key);
 
@@ -448,101 +436,76 @@ export const SwitcherView: React.FC<{
             }
           }}
         >
-          {entries.map((entry) => (
+          {[
+            ...entries.map((entry) => (
+              <DropdownItem
+                key={entry.id}
+                aria-current={entry.isCurrent ? "true" : undefined}
+                textValue={entry.name}
+              >
+                <span
+                  className="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto_1rem] items-center gap-2 text-left"
+                  data-switch-target=""
+                >
+                  <span aria-hidden className="flex h-4 w-4 items-center justify-center">
+                    {entry.isLocal ? (
+                      <AiOutlineDesktop className="h-4 w-4" />
+                    ) : (
+                      <span
+                        className={`h-2 w-2 rounded-full ${stateDotClass[dotState(entry.state)]}`}
+                        data-state={ManagedServerStateLabel[dotState(entry.state)]}
+                        data-testid="server-state-dot"
+                      />
+                    )}
+                  </span>
+                  <span className="min-w-0 truncate">{entry.name}</span>
+                  <span className="text-xs text-default-400">
+                    {busyId === entry.id
+                      ? t("federation.switcher.opening")
+                      : entry.isLocal
+                        ? t("federation.switcher.controller")
+                        : entry.state !== undefined && labelledStates.has(entry.state)
+                          ? t(`federation.servers.state.${entry.state}`)
+                          : null}
+                  </span>
+                  <span aria-hidden className="flex h-4 w-4 items-center justify-center">
+                    {entry.isCurrent && <AiOutlineCheck className="h-4 w-4 text-primary" />}
+                  </span>
+                </span>
+              </DropdownItem>
+            )),
+            listError ? (
+              <DropdownItem key="retry" className="text-primary">
+                {t("federation.retry")}
+              </DropdownItem>
+            ) : null,
+            onPathMapping ? (
+              <DropdownItem
+                key="mapping"
+                className="mt-1 border-t border-default-200 rounded-t-none"
+                description={t("federation.switcher.pathMappingDescription", { name: currentName })}
+              >
+                {t("menu.client.pathMapping")}
+              </DropdownItem>
+            ) : null,
+            onControllerSettings ? (
+              <DropdownItem key="configuration">
+                {t("federation.switcher.openControllerConfiguration")}
+              </DropdownItem>
+            ) : null,
             <DropdownItem
-              key={entry.id}
-              aria-current={entry.isCurrent ? "true" : undefined}
-              textValue={entry.name}
+              key="manage"
+              className="mt-1 border-t border-default-200 rounded-t-none"
+              textValue={t("federation.switcher.manageDevices")}
             >
-              <span className="grid w-full grid-cols-[1rem_minmax(0,1fr)_auto_1rem] items-center gap-2 text-left">
-                <span aria-hidden className="flex h-4 w-4 items-center justify-center">
-                  {entry.isLocal ? (
-                    <AiOutlineDesktop className="h-4 w-4" />
-                  ) : (
-                    <span
-                      className={`h-2 w-2 rounded-full ${stateDotClass[dotState(entry.state)]}`}
-                      data-state={ManagedServerStateLabel[dotState(entry.state)]}
-                      data-testid="server-state-dot"
-                    />
-                  )}
-                </span>
-                <span className="min-w-0 truncate">{entry.name}</span>
-                <span className="text-xs text-default-400">
-                  {busyId === entry.id
-                    ? t("federation.switcher.opening")
-                    : entry.isLocal
-                      ? t("federation.switcher.controller")
-                      : entry.state !== undefined && labelledStates.has(entry.state)
-                        ? t(`federation.servers.state.${entry.state}`)
-                        : null}
-                </span>
-                <span aria-hidden className="flex h-4 w-4 items-center justify-center">
-                  {entry.isCurrent && <AiOutlineCheck className="h-4 w-4 text-primary" />}
-                </span>
+              <span className="grid grid-cols-[1rem_minmax(0,1fr)] items-center gap-2">
+                <AiOutlineSetting aria-hidden className="h-4 w-4" />
+                <span className="truncate">{t("federation.switcher.manageDevices")}</span>
               </span>
-            </DropdownItem>
-          ))}
-          {listError ? (
-            <DropdownItem key="retry" className="text-primary">
-              {t("federation.retry")}
-            </DropdownItem>
-          ) : null}
-          <DropdownItem
-            key="manage"
-            className="mt-1 border-t border-default-200 rounded-t-none"
-            textValue={t("federation.switcher.manageDevices")}
-          >
-            <span className="grid grid-cols-[1rem_minmax(0,1fr)] items-center gap-2">
-              <AiOutlineSetting aria-hidden className="h-4 w-4" />
-              <span className="truncate">{t("federation.switcher.manageDevices")}</span>
-            </span>
-          </DropdownItem>
+            </DropdownItem>,
+          ].filter((item) => item !== null)}
         </DropdownMenu>
       </Dropdown>
-      {onPathMapping ? (
-        <Dropdown
-          disableAnimation
-          closeOnSelect={false}
-          isOpen={settingsOpen}
-          placement={collapsed ? "right-start" : "bottom-end"}
-          onOpenChange={setSettingsOpen}
-        >
-          <DropdownTrigger>{settingsTrigger}</DropdownTrigger>
-          <DropdownMenu
-            aria-label={t("federation.switcher.controllerSettings")}
-            bottomContent={
-              settingsError && (
-                <p className="px-2 py-1 text-xs text-danger" role="alert">
-                  {settingsError}
-                </p>
-              )
-            }
-            className="w-64 font-sans text-left"
-            disabledKeys={settingsBusy ? ["mapping", "configuration"] : []}
-            topContent={
-              <p className="px-2 pt-1.5 pb-2 text-xs text-default-500">{controllerLabel}</p>
-            }
-            onAction={(key) => void openSettings(key === "mapping")}
-          >
-            <DropdownItem
-              key="mapping"
-              description={t("federation.switcher.pathMappingDescription", { name: currentName })}
-            >
-              {t("menu.client.pathMapping")}
-            </DropdownItem>
-            <DropdownItem key="configuration">
-              {t("federation.switcher.openControllerConfiguration")}
-            </DropdownItem>
-          </DropdownMenu>
-        </Dropdown>
-      ) : (
-        settingsTrigger
-      )}
-      {!onPathMapping && settingsError && (
-        <p className="text-xs text-danger" role="alert">
-          {settingsError}
-        </p>
-      )}
     </div>
   );
 };

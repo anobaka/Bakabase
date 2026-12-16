@@ -180,6 +180,9 @@ module.exports = async function serverSwitching({ browser, config, artifacts }) 
     await win.goto(home + '/#/federation/devices?section=add-server');
     const servers = win.locator('#managed-servers');
     await servers.getByRole('heading', { name: exactly('federation.servers.title') }).waitFor();
+    const switcher = win.getByTestId('server-switcher');
+    await servers.getByText(exactly('federation.servers.empty')).waitFor();
+    assert.equal(await switcher.count(), 0, 'A single-device window should not offer switching');
     const { code } = await envelope(source.base + '/remote-access/pairing/code', { method: 'POST' });
     await servers.getByLabel(exactly('federation.servers.add.address')).fill(source.base);
     await servers.getByLabel(exactly('federation.servers.add.code')).fill(code);
@@ -221,8 +224,9 @@ module.exports = async function serverSwitching({ browser, config, artifacts }) 
     assert.deepEqual(ownHub.filter(entry => entry.status === 403), [], 'A refused its own window\'s hub');
     report.ownWindowHub = { negotiated: true, webSocketUpgraded: true, origin: home };
 
-    // (b) The switcher at the top of the menu sends this window to B's relay.
-    const switcher = win.getByTestId('server-switcher');
+    // (b) Pairing the first server reveals a single menu trigger without reloading the window.
+    await switcher.waitFor();
+    assert.equal(await switcher.locator('button').count(), 1);
     // The first-run guide temporarily hides the header from the accessibility tree;
     // its device identity still needs checking before that guide is dismissed below.
     const trigger = switcher.getByRole('button', { name: exactly('federation.switcher.label'), includeHidden: true });
@@ -251,6 +255,7 @@ module.exports = async function serverSwitching({ browser, config, artifacts }) 
       // source fixture has its own stable name.
       const menu = win.getByRole('menu', { name: exactly('federation.switcher.label') });
       const item = menu.getByRole('menuitem').filter({
+        has: win.locator('[data-switch-target]'),
         hasText: local ? containing('federation.switcher.controller') : new RegExp(escape(bInfo.name)),
       });
       // The list fills in once the menu has asked for it.
@@ -464,6 +469,7 @@ module.exports = async function serverSwitching({ browser, config, artifacts }) 
     await win.getByRole('alertdialog').getByRole('button', { name: exactly('federation.confirm') }).click();
     await win.getByRole('alertdialog').waitFor({ state: 'hidden' });
     await servers.getByText(exactly('federation.servers.empty')).waitFor();
+    await switcher.waitFor({ state: 'detached' });
     assert.deepEqual((await managedServers()).servers, []);
     assert.ok(!(await settingsOf(source)).devices.some(device => device.id === pairedDevice),
       'B still lets the paired device in after "Stop managing"');
@@ -490,6 +496,7 @@ module.exports = async function serverSwitching({ browser, config, artifacts }) 
     await servers.getByRole('status').filter({ hasText: containing('federation.servers.approved', { name: bInfo.name }) })
       .waitFor({ timeout: 30000 });
     await servers.getByTestId('managed-server').waitFor();
+    await switcher.waitFor();
     const repaired = await managedServers();
     assert.equal(repaired.servers.length, 1);
     assert.equal(repaired.servers[0].serverId, bInfo.id);
