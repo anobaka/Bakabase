@@ -23,8 +23,11 @@ $baka-highlight: rgba(255, 255, 255, 0.8);
 // Dock hitbox (invisible hover target near edge)
 // ============================================================
 .baka-dock-hitbox {
-  // Uncomment border below to debug hitbox area:
-  // border: 1px dashed rgba(255, 0, 0, 0.3);
+  // The collapsed navigation buttons start 18px from the left edge.
+  // Leave the character interactive without covering the controls next to it.
+  @media (max-width: 639px) {
+    &[data-edge="left"] { max-width: 16px; }
+  }
 }
 
 // ============================================================

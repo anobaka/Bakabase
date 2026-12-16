@@ -13,6 +13,7 @@ import {
   AiOutlineSetting,
 } from "react-icons/ai";
 
+import { layerBetween, segmentsOf } from "../utils/markByExample";
 import { buildConfigJson } from "../components/MarkConfigModal/utils";
 import { usePreview } from "../components/MarkConfigModal/hooks/usePreview";
 
@@ -30,6 +31,12 @@ import { useResourceOptionsStore } from "@/stores/options";
 import { PathFilterFsType, PathMarkType } from "@/sdk/constants";
 
 const k = (key: string) => `quickImport.${key}`;
+
+function previewLabel(root: string, path: string) {
+  const depth = layerBetween(root, path);
+
+  return depth ? segmentsOf(path).slice(-depth).join(" / ") : path;
+}
 
 function RulePreview({
   root,
@@ -148,7 +155,9 @@ function RulePreview({
               ) : (
                 <AiOutlineFile className="shrink-0" />
               )}
-              <span className="break-all">{result.path}</span>
+              <span className="break-all" title={result.path}>
+                {previewLabel(root, result.path)}
+              </span>
             </div>
           ))}
           {matchedPathCount === 0 && (

@@ -5,43 +5,36 @@ import type { PendingSyncButtonRef } from "./components/PendingSyncButton";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { AiOutlineFolderAdd, AiOutlineTags } from "react-icons/ai";
+import { AiOutlineFolderAdd, AiOutlineTags, AiOutlineAppstore } from "react-icons/ai";
 
 import QuickImport from "./quickImport/QuickImport";
 import { fullPathMarkEditor, positiveId, quickImportPath } from "./quickImport/routes";
 import MarkConfigModal from "./components/MarkConfigModal";
-import { PathMarkType } from "@/sdk/constants";
-
 import PathMarkTreeView from "./components/PathMarkTreeView";
 import PathMarkSettingsButton from "./components/PathMarkSettingsButton";
 import PendingSyncButton from "./components/PendingSyncButton";
 import PathCheckWarnings from "./components/PathCheckWarnings";
 import usePathMarks from "./hooks/usePathMarks";
+import PathMarkIntroduction from "./components/PathMarkIntroduction";
 
 import { Button } from "@/components/bakaui";
-import CreatePlaceholderResourcesModal from "@/components/Resource/components/CreatePlaceholderResourcesModal";
-import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
+import { PathMarkType } from "@/sdk/constants";
 import BetaChip from "@/components/Chips/BetaChip";
-import {
-  HelpCenterButton,
-  HelpCenterModal,
-  PATH_MARK_FIRST_RUN_KEY,
-  useFirstRunHelp,
-} from "@/components/HelpCenter";
+import { HelpCenterButton } from "@/components/HelpCenter";
 
 const PATH_MARK_ROOT_PATH_KEY = "pathMarkConfig.rootPath";
 
 const FullPathMarkConfig = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { createPortal } = useBakabaseContext();
   const [searchParams] = useSearchParams();
 
   const { allMarks, loadAllMarks, pathErrorsMap, checkingPaths, retryPathChecks } = usePathMarks();
-  const { showFirstRun, completeFirstRun } = useFirstRunHelp(PATH_MARK_FIRST_RUN_KEY);
 
   const [rootPath, setRootPath] = useState<string>();
   const [rootPathInitialized, setRootPathInitialized] = useState(false);
+  const currentFolder = useRef<string>();
+  const selectedFolder = useRef<string>();
 
   const editId = positiveId(searchParams.get("editMark"));
   const targetMark = editId
@@ -77,14 +70,15 @@ const FullPathMarkConfig = () => {
   }, [rootPathInitialized, searchParams]);
 
   const handleRootPathInitialized = (v: string | undefined) => {
+    currentFolder.current = v;
     if (v != undefined) {
       localStorage.setItem(PATH_MARK_ROOT_PATH_KEY, v);
     }
   };
 
   return (
-    <div className="path-mark-config-page h-full flex flex-col">
-      <div className="flex flex-col gap-2 p-2 flex-1 min-h-0">
+    <div className="path-mark-config-page flex h-full min-h-[460px] flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 className="text-xl font-semibold">{t("pathMarkConfig.title")}</h2>
@@ -95,20 +89,28 @@ const FullPathMarkConfig = () => {
           {/* Actions */}
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              size="sm"
               color="primary"
-              variant="flat"
+              size="sm"
               startContent={<AiOutlineFolderAdd />}
-              onPress={() => navigate(quickImportPath({ path: rootPath }))}
+              title={t<string>("pathMarkIntro.quickTip")}
+              variant="flat"
+              onPress={() =>
+                navigate(
+                  quickImportPath({
+                    path: selectedFolder.current ?? currentFolder.current ?? rootPath,
+                  }),
+                )
+              }
             >
               {t("pathMarkConfig.action.useSetupWizard")}
             </Button>
             <Button
               size="sm"
+              startContent={<AiOutlineAppstore aria-hidden />}
               variant="light"
-              onPress={() => createPortal(CreatePlaceholderResourcesModal, {})}
+              onPress={() => navigate("/resource")}
             >
-              {t("resource.unmaterialized.action.open")}
+              {t("quickImport.allResources")}
             </Button>
             {/* View all marks button */}
             <Button
@@ -128,8 +130,7 @@ const FullPathMarkConfig = () => {
           </div>
         </div>
 
-        <div className="text-sm text-default-500">{t("pathMarkConfig.tip.description")}</div>
-        <div className="text-sm text-default-400">{t("pathMarkConfig.tip.pathMemory")}</div>
+        <PathMarkIntroduction editing={!!editId} />
         <PathCheckWarnings
           checking={checkingPaths}
           errors={pathErrorsMap}
@@ -137,41 +138,20 @@ const FullPathMarkConfig = () => {
           onRetry={retryPathChecks}
         />
 
-        <div className="overflow-hidden flex-1 min-h-0 flex">
+        <div className="flex min-h-60 flex-1 overflow-hidden">
           <div className="flex-1 min-w-0 overflow-hidden h-full">
             {rootPathInitialized && (
               <PathMarkTreeView
                 allMarks={allMarks}
                 rootPath={rootPath}
+                onFolderSelected={(path) => {
+                  selectedFolder.current = path;
+                }}
                 onInitialized={handleRootPathInitialized}
                 onMarksChanged={refreshMarks}
               />
             )}
           </div>
-        </div>
-
-        {/* Next step hint */}
-        <div className="flex flex-wrap items-center justify-center gap-2 p-3 bg-default-50 rounded-lg">
-          <span className="text-sm text-default-500">{t("pathMarkConfig.label.nextStepHint")}</span>
-          <Button color="primary" size="sm" variant="flat" onPress={() => navigate("/resource")}>
-            {t("quickImport.allResources")}
-          </Button>
-          <Button
-            color="secondary"
-            size="sm"
-            variant="flat"
-            onPress={() => navigate("/path-marks")}
-          >
-            {t("pathMarkConfig.action.viewAllMarks")}
-          </Button>
-          <Button
-            color="secondary"
-            size="sm"
-            variant="flat"
-            onPress={() => navigate("/resource-profile")}
-          >
-            {t("pathMarkConfig.action.goToResourceProfile")}
-          </Button>
         </div>
       </div>
 
@@ -181,17 +161,8 @@ const FullPathMarkConfig = () => {
           mark={targetMark}
           markType={PathMarkType.Resource}
           rootPath={targetMark.path}
-          onResourceChangeSaved={refreshMarks}
           onDestroyed={() => navigate(fullPathMarkEditor(targetMark.path), { replace: true })}
-        />
-      )}
-      {/* First-time user guide */}
-      {showFirstRun && !editId && (
-        <HelpCenterModal
-          firstRun
-          topic="pathMark"
-          visible={showFirstRun}
-          onClose={completeFirstRun}
+          onResourceChangeSaved={refreshMarks}
         />
       )}
     </div>
@@ -200,6 +171,7 @@ const FullPathMarkConfig = () => {
 
 const PathRuleConfigPage = () => {
   const [params] = useSearchParams();
+
   return params.get("quick") === "1" ? (
     <QuickImport key={params.toString()} params={params} />
   ) : (

@@ -21,6 +21,13 @@ export type NavigationPage = {
   parent?: NavigationMenuItem;
 };
 
+// Keep the previous library labels searchable after renaming the three pages.
+const previousName: Record<string, string> = {
+  "/path-mark-config": "menu.mediaLibraryConfiguration",
+  "/path-marks": "menu.previous.paths",
+  "/resource-profile": "menu.previous.resourceProfile",
+};
+
 // The palette opens only after its button or keyboard shortcut was activated.
 function focusSearch(input: HTMLInputElement | null) {
   input?.focus({ preventScroll: true });
@@ -45,8 +52,8 @@ export default function MenuSearch({
   const needle = query.trim().toLocaleLowerCase();
   const results = open
     ? pages.filter(({ item, parent, path }) =>
-        [item.label, parent?.label, path].some((text) =>
-          text?.toLocaleLowerCase().includes(needle),
+        [item.label, parent?.label, path, previousName[path] && t<string>(previousName[path])].some(
+          (text) => text?.toLocaleLowerCase().includes(needle),
         ),
       )
     : [];

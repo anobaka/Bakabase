@@ -213,6 +213,7 @@ export default function PathMarkInspector({
           ))}
         </ul>
       </div>
+      {canConfigure && <AddMarkDropdown onSelect={add} />}
       {!multiple && (
         <section className="min-w-0 border-t border-divider pt-3">
           <h4 className="mb-2 text-sm font-medium">
@@ -225,7 +226,6 @@ export default function PathMarkInspector({
           </div>
         </section>
       )}
-      {canConfigure && <AddMarkDropdown onSelect={add} />}
       {!multiple && canConfigure && entry.isDirectory && (
         <Button
           size="sm"

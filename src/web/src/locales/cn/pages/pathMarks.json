@@ -1,6 +1,6 @@
 {
-  "pathMarks.title": "路径标记",
-  "pathMarks.tip.description": "选择路径以查看和管理直接配置在这里的标记。",
+  "pathMarks.title": "已配置规则",
+  "pathMarks.tip.description": "这里汇总了已添加的路径标记。选中路径，查看或修改规则、检查同步状态。",
   "pathMarks.warning.invalidPaths": "{{count}} 个路径在文件系统中不再存在",
   "pathMarks.label.showOnlyInvalid": "仅显示无效",
   "pathMarks.warning.noMarksToDelete": "没有可删除的标记",
@@ -33,10 +33,11 @@
   "pathMarks.success.syncStarted": "同步已启动",
 
   "pathMarks.empty.noPathMarks": "未找到路径标记",
-  "pathMarks.empty.goToConfigPage": "前往路径标记配置页添加标记",
+  "pathMarks.empty.goToConfigPage": "在目录上添加路径标记，告诉 Bakabase 哪些文件或文件夹算一条资源。",
 
-  "pathMarks.action.configureMarks": "配置标记",
+  "pathMarks.action.configureMarks": "添加路径标记",
 
   "pathMarks.label.resourceProfileHint": "下一步：配置资源扩展，定义增强器、播放器等资源处理设置",
-  "pathMarks.action.goToResourceProfile": "配置资源扩展"
+  "pathMarks.action.goToResourceProfile": "配置资源扩展",
+  "pathMarks.label.summary": "{{paths}} 个路径 · {{marks}} 条标记"
 }

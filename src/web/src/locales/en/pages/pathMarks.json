@@ -1,6 +1,6 @@
 {
-  "pathMarks.title": "Path Marks",
-  "pathMarks.tip.description": "Select a path to view and manage its marks.",
+  "pathMarks.title": "Saved rules",
+  "pathMarks.tip.description": "Browse saved path marks. Select a path to review its rules, edit them or check sync status.",
   "pathMarks.warning.invalidPaths": "{{count}} path(s) no longer exist on the file system",
   "pathMarks.label.showOnlyInvalid": "Show only invalid",
   "pathMarks.warning.noMarksToDelete": "No marks to delete",
@@ -33,10 +33,11 @@
   "pathMarks.success.syncStarted": "Sync started",
 
   "pathMarks.empty.noPathMarks": "No path marks found",
-  "pathMarks.empty.goToConfigPage": "Go to path mark config page to add marks",
+  "pathMarks.empty.goToConfigPage": "Add a mark to tell Bakabase which files or folders to collect as resources.",
 
-  "pathMarks.action.configureMarks": "Configure Marks",
+  "pathMarks.action.configureMarks": "Add a path mark",
 
   "pathMarks.label.resourceProfileHint": "Next step: Configure Resource Profiles to define enhancers, players, and other resource processing settings",
-  "pathMarks.action.goToResourceProfile": "Configure Resource Profiles"
+  "pathMarks.action.goToResourceProfile": "Configure Resource Profiles",
+  "pathMarks.label.summary": "{{paths}} paths · {{marks}} marks"
 }

@@ -209,11 +209,11 @@
   "menu.resource": "Resource",
   "menu.mediaLibrary": "Media Library",
   "menu.mediaLibrary.overview": "Overview",
-  "menu.mediaLibrary.setup": "Library Setup",
-  "menu.mediaLibrary.paths": "Library Paths",
+  "menu.mediaLibrary.setup": "Add & organize",
+  "menu.mediaLibrary.paths": "Saved rules",
   "menu.mediaLibraryConfiguration": "Library Setup",
   "menu.pathMarks": "Library Paths",
-  "menu.resourceProfile": "Resource Profile",
+  "menu.resourceProfile": "Resource profiles",
   "menu.data": "Data Management",
   "menu.customProperty": "Custom Property",
   "menu.extensionGroup": "File Type Groups",
@@ -489,5 +489,7 @@
   "menu.btDownloads": "BT downloads",
   "common.pagination.jumpTo": "Go to",
   "common.pagination.pageNumber": "Page number",
-  "common.pagination.go": "Go"
+  "common.pagination.go": "Go",
+  "menu.previous.paths": "Library Paths",
+  "menu.previous.resourceProfile": "Resource Profile"
 }
