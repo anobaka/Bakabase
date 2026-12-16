@@ -3,6 +3,8 @@ import type { BakabaseServiceComponentsAppUpdateSourceView } from "@/sdk/Api";
 
 import { create } from "zustand";
 
+import { invalidateVersionCheck } from "./appVersionChecks";
+
 import { toast } from "@/components/bakaui";
 import { describeUpdateError } from "@/utils/describeUpdateError";
 import BApi from "@/sdk/BApi";
@@ -42,6 +44,7 @@ export const useAppUpdaterStateStore = create<AppUpdaterState>((set, get) => ({
       );
 
       if (response.code || !response.data) throw new Error(response.message || "");
+      invalidateVersionCheck();
       set((state) => ({ changingSource: false, sourceRevision: state.sourceRevision + 1 }));
 
       return response.data;

@@ -1,8 +1,6 @@
 "use client";
 
-import type { BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo } from "@/sdk/Api";
-
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   CloseOutlined,
@@ -14,10 +12,10 @@ import {
 import { describeUpdateError } from "@/utils/describeUpdateError";
 import { Button, Progress, Spinner, Tooltip } from "@/components/bakaui";
 import { useChangelogModal } from "@/components/Changelog";
-import BApi from "@/sdk/BApi";
+import { useAppVersionCheck } from "@/stores/appVersionChecks";
 import { UpdaterStatus } from "@/sdk/constants";
 import { startAppUpdate, useAppUpdaterStateStore } from "@/stores/appUpdaterState";
-import { useIsPureClient, useIsRemoteClient } from "@/stores/remoteAccess";
+import { useIsPureClient, useIsRemoteClient, useRemoteAccessStore } from "@/stores/remoteAccess";
 import { useRemoteServerUpdateRestart, useUpdateRestart } from "@/components/UpdateRestart";
 
 export type AppUpdateBannerViewState =
@@ -241,10 +239,13 @@ interface Props {
  */
 const AppUpdateBanner: React.FC<Props> = ({ collapsed }) => {
   const isPureClient = useIsPureClient();
+  const waitingForHost = useRemoteAccessStore((s) => s.context !== "known");
 
   const sourceRevision = useAppUpdaterStateStore((state) => state.sourceRevision);
 
-  return isPureClient ? null : <ServerUpdateBanner key={sourceRevision} collapsed={collapsed} />;
+  return waitingForHost || isPureClient ? null : (
+    <ServerUpdateBanner key={sourceRevision} collapsed={collapsed} />
+  );
 };
 
 const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
@@ -257,34 +258,19 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
   const restarting = isRemoteClient ? remoteRestart.restarting : localRestart.restarting;
   const restart = isRemoteClient ? remoteRestart.restart : localRestart.restart;
 
-  const [checking, setChecking] = useState(true);
-  const [newVersion, setNewVersion] = useState<
-    BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo | undefined
-  >();
-  const autoStartedRef = useRef(false);
-
-  useEffect(() => {
-    let active = true;
-
-    void BApi.updater
-      .getNewAppVersion({ showErrorToast: false })
-      .then((response) => {
-        if (active && !response.code) setNewVersion(response.data);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setChecking(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { checking, newVersion, shouldDownload } = useAppVersionCheck(
+    appUpdaterState.sourceRevision,
+    true,
+    appUpdaterState.changingSource ||
+      appUpdaterState.status === UpdaterStatus.Running ||
+      appUpdaterState.status === UpdaterStatus.PendingRestart,
+  );
+  const autoStartedRef = useRef<string>();
 
   // Auto-start download once a new version is known and we're not already busy.
   useEffect(() => {
-    if (autoStartedRef.current || appUpdaterState.changingSource) return;
-    if (!newVersion?.version) return;
+    if (!shouldDownload || appUpdaterState.changingSource) return;
+    if (!newVersion?.version || autoStartedRef.current === newVersion.version) return;
 
     const status = appUpdaterState.status;
     const busy =
@@ -294,11 +280,11 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
 
     if (busy) return;
 
-    autoStartedRef.current = true;
+    autoStartedRef.current = newVersion.version;
     void startAppUpdate(t);
-  }, [newVersion, appUpdaterState.status, appUpdaterState.changingSource, t]);
+  }, [shouldDownload, newVersion, appUpdaterState.status, appUpdaterState.changingSource, t]);
 
-  const hasNewVersion = Boolean(newVersion?.version);
+  const hasNewVersion = shouldDownload && Boolean(newVersion?.version);
   const status = appUpdaterState.status;
 
   let viewState: AppUpdateBannerViewState;
