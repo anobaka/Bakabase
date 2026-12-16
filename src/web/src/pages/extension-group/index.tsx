@@ -33,6 +33,7 @@ import {
   CatalogSourceStatus,
   type OwnedCatalogItem,
 } from "@/features/management/ownedCatalog";
+import { extensionGroupName } from "@/components/ExtensionGroupSelect/displayName";
 import BApi from "@/sdk/BApi";
 
 export type ExtensionGroup = {
@@ -51,7 +52,9 @@ const ExtensionGroupPage = () => {
   );
   const catalog = useOwnedCatalog(groups, (api) => api.extensionGroup.getAllExtensionGroups());
   const allGroups = [...catalog.items].sort(
-    (a, b) => a.name.localeCompare(b.name) || catalogItemKey(a).localeCompare(catalogItemKey(b)),
+    (a, b) =>
+      extensionGroupName(a.name, t).localeCompare(extensionGroupName(b.name, t)) ||
+      catalogItemKey(a).localeCompare(catalogItemKey(b)),
   );
   const editingOwner =
     editingGroup?.owner && !editingGroup.owner.isLocal
@@ -78,9 +81,9 @@ const ExtensionGroupPage = () => {
   return (
     <div>
       <Modal
+        footer={{ actions: ["ok", "cancel"], okProps: { isDisabled: !canSave } }}
         title={t<string>("extensionGroup.action.editGroup")}
         visible={!!editingGroup}
-        footer={{ actions: ["ok", "cancel"], okProps: { isDisabled: !canSave } }}
         onClose={() => setEditingGroup(undefined)}
         onOk={async () => {
           if (!editingGroup || !canSave) throw new Error(t("management.catalog.ownerUnavailable"));
@@ -103,7 +106,7 @@ const ExtensionGroupPage = () => {
         <Input
           isRequired
           label={t<string>("common.label.name")}
-          value={editingGroup?.name}
+          value={editingGroup && extensionGroupName(editingGroup.name, t)}
           onValueChange={(v) => {
             setEditingGroup({
               ...editingGroup!,
@@ -167,41 +170,43 @@ const ExtensionGroupPage = () => {
             return (
               <TableRow key={catalogItemKey(eg)}>
                 <TableCell>
-                  <div className={"flex flex-wrap items-center gap-2"}>
-                    {eg.name}
+                  <div className="flex min-w-24 flex-wrap items-center gap-2">
+                    {extensionGroupName(eg.name, t)}
                     <CatalogOwnerMark owner={eg.owner} />
                     {(!eg.owner || eg.owner.isLocal) && (
                       <DefinitionSyncRow
                         kind="extensionGroup"
                         localKey={String(eg.id)}
                         menu={false}
-                        name={eg.name}
+                        name={extensionGroupName(eg.name, t)}
                         sync={dataSync}
                       />
                     )}
                   </div>
                 </TableCell>
                 <TableCell>
-                  {eg.extensions?.map((ext, j) => {
-                    return (
-                      <Chip
-                        key={j}
-                        isCloseable={canEditCatalogItem(eg)}
-                        size={"sm"}
-                        variant={"flat"}
-                        onClose={async () => {
-                          await catalogItemApi(eg).extensionGroup.putExtensionGroup(eg.id, {
-                            name: eg.name,
-                            extensions: eg.extensions?.filter((_, index) => index !== j) ?? [],
-                          });
-                          loadGroups();
-                          catalog.refresh();
-                        }}
-                      >
-                        {ext}
-                      </Chip>
-                    );
-                  })}
+                  <div className="flex flex-wrap gap-1">
+                    {eg.extensions?.map((ext, j) => {
+                      return (
+                        <Chip
+                          key={j}
+                          isCloseable={canEditCatalogItem(eg)}
+                          size={"sm"}
+                          variant={"flat"}
+                          onClose={async () => {
+                            await catalogItemApi(eg).extensionGroup.putExtensionGroup(eg.id, {
+                              name: eg.name,
+                              extensions: eg.extensions?.filter((_, index) => index !== j) ?? [],
+                            });
+                            loadGroups();
+                            catalog.refresh();
+                          }}
+                        >
+                          {ext}
+                        </Chip>
+                      );
+                    })}
+                  </div>
                 </TableCell>
                 <TableCell>
                   <div className={"flex items-center gap-1"}>

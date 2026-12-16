@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePathMarkExplorer } from "../usePathMarkExplorer";
 import { PathMarkSyncStatus, PathMarkType } from "@/sdk/constants";
+import { toast } from "@/components/bakaui";
 import { usePathMarksStore } from "@/stores/pathMarks";
 
 const { portal, add, drop } = vi.hoisted(() => ({ portal: vi.fn(), add: vi.fn(), drop: vi.fn() }));
@@ -15,7 +16,7 @@ vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
   useBakabaseContext: () => ({ createPortal: portal }),
 }));
 vi.mock("@/sdk/BApi", () => ({ default: { pathMark: { addPathMark: add } } }));
-vi.mock("@/components/bakaui", () => ({ toast: { success: vi.fn(), danger: vi.fn() } }));
+vi.mock("@/components/bakaui", () => ({ toast: { success: vi.fn(), danger: vi.fn(), warning: vi.fn() } }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, options?: { name?: string }) => options?.name ?? key,
@@ -26,9 +27,10 @@ vi.mock("../../components/DeletePathMarkModal", () => ({ default: () => null }))
 vi.mock("../../components/MarkTransferDestination", () => ({ default: () => null }));
 vi.mock("../../components/PathMarkInspector", () => ({
   default: () => null,
-  ExampleInspector: () => null,
 }));
+vi.mock("../../components/ExampleInspector", () => ({default: () => null}));
 vi.mock("../useMarkTransfer", () => ({
+  copyModifierLabel: () => "Ctrl",
   useMarkTransfer: () => ({
     getMarkDragProps: () => ({ onDragStart: vi.fn() }),
     getPathDropProps: drop,
@@ -79,6 +81,17 @@ describe("path mark explorer integration", () => {
     const props = inspector(explorer.renderInspector({ selectedEntries: [], directory }));
     expect(props.marks.map((rule) => rule.id)).toEqual([1]);
     expect(props.items).toEqual([{ entry: directory, path }]);
+  });
+
+  it("keeps the editor open and shows a translated warning on duplicate creation", async () => {
+    const onChanged = vi.fn();
+    const {result} = renderHook(() => usePathMarkExplorer({ allMarks: [], onChanged }));
+    const props = inspector(result.current.renderInspector({ selectedEntries: [entry("/A")] }));
+    props.add(PathMarkType.Resource);
+    add.mockResolvedValueOnce({code:409});
+    expect(await portal.mock.calls[0][1].onSave({ type: PathMarkType.Resource })).toBe(false);
+    expect(toast.warning).toHaveBeenCalledWith("pathMarkConfig.error.duplicate");
+    expect(onChanged).not.toHaveBeenCalled();
   });
 
   it("uses selected targets for batch additions and retries only failed targets", async () => {

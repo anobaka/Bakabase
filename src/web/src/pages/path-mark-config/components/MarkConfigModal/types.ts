@@ -18,10 +18,11 @@ export type MarkConfigModalProps = {
   /** Root paths for preview matching (multiple paths) - takes precedence over rootPath */
   rootPaths?: string[];
   onResourceChangeSaved?: () => void;
-  onSave?: (mark: BakabaseAbstractionsModelsDomainPathMark) => Promise<void> | void;
+  onSave?: (mark: BakabaseAbstractionsModelsDomainPathMark) => Promise<void | boolean> | void;
 } & DestroyableProps;
 
 export interface MarkConfig {
+  unreadable?: boolean;
   matchMode: PathMatchMode;
   layer?: number;
   regex?: string;

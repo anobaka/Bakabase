@@ -105,6 +105,7 @@ const MarkConfigModal = ({
   const [selection, setSelection] = useState<{ revision?: string; ids: number[] }>({ ids: [] });
   const ids = impact.data && impact.data.revision === selection.revision ? selection.ids : [];
   const canSave =
+    !config.unreadable &&
     hasValidValueExtractor &&
     !preview.configurationHint &&
     (!existingResource || parallel || !!impact.data);
@@ -123,7 +124,11 @@ const MarkConfigModal = ({
           const res = await BApi.pathMark.addPathMark({
             ...newMark,
             path: mark.path,
-          } as BakabaseAbstractionsModelsDomainPathMark);
+          } as BakabaseAbstractionsModelsDomainPathMark, { showErrorToast: false });
+          if (res.code === 409) {
+            toast.warning(t("pathMarkConfig.error.duplicate"));
+            return false;
+          }
           if (res.code) throw new Error(res.message);
         } else {
           if (!impact.data) return false;
@@ -149,7 +154,7 @@ const MarkConfigModal = ({
         return false;
       }
     } else {
-      await onSave?.(newMark as BakabaseAbstractionsModelsDomainPathMark);
+      return (await onSave?.(newMark as BakabaseAbstractionsModelsDomainPathMark)) !== false;
     }
     return true;
   };
@@ -247,6 +252,9 @@ const MarkConfigModal = ({
       onOk={handleSave}
     >
       <div className="py-3">
+        {config.unreadable && (
+          <p className="mb-3 text-sm text-danger" role="alert">{t("pathMarkConfig.error.unreadableRule")}</p>
+        )}
         {existingResource && (
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <Button

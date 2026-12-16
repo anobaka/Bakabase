@@ -8953,6 +8953,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/path-mark/by-example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PreviewPathMarkExample"];
+        put?: never;
+        post: operations["ApplyPathMarkExample"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/path-mark/{id}/transfer": {
         parameters: {
             query?: never;
@@ -14497,6 +14513,22 @@ export interface components {
             /** Format: int32 */
             templateId?: number;
         };
+        "Bakabase.Abstractions.Models.Input.PathMarkExampleInputModel": {
+            matchedPaths: string[];
+            createLayerRule: boolean;
+            sources: components["schemas"]["Bakabase.Abstractions.Models.Input.PathMarkExampleSource"][];
+            revision?: string;
+        };
+        "Bakabase.Abstractions.Models.Input.PathMarkExampleSource": {
+            /** Format: int32 */
+            id: number;
+            type: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PathMarkType"];
+            /** Format: int32 */
+            priority: number;
+            /** Format: int32 */
+            expiresInSeconds?: number;
+            configJson: string;
+        };
         "Bakabase.Abstractions.Models.Input.PathMarkPreviewRequest": {
             path: string;
             type: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PathMarkType"];
@@ -14654,6 +14686,23 @@ export interface components {
             readonly noNeedToConfigure: boolean;
             uniqueCustomProperties?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Property"][];
             uniqueExtensionGroups?: components["schemas"]["Bakabase.Abstractions.Models.Domain.ExtensionGroup"][];
+        };
+        "Bakabase.Abstractions.Models.View.PathMarkExampleMatch": {
+            path: string;
+            directExists: boolean;
+            existingSourceIds: number[];
+        };
+        "Bakabase.Abstractions.Models.View.PathMarkExamplePreview": {
+            matches: components["schemas"]["Bakabase.Abstractions.Models.View.PathMarkExampleMatch"][];
+            layerRuleExists: boolean;
+            revision: string;
+        };
+        "Bakabase.Abstractions.Models.View.PathMarkExampleResult": {
+            /** Format: int32 */
+            createdCount: number;
+            /** Format: int32 */
+            skippedCount: number;
+            previewChanged: boolean;
         };
         "Bakabase.Abstractions.Models.View.QuickImportReceipt": {
             marks: components["schemas"]["Bakabase.Abstractions.Models.Domain.PathMark"][];
@@ -25191,6 +25240,18 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Abstractions.Models.View.MediaLibraryTemplateImportConfigurationViewModel"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.PathMarkExamplePreview]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Abstractions.Models.View.PathMarkExamplePreview"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.PathMarkExampleResult]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Abstractions.Models.View.PathMarkExampleResult"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.QuickImportReceipt]": {
             /** Format: int32 */
@@ -44928,6 +44989,63 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Domain.PathMark]"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Domain.PathMark]"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Domain.PathMark]"];
+                };
+            };
+        };
+    };
+    PreviewPathMarkExample: {
+        parameters: {
+            query?: {
+                rootPath?: string;
+                samplePath?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.PathMarkExamplePreview]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.PathMarkExamplePreview]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.PathMarkExamplePreview]"];
+                };
+            };
+        };
+    };
+    ApplyPathMarkExample: {
+        parameters: {
+            query?: {
+                rootPath?: string;
+                samplePath?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Abstractions.Models.Input.PathMarkExampleInputModel"];
+                "application/json": components["schemas"]["Bakabase.Abstractions.Models.Input.PathMarkExampleInputModel"];
+                "text/json": components["schemas"]["Bakabase.Abstractions.Models.Input.PathMarkExampleInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Abstractions.Models.Input.PathMarkExampleInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.PathMarkExampleResult]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.PathMarkExampleResult]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.PathMarkExampleResult]"];
                 };
             };
         };

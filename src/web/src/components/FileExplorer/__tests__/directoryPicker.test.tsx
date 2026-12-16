@@ -232,7 +232,8 @@ it("uses the same badges, inspector selection and host-owned drag events across 
   const presentation: ExplorerPresentation = {
     getEntryBadges: entry => entry.path !== indexedFile.relativePath ? [] : [
       { id: "a", label: "Cover", title: "Drag this label", onDragStart: event => event.dataTransfer.setData("example/label", "host-value") },
-      { id: "b", label: "Published" }, { id: "c", label: "Archive" },
+      { id: "b", label: "Published", pending: true, title: "To add · Published" },
+      { id: "c", label: "Archive" },
     ],
     getEntryHighlight: entry => entry.path === "photos" ? "Preview match" : undefined,
     getEntryDropProps: entry => ({
@@ -261,7 +262,14 @@ it("uses the same badges, inspector selection and host-owned drag events across 
     expect(to).not.toHaveAttribute("data-drop-target");
     expect(onDrop).toHaveBeenCalledWith("photos", "host-value");
   };
+  const expectPendingBadge = (container: HTMLElement) => {
+    const pending = within(container).getByRole("img", { name: "To add · Published" });
+    expect(pending).toHaveTextContent(/^Published$/);
+    expect(pending).toHaveAttribute("draggable", "false");
+    expect(pending.querySelector("svg")).toBeVisible();
+  };
   const file = await row("image");
+  expectPendingBadge(file);
   dragTo(file, await row("photos"));
   await user.click(within(file).getByRole("button", { name: "fileExplorer.inspector.moreBadges" }));
   expect(screen.getByTestId("subject")).toHaveTextContent("image");
@@ -274,6 +282,7 @@ it("uses the same badges, inspector selection and host-owned drag events across 
   const card = (name: string) => within(grid).getByRole("button", { name }).closest<HTMLElement>(".thumbnail-card")!;
   const selectedCard = card("Photo.jpg");
   expect(within(selectedCard).getByText("Published")).toBeVisible();
+  expectPendingBadge(selectedCard);
   expect(within(selectedCard).getByRole("button", { name: "fileExplorer.inspector.moreBadges" })).toBeVisible();
   expect(selectedCard).toHaveAttribute("data-selected", "true");
   const album = card("Album");

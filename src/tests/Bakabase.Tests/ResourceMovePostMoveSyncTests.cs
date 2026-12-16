@@ -437,17 +437,18 @@ public sealed class ResourceMovePostMoveSyncTests
         var libraries = _services.GetRequiredService<IMediaLibraryV2Service>();
         var library = await libraries.Add(new MediaLibraryV2AddOrPutInputModel("keep library", []));
         var unrequestedLibrary = await libraries.Add(new MediaLibraryV2AddOrPutInputModel("manual library", []));
-        async Task<PathMark> LibraryMark() => await Marks.Add(new PathMark
+        // Both rules must initially cover the same library, with distinct definitions.
+        Task<PathMark> LibraryMark(int priority) => Marks.Add(new PathMark
         {
-            Path = resource.Path!, Type = PathMarkType.MediaLibrary,
+            Path = resource.Path!, Type = PathMarkType.MediaLibrary, Priority = priority,
             ConfigJson = JsonConvert.SerializeObject(new MediaLibraryMarkConfig
             {
                 MatchMode = PathMatchMode.Layer, Layer = 0, ValueType = PropertyValueType.Fixed,
                 MediaLibraryId = library.Id, ApplyScope = PathMarkApplyScope.MatchedOnly
             })
         });
-        var selectedLibrary = await LibraryMark();
-        var heldLibrary = await LibraryMark();
+        var selectedLibrary = await LibraryMark(10);
+        var heldLibrary = await LibraryMark(100);
         await SyncProperties();
         var previous = await Value(resource.Id, 53);
         Assert.IsNotNull(previous);

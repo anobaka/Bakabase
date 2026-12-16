@@ -8,8 +8,6 @@ using Bakabase.Abstractions.Models.Domain.Constants;
 using Bootstrap.Components.Orm;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace Bakabase.InsideWorld.Business.Services;
 
@@ -46,12 +44,13 @@ public partial class PathMarkService<TDbContext>
                 !SameTransferPath(mark.Path, from)) return PathMarkTransferResult.SourceChanged;
             if (SameTransferPath(from, to)) return PathMarkTransferResult.AlreadyPresent;
 
-            var candidates = marks.AsNoTracking().Where(m => m.Type == mark.Type && !m.IsDeleted &&
-                m.SyncStatus != PathMarkSyncStatus.PendingDelete && m.Priority == mark.Priority &&
+            var candidates = marks.AsNoTracking().Where(m => m.Type == mark.Type &&
+                m.Priority == mark.Priority &&
                 m.ExpiresInSeconds == mark.ExpiresInSeconds);
             if (!IsWindowsPath(to)) candidates = candidates.Where(m => m.Path == to);
-            var existing = await candidates.Select(m => new {m.Path, m.ConfigJson}).ToListAsync(ct);
-            if (existing.Any(m => SameTransferPath(m.Path, to) && SameDefinition(m.ConfigJson, mark.ConfigJson)))
+            var existing = (await candidates.ToListAsync(ct)).Where(m => SameTransferPath(m.Path, to) &&
+                SameMark(m, mark)).ToList();
+            if (existing.Any(Active))
                 return PathMarkTransferResult.AlreadyPresent;
 
             var now = DateTime.UtcNow;
@@ -61,7 +60,7 @@ public partial class PathMarkService<TDbContext>
             {
                 saved.Id = 0;
                 saved.CreatedAt = now;
-                marks.Add(saved);
+                await InsertOrRestore(db, saved, existing.FirstOrDefault(), ct);
                 await db.SaveChangesAsync(ct);
                 db.Entry(saved).State = EntityState.Detached;
             }
@@ -96,11 +95,4 @@ public partial class PathMarkService<TDbContext>
 
     private static bool SameTransferPath(string left, string right) =>
         string.Equals(left, right, IsWindowsPath(right) ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-
-    private static bool SameDefinition(string left, string right)
-    {
-        if (left == right) return true;
-        try { return JToken.DeepEquals(JToken.Parse(left), JToken.Parse(right)); }
-        catch (JsonException) { return false; }
-    }
 }

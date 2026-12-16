@@ -8,6 +8,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bakabase.Abstractions.Components.Configuration;
 using Bakabase.Abstractions.Components.Tasks;
+using Bakabase.Abstractions.Models.Input;
+using Bakabase.Infrastructures.Components.Configurations.App;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Infrastructures.Components.App;
 using Bakabase.Infrastructures.Components.App.Upgrade.Abstractions;
@@ -139,9 +143,39 @@ namespace Bakabase.Service.Components
             // ctor) before any DB ↔ domain extension method runs during data migrations.
             _ = serviceProvider.GetRequiredService<Bakabase.Abstractions.Components.FileSystem.IAppDataPathRelocator>();
 
+            // A restored database may arrive without version settings. Never infer a new
+            // install from an empty group list, which users are free to clear.
+            var fresh = false;
+            if (serviceProvider.GetRequiredService<IBOptions<AppOptions>>().Value.IsNotInitialized())
+            {
+                using var scope = serviceProvider.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<BakabaseDbContext>();
+                var creator = db.Database.GetService<IRelationalDatabaseCreator>();
+                fresh = !await creator.ExistsAsync() || !await creator.HasTablesAsync();
+            }
+
             await serviceProvider.MigrateSqliteDbContexts<BakabaseDbContext>();
             await base.MigrateDb(serviceProvider);
+            if (fresh)
+            {
+                using var scope = serviceProvider.CreateScope();
+                var groups = scope.ServiceProvider.GetRequiredService<IExtensionGroupService>();
+                if ((await groups.GetAll()).Length == 0) await groups.AddRange(DefaultExtensionGroups());
+            }
         }
+
+        // Stable names participate in definition sync. The UI localizes these exact keys
+        // at display time, and an explicit rename becomes an ordinary user-defined name.
+        private static ExtensionGroupAddInputModel[] DefaultExtensionGroups() =>
+        [
+            new("bakabase:images", [.. InternalOptions.ImageExtensions, ".avif", ".heic", ".tif"]),
+            new("bakabase:video", [.. InternalOptions.VideoExtensions, ".m4v", ".mpg", ".m2ts"]),
+            new("bakabase:audio", [.. InternalOptions.AudioExtensions, ".aac", ".opus", ".ape", ".wma"]),
+            new("bakabase:subtitles", [".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx", ".sup"]),
+            new("bakabase:documents", [".txt", ".nfo", ".md", ".pdf", ".epub", ".mobi", ".azw3", ".doc", ".docx", ".rtf"]),
+            new("bakabase:archives", [.. InternalOptions.CompressedFileExtensions, ".xz", ".zst", ".cbz", ".cbr"]),
+            new("bakabase:applications", [InternalOptions.ExeExtension, ".msi", ".app", ".dmg", ".apk", ".appimage"])
+        ];
 
         protected override async Task ExecuteCustomProgress(IServiceProvider serviceProvider)
         {

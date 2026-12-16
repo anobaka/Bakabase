@@ -168,6 +168,8 @@
   max-width: 100%;
   overflow: hidden;
 }
+// Reserve space for the corner icon inside the clipping boundary, including thumbnail rows.
+.explorer-entry-badges:has([data-pending]) { padding-top: 5px; margin-top: -5px; }
 .entry-main .explorer-entry-badges { margin-inline-start: 4px; max-width: 52%; }
 .explorer-entry-badge, .explorer-badge-overflow {
   --entry-badge-color: var(--heroui-default-600);
@@ -185,6 +187,7 @@
   color: hsl(var(--entry-badge-color));
   background: hsl(var(--entry-badge-color) / .13);
   > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  &[data-pending="true"] { position: relative; margin-right: 5px; padding-right: 8px; }
   &[draggable="true"] { cursor: grab; }
   &[draggable="true"]:active { cursor: grabbing; }
   &[data-tone="success"] { --entry-badge-color: var(--heroui-success-600); }

@@ -9,6 +9,7 @@ export interface ExplorerEntry {
 }
 
 export interface ExplorerBadge {
+  pending?: boolean;
   id: string | number;
   label: string;
   tone?: "default" | "primary" | "secondary" | "success" | "warning" | "danger";

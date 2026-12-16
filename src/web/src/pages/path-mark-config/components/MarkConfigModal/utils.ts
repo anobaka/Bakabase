@@ -78,18 +78,43 @@ export const normalizeLegacyPropertyMarkConfig = <T extends PropertyMarkCompatib
   } as T;
 };
 
+// The transfer service preserves ConfigJson verbatim. Older .NET writers used PascalCase,
+// while web-created marks use camelCase. Normalize only the top-level field names, never
+// the contents of a regex or a serialized fixed value.
+export function readMarkConfig(json: string, markType?: PathMarkType) {
+  const raw = JSON.parse(json);
+
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Invalid path mark");
+  const config = Object.fromEntries(
+    Object.entries(raw).map(([key, value]) => [key.charAt(0).toLowerCase() + key.slice(1), value]),
+  ) as RawMarkConfig;
+
+  // Numeric enum strings are also accepted by the server.
+  for (const field of ["matchMode", "valueMatchMode"] as const) {
+    const mode = config[field];
+
+    if (typeof mode !== "string") continue;
+    const number = Number(mode);
+
+    config[field] = Number.isNaN(number)
+      ? PathMatchMode[mode as keyof typeof PathMatchMode]
+      : number;
+  }
+
+  return markType === undefined ? config : normalizeLegacyPropertyMarkConfig(config, markType);
+}
+
 export const parseMarkConfig = (configJson?: string, markType?: PathMarkType): MarkConfig => {
   try {
-    const parsedConfig = JSON.parse(configJson || "{}") as RawMarkConfig;
     const isNewMark = configJson === undefined;
-    // No configJson means a new mark. Its defaults must not be mistaken for a migrated V220 mark.
-    const config =
-      !isNewMark && markType !== undefined
-        ? normalizeLegacyPropertyMarkConfig(parsedConfig, markType)
-        : parsedConfig;
+    const config: RawMarkConfig = isNewMark ? {} : readMarkConfig(configJson, markType);
 
     return {
       matchMode: config.matchMode ?? PathMatchMode.Layer,
+      unreadable:
+        !isNewMark &&
+        config.matchMode !== PathMatchMode.Layer &&
+        config.matchMode !== PathMatchMode.Regex,
       layer: config.layer ?? (isNewMark ? 0 : undefined),
       regex: config.regex ?? (isNewMark ? "" : undefined),
       applyScope: config.applyScope ?? PathMarkApplyScope.MatchedOnly,
@@ -122,6 +147,7 @@ export const parseMarkConfig = (configJson?: string, markType?: PathMarkType): M
     };
   } catch {
     return {
+      unreadable: true,
       matchMode: PathMatchMode.Layer,
       layer: 0,
       applyScope: PathMarkApplyScope.MatchedOnly,
@@ -189,8 +215,8 @@ export const buildConfigJson = (config: MarkConfig, markType: PathMarkType): str
   if (markType === PathMarkType.Resource) {
     return JSON.stringify({
       matchMode: config.matchMode,
-      layer: config.layer,
-      regex: config.regex,
+      layer: config.matchMode === PathMatchMode.Layer ? config.layer : undefined,
+      regex: config.matchMode === PathMatchMode.Regex ? config.regex : undefined,
       fsTypeFilter: config.fsTypeFilter,
       extensions: config.extensions,
       extensionGroupIds: config.extensionGroupIds,
@@ -203,8 +229,8 @@ export const buildConfigJson = (config: MarkConfig, markType: PathMarkType): str
 
     return JSON.stringify({
       matchMode: config.matchMode,
-      layer: config.layer,
-      regex: config.regex,
+      layer: config.matchMode === PathMatchMode.Layer ? config.layer : undefined,
+      regex: config.matchMode === PathMatchMode.Regex ? config.regex : undefined,
       valueType: config.mediaLibraryValueType,
       valueBasePath: config.valueBasePath ?? PathMarkValueBasePath.MarkPath,
       valueMatchMode: config.valueMatchMode ?? config.matchMode,
@@ -228,8 +254,8 @@ export const buildConfigJson = (config: MarkConfig, markType: PathMarkType): str
     // Property type
     return JSON.stringify({
       matchMode: config.matchMode,
-      layer: config.layer,
-      regex: config.regex,
+      layer: config.matchMode === PathMatchMode.Layer ? config.layer : undefined,
+      regex: config.matchMode === PathMatchMode.Regex ? config.regex : undefined,
       pool: config.propertyPool,
       propertyId: config.propertyId,
       valueType: config.valueType,

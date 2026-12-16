@@ -4,6 +4,7 @@ import type { BakabaseAbstractionsModelsDomainPathMark as PathMark } from "@/sdk
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "@/components/bakaui";
+import { usesAppleKeys } from "@/core/keyboard";
 import BApi from "@/sdk/BApi";
 import { PathMarkSyncStatus, PathMarkTransferResult } from "@/sdk/constants";
 import { markPathKey } from "../utils/markPathKey";
@@ -13,6 +14,7 @@ export type MarkTransferMode = "move" | "copy";
 const markFormat = "application/x-bakabase-path-mark";
 const activeMark = (mark: PathMark) =>
   !!mark.id && !!mark.path && !mark.isDeleted && mark.syncStatus !== PathMarkSyncStatus.PendingDelete;
+export const copyModifierLabel = () => usesAppleKeys() ? "Ctrl / ⌘" : "Ctrl";
 const dropMode = (event: DragEvent): MarkTransferMode => event.ctrlKey || event.metaKey ? "copy" : "move";
 
 type Options = { allMarks: readonly PathMark[]; onChanged: () => void };

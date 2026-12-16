@@ -8,6 +8,7 @@ using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Models.Input;
 using Bakabase.Abstractions.Models.View;
 using Bakabase.Abstractions.Services;
+using Bakabase.InsideWorld.Business.Services;
 using Bootstrap.Components.Miscellaneous.ResponseBuilders;
 using Bootstrap.Models.ResponseModels;
 using Microsoft.AspNetCore.Mvc;
@@ -80,8 +81,8 @@ public partial class PathMarkController(IPathMarkService service, IPathMarkSyncS
     [ProductEvent("path_mark_configured", "path_marks")]
     public async Task<SingletonResponse<PathMark>> Add([FromBody] PathMark mark)
     {
-        var result = await service.Add(mark);
-        return new SingletonResponse<PathMark>(result);
+        try { return new(await service.Add(mark)); }
+        catch (DuplicatePathMarkException error) { return new(409, error.Message); }
     }
 
     [HttpPost("quick-import")]
@@ -97,8 +98,8 @@ public partial class PathMarkController(IPathMarkService service, IPathMarkSyncS
     [ProductEvent("path_mark_configured", "path_marks")]
     public async Task<ListResponse<PathMark>> AddRange([FromBody] List<PathMark> marks)
     {
-        var results = await service.AddRange(marks);
-        return new ListResponse<PathMark>(results);
+        try { return new(await service.AddRange(marks)); }
+        catch (DuplicatePathMarkException error) { return new(409, error.Message); }
     }
 
     [HttpPut("{id:int}")]
@@ -110,6 +111,20 @@ public partial class PathMarkController(IPathMarkService service, IPathMarkSyncS
         await service.Update(mark);
         return BaseResponseBuilder.Ok;
     }
+
+    [HttpGet("by-example")]
+    [Bakabase.Service.Components.RemoteAccess.RemoteAccessible(PathParameters = [nameof(rootPath), nameof(samplePath)])]
+    [SwaggerOperation(OperationId = "PreviewPathMarkExample")]
+    public async Task<SingletonResponse<PathMarkExamplePreview>> PreviewExample([FromQuery] string rootPath,
+        [FromQuery] string samplePath, CancellationToken ct) => new(await service.PreviewExample(rootPath, samplePath, ct));
+
+    [HttpPost("by-example")]
+    [Bakabase.Service.Components.RemoteAccess.RemoteAccessible(PathParameters = [nameof(rootPath), nameof(samplePath)])]
+    [SwaggerOperation(OperationId = "ApplyPathMarkExample")]
+    [ProductEvent("path_mark_configured", "path_marks")]
+    public async Task<SingletonResponse<PathMarkExampleResult>> ApplyExample([FromQuery] string rootPath,
+        [FromQuery] string samplePath, [FromBody] PathMarkExampleInputModel input, CancellationToken ct) =>
+        new(await service.ApplyExample(rootPath, samplePath, input, ct));
 
     [HttpPost("{id:int}/transfer")]
     [SwaggerOperation(OperationId = "TransferPathMark")]

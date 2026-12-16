@@ -1280,6 +1280,25 @@ export interface BakabaseAbstractionsModelsInputMediaLibraryV2PatchInputModel {
   templateId?: number;
 }
 
+export interface BakabaseAbstractionsModelsInputPathMarkExampleInputModel {
+  matchedPaths: string[];
+  createLayerRule: boolean;
+  sources: BakabaseAbstractionsModelsInputPathMarkExampleSource[];
+  revision?: string;
+}
+
+export interface BakabaseAbstractionsModelsInputPathMarkExampleSource {
+  /** @format int32 */
+  id: number;
+  /** [1: Resource, 2: Property, 3: MediaLibrary] */
+  type: BakabaseAbstractionsModelsDomainConstantsPathMarkType;
+  /** @format int32 */
+  priority: number;
+  /** @format int32 */
+  expiresInSeconds?: number;
+  configJson: string;
+}
+
 export interface BakabaseAbstractionsModelsInputPathMarkPreviewRequest {
   path: string;
   /** [1: Resource, 2: Property, 3: MediaLibrary] */
@@ -1494,6 +1513,26 @@ export interface BakabaseAbstractionsModelsViewMediaLibraryTemplateImportConfigu
   noNeedToConfigure: boolean;
   uniqueCustomProperties?: BakabaseAbstractionsModelsDomainProperty[];
   uniqueExtensionGroups?: BakabaseAbstractionsModelsDomainExtensionGroup[];
+}
+
+export interface BakabaseAbstractionsModelsViewPathMarkExampleMatch {
+  path: string;
+  directExists: boolean;
+  existingSourceIds: number[];
+}
+
+export interface BakabaseAbstractionsModelsViewPathMarkExamplePreview {
+  matches: BakabaseAbstractionsModelsViewPathMarkExampleMatch[];
+  layerRuleExists: boolean;
+  revision: string;
+}
+
+export interface BakabaseAbstractionsModelsViewPathMarkExampleResult {
+  /** @format int32 */
+  createdCount: number;
+  /** @format int32 */
+  skippedCount: number;
+  previewChanged: boolean;
 }
 
 export interface BakabaseAbstractionsModelsViewQuickImportReceipt {
@@ -13863,6 +13902,20 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstract
   code: number;
   message?: string;
   data?: BakabaseAbstractionsModelsViewMediaLibraryTemplateImportConfigurationViewModel;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewPathMarkExamplePreview {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseAbstractionsModelsViewPathMarkExamplePreview;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewPathMarkExampleResult {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseAbstractionsModelsViewPathMarkExampleResult;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewQuickImportReceipt {
@@ -39616,6 +39669,111 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
     addPathMarksUrl: () => {
       const baseUrl = this.baseUrl || "";
       let path = `/path-mark/batch`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags PathMark
+     * @name PreviewPathMarkExample
+     * @request GET:/path-mark/by-example
+     */
+    previewPathMarkExample: (
+      query?: {
+        rootPath?: string;
+        samplePath?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewPathMarkExamplePreview,
+        any
+      >({
+        path: `/path-mark/by-example`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for previewPathMarkExample
+     * @name previewPathMarkExampleUrl
+     */
+    previewPathMarkExampleUrl: (query?: {
+        rootPath?: string;
+        samplePath?: string;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/path-mark/by-example`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags PathMark
+     * @name ApplyPathMarkExample
+     * @request POST:/path-mark/by-example
+     */
+    applyPathMarkExample: (
+      data: BakabaseAbstractionsModelsInputPathMarkExampleInputModel,
+      query?: {
+        rootPath?: string;
+        samplePath?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewPathMarkExampleResult,
+        any
+      >({
+        path: `/path-mark/by-example`,
+        method: "POST",
+        query: query,
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for applyPathMarkExample
+     * @name applyPathMarkExampleUrl
+     */
+    applyPathMarkExampleUrl: (query?: {
+        rootPath?: string;
+        samplePath?: string;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/path-mark/by-example`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
 
       return baseUrl + path;
     },

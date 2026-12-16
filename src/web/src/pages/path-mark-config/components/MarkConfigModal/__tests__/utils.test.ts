@@ -451,3 +451,43 @@ describe("explicit value anchors", () => {
     }
   });
 });
+
+describe("opening transferred marks", () => {
+  it.each([PathMarkType.Resource, PathMarkType.Property, PathMarkType.MediaLibrary])(
+    "preserves a PascalCase regex in type %s",
+    (markType) => {
+      const config = parseMarkConfig(
+        JSON.stringify({
+          MatchMode: PathMatchMode.Regex,
+          Layer: 0,
+          Regex: "^Chapter-[0-9]+$",
+          FsTypeFilter: 2,
+          ApplyScope: PathMarkApplyScope.MatchedAndSubdirectories,
+          Pool: 4,
+          PropertyId: 52,
+          ValueType: PropertyValueType.Fixed,
+          FixedValue: '{"KeepCase":true}',
+          MediaLibraryIds: [10, 20],
+        }),
+        markType,
+      );
+      const saved = JSON.parse(buildConfigJson(config, markType));
+
+      expect(saved).toMatchObject({
+        matchMode: PathMatchMode.Regex,
+        regex: "^Chapter-[0-9]+$",
+        applyScope: PathMarkApplyScope.MatchedAndSubdirectories,
+      });
+      expect(saved).not.toHaveProperty("layer");
+      if (markType === PathMarkType.Resource) expect(saved.fsTypeFilter).toBe(2);
+      if (markType === PathMarkType.Property)
+        expect(saved).toMatchObject({ pool: 4, propertyId: 52, fixedValue: '{"KeepCase":true}' });
+      if (markType === PathMarkType.MediaLibrary) expect(saved.mediaLibraryIds).toEqual([10, 20]);
+    },
+  );
+
+  it("does not treat a broken stored definition as an editable default", () => {
+    expect(parseMarkConfig("{bad", PathMarkType.Resource).unreadable).toBe(true);
+    expect(parseMarkConfig(undefined, PathMarkType.Resource).unreadable).toBeFalsy();
+  });
+});

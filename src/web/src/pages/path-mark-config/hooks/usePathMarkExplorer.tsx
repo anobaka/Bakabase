@@ -13,13 +13,13 @@ import { MenuItem } from "@szhsin/react-menu";
 import MarkConfigModal from "../components/MarkConfigModal";
 import DeletePathMarkModal from "../components/DeletePathMarkModal";
 import MarkTransferDestination from "../components/MarkTransferDestination";
-import PathMarkInspector, { ExampleInspector } from "../components/PathMarkInspector";
+import PathMarkInspector from "../components/PathMarkInspector";
+import ExampleInspector from "../components/ExampleInspector";
 import { markPathKey } from "../utils/markPathKey";
-import { useMarkTransfer, type MarkTransferMode } from "./useMarkTransfer";
+import { useMarkTransfer, type MarkTransferMode, copyModifierLabel } from "./useMarkTransfer";
 import { usePathMarkExample } from "./usePathMarkExample";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { toast } from "@/components/bakaui";
-import { usesAppleKeys } from "@/core/keyboard";
 import BApi from "@/sdk/BApi";
 import { PathMarkType, PathMarkSyncStatus } from "@/sdk/constants";
 import { usePathMarksStore } from "@/stores/pathMarks";
@@ -119,7 +119,7 @@ export function usePathMarkExplorer({
     const title = drag.onDragStart
       ? t("pathMarkConfig.inspector.drag", {
           name: label,
-          modifier: usesAppleKeys() ? "Ctrl / ⌘" : "Ctrl",
+          modifier: copyModifierLabel(),
         })
       : label;
     return { ...drag, label, title, tone: info.tone };
@@ -153,7 +153,11 @@ export function usePathMarkExplorer({
         try {
           for (const path of paths) {
             if (completed.has(path)) continue;
-            const response = await BApi.pathMark.addPathMark({ ...changes, path });
+            const response = await BApi.pathMark.addPathMark({ ...changes, path }, { showErrorToast: false });
+            if (response.code === 409) {
+              toast.warning(t("pathMarkConfig.error.duplicate"));
+              return false;
+            }
             if (response.code)
               throw new Error(response.message || t("pathMarkConfig.error.addMarks"));
             completed.add(path);
@@ -183,7 +187,8 @@ export function usePathMarkExplorer({
       }
     },
   };
-  const startExample = (path: string) => example.start(path, (target) => direct(target).length > 0);
+  const startExample = (path: string) =>
+    example.start(path, (target) => direct(target).length > 0, direct(path));
   const targets = (entries: readonly ExplorerEntry[]) =>
     entries.flatMap((entry) => {
       const path = resolvePath(entry);
@@ -192,13 +197,23 @@ export function usePathMarkExplorer({
 
   function getEntryBadges(entry: ExplorerEntry): readonly ExplorerBadge[] {
     const path = resolvePath(entry);
-    return path
-      ? direct(path).map((mark) => ({ id: mark.id, ...describe(mark), onPress: () => edit(mark) }))
-      : [];
+    if (!path) return [];
+    const planned = example.plans.get(markPathKey(path)) ?? [];
+    const pending = planned.filter((m) => !m.existing).map(({ source }) => {
+      const { label, tone } = source ? describe(source) : { label: t<string>("common.label.resource"), tone: "success" as const };
+      return {
+        id: `planned-${source?.id ?? "resource"}`,
+        label,
+        title: t<string>("pathMarkConfig.markByExample.plannedBadge", { name: label }),
+        tone,
+        pending: true,
+      };
+    });
+    return [...pending, ...direct(path).map((mark) => ({ id: mark.id, ...describe(mark), onPress: () => edit(mark) }))];
   }
 
   function renderInspector({ selectedEntries, directory }: ExplorerInspectorContext) {
-    if (example.sample) return <ExampleInspector example={example} />;
+    if (example.sample) return <ExampleInspector example={example} describe={describe} />;
     const items = targets(selectedEntries.length ? selectedEntries : directory ? [directory] : []);
     const path = items[0]?.path;
     return (
@@ -230,7 +245,7 @@ export function usePathMarkExplorer({
     },
     getEntryHighlight: (entry: ExplorerEntry) => {
       const path = resolvePath(entry);
-      return path && example.preview?.paths.has(markPathKey(path))
+      return path && example.layerRule && example.preview?.paths.has(markPathKey(path))
         ? t("pathMarkConfig.inspector.match")
         : undefined;
     },
