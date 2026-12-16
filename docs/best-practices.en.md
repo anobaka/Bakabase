@@ -15,12 +15,16 @@ Bakabase calls each entry in the list a **resource**. Decide what you want to fi
 | Browse anime by broadcast season or split a release with continuous episode numbers | [Track air dates, story seasons and sequels](#anime-by-air-date-and-story-season) |
 | Read comics stored as loose pages or archives and find an artist’s other books | [Import volumes and find artists across libraries](#comics-and-art-books) |
 | Listen to an album without the sample track or make a playlist of favorite songs | [Choose albums or individual tracks](#music-and-audio) |
+| Pick a launcher from a folder full of utilities or keep an older game edition | [Choose one card per game or edition](#local-games-and-editions) |
+| Choose what to play next across Steam and local games | [Sync Steam, filter by developer and launch on your gaming PC](#steam-library) |
+| Keep an EPUB and a PDF of one volume or a text file per chapter | [Organize books, volumes or files and track your reading](#novels-and-ebooks) |
+| Find five seconds of rainy night footage and the sound of waves | [Catalog clips, photos, sound effects, music and project folders](#footage-audio-and-project-files) |
 | Track a missing volume, a gap in a monthly series or a game you bought but haven’t installed | [Record an item now and link its files later](#keeping-track-of-missing-items) |
 | Audit a large library spread across drives | [Find missing covers and subtitles](#checking-for-missing-covers-and-subtitles) · [Review possible duplicates](#reviewing-possible-duplicates) |
 | Reuse categories on a new drive or play a NAS file on another computer | [Set up multiple drives and network storage](#multiple-drives-and-network-storage) |
 | Keep a personal review or check a batch rename before changing files | [Choose a preferred source](#keeping-your-own-synopsis) · [Preview a rename](#cleaning-up-a-download-folder) |
 
-These examples use Bakabase 2.4.0. Newer controls are marked **2.5 beta**. The techniques come from a working Docker library that combines folders across drives, reads properties from paths and deducts health points for missing covers. The titles, paths and sample values are fictional.
+These examples use Bakabase 2.4.0. Newer controls are marked **2.5 beta**. A working Docker library inspired several of the techniques here, including combining folders across drives, reading properties from paths, choosing playable files by type and deducting health points for missing covers. The titles and paths are fictional.
 
 ## Start with two movies
 
@@ -133,6 +137,84 @@ Art books/Lin Zhou/Coastal Sketches/001.jpg
 - **Play the album.** Import the level 2 album folder and read Artist from its parent. Set playable files in the music profile to `.flac` with the file name pattern `^[0-9]{2}\s`. Run the rule. **Configured file matches** should contain just the two numbered tracks.
 - **Build a playlist track by track.** To rate *Night Voyage* separately, import files at level 3. Read level `-1` from each resource into Album and `-2` into Artist. Add individual songs to your playlist. Matching every `.flac` also imports the sample. To keep it off the resource list, restrict names in the resource mark. Playback rules only control which files open.
 - **Find audio dramas by voice actor.** For `Audio/Studio/Title/`, import level 2 folders. Read Studio from the parent folder and add the cast to a multiple-choice Voice actors property. Filter by one performer to find their work across studios. An ensemble production still gets just one card.
+
+## Local games and editions
+
+```text
+Games/
+└─ Fog Harbor/
+   ├─ Start.exe
+   ├─ Config.exe
+   ├─ Uninstall.exe
+   └─ Soundtrack/01 Overture.flac
+```
+
+**Launch the game from its cover.** In the Windows desktop app, import level 1 folders under `Games/`. Expect just one card for *Fog Harbor*. Check which program you normally use to start the game before setting up playback.
+
+1. In **Media Library → Resource Profile**, limit the profile to games with the same launcher name. Under **Playback and opening → Playable Files**, enter `.exe` and set **File Name Pattern** to `^Start\.exe$`. Save and select **Run rule**. Only `Start.exe` should match. The setup utility, uninstaller and soundtrack stay out of the list.
+2. In **Playback settings**, put **Local file · Custom player** first. Check that no player handles `.exe` or all file types so the system opens the program you verified. The rule searches subfolders too. If several files share the name, use **Let me choose** and check the path.
+
+**Keep the original and the remaster.** With `Games/Fog Harbor/Original/` and `Games/Fog Harbor/Remastered/`, import level 2 folders for separate ratings. Read level `-1` from **Each resource** into Game title and level `0` into Edition. Use `{Game title} · {Edition}` as the display name. If you only want to track whether you’ve finished the game once, import the level 1 folder and choose an edition at launch.
+
+**Share a backlog with Steam.** Create a single-choice Play status property with Want to play, Playing and Finished. Set both the local copy of *Fog Harbor* and a synced Steam game to Want to play. Under **Data Management → Collections**, create *Weekend backlog*, save `Play status = Want to play` as its filter and leave automatic acquisition off. Both games should appear. Use just the filter if you want games to leave when their status changes. Manually added members stay in the collection.
+
+## Steam library
+
+**What’s in your account, what’s installed here and what do you want to play?** A game can already be in your Steam library and on your [weekend backlog](#local-games-and-editions) before you install it. The synced list can also include free games you’ve played, so use your purchase history to verify purchases.
+
+### Sync and pick a game
+
+1. To check installations on your gaming PC, use the desktop app on that PC and switch to its own server. Open **Other Platforms → Steam → Configure → Accounts → Add Account**. Enter a label, your API key and your personal numeric 64-bit Steam ID, then save. The form includes a **Get Steam API Key** link. The Steam ID identifies your account. An App ID identifies a game.
+2. On the Steam page, select **Sync now** and confirm. When it finishes, search by game name or App ID. Check **Account**, **Playtime**, **Last played** and **Installed**. **Refresh** only reloads the current list. Leave **Re-fetch metadata** unchecked for routine syncs. It clears cached metadata and covers for this source.
+3. Let the background resource sync finish, then filter the **Resource** page by `Source contains Steam`. You can set Play status even for uninstalled games. To find another game by a favorite studio, open Steam’s **Configure → Metadata Sync** and map **Developers** to a multiple-choice property of the same name. Once store details arrive, combine `Developers contains your studio` with `Play status = Want to play`. **Re-apply Mappings** updates all linked resources from that source with cached details.
+
+### Launching, installing and keeping up with new games
+
+| What you want | Where to go | What to check |
+| --- | --- | --- |
+| Play now | Select **Launch in Steam** on the Steam page or **Open in Steam on this device** in a resource’s playback menu. | The request goes to Steam on the device you’re using. Install the client, sign in to the right account and allow Steam links to open. |
+| Attach an installation to a synced game | On the server that owns the resource, open **Get resource files** on a game with no local files. Choose Steam and **Obtain or link platform files**, then **Acquire with workflow**. | Bakabase links an existing installation in place. If installation is needed, confirm the Steam dialog on the computer running the server. Use Steam to move the game to another drive later. |
+| Follow the whole library | Set an interval in minutes under **Auto Sync** in Steam settings. Create a separate *Steam library* collection. Under **Subscriptions → Add subscription**, choose Steam and **Library**, select the destination collection, leave automatic acquisition off, save and select **Check now**. | The subscription reads the list already synced to Bakabase. If a new game is missing, sync Steam first, then check the subscription. Collection progress counts local files, so games you own but haven’t installed may appear as missing. |
+
+**Why can I play on my PC while Docker shows the game as uninstalled?** The **Installed** column reflects what the Bakabase server can detect in its own environment. Opening Docker’s web interface on your gaming PC doesn’t expose its Steam folders to the container. A headless server can link an existing installation folder it can access. It can’t open an installation dialog on another computer.
+
+## Novels and ebooks
+
+Suppose `Books/Lin Zhou/Tides/` contains `01.epub`, `01.pdf` and `02.epub`. Decide whether you want to review the whole novel, each volume or each edition.
+
+| How you read | Import rule under `Books/` | What you get |
+| --- | --- | --- |
+| Track progress for the whole book | Import the `Tides/` folder at level 2. | One card. Create a single-choice Reading status and a numeric Last chapter read property. Update them manually as you read. |
+| Read each volume as an EPUB | Select `01.epub` in quick import. | Two cards, one for each EPUB at that level. The PDF stays on disk without creating another card for volume 01. |
+| Compare the ebook against a scan | Add a second file rule for PDFs at level 3. | Three cards, each with its own proofreading notes. If both formats already sit inside `Tides/01/`, import volume folders instead to share notes between formats. |
+
+When importing individual files, read level `+1` from `Books/` into Author and level `-1` from each file into Book title. Set playable files to `.epub .pdf` in your books profile. Under **Players** in the desktop app, choose a reader for each extension. For a NAS library, check that the reader can open [the mapped file](docker-nas-playback.en.md).
+
+**One TXT file per chapter.** If `Serials/Tides/` contains `001.txt`, `002.txt` and `Notes.txt`, import the `Tides/` folder. Set playable files to `.txt` and the file name pattern to `^[0-9]{3}\.txt$`. Run the rule and check **Configured file matches** in the built-in player. Only the two chapters should appear. For garbled Chinese text, try GB18030 under **Encoding**. Text previews read at most 512 KiB. Open longer books in your reader.
+
+For notes on individual chapters, import files under `Tides/` instead. Set a resource mark to match the numbered chapter files one level down. Check that the preview shows two entries, then fill in Chapter notes for each. Playable file settings alone won’t split a resource into chapters.
+
+**A novel shares its title with an anime and a game.** In the books profile, set the Bangumi enhancer’s **Priority subject type** to **Book**. Choose **Game** in the games profile. Use **Validate Configuration** on one book and check the cover, title and volume. If the preferred category has no match, the search expands to all categories and may return an adaptation first.
+
+## Footage, audio and project files
+
+You’re editing *Harbor Short* and need at least five usable seconds of a rainy night shot, plus the sound of waves. Import files individually for material you select shot by shot. Import a folder when you need to keep a project together for delivery.
+
+| Material and path | What to import | How to find it again |
+| --- | --- | --- |
+| Footage at `Clips/Harbor Short/Camera A/Rainy night_001.mov` | Match `.mov` and `.mp4` at level 3 under `Clips/` for one card per clip. | Read level `+1` from the root into Project and level `-1` from each file into Camera. Extract Scene from each file name with `^([^_]+)_` to get `Rainy night`. |
+| Photo at `Photos/Coast/IMG_01.jpg` with matching RAW and XMP files | Import the `Coast/` folder for one entry per shoot. For individual ratings, import just the JPEGs at level 2. | Filter for top-rated shots and locate originals by the shared file name. Rating a JPEG doesn’t write stars into RAW or XMP files. |
+| Sound effect at `Effects/Ambience/Waves.wav` | Import audio files at level 2 under `Effects/`. Read Effect category from the parent folder. | Filter for Ambience, search for Waves and audition different intensities in a playlist. |
+| Music at `Scores/Soundtrack/Night Voyage.flac` | Import tracks. Fill in a numeric BPM property and a multiple-choice Mood property by hand. | Combine `BPM at least 90`, `BPM at most 110` and `Mood contains Upbeat`. For whole albums, see [Music and audio](#music-and-audio). |
+| A project at `Packs/Harbor Intro/` with `Preview.mp4`, source files and notes | Import level 1 folders. Set playable files to `.mp4` and the pattern to `^Preview\.mp4$`. | Play the preview before opening the project folder. Keep the source link and usage notes on the same card. |
+
+### Find five seconds for the cut
+
+1. Review clips and fill in Usable seconds and a multiple-choice Subject property. If only six seconds of a 30-second clip are steady, enter 6. Create a single-choice Selection status. To mark a batch as Shortlisted, select the clips, right-click and choose **Bulk edit properties**.
+2. In resource filters, switch to **Advanced**. Set the root group to **Match all**. Add `Project = Harbor Short`, `Scene = Rainy night`, `Selection status = Shortlisted` and `Usable seconds at least 5`.
+3. Add a **Match any** subgroup with two conditions, `Subject contains Pier` and `Subject contains Lighthouse`. A six-second lighthouse shot and an eight-second pier shot both qualify. A three-second pier shot drops out. Selecting both values in a single **Contains** condition would require both subjects in the same shot.
+
+Add the chosen clips, waves and music to a *Harbor Short rough cut* collection. You can use the same waves in the next project while the file stays in the effects library. For precise in and out points, add an Edit notes field such as `00:12–00:18` and trim the clip in your editor.
 
 ## Keeping track of missing items
 

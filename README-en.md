@@ -2,7 +2,7 @@
 
 # Bakabase
 
-Bakabase turns folders of movies, TV shows, anime, comics, audio and artwork into a searchable media library. Pick a film by runtime and subtitle language, find comics and art books by the same artist, or track which volumes you still need.
+Bakabase turns folders of movies, TV shows, anime, comics, novels, audio and artwork into a searchable media library. Pick a film by runtime and subtitle language, find books by a favorite author, keep Steam and local games on one backlog, or find a rainy night shot for your next edit.
 
 [Download the stable release](https://github.com/anobaka/Bakabase/releases/latest) · [Features](#features) · [Best practices](#best-practices) · [Usage scenarios](#usage-scenarios) · [Installation and updates](#installation-and-updates) · [In Development](#in-development) · [New in 2.4](#new-in-24)
 
@@ -14,7 +14,7 @@ Bakabase turns folders of movies, TV shows, anime, comics, audio and artwork int
 - **Find a work.** Filter by author, tag or rating. Open an author’s data card to find matching works across your library. Drag the cover, synopsis and properties into place to customize the detail view. [Browsing and filtering](https://github.com/anobaka/Bakabase.Docs/blob/main/en/features/resource.md)
 - **Fill gaps in your catalog.** Fetch covers and tags from Bangumi, TMDB or DLsite. Health rules can flag folders where no subtitle files or covers were found. Click a score to see why. AI can extract or translate properties and group similar files. [Enhancers](https://github.com/anobaka/Bakabase.Docs/blob/refs/heads/main/en/features/enhancer.md)
 - **Play and organize.** Browse images or play videos in the built-in player. Select several works to change their tags together, or batch rename and move files. [File tools](https://github.com/anobaka/Bakabase.Docs/blob/main/en/features/tools.md)
-- **Bring in online content.** Browse Steam, DLsite and ExHentai inside Bakabase, or download from Bilibili and Pixiv. On supported sites, the Tampermonkey script can capture download links or create tasks directly.
+- **Connect platforms.** [Sync your Steam library](docs/best-practices.en.md#steam-library), check playtime and installation status, and launch games through Steam. You can also browse DLsite and ExHentai or download from Bilibili and Pixiv. On supported sites, the Tampermonkey script can capture download links or create tasks directly.
 
 <details>
 <summary>View actor data cards and the resource detail layout editor</summary>
@@ -41,7 +41,9 @@ You can give a show one rating, track each season separately or put favorite epi
 | Standalone movies, extras and alternate cuts | [Skip extras or pick a cut at playback](docs/best-practices.en.md#movies-and-alternate-cuts) · [Find a sci-fi movie you can finish in two hours](docs/best-practices.en.md#what-to-watch-tonight) |
 | TV shows, weekly anime and box sets | [Compare a show, a season and an episode as library entries](docs/best-practices.en.md#tv-shows-by-series-season-or-episode) · [Check season boundaries and follow sequels](docs/best-practices.en.md#anime-by-air-date-and-story-season) |
 | Comics, art books, music and audio | [Find an artist across libraries](docs/best-practices.en.md#comics-and-art-books) · [Play an album without the samples](docs/best-practices.en.md#music-and-audio) |
-| Missing volumes, magazine issues and uninstalled games | [Record what you need and link files later](docs/best-practices.en.md#keeping-track-of-missing-items) |
+| Local games, multiple editions and Steam titles | [Choose the right launcher and track editions](docs/best-practices.en.md#local-games-and-editions) · [Sync Steam and pick a game by developer and play status](docs/best-practices.en.md#steam-library) |
+| Novels, ebooks and monthly magazines | [Organize books, volumes or chapters](docs/best-practices.en.md#novels-and-ebooks) · [Track missing issues and link files later](docs/best-practices.en.md#keeping-track-of-missing-items) |
+| Footage, photos, sound effects, music and project files | [Find shots by project, subject and usable duration, then reuse them across edits](docs/best-practices.en.md#footage-audio-and-project-files) |
 | Archives on several drives or a NAS | [Combine folders in one library](docs/best-practices.en.md#multiple-drives-and-network-storage) · [Flag missing covers and subtitle files](docs/best-practices.en.md#checking-for-missing-covers-and-subtitles) · [Review possible duplicates](docs/best-practices.en.md#reviewing-possible-duplicates) |
 
 [See all best practices and folder examples](docs/best-practices.en.md)
