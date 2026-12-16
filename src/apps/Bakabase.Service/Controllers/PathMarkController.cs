@@ -114,8 +114,10 @@ public partial class PathMarkController(IPathMarkService service, IPathMarkSyncS
         return BaseResponseBuilder.Ok;
     }
 
+    // A saved set can supply complete definitions without source IDs. Use the
+    // same administration boundary as AddRange and Transfer for both phases.
     [HttpPost("copy")]
-    [Bakabase.Service.Components.RemoteAccess.RemoteAccessible(PathParameters = [nameof(targetRoot)])]
+    [Bakabase.Service.Components.RemoteAccess.RemoteAccessible(false)]
     [SwaggerOperation(OperationId = "CopyPathMarks")]
     public async Task<SingletonResponse<PathMarkCopyResult>> CopyMarks([FromQuery] string targetRoot,
         [FromBody] PathMarkCopyInputModel input, CancellationToken ct) =>
