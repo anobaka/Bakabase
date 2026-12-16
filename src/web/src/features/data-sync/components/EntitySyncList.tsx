@@ -11,6 +11,7 @@ import { DataSyncErrorNotice } from "./common";
 import EntitySyncBadge from "./EntitySyncBadge";
 import EntitySyncMenu from "./EntitySyncMenu";
 
+import { extensionGroupName } from "@/components/ExtensionGroupSelect/displayName";
 import BApi from "@/sdk/BApi";
 import { DataSyncEntitySyncState, PropertyType } from "@/sdk/constants";
 import { Checkbox } from "@/components/bakaui";
@@ -113,9 +114,12 @@ export default function EntitySyncList({
   useEffect(() => setOnlyApart(initialOnlyApart), [initialOnlyApart]);
 
   const shown = (entities ?? []).filter((entity) => !onlyApart || isApart(entity));
-  const nameOf = (entity: DataSyncEntityStatusView) =>
-    names.get(entity.localKey)?.name ??
-    t<string>("dataSync.entity.unnamed", { key: entity.localKey });
+  const nameOf = (entity: DataSyncEntityStatusView) => {
+    const name = names.get(entity.localKey)?.name;
+    if (!name) return t<string>("dataSync.entity.unnamed", { key: entity.localKey });
+
+    return kind === "extensionGroup" ? extensionGroupName(name, t) : name;
+  };
 
   return (
     <div className="space-y-3" data-testid="data-sync-entities">

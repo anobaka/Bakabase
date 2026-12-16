@@ -5,5 +5,12 @@
   "extensionGroup.input.separatePlaceholder": "Separate by space or newline",
   "extensionGroup.confirm.deleteTitle": "Sure to delete?",
   "extensionGroup.select.label": "Limit file extension groups",
-  "extensionGroup.select.placeholder": "Select from extension groups"
+  "extensionGroup.select.placeholder": "Select from extension groups",
+  "extensionGroup.defaults.images": "Images",
+  "extensionGroup.defaults.video": "Video",
+  "extensionGroup.defaults.audio": "Audio",
+  "extensionGroup.defaults.subtitles": "Subtitles",
+  "extensionGroup.defaults.documents": "Documents and e-books",
+  "extensionGroup.defaults.archives": "Archives",
+  "extensionGroup.defaults.applications": "Applications"
 }

@@ -5,5 +5,12 @@
   "extensionGroup.input.separatePlaceholder": "用空格或换行分隔",
   "extensionGroup.confirm.deleteTitle": "确定要删除吗？",
   "extensionGroup.select.label": "限制文件扩展组",
-  "extensionGroup.select.placeholder": "从扩展组选择"
+  "extensionGroup.select.placeholder": "从扩展组选择",
+  "extensionGroup.defaults.images": "图片",
+  "extensionGroup.defaults.video": "视频",
+  "extensionGroup.defaults.audio": "音频",
+  "extensionGroup.defaults.subtitles": "字幕",
+  "extensionGroup.defaults.documents": "文档与电子书",
+  "extensionGroup.defaults.archives": "压缩包",
+  "extensionGroup.defaults.applications": "应用程序"
 }

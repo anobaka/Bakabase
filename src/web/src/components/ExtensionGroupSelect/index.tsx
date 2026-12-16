@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { extensionGroupName } from "@/components/ExtensionGroupSelect/displayName";
 import BApi from "@/sdk/BApi";
 import { Select } from "@/components/bakaui";
 
@@ -33,7 +34,7 @@ const ExtensionGroupSelect = ({ value = [], onSelectionChange, size, className }
     <Select
       className={className}
       dataSource={extensionGroups?.map((l) => ({
-        label: l.name,
+        label: extensionGroupName(l.name, t),
         value: l.id.toString(),
       }))}
       label={t<string>("extensionGroupSelect.label")}
