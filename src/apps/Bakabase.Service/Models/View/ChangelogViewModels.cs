@@ -83,4 +83,13 @@ namespace Bakabase.Service.Models.View
 
         public string? HtmlUrl { get; set; }
     }
+
+    /// <summary>Optional illustrated notes. All translation pairs are ordered [zh-CN, en-US].</summary>
+    public record ChangelogHighlightsViewModel(bool Official, List<ChangelogHighlightViewModel> Releases);
+
+    public record ChangelogHighlightViewModel(
+        string Version, string Date, string Channel, string[] Title, string[] Short, string[] Intro,
+        string? Demo, List<ChangelogChangeViewModel> Changes);
+
+    public record ChangelogChangeViewModel(int Issue, string[] Title, string[] Body);
 }

@@ -1,0 +1,23 @@
+.rn-lightbox .rn-actual img.rn-natural {
+  max-width: none;
+  max-height: none;
+}
+
+.rn-image-failed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  padding: 16px;
+}
+
+.rn-screenshot .rn-image-failed {
+  flex: 1 0 34%;
+}
+
+.rn .rn-print .rn-shot,
+.rn .rn-thumb i {
+  background-color: var(--highlight);
+}

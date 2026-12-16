@@ -4,7 +4,7 @@ import type { PendingSyncButtonRef } from "./components/PendingSyncButton";
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AiOutlineFolderAdd, AiOutlineTags, AiOutlineAppstore } from "react-icons/ai";
 
 import QuickImport from "./quickImport/QuickImport";
@@ -28,6 +28,8 @@ const FullPathMarkConfig = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { state, key } = useLocation();
+  const mode = state?.collectionExample;
 
   const { allMarks, loadAllMarks, pathErrorsMap, checkingPaths, retryPathChecks } = usePathMarks();
 
@@ -130,7 +132,11 @@ const FullPathMarkConfig = () => {
           </div>
         </div>
 
-        <PathMarkIntroduction editing={!!editId} />
+        <PathMarkIntroduction
+          key={mode ? key : undefined}
+          editing={!!editId}
+          example={mode === "folder" || mode === "file" ? mode : undefined}
+        />
         <PathCheckWarnings
           checking={checkingPaths}
           errors={pathErrorsMap}

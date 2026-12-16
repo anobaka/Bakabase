@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type * as Registry from "../registry";
 
 import { act } from "@testing-library/react";
-import { forwardRef } from "react";
+import { forwardRef, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -124,18 +124,24 @@ vi.mock("@/components/Changelog", () => ({
   ChangelogModal: ({
     version,
     from,
+    onPresented,
     onClose,
   }: {
     version: string;
     from: string;
+    onPresented: () => void;
     onClose: () => void;
-  }) => (
-    <div data-dialog={`changelog:${from}->${version}`} role="dialog">
-      <button type="button" onClick={onClose}>
-        close changelog
-      </button>
-    </div>
-  ),
+  }) => {
+    useEffect(onPresented, [onPresented]);
+
+    return (
+      <div data-dialog={`changelog:${from}->${version}`} role="dialog">
+        <button type="button" onClick={onClose}>
+          close changelog
+        </button>
+      </div>
+    );
+  },
 }));
 
 const LAST_SEEN_KEY = "bakabase.changelog.lastSeenVersion";

@@ -200,6 +200,7 @@ namespace Bakabase.Service.Components
 
             services.TryAddSingleton<Bakabase.Service.Components.Downloads.AppDownloadManifestService>();
             services.TryAddSingleton<Bakabase.Service.Components.Changelog.ChangelogService>();
+            services.TryAddSingleton<Bakabase.Service.Components.Changelog.ChangelogHighlightsService>();
 
             services.AddBakabaseMigrations();
 

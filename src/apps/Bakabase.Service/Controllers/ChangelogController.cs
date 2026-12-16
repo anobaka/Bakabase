@@ -12,8 +12,34 @@ namespace Bakabase.Service.Controllers
     /// Release notes, mirrored from GitHub Releases onto the update CDN by CI.
     /// </summary>
     [Route("~/changelog")]
-    public class ChangelogController(ChangelogService changelogService) : Controller
+    public class ChangelogController(ChangelogService changelogService, ChangelogHighlightsService highlights)
+        : Controller
     {
+        /// <summary>Optional bilingual website highlights for the current update source.</summary>
+        [HttpGet("highlights")]
+        [SwaggerOperation(OperationId = "GetChangelogHighlights")]
+        [RemoteAccessible]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<SingletonResponse<ChangelogHighlightsViewModel>> GetHighlights()
+        {
+            return new SingletonResponse<ChangelogHighlightsViewModel>(
+                await highlights.GetAsync(HttpContext.RequestAborted));
+        }
+
+        /// <summary>One of the built-in illustration keys, resolved against the current source.</summary>
+        [HttpGet("illustration")]
+        [SwaggerOperation(OperationId = "GetChangelogIllustration")]
+        [RemoteAccessible]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> GetIllustration([FromQuery] string key)
+        {
+            var image = await highlights.GetIllustrationAsync(key, HttpContext.RequestAborted);
+            if (image == null) return NotFound();
+
+            Response.Headers.XContentTypeOptions = "nosniff";
+            return File(image.Bytes, image.ContentType);
+        }
+
         /// <summary>
         /// Every published release, newest first. Null data when the archive is
         /// unreachable and nothing is cached (offline host, or a blocked CDN).

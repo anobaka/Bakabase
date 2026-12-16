@@ -1,13 +1,18 @@
 "use client";
 
 import type { BakabaseServiceModelsViewChangelogViewModel } from "@/sdk/Api";
+import type { ArchiveRow, Release } from "./highlights";
 
-import React, { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { TbChevronDown, TbFileText, TbSparkles } from "react-icons/tb";
 
-import { Spinner } from "@/components/bakaui";
+import { Art, Changes } from "./HighlightArt";
+import { useCopy } from "./highlights";
+
+import { Button, Spinner } from "@/components/bakaui";
 import ExternalLink from "@/components/ExternalLink";
 import BApi from "@/sdk/BApi";
 
@@ -16,6 +21,7 @@ export const RELEASES_URL = "https://github.com/anobaka/Bakabase/releases";
 
 // Tailwind's preflight strips heading/list styling, and the project carries no
 // typography plugin, so release notes would otherwise render as one flat block.
+
 const markdownClassName = [
   "text-sm leading-relaxed break-words",
   "[&_h1]:text-lg [&_h1]:font-semibold [&_h1]:mt-4 [&_h1]:mb-2",
@@ -47,97 +53,127 @@ export const ChangelogMarkdown = ({ children }: { children: string }) => (
   </div>
 );
 
-interface ChangelogViewerProps {
-  version?: string;
-  /** Shown as a footer link when the notes cannot be fetched, too. */
-  fallbackUrl?: string;
-}
-
-/**
- * One release's notes, fetched on demand. The notes live on the update CDN rather than
- * the GitHub API — see ChangelogService for why — so they can be missing (a local build,
- * a release older than the archive, a blocked CDN); every such case ends at the GitHub
- * link instead of an error.
- */
-export const ChangelogViewer = ({ version, fallbackUrl }: ChangelogViewerProps) => {
+function Original({ row, only }: { row?: ArchiveRow; only: boolean }) {
+  const { tx } = useCopy();
   const { t } = useTranslation();
-  const [changelog, setChangelog] = useState<
-    BakabaseServiceModelsViewChangelogViewModel | null | undefined
-  >();
-  const [loading, setLoading] = useState(false);
+  const [changelog, setChangelog] = useState<BakabaseServiceModelsViewChangelogViewModel | null>();
+  const [jump, setJump] = useState<HTMLElement>();
+  const body = useRef<HTMLDivElement>(null);
+  const version = row?.version;
 
   useEffect(() => {
+    let cancelled = false;
+
     if (!version) {
       setChangelog(null);
-      setLoading(false);
 
       return;
     }
-
-    let cancelled = false;
-
-    // The previous release's notes deliberately stay on screen, dimmed, until the next
-    // arrive: walking a multi-version span is the main way this is read now, and
-    // blanking to a spinner on every rail click turns that into a strobe.
-    setLoading(true);
     BApi.changelog
-      .getChangelog({ version })
-      .then((rsp) => {
-        if (!cancelled) setChangelog(rsp.data ?? null);
+      .getChangelog({ version }, { showErrorToast: false })
+      .then(({ data }) => {
+        if (!cancelled) setChangelog(data?.markdown ? data : null);
       })
       .catch(() => {
         if (!cancelled) setChangelog(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
   }, [version]);
-
-  if (changelog === undefined) {
+  useEffect(() => {
+    // Older entries don't all have release sections. Offer a shortcut only when there is a destination.
+    setJump(
+      Array.from(body.current?.querySelectorAll<HTMLElement>("h2,h3") ?? []).find((heading) =>
+        /Enhancements|Features|Breaking Changes|Fixes|新功能|改进|修复|破坏性变更/i.test(
+          heading.textContent || "",
+        ),
+      ),
+    );
+  }, [changelog]);
+  if (changelog === undefined)
     return (
       <div className="flex items-center justify-center py-10">
         <Spinner size="sm" />
       </div>
     );
-  }
-
-  const githubUrl = changelog?.htmlUrl ?? fallbackUrl ?? RELEASES_URL;
-
-  const body =
-    changelog === null ? (
-      <div className="flex flex-col items-center gap-2 py-10 text-sm text-foreground-500">
-        <span>{t<string>("changelog.unavailable")}</span>
-        <ExternalLink href={githubUrl}>{t<string>("changelog.viewOnGithub")}</ExternalLink>
-      </div>
-    ) : (
-      <div className="flex flex-col gap-3">
-        <ChangelogMarkdown>{changelog.markdown}</ChangelogMarkdown>
-        <div className="flex justify-end border-t border-default-200 pt-2">
-          <ExternalLink href={githubUrl} size="sm">
-            {t<string>("changelog.viewOnGithub")}
-          </ExternalLink>
-        </div>
+  if (!changelog)
+    return (
+      <div className="rn-offline" role="status">
+        <TbFileText />
+        {t<string>("changelog.unavailable")}
       </div>
     );
 
-  if (!loading) {
-    return body;
-  }
-
   return (
-    <div className="relative">
-      <div aria-busy className="opacity-40 pointer-events-none">
-        {body}
-      </div>
-      <div className="absolute inset-x-0 top-6 flex justify-center">
-        <Spinner size="sm" />
+    <div className="rn-fallback">
+      {only && (
+        <div className="rn-callout">
+          <TbFileText />
+          {tx("fallback")}
+          {jump && (
+            <Button
+              className="rn-shortcut"
+              size="sm"
+              variant="light"
+              onPress={() => jump.scrollIntoView({ block: "start" })}
+            >
+              {tx("skip")}
+              <TbChevronDown />
+            </Button>
+          )}
+        </div>
+      )}
+      <div ref={body} className="rn-md">
+        <ChangelogMarkdown>{changelog.markdown!}</ChangelogMarkdown>
       </div>
     </div>
   );
-};
+}
 
-ChangelogViewer.displayName = "ChangelogViewer";
+export function ChangelogViewer({
+  row,
+  highlight,
+  onMode,
+}: {
+  row?: ArchiveRow;
+  highlight?: Release;
+  onMode?: (folder: boolean) => void;
+}) {
+  const { tx, lang } = useCopy();
+  const [plain, setPlain] = useState(false);
+  const nav = useRef<HTMLDivElement>(null);
+
+  if (!highlight) return <Original only row={row} />;
+
+  return (
+    <>
+      <div ref={nav} aria-label={tx("display")} className="rn-reader-nav" role="group">
+        {[false, true].map((p) => (
+          <Button
+            key={String(p)}
+            aria-pressed={plain === p}
+            size="sm"
+            variant="light"
+            onPress={() => {
+              setPlain(p);
+              if (nav.current?.parentElement) nav.current.parentElement.scrollTop = 0;
+            }}
+          >
+            {p ? <TbFileText /> : <TbSparkles />}
+            {tx(p ? "full" : "focus")}
+          </Button>
+        ))}
+        <span>{highlight.date.replace(/-/g, ".")}</span>
+      </div>
+      {plain && <Original only={false} row={row} />}
+      <section className="rn-feature" hidden={plain}>
+        <h2>{highlight.title[lang]}</h2>
+        <p className="rn-lede">{highlight.intro[lang]}</p>
+        <Art r={highlight} onMode={onMode} />
+        <Changes r={highlight} />
+      </section>
+    </>
+  );
+}

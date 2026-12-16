@@ -3,12 +3,17 @@
 import type { StartupSurfaceStatus } from "@/components/Startup/startupQueue";
 
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import { archiveKey, readHighlights } from "./highlights";
 
 import { ChangelogModal } from "@/components/Changelog";
 import { useStartupSurface } from "@/components/Startup/startupQueue";
 import BApi from "@/sdk/BApi";
 
 const STORAGE_KEY = "bakabase.changelog.lastSeenVersion";
+
+const RETRY_KEY = STORAGE_KEY + ".retry";
 
 const readLastSeen = (): string | null => {
   try {
@@ -22,6 +27,7 @@ const readLastSeen = (): string | null => {
 const writeLastSeen = (version: string) => {
   try {
     localStorage.setItem(STORAGE_KEY, version);
+    localStorage.removeItem(RETRY_KEY);
   } catch {
     // Nothing to do: at worst the notes are offered again next launch.
   }
@@ -35,7 +41,7 @@ interface Offer {
 
 /**
  * Finds out whether the running version has notes this browser has not been shown. A fresh
- * profile, a version already seen, or a version without notes records the version at once
+ * profile, a version already seen, or a version still missing on retry records the version
  * and offers nothing; notes worth showing are recorded only once they are on screen.
  */
 export const findWhatsNew = async (): Promise<Offer | null> => {
@@ -46,30 +52,44 @@ export const findWhatsNew = async (): Promise<Offer | null> => {
 
   const lastSeen = readLastSeen();
 
-  if (!lastSeen || lastSeen === version) {
+  if (!lastSeen || archiveKey(lastSeen) === archiveKey(version)) {
     writeLastSeen(version);
 
     return null;
   }
 
-  // Confirm there is something to read before opening a modal over the app: a dev
-  // build, or a release older than the archive, has no notes.
-  let hasNotes = false;
+  // Start both requests together. Either the archive or the independent
+  // website feed is sufficient. A blocked mirror must not hold up a page guide.
+  const key = archiveKey(version);
+  const story = readHighlights().then((rows) => rows.has(key));
+  const body = BApi.changelog
+    .getChangelog({ version: key }, { showErrorToast: false })
+    .then((rsp) => !!rsp.data)
+    .catch(() => false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   try {
-    hasNotes = !!(await BApi.changelog.getChangelog({ version })).data;
+    const available = await Promise.race([
+      story.then((found) => found || body),
+      body.then((found) => found || story),
+      new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), 5000);
+      }),
+    ]);
+
+    if (available) return { version, from: lastSeen };
+  } finally {
+    clearTimeout(timer);
+  }
+  // Retry once on the next visit if neither source has caught up yet.
+  try {
+    if (localStorage.getItem(RETRY_KEY) === version) writeLastSeen(version);
+    else localStorage.setItem(RETRY_KEY, version);
   } catch {
-    // Unreachable archive: same as no notes.
+    /* Storage is optional. */
   }
 
-  if (!hasNotes) {
-    // Recorded, so a version whose notes never arrive cannot re-ask on every launch.
-    writeLastSeen(version);
-
-    return null;
-  }
-
-  return { version, from: lastSeen };
+  return null;
 };
 
 /**
@@ -88,7 +108,8 @@ const WhatsNewGate = () => {
   const [offer, setOffer] = useState<Offer | null>();
   const handled = useRef(false);
   const status: StartupSurfaceStatus = offer === undefined ? "deciding" : offer ? "ready" : "idle";
-  const { isTurn } = useStartupSurface("whatsNew", status);
+  const navigate = useNavigate();
+  const { isTurn, deferRest } = useStartupSurface("whatsNew", status);
   const shown = isTurn ? offer : null;
 
   useEffect(() => {
@@ -100,16 +121,21 @@ const WhatsNewGate = () => {
       .catch(() => setOffer(null));
   }, []);
 
-  useEffect(() => {
-    if (shown) writeLastSeen(shown.version);
-  }, [shown]);
-
   return shown ? (
     <ChangelogModal
       visible
       from={shown.from}
       version={shown.version}
       onClose={() => setOffer(null)}
+      onPresented={() => writeLastSeen(shown.version)}
+      onTry={(demo, folder, version) => {
+        deferRest();
+        if (demo === "collection")
+          navigate("/path-mark-config", {
+            state: { collectionExample: folder ? "folder" : "file" },
+          });
+        else navigate("/changelog", { state: { changelogVersion: version } });
+      }}
     />
   ) : null;
 };
