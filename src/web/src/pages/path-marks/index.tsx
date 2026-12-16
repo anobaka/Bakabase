@@ -1,5 +1,6 @@
 "use client";
 
+import type { PathMarkType } from "@/sdk/constants";
 import type { ChildPathInfo } from "./components/DeleteMarksConfirmationModal";
 import type { ExplorerEntry } from "@/components/FileExplorer";
 import type { PendingSyncButtonRef } from "@/pages/path-mark-config/components/PendingSyncButton";
@@ -99,22 +100,25 @@ const PathMarksPage = () => {
         path,
         marks,
         childPaths,
-        onConfirm: async (includeChildPaths: boolean, removeEffects: boolean) => {
+        onConfirm: async (includeChildPaths: boolean, cleanup: ReadonlySet<PathMarkType>) => {
           try {
             const toRemove = includeChildPaths
               ? [...marks, ...childPaths.flatMap((child) => child.marks)]
               : marks;
             let totalCount = 0;
+            let pending = 0;
             for (const mark of toRemove) {
               if (mark.id == null) continue;
+              const removeEffects = cleanup.has(mark.type);
               const response = await BApi.pathMark.softDeletePathMark(mark.id, { removeEffects });
               if (response.code) throw new Error(response.message);
+              if (removeEffects) pending++;
               totalCount++;
             }
 
             toast.success(
-              t(removeEffects ? "resourceRule.pendingTotal" : "pathMarks.success.deletedCount", {
-                count: totalCount,
+              t(pending ? "pathMarkConfig.confirm.batchPending" : "pathMarks.success.deletedCount", {
+                count: totalCount, pending,
               }),
             );
           } catch (error) {

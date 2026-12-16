@@ -59,7 +59,7 @@ public partial class PathMarkService<TDbContext>(
         }
     }
 
-    private async Task TriggerImmediateSyncIfEnabled(int markId)
+    private async Task TriggerImmediateSyncIfEnabled(params int[] markIds)
     {
         if (resourceOptions.Value.SynchronizationOptions?.SyncMarksImmediately != true) return;
 
@@ -69,7 +69,7 @@ public partial class PathMarkService<TDbContext>(
             var syncService = serviceProvider.GetService<IPathMarkSyncService>();
             if (syncService != null)
             {
-                await syncService.EnqueueSync(markId);
+                await syncService.EnqueueSync(markIds);
             }
         }
         catch
@@ -268,44 +268,6 @@ public partial class PathMarkService<TDbContext>(
         return dbModels.Select(d => d.ToDomainModel()).ToList();
     }
 
-    public async Task<PathMark> Add(PathMark mark)
-    {
-        storage.EnsurePathAllowed(mark.Path);
-        PathMarkValueConfigValidator.Validate(mark.Type, mark.ConfigJson);
-        using (MiniProfiler.Current.Step("PathMarkService.Add"))
-        {
-            using (MiniProfiler.Current.Step("Prepare"))
-            {
-                mark.Path = mark.Path.StandardizePath()!;
-                mark.CreatedAt = DateTime.UtcNow;
-                mark.UpdatedAt = DateTime.UtcNow;
-                mark.SyncStatus = PathMarkSyncStatus.Pending;
-            }
-
-            var dbModel = mark.ToDbModel();
-
-            using (MiniProfiler.Current.Step("ORM.Add"))
-            {
-                await orm.Add(dbModel);
-            }
-
-            using (MiniProfiler.Current.Step("Detach"))
-            {
-                orm.DbContext.Detach(dbModel);
-            }
-
-            mark.Id = dbModel.Id;
-
-            // Trigger immediate sync if enabled
-            using (MiniProfiler.Current.Step("TriggerImmediateSync"))
-            {
-                await TriggerImmediateSyncIfEnabled(mark.Id);
-            }
-
-            return mark;
-        }
-    }
-
     public async Task<QuickImportReceipt> EnsureQuickImport(string path, QuickImportInputModel input, CancellationToken ct)
     {
         storage.EnsurePathAllowed(path);
@@ -366,62 +328,12 @@ public partial class PathMarkService<TDbContext>(
             }
             var existing = await GetByPath(path);
             var resolved = requested.Select(draft => existing.FirstOrDefault(mark =>
-                mark.Type == draft.Type && EquivalentQuickConfig(mark, draft)) ?? draft).ToList();
+                mark.Type == draft.Type && SameDefinition(mark.Type, mark.ConfigJson, draft.ConfigJson)) ?? draft).ToList();
             var missing = resolved.Where(mark => mark.Id == 0).ToList();
             if (missing.Count > 0) await AddRange(missing); // One SaveChanges for the whole pair.
             return new QuickImportReceipt(resolved, paths.Count, previouslyCollected);
         }
         finally { ResourceSyncService.ResourceMarkEditGate.Release(); }
-    }
-
-    private static bool EquivalentQuickConfig(PathMark existing, PathMark requested)
-    {
-        try
-        {
-            var type = existing.Type == PathMarkType.Resource ? typeof(ResourceMarkConfig) : typeof(MediaLibraryMarkConfig);
-            var left = JsonConvert.DeserializeObject(existing.ConfigJson, type);
-            var right = JsonConvert.DeserializeObject(requested.ConfigJson, type);
-            return left != null && right != null && JToken.DeepEquals(JToken.FromObject(left), JToken.FromObject(right));
-        }
-        catch (JsonException) { return false; }
-    }
-
-    public async Task<List<PathMark>> AddRange(List<PathMark> marks)
-    {
-        foreach (var mark in marks)
-        {
-            storage.EnsurePathAllowed(mark.Path);
-            PathMarkValueConfigValidator.Validate(mark.Type, mark.ConfigJson);
-        }
-        using (MiniProfiler.Current.Step($"PathMarkService.AddRange ({marks.Count} marks)"))
-        {
-            using (MiniProfiler.Current.Step("Prepare"))
-            {
-                var now = DateTime.UtcNow;
-                foreach (var mark in marks)
-                {
-                    mark.Path = mark.Path.StandardizePath()!;
-                    mark.CreatedAt = now;
-                    mark.UpdatedAt = now;
-                    mark.SyncStatus = PathMarkSyncStatus.Pending;
-                }
-            }
-
-            var dbModels = marks.Select(m => m.ToDbModel()).ToList();
-
-            using (MiniProfiler.Current.Step("ORM.AddRange"))
-            {
-                var response = await orm.AddRange(dbModels);
-                if (!response.IsSuccess()) throw new InvalidOperationException(response.Message);
-            }
-
-            for (int i = 0; i < marks.Count; i++)
-            {
-                marks[i].Id = dbModels[i].Id;
-            }
-
-            return marks;
-        }
     }
 
     public async Task Update(PathMark mark)
@@ -893,7 +805,8 @@ public partial class PathMarkService<TDbContext>(
                                          mark.SyncStatus != PathMarkSyncStatus.PendingDelete);
         var boundaries = active.Where(mark => mark.Path.IsPathUnder(rootPath)).ToList();
         var discovered = await resolver.DiscoverFromMarks([draft], ct, boundaries);
-        return discovered.Select(item => item.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return discovered.Select(item => item.Path).Distinct(IsWindowsPath(rootPath)
+            ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal).ToList();
     }
 
     /// <summary>

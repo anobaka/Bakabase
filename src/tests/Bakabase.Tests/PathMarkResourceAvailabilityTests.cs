@@ -230,6 +230,36 @@ public sealed class PathMarkResourceAvailabilityTests
         Assert.AreEqual(metadata, await MetadataSnapshot(resource.Id));
     }
 
+    [TestMethod]
+    public async Task RestoringIdenticalMarkDuringDiscoveryCancelsPendingCleanupAndKeepsMetadata()
+    {
+        Directory.CreateDirectory(Path.Combine(_media, "book"));
+        var mark = await AddMark();
+        await Sync();
+        var resource = (await Resources.GetAll()).Single();
+        Db.ReservedPropertyValues.Add(new Bakabase.Abstractions.Models.Db.ReservedPropertyValue
+            {ResourceId = resource.Id, Scope = (int)PropertyValueScope.Manual, Introduction = "manual"});
+        Db.Enhancements.Add(new EnhancementDbModel
+            {ResourceId = resource.Id, EnhancerId = 71, Target = 1, ValueType = StandardValueType.String, Value = "metadata", Key = "fixture"});
+        await Db.SaveChangesAsync();
+        var before = await MetadataSnapshot(resource.Id);
+        await Marks.SoftDelete(mark.Id);
+        var snapshot = (await Marks.Get(mark.Id))!;
+        PathMark? restored = null;
+        await Sync(async progress =>
+        {
+            if (progress != 80 || restored != null) return;
+            using var writer = _services.CreateScope();
+            restored = await writer.ServiceProvider.GetRequiredService<IPathMarkService>().Add(new PathMark
+                {Path = _media, Type = mark.Type, ConfigJson = mark.ConfigJson, Priority = mark.Priority});
+        });
+        Assert.AreEqual(mark.Id, restored?.Id);
+        await Marks.FinalizeResourceDeletions([snapshot]);
+        Assert.IsFalse((await Marks.Get(mark.Id))!.IsDeleted);
+        Assert.AreEqual(resource.Id, (await Resources.GetAll()).Single().Id);
+        Assert.AreEqual(before, await MetadataSnapshot(resource.Id));
+    }
+
     private async Task<string> MetadataSnapshot(int resourceId) => JsonConvert.SerializeObject(new
     {
         Custom = await Db.CustomPropertyValues.AsNoTracking().Where(row => row.ResourceId == resourceId).ToListAsync(),

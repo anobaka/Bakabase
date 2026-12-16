@@ -9,20 +9,16 @@ import { markPathKey } from "./markPathKey";
  * nothing else, which is why it lives here rather than in a component.
  */
 
-/** Splits a path into segments, tolerating either separator and a trailing one. */
-export const segmentsOf = (path: string): string[] =>
-  path
-    .replace(/\\/g, "/")
-    .split("/")
-    .filter((s) => s.length > 0);
+// Only drive and UNC paths treat a backslash as a separator. Other names may
+// legitimately contain one (e.g. on a Linux server).
+const uniformPath = (path: string) =>
+  /^(?:[a-z]:|[\\/]{2})/i.test(path) ? path.replace(/\\/g, "/") : path;
 
-/** Normalized for comparison: one separator, no trailing one, case kept. */
-export const normalizePath = (path: string): string => {
-  const unified = path.replace(/\\/g, "/").replace(/\/+$/, "");
+export const segmentsOf = (path: string): string[] => uniformPath(path).split("/").filter(Boolean);
 
-  // A Windows drive on its own ("C:") keeps its separator; a Unix root is just "/".
-  return unified.length === 0 ? "/" : unified;
-};
+export const normalizePath = (path: string): string => uniformPath(path).replace(/\/+$/, "") || "/";
+
+export const folderName = (path: string) => segmentsOf(path).at(-1) ?? path;
 
 /**
  * How many levels below `rootPath` the sample sits, or null when the root is not above it.
@@ -34,6 +30,7 @@ export const layerBetween = (rootPath: string, samplePath: string): number | nul
   const root = markPathKey(rootPath);
   const sample = markPathKey(samplePath);
   const prefix = root.endsWith("/") ? root : root + "/";
+
   if (!sample.startsWith(prefix) || root === sample) return null;
 
   return segmentsOf(sample).length - segmentsOf(root).length;

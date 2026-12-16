@@ -93,6 +93,7 @@ public partial class ResourceSyncService : ScopedService
         finally { ResourceMarkEditGate.Release(); }
     }
 
+    internal static readonly SemaphoreSlim ResourceCleanupGate = new(1, 1);
     internal static readonly SemaphoreSlim ResourceMarkEditGate = new(1, 1);
 
     private async Task<ResourceSyncResult> RunSync(ResourceSource source, Func<int, Task>? onProgressChange,
@@ -235,38 +236,47 @@ public partial class ResourceSyncService : ScopedService
 
         // ===== Step 4: Delete orphaned resources (80-85%) =====
         await ReportProgress(onProgressChange, onProcessChange, 80, BTaskText.Localize(_localizer, "BTask_Process_CheckingOrphanedResources"));
-        var deleted = await DeleteOrphanedResources(source, deletionSnapshots, ct);
-        result.ResourcesDeleted = deleted;
-
-        // Existing filesystem resources may have missing or stale relationships from
-        // an earlier version. A normal path sync must repair them even with no additions.
-        // ===== Step 5: Rebuild parent-child relationships (85-92%) =====
-        if (source == ResourceSource.PathMark || result.ResourcesCreated > 0 || result.ResourcesDeleted > 0)
+        // Keep creation serialized through finalization. Otherwise a writer could revive
+        // an already-cleaned row while the search index is still draining.
+        if (deletionSnapshots.Count > 0) await ResourceCleanupGate.WaitAsync(ct);
+        try
         {
-            await ReportProgress(onProgressChange, onProcessChange, 85, BTaskText.Localize(_localizer, "BTask_Process_RebuildingRelationships"));
-            await _structureService.RebuildParentChildRelationships(ct);
-            result.ParentChildRebuilt = true;
+            result.ResourcesDeleted = await DeleteOrphanedResources(source, deletionSnapshots, ct);
+
+            // Existing filesystem resources may have missing or stale relationships from
+            // an earlier version. A normal path sync must repair them even with no additions.
+            // ===== Step 5: Rebuild parent-child relationships (85-92%) =====
+            if (source == ResourceSource.PathMark || result.ResourcesCreated > 0 || result.ResourcesDeleted > 0)
+            {
+                await ReportProgress(onProgressChange, onProcessChange, 85, BTaskText.Localize(_localizer, "BTask_Process_RebuildingRelationships"));
+                await _structureService.RebuildParentChildRelationships(ct);
+                result.ParentChildRebuilt = true;
+            }
+
+            // ===== Step 6: Mark related path marks as pending (92-98%) =====
+            if (newResourcePaths.Count > 0)
+            {
+                await ReportProgress(onProgressChange, onProcessChange, 92, BTaskText.Localize(_localizer, "BTask_Process_QueuingRelatedPathMarks"));
+                await _structureService.MarkPathMarksAsPendingForPaths(newResourcePaths, ct);
+                result.PathMarksMarkedPending = true;
+            }
+
+            if (result.ParentChildRebuilt || deletionSnapshots.Count > 0)
+            {
+                await ReportProgress(onProgressChange, onProcessChange, 98,
+                    BTaskText.Localize(_localizer, "SyncPathMark_UpdatingSearchIndex"));
+                await GetRequiredService<IResourceSearchIndexService>().WaitForPendingUpdatesAsync(ct);
+            }
+
+            if (deletionSnapshots.Count > 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                await _pathMarkService.FinalizeResourceDeletions(deletionSnapshots, ct);
+            }
         }
-
-        // ===== Step 6: Mark related path marks as pending (92-98%) =====
-        if (newResourcePaths.Count > 0)
+        finally
         {
-            await ReportProgress(onProgressChange, onProcessChange, 92, BTaskText.Localize(_localizer, "BTask_Process_QueuingRelatedPathMarks"));
-            await _structureService.MarkPathMarksAsPendingForPaths(newResourcePaths, ct);
-            result.PathMarksMarkedPending = true;
-        }
-
-        if (result.ParentChildRebuilt || deletionSnapshots.Count > 0)
-        {
-            await ReportProgress(onProgressChange, onProcessChange, 98,
-                BTaskText.Localize(_localizer, "SyncPathMark_UpdatingSearchIndex"));
-            await GetRequiredService<IResourceSearchIndexService>().WaitForPendingUpdatesAsync(ct);
-        }
-
-        if (deletionSnapshots.Count > 0)
-        {
-            ct.ThrowIfCancellationRequested();
-            await _pathMarkService.FinalizeResourceDeletions(deletionSnapshots, ct);
+            if (deletionSnapshots.Count > 0) ResourceCleanupGate.Release();
         }
         await ReportProgress(onProgressChange, onProcessChange, 100, BTaskText.Localize(_localizer, "ResourceSync_Complete"));
 

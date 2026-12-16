@@ -5,7 +5,7 @@ import type { BakabaseAbstractionsModelsDomainPathMark } from "@/sdk/Api";
 import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { normalizeLegacyPropertyMarkConfig } from "./MarkConfigModal/utils";
+import { readMarkConfig } from "./MarkConfigModal/utils";
 
 import {
   PathMarkType,
@@ -29,12 +29,9 @@ const MarkDescription = ({ mark, className, label, priority }: Props) => {
 
   const config = useMemo(() => {
     try {
-      return normalizeLegacyPropertyMarkConfig(
-        JSON.parse(mark.configJson || "{}"),
-        mark.type as PathMarkType,
-      );
+      return readMarkConfig(mark.configJson, mark.type as PathMarkType);
     } catch {
-      return {};
+      return {} as ReturnType<typeof readMarkConfig>;
     }
   }, [mark.configJson, mark.type]);
 
@@ -136,7 +133,7 @@ const MarkDescription = ({ mark, className, label, priority }: Props) => {
             parts.push(`${prefix}${t("markDescription.value.legacyRegex", { regex: valueRegex })}`);
           } else if (mode === PathMatchMode.Regex && valueRegex) {
             parts.push(`${prefix}${t("markDescription.value.regex", { base, regex: valueRegex })}`);
-          } else if (mode === PathMatchMode.Layer && Number.isInteger(valueLayer)) {
+          } else if (mode === PathMatchMode.Layer && valueLayer != null && Number.isInteger(valueLayer)) {
             if (resourceBase && valueLayer > 0) parts.push(t("markDescription.invalid"));
             else
               parts.push(

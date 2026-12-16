@@ -1,5 +1,6 @@
 import type { ExplorerBadge, ExplorerEntry, ExplorerRowPresentation } from "../entryPresentation";
 import { useTranslation } from "react-i18next";
+import PendingBadgeCorner from "@/components/PendingBadgeCorner";
 import { Button } from "@/components/bakaui";
 
 interface Props extends Pick<ExplorerRowPresentation, "onInspectEntry"> {
@@ -25,6 +26,7 @@ export default function EntryBadges({ entry, badges, onInspectEntry }: Props) {
       {badges.slice(0, 2).map(badge => {
         const props = {
           className: "explorer-entry-badge",
+          "data-pending": badge.pending || undefined,
           "data-tone": badge.tone ?? "default",
           title: badge.title ?? badge.label,
           draggable: !!badge.onDragStart,
@@ -38,7 +40,14 @@ export default function EntryBadges({ entry, badges, onInspectEntry }: Props) {
           <Button key={badge.id} {...props} variant="light" size="sm" onPress={badge.onPress}>
             <span>{badge.label}</span>
           </Button>
-        ) : <span key={badge.id} {...props}><span>{badge.label}</span></span>;
+        ) : (
+          <span key={badge.id} {...props}
+            role={badge.pending ? "img" : undefined}
+            aria-label={badge.pending ? props.title : undefined}>
+            <span>{badge.label}</span>
+            {badge.pending && <PendingBadgeCorner />}
+          </span>
+        );
       })}
       {overflow > 0 && (onInspectEntry ? (
         <Button className="explorer-badge-overflow" size="sm" variant="light"
@@ -46,7 +55,7 @@ export default function EntryBadges({ entry, badges, onInspectEntry }: Props) {
           onPress={() => onInspectEntry(entry)}>
           +{overflow}
         </Button>
-      ) : <span className="explorer-badge-overflow" title={badges.slice(2).map(badge => badge.label).join(", ")}>+{overflow}</span>)}
+      ) : <span className="explorer-badge-overflow" title={badges.slice(2).map(badge => badge.pending ? badge.title ?? badge.label : badge.label).join(", ")}>+{overflow}</span>)}
     </div>
   );
 }
