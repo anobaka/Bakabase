@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="362" viewBox="0 0 880 362" role="img" aria-labelledby="title desc">
+<title id="title">多目录归类和路径映射</title>
+<desc id="desc">A 盘的作品目录和 B 盘的散片归入同一电影库。观看电脑把 Docker 的 /media 映射到 \\nas\Media，直接读取共享文件。</desc>
+<defs>
+<g id="folder"><path fill="#d29223" d="M1 6Q1 3 4 3H9L12 6H20Q23 6 23 9V18Q23 21 20 21H4Q1 21 1 18Z"/><rect x="1" y="8" width="22" height="13" rx="3" fill="#ffd374"/></g>
+<g id="video"><rect x="1" y="4" width="22" height="16" rx="4" fill="#4275dc"/><path d="M10 8L16.5 12 10 16Z" fill="white"/></g>
+<g id="drive"><path d="M1 14L5 4H19L23 14V20H1Z" fill="#c3d7f0" stroke="#3f6794" stroke-width="1.5" stroke-linejoin="round"/><rect x="1" y="13" width="22" height="8" rx="2" fill="#3f6794"/><circle cx="6" cy="17" r="1.5" fill="#a5f3da"/></g>
+<g id="pc"><g fill="none" stroke="#316597" stroke-width="2" stroke-linecap="round"><rect x="1.5" y="3" width="21" height="14" rx="2" fill="#e3edff"/><path d="M12 17V21M7 21H17"/></g></g>
+</defs>
+<rect x="1" y="1" width="878" height="360" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<rect x="26" y="26" width="5" height="20" rx="2" fill="#165bb5" />
+<text x="41" y="43" font-size="20" font-weight="700" fill="#152f47">两块硬盘</text>
+<rect x="571" y="26" width="5" height="20" rx="2" fill="#087359" />
+<text x="586" y="43" font-size="20" font-weight="700" fill="#152f47">同一个媒体库</text>
+<rect x="23" y="68" width="446" height="56" rx="11" fill="#fff" stroke="#d6e1ec" />
+<use xlink:href="#folder" transform="translate(38 83.5) scale(1.042)"/>
+<text x="75" y="102" font-size="17" font-weight="560" fill="#152f47">/media/A/电影/纸月邮局/</text>
+<rect x="23" y="141" width="446" height="56" rx="11" fill="#fff" stroke="#d6e1ec" />
+<use xlink:href="#video" transform="translate(38 156.5) scale(1.042)"/>
+<text x="75" y="175" font-size="17" font-weight="560" fill="#152f47">/media/B/电影/海岸线.mkv</text>
+<path d="M480 96H494Q504 96 504 106V159Q504 169 494 169H480" fill="none" stroke="#165bb5" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M504 132H550m-7 -7l7 7 -7 7" fill="none" stroke="#165bb5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="567" y="68" width="290" height="129" rx="11" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art1"><rect x="577" y="77" width="68" height="43" rx="8"/></clipPath>
+<g clip-path="url(#art1)"><g transform="translate(576.6 77) scale(0.43)"><defs><linearGradient id="art1luna" x2="0" y2="1"><stop stop-color="#392965"/><stop offset="1" stop-color="#db96ce"/></linearGradient></defs><path fill="url(#art1luna)" d="M0 0H160V100H0Z"/><circle fill="#f6bfd1" opacity=".2" cx="100" cy="32" r="29"/><circle fill="#fff1d7" cx="100" cy="32" r="22"/><path fill="#fff1d7" d="m38 11 1 4 4 1-4 1-1 4-1-4-4-1 4-1zm95 11 1 3 3 1-3 1-1 3-1-3-3-1 3-1zM19 30h2v2h-2zm40-7h2v2h-2zm7-12h2v2h-2zm79 4h2v2h-2z"/><path fill="#8463aa" d="M0 47l31-13 28 18 15-9 17 9 34-20 35 18v50H0z"/><path fill="#574686" d="M0 38l21 8 20 15 17-5 30 8 41-16 31-9v61H0z"/><path fill="#393261" d="M0 51l32 15 58 6 28-12 42-8v48H0z"/><path fill="#f29992" d="M48 53h46v20H48z"/><path fill="#ffd791" d="M64 53l15-11 14 11v20H64z"/><path fill="#322b58" d="M50 46V36h5v7l3-2h23l17 14h-6L79 45 66 56H41zm23 27V61h9v12zm-21-14h7v8h-7zm33 0h5v7h-5z"/><path fill="#ff995b" d="M75 63h5v10h-5zM53 60h5v6h-5zm33 0h3v5h-3z"/><path fill="#f9b79e" d="M76 73h6q-19 6-1 9 26 5 31 18H73q19-6-2-13T76 73"/><path fill="#231f47" d="M0 60l21 9-6-1 12-26 12 28-6-2 5 9 23 9-19 1 12 13H0zm160-10-20 16-13-31-10 24 5-2-10 17 5-1-16 7 24 6-9 3 28 11h16z"/></g></g>
+<clipPath id="art2"><rect x="577" y="142" width="68" height="43" rx="8"/></clipPath>
+<g clip-path="url(#art2)"><g transform="translate(576.6 142) scale(0.43)"><defs><linearGradient id="art2mist" x2="0" y2="1"><stop stop-color="#7dc8c4"/><stop offset="1" stop-color="#ffebc6"/></linearGradient></defs><path fill="url(#art2mist)" d="M0 0H160V100H0Z"/><circle fill="#ffebbc" cx="60" cy="34" r="18"/><path fill="#67aab0" d="M0 33l19-5 20 13 19 6 26-7 25 3 25-18 26-5v42H0z"/><path fill="#bee0d3" d="M0 26l68 19 25-2 67-11v21H0z"/><path fill="#46818e" d="M0 42l14 5v-5h10v8h6V39h3v11h7v3h63l9-3v-7l7-5 7 5v5h6V36h5v12l23-9v21H0z"/><path stroke="#356675" stroke-width="2" fill="none" d="M7 47V22l21 9H3m15 1v7m127 4V18l-31 12h40m-32 0v5"/><path fill="#488e98" d="M0 54h160v46H0z"/><path fill="#ffd99c" d="M29 54h59L58 58l23 1-39 3 15-4zm16 12 22-2 5 2zm-7 7 29-2 1 2zm15 7h20l-10 2z"/><path stroke="#a2d6ce" stroke-width="2" d="M6 60h22m-5 8h11m80-10h39m-29 8h17M8 85h33m76-3h35M36 91h45"/><path fill="#17415b" d="M50 67l55-2 9-3-9 12H61zm21-16h26v4H71zm8 0V35h2v16zM58 77h50l-14 4-30-1z"/><path fill="#fb8057" d="M56 70h52l-4 5H64zm25-35 11 3-11 3z"/><path fill="#fff0d0" d="M72 54h21l6 12H67z"/><path fill="#25536a" d="M74 56h7v6h-8zm10 0h6l2 6h-8z"/><path stroke="#28516a" stroke-width="1.7" fill="none" d="M40 19q4-1 7 3 2-5 7-5m31 5q4-1 6 3 2-4 6-4"/></g></g>
+<text x="658" y="94" font-size="18" font-weight="650" fill="#152f47">纸月邮局</text>
+<text x="658" y="117" font-size="16" font-weight="500" fill="#455f79">A 盘 · 目录</text>
+<text x="658" y="158" font-size="18" font-weight="650" fill="#152f47">海岸线</text>
+<text x="658" y="182" font-size="16" font-weight="500" fill="#455f79">B 盘 · 文件</text>
+<path d="M26 221h828" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="26" y="241" width="5" height="20" rx="2" fill="#6e4eb1" />
+<text x="41" y="258" font-size="20" font-weight="700" fill="#152f47">路径映射 · 同一部电影在两台设备上的位置</text>
+<use xlink:href="#drive" transform="translate(32 285) scale(1.083)"/>
+<text x="69" y="304" font-size="18" font-weight="600" fill="#152f47">/media/Movies/海岸线.mkv</text>
+<path d="M408 298H467m-7 -7l7 7 -7 7" fill="none" stroke="#5e89b7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#pc" transform="translate(491 285) scale(1.083)"/>
+<text x="529" y="304" font-size="17" font-weight="600" fill="#152f47">\\nas\Media\Movies\海岸线.mkv</text>
+<text x="69" y="339" font-size="16" font-weight="500" fill="#455f79">Docker 容器</text>
+<text x="529" y="339" font-size="16" font-weight="500" fill="#455f79">观看电脑 · NAS 共享</text>
+</g>
+</svg>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="346" viewBox="0 0 880 346" role="img" aria-labelledby="title desc">
+<title id="title">目录和视频文件的收录结果</title>
+<desc id="desc">按目录收录两部电影，按视频则有三条。电影/蓝鲸气象站/ 下有正片.mkv、正片.zh.srt 和花絮.mp4，电影/纸月邮局/ 下只有正片.mkv。</desc>
+<defs>
+<g id="folder"><path fill="#d29223" d="M1 6Q1 3 4 3H9L12 6H20Q23 6 23 9V18Q23 21 20 21H4Q1 21 1 18Z"/><rect x="1" y="8" width="22" height="13" rx="3" fill="#ffd374"/></g>
+<g id="video"><rect x="1" y="4" width="22" height="16" rx="4" fill="#4275dc"/><path d="M10 8L16.5 12 10 16Z" fill="white"/></g>
+<g id="sub"><rect x="1" y="4" rx="4" width="22" height="16" fill="#8395a8"/><path d="M5 12H9M12 12H19M5 16H15M18 16H19" stroke="white" stroke-width="1.7"/></g>
+</defs>
+<rect x="1" y="1" width="878" height="344" rx="18" fill="#f5f8fc" stroke="#dbe4ef"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<rect x="15" y="14" width="407" height="318" rx="12" fill="#fff" stroke="#d6e1ec" />
+<rect x="35" y="30" width="5" height="20" rx="2" fill="#165bb5" />
+<text x="50" y="47" font-size="20" font-weight="700" fill="#152f47">在磁盘上选择作品目录</text>
+<rect x="454" y="30" width="5" height="20" rx="2" fill="#087359" />
+<text x="469" y="47" font-size="20" font-weight="700" fill="#152f47">按目录收录 · 2 部电影</text>
+<path d="M30 63h376" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M452 63h400" fill="none" stroke="#d6e1ec" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#folder" transform="translate(37 72) scale(0.917)"/>
+<text x="69" y="90" font-size="20" font-weight="650" fill="#152f47">电影</text>
+<path d="M48 96V112q0 7 7 7H61" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="61" y="102" width="343" height="34" rx="7" fill="#e5efff" />
+<use xlink:href="#folder" transform="translate(66 108) scale(0.917)"/>
+<text x="98" y="125" font-size="18" font-weight="650" fill="#165bb5">蓝鲸气象站</text>
+<path d="M77 132V148q0 7 7 7H90" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#video" transform="translate(95 144) scale(0.917)"/>
+<text x="127" y="161" font-size="18" font-weight="470" fill="#152f47">正片.mkv</text>
+<path d="M77 132V184q0 7 7 7H90" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#sub" transform="translate(95 180) scale(0.917)"/>
+<text x="127" y="197" font-size="18" font-weight="470" fill="#455f79">正片.zh.srt</text>
+<path d="M77 132V220q0 7 7 7H90" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#video" transform="translate(95 216) scale(0.917)"/>
+<text x="127" y="233" font-size="18" font-weight="470" fill="#152f47">花絮.mp4</text>
+<path d="M48 96V256q0 7 7 7H61" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="61" y="246" width="343" height="34" rx="7" fill="#e5efff" />
+<use xlink:href="#folder" transform="translate(66 252) scale(0.917)"/>
+<text x="98" y="269" font-size="18" font-weight="650" fill="#165bb5">纸月邮局</text>
+<path d="M77 276V292q0 7 7 7H90" fill="none" stroke="#bdccdc" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+<use xlink:href="#video" transform="translate(95 288) scale(0.917)"/>
+<text x="127" y="305" font-size="18" font-weight="470" fill="#152f47">正片.mkv</text>
+<rect x="449" y="78" width="411" height="80" rx="12" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art1"><rect x="458" y="87" width="98" height="62" rx="8"/></clipPath>
+<g clip-path="url(#art1)"><g transform="translate(457.4 87) scale(0.62)"><defs><linearGradient id="art1cape" x2="0" y2="1"><stop stop-color="#ec7065"/><stop offset="1" stop-color="#ffdf9a"/></linearGradient></defs><path fill="url(#art1cape)" d="M0 0H160V100H0Z"/><circle cx="53" cy="40" r="25" fill="#fff1ad"/><path fill="#ffda9d" d="M4 24h31l-9-2h-9zm105 12h48l-26-4-13 3zM4 45h35l-10-2H13z"/><path fill="#b45960" d="M0 49l18 5 19 8H0zm160-7-15 3-24 13-18 4h57z"/><path fill="#306780" d="M0 61h160v39H0z"/><path fill="#ffb66e" d="M18 61h73l-31 4 19 1-25 2 13 2-28 5 9-5-24-1 26-4z"/><path fill="#20445c" d="M0 94l19-9 15 1 11-10 18-3 11-7 28 2 12 13 23 4 23 7v8H0z"/><path fill="#fff1cc" d="M74 35h12l6 35H68zM92 59h11v12H92z"/><path fill="#da4d3f" d="M73 41h14l1 7H72zm-3 15h20l1 7H69zm18 4 6-7h9l5 7z"/><path fill="#1e354d" d="M77 70v-6h5v6zm-8-34v-4h4V22h14v10h4v4zm1-14 9-7v-5h2v5l9 7zM77 50h4v4h-4zm19 13h4v8h-4z"/><path fill="#ffdd7a" d="M76 24h8v8h-8zM62 73l22-5 17 5z"/><path fill="#142b44" d="M0 88l22 4 16-4 9 3 14-11 21-3 17 10 19-3 7 4 23-3 12 5v10H0z"/><path fill="none" stroke="#56374c" stroke-width="1.8" d="M101 15q5-1 7 4 2-5 7-5m4 10q4-1 6 2 1-4 5-4"/></g></g>
+<text x="571" y="112" font-size="19" font-weight="670" fill="#152f47">蓝鲸气象站</text>
+<text x="571" y="138" font-size="17" font-weight="500" fill="#455f79">正片、字幕、花絮</text>
+<rect x="449" y="168" width="411" height="80" rx="12" fill="#fff" stroke="#d6e1ec" />
+<clipPath id="art2"><rect x="458" y="177" width="98" height="62" rx="8"/></clipPath>
+<g clip-path="url(#art2)"><g transform="translate(457.4 177) scale(0.62)"><defs><linearGradient id="art2luna" x2="0" y2="1"><stop stop-color="#392965"/><stop offset="1" stop-color="#db96ce"/></linearGradient></defs><path fill="url(#art2luna)" d="M0 0H160V100H0Z"/><circle fill="#f6bfd1" opacity=".2" cx="100" cy="32" r="29"/><circle fill="#fff1d7" cx="100" cy="32" r="22"/><path fill="#fff1d7" d="m38 11 1 4 4 1-4 1-1 4-1-4-4-1 4-1zm95 11 1 3 3 1-3 1-1 3-1-3-3-1 3-1zM19 30h2v2h-2zm40-7h2v2h-2zm7-12h2v2h-2zm79 4h2v2h-2z"/><path fill="#8463aa" d="M0 47l31-13 28 18 15-9 17 9 34-20 35 18v50H0z"/><path fill="#574686" d="M0 38l21 8 20 15 17-5 30 8 41-16 31-9v61H0z"/><path fill="#393261" d="M0 51l32 15 58 6 28-12 42-8v48H0z"/><path fill="#f29992" d="M48 53h46v20H48z"/><path fill="#ffd791" d="M64 53l15-11 14 11v20H64z"/><path fill="#322b58" d="M50 46V36h5v7l3-2h23l17 14h-6L79 45 66 56H41zm23 27V61h9v12zm-21-14h7v8h-7zm33 0h5v7h-5z"/><path fill="#ff995b" d="M75 63h5v10h-5zM53 60h5v6h-5zm33 0h3v5h-3z"/><path fill="#f9b79e" d="M76 73h6q-19 6-1 9 26 5 31 18H73q19-6-2-13T76 73"/><path fill="#231f47" d="M0 60l21 9-6-1 12-26 12 28-6-2 5 9 23 9-19 1 12 13H0zm160-10-20 16-13-31-10 24 5-2-10 17 5-1-16 7 24 6-9 3 28 11h16z"/></g></g>
+<text x="571" y="202" font-size="19" font-weight="670" fill="#152f47">纸月邮局</text>
+<text x="571" y="228" font-size="17" font-weight="500" fill="#455f79">正片</text>
+<use xlink:href="#video" transform="translate(458 274) scale(1.000)"/>
+<text x="493" y="292" font-size="18" font-weight="650" fill="#152f47">如果改选视频文件</text>
+<text x="493" y="319" font-size="17" font-weight="500" fill="#455f79">2 个正片 + 1 个花絮 = 3 条资源</text>
+</g>
+</svg>

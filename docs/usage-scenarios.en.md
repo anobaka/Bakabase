@@ -2,6 +2,8 @@
 
 If you usually organize and play media on one computer, start with the desktop app. This works even when all the files live on a NAS. To keep the library available while your computer is off, run Bakabase on an always-on device.
 
+Once you have chosen a device, try the [collection management guide](best-practices.en.md). Start with two movies, [compare seasons and episodes as library entries](best-practices.en.md#tv-shows-by-series-season-or-episode), or [combine folders from multiple drives](best-practices.en.md#multiple-drives-and-network-storage).
+
 ## Organize and play on one computer
 
 To lock this instance, open **Configuration → General → Access protection** and select **Set password**. The password applies to the desktop window and browsers. Sessions last up to 12 hours and can be locked from the same settings. Use HTTPS when accessing the instance over the internet.
