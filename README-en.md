@@ -2,17 +2,17 @@
 
 # Bakabase
 
-Bakabase turns folders of anime, comics, films, audio and artwork into a searchable media library. Find everything by a favorite artist, pick a film by tag, or see which season is missing subtitles.
+Bakabase turns folders of movies, TV shows, anime, comics, audio and artwork into a searchable media library. Pick a film by runtime and subtitle language, find comics and art books by the same artist, or track which volumes you still need.
 
-[Download the stable release](https://github.com/anobaka/Bakabase/releases/latest) · [Features](#features) · [Usage scenarios](#usage-scenarios) · [Installation and updates](#installation-and-updates) · [In Development](#in-development) · [New in 2.4](#new-in-24)
+[Download the stable release](https://github.com/anobaka/Bakabase/releases/latest) · [Features](#features) · [Best practices](#best-practices) · [Usage scenarios](#usage-scenarios) · [Installation and updates](#installation-and-updates) · [In Development](#in-development) · [New in 2.4](#new-in-24)
 
 ![The Bakabase media library](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v23/hero.png)
 
 ## Features
 
-- **Build a library.** Choose a folder and define what counts as a work. For example, a template can treat each comic volume’s folder as one resource and read the author’s name from its parent folder. [Library templates](https://github.com/anobaka/Bakabase.Docs/blob/main/en/features/media-library-template.md)
+- **Build a library.** Pick a file or folder as an example and preview what Bakabase will import. Path marks can read the artist, genre or season from folder names. [Try it with two movies](docs/best-practices.en.md#start-with-two-movies)
 - **Find a work.** Filter by author, tag or rating. Open an author’s data card to find matching works across your library. Drag the cover, synopsis and properties into place to customize the detail view. [Browsing and filtering](https://github.com/anobaka/Bakabase.Docs/blob/main/en/features/resource.md)
-- **Fill gaps in your catalog.** Fetch covers and tags from Bangumi, TMDB or DLsite. Health rules can flag missing subtitles or covers. Click a score to see why. AI can extract or translate properties and group similar files. [Enhancers](https://github.com/anobaka/Bakabase.Docs/blob/refs/heads/main/en/features/enhancer.md)
+- **Fill gaps in your catalog.** Fetch covers and tags from Bangumi, TMDB or DLsite. Health rules can flag folders where no subtitle files or covers were found. Click a score to see why. AI can extract or translate properties and group similar files. [Enhancers](https://github.com/anobaka/Bakabase.Docs/blob/refs/heads/main/en/features/enhancer.md)
 - **Play and organize.** Browse images or play videos in the built-in player. Select several works to change their tags together, or batch rename and move files. [File tools](https://github.com/anobaka/Bakabase.Docs/blob/main/en/features/tools.md)
 - **Bring in online content.** Browse Steam, DLsite and ExHentai inside Bakabase, or download from Bilibili and Pixiv. On supported sites, the Tampermonkey script can capture download links or create tasks directly.
 
@@ -31,6 +31,20 @@ Bakabase turns folders of anime, comics, films, audio and artwork into a searcha
 ![Previewing media in the built-in player](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/1-resource-media-player.png)
 
 </details>
+
+## Best practices
+
+You can give a show one rating, track each season separately or put favorite episodes on a playlist. Start with what you want to see in the library, then choose which files or folders to import.
+
+| Your collection | What you can do |
+| --- | --- |
+| Standalone movies, extras and alternate cuts | [Skip extras or pick a cut at playback](docs/best-practices.en.md#movies-and-alternate-cuts) · [Find a sci-fi movie you can finish in two hours](docs/best-practices.en.md#what-to-watch-tonight) |
+| TV shows, weekly anime and box sets | [Compare a show, a season and an episode as library entries](docs/best-practices.en.md#tv-shows-by-series-season-or-episode) · [Check season boundaries and follow sequels](docs/best-practices.en.md#anime-by-air-date-and-story-season) |
+| Comics, art books, music and audio | [Find an artist across libraries](docs/best-practices.en.md#comics-and-art-books) · [Play an album without the samples](docs/best-practices.en.md#music-and-audio) |
+| Missing volumes, magazine issues and uninstalled games | [Record what you need and link files later](docs/best-practices.en.md#keeping-track-of-missing-items) |
+| Archives on several drives or a NAS | [Combine folders in one library](docs/best-practices.en.md#multiple-drives-and-network-storage) · [Flag missing covers and subtitle files](docs/best-practices.en.md#checking-for-missing-covers-and-subtitles) · [Review possible duplicates](docs/best-practices.en.md#reviewing-possible-duplicates) |
+
+[See all best practices and folder examples](docs/best-practices.en.md)
 
 ## Usage scenarios
 

@@ -2,17 +2,17 @@
 
 # Bakabase
 
-Bakabase 把散落在硬盘上的动画、漫画、电影、音声和图集整理成可搜索的媒体库。你可以查找同一位作者的作品，按标签挑一部电影，或找出哪一季动画还缺字幕。
+Bakabase 把散落在硬盘上的电影、剧集、动画、漫画、音声和图集整理成可搜索的媒体库。你可以按片长和字幕语言挑一部电影，从作者找到漫画和画集，或记下一个系列还缺哪几卷。
 
-[下载正式版](https://github.com/anobaka/Bakabase/releases/latest) · [功能](#功能) · [使用方案](#使用方案) · [安装与更新](#安装与更新) · [开发中新功能](#开发中新功能) · [2.4 新功能](#24-新功能)
+[下载正式版](https://github.com/anobaka/Bakabase/releases/latest) · [功能](#功能) · [最佳实践](#最佳实践) · [使用方案](#使用方案) · [安装与更新](#安装与更新) · [开发中新功能](#开发中新功能) · [2.4 新功能](#24-新功能)
 
 ![Bakabase 媒体库界面](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/v23/hero.png)
 
 ## 功能
 
-- **建媒体库。** 选一个目录，用模板指定哪些文件或文件夹算作一部作品。例如，把每册漫画的目录当作一个资源，从上一级目录提取作者名。[媒体库模板](https://github.com/anobaka/Bakabase.Docs/blob/main/cn/features/media-library-template.md)
+- **建媒体库。** 选一个目录，点选一个文件或文件夹作为示例，预览哪些作品会被收录。用路径标记从目录名提取作者、类型或季度。[用两部电影试收录](docs/best-practices.md#先试两部电影)
 - **找作品。** 按作者、标签或评分筛选。打开一张作者数据卡片，就能找到库里匹配的作品。也可以拖动封面、简介和属性，调整资源详情页的布局。[资源浏览与筛选](https://github.com/anobaka/Bakabase.Docs/blob/main/cn/features/resource.md)
-- **补全并检查资料。** 从 Bangumi、TMDB、DLsite 等来源获取封面和标签。健康度规则能标出缺字幕或缺封面的作品，点开评分可查看原因。AI 可以提取或翻译属性，也能按相似度给文件分组。[增强器指南](https://github.com/anobaka/Bakabase.Docs/blob/main/cn/features/enhancer.md)
+- **补全并检查资料。** 从 Bangumi、TMDB、DLsite 等来源获取封面和标签。健康度规则能标出没找到外挂字幕或封面的目录，点开评分可查看原因。AI 可以提取或翻译属性，也能按相似度给文件分组。[增强器指南](https://github.com/anobaka/Bakabase.Docs/blob/main/cn/features/enhancer.md)
 - **播放和整理。** 在内置播放器里翻图、看视频。选中多部作品可以一起改标签，文件工具支持按规则批量改名或移动。[文件工具](https://github.com/anobaka/Bakabase.Docs/blob/main/cn/features/tools.md)
 - **从站点获取内容。** 在 Bakabase 中浏览 Steam、DLsite 和 ExHentai，或用 Bilibili、Pixiv 等站点的下载器。在支持的网页上，Tampermonkey 脚本可以提取下载链接或直接创建任务。
 
@@ -31,6 +31,20 @@ Bakabase 把散落在硬盘上的动画、漫画、电影、音声和图集整�
 ![内置播放器预览媒体](https://raw.githubusercontent.com/anobaka/Bakabase.Docs/main/imgs/1-resource-media-player.png)
 
 </details>
+
+## 最佳实践
+
+同一部剧，你可以只留一张卡写总评，按季记录看到哪里，也可以把最喜欢的几集单独放进播放列表。先选想要的效果，再决定收录哪一层文件或目录。
+
+| 你的收藏 | 可以做成什么样 |
+| --- | --- |
+| 电影散放、带花絮或有多个剪辑版 | [只播放正片，或播放时选版本](docs/best-practices.md#电影和不同剪辑版) · [挑一部两小时内看得完的科幻片](docs/best-practices.md#今晚看什么) |
+| 剧集、连载动画和整季合辑 | [比较按剧、季、集收录的结果](docs/best-practices.md#剧集按整剧按季还是按集) · [核对分季，跟踪续集和外传](docs/best-practices.md#动画的季度分季和续作) |
+| 漫画、画集、音乐和音声 | [从作者找到不同库里的作品](docs/best-practices.md#漫画和图集) · [整张专辑收录，跳过试听曲](docs/best-practices.md#音乐和音声) |
+| 还没收齐的书、月刊和待安装的游戏 | [先登记缺口，拿到文件后再关联](docs/best-practices.md#还没拿到文件的收藏) |
+| 多块硬盘或 NAS 上的旧收藏 | [多个目录归到同一个库](docs/best-practices.md#多块硬盘和网络存储) · [排查缺封面和外挂字幕](docs/best-practices.md#找缺封面和缺字幕的目录) · [复核疑似副本](docs/best-practices.md#同名作品和疑似副本) |
+
+[查看全部最佳实践和目录示例](docs/best-practices.md)
 
 ## 使用方案
 
