@@ -59,6 +59,8 @@ public interface IPathMarkService
     /// </summary>
     Task Update(PathMark mark);
 
+    Task<PathMarkCopyResult> CopyMarks(string targetRoot, PathMarkCopyInputModel input, CancellationToken ct);
+
     Task<PathMarkExamplePreview> PreviewExample(string rootPath, string samplePath, CancellationToken ct);
 
     Task<PathMarkExampleResult> ApplyExample(string rootPath, string samplePath, PathMarkExampleInputModel input,

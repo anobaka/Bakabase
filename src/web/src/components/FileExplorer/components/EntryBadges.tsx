@@ -8,6 +8,11 @@ interface Props extends Pick<ExplorerRowPresentation, "onInspectEntry"> {
   badges: readonly ExplorerBadge[];
 }
 
+const badgeName = (badge: ExplorerBadge) => {
+  if (badge.pending) return badge.title ?? badge.label;
+  return badge.syncStatus ? `${badge.label} · ${badge.syncStatus.label}` : badge.label;
+};
+
 const stop = (event: React.SyntheticEvent) => event.stopPropagation();
 
 export default function EntryBadges({ entry, badges, onInspectEntry }: Props) {
@@ -24,8 +29,17 @@ export default function EntryBadges({ entry, badges, onInspectEntry }: Props) {
         event.stopPropagation();
       }}>
       {badges.slice(0, 2).map(badge => {
+        const corner = badge.pending ? "planned" : badge.syncStatus?.state;
+        const content = (
+          <>
+            <span>{badge.label}</span>
+            {corner && <PendingBadgeCorner state={corner} />}
+          </>
+        );
         const props = {
           className: "explorer-entry-badge",
+          "aria-label": corner ? badgeName(badge) : undefined,
+          "data-corner": corner,
           "data-pending": badge.pending || undefined,
           "data-tone": badge.tone ?? "default",
           title: badge.title ?? badge.label,
@@ -38,14 +52,11 @@ export default function EntryBadges({ entry, badges, onInspectEntry }: Props) {
         };
         return badge.onPress ? (
           <Button key={badge.id} {...props} variant="light" size="sm" onPress={badge.onPress}>
-            <span>{badge.label}</span>
+            {content}
           </Button>
         ) : (
-          <span key={badge.id} {...props}
-            role={badge.pending ? "img" : undefined}
-            aria-label={badge.pending ? props.title : undefined}>
-            <span>{badge.label}</span>
-            {badge.pending && <PendingBadgeCorner />}
+          <span key={badge.id} {...props} role={corner ? "img" : undefined}>
+            {content}
           </span>
         );
       })}
@@ -55,7 +66,7 @@ export default function EntryBadges({ entry, badges, onInspectEntry }: Props) {
           onPress={() => onInspectEntry(entry)}>
           +{overflow}
         </Button>
-      ) : <span className="explorer-badge-overflow" title={badges.slice(2).map(badge => badge.pending ? badge.title ?? badge.label : badge.label).join(", ")}>+{overflow}</span>)}
+      ) : <span className="explorer-badge-overflow" title={badges.slice(2).map(badgeName).join(", ")}>+{overflow}</span>)}
     </div>
   );
 }

@@ -12,17 +12,19 @@ import {
   LuPencil,
   LuMoreHorizontal,
   LuLayers,
+  LuCopy,
   LuGripVertical,
 } from "react-icons/lu";
 
 import { Button, Chip } from "@/components/bakaui";
+import PendingBadgeCorner from "@/components/PendingBadgeCorner";
 import type { PathMarkType } from "@/sdk/constants";
 import { PathMarkSyncStatus } from "@/sdk/constants";
 import MarkDescription from "./MarkDescription";
 import AddMarkDropdown from "./AddMarkDropdown";
 import { folderName } from "../utils/markByExample";
 
-export type MarkBadge = Pick<ExplorerBadge, "label" | "tone" | "title"> & {
+export type MarkBadge = Pick<ExplorerBadge, "label" | "tone" | "title" | "syncStatus"> & {
   onDragStart?: DragEventHandler<HTMLElement>;
   onDragEnd?: DragEventHandler<HTMLElement>;
 };
@@ -77,8 +79,17 @@ function InspectorRule({ mark, actions }: { mark: PathMark; actions: Actions }) 
           {badge.onDragStart && (
             <LuGripVertical aria-hidden className="shrink-0 cursor-grab text-default-400" />
           )}
-          <Chip color={badge.tone} size="sm" variant="flat" classNames={{ content: "truncate" }}>
-            {badge.label}
+          <Chip
+            color={badge.tone}
+            size="sm"
+            variant="flat"
+            classNames={{
+              base: badge.syncStatus ? "relative mr-[5px] min-w-0 overflow-visible pr-3" : undefined,
+              content: "flex min-w-0",
+            }}
+          >
+            <span className="truncate">{badge.label}</span>
+            {badge.syncStatus && <PendingBadgeCorner state={badge.syncStatus.state} />}
           </Chip>
         </span>
         <div className="flex shrink-0">
@@ -163,6 +174,7 @@ export default function PathMarkInspector({
   canConfigure,
   add,
   startExample,
+  copyFrom,
   actions,
   pathActions,
 }: {
@@ -171,6 +183,7 @@ export default function PathMarkInspector({
   canConfigure: boolean;
   add: (type: PathMarkType) => void;
   startExample: () => void;
+  copyFrom?:()=>void;
   actions: Actions;
   pathActions?: ReactNode;
 }) {
@@ -224,6 +237,10 @@ export default function PathMarkInspector({
           {t("pathMarkConfig.inspector.byExample")}
         </Button>
       )}
+      {!multiple&&canConfigure&&entry.isDirectory&&copyFrom&&
+        <Button size="sm" variant="light" color="primary" startContent={<LuCopy aria-hidden/>} onPress={copyFrom}>
+          {t("pathMarkGuide.copy")}
+        </Button>}
       {pathActions}
     </div>
   );

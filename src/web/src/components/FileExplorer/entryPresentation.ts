@@ -1,4 +1,5 @@
 import type { DragEventHandler, ReactNode } from "react";
+import type { BadgeCornerState } from "@/components/PendingBadgeCorner";
 
 /** Display identity supplied by either the filesystem adapter or a virtual source. */
 export interface ExplorerEntry {
@@ -9,7 +10,10 @@ export interface ExplorerEntry {
 }
 
 export interface ExplorerBadge {
+  /** A preview that has not been saved yet. */
   pending?: boolean;
+  /** A saved badge's own active or failed status, including its accessible description. */
+  syncStatus?: { state: Exclude<BadgeCornerState, "planned">; label: string };
   id: string | number;
   label: string;
   tone?: "default" | "primary" | "secondary" | "success" | "warning" | "danger";

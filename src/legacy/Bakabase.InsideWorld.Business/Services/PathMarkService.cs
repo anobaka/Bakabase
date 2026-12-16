@@ -743,6 +743,11 @@ public partial class PathMarkService<TDbContext>(
                 return results;
         }
 
+        // Discovery tolerates unreadable descendants and malformed historical rules.
+        // An interactive preview must instead distinguish syntax errors from zero matches.
+        if (matchMode == PathMatchMode.Regex && !string.IsNullOrEmpty(regex))
+            _ = new Regex(regex, RegexOptions.IgnoreCase);
+
         // Resource previews use sync discovery. Value marks use bounded examples,
         // including descendant paths whenever extraction depends on the concrete resource.
         var matchedPaths = request.Type == PathMarkType.Resource

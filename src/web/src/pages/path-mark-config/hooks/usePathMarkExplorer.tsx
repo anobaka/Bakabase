@@ -10,6 +10,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { MenuItem } from "@szhsin/react-menu";
 
+import CopyMarksModal from "../components/CopyMarks";
 import MarkConfigModal from "../components/MarkConfigModal";
 import DeletePathMarkModal from "../components/DeletePathMarkModal";
 import MarkTransferDestination from "../components/MarkTransferDestination";
@@ -49,6 +50,20 @@ const typeInfo = {
     add: "pathMarkConfig.action.addMediaLibraryMark",
   },
 } as const;
+
+// Only the status of this mark (including its live updates) identifies which rules
+// are running. A background sync task can cover other marks in the same directory.
+function syncCorner(status: PathMarkSyncStatus) {
+  switch (status) {
+    case PathMarkSyncStatus.Pending:
+      return "pending";
+    case PathMarkSyncStatus.Syncing:
+      return "syncing";
+    case PathMarkSyncStatus.Failed:
+      return "failed";
+  }
+}
+
 const markTypes = [PathMarkType.Resource, PathMarkType.Property, PathMarkType.MediaLibrary];
 const empty: readonly PathMark[] = [];
 const entryPath = (entry: ExplorerEntry) => entry.path;
@@ -122,7 +137,21 @@ export function usePathMarkExplorer({
           modifier: copyModifierLabel(),
         })
       : label;
-    return { ...drag, label, title, tone: info.tone };
+    const state = syncCorner(mark.syncStatus);
+    if (!state) return { ...drag, label, title, tone: info.tone };
+
+    const status = t<string>(
+      state === "pending" ? "pathMarkConfig.action.pendingSync" : `pathMarkConfig.status.${state}`,
+    );
+    const message = state === "failed" && mark.syncError ? `${status} · ${mark.syncError}` : status;
+
+    return {
+      ...drag,
+      label,
+      title: `${message}\n${title}`,
+      tone: info.tone,
+      syncStatus: { state, label: status } as const,
+    };
   };
 
   const edit = (mark: PathMark) =>
@@ -142,13 +171,16 @@ export function usePathMarkExplorer({
       },
     });
 
-  const add = (paths: string[], type: PathMarkType) => {
+  const copyFrom = (targetPath: string) => createPortal(CopyMarksModal, {targetPath,onChanged});
+  const add = (paths: string[], type: PathMarkType, directory=false) => {
     // A partially successful batch can be retried in the same editor without recreating saved rules.
     const completed = new Set<string>();
     createPortal(MarkConfigModal, {
       markType: type,
       rootPath: paths[0],
       rootPaths: paths,
+      allowTypeChange: paths.length===1,
+      onCopyFrom: directory&&paths.length===1?()=>copyFrom(paths[0]):undefined,
       onSave: async (changes) => {
         try {
           for (const path of paths) {
@@ -225,9 +257,10 @@ export function usePathMarkExplorer({
         add={(type) =>
           add(
             items.map((item) => item.path),
-            type,
+            type, items.length===1&&items[0].entry.isDirectory,
           )
         }
+        copyFrom={()=>copyFrom(path)}
         startExample={() => startExample(path)}
         actions={actions}
         pathActions={items.length === 1 && renderPathActions?.(path)}
@@ -256,11 +289,14 @@ export function usePathMarkExplorer({
       return (
         <>
           {markTypes.map((type) => (
-            <MenuItem key={type} onClick={() => add(paths, type)}>
+            <MenuItem key={type} onClick={() => add(paths, type, items.length===1&&items[0].entry.isDirectory)}>
               {t(typeInfo[type].add, { count: paths.length })}
             </MenuItem>
           ))}
           {items.length === 1 && items[0].entry.isDirectory && (
+            <MenuItem onClick={()=>copyFrom(paths[0])}>{t("pathMarkGuide.copy")}</MenuItem>
+          )}
+          {items.length===1&&items[0].entry.isDirectory&&(
             <MenuItem onClick={() => startExample(paths[0])}>
               {t("pathMarkConfig.inspector.byExample")}
             </MenuItem>
