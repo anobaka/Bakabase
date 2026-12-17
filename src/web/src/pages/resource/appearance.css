@@ -1,0 +1,202 @@
+/* This scope belongs to the live resource browser. The shell, other routes and
+   shared dialogs retain their own themes and providers during the migration. */
+.bk-root.bk-resource-page {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  color: var(--bk-ink);
+  background: var(--bk-bg);
+  --resource-panel-pad: var(--bk-inset);
+}
+
+.bk-resource-page [data-resource-tab-bar] {
+  min-height: 48px;
+  padding: 0 var(--bk-step-3);
+  gap: var(--bk-step-1);
+  border-color: var(--bk-line);
+  background: var(--bk-surface);
+}
+
+.bk-resource-page [data-resource-tab-bar] [role="tablist"] {
+  gap: var(--bk-step-1);
+}
+
+.bk-resource-page [data-resource-tab-bar] [role="tab"] {
+  height: calc(var(--bk-height) + var(--bk-step-1));
+  margin-bottom: 0;
+  padding: 0 var(--bk-step-2) 0 var(--bk-step-3);
+  border-color: transparent;
+  background: transparent;
+  color: var(--bk-text);
+  box-shadow: none;
+}
+
+.bk-resource-page [data-resource-tab-bar] [role="tab"]:hover {
+  background: var(--bk-raised);
+  color: var(--bk-ink);
+}
+
+.bk-resource-page [data-resource-tab-bar] [role="tab"][aria-selected="true"] {
+  color: var(--bk-accent);
+  background: var(--bk-selected);
+}
+
+.bk-resource-page [role="tab"][data-tab-id][aria-selected="true"]::before {
+  inset-inline: 0;
+  height: 3px;
+  background-color: var(--tab-accent, var(--bk-accent));
+  border-radius: 0;
+}
+
+.bk-resource-page [data-resource-tab-marker] {
+  width: var(--bk-step-2);
+  height: var(--bk-step-2);
+  border-radius: 2px;
+  background: var(--bk-muted);
+}
+
+.bk-resource-page [aria-selected="true"] [data-resource-tab-marker] {
+  background: var(--bk-accent);
+}
+
+.bk-resource-page [data-resource-tab-bar] button:not([role="tab"]),
+.bk-resource-page .resource-toolbar-action {
+  color: var(--bk-text);
+  border-radius: var(--bk-radius-sm);
+}
+
+.bk-resource-page [data-resource-tab-bar] button:hover,
+.bk-resource-page .resource-toolbar-action:is(:hover, [aria-expanded="true"]) {
+  color: var(--bk-accent);
+  background: var(--bk-selected);
+}
+
+.bk-resource-page
+  :is(.resource-panes, [data-resource-tab-bar])
+  :is(button, a, [role="tab"]):focus-visible {
+  outline: 2px solid var(--bk-focus);
+  outline-offset: -2px;
+}
+
+/* Do not change the divider's measured width, hit area or overlay animation. */
+.bk-resource-page .resource-panes [role="slider"][aria-orientation="vertical"] {
+  background: linear-gradient(to right, var(--bk-line) 1px, transparent 1px);
+}
+.bk-resource-page .resource-panes [role="slider"][aria-orientation="vertical"]:hover {
+  background: var(--bk-violet);
+}
+.bk-resource-page .resource-filter-host {
+  background: var(--bk-surface);
+  container: resource-filter / inline-size;
+}
+
+.bk-resource-page .resource-filter-toolbar {
+  padding: var(--bk-step-3) var(--resource-panel-pad);
+}
+.bk-resource-page .resource-filter-toolbar h2 {
+  color: var(--bk-ink);
+  font-weight: 650;
+}
+
+.bk-resource-page .resource-filter-toolbar h2 svg {
+  color: var(--bk-violet);
+}
+.bk-resource-page .resource-toolbar-action {
+  min-width: 0;
+  width: 27px;
+  height: 28px;
+  padding: 0;
+}
+
+.bk-resource-page .resource-filter-content {
+  padding: var(--bk-step-1) var(--resource-panel-pad) var(--bk-step-3);
+  scrollbar-width: thin;
+  scrollbar-color: var(--bk-line) transparent;
+}
+.bk-resource-page .resource-filter-order {
+  padding: var(--bk-step-3) var(--resource-panel-pad) 0;
+  border-top: 1px solid var(--bk-line);
+}
+
+.bk-resource-page .resource-order-trigger {
+  min-height: var(--bk-field-height);
+  background: var(--bk-surface);
+  border: 1px solid var(--bk-field-border);
+  border-radius: var(--bk-radius);
+  box-shadow: none;
+  color: var(--bk-text);
+}
+.bk-resource-page .resource-order-value {
+  color: var(--bk-ink);
+}
+.bk-resource-page .resource-order-trigger:is(:hover, [aria-expanded="true"]) {
+  border-color: var(--bk-violet);
+}
+.bk-resource-page .resource-order-direction {
+  padding: 2px;
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius);
+  gap: 2px;
+}
+.bk-resource-page .resource-order-direction button {
+  width: calc(var(--bk-height) - 4px);
+  min-width: 0;
+  height: calc(var(--bk-height) - 6px);
+  border-radius: var(--bk-radius-sm);
+  background: transparent;
+  color: var(--bk-text);
+}
+.bk-resource-page .resource-order-direction button:is([aria-pressed="true"], :hover) {
+  background: var(--bk-tint);
+  color: var(--bk-violet);
+}
+
+.bk-resource-page .resource-filter-footer {
+  display: grid;
+  gap: var(--bk-step-2);
+  padding: var(--bk-step-2) var(--resource-panel-pad) var(--bk-step-3);
+}
+.bk-resource-page .resource-selection-count {
+  justify-content: space-between;
+  color: var(--bk-muted);
+  font-size: var(--bk-caption);
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.bk-resource-page .resource-selection-count .bk-option-label {
+  font-size: 13px;
+}
+.bk-resource-page .resource-selection-count > span {
+  color: var(--bk-muted);
+}
+.bk-resource-page .resource-search-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.38fr);
+  gap: var(--bk-step-2);
+}
+.bk-resource-page .resource-search-actions .bk-btn {
+  gap: 6px;
+  padding-inline: var(--bk-step-2);
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: normal;
+  min-height: var(--bk-height);
+  height: auto;
+}
+
+@container resource-filter (max-width: 288px) {
+  .bk-resource-page [data-resource-filter-panel] {
+    --resource-panel-pad: var(--bk-step-2);
+  }
+  .bk-resource-page .resource-toolbar-action {
+    width: 24px;
+  }
+  .bk-resource-page .resource-filter-toolbar h2,
+  .bk-resource-page .resource-search-actions .bk-btn {
+    font-size: var(--bk-caption);
+    gap: var(--bk-step-1);
+  }
+  .bk-resource-page .resource-search-actions .bk-btn {
+    padding-inline: var(--bk-step-1);
+  }
+}

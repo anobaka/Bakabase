@@ -156,7 +156,7 @@ const ResourceCoverBadges = React.memo(function ResourceCoverBadges({
       )}
       {slice.playedAt && (
         <Chip
-          className="whitespace-break-spaces h-auto"
+          className="resource-played-at whitespace-break-spaces h-auto"
           radius={"sm"}
           size={"sm"}
           variant={"flat"}

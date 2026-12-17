@@ -22,6 +22,7 @@ import { useResourceSources } from "@/features/management/resourceSourcesContext
 import ResourceKeywordAutocomplete from "@/components/ResourceKeywordAutocomplete";
 import { FilterDisplayMode } from "@/sdk/constants";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
+import "./resourceFilter.css";
 
 export interface ResourceFilterControllerProps {
   /** Optional adapters for hosts with their own property catalog and value renderer. */
@@ -270,7 +271,7 @@ const ResourceFilterControllerInner = ({
     <ResourceKeywordAutocomplete
       isClearable
       aria-label={t<string>("resourceFilter.toolbar.keyword")}
-      className={`min-w-0 ${keywordClassName} ${!keywordContainer && !filterPortalContainer ? (editableTree ? "flex-1" : "flex-1 basis-52") : ""}`}
+      className={`bk-filter-keyword min-w-0 ${keywordClassName} ${!keywordContainer && !filterPortalContainer ? (editableTree ? "flex-1" : "flex-1 basis-52") : ""}`}
       placeholder={keywordPlaceholder}
       size="sm"
       startContent={<SearchOutlined className="text-base text-default-400" />}

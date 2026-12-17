@@ -51,12 +51,47 @@ Do not use `isLocal` to choose: a headless server reports `RemoteBrowser` on
 loopback too. Browser navigation stays synchronous with the user action; do not
 await a backend request before opening the tab.
 
-## UI components
+## BakaUI Next
 
-- Use the project's `@/components/bakaui` wrappers for visible form controls,
-  buttons, selection controls and accordions; use HeroUI directly when no
-  project wrapper exists. Do not introduce native HTML controls as an alternative
-  UI. Semantic layout markup and test fixtures are unaffected.
+- Start new UI with `@/components/bakaui-next`. Read the
+  [design guidelines](../../src/web/storybook/design/Guidelines.mdx) and
+  [component inventory](../../src/web/storybook/implementation.ts) first.
+  Reuse semantic [design tokens](../../src/web/src/components/bakaui-next/tokens.css)
+  for colors, typography, spacing, density, focus and motion. Keep theme,
+  density and overlays within their owning scope.
+- Reuse existing behavior. If a Next control lacks a required capability,
+  retain the existing `@/components/bakaui` wrapper or specialized component
+  and record the gap. Unmigrated pages may continue using their existing
+  controls. Do not introduce native form controls as a parallel UI library.
+  Semantic layout markup and test fixtures are unaffected.
+- Put new HeroUI integrations behind a Next adapter. Use public slots and
+  state attributes. If a visual fix needs a global override, a private DOM
+  selector or a keyboard regression, reproduce the issue in Storybook and
+  prefer composition or an accessible alternative. Keep application data,
+  routing and services out of the component library.
+- Maintain tokens, guidelines, implementation notes, Storybook examples
+  and tests alongside component changes. Register every public Next
+  component with its source, dependencies, strategy, limitations and
+  bilingual notes. Include a dedicated story and keep the legacy inventory
+  current when changing old exports. Follow the [Storybook checks](../../src/web/storybook/README.md#checks).
 - Reuse `FileSystemSelectorButton` for server-path selection. Its selected state
   already displays the path; do not duplicate that path in a separate placeholder
   or display block alongside the button.
+
+## Migrating an existing page
+
+1. Work on one page at a time. Before editing, inventory the application
+   route, including conditional actions, hover and context menus, shortcuts,
+   drag gestures, selection, persisted preferences, device and permission
+   differences, and loading, empty and error states. Capture the baseline.
+2. Change visual presentation. Preserve every capability and its behavior,
+   including state, API calls, permissions and recovery paths. Keep layout
+   or interaction adjustments small and explain them in the review. A
+   simplified Storybook screen cannot replace the application workflow.
+3. Test the inventory on the application route. Compare both versions with
+   the same safe data, viewport, zoom, locale, theme, density and UI state.
+   Check narrow layouts, both themes, focus and overlays. Cover changed
+   behavior with regression tests and document any gaps.
+4. Show the user the [before/after comparison](../../src/web/storybook/README.md#page-review)
+   and verification results. Wait for their confirmation before migrating
+   the next page.

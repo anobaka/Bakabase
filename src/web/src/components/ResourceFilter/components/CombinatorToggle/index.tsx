@@ -145,6 +145,7 @@ export default function CombinatorToggle({
         aria-label={t<string>("resourceFilter.group.changeLogic", { logic: logicLabel })}
         className={`inline-flex h-[21px] min-w-[30px] cursor-pointer items-center justify-center rounded-full border px-1.5 shadow-sm ring-2 ring-background transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary ${colorClasses}`}
         data-combinator={isAnd ? "and" : "or"}
+        data-group-hover={isGroupHovered || undefined}
         type="button"
         onClick={(event) => {
           event.stopPropagation();

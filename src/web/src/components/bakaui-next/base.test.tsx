@@ -81,13 +81,15 @@ it("keeps the external input label, ref and validation message associated while 
 it("routes keyboard changes separately to a controlled checkbox and switch", async () => {
   const user = userEvent.setup();
 
+  const ref = createRef<HTMLInputElement>();
+
   function Case() {
     const [selected, setSelected] = useState(false);
     const [enabled, setEnabled] = useState(true);
 
     return (
       <>
-        <Checkbox isSelected={selected} onValueChange={setSelected}>
+        <Checkbox ref={ref} isSelected={selected} onValueChange={setSelected}>
           Include
         </Checkbox>
         <Switch isSelected={enabled} onValueChange={setEnabled}>
@@ -104,6 +106,7 @@ it("routes keyboard changes separately to a controlled checkbox and switch", asy
   const checkbox = screen.getByRole("checkbox", { name: "Include" });
   const toggle = screen.getByRole("switch", { name: "Sync" });
 
+  expect(ref.current).toBe(checkbox);
   await user.tab();
   expect(checkbox).toHaveFocus();
   await user.keyboard(" ");

@@ -140,11 +140,12 @@ const FilterPortal = ({
               aria-label={t(
                 editableTree ? "resource.search.options" : "resourceFilter.toolbar.addCondition",
               )}
+              className={editableTree ? "bk-filter-add" : undefined}
+              color="primary"
+              size="sm"
               title={t(
                 editableTree ? "resource.search.options" : "resourceFilter.toolbar.addCondition",
               )}
-              color="primary"
-              size="sm"
               variant="flat"
             >
               {editableTree ? (
@@ -160,6 +161,7 @@ const FilterPortal = ({
           onOpenChange={setPopoverOpen}
         >
           <FilterAddPopoverContent
+            resourcePanel={editableTree}
             statusFilters={statusFilters}
             selectedTags={selectedTags}
             showRecentFilters={showRecentFilters}

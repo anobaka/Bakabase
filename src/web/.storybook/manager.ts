@@ -5,7 +5,7 @@ addons.setConfig({
   theme: create({
     base: "dark",
     brandTitle: "BakaUI · 021-A",
-    brandImage: "./art/wordmark.svg",
+    brandImage: "./brand/wordmark.svg",
     brandUrl: "./",
     brandTarget: "_self",
     appBg: "#10101c",

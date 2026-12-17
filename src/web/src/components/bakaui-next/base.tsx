@@ -115,21 +115,24 @@ export interface ToggleProps extends AriaAttributes {
   name?: string;
   className?: string;
 }
-export function Checkbox({ className, ...props }: ToggleProps & { isIndeterminate?: boolean }) {
-  return (
-    <HeroCheckbox
-      {...props}
-      disableAnimation
-      classNames={{
-        base: clsx("bk-toggle bk-checkbox", className),
-        hiddenInput: "bk-native",
-        wrapper: "bk-check-box",
-        icon: "bk-check-icon",
-        label: "bk-option-label",
-      }}
-    />
-  );
-}
+export const Checkbox = forwardRef<HTMLInputElement, ToggleProps & { isIndeterminate?: boolean }>(
+  function Checkbox({ className, ...props }, ref) {
+    return (
+      <HeroCheckbox
+        {...props}
+        ref={ref}
+        disableAnimation
+        classNames={{
+          base: clsx("bk-toggle bk-checkbox", className),
+          hiddenInput: "bk-native",
+          wrapper: "bk-check-box",
+          icon: "bk-check-icon",
+          label: "bk-option-label",
+        }}
+      />
+    );
+  },
+);
 export function Switch({ className, ...props }: ToggleProps) {
   return (
     <HeroSwitch

@@ -188,6 +188,26 @@ describe("restored resource filter mode", () => {
     expect(onSearch).not.toHaveBeenCalled();
   });
 
+  it("sends the same nested query to the current or a new tab and blocks repeated submissions", async () => {
+    const original = form(structuredClone({ ...plainGroup, groups: [plainGroup] }));
+    let finish!: () => void;
+    const onSearch = vi.fn().mockImplementationOnce(
+      () => new Promise<void>((resolve) => { finish = resolve; }),
+    ).mockResolvedValue(undefined);
+    await render(original, { onSearch });
+    const [current, next] = host.querySelectorAll<HTMLButtonElement>(".resource-search-actions button");
+
+    await act(async () => current.click());
+    expect(current).toBeDisabled();
+    expect(next).toBeDisabled();
+    await act(async () => next.click());
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith({ ...original, page: 1 }, false);
+    await act(async () => finish());
+    await act(async () => next.click());
+    expect(onSearch).toHaveBeenNthCalledWith(2, { ...original, page: 1 }, true);
+    expect(original.page).toBe(3);
+  });
+
   it("uses the guarded missing-file cleanup only after confirming the selected local IDs", async () => {
     const onSearch = vi.fn();
     await render(form(setRootStatus(undefined, resourceStatusOptions[0], true)), {

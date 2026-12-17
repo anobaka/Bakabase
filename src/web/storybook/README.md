@@ -1,6 +1,8 @@
-# BakaUI · 021-A review
+# BakaUI Next · 021-A
 
-This Storybook runs independently of the application. The fixtures in `media/`, `screens/` and `public/art/` use local demo data and the approved brand and cover artwork. Forms, progress, favorites and navigation operate on in-memory state. The production entry point remains `@/components/bakaui` until the design review is complete.
+Use `@/components/bakaui-next` for new UI and migrate existing pages individually under the [frontend rules](../../../.claude/rules/frontend.md#bakaui-next). Start with the [guidelines](design/Guidelines.mdx), [design tokens](../src/components/bakaui-next/tokens.css) and [implementation registry](implementation.ts). Keep specialized controls and legacy wrappers where they provide required behavior.
+
+Storybook runs independently of the application. The fixtures in `media/`, `screens/` and `public/art/` use local demo data and the approved brand and cover artwork. Forms, progress, favorites and navigation operate on in-memory state. Use these examples to evaluate the design. Verify feature coverage on the actual application route.
 
 ## Run locally
 
@@ -30,17 +32,34 @@ For a custom output directory pass `-o <directory>` to `build-storybook` and ser
 ../scripts/with-scratch.sh -- corepack yarn check:bakaui:browser 6006
 ```
 
-- The static build runs the first check automatically. It audits the legacy exports, validates the new implementation registry and stories, runs the inventory tests and type-checks the isolated preview.
+- The static build runs the first check automatically. It audits the legacy exports, validates the new implementation registry and stories, runs the inventory tests and type-checks the isolated preview. Frontend CI runs this build once in the second test shard. The static output stays in the runner's temporary directory, separate from the application build.
 - The component tests check keyboard behavior, state, labels, providers, async confirmations and overlays.
 - The browser check uses Chromium from the existing test-only [Playwright environment](../../tests/federation-browser-smoke/). For a fresh environment, run `npm ci` there and install Chromium with its local Playwright CLI. Run the check against the **static** server. It accepts a loopback port and rejects external requests and WebSockets.
 
-## Adding a component to the review
+## Maintaining the component library
 
 1. Define tokens in `src/components/bakaui-next/tokens.css` under `.bk-root`. Compose semantic roles from primitive values and use semantic roles in control styles. Theme and density belong to the provider. Place overlays in its portal or the active dialog's portal.
 2. Prefer public HeroUI slots and keyboard behavior where they fit. If meeting the design would require modifying global styles, targeting private DOM structure or weakening focus and dismissal behavior, reproduce the mismatch in **06 QA**. Consider composing existing controls or choosing an accessible primitive. Document the trade-off before adoption.
 3. Export the component through `src/components/bakaui-next/index.ts`. Add its implementation type, dependencies, source and bilingual notes to `implementation.ts`. Give it a dedicated story ending in `/<ComponentName>` and include the name in `parameters.implementation`. The registry powers both the implementation table and the expandable header.
 4. Add behavior tests and try the intended interactions with keyboard and pointer. Check light and dark modes, compact, standard and comfortable densities, both languages, long labels and narrow viewports.
 5. The existing library is inventoried separately. Keep `inventory/guide.mjs` up to date when changing an old export. File counts represent distinct static runtime imports. Tests, SDK files, preview code and library internals are excluded. A file can use both libraries. Risk ratings are review guidance. Restart the dev server after changing the inventory inputs.
+
+## Page review
+
+The [resource browser checklist](migrations/resource.md) records the first application migration. Keep one checklist for each page as it moves over. The application and Storybook share the SVG files in `src/assets/brand`. Check the full wordmark on both backgrounds and the compact mark with navigation collapsed.
+
+Start the comparison before changing the application. Record the route and revision, data fixture, device and permission state, viewport and zoom, language, theme, density and active controls. Replay those conditions after the visual change. Capture matching screenshots of the page and any important open menus or dialogs. Use safe sample data and check screenshots for sensitive paths and identifiers.
+
+Use one row per capability. The table below illustrates the level of detail for resource search.
+
+| Capability     | Baseline action                                                            | Repeat after migration                                                      |
+| -------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Filter toolbar | Open each action in single-device and paired-device views                  | Check availability, focus and keyboard access in each state                 |
+| Search tabs    | Filter, open in a new tab, then switch back                                | Compare the criteria, results and selection in both tabs                    |
+| Selection      | Select the loaded page with the keyboard, then select all matching results | Compare counts across pages and verify context actions                      |
+| Recovery       | Trigger a load error and retry                                             | Confirm that the same data, permissions and recovery controls are available |
+
+Include the comparison, test results, layout adjustments, remaining legacy controls and any unverified cases in the handoff. Get confirmation on this page before starting the next one.
 
 ## Scope of the CSS comparison
 

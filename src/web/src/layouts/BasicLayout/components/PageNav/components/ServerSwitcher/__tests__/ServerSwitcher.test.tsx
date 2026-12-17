@@ -4,10 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ServerSwitcher from "..";
 
-import markDark from "@/assets/brand/b-dark.svg";
-import markLight from "@/assets/brand/b-light.svg";
-import wordmarkDark from "@/assets/brand/bakabase-dark.svg";
-import wordmarkLight from "@/assets/brand/bakabase-light.svg";
+import mark from "@/assets/brand/stack.svg";
+import wordmarkDark from "@/assets/brand/wordmark.svg";
+import wordmarkLight from "@/assets/brand/wordmark-light.svg";
 import { managedServerApi } from "@/features/federation/serverApi";
 import { ClientMode, ManagedServerState } from "@/sdk/constants";
 import { useRemoteAccessStore } from "@/stores/remoteAccess";
@@ -135,7 +134,7 @@ describe("this device's own window", () => {
 
       expect(brand.querySelector("img")).toHaveAttribute(
         "src",
-        collapsed ? markLight : wordmarkLight,
+        collapsed ? mark : wordmarkLight,
       );
       expect(screen.queryByTestId("server-switcher")).not.toBeInTheDocument();
       await act(async () => {});
@@ -922,6 +921,6 @@ describe("windows with nothing to switch to", () => {
     renderSwitcher(collapsed, "/resource", true);
     const brand = screen.getByRole("link", { name: "Bakabase" });
 
-    expect(brand.querySelector("img")).toHaveAttribute("src", collapsed ? markDark : wordmarkDark);
+    expect(brand.querySelector("img")).toHaveAttribute("src", collapsed ? mark : wordmarkDark);
   });
 });

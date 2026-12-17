@@ -184,12 +184,12 @@ function Identity() {
             <div className="bk-id-preview">
               <img
                 alt="Bakabase"
-                src={"./art/wordmark" + (t === "light" ? "-light" : "") + ".svg"}
+                src={"./brand/wordmark" + (t === "light" ? "-light" : "") + ".svg"}
                 width="286"
               />
               <div className="bk-row">
                 {[16, 24, 32, 48].map((n) => (
-                  <img key={n} alt={"B " + n} src="./art/stack.svg" width={n} />
+                  <img key={n} alt={"B " + n} src="./brand/stack.svg" width={n} />
                 ))}
               </div>
             </div>

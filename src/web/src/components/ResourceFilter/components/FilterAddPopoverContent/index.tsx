@@ -15,6 +15,7 @@ import { resourceTags } from "@/sdk/constants";
 import { getEnumKey } from "@/i18n";
 
 export interface FilterAddPopoverContentProps {
+  resourcePanel?: boolean;
   statusFilters?: ReactNode;
   /** Called when adding a new empty filter */
   onAddFilter: (autoTriggerPropertySelector?: boolean) => void;
@@ -37,6 +38,7 @@ export interface FilterAddPopoverContentProps {
 }
 
 const FilterAddPopoverContent = ({
+  resourcePanel,
   statusFilters,
   onAddFilter,
   onAddFilterGroup,
@@ -51,11 +53,15 @@ const FilterAddPopoverContent = ({
   const { t } = useTranslation();
 
   return (
-    <div className="w-80 max-w-[calc(100vw-2rem)] max-h-[75vh] space-y-4 overflow-y-auto p-2">
+    <div
+      className={`w-80 max-w-[calc(100vw-2rem)] max-h-[75vh] space-y-4 overflow-y-auto p-2 ${resourcePanel ? "bk-root bk-filter-palette" : ""}`}
+      data-bk-density={resourcePanel ? "standard" : undefined}
+      data-bk-theme={resourcePanel ? "app" : undefined}
+    >
       <h3 className="text-sm font-semibold">{t<string>("resourceFilter.toolbar.addCondition")}</h3>
       <div className="grid grid-cols-2 gap-2">
         <Button
-          className="h-8 justify-start px-2.5"
+          className="bk-filter-create h-8 justify-start px-2.5"
           size="sm"
           variant="flat"
           onPress={() => {
@@ -69,7 +75,7 @@ const FilterAddPopoverContent = ({
           </span>
         </Button>
         <Button
-          className="h-8 justify-start px-2.5"
+          className="bk-filter-create h-8 justify-start px-2.5"
           size="sm"
           variant="flat"
           onPress={() => {
@@ -91,7 +97,7 @@ const FilterAddPopoverContent = ({
           </h4>
           <CheckboxGroup
             aria-label={t<string>("resourceFilter.specialFilters")}
-            classNames={{ wrapper: "gap-2" }}
+            classNames={{ wrapper: resourcePanel ? "bk-filter-tags" : "gap-2" }}
             size="sm"
             value={selectedTags?.map((tag) => tag.toString()) ?? []}
             onChange={(tags) => onTagsChange(tags.map((tag) => parseInt(tag, 10) as ResourceTag))}

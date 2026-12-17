@@ -76,6 +76,10 @@ const OrderSelector = ({ value: propsValue, onChange, ...otherProps }: IProps) =
     >
       <Select
         aria-label={t<string>("resource.order.label")}
+        classNames={{
+          trigger: "resource-order-trigger",
+          value: "resource-order-value",
+        }}
         className="min-w-0 flex-1"
         dataSource={propertyDataSource}
         placeholder={t<string>("resource.order.placeholder")}
@@ -116,7 +120,7 @@ const OrderSelector = ({ value: propsValue, onChange, ...otherProps }: IProps) =
           return rest;
         })()}
       />
-      <ButtonGroup className="shrink-0 rounded-lg bg-default-50">
+      <ButtonGroup className="resource-order-direction shrink-0">
         <Tooltip content={t<string>("resource.order.asc")}>
           <Button
             isIconOnly

@@ -52,6 +52,8 @@
   -webkit-font-smoothing: antialiased;
   min-width: 0;
 }
+/* Legacy body portals can opt into the application's resolved theme. */
+html.dark .bk-root[data-bk-theme="app"],
 .bk-root[data-bk-theme="dark"] {
   color-scheme: dark;
   --bk-bg: var(--bk-night-950);
@@ -72,6 +74,7 @@
   --bk-track: #55516b;
   --bk-shadow: 0 18px 64px #02010a66;
 }
+html.light .bk-root[data-bk-theme="app"],
 .bk-root[data-bk-theme="light"] {
   color-scheme: light;
   --bk-bg: #f3f3fa;
@@ -122,10 +125,13 @@
 .bk-root *::after {
   box-sizing: border-box;
 }
-.bk-root :where(h1, h2, h3, h4, p, ul, ol, figure, dl, dd) {
+/* Mixed pages already have a reset. Preserve the host's existing typography,
+   semantic colors, list spacing and media sizing on legacy descendants. */
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"]))
+  :where(h1, h2, h3, h4, p, ul, ol, figure, dl, dd) {
   margin: 0;
 }
-.bk-root :where(button, input, textarea) {
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"])) :where(button, input, textarea) {
   font: inherit;
   letter-spacing: inherit;
   color: inherit;
@@ -133,14 +139,14 @@
 .bk-root :where(button:not(:disabled), summary) {
   cursor: pointer;
 }
-.bk-root :where(svg) {
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"])) :where(svg) {
   vertical-align: middle;
   flex: none;
 }
-.bk-root :where(img) {
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"])) :where(img) {
   max-width: 100%;
 }
-.bk-root :where(a) {
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"])) :where(a) {
   color: var(--bk-accent);
 }
 .bk-root ::selection {

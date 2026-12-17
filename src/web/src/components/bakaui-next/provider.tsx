@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { HeroUIProvider } from "@heroui/react";
+import { clsx } from "clsx";
 import { createContext, useContext, useMemo, useState } from "react";
 import "./tokens.css";
 
@@ -12,9 +13,13 @@ export interface BakaUIProviderProps {
   theme?: BakaTheme;
   density?: BakaDensity;
   locale?: BakaLocale;
+  className?: string;
+  /** Reuse the host's HeroUI router, locale and animation configuration during page migrations. */
+  inheritHeroUI?: boolean;
   children: ReactNode;
 }
-interface BakaUIContextValue extends Required<Omit<BakaUIProviderProps, "children">> {
+interface BakaUIContextValue
+  extends Required<Pick<BakaUIProviderProps, "theme" | "density" | "locale">> {
   portal: HTMLElement | null;
 }
 
@@ -34,6 +39,8 @@ export function BakaUIProvider({
   theme = "dark",
   density = "standard",
   locale = "cn",
+  className,
+  inheritHeroUI = false,
   children,
 }: BakaUIProviderProps) {
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
@@ -45,10 +52,20 @@ export function BakaUIProvider({
 
   return (
     <Context.Provider value={value}>
-      <div className="bk-root" data-bk-density={density} data-bk-theme={theme} lang={language}>
-        <HeroUIProvider disableAnimation disableRipple locale={language}>
-          {children}
-        </HeroUIProvider>
+      <div
+        className={clsx("bk-root", className)}
+        data-bk-density={density}
+        data-bk-host={inheritHeroUI || undefined}
+        data-bk-theme={theme}
+        lang={language}
+      >
+        {inheritHeroUI ? (
+          children
+        ) : (
+          <HeroUIProvider disableAnimation disableRipple locale={language}>
+            {children}
+          </HeroUIProvider>
+        )}
         <div ref={setPortal} data-bk-portal="" />
       </div>
     </Context.Provider>

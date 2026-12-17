@@ -13,6 +13,8 @@ import { usePendingSearchStore } from "@/stores/pendingSearch";
 import { PropertyType, SearchCombinator } from "@/sdk/constants";
 
 const mocks = vi.hoisted(() => ({
+  dark: false,
+  language: "cn",
   save: vi.fn(),
   getSaved: vi.fn(),
   getAllSaved: vi.fn(),
@@ -28,8 +30,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
+    i18n: { language: mocks.language },
     t: (key: string) => key,
   }),
+}));
+
+vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
+  useBakabaseContext: () => ({ isDarkMode: mocks.dark }),
 }));
 
 vi.mock("@dnd-kit/core", async () => {
@@ -165,6 +172,8 @@ const setOptions = (initialized: boolean, savedSearches: SavedSearch[] = []) => 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.dark = false;
+  mocks.language = "cn";
   mocks.onDragEnd = null;
   mocks.save.mockReset();
   mocks.getSaved.mockReset().mockResolvedValue({ data: undefined });
@@ -185,6 +194,28 @@ afterEach(() => {
 });
 
 describe("ResourceTabBar interactions", () => {
+  it("tracks the host theme and language without remounting tabs or discarding a rename", async () => {
+    setOptions(true, [makeTab("t1", "Films")]);
+    const { container, rerender } = render(<ResourcePage />);
+    const tab = await screen.findByRole("tab");
+    const scope = container.querySelector(".bk-resource-page");
+
+    expect(scope).toHaveAttribute("data-bk-theme", "light");
+    expect(scope).toHaveAttribute("lang", "zh-CN");
+    fireEvent.keyDown(tab, { key: "F2" });
+    const field = await screen.findByLabelText("resource.tab.rename");
+
+    fireEvent.change(field, { target: { value: "New name" } });
+    mocks.dark = true;
+    mocks.language = "en-US";
+    rerender(<ResourcePage />);
+    expect(scope).toHaveAttribute("data-bk-theme", "dark");
+    expect(scope).toHaveAttribute("lang", "en-US");
+    expect(screen.getByRole("tab")).toBe(tab);
+    expect(screen.getByLabelText("resource.tab.rename")).toHaveValue("New name");
+    expect(mocks.rename).not.toHaveBeenCalled();
+  });
+
   it("renders a constant-height tab bar with '+' even with a single tab, hiding close and switcher", async () => {
     setOptions(true, [makeTab("t1", "All resources")]);
 

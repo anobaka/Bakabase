@@ -4,9 +4,9 @@ import { Meta } from "@storybook/addon-docs/blocks";
 
 # BakaUI · 设计与实施规范
 
-**评审范围**　021-A 界面预览，使用本地示例数据。旧版组件、应用主题和实际媒体库保持原状。评审通过后再决定功能接入与迁移顺序。
+**适用范围**　新增界面优先复用 BakaUI Next 组件和语义化设计变量。原有页面逐页迁移。Storybook 使用本地示例数据，实际功能需要在对应应用页面验收。
 
-**Review scope**　The components and screens use local fixtures. Production adoption follows a separate design review.
+**Scope**　Use BakaUI Next components and semantic tokens for new UI. Migrate existing pages one at a time. Storybook uses local fixtures. Verify the actual application workflows separately.
 
 ## 视觉层级 / Visual hierarchy
 
@@ -27,7 +27,7 @@ import { Meta } from "@storybook/addon-docs/blocks";
 
 Prefer the public slots and behavior of an existing adapter. Reproduce visual conflicts in the isolation story. When public APIs cannot meet the interaction requirements, document the limitation and test the alternative for keyboard, focus and accessibility before adopting it.
 
-### 本轮适配记录 / Adapter decisions
+### 适配记录 / Adapter decisions
 
 | 组件   | 验收时要观察什么                                                                   | What to check                                                                |
 | ------ | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -50,6 +50,14 @@ Use the host CSS switch in **06 QA → Isolation** to check sampled styles. Veri
 
 Check validation and retry without losing data. Test nested dismissal and focus return. Separate destructive data changes from file deletion. Distinguish empty, filtered, loading and failed states. Use the toolbar to test both languages, both themes, density and viewport changes.
 
+## 逐页迁移 / Page migration
+
+1. **记录现状**　从实际页面盘点操作入口、条件显示、悬停和右键菜单、快捷键、拖拽、选择范围、设备权限和异常恢复。先保存迁移前的画面。
+2. **保留能力**　保留业务组件、状态管理、请求与权限校验。仅做视觉升级所需的局部布局和交互调整。新版控件能力不足时保留原控件并记录原因。
+3. **同条件对比**　以相同的示例数据、窗口尺寸、缩放、语言、主题、密度和操作状态对比真实页面。逐项验证功能，列出调整和未验证项。提供前后截图，等用户确认后再迁移下一页。
+
+Inventory the application page before editing. Preserve all workflows, including conditional actions, shortcuts, permissions and recovery. Keep the existing control wherever the new one lacks a required capability. Compare the same page, data, viewport, zoom, locale, theme, density and state. Share matching screenshots, test results and gaps. Wait for user confirmation before migrating the next page.
+
 ## 使用示例 / Example
 
 ```tsx
@@ -64,4 +72,4 @@ import { BakaUIProvider, Button } from "@/components/bakaui-next";
 
 主题和浮层容器由同一个 Provider 提供。组件内部用 `useBakaUI()` 读取当前实例。每个业务页面只需要一个根容器，多个主题的对比可以分别挂载。
 
-Keep one provider per themed area. Overlays follow that area's portal. The existing BakaUI entry point remains unchanged during review.
+Keep one provider per themed area. Overlays follow that area's portal.

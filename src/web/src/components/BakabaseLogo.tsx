@@ -1,9 +1,8 @@
 "use client";
 
-import markDark from "@/assets/brand/b-dark.svg";
-import markLight from "@/assets/brand/b-light.svg";
-import wordmarkDark from "@/assets/brand/bakabase-dark.svg";
-import wordmarkLight from "@/assets/brand/bakabase-light.svg";
+import mark from "@/assets/brand/stack.svg";
+import wordmarkDark from "@/assets/brand/wordmark.svg";
+import wordmarkLight from "@/assets/brand/wordmark-light.svg";
 import { Image } from "@/components/bakaui";
 
 interface Props {
@@ -19,7 +18,6 @@ export default function BakabaseLogo({
   className,
   alt = "Bakabase",
 }: Props) {
-  const mark = isDarkMode ? markDark : markLight;
   const wordmark = isDarkMode ? wordmarkDark : wordmarkLight;
 
   return (

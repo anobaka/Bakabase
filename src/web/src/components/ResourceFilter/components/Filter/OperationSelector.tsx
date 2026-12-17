@@ -90,7 +90,7 @@ const OperationSelector = ({
           aria-label={t<string>("resourceFilter.condition.changeOperation", {
             operation: displayText,
           })}
-          className="h-auto min-h-8 min-w-0 gap-1 px-2 py-1 text-sm text-default-600 whitespace-normal"
+          className="bk-filter-operation h-auto min-h-8 min-w-0 gap-1 px-2 py-1 text-sm text-default-600 whitespace-normal"
           endContent={<AiOutlineDown aria-hidden className="shrink-0 text-xs text-default-400" />}
           size="sm"
           variant="light"

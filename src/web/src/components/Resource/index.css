@@ -240,3 +240,107 @@
   border-color: hsl(var(--heroui-primary));
   background-color: hsl(var(--heroui-primary) / 0.05);
 }
+
+/* Only the resource browser opts in. Keep cover sizing, overlays and selectable
+   text in the original grid so its measurer sees the actual content height. */
+.bk-resource-page .resource-grid-card {
+  padding: 0;
+  border-radius: var(--bk-radius);
+  background: var(--bk-surface);
+  color: var(--bk-ink);
+  transition: box-shadow var(--bk-motion), background-color var(--bk-motion);
+}
+
+.bk-resource-page .resource-grid-card[data-border="true"] {
+  border: 1px solid var(--bk-line);
+}
+
+.bk-resource-page .resource-grid-card[data-border="false"] {
+  background: transparent;
+}
+
+.bk-resource-page .resource-grid-card:hover {
+  box-shadow: 0 0 0 2px var(--bk-violet);
+}
+
+.bk-resource-page .resource-grid-card[data-move-source] {
+  background: color-mix(in srgb, var(--bk-warning) 10%, var(--bk-surface));
+  box-shadow: 0 0 0 2px var(--bk-warning);
+}
+
+.bk-resource-page .resource-grid-card[data-selected] {
+  background: var(--bk-selected);
+  box-shadow: 0 0 0 2px var(--bk-accent);
+}
+
+.bk-resource-page .resource-grid-card .resource-selection-indicator {
+  border-radius: 50%;
+  background: var(--bk-surface);
+  color: var(--bk-accent);
+  line-height: 0;
+}
+
+.bk-resource-page .resource-selection-rectangle {
+  border-color: var(--bk-accent);
+  background: color-mix(in srgb, var(--bk-accent) 18%, transparent);
+}
+
+.bk-resource-page .resource-grid-card .resource-context-menu-trigger:focus-visible,
+.bk-resource-page .resource-grid-card .resource-cover-container:focus-visible {
+  outline: 2px solid var(--bk-focus);
+  outline-offset: 3px;
+  border-radius: var(--bk-radius);
+}
+
+.bk-resource-page .resource-grid-card .resource-cover-rectangle {
+  --cover-radius: var(--bk-radius) var(--bk-radius) 0 0;
+  border-radius: var(--cover-radius);
+  background: var(--bk-raised);
+}
+
+.bk-resource-page .resource-grid-card[data-inline-name] .resource-cover-rectangle {
+  --cover-radius: var(--bk-radius);
+}
+
+.bk-resource-page .resource-grid-card .resource-cover-container {
+  border-radius: var(--cover-radius);
+}
+
+.bk-resource-page .resource-grid-card :is(.resource-played-at, .resource-display-property-chip),
+.bk-resource-page .resource-grid-card .resource-cover-badge {
+  background-color: color-mix(in srgb, var(--bk-night-950) 84%, transparent);
+  color: var(--bk-snow);
+  border-radius: var(--bk-radius-sm);
+}
+
+.bk-resource-page .resource-grid-card .resource-played-at {
+  min-height: 23px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-resource-page .resource-grid-card .resource-cover-badge {
+  font-size: var(--bk-caption);
+  font-weight: 600;
+}
+
+/* A caption follows the cover only in the external display-name layout.
+   Padding stays outside the clamped text, preserving its two-line limit. */
+.bk-resource-page .resource-grid-card .resource-cover-rectangle
+  + :has(.resource-limited-content:not(:empty)) {
+  padding: var(--bk-step-1) min(var(--bk-gap), 5%) var(--bk-step-2);
+}
+
+.bk-resource-page .resource-grid-card:not([data-inline-name]) .resource-limited-content {
+  text-align: start;
+  font-size: clamp(var(--bk-caption), 8cqw, var(--bk-title));
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.bk-resource-page .resource-grid-card:not([data-inline-name]) .resource-limited-content:hover {
+  background: var(--bk-surface);
+}
+
+.bk-resource-page .resource-grid-card:not([data-inline-name]) .resource-limited-content a {
+  color: var(--bk-violet);
+}

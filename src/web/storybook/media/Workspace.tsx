@@ -31,9 +31,9 @@ export function Workspace({ initial }: { initial: Page }) {
           <img
             alt="Bakabase"
             className="bk-media-brand"
-            src={artwork(dark ? "wordmark.svg" : "wordmark-light.svg")}
+            src={dark ? "./brand/wordmark.svg" : "./brand/wordmark-light.svg"}
           />
-          <img alt="Bakabase" className="bk-media-tiny-brand" src={artwork("stack.svg")} />
+          <img alt="Bakabase" className="bk-media-tiny-brand" src="./brand/stack.svg" />
           {items.map(([key, icon, cn, en]) => (
             <Button
               key={key}

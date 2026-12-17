@@ -77,6 +77,8 @@ import {
 } from "@/stores/resourceMovePanel";
 
 const BasePageSize = 50;
+// The selection rectangle must exclude exactly the same gutter painted by each cell.
+const GridCellInset = 6;
 const getPageSize = (cols: number) =>
   cols > 0 ? Math.ceil(BasePageSize / cols) * cols : BasePageSize;
 
@@ -1280,7 +1282,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       return (
         <div
           key={selectionKey}
-          className={"relative p-0.5"}
+          className="relative"
           data-resource-move-card={typeof selectionKey === "number" ? selectionKey : undefined}
           data-resource-selection-key={String(selectionKey)}
           draggable={
@@ -1289,7 +1291,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
             selected &&
             !allSelectedMovesKnownBlocked
           }
-          style={style}
+          style={{ ...style, padding: GridCellInset }}
           onDragEnd={endResourceDrag}
           onDragStart={startResourceDrag}
           onMouseDownCapture={(event) => {
@@ -1307,6 +1309,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
         >
           <ResourceCard
             biggerCoverPlacement={index % columnCount < columnCount / 2 ? "right" : "left"}
+            className="resource-grid-card"
             observeListCard={observeListCard}
             resource={fallbackEntity}
             resourceKey={hasKeysMode ? selectionKey : undefined}
@@ -1356,7 +1359,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   }
 
   const leftPanelContent = (
-    <div className="h-full pr-2">
+    <div className="resource-filter-host h-full">
       <FilterPanel
         reloadResources={reloadResources}
         resourceCount={resourceKeys.length}
@@ -1455,8 +1458,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
             <Resources
               ref={setResourcesComponentRef}
               cellCount={displayResourceKeys.length}
-              // Matches the `p-0.5` wrapper renderCell puts around every card.
-              cellInset={2}
+              cellInset={GridCellInset}
               columnCount={columnCount}
               itemKeys={displayResourceKeys}
               renderCell={renderCell}
@@ -1522,7 +1524,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     >
       <ResizablePanelDivider
         collapsible
-        className="h-full"
+        className="resource-panes h-full"
         collapsedStorageKey="resource-filter-panel-collapsed"
         defaultWidth={320}
         leftPanel={leftPanelContent}

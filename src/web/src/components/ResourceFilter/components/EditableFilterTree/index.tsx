@@ -181,7 +181,7 @@ export default function EditableFilterTree({
             aria-label={t(
               isGroup ? "resourceFilter.group.actions" : "resourceFilter.tree.conditionActions",
             )}
-            className="h-7 w-7 min-w-7 text-default-500"
+            className="bk-filter-menu h-7 w-7 min-w-7 text-default-500"
             size="sm"
             variant="light"
           >
@@ -256,7 +256,11 @@ export default function EditableFilterTree({
         : "rounded-r-md border-l-2 border-default-300/75 bg-default-50/30 pl-2 py-1";
 
     return (
-      <section aria-label={label + " · " + logic} className={`min-w-0 ${nestedBorderClass}`}>
+      <section
+        aria-label={label + " · " + logic}
+        className={`min-w-0 ${nestedBorderClass}`}
+        data-filter-nested={parent ? (hasMultiple ? (and ? "and" : "or") : "single") : undefined}
+      >
         {showHeader && (
           <div
             className="mb-1.5 flex min-w-0 items-center gap-1"
@@ -293,6 +297,7 @@ export default function EditableFilterTree({
                   onOpenChange={(open) => setAdding(open ? id : undefined)}
                 >
                   <FilterAddPopoverContent
+                    resourcePanel
                     showRecentFilters
                     showTags={false}
                     onAddFilter={(auto) => {
@@ -377,7 +382,7 @@ export default function EditableFilterTree({
                   renderGroup(item.node, number, id)
                 ) : (
                   <div
-                    className="relative min-w-0 rounded-lg border border-default-200/60 bg-default-50/60"
+                    className="bk-filter-condition relative min-w-0 rounded-lg border border-default-200/60 bg-default-50/60"
                     {...dropHandlers({ parent: id, before: childId })}
                   >
                     <Filter

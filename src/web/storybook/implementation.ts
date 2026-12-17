@@ -18,8 +18,8 @@ export const implementations = {
     strategy: "adapter",
     uses: "HeroUIProvider · React Context",
     note: [
-      "主题和密度只绑定到当前根节点。浮层跟随自己的实例。",
-      "Theme and density are scoped to one root, including its overlay host.",
+      "主题和密度绑定到当前根节点。应用内传入 inheritHeroUI 继承现有路由、语言与动画设置，独立示例自行挂载 HeroUI。",
+      "Theme and density stay local. Use inheritHeroUI for the app's router, locale and motion settings. Standalone examples mount their own HeroUI provider.",
     ],
   },
   Button: {

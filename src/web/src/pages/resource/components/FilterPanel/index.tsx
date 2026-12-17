@@ -23,7 +23,8 @@ import DeviceFilter, { shouldShowDeviceFilter } from "./DeviceFilter";
 import { ReferenceValueSearchProvider } from "@/hooks/useReferenceValueResourceCounts";
 import BApi from "@/sdk/BApi";
 import { PlaylistCollection } from "@/components/Playlist";
-import { Button, Checkbox, Modal, Popover, Tooltip, toast } from "@/components/bakaui";
+import { Button, Modal, Popover, Tooltip, toast } from "@/components/bakaui";
+import { Button as ActionButton, Checkbox } from "@/components/bakaui-next/base";
 import { useResourceSources } from "@/features/management/resourceSourcesContext";
 import { MetadataSyncStatus } from "@/features/management/MetadataSyncStatus";
 import { normalizeQueryOwner, resolveQuerySources } from "@/features/management/resourceQuery";
@@ -47,7 +48,7 @@ interface IProps {
 }
 
 const AutoSearchDebounceMs = 1000;
-const ToolbarButtonClassName = "h-7 w-7 min-w-7";
+const ToolbarButtonClassName = "resource-toolbar-action";
 
 const defaultSearchForm = (): SearchForm => ({
   page: 1,
@@ -176,7 +177,7 @@ const FilterPanel = (props: IProps) => {
       aria-label={t("resource.search.panelTitle")}
       className="flex h-full min-h-0 min-w-0 flex-col"
     >
-      <header className="flex shrink-0 flex-col gap-3 pb-3">
+      <header className="resource-filter-toolbar shrink-0">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
           <h2 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
             <AiOutlineFilter aria-hidden className="shrink-0 text-base text-primary" />
@@ -184,7 +185,7 @@ const FilterPanel = (props: IProps) => {
               {t("resource.search.panelTitle")}
             </span>
           </h2>
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="resource-toolbar-tools flex shrink-0 items-center">
             <Tooltip content={t<string>("menu.mediaLibrary.setup")}>
               <Button
                 isIconOnly
@@ -249,7 +250,7 @@ const FilterPanel = (props: IProps) => {
       </header>
 
       {/* Scrollable Filters Area */}
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+      <div className="resource-filter-content min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
         <ReferenceValueSearchProvider search={searchForm}>
           <ResourceFilterController
             autoCreateMediaLibraryFilter
@@ -257,15 +258,13 @@ const FilterPanel = (props: IProps) => {
             showTags
             editableTree
             statusFilters={
-              <fieldset className="space-y-2">
+              <fieldset className="resource-filter-status">
                 <legend className="mb-1 text-xs font-medium text-default-500">
                   {t("resource.search.rootConditions")}
                 </legend>
                 {resourceStatusOptions.map((option) => (
                   <Checkbox
                     key={option.label}
-                    size="sm"
-                    className="flex"
                     isSelected={
                       searchForm.group?.filters?.some((filter) => matchesStatus(filter, option)) ??
                       false
@@ -325,7 +324,7 @@ const FilterPanel = (props: IProps) => {
       </div>
 
       {/* Order Selector - Fixed */}
-      <div className="mt-3 shrink-0">
+      <div className="resource-filter-order shrink-0">
         <OrderSelector
           value={searchForm.orders}
           onChange={(orders) => {
@@ -342,16 +341,15 @@ const FilterPanel = (props: IProps) => {
       </div>
 
       {/* Fixed Bottom Actions */}
-      <div className="mt-3 shrink-0 space-y-3 border-t border-default-100 pt-3">
+      <div className="resource-filter-footer shrink-0">
         {/* Selection Info */}
-        <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
+        <div className="resource-selection-count flex min-w-0 items-center gap-2">
           <Tooltip content={t("resource.search.selectAllFiltered", { count: total })}>
             <Checkbox
               aria-label={t("resource.search.selectAllFiltered", { count: total })}
               isDisabled={!total || selectingAll}
               isIndeterminate={selectedCount > 0 && !allSelected}
               isSelected={allSelected}
-              size="sm"
               onValueChange={async () => {
                 setSelectingAll(true);
                 try {
@@ -393,12 +391,10 @@ const FilterPanel = (props: IProps) => {
         </div>
 
         {/* Search Buttons */}
-        <div className="flex items-center gap-2">
-          <Button
-            className="min-w-0 flex-1"
-            color={"primary"}
+        <div className="resource-search-actions">
+          <ActionButton
+            intent="primary"
             isLoading={searching}
-            size={"sm"}
             onPress={async () => {
               cancelPendingAutoSearch();
               await search({
@@ -409,11 +405,9 @@ const FilterPanel = (props: IProps) => {
           >
             <AiOutlineSearch className={"text-base"} />
             {t<string>("resource.search.button")}
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton
             isLoading={searching}
-            size={"sm"}
-            variant="flat"
             onPress={async () => {
               await search(
                 {
@@ -426,7 +420,7 @@ const FilterPanel = (props: IProps) => {
           >
             <AiOutlineExport className={"text-base"} />
             {t<string>("resource.search.newTab")}
-          </Button>
+          </ActionButton>
         </div>
       </div>
     </section>
