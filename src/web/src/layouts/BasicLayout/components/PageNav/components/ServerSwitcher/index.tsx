@@ -14,6 +14,7 @@ import {
   AiOutlineSetting,
 } from "react-icons/ai";
 
+import BakabaseLogo from "@/components/BakabaseLogo";
 import { clientApi, LOCAL_SWITCHER_TARGET } from "@/core/clientApi";
 import { managedServerApi, subscribeManagedServerList } from "@/features/federation/serverApi";
 import {
@@ -45,6 +46,10 @@ interface Props {
   collapsed: boolean;
 }
 
+interface BrandProps extends Props {
+  isDarkMode: boolean;
+}
+
 /** "Manage devices…" lands on the list of managed servers, on this device's own page. */
 const MANAGE_DEVICES_ROUTE = devicesRoute("servers");
 
@@ -59,7 +64,7 @@ const MANAGE_DEVICES_ROUTE = devicesRoute("servers");
  * - anything else — an ordinary browser on another device, or a flavour not yet
  *   identified — keeps only the brand link. None of them has anywhere to switch to.
  */
-const ServerSwitcher: React.FC<Props> = ({ collapsed }) => {
+const ServerSwitcher: React.FC<BrandProps> = ({ collapsed, isDarkMode }) => {
   const initialized = useRemoteAccessStore((state) => state.initialized);
   const isLocal = useRemoteAccessStore((state) => state.isLocal);
   const clientMode = useRemoteAccessStore((state) => state.clientMode);
@@ -68,7 +73,7 @@ const ServerSwitcher: React.FC<Props> = ({ collapsed }) => {
   return (
     <div className="flex min-w-0 flex-col">
       <div className="flex h-[60px] items-center justify-center">
-        <BrandLink collapsed={collapsed} />
+        <BrandLink collapsed={collapsed} isDarkMode={isDarkMode} />
       </div>
       {initialized && clientMode === ClientMode.PureClient && clientHost === "console" ? (
         <ConsoleSwitcher collapsed={collapsed} />
@@ -79,13 +84,18 @@ const ServerSwitcher: React.FC<Props> = ({ collapsed }) => {
   );
 };
 
-const BrandLink: React.FC<Props> = ({ collapsed }) => (
+const BrandLink: React.FC<BrandProps> = ({ collapsed, isDarkMode }) => (
   <Link
     aria-label="Bakabase"
     className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
     to="/"
   >
-    {collapsed ? "B" : "Bakabase"}
+    <BakabaseLogo
+      alt=""
+      className={collapsed ? "size-8" : "h-[27px] w-auto"}
+      collapsed={collapsed}
+      isDarkMode={isDarkMode}
+    />
   </Link>
 );
 

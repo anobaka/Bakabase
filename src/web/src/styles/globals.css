@@ -21,11 +21,6 @@
 @tailwind components;
 @tailwind utilities; */
 
-@font-face {
-  font-family: 'Artypa-Regular';
-  src: url('../assets/Artypa-Regular.woff') format('woff');
-}
-
 html,
 body {
   height: 100vh;

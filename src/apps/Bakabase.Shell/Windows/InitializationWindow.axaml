@@ -5,6 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     Title="Bakabase"
+    Icon="/Assets/favicon.png"
     Width="560"
     Height="220"
     CanResize="False"
@@ -12,15 +13,28 @@
     WindowStartupLocation="CenterScreen"
     Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
     mc:Ignorable="d">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <ImageBrush x:Key="BrandBrush" Source="/Assets/bakabase-light.png" Stretch="Uniform" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <ImageBrush x:Key="BrandBrush" Source="/Assets/bakabase-dark.png" Stretch="Uniform" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
     <StackPanel
         Margin="32"
         VerticalAlignment="Center"
         Spacing="14">
-        <TextBlock
-            x:Name="TitleText"
-            FontSize="26"
-            FontWeight="SemiBold"
-            Text="Bakabase" />
+        <Border
+            Width="195"
+            Height="30"
+            HorizontalAlignment="Left"
+            AutomationProperties.Name="Bakabase"
+            Background="{DynamicResource BrandBrush}" />
 
         <TextBlock
             x:Name="PhaseText"

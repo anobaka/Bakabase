@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ServerSwitcher from "..";
 
+import markDark from "@/assets/brand/b-dark.svg";
+import markLight from "@/assets/brand/b-light.svg";
+import wordmarkDark from "@/assets/brand/bakabase-dark.svg";
+import wordmarkLight from "@/assets/brand/bakabase-light.svg";
 import { managedServerApi } from "@/features/federation/serverApi";
 import { ClientMode, ManagedServerState } from "@/sdk/constants";
 import { useRemoteAccessStore } from "@/stores/remoteAccess";
@@ -75,10 +79,10 @@ function LocationProbe() {
   return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
 }
 
-const renderSwitcher = (collapsed = false, initialEntry = "/resource") =>
+const renderSwitcher = (collapsed = false, initialEntry = "/resource", isDarkMode = false) =>
   render(
     <MemoryRouter initialEntries={[initialEntry]}>
-      <ServerSwitcher collapsed={collapsed} />
+      <ServerSwitcher collapsed={collapsed} isDarkMode={isDarkMode} />
       <Routes>
         <Route element={<LocationProbe />} path="*" />
       </Routes>
@@ -129,7 +133,10 @@ describe("this device's own window", () => {
       renderSwitcher(collapsed);
       const brand = screen.getByRole("link", { name: "Bakabase" });
 
-      expect(brand).toHaveTextContent(collapsed ? "B" : "Bakabase");
+      expect(brand.querySelector("img")).toHaveAttribute(
+        "src",
+        collapsed ? markLight : wordmarkLight,
+      );
       expect(screen.queryByTestId("server-switcher")).not.toBeInTheDocument();
       await act(async () => {});
       expect(screen.queryByTestId("server-switcher")).not.toBeInTheDocument();
@@ -906,13 +913,15 @@ describe("windows with nothing to switch to", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("collapses the brand link to its initial", () => {
+  it.each([false, true])("uses the dark brand artwork (collapsed: %s)", (collapsed) => {
     useRemoteAccessStore.setState({
       initialized: true,
       isLocal: false,
       clientMode: ClientMode.RemoteBrowser,
     });
-    renderSwitcher(true);
-    expect(screen.getByRole("link", { name: "Bakabase" })).toHaveTextContent("B");
+    renderSwitcher(collapsed, "/resource", true);
+    const brand = screen.getByRole("link", { name: "Bakabase" });
+
+    expect(brand.querySelector("img")).toHaveAttribute("src", collapsed ? markDark : wordmarkDark);
   });
 });

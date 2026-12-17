@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import BakabaseLogo from "@/components/BakabaseLogo";
 import { Button, Chip, Modal } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
@@ -12,7 +13,7 @@ const WelcomePage = () => {
   const [version, setVersion] = useState<string>();
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { createPortal } = useBakabaseContext();
+  const { createPortal, isDarkMode } = useBakabaseContext();
 
   useEffect(() => {
     BApi.app.getAppInfo().then((a) => {
@@ -23,13 +24,11 @@ const WelcomePage = () => {
   return (
     <div className={"flex items-center justify-center w-screen h-screen"}>
       <div className={"flex flex-col gap-4 items-center"}>
-        <div className={"flex justify-center"}>
-          <span className={"text-5xl relative"}>
-            Bakabase
-            <Chip className={"r-0 bottom-[4px] absolute"} color={"success"} variant={"light"}>
-              v{version}
-            </Chip>
-          </span>
+        <div className="flex flex-wrap items-end justify-center gap-2">
+          <BakabaseLogo className="w-[264px] max-w-[80vw]" isDarkMode={isDarkMode} />
+          <Chip color="success" size="sm" variant="light">
+            v{version}
+          </Chip>
         </div>
         <div className={"flex items-center gap-2"}>
           <span className={"text-default-500"}>{t<string>("welcome.label.systemLanguage")}</span>
@@ -61,7 +60,7 @@ const WelcomePage = () => {
         <Button
           color={"primary"}
           onPress={() => {
-            BApi.app.acceptTerms().then((a) => {
+            BApi.app.acceptTerms().then(() => {
               navigate("/");
             });
           }}

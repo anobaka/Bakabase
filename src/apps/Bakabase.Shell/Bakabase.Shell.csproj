@@ -33,6 +33,8 @@
     </ItemGroup>
 
     <ItemGroup>
+        <AvaloniaResource Include="Assets\bakabase-light.png" />
+        <AvaloniaResource Include="Assets\bakabase-dark.png" />
         <AvaloniaResource Include="Assets\favicon.ico" />
         <AvaloniaResource Include="Assets\favicon.png" />
         <AvaloniaResource Include="Assets\loading.gif" />
