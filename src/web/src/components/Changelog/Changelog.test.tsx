@@ -160,6 +160,24 @@ it("does not attach official site links or navigation to a private mirror", asyn
   await screen.findByText("Album example");
   expect(screen.queryByText("releaseUI.try")).toBeNull();
   expect(screen.queryByText("releaseUI.web")).toBeNull();
+  expect(screen.queryByText("releaseUI.github")).toBeNull();
+});
+
+it("keeps the local Markdown without linking an independent build to a public tag", async () => {
+  api.highlights.mockResolvedValue({ data: { official: false, releases: [story] } });
+  api.range.mockResolvedValue({
+    data: {
+      from: previous,
+      to: current,
+      releases: [{ ...currentRow, htmlUrl: "http://updates.example.test/" }],
+    },
+  });
+  render(<ChangelogModal visible from={previous} version={current} />);
+  await screen.findByText("Album example");
+  expect(screen.queryByText("releaseUI.web")).toBeNull();
+  expect(screen.queryByText("releaseUI.github")).toBeNull();
+  click("full");
+  await screen.findByText("Archive content");
 });
 
 it("can open the requested highlighted beta when the archive index is behind", async () => {

@@ -25,7 +25,10 @@ export function NoteLinks({
   const { lang, tx } = useCopy();
   const version = row?.version;
   const published = highlight?.official ? highlight.version : highlight?.publicVersion;
-  // Mirrored builds have local versions. Only use their explicit public mapping for external links.
+  // A local range may span several public releases or predate all of them.
+  // Its feed URL and local version cannot identify a GitHub release.
+  if (highlight && !published) return null;
+
   const github =
     published && !highlight?.official
       ? RELEASES_URL + "/tag/v" + encodeURIComponent(published)
