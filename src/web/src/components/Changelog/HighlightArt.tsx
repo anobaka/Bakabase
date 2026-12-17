@@ -297,7 +297,43 @@ function Gallery({ r, zoom }: { r: Release; zoom: (shot: Shot) => void }) {
   );
 }
 
-/** Only known demos can select an illustration. Never pass a feed-provided URL to an image. */
+/** The host resolves each image key against the active source's manifest.
+ * Only the selected frame is fetched, even for galleries with many screenshots. */
+function ReleaseGallery({ r, zoom }: { r: Release; zoom: (shot: Shot) => void }) {
+  const { tx, lang } = useCopy();
+  const [index, select] = useState(0);
+  const items = r.gallery;
+
+  if (!items?.length) return null;
+  const selected = items[index] ?? items[0];
+  const shot = { asset: selected.key, title: selected.caption[lang] };
+
+  return (
+    <div className="rn-release-gallery">
+      <div className="rn-gallery-bar">
+        <div aria-label={tx("gallery")} className="rn-switch" role="group">
+          {items.map((item, n) => (
+            <Button
+              key={n}
+              aria-pressed={selected === item}
+              size="sm"
+              variant="light"
+              onPress={() => select(n)}
+            >
+              {item.caption[lang]}
+            </Button>
+          ))}
+        </div>
+        <Button className="rn-expand" size="sm" variant="light" onPress={() => zoom(shot)}>
+          <TbArrowsMaximize />
+          {tx("screenshot")}
+        </Button>
+      </div>
+      <InlineShot key={shot.asset} open={() => zoom(shot)} shot={shot} />
+    </div>
+  );
+}
+
 export function Art({ r, onMode }: { r: Release; onMode?: (album: boolean) => void }) {
   const [shot, zoom] = useState<Shot>();
 
@@ -306,6 +342,7 @@ export function Art({ r, onMode }: { r: Release; onMode?: (album: boolean) => vo
       {r.demo === "collection" && <Collection zoom={zoom} onMode={onMode} />}
       {r.demo === "copy" && <CopyRules />}
       <Gallery r={r} zoom={zoom} />
+      <ReleaseGallery r={r} zoom={zoom} />
       {shot && <Screenshot close={() => zoom(undefined)} shot={shot} />}
     </>
   );
@@ -314,6 +351,16 @@ export function Art({ r, onMode }: { r: Release; onMode?: (album: boolean) => vo
 export function SummaryThumb({ r }: { r?: Release }) {
   const [broken, setBroken] = useState(false);
 
+  if (!broken && r?.gallery?.length) {
+    return (
+      <span aria-hidden className="rn-thumb thumb2">
+        <Illustration
+          shot={{ asset: r.gallery[0].key, title: "" }}
+          onError={() => setBroken(true)}
+        />
+      </span>
+    );
+  }
   switch (r?.demo) {
     case "collection":
       return (

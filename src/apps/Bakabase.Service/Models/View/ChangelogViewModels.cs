@@ -89,7 +89,10 @@ namespace Bakabase.Service.Models.View
 
     public record ChangelogHighlightViewModel(
         string Version, string Date, string Channel, string[] Title, string[] Short, string[] Intro,
-        string? Demo, List<ChangelogChangeViewModel> Changes);
+        string? Demo, List<ChangelogChangeViewModel> Changes, List<ChangelogShotViewModel> Gallery,
+        string? PublicVersion);
+
+    public record ChangelogShotViewModel(string Key, string[] Caption);
 
     public record ChangelogChangeViewModel(int Issue, string[] Title, string[] Body);
 }

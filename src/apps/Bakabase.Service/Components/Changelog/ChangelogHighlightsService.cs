@@ -1,8 +1,9 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -50,7 +51,8 @@ public sealed class ChangelogHighlightsService(BakabaseUpdateSource source, ILog
             ? "https://www.bakabase.com/"
             : BakabaseUpdateSource.Normalize(snapshot.Url) + "changelogs/site/";
         public readonly Entry<ChangelogHighlightsViewModel> Highlights = new();
-        public readonly ConcurrentDictionary<string, Entry<Illustration>> Images = new();
+        public readonly Dictionary<string, Entry<Illustration>> Images = new();
+        public readonly Queue<string> ImageOrder = new();
     }
 
     private readonly object _sync = new();
@@ -86,9 +88,11 @@ public sealed class ChangelogHighlightsService(BakabaseUpdateSource source, ILog
                 data => Parse(data, feed.Source.IsDefault), ct);
     }
 
-    internal Task<Illustration?> GetIllustrationAsync(string? key, CancellationToken ct)
+    internal async Task<Illustration?> GetIllustrationAsync(string? key, CancellationToken ct)
     {
-        // Neither a client nor the external JSON can supply a URL, path or media type.
+        // Built-in illustrations use fixed keys. Gallery keys must also occur in
+        // the active source's validated manifest. Never accept a client URL.
+        if (CurrentFeed() is not { } feed) return null;
         var path = key switch
         {
             "library" => "assets/library.png",
@@ -104,10 +108,33 @@ public sealed class ChangelogHighlightsService(BakabaseUpdateSource source, ILog
             "seasons" => "imgs/v24/resource-folder-naming.png",
             _ => null
         };
-        if (path == null || CurrentFeed() is not { } feed) return Task.FromResult<Illustration?>(null);
+        if (path == null)
+        {
+            if (key == null || !key.StartsWith(GalleryPrefix, StringComparison.Ordinal)) return null;
+            var file = key[GalleryPrefix.Length..];
+            if (!GalleryFile.IsMatch(file)) return null;
+            var highlights = await GetAsync(ct);
+            if (highlights == null || !ReferenceEquals(feed, CurrentFeed()) ||
+                !highlights.Releases.Any(r => r.Gallery.Any(img => img.Key == key))) return null;
+
+            path = "imgs/v25/" + file;
+        }
+
+        // Bound memory across many releases. Evict old image entries without
+        // holding the provider lock across a network request.
+        Entry<Illustration> entry;
+        lock (_sync)
+        {
+            if (!feed.Images.TryGetValue(path, out entry!))
+            {
+                if (feed.Images.Count >= 24) feed.Images.Remove(feed.ImageOrder.Dequeue());
+                feed.ImageOrder.Enqueue(path);
+                feed.Images.Add(path, entry = new());
+            }
+        }
         // The screenshot viewer has an explicit retry action. Coalesce simultaneous
         // misses but let it try again promptly on a transient network failure.
-        return ReadAsync(feed, feed.Images.GetOrAdd(path, _ => new()), path, 4 * 1024 * 1024,
+        return await ReadAsync(feed, entry, path, 4 * 1024 * 1024,
             TimeSpan.FromSeconds(10), Image, ct, coldRetrySeconds: 1);
     }
 
@@ -163,6 +190,24 @@ public sealed class ChangelogHighlightsService(BakabaseUpdateSource source, ILog
         return null;
     }
 
+    private const string GalleryPrefix = "gallery:";
+    private static readonly Regex GalleryFile = new(@"\A[a-z0-9][a-z0-9_-]{0,95}\.(png|jpg|webp)\z",
+        RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+
+    private static List<ChangelogShotViewModel> ReadGallery(JsonElement gallery)
+    {
+        if (gallery.ValueKind != JsonValueKind.Array || gallery.GetArrayLength() > 8) return [];
+        var shots = new List<ChangelogShotViewModel>();
+        foreach (var item in gallery.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Array || item.GetArrayLength() != 3 ||
+                Text(item[0]) is not { } file || !GalleryFile.IsMatch(file) ||
+                Text(item[1]) is not { } cn || Text(item[2]) is not { } en) continue;
+            shots.Add(new(GalleryPrefix + file, [cn, en]));
+        }
+        return shots;
+    }
+
     // Parse data only. Unknown demos never become navigation targets, and an invalid release
     // must not prevent reading unrelated entries in the same manifest.
     private static ChangelogHighlightsViewModel? Parse(byte[] data, bool official)
@@ -201,7 +246,12 @@ public sealed class ChangelogHighlightsService(BakabaseUpdateSource source, ILog
             if (changes.Count == 0 || !seen.Add(version)) continue;
             var demo = Text(Field("demo"));
             if (demo is not ("collection" or "copy" or "marks" or "devices" or "changelog")) demo = null;
-            releases.Add(new(version, date!, channel, title, label, intro, demo, changes));
+            // A private build can mirror an official release with a different version.
+            // It may only offer an external link to a valid fixed-origin public tag.
+            var mapped = official ? null : Text(Field("publicVersion"));
+            if (mapped != null && ChangelogService.ParseVersion(mapped)?.ToString() != mapped) mapped = null;
+            releases.Add(new(version, date!, channel, title, label, intro, demo, changes,
+                ReadGallery(Field("gallery")), mapped));
         }
         return releases.Count == 0 ? null : new(official, releases);
     }

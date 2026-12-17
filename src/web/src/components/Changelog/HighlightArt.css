@@ -21,3 +21,41 @@
 .rn .rn-thumb i {
   background-color: var(--highlight);
 }
+
+.rn-release-gallery {
+  margin-block: 18px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.rn-gallery-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.rn-gallery-bar .rn-switch {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.rn-gallery-bar .rn-switch button {
+  height: auto;
+  min-height: 30px;
+  padding-block: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rn .rn-release-gallery .rn-map img {
+  max-height: 355px;
+  background: var(--paper);
+  object-fit: contain;
+}
+.rn .rn-brief .rn-thumb img {
+  max-height: 100%;
+  object-fit: contain;
+}

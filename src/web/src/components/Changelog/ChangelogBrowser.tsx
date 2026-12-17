@@ -24,15 +24,19 @@ export function NoteLinks({
 }) {
   const { lang, tx } = useCopy();
   const version = row?.version;
+  const published = highlight?.official ? highlight.version : highlight?.publicVersion;
+  // Mirrored builds have local versions. Only use their explicit public mapping for external links.
   const github =
-    row?.htmlUrl ||
-    fallbackUrl ||
-    (version ? `${RELEASES_URL}/tag/v${encodeURIComponent(version)}` : RELEASES_URL);
+    published && !highlight?.official
+      ? RELEASES_URL + "/tag/v" + encodeURIComponent(published)
+      : row?.htmlUrl ||
+        fallbackUrl ||
+        (version ? `${RELEASES_URL}/tag/v${encodeURIComponent(version)}` : RELEASES_URL);
 
   return (
     <div className="rn-links">
-      {highlight?.official && (
-        <ExternalLink className="rn-site" href={siteUrl(lang, highlight.version)} size="sm">
+      {published && (
+        <ExternalLink className="rn-site" href={siteUrl(lang, published)} size="sm">
           <TbWorld />
           {tx("web")}
         </ExternalLink>

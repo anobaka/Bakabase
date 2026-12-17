@@ -23676,6 +23676,8 @@ export interface components {
             intro: string[];
             demo?: string;
             changes: components["schemas"]["Bakabase.Service.Models.View.ChangelogChangeViewModel"][];
+            gallery: components["schemas"]["Bakabase.Service.Models.View.ChangelogShotViewModel"][];
+            publicVersion?: string;
         };
         "Bakabase.Service.Models.View.ChangelogHighlightsViewModel": {
             official: boolean;
@@ -23703,6 +23705,10 @@ export interface components {
             /** Format: date-time */
             publishedAt?: string;
             htmlUrl?: string;
+        };
+        "Bakabase.Service.Models.View.ChangelogShotViewModel": {
+            key: string;
+            caption: string[];
         };
         "Bakabase.Service.Models.View.ChangelogViewModel": {
             version: string;
