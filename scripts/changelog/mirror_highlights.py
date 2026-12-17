@@ -191,8 +191,7 @@ def download_images(rows):
     return files
 
 
-def mirror(root, rows, media, read_back, publish=False):
-    """Caller holds the feed publication lock. Markdown and Velopack stay untouched."""
+def existing_rows(root):
     manifest = path_for(root, MANIFEST)
     previous = {}
     if manifest.exists():
@@ -201,15 +200,25 @@ def mirror(root, rows, media, read_back, publish=False):
             name = old["version"]
             require(name not in previous, "Duplicate version in existing mirror")
             previous[name] = old
+    return previous
+
+
+def mirror(root, rows, media, read_back, publish=False, *, managed=None, retire=(), receipt=None):
+    """Caller holds the feed publication lock. Markdown and Velopack stay untouched."""
+    previous = existing_rows(root)
+    require(not retire or (managed and set(retire) <= managed), "Unverified migration")
     for name, item in rows.items():
         if name in previous:
+            if managed is not None:
+                require(name in managed, "Cannot replace unmanaged local content")
+                continue
             old = previous[name]
             require((old.get("publicVersion"), old.get("revision")) ==
                     (item["publicVersion"], item["revision"]), "Existing version has a different origin")
     if not rows:
         return 0, 0
     # Website lag or temporarily missing releases must not drop verified entries.
-    all_rows = [*rows.values(), *(r for v, r in previous.items() if v not in rows)]
+    all_rows = [*rows.values(), *(r for v, r in previous.items() if v not in rows and v not in retire)]
     doc = (json.dumps(all_rows, ensure_ascii=False, indent=2) + "\n").encode()
     require(len(doc) <= MIB, "Combined manifest too large")
     # Keep the manifest last. All images must be available before a reader can discover a new version.
@@ -223,8 +232,9 @@ def mirror(root, rows, media, read_back, publish=False):
         if old != data:
             if name != MANIFEST and old is not None:
                 # A private installation might already use this name in a locally authored story.
-                require(any(name in assets(r) for r in previous.values() if r["version"] in rows)
-                        and not any(name in assets(r) for r in previous.values() if r["version"] not in rows),
+                replaced = set(rows).union(retire)
+                require(any(name in assets(r) for r in previous.values() if r["version"] in replaced)
+                        and not any(name in assets(r) for r in previous.values() if r["version"] not in replaced),
                         "A local illustration would be overwritten")
             changed[name] = old
     if publish:
@@ -235,6 +245,8 @@ def mirror(root, rows, media, read_back, publish=False):
                     atomic(path_for(root, name), data)
                     written.append(name)
                 require(fetch(read_back + name, len(data)) == data, "Mirror verification failed")
+            if receipt is not None:
+                atomic(*receipt)
         except Exception:
             for name in reversed(written):
                 path = path_for(root, name)
@@ -255,6 +267,15 @@ def main():
     parser.add_argument("--lock", type=Path, required=True, help="Existing publisher lock file")
     parser.add_argument("--read-back", required=True, help="Updater base URL ending in /releases/")
     parser.add_argument("--publish", action="store_true", help="Write and verify files. Default is a dry run.")
+    group = parser.add_argument_group("Independent release notes from a local checkout of Bakabase.Docs")
+    group.add_argument("--stories-repo", type=Path)
+    group.add_argument("--stories-ref", default="main")
+    group.add_argument("--assembler", type=Path, help="Audited _automation/local.cjs")
+    group.add_argument("--node", default="node")
+    group.add_argument("--state", type=Path, help="Private ownership receipt outside the served directory")
+    group.add_argument("--overrides", type=Path, help="Optional local additions and editorial copy")
+    group.add_argument("--adopt-manifest", help="One-time reviewed SHA-256 of a legacy generated manifest")
+    group.add_argument("--offline", action="store_true", help="Skip optional public link discovery")
     args = parser.parse_args()
     url = urlsplit(args.read_back)
     require(url.scheme in ("https", "http") and url.hostname and not url.username and not url.password
@@ -263,6 +284,13 @@ def main():
     index = args.feed / "changelogs/index.json"
     catalog = args.catalog.read_bytes()
     versions = index.read_bytes()
+    if args.stories_repo:
+        from issue_publisher import publish
+        require(args.state and args.assembler, "Independent publishing requires a receipt and assembler")
+        print(json.dumps(publish(args, catalog, versions)))
+        return
+    require(not (args.state or args.assembler or args.adopt_manifest or args.offline or args.overrides),
+            "Incomplete independent publishing options")
     public = public_stories(json.loads(fetch(SITE + MANIFEST, MIB)), json.loads(fetch(ARCHIVE, 4 * MIB)), args.tags_repo)
     rows = select(json.loads(catalog), json.loads(versions), public, args.build_repo)
     media = download_images(rows)

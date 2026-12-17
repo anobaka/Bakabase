@@ -10,7 +10,49 @@ and a feed that already serves `changelogs/index.json`. It does not change updat
 settings or write packages, the channel manifest, the archive index or versioned
 Markdown.
 
-## Inputs
+## Building independent notes for a local feed
+
+Local deployments can contain part of a public release, several releases, or
+changes that have not been released publicly yet. Supply a local checkout of
+[Bakabase.Docs](https://github.com/anobaka/Bakabase.Docs) and a reviewed copy
+of its assembler to select stories from each local Git range. This mode
+requires Node 24 and Python 3.9+. It works without access to GitHub or Pages.
+
+Install `_automation/{local,compose,ranges}.cjs` and
+`assets/release-schema.js` from the reviewed Docs revision together, preserving
+their relative paths. Keep the tool installation and the private receipt
+outside the served directory. The publisher reads only committed data and
+approved media from the local Docs ref. Updating the ref does not update the
+installed code.
+
+```sh
+python3 scripts/changelog/mirror_highlights.py \
+  --feed "$FEED_ROOT" --catalog "$BUILD_CATALOG" --lock "$PUBLISH_LOCK" \
+  --build-repo "$BUILD_CHECKOUT" --tags-repo "$PUBLIC_CHECKOUT" \
+  --read-back "$UPDATE_BASE_URL" --stories-repo "$DOCS_CHECKOUT" \
+  --stories-ref main --assembler "$TOOLS/_automation/local.cjs" \
+  --node "$NODE" --state "$PRIVATE_STATE/issue-stories.json" --offline
+```
+
+Review the preview, then add `--publish`. Remove `--offline` to discover
+optional website links. A link requires an exact verified public revision
+and the same set of illustrated issues. Each local release keeps its own
+version and publication date. A missing link does not block publication.
+An optional `--overrides` JSON file can supply local `stories`, `editions` and
+commit-to-issue `links` in the [shared formats](https://github.com/anobaka/Bakabase.Docs/tree/main/_automation).
+Use only text approved for the audience of the feed.
+
+For a one-time migration, back up the old mirror and confirm every row in
+`changelogs/site/assets/releases.json` belongs to the old generator. Pass
+`--adopt-manifest` with the reviewed file's SHA-256 to both preview and publish.
+The `reassigned` list identifies obsolete merge-only entries whose issues
+are all represented in other verified ranges. Missing ranges retain their
+prior rows. Subsequent updates require the private receipt. Manual changes
+or reassigned build IDs stop publication for review.
+
+## Legacy exact-revision mirror
+
+### Inputs
 
 - A private build catalog keyed by local version. Each record contains the same
   `version`, the full Git `revision` of the packaged build and the Velopack
@@ -40,7 +82,7 @@ a successful desktop publication and periodically to pick up later website edits
 Set an outer timeout in your scheduler. A network or validation failure should
 retry separately from package publication.
 
-## Selection and recovery
+### Selection and recovery
 
 A story needs a corresponding published CDN entry and an exact, unambiguous
 commit on the same major/minor line and release channel. Available revision
