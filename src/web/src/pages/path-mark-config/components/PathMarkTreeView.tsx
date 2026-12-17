@@ -3,6 +3,7 @@ import type { BakabaseAbstractionsModelsDomainPathMark as PathMark } from "@/sdk
 import { usePathMarkExplorer } from "../hooks/usePathMarkExplorer";
 
 import { FileExplorer } from "@/components/FileExplorer";
+import "@/components/FileExplorer/LibraryExplorer.scss";
 
 type Props = {
   rootPath?: string;
@@ -19,7 +20,7 @@ export default function PathMarkTreeView({
   onInitialized,
   onFolderSelected,
 }: Props) {
-  const extensions = usePathMarkExplorer({ allMarks, onChanged: onMarksChanged });
+  const extensions = usePathMarkExplorer({ allMarks, librarySetup: true, onChanged: onMarksChanged });
 
   return (
     <FileExplorer
@@ -28,6 +29,11 @@ export default function PathMarkTreeView({
       folderThumbnails
       appearance="compact"
       capabilities={["select", "multi-select", "range-select", "enter-directory"]}
+      inspectorModalProps={{
+        className: "bk-root bk-library-setup bk-explorer-inspector",
+        "data-bk-theme": "app",
+        "data-bk-density": "compact",
+      }}
       rootPath={rootPath}
       selectable="multiple"
       onInitialized={onInitialized}

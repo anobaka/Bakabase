@@ -22,6 +22,8 @@ import {
   usePathMarkSyncCompletion,
 } from "./pathMarkSyncTask";
 
+import { libraryDialog } from "../libraryDialog";
+
 import { Modal, Button, Chip, Spinner, Tooltip, CircularProgress } from "@/components/bakaui";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import { PathMarkSyncStatus, PathMarkType } from "@/sdk/constants";
@@ -31,6 +33,7 @@ import { useBTasksStore } from "@/stores/bTasks";
 import { usePathMarksStore } from "@/stores/pathMarks";
 
 export interface PendingSyncListModalProps extends DestroyableProps {
+  librarySetup?: boolean;
   visible?: boolean;
   onClose?: () => void;
   onSyncComplete?: () => void;
@@ -107,6 +110,7 @@ const getMarkTypeColor = (type?: number) => {
 };
 
 const PendingSyncListModal = ({
+  librarySetup,
   visible = true,
   onClose,
   onSyncComplete,
@@ -264,11 +268,13 @@ const PendingSyncListModal = ({
 
   return (
     <Modal
+      {...(librarySetup && libraryDialog)}
       footer={
         <div className="flex items-center justify-between w-full gap-2">
           <div className="flex items-center gap-2">
             <Button
               color="primary"
+              className="bk-rule-save"
               isDisabled={loading || totalPending === 0}
               startContent={<AiOutlineSync />}
               onPress={handleSyncPending}
@@ -321,7 +327,7 @@ const PendingSyncListModal = ({
           groupedMarks.map((group) => (
             <div key={group.path} className="flex flex-col gap-2">
               {/* Path header */}
-              <div className="flex items-center gap-2 px-2 py-1 bg-default-100 rounded-lg">
+              <div className="bk-sync-group flex items-center gap-2 px-2 py-1 bg-default-100 rounded-lg">
                 <span className="text-sm font-medium truncate flex-1" title={group.path}>
                   {group.path}
                 </span>
@@ -343,7 +349,7 @@ const PendingSyncListModal = ({
                   return (
                     <div
                       key={mark.id}
-                      className={`flex items-center gap-2 p-2 rounded-lg border border-default-200 ${
+                      className={`bk-sync-rule flex items-center gap-2 p-2 rounded-lg border border-default-200 ${
                         isPendingDelete ? "opacity-50 line-through" : ""
                       }`}
                     >

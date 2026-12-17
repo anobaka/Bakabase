@@ -26,6 +26,7 @@ import { PathMarkType, PathMarkSyncStatus } from "@/sdk/constants";
 import { usePathMarksStore } from "@/stores/pathMarks";
 
 type Options = {
+  librarySetup?: boolean;
   allMarks: PathMark[];
   onChanged: () => void;
   resolvePath?: (entry: ExplorerEntry) => string | undefined;
@@ -70,6 +71,7 @@ const entryPath = (entry: ExplorerEntry) => entry.path;
 const configurable = () => true;
 
 export function usePathMarkExplorer({
+  librarySetup,
   allMarks,
   onChanged,
   resolvePath = entryPath,
@@ -156,6 +158,7 @@ export function usePathMarkExplorer({
 
   const edit = (mark: PathMark) =>
     createPortal(MarkConfigModal, {
+      librarySetup,
       mark,
       markType: mark.type,
       rootPath: mark.path,
@@ -176,6 +179,7 @@ export function usePathMarkExplorer({
     // A partially successful batch can be retried in the same editor without recreating saved rules.
     const completed = new Set<string>();
     createPortal(MarkConfigModal, {
+      librarySetup,
       markType: type,
       rootPath: paths[0],
       rootPaths: paths,

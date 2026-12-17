@@ -1,0 +1,269 @@
+// Mounted by both setup routes. Keep editor and navigation state in the app.
+.bk-root.bk-library-setup:not(.bk-explorer-inspector) {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  container: library-setup / inline-size;
+}
+
+.bk-library-setup {
+  .bk-library-content {
+    padding: var(--bk-step-4) var(--bk-step-5);
+    gap: var(--bk-step-3);
+    color: var(--bk-text);
+  }
+
+  .bk-library-heading {
+    flex: none;
+    color: var(--bk-ink);
+
+    h2 {
+      font-size: var(--bk-title);
+      font-weight: 670;
+      line-height: 1.4;
+      letter-spacing: -0.015em;
+    }
+  }
+
+  .bk-library-actions {
+    min-width: 0;
+    gap: var(--bk-step-2);
+
+    .bk-btn {
+      height: auto;
+      min-height: var(--bk-height);
+      white-space: normal;
+      line-height: 1.3;
+      font-size: 13px;
+      padding-inline: var(--bk-step-3);
+      font-weight: 560;
+    }
+
+    .bk-btn > svg,
+    .bk-setup-settings svg {
+      width: 17px;
+      height: 17px;
+      flex: none;
+    }
+
+    .bk-setup-settings {
+      min-width: var(--bk-height);
+      height: var(--bk-height);
+      border-radius: var(--bk-radius);
+      border: 1px solid var(--bk-line);
+      background: var(--bk-raised);
+      color: var(--bk-text);
+    }
+
+    .bk-setup-settings:hover {
+      border-color: var(--bk-violet);
+      color: var(--bk-violet);
+    }
+  }
+  .bk-library-intro {
+    color: var(--bk-text);
+
+    p {
+      color: inherit;
+    }
+    .bk-example-toggle {
+      color: var(--bk-violet);
+      font-size: 13px;
+    }
+  }
+
+  .bk-library-guide {
+    border-radius: var(--bk-radius-lg);
+    background: var(--bk-surface);
+    border-color: var(--bk-line);
+    padding: var(--bk-inset);
+    gap: var(--bk-step-4);
+
+    p,
+    span {
+      color: var(--bk-muted);
+    }
+
+    .bk-example-match {
+      color: var(--bk-success);
+      background: color-mix(in srgb, var(--bk-success) 12%, transparent);
+    }
+
+    .bk-example-modes {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 2px;
+      padding: 2px;
+      border-radius: var(--bk-radius);
+      border: 1px solid var(--bk-line);
+      background: var(--bk-bg);
+      .bk-btn {
+        height: auto;
+        min-height: var(--bk-step-6);
+        padding: var(--bk-step-1) var(--bk-step-2);
+        font-size: var(--bk-caption);
+        line-height: 1.4;
+        white-space: normal;
+        border-radius: var(--bk-radius-sm);
+      }
+      .bk-btn[aria-pressed="true"] {
+        color: var(--bk-accent);
+        background: var(--bk-selected);
+      }
+    }
+  }
+
+  .bk-guide-step {
+    --step-tone: var(--bk-success);
+    padding: var(--bk-step-2) var(--bk-step-3);
+    color: var(--bk-ink);
+    background-color: var(--bk-bg);
+    border-radius: var(--bk-radius);
+    border: 1px solid var(--bk-line);
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    &[data-mark-kind="property"] {
+      --step-tone: var(--bk-violet);
+    }
+    &[data-mark-kind="library"] {
+      --step-tone: var(--bk-accent);
+    }
+
+    .bk-guide-icon {
+      display: inline-grid;
+      place-items: center;
+      width: var(--bk-step-6);
+      height: var(--bk-step-6);
+      background-color: color-mix(in srgb, var(--step-tone) 12%, transparent);
+      border-radius: var(--bk-radius-sm);
+      color: var(--step-tone);
+    }
+
+    p {
+      color: var(--bk-text);
+    }
+  }
+
+  .bk-path-warning {
+    flex: none;
+    color: var(--bk-warning);
+    border-color: color-mix(in srgb, var(--bk-warning) 45%, var(--bk-line));
+    background: color-mix(in srgb, var(--bk-warning) 6%, var(--bk-surface));
+    border-radius: var(--bk-radius);
+
+    code {
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+// These dialogs are also launched outside library setup. Their original portals
+// keep the focus trap, save handlers, retry states and destructive confirmations.
+.bk-root.bk-library-dialog {
+  border: 1px solid var(--bk-line);
+  background-color: var(--bk-bg);
+  color: var(--bk-ink);
+  border-radius: var(--bk-radius-lg);
+  box-shadow: var(--bk-shadow);
+
+  [data-slot="header"],
+  [data-slot="footer"] {
+    border-color: var(--bk-line);
+    background: var(--bk-surface);
+    color: var(--bk-ink);
+  }
+
+  [data-slot="header"] {
+    border-radius: var(--bk-radius-lg) var(--bk-radius-lg) 0 0;
+  }
+
+  [data-slot="footer"] {
+    border-radius: 0 0 var(--bk-radius-lg) var(--bk-radius-lg);
+  }
+
+  [data-slot="body"] {
+    background: var(--bk-bg);
+  }
+
+  [data-slot="close-button"] {
+    color: var(--bk-muted);
+  }
+
+  .bk-sync-group,
+  .bk-rule-path {
+    background: var(--bk-raised);
+    color: var(--bk-text);
+    border-color: var(--bk-line);
+    border-radius: var(--bk-radius);
+  }
+
+  .bk-rule-panel,
+  .bk-sync-rule {
+    background-color: var(--bk-surface);
+    color: var(--bk-text);
+    border-color: var(--bk-line);
+    border-radius: var(--bk-radius);
+  }
+
+  .bk-rule-panel h3 {
+    color: var(--bk-ink);
+  }
+  .bk-rule-panel [aria-pressed="true"] {
+    color: var(--bk-accent);
+    border-color: var(--bk-accent);
+    background-color: var(--bk-selected);
+  }
+
+  .bk-rule-matches,
+  .bk-rule-link {
+    background: var(--bk-tint);
+    border-radius: var(--bk-radius);
+    color: var(--bk-violet);
+  }
+
+  .bk-rule-edit-mode [aria-pressed="true"] {
+    background: var(--bk-selected);
+    color: var(--bk-accent);
+  }
+
+  .bk-rule-save {
+    color: var(--bk-action-ink);
+    background: var(--bk-action);
+    font-weight: 650;
+    border-radius: var(--bk-button-radius);
+    &:hover:not(:disabled) {
+      background: var(--bk-action-hover);
+    }
+  }
+}
+
+@container library-setup (max-width: 880px) {
+  .bk-root .bk-library-content {
+    padding: var(--bk-gap);
+    gap: var(--bk-step-2);
+  }
+
+  .bk-root .bk-library-actions {
+    gap: var(--bk-step-1);
+    .bk-btn {
+      font-size: var(--bk-caption);
+      padding-inline: var(--bk-step-2);
+    }
+  }
+}
+
+@container library-setup (max-width: 520px) {
+  .bk-root .bk-library-content {
+    padding: var(--bk-step-2);
+  }
+
+  .bk-library-intro p {
+    line-height: 1.55;
+  }
+
+  .bk-root .bk-library-guide {
+    padding: var(--bk-step-2);
+    gap: var(--bk-step-2);
+  }
+}

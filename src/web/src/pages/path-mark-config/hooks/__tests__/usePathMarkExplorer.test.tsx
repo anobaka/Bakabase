@@ -57,6 +57,29 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("path mark explorer integration", () => {
+  it.each([true, undefined])(
+    "keeps the host appearance for both editor portals without changing the selected path (%s)",
+    (librarySetup) => {
+      const existing = mark(7, path);
+      const { result } = renderHook(() =>
+        usePathMarkExplorer({ allMarks: [existing], librarySetup, onChanged: vi.fn() }),
+      );
+      const props = inspector(
+        result.current.renderInspector({ directory: entry("/other"), selectedEntries: [entry(path)] }),
+      );
+
+      props.actions.edit(existing);
+      props.add(PathMarkType.Property);
+      expect(portal).toHaveBeenCalledTimes(2);
+      for (const [, editor] of portal.mock.calls) {
+        expect(editor.rootPath).toBe(path);
+        expect(editor.librarySetup).toBe(librarySetup);
+      }
+      expect(portal.mock.calls[0][1].mark).toBe(existing);
+      expect(portal.mock.calls[1][1].markType).toBe(PathMarkType.Property);
+    },
+  );
+
   it("resolves virtual keys and shows direct live marks only, preserving POSIX case", () => {
     const direct = mark(1, path, PathMarkType.Property);
     const allMarks = [direct, mark(2, "/Media"), mark(3, "/media/Works"), mark(4, path)];

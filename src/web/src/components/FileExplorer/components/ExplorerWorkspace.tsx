@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { LuFolder, LuPanelRight } from "react-icons/lu";
 import { Button, Modal } from "@/components/bakaui";
 
-interface Props extends ExplorerInspectorContext, Pick<ExplorerPresentation, "renderInspector" | "inspectorLabel" | "getEntryDropProps"> {
+interface Props extends ExplorerInspectorContext, Pick<ExplorerPresentation, "renderInspector" | "inspectorLabel" | "getEntryDropProps" | "inspectorModalProps"> {
   children: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -14,7 +14,7 @@ interface Props extends ExplorerInspectorContext, Pick<ExplorerPresentation, "re
 }
 
 export default function ExplorerWorkspace({
-  children, directory, selectedEntries, renderInspector, inspectorLabel, getEntryDropProps, open, onOpenChange, onInspectDirectory,
+  children, directory, selectedEntries, renderInspector, inspectorLabel, inspectorModalProps, getEntryDropProps, open, onOpenChange, onInspectDirectory,
 }: Props) {
   const { t } = useTranslation();
   const workspace = useRef<HTMLDivElement>(null);
@@ -59,7 +59,7 @@ export default function ExplorerWorkspace({
             <LuPanelRight aria-hidden />{label}
           </Button>
         </div>
-        {open && <Modal size="lg" visible placement="bottom" footer={false} title={label} onClose={() => onOpenChange(false)}>
+        {open && <Modal {...inspectorModalProps} size="lg" visible placement="bottom" footer={false} title={label} onClose={() => onOpenChange(false)}>
           <div className="explorer-inspector-mobile">{content}</div>
         </Modal>}
       </> : (

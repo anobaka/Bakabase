@@ -25,6 +25,8 @@ import GuidedPreview from "./components/GuidedPreview";
 import { useResourceMarkImpact } from "./hooks/useResourceMarkImpact";
 import { usePreview } from "./hooks/usePreview";
 
+import { libraryDialog } from "../../libraryDialog";
+
 import { PathMarkType, PathMarkApplyScope, PathMatchMode } from "@/sdk/constants";
 import {
   Modal,
@@ -58,6 +60,7 @@ function initialConfig(type: PathMarkType, json?: string) {
 }
 
 const MarkConfigModal = ({
+  librarySetup,
   mark,
   markType: initialType,
   allowTypeChange,
@@ -227,6 +230,7 @@ const MarkConfigModal = ({
     <Modal
       defaultVisible
       keepOpenOnFalse
+      {...(librarySetup && libraryDialog)}
       classNames={{
         header: "border-b border-default-200",
         footer: "border-t border-default-200",
@@ -235,6 +239,7 @@ const MarkConfigModal = ({
       footer={{
         actions: ["cancel", "ok"],
         okProps: {
+          className: ids.length ? undefined : "bk-rule-save",
           children: ids.length
             ? t("resourceRule.saveRemove", { count: ids.length })
             : t("common.action.save"),
@@ -258,6 +263,7 @@ const MarkConfigModal = ({
             )}
             <Button
               color="primary"
+              className="bk-rule-link"
               isLoading={syncing}
               size="sm"
               startContent={<SyncOutlined />}
@@ -309,7 +315,7 @@ const MarkConfigModal = ({
           </p>
         )}
         {existingResource && (
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="bk-rule-edit-mode mb-4 flex flex-wrap items-center gap-2">
             <Button
               aria-pressed={!parallel}
               color={!parallel ? "primary" : "default"}
@@ -350,7 +356,7 @@ const MarkConfigModal = ({
             )}
           </div>
         )}
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-divider bg-content1 px-4 py-2">
+        <div className="bk-rule-path mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-divider bg-content1 px-4 py-2">
           <div className="min-w-0 flex-1">
             <div className="mb-1 text-xs text-default-500">
               {t("pathMarkConfig.layout.markPath")}
@@ -377,7 +383,7 @@ const MarkConfigModal = ({
             className={
               picking
                 ? "hidden"
-                : "flex min-w-0 flex-col gap-4 rounded-2xl border border-divider bg-content1 p-4"
+                : "bk-rule-panel flex min-w-0 flex-col gap-4 rounded-2xl border border-divider bg-content1 p-4"
             }
           >
             {undo && (
@@ -407,7 +413,7 @@ const MarkConfigModal = ({
             {markType === PathMarkType.MediaLibrary && (
               <MediaLibraryMarkConfig config={config} t={t} updateConfig={updateConfig} />
             )}
-            <details className="rounded-2xl border border-default-200 bg-content1 p-4">
+            <details className="bk-rule-panel rounded-2xl border border-default-200 bg-content1 p-4">
               <summary className="cursor-pointer text-sm font-medium text-default-600">
                 {t("pathMarkGuide.other")}
               </summary>
@@ -459,7 +465,7 @@ const MarkConfigModal = ({
             </details>
           </div>
           <aside className="min-w-0 lg:sticky lg:top-0">
-            <section className="rounded-2xl border border-divider bg-content1 p-4">
+            <section className="bk-rule-panel rounded-2xl border border-divider bg-content1 p-4">
               <GuidedPreview
                 {...preview}
                 config={config}
@@ -479,7 +485,7 @@ const MarkConfigModal = ({
               !parallel &&
               !picking &&
               preview.error !== "pathMarkGuide.invalidRegex" && (
-                <section className="mt-3 rounded-xl border border-default-200 bg-content1 p-4">
+                <section className="bk-rule-panel mt-3 rounded-xl border border-default-200 bg-content1 p-4">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-semibold">{t("resourceRule.impact")}</h3>
                     <HelpCenterButton concept="old" topic="localResourceHelp" />

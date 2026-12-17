@@ -88,8 +88,8 @@
       }
 
       &.selected {
-        background: hsl(var(--heroui-primary) / 0.1) !important;
-        border-left-color: hsl(var(--heroui-primary)) !important;
+        background: var(--explorer-selected-bg, hsl(var(--heroui-primary) / 0.1)) !important;
+        border-left-color: var(--explorer-selected-border, hsl(var(--heroui-primary))) !important;
         box-shadow: none !important;
       }
 

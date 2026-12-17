@@ -11,6 +11,7 @@ import type {
 } from "@/sdk/constants";
 
 export type MarkConfigModalProps = {
+  librarySetup?: boolean;
   mark?: BakabaseAbstractionsModelsDomainPathMark;
   markType: PathMarkType;
   /** Root path for preview matching (single path) */

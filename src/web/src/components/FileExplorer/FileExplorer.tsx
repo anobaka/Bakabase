@@ -174,7 +174,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
       renderAfterName,
       renderBeforeRightOperations,
       renderExtraContextMenuItems,
-      getEntryBadges, getEntryDropProps, getEntryHighlight, renderInspector, inspectorLabel,
+      getEntryBadges, getEntryDropProps, getEntryHighlight, renderInspector, inspectorLabel, inspectorModalProps,
     },
     ref,
   ) => {
@@ -1182,7 +1182,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
             </Button>
           )}
 
-          <div className="w-px h-5 bg-default-300 mx-1" />
+          <div className="file-explorer-divider w-px h-5 bg-default-300 mx-1" />
 
           <Input
             aria-label={t("fileExplorer.navigation.path")}
@@ -1240,7 +1240,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
             onValueChange={(v) => setFilterInputValue(v)}
           />
 
-          <div className="w-px h-5 bg-default-300 mx-1" />
+          <div className="file-explorer-divider w-px h-5 bg-default-300 mx-1" />
 
           {!directoryPage && <Tooltip content={t<string>("fileExplorer.label.showHiddenFiles")}>
             <Button
@@ -1301,7 +1301,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
         </div>}
         {compact && (
           <div className="file-explorer-commandbar flex min-h-7 shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <div className="flex shrink-0 items-center gap-2 text-xs text-foreground-400">
+            <div className="file-explorer-counts flex shrink-0 items-center gap-2 text-xs text-foreground-400">
               <span className="tabular-nums">
                 {t(
                   filteredChildrenCount === childrenCount
@@ -1311,7 +1311,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
                 )}
               </span>
               {selectedEntries.length > 0 && (
-                <span className="text-primary tabular-nums">
+                <span className="file-explorer-selected text-primary tabular-nums">
                   {t("fileExplorer.selection.selected", { count: selectedEntries.length })}
                 </span>
               )}
@@ -1388,6 +1388,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
           </div>
         )}
         <ExplorerWorkspace renderInspector={renderInspector} inspectorLabel={inspectorLabel}
+          inspectorModalProps={inspectorModalProps}
           getEntryDropProps={getEntryDropProps}
           directory={root.path ? {path: root.path, name: directoryPage?.directoryLabel || root.name || root.path, isDirectory: true} : undefined}
           selectedEntries={renderInspector ? selectedEntries.map(thumbnailEntry) : []}

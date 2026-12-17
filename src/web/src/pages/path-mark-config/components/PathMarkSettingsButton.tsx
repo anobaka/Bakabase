@@ -2,6 +2,8 @@ import { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineSetting } from "react-icons/ai";
 
+import { libraryDialog } from "../libraryDialog";
+
 import { Button, Modal, Checkbox, toast } from "@/components/bakaui";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -9,12 +11,14 @@ import { useResourceOptionsStore } from "@/stores/options";
 import BApi from "@/sdk/BApi";
 
 interface PathMarkSettingsButtonProps {
+  librarySetup?: boolean;
   buttonVariant?: "light" | "solid" | "bordered" | "flat";
   buttonSize?: "sm" | "md";
   className?: string;
 }
 
 const PathMarkSettingsButton = ({
+  librarySetup,
   buttonVariant = "light",
   buttonSize = "sm",
   className,
@@ -102,8 +106,10 @@ const PathMarkSettingsButton = ({
     <>
       <Button
         isIconOnly
+        aria-label={t<string>("pathMarkConfig.modal.settingsTitle")}
         className={className}
         size={buttonSize}
+        title={t<string>("pathMarkConfig.modal.settingsTitle")}
         variant={buttonVariant}
         onPress={() => setVisible(true)}
       >
@@ -112,6 +118,7 @@ const PathMarkSettingsButton = ({
 
       {visible && (
         <Modal
+          {...(librarySetup && libraryDialog)}
           footer={false}
           size="md"
           title={
