@@ -26,6 +26,7 @@ Stdlib only — runs on a bare GitHub Actions runner.
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.request
 from datetime import datetime, timezone
@@ -63,16 +64,19 @@ def build_index(releases: list) -> dict:
         tag = release.get("tag_name")
         if not tag:
             continue
-        entries.append(
-            {
-                "version": version_of(tag),
-                "tag": tag,
-                "name": release.get("name") or tag,
-                "prerelease": bool(release.get("prerelease")),
-                "publishedAt": release.get("published_at") or release.get("created_at"),
-                "htmlUrl": release.get("html_url"),
-            }
-        )
+        entry = {
+            "version": version_of(tag),
+            "tag": tag,
+            "name": release.get("name") or tag,
+            "prerelease": bool(release.get("prerelease")),
+            "publishedAt": release.get("published_at") or release.get("created_at"),
+            "htmlUrl": release.get("html_url"),
+        }
+        # A branch name can move. Only a full commit ID is evidence for mirror matching.
+        target = release.get("target_commitish")
+        if isinstance(target, str) and re.fullmatch(r"[0-9a-fA-F]{40}", target):
+            entry["revision"] = target.lower()
+        entries.append(entry)
 
     # Newest first. Publish date rather than semver: betas and stables of
     # different lines interleave, and users read this as a timeline.
