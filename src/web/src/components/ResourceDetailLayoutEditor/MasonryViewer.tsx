@@ -83,6 +83,7 @@ export function MasonryViewer({ config, renderSection }: Props) {
             key={b.id}
             ref={(el) => registerItem(b.id, el)}
             className="absolute box-border"
+            data-detail-section={b.id}
             style={{
               top: pos?.top ?? 0,
               left: pos?.left ?? 0,

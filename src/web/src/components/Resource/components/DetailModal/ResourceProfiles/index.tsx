@@ -59,8 +59,8 @@ const ResourceProfiles = ({ resourceId, onClose, compact = false }: Props) => {
 
   if (loading) {
     return compact ? (
-      <div className="flex flex-col gap-2 rounded-xl border border-default-200/60 bg-default-50/50 p-3">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-default-500">
+      <div className="bk-detail-association flex flex-col gap-2 rounded-xl border border-default-200/60 bg-default-50/50 p-3">
+        <div className="bk-association-label flex items-center gap-1.5 text-xs font-medium text-default-500">
           <ProfileOutlined />
           <span>{t("resource.label.resourceProfiles")}</span>
         </div>
@@ -101,7 +101,8 @@ const ResourceProfiles = ({ resourceId, onClose, compact = false }: Props) => {
               )}
             >
               <Chip
-                className="cursor-pointer"
+                className="bk-association-chip bk-association-profile cursor-pointer"
+                classNames={{ content: "bk-association-content" }}
                 color="primary"
                 endContent={<RightOutlined className="text-[10px]" />}
                 size="sm"
@@ -119,8 +120,8 @@ const ResourceProfiles = ({ resourceId, onClose, compact = false }: Props) => {
 
   if (compact) {
     return (
-      <div className="flex flex-col gap-2 rounded-xl border border-default-200/60 bg-default-50/50 p-3">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-default-500">
+      <div className="bk-detail-association flex flex-col gap-2 rounded-xl border border-default-200/60 bg-default-50/50 p-3">
+        <div className="bk-association-label flex items-center gap-1.5 text-xs font-medium text-default-500">
           <ProfileOutlined />
           <span>{t("resource.label.resourceProfiles")}</span>
         </div>

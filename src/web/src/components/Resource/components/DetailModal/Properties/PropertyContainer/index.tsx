@@ -87,7 +87,7 @@ const PropertyContainer = (props: PropertyContainerProps) => {
   };
 
   const titleNode = (
-    <div className={`flex min-w-0 items-start gap-2 ${classNames?.name ?? ""}`}>
+    <div className={`bk-property-label flex min-w-0 items-start gap-2 ${classNames?.name ?? ""}`}>
       <div className="min-w-0">
         <BriefProperty
           chipProps={
@@ -98,7 +98,7 @@ const PropertyContainer = (props: PropertyContainerProps) => {
                   className: "h-auto min-w-0 max-w-full px-0",
                   classNames: {
                     content:
-                      "min-w-0 whitespace-normal px-0 text-xs font-medium leading-5 text-default-500 [overflow-wrap:anywhere]",
+                      "bk-property-caption min-w-0 whitespace-normal px-0 text-xs font-medium leading-5 text-default-500 [overflow-wrap:anywhere]",
                     base: "h-auto min-w-0 max-w-full",
                   },
                 }
@@ -109,7 +109,7 @@ const PropertyContainer = (props: PropertyContainerProps) => {
           showPoolChip={false}
         />
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="bk-property-tools flex shrink-0 items-center gap-1">
         {canBindToProfiles && (
           <Tooltip color={"foreground"} content={t("property.bindToProfiles.title")}>
             <button
@@ -127,6 +127,7 @@ const PropertyContainer = (props: PropertyContainerProps) => {
             isIconOnly
             aria-label={t<string>("resource.scopeOrder.editProperty", { name: property.name })}
             className={`h-5 w-5 min-w-5 ${hasOverride ? "text-primary" : "text-default-400 hover:text-primary"}`}
+            data-scope-override={hasOverride || undefined}
             size="sm"
             title={t<string>("property.scopePreference.title")}
             variant="light"
@@ -141,7 +142,7 @@ const PropertyContainer = (props: PropertyContainerProps) => {
 
   if (layout === "vertical") {
     const containerClass = card
-      ? `group group/property flex min-w-0 flex-col gap-1.5 rounded-xl border ${
+      ? `bk-property-card group group/property flex min-w-0 flex-col gap-1.5 rounded-xl border ${
           dashed ? "border-dashed border-default-300/70 bg-default-50/30" : "border-default-200/60 bg-default-50/50"
         } px-3 py-2.5 transition-colors hover:border-default-300/80 hover:bg-default-100/60 focus-within:border-primary/50 focus-within:bg-default-100/60`
       : `group group/property flex min-w-0 flex-col gap-1.5 rounded-lg transition-colors ${hidePropertyName ? "" : "-mx-2 px-2 py-2 hover:bg-default-50/60 focus-within:bg-default-50/60"}`;
@@ -150,7 +151,7 @@ const PropertyContainer = (props: PropertyContainerProps) => {
       <div className={containerClass}>
         {!hidePropertyName && titleNode}
         <div
-          className={`flex min-w-0 max-w-full items-center gap-2 text-sm leading-relaxed text-default-700 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full ${classNames?.value ?? ""}`}
+          className={`bk-property-value flex min-w-0 max-w-full items-center gap-2 text-sm leading-relaxed text-default-700 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full ${classNames?.value ?? ""}`}
         >
           <PropertyValueRenderer
             bizValue={serializeStandardValue(

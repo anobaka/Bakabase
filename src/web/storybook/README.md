@@ -46,7 +46,7 @@ For a custom output directory pass `-o <directory>` to `build-storybook` and ser
 
 ## Page review
 
-The [resource browser checklist](migrations/resource.md) records the first application migration. Keep one checklist for each page as it moves over. The application and Storybook share the SVG files in `src/assets/brand`. Check the full wordmark on both backgrounds and the compact mark with navigation collapsed.
+The [resource browser](migrations/resource.md) and [resource details](migrations/resource-detail.md) checklists record the first two application migrations. Keep one checklist for each page as it moves over. The application and Storybook share the SVG files in `src/assets/brand`. Check the full wordmark on both backgrounds and the compact mark with navigation collapsed.
 
 Start the comparison before changing the application. Record the route and revision, data fixture, device and permission state, viewport and zoom, language, theme, density and active controls. Replay those conditions after the visual change. Capture matching screenshots of the page and any important open menus or dialogs. Use safe sample data and check screenshots for sensitive paths and identifiers.
 

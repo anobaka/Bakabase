@@ -82,13 +82,13 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
         <Card
           isPressable
           aria-label={t<string>("common.label.introduction")}
-          className="w-full cursor-pointer border border-default-200/70 bg-default-50/50 text-left transition-colors hover:bg-default-100/70"
+          className="bk-intro-card w-full cursor-pointer border border-default-200/70 bg-default-50/50 text-left transition-colors hover:bg-default-100/70"
           radius="lg"
           shadow="none"
           onPress={handleOpenDrawer}
         >
           <CardBody className="gap-1.5 p-3">
-            <div className="flex items-center gap-2 text-xs font-medium text-default-500">
+            <div className="bk-intro-label flex items-center gap-2 text-xs font-medium text-default-500">
               <FileTextOutlined aria-hidden className="text-default-400" />
               <span className="flex-1">{t<string>("common.label.introduction")}</span>
               {isTruncated && (
@@ -100,14 +100,14 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
             </div>
             <div
               dangerouslySetInnerHTML={{ __html: introduction }}
-              className={`${contentClassName} line-clamp-2`}
+              className={`bk-intro-content ${contentClassName} line-clamp-2`}
             />
           </CardBody>
         </Card>
       ) : (
         <button
           aria-label={t<string>("common.label.introduction")}
-          className="flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-default-300/70 px-3 py-2 text-left text-xs text-default-400 transition-colors hover:border-primary/60 hover:bg-default-50/70 hover:text-default-700"
+          className="bk-intro-empty flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-default-300/70 px-3 py-2 text-left text-xs text-default-400 transition-colors hover:border-primary/60 hover:bg-default-50/70 hover:text-default-700"
           type="button"
           onClick={handleOpenDrawer}
         >

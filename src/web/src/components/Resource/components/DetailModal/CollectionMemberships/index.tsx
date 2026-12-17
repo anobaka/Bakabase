@@ -103,8 +103,8 @@ const CollectionMemberships: React.FC<Props> = ({ resourceId, onChange, compact 
 
   if (loading) {
     return compact ? (
-      <div className="flex flex-col gap-2 rounded-xl border border-default-200/60 bg-default-50/50 p-3">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-default-500">
+      <div className="bk-detail-association flex flex-col gap-2 rounded-xl border border-default-200/60 bg-default-50/50 p-3">
+        <div className="bk-association-label flex items-center gap-1.5 text-xs font-medium text-default-500">
           <HiOutlineCollection className="text-sm" />
           <span>{t<string>("resource.collections.label")}</span>
         </div>
@@ -133,7 +133,8 @@ const CollectionMemberships: React.FC<Props> = ({ resourceId, onChange, compact 
           return (
             <Chip
               key={id}
-              className="group/colchip"
+              className="bk-association-chip group/colchip"
+              classNames={{ content: "bk-association-content" }}
               endContent={
                 removable ? (
                   <Tooltip content={t<string>("resource.collections.remove")}>
@@ -205,7 +206,7 @@ const CollectionMemberships: React.FC<Props> = ({ resourceId, onChange, compact 
           <Button
             isIconOnly
             aria-label={t<string>("resource.collections.pick")}
-            className="min-w-6 w-6 h-6 rounded-full border border-dashed border-default-300/80 text-default-500 hover:border-primary hover:text-primary"
+            className="bk-association-add min-w-6 w-6 h-6 rounded-full border border-dashed border-default-300/80 text-default-500 hover:border-primary hover:text-primary"
             isDisabled={available.length === 0}
             size="sm"
             variant="light"
@@ -240,8 +241,8 @@ const CollectionMemberships: React.FC<Props> = ({ resourceId, onChange, compact 
 
   if (compact) {
     return (
-      <div className="flex flex-col gap-2 rounded-xl border border-default-200/60 bg-default-50/50 p-3">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-default-500">
+      <div className="bk-detail-association flex flex-col gap-2 rounded-xl border border-default-200/60 bg-default-50/50 p-3">
+        <div className="bk-association-label flex items-center gap-1.5 text-xs font-medium text-default-500">
           <HiOutlineCollection className="text-sm" />
           <span>{t<string>("resource.collections.label")}</span>
         </div>
