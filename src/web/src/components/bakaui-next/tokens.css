@@ -1,0 +1,162 @@
+/* Design primitives live only on a BakaUI Next root. */
+.bk-root {
+  --bk-lime: #baf600;
+  --bk-glow: #a84cf7;
+  --bk-night-950: #0e0d19;
+  --bk-night-900: #161521;
+  --bk-night-800: #211f30;
+  --bk-snow: #f8f7ff;
+  --bk-mono: "SFMono-Regular", Menlo, Consolas, monospace;
+  --bk-font:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --bk-step-1: 4px;
+  --bk-step-2: 8px;
+  --bk-step-3: 12px;
+  --bk-step-4: 16px;
+  --bk-step-5: 20px;
+  --bk-step-6: 24px;
+  --bk-step-8: 32px;
+  --bk-caption: 12px;
+  --bk-body: 14px;
+  --bk-title: 20px;
+  --bk-heading: 28px;
+  --bk-radius-sm: 5px;
+  --bk-radius: 8px;
+  --bk-radius-lg: 12px;
+  --bk-motion: 140ms;
+  --bk-pixel-cut: polygon(
+    0 5px,
+    3px 5px,
+    3px 2px,
+    6px 2px,
+    6px 0,
+    calc(100% - 6px) 0,
+    calc(100% - 6px) 2px,
+    calc(100% - 3px) 2px,
+    calc(100% - 3px) 5px,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 3px) calc(100% - 5px),
+    calc(100% - 3px) calc(100% - 2px),
+    calc(100% - 6px) calc(100% - 2px),
+    calc(100% - 6px) 100%,
+    6px 100%,
+    6px calc(100% - 2px),
+    3px calc(100% - 2px),
+    3px calc(100% - 5px),
+    0 calc(100% - 5px)
+  );
+  font: 400 var(--bk-body) / 1.5 var(--bk-font);
+  color: var(--bk-ink);
+  background-color: var(--bk-bg);
+  -webkit-font-smoothing: antialiased;
+  min-width: 0;
+}
+.bk-root[data-bk-theme="dark"] {
+  color-scheme: dark;
+  --bk-bg: var(--bk-night-950);
+  --bk-surface: var(--bk-night-900);
+  --bk-raised: var(--bk-night-800);
+  --bk-ink: var(--bk-snow);
+  --bk-text: #cdcbdd;
+  --bk-muted: #aaa7c0;
+  --bk-line: #38354e;
+  --bk-tint: #332647;
+  --bk-violet: #c49aff;
+  --bk-accent: var(--bk-lime);
+  --bk-selected: #29351c;
+  --bk-danger: #ff8fa6;
+  --bk-success: #58e4bd;
+  --bk-warning: #ffcf66;
+  --bk-focus: #ceacff;
+  --bk-track: #55516b;
+  --bk-shadow: 0 18px 64px #02010a66;
+}
+.bk-root[data-bk-theme="light"] {
+  color-scheme: light;
+  --bk-bg: #f3f3fa;
+  --bk-surface: #fff;
+  --bk-raised: #eeecfa;
+  --bk-ink: #1c1932;
+  --bk-text: #433e5a;
+  --bk-muted: #68637f;
+  --bk-line: #d9d6e8;
+  --bk-tint: #eee4ff;
+  --bk-violet: #7225be;
+  --bk-accent: #631db2;
+  --bk-selected: #ede2ff;
+  --bk-danger: #b11844;
+  --bk-success: #006347;
+  --bk-warning: #905600;
+  --bk-focus: #7121cb;
+  --bk-track: #827e99;
+  --bk-shadow: 0 18px 60px #24134121;
+}
+.bk-root[data-bk-density="compact"] {
+  --bk-height: 30px;
+  --bk-gap: 8px;
+  --bk-inset: 10px;
+}
+.bk-root[data-bk-density="standard"] {
+  --bk-height: 36px;
+  --bk-gap: 12px;
+  --bk-inset: 14px;
+}
+.bk-root[data-bk-density="comfortable"] {
+  --bk-height: 44px;
+  --bk-gap: 16px;
+  --bk-inset: 18px;
+}
+.bk-root[data-bk-theme] {
+  --bk-action: var(--bk-lime);
+  --bk-action-ink: #141707;
+  --bk-action-hover: #caff2b;
+  --bk-field-height: var(--bk-height);
+  --bk-field-border: var(--bk-track);
+  --bk-button-radius: var(--bk-radius);
+  --bk-overlay: var(--bk-surface);
+}
+.bk-root,
+.bk-root *,
+.bk-root *::before,
+.bk-root *::after {
+  box-sizing: border-box;
+}
+.bk-root :where(h1, h2, h3, h4, p, ul, ol, figure, dl, dd) {
+  margin: 0;
+}
+.bk-root :where(button, input, textarea) {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+.bk-root :where(button:not(:disabled), summary) {
+  cursor: pointer;
+}
+.bk-root :where(svg) {
+  vertical-align: middle;
+  flex: none;
+}
+.bk-root :where(img) {
+  max-width: 100%;
+}
+.bk-root :where(a) {
+  color: var(--bk-accent);
+}
+.bk-root ::selection {
+  background: var(--bk-action);
+  color: var(--bk-action-ink);
+}
+.bk-root :focus-visible {
+  outline: 2px solid var(--bk-focus);
+  outline-offset: 3px;
+}
+.bk-root [data-bk-portal] {
+  position: static;
+  overflow: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bk-root[data-bk-density] {
+    --bk-motion: 0ms;
+  }
+}

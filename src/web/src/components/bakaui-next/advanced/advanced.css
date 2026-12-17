@@ -1,0 +1,398 @@
+/* Only target the public slot classes and state attributes set by these adapters.
+   Keep selectors scoped so they also work in the local overlay host. */
+.bk-root .bk-select-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+.bk-root .bk-select {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 6px;
+  font-size: inherit;
+}
+.bk-root .bk-select-main {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.bk-root .bk-select-label {
+  position: static;
+  transform: none;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--bk-text);
+  font-weight: 550;
+}
+.bk-root .bk-select-trigger {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: var(--bk-field-height);
+  min-height: 0;
+  padding: 0 12px;
+  cursor: pointer;
+  color: var(--bk-ink);
+  font: inherit;
+  text-align: start;
+  background: var(--bk-surface);
+  border: 1px solid var(--bk-field-border);
+  border-radius: var(--bk-radius);
+  box-shadow: none;
+}
+.bk-root .bk-select-trigger:is([data-hover="true"], [data-open="true"]) {
+  border-color: var(--bk-violet);
+}
+.bk-root .bk-select[data-invalid="true"] .bk-select-trigger {
+  border-color: var(--bk-danger);
+}
+.bk-root .bk-select-inner {
+  padding: 0;
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: block;
+}
+.bk-root .bk-select-value {
+  display: block;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.bk-root .bk-select:not([data-has-value="true"]) .bk-select-value {
+  color: var(--bk-muted);
+}
+.bk-root .bk-select-chevron {
+  position: static;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--bk-muted);
+}
+.bk-root .bk-select-chevron[data-open="true"] {
+  transform: rotate(180deg);
+}
+.bk-root .bk-select-helper {
+  padding: 0;
+}
+.bk-root .bk-select-error,
+.bk-root .bk-dialog-error {
+  font-size: 0.92em;
+  color: var(--bk-danger);
+}
+.bk-root .bk-select-menu,
+.bk-root .bk-popover,
+.bk-root .bk-tooltip {
+  box-sizing: border-box;
+  display: block;
+  background: var(--bk-overlay);
+  color: var(--bk-ink);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius);
+  box-shadow: var(--bk-shadow);
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.bk-root .bk-select-menu {
+  padding: 4px;
+}
+.bk-root .bk-select-scroll {
+  max-height: min(275px, 48dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.bk-root .bk-select-options {
+  display: block;
+  padding: 0;
+  width: 100%;
+}
+.bk-root .bk-select-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.bk-root .bk-select-empty {
+  color: var(--bk-muted);
+  padding: var(--bk-gap);
+}
+.bk-root .bk-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bk-gap);
+  min-height: var(--bk-height);
+  padding: 6px 10px;
+  border-radius: calc(var(--bk-radius) - 2px);
+  font: inherit;
+  color: var(--bk-text);
+  white-space: normal;
+  cursor: pointer;
+}
+.bk-root .bk-option-title {
+  flex: 1;
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bk-root .bk-option-check {
+  height: 16px;
+  display: grid;
+  place-content: center;
+  width: 16px;
+  flex: none;
+}
+.bk-root .bk-select-option:is([data-hover="true"], [data-focus="true"]) {
+  background: var(--bk-raised);
+  color: var(--bk-ink);
+}
+.bk-root .bk-select-option[data-selected="true"] {
+  background: var(--bk-tint);
+  color: var(--bk-violet);
+  font-weight: 620;
+}
+.bk-root .bk-popover {
+  padding: var(--bk-gap);
+  width: min(296px, calc(100vw - 32px));
+  max-height: min(520px, 70dvh);
+  overflow: auto;
+}
+.bk-root .bk-tooltip {
+  max-width: min(280px, calc(100vw - 30px));
+  padding: 7px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  background: var(--bk-ink);
+  color: var(--bk-bg);
+}
+.bk-root .bk-dialog-scrim,
+.bk-root .bk-dialog-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  width: 100%;
+  height: 100%;
+}
+.bk-root .bk-dialog-scrim {
+  background: rgb(7 6 21 / 0.65);
+  backdrop-filter: blur(5px);
+}
+.bk-root .bk-dialog-wrap {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  height: var(--visual-viewport-height, 100dvh);
+  z-index: 1101;
+}
+.bk-root .bk-dialog {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 32px);
+  background: var(--bk-overlay);
+  color: var(--bk-ink);
+  border-radius: calc(var(--bk-radius) + 4px);
+  border: 1px solid var(--bk-line);
+  box-shadow: var(--bk-shadow);
+  overflow: visible;
+  outline: none;
+}
+.bk-root .bk-dialog-heading,
+.bk-root .bk-dialog-body,
+.bk-root .bk-dialog-actions {
+  display: flex;
+  align-items: center;
+  padding: calc(var(--bk-gap) + 5px) calc(var(--bk-gap) + 8px);
+  gap: var(--bk-gap);
+}
+.bk-root .bk-dialog-heading {
+  color: var(--bk-ink);
+  font-size: 1.16em;
+  line-height: 1.5;
+  font-weight: 680;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--bk-line);
+}
+.bk-root .bk-dialog-heading::before {
+  content: "";
+  display: block;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  background: var(--bk-violet);
+  clip-path: polygon(
+    33% 0,
+    67% 0,
+    67% 33%,
+    100% 33%,
+    100% 67%,
+    67% 67%,
+    67% 100%,
+    33% 100%,
+    33% 67%,
+    0 67%,
+    0 33%,
+    33% 33%
+  );
+}
+.bk-root .bk-dialog-portal {
+  position: static;
+  overflow: visible;
+}
+.bk-root .bk-dialog-body {
+  flex-direction: column;
+  align-items: stretch;
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  color: var(--bk-text);
+  line-height: 1.65;
+}
+.bk-root .bk-dialog-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--bk-line);
+}
+.bk-root .bk-tabs {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+}
+.bk-root .bk-tab-list {
+  align-items: center;
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  max-width: 100%;
+  width: max-content;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-radius: var(--bk-radius);
+  background: var(--bk-bg);
+  border: 1px solid var(--bk-line);
+}
+.bk-root .bk-tab,
+.bk-root .bk-accordion-trigger {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bk-gap);
+  border: 0;
+  background: transparent;
+  color: var(--bk-text);
+  font: inherit;
+  height: auto;
+  min-height: var(--bk-height);
+  padding: 5px 13px;
+  border-radius: calc(var(--bk-radius) - 3px);
+}
+.bk-root .bk-tab {
+  white-space: nowrap;
+  flex: 0 0 auto;
+  width: auto;
+}
+.bk-root .bk-tab-label {
+  font: inherit;
+  color: inherit;
+}
+.bk-root .bk-tab[data-selected="true"] {
+  background: var(--bk-tint);
+  color: var(--bk-violet);
+  font-weight: 650;
+}
+.bk-root .bk-tab-panel {
+  padding: var(--bk-gap) 0 0;
+  color: var(--bk-text);
+}
+.bk-root .bk-accordion {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  min-width: 0;
+}
+.bk-root .bk-accordion-item {
+  margin: 0;
+  border-bottom: 1px solid var(--bk-line);
+  min-width: 0;
+}
+.bk-root .bk-accordion-heading {
+  font: inherit;
+  margin: 0;
+}
+.bk-root .bk-accordion-trigger {
+  justify-content: space-between;
+  text-align: start;
+  font-weight: 610;
+  width: 100%;
+  padding: var(--bk-gap) 3px;
+}
+.bk-root .bk-accordion-caption {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+.bk-root .bk-accordion-title {
+  display: block;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.bk-root .bk-accordion-icon {
+  color: var(--bk-muted);
+  flex: none;
+}
+.bk-root .bk-accordion-icon[data-open="true"] {
+  transform: rotate(180deg);
+  color: var(--bk-accent);
+}
+.bk-root .bk-accordion-content {
+  padding: 0 3px var(--bk-gap);
+  color: var(--bk-text);
+  line-height: 1.65;
+}
+.bk-root :is(.bk-tab, .bk-accordion-trigger)[data-hover="true"]:not([data-disabled="true"]) {
+  color: var(--bk-accent);
+}
+.bk-root
+  :is(.bk-tab, .bk-accordion-trigger, .bk-select-trigger, .bk-select-option)[data-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.bk-root
+  :is(
+    .bk-tab,
+    .bk-tab-panel,
+    .bk-accordion-trigger,
+    .bk-select-trigger,
+    .bk-select-option
+  )[data-focus-visible="true"] {
+  outline: 2px solid var(--bk-focus);
+  outline-offset: -2px;
+}
+/* The v2 trigger's optional underline is a flex item when host utilities
+   are present. This design paints its border directly on the trigger. */
+.bk-root .bk-select-trigger::after {
+  content: none;
+}

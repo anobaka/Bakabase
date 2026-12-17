@@ -26,6 +26,7 @@ export default defineConfig([globalIgnores([
     "**/*.css",
     "**/.changeset",
     "**/dist",
+    "storybook-static/**",
     "esm/*",
     "public/*",
     "tests/*",
@@ -159,6 +160,10 @@ export default defineConfig([globalIgnores([
             fixMixedExportsWithInlineTypeSpecifier: true, // 自动拆分类型导出
         }],
     },
+}, {
+    files: [".storybook/**/*.ts", ".storybook/**/*.tsx", "storybook/**/*.ts", "storybook/**/*.tsx"],
+    languageOptions: {parserOptions: {project: "./tsconfig.storybook.json"}},
+    rules: { "@next/next/no-img-element": "off" },
 }, {
     files: ["vite.qa-post-parser.config.ts"],
     languageOptions: {

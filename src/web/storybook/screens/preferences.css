@@ -1,0 +1,173 @@
+.bk-root .bk-prefs {
+  max-width: 1130px;
+  margin-inline: auto;
+  padding: clamp(18px, 3.2vw, 48px);
+  color: var(--bk-ink);
+  container: prefs / inline-size;
+}
+.bk-root .bk-prefs-heading,
+.bk-root .bk-prefs-row,
+.bk-root .bk-prefs-footer,
+.bk-root .bk-prefs-section h2,
+.bk-root .bk-prefs-property strong,
+.bk-root .bk-prefs-property > div,
+.bk-root .bk-prefs-tags {
+  display: flex;
+  align-items: center;
+  gap: var(--bk-gap);
+}
+.bk-root .bk-prefs-heading,
+.bk-root .bk-prefs-row,
+.bk-root .bk-prefs-footer {
+  justify-content: space-between;
+}
+.bk-root .bk-prefs-heading {
+  margin-bottom: 26px;
+  flex-wrap: wrap;
+}
+.bk-root .bk-prefs h1 {
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+.bk-root .bk-prefs p,
+.bk-root .bk-prefs-tip {
+  font-size: 13px;
+  color: var(--bk-muted);
+  margin-top: 5px;
+  line-height: 1.6;
+}
+.bk-root .bk-prefs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28%;
+  align-items: start;
+  gap: calc(2 * var(--bk-gap));
+}
+.bk-root .bk-prefs-main {
+  display: grid;
+  gap: calc(var(--bk-gap) * 1.5);
+  min-width: 0;
+}
+.bk-root .bk-prefs-section,
+.bk-root .bk-prefs-preview {
+  border: 1px solid var(--bk-line);
+  background: var(--bk-surface);
+  border-radius: var(--bk-radius-lg);
+}
+.bk-root .bk-prefs h2 {
+  font-size: 18px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+}
+.bk-root .bk-prefs-section h2 {
+  padding: var(--bk-inset) calc(var(--bk-inset) + 5px);
+  border-bottom: 1px solid var(--bk-line);
+}
+.bk-root .bk-prefs-section h2 svg,
+.bk-root .bk-prefs-property strong svg {
+  color: var(--bk-violet);
+  font-size: 18px;
+}
+.bk-root .bk-prefs-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--bk-gap) * 1.4);
+  padding: calc(var(--bk-inset) + 5px);
+}
+.bk-root .bk-prefs-preview {
+  overflow: hidden;
+}
+.bk-root .bk-prefs-preview > div:last-child {
+  padding: var(--bk-inset);
+}
+.bk-root .bk-prefs-preview h2 {
+  margin-bottom: var(--bk-gap);
+}
+.bk-root .bk-prefs-picture {
+  aspect-ratio: 1.38;
+  background-size: cover;
+  background-position: 89% 50%;
+}
+.bk-root .bk-prefs-footer {
+  flex-wrap: wrap;
+}
+.bk-root .bk-prefs-footer span:first-child {
+  margin-right: auto;
+  color: var(--bk-muted);
+  font-size: 13px;
+}
+.bk-root .bk-prefs-footer span svg,
+.bk-root .bk-prefs p[role="status"] {
+  color: var(--bk-success);
+}
+.bk-root .bk-prefs-property {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 2fr) auto;
+  gap: var(--bk-gap);
+  align-items: center;
+  padding: calc(1.4 * var(--bk-inset));
+}
+.bk-root .bk-prefs-property + .bk-prefs-property {
+  border-top: 1px solid var(--bk-line);
+}
+.bk-root .bk-prefs-property > span {
+  color: var(--bk-muted);
+  font-size: 13px;
+}
+.bk-root .bk-prefs-property strong,
+.bk-root .bk-prefs-property > div > span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.bk-root .bk-prefs-property > div,
+.bk-root .bk-prefs-tags {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bk-root .bk-prefs-tags button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  height: auto;
+  min-height: var(--bk-height);
+  padding-block: 6px;
+  white-space: normal;
+}
+.bk-root .bk-prefs-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+.bk-root .bk-prefs-add button {
+  margin-top: 26px;
+}
+@container prefs (max-width:720px) {
+  .bk-root .bk-prefs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bk-root .bk-prefs-picture {
+    aspect-ratio: 3;
+  }
+  .bk-root .bk-prefs-property {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: var(--bk-inset);
+  }
+  .bk-root .bk-prefs-property > div {
+    grid-column: 1/-1;
+  }
+  .bk-root .bk-prefs-property > button {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .bk-root .bk-prefs-footer span:first-child {
+    width: 100%;
+  }
+}
+.bk-root .bk-prefs-row > div {
+  min-width: 0;
+  flex: 1;
+}
+.bk-root .bk-prefs-row > label {
+  flex: none;
+}

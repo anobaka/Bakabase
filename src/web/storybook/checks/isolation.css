@@ -1,0 +1,25 @@
+.bk-root .bk-lab-isolation {
+  max-width: 1050px;
+}
+.bk-root .bk-lab-isolation code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.bk-root .bk-lab-isolation li {
+  margin-left: 1em;
+}
+.bk-root .bk-lab-isolation .bk-panel {
+  min-width: 0;
+}
+.bk-root .bk-measure {
+  align-items: start;
+}
+.bk-root .bk-measure * {
+  transition: none !important;
+  animation: none !important;
+}
+html:has(style[data-bk-host-test]) body {
+  overflow: auto;
+  height: auto;
+  width: auto;
+}

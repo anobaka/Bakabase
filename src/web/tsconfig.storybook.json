@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node", "vite/client"], "lib": ["ES2022", "DOM", "DOM.Iterable"] },
+  "include": [
+    ".storybook/**/*.ts",
+    ".storybook/**/*.tsx",
+    "storybook/**/*",
+    "src/components/bakaui-next/**/*"
+  ],
+  "exclude": ["**/*.test.*", "**/__tests__/**"]
+}

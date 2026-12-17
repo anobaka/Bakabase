@@ -1,0 +1,103 @@
+.bk-root .bk-impl-list {
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius-lg);
+  background: var(--bk-surface);
+}
+.bk-root .bk-impl-list > div {
+  display: grid;
+  grid-template-columns: minmax(165px, 0.85fr) minmax(155px, 1.1fr) 1.65fr;
+  align-items: center;
+  gap: var(--bk-gap);
+  padding: var(--bk-inset) 20px;
+}
+.bk-root .bk-impl-list > div + div {
+  border-top: 1px solid var(--bk-line);
+}
+.bk-root .bk-impl-list a {
+  display: flex;
+  align-items: center;
+  font-weight: 680;
+  font-size: 15px;
+  gap: 6px;
+  color: var(--bk-ink);
+  text-decoration: none;
+  margin-bottom: 6px;
+}
+.bk-root .bk-impl-list a:hover {
+  color: var(--bk-accent);
+}
+.bk-root .bk-impl-list p {
+  color: var(--bk-text);
+}
+.bk-root .bk-impl-list code,
+.bk-root .bk-swatch code,
+.bk-root .bk-panel code {
+  display: block;
+  color: var(--bk-muted);
+  font: 12px/1.6 var(--bk-mono);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.bk-root .bk-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: var(--bk-gap);
+}
+.bk-root .bk-swatch {
+  border: 1px solid var(--bk-line);
+  background: var(--bk-surface);
+  padding: 12px;
+  border-radius: var(--bk-radius);
+}
+.bk-root .bk-swatch > div {
+  height: 74px;
+  border-radius: var(--bk-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--bk-line);
+  margin-bottom: 12px;
+}
+.bk-root .bk-swatch strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.bk-root .bk-scale-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bk-gap);
+  align-items: center;
+  padding: var(--bk-inset);
+}
+.bk-root .bk-scale-row code {
+  width: 110px;
+  color: var(--bk-text);
+}
+.bk-root .bk-scale-row .bk-field {
+  flex: 1 1 150px;
+}
+.bk-root .bk-shape {
+  padding: 12px;
+  background: var(--bk-tint);
+  color: var(--bk-violet);
+}
+.bk-root .bk-id-preview {
+  display: grid;
+  gap: 30px;
+  padding: 10px;
+}
+.bk-root .bk-icon-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 24px;
+}
+.bk-root .bk-icon-list > div {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+.bk-root .bk-icon-list img {
+  image-rendering: pixelated;
+}
+@media (max-width: 740px) {
+  .bk-root .bk-impl-list > div {
+    grid-template-columns: 1fr;
+  }
+}
