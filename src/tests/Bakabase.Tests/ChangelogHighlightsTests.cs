@@ -240,4 +240,57 @@ public sealed class ChangelogHighlightsTests
         Assert.IsNull(await service.GetIllustrationAsync("cover", default));
         Assert.IsNull(await service.GetIllustrationAsync("changelog", default));
     }
+
+    [TestMethod]
+    public async Task GalleryOnlyServesFilesNamedInTheCurrentManifest()
+    {
+        _override = "http://127.0.0.1:8123/releases/";
+        var requests = new List<string>();
+        const string fields = """
+            "publicVersion":"2.5.0-beta.70",
+            "gallery":[["wide.png","宽屏","Wide"],["phone.webp","手机","Phone"],
+                       ["../a.png","bad","bad"],["a.png\n","bad","bad"],["https://example.org/a.png","bad","bad"],
+                       ["x.svg","bad","bad"],["bad.png","bad",null],["a/b.png","bad","bad"]],
+            """;
+        using var http = new HttpClient(new Handler(request =>
+        {
+            requests.Add(request.RequestUri!.AbsoluteUri);
+            var feed = request.RequestUri.AbsoluteUri.Contains("8123", StringComparison.Ordinal)
+                ? Manifest.Insert(2, fields) : Manifest;
+            return Task.FromResult(request.RequestUri.AbsolutePath.EndsWith(".json", StringComparison.Ordinal)
+                ? Json(feed) : new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])
+                });
+        }));
+        var service = Create(http);
+        var row = (await service.GetAsync(default))!.Releases.Single();
+        Assert.AreEqual("2.5.0-beta.70", row.PublicVersion);
+        Assert.AreEqual(2, row.Gallery.Count);
+        CollectionAssert.AreEqual(new[]{"宽屏","Wide"}, row.Gallery[0].Caption);
+        Assert.AreEqual("gallery:wide.png", row.Gallery[0].Key);
+        foreach(var key in new[]{"gallery:other.png","gallery:../a.png","gallery:bad.png","gallery:a.png\n"})
+            Assert.IsNull(await service.GetIllustrationAsync(key,default));
+        Assert.AreEqual(1, requests.Count);
+        var image = await service.GetIllustrationAsync(row.Gallery[0].Key,default);
+        Assert.IsNotNull(image);
+        Assert.AreEqual("http://127.0.0.1:8123/releases/changelogs/site/imgs/v25/wide.png",requests.Last());
+        _override = null;
+        Assert.IsNull(await service.GetIllustrationAsync(row.Gallery[0].Key,default));
+        Assert.AreEqual(3, requests.Count);
+    }
+
+    [TestMethod]
+    public async Task ExcessiveGalleryAndBadVersionMappingCannotReplaceTheOriginalText()
+    {
+        var rows = string.Join(",",Enumerable.Repeat("""["a.png","图","Image"]""",9));
+        var data=Manifest.Insert(2, $"\"gallery\":[{rows}],\"publicVersion\":\"../fail\",");
+        _override = "https://mirror.example/";
+        using var http = new HttpClient(new Handler(_ => Task.FromResult(Json(data))));
+        var release = (await Create(http).GetAsync(default))!.Releases.Single();
+        Assert.AreEqual(0,release.Gallery.Count);
+        Assert.IsNull(release.PublicVersion);
+        Assert.AreEqual("Title",release.Title[1]);
+    }
+
 }

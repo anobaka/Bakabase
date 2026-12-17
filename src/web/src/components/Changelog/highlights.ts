@@ -18,6 +18,8 @@ export type Release = {
   demo?: "collection" | "copy" | "marks" | "devices" | "changelog";
   changes: { issue: number; title: Pair; body: Pair }[];
   official: boolean;
+  publicVersion?: string;
+  gallery?: { key: ArtworkKey; caption: Pair }[];
 };
 
 export type ArtworkKey =
@@ -31,7 +33,8 @@ export type ArtworkKey =
   | "map-en"
   | "downloads"
   | "seasons"
-  | "changelog";
+  | "changelog"
+  | `gallery:${string}`;
 
 export const artUrl = (key: ArtworkKey) => BApi.changelog.getChangelogIllustrationUrl({ key });
 

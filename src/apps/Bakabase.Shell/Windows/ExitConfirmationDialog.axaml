@@ -61,11 +61,7 @@
 
             <!-- Header: app mark + heading + one line of explanation. -->
             <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
-                <!--
-                    favicon.png has no alpha channel, so on a dark background it would read as
-                    a bare white square. Clipping it into a rounded tile with a hairline border
-                    and a soft shadow turns that into a deliberate app mark in both themes.
-                -->
+                <!-- Clip the opaque app icon to the same rounded tile in both themes. -->
                 <Border
                     Grid.Column="0"
                     Width="44"

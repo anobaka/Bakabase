@@ -138,3 +138,34 @@ it("expands one change at a time even with repeated issue numbers, linking only 
   fireEvent.click(button("第二条"));
   expect(screen.queryByText("第二条详情")).toBeNull();
 });
+
+it("switches gallery frames on demand, retries a failed picture and keeps the current caption", async () => {
+  const story: Release = {
+    ...release,
+    gallery: [
+      { key: "gallery:wide.png", caption: ["宽屏", "Wide"] },
+      { key: "gallery:phone.webp", caption: ["手机", "Phone"] },
+    ],
+  };
+  const view = render(<Art r={story} />);
+  const group = screen.getByRole("group", { name: "releaseUI.gallery" });
+
+  expect(screen.getByAltText("Wide")).toHaveAttribute(
+    "src",
+    "/changelog/illustration?key=gallery:wide.png",
+  );
+  expect(screen.queryByAltText("Phone")).toBeNull();
+  fireEvent.click(within(group).getByRole("button", { name: "Phone" }));
+  expect(screen.queryByAltText("Wide")).toBeNull();
+  fireEvent.error(screen.getByAltText("Phone"));
+  fireEvent.click(button("common.action.retry"));
+  expect(screen.getByAltText("Phone")).toHaveAttribute(
+    "src",
+    "/changelog/illustration?key=gallery:phone.webp",
+  );
+  locale.language = "zh-CN";
+  view.rerender(<Art r={story} />);
+  expect(screen.getByAltText("手机")).toBeVisible();
+  fireEvent.click(button("releaseUI.screenshot"));
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+});

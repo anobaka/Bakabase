@@ -36,6 +36,8 @@ jobs:
           fetch-depth: 2
       - name: Verify CI helpers
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Check release archive tools
+        run: python3 -m unittest discover -s scripts/changelog -p 'test_*.py'
       - name: Select affected suites
         id: plan
         env:

@@ -12040,6 +12040,8 @@ export interface BakabaseServiceModelsViewChangelogHighlightViewModel {
   intro: string[];
   demo?: string;
   changes: BakabaseServiceModelsViewChangelogChangeViewModel[];
+  gallery: BakabaseServiceModelsViewChangelogShotViewModel[];
+  publicVersion?: string;
 }
 
 export interface BakabaseServiceModelsViewChangelogHighlightsViewModel {
@@ -12071,6 +12073,11 @@ export interface BakabaseServiceModelsViewChangelogReleaseViewModel {
   /** @format date-time */
   publishedAt?: string;
   htmlUrl?: string;
+}
+
+export interface BakabaseServiceModelsViewChangelogShotViewModel {
+  key: string;
+  caption: string[];
 }
 
 export interface BakabaseServiceModelsViewChangelogViewModel {

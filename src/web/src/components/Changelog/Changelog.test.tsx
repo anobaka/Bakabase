@@ -223,3 +223,20 @@ it("retries a missing release once instead of permanently losing or repeatedly o
   expect(await findWhatsNew()).toBeNull();
   expect(api.highlights).toHaveBeenCalledTimes(2);
 });
+
+it("links an explicitly mapped private build to its public version without enabling actions", async () => {
+  api.highlights.mockResolvedValue({
+    data: { official: false, releases: [{ ...story, publicVersion: previous }] },
+  });
+  render(<ChangelogModal visible version={current} onTry={vi.fn()} />);
+  await screen.findByText("Album example");
+  expect(screen.queryByText("releaseUI.try")).toBeNull();
+  expect(screen.getByRole("link", { name: "releaseUI.web" })).toHaveAttribute(
+    "href",
+    "https://www.bakabase.com/changelog/?lang=en#" + previous,
+  );
+  expect(screen.getByRole("link", { name: "releaseUI.github" })).toHaveAttribute(
+    "href",
+    "https://github.com/anobaka/Bakabase/releases/tag/v" + previous,
+  );
+});
