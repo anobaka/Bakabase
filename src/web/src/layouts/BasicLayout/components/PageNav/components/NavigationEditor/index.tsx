@@ -46,8 +46,8 @@ import {
   setNavigationNodeHidden,
 } from "../AntdMenu/navigationLayout";
 
-import { Chip, Input, Modal, Select, Tooltip } from "@/components/bakaui";
-import { Button } from "@/components/bakaui-next/base";
+import { Chip, Modal, Select, Tooltip } from "@/components/bakaui";
+import { Button, Input } from "@/components/bakaui-next/base";
 import "@/components/bakaui-next/tokens.css";
 import "./appearance.scss";
 
@@ -181,17 +181,12 @@ const NavigationRow = ({
             <Input
               ref={nameInput}
               aria-label={t("navigationEditor.directoryName.label", { name: label })}
-              classNames={{
-                inputWrapper: "nav-editor-input h-8 min-h-8 shadow-none",
-                input: "text-sm font-medium",
-              }}
-              errorMessage={invalidName ? t("navigationEditor.directoryName.error") : undefined}
+              className="nav-editor-input"
+              errorMessage={invalidName ? <span role="alert">{t("navigationEditor.directoryName.error")}</span> : undefined}
               isDisabled={saving}
               isInvalid={invalidName}
               maxLength={MAXIMUM_DIRECTORY_NAME}
-              size="sm"
               value={label}
-              variant="flat"
               onValueChange={onName}
             />
           ) : (

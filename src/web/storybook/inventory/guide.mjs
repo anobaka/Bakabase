@@ -27,11 +27,20 @@ export const guide = [
     "语义色由 HeroUI 提供。分别检查错误、警告和成功消息，避免与品牌绿混淆。",
     "HeroUI supplies semantic colors. Check errors, warnings and success notices separately from lime brand accents.",
   ),
+  wrapper(
+    "Autocomplete",
+    "Autocomplete",
+    "light",
+    "high",
+    "通过公开的浮层插槽接入工作区主题。保留原选择模型、键盘导航与调用方插槽。",
+    "The public popup content slot carries the workspace theme. Preserve selection, keyboard navigation and caller slots.",
+  ),
   direct(
-    "Autocomplete AutocompleteItem",
+    "AutocompleteItem",
     "high",
     "输入和候选项共用 HeroUI 的选择模型。验证浮层主题、方向键、输入法和空结果。",
     "Input and options share HeroUI selection state. Test the popup theme, arrow keys, IME and empty results.",
+    "Autocomplete",
   ),
   direct(
     "Badge",
@@ -135,11 +144,20 @@ export const guide = [
     "直接使用分隔线。核对横纵方向和弱边线对比度。",
     "Direct separator. Verify both orientations and subtle border contrast.",
   ),
+  wrapper(
+    "Dropdown",
+    "Dropdown",
+    "light",
+    "high",
+    "通过公开的浮层插槽接入工作区主题。保留原选择模型、键盘导航与调用方插槽。",
+    "The public popup content slot carries the workspace theme. Preserve selection, keyboard navigation and caller slots.",
+  ),
   direct(
-    "Dropdown DropdownTrigger DropdownMenu DropdownItem",
+    "DropdownTrigger DropdownMenu DropdownItem",
     "high",
     "触发器、菜单和子项整组透传。检查浮层挂载、键盘导航、危险操作与焦点返回。",
     "Trigger, menu and items pass through as a group. Check portal placement, keyboard navigation, destructive actions and focus return.",
+    "Dropdown",
   ),
   wrapper(
     "DurationInput",

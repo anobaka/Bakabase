@@ -26,6 +26,7 @@ export function NavigationIcon({ name, size = 24 }: { name: NavigationIconName; 
 
 export interface PageHeaderProps {
   title: ReactNode;
+  titleEnd?: ReactNode;
   eyebrow?: ReactNode;
   icon?: NavigationIconName;
   description?: ReactNode;
@@ -36,6 +37,7 @@ export interface PageHeaderProps {
 /** Keep routing, permissions and the heading's actions with the calling page. */
 export function PageHeader({
   title,
+  titleEnd,
   eyebrow,
   icon,
   description,
@@ -45,11 +47,14 @@ export function PageHeader({
   return (
     <header className={clsx("bk-page-header", className)}>
       <div className="bk-page-identity">
-        {eyebrow && <div className="bk-page-eyebrow">{eyebrow}</div>}
-        <h1 className="bk-page-heading">
-          {icon && <NavigationIcon name={icon} />}
-          <span>{title}</span>
-        </h1>
+        <div className="bk-page-title-row">
+          <h1 className="bk-page-heading">
+            {icon && <NavigationIcon name={icon} />}
+            <span>{title}</span>
+          </h1>
+          {titleEnd}
+          {eyebrow && <span className="bk-page-eyebrow">{eyebrow}</span>}
+        </div>
         {description && <div className="bk-page-description">{description}</div>}
       </div>
       {actions && <div className="bk-page-toolbar">{actions}</div>}

@@ -57,7 +57,7 @@
   min-width: 0;
 }
 /* Legacy body portals can opt into the application's resolved theme. */
-html.dark .bk-root[data-bk-theme="app"],
+html.dark .bk-root:is([data-bk-theme="app"], .bk-menu-layer),
 .bk-root[data-bk-theme="dark"] {
   color-scheme: dark;
   --bk-bg-hsl: var(--bk-night-950-hsl);
@@ -90,7 +90,7 @@ html.dark .bk-root[data-bk-theme="app"],
   --bk-track: hsl(var(--bk-track-hsl));
   --bk-shadow: 0 18px 64px #02010a66;
 }
-html.light .bk-root[data-bk-theme="app"],
+html.light .bk-root:is([data-bk-theme="app"], .bk-menu-layer),
 .bk-root[data-bk-theme="light"] {
   color-scheme: light;
   --bk-bg-hsl: 240 41.18% 96.67%;
@@ -128,6 +128,7 @@ html.light .bk-root[data-bk-theme="app"],
   --bk-gap: 8px;
   --bk-inset: 10px;
 }
+.bk-root.bk-menu-layer,
 .bk-root[data-bk-density="standard"] {
   --bk-height: 36px;
   --bk-gap: 12px;
@@ -138,6 +139,7 @@ html.light .bk-root[data-bk-theme="app"],
   --bk-gap: 16px;
   --bk-inset: 18px;
 }
+.bk-root.bk-menu-layer,
 .bk-root[data-bk-theme] {
   --bk-action: var(--bk-lime);
   --bk-action-ink: #141707;
@@ -155,11 +157,12 @@ html.light .bk-root[data-bk-theme="app"],
 }
 /* Mixed pages already have a reset. Preserve the host's existing typography,
    semantic colors, list spacing and media sizing on legacy descendants. */
-.bk-root:where(:not([data-bk-host], [data-bk-theme="app"]))
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"], .bk-menu-layer))
   :where(h1, h2, h3, h4, p, ul, ol, figure, dl, dd) {
   margin: 0;
 }
-.bk-root:where(:not([data-bk-host], [data-bk-theme="app"])) :where(button, input, textarea) {
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"], .bk-menu-layer))
+  :where(button, input, textarea) {
   font: inherit;
   letter-spacing: inherit;
   color: inherit;
@@ -167,14 +170,14 @@ html.light .bk-root[data-bk-theme="app"],
 .bk-root :where(button:not(:disabled), summary) {
   cursor: pointer;
 }
-.bk-root:where(:not([data-bk-host], [data-bk-theme="app"])) :where(svg) {
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"], .bk-menu-layer)) :where(svg) {
   vertical-align: middle;
   flex: none;
 }
-.bk-root:where(:not([data-bk-host], [data-bk-theme="app"])) :where(img) {
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"], .bk-menu-layer)) :where(img) {
   max-width: 100%;
 }
-.bk-root:where(:not([data-bk-host], [data-bk-theme="app"])) :where(a) {
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"], .bk-menu-layer)) :where(a) {
   color: var(--bk-accent);
 }
 .bk-root ::selection {

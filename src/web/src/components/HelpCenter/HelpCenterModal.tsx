@@ -8,7 +8,8 @@ import { AiOutlineQuestionCircle } from "react-icons/ai";
 
 import { helpTopics } from "./topics";
 
-import { Button, Modal } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
+import { Modal } from "@/components/bakaui";
 import { trackAnalyticsEvent } from "@/services/Analytics";
 
 export interface HelpCenterModalProps extends HelpTarget {
@@ -84,7 +85,7 @@ const HelpCenterModal = ({
       footer={
         firstRun ? (
           <div className="flex justify-end w-full">
-            <Button variant="flat" onPress={complete}>
+            <Button intent="secondary" onPress={complete}>
               {t("common.action.close")}
             </Button>
           </div>
@@ -113,11 +114,11 @@ const HelpCenterModal = ({
               <div key={topicDef.id} className="flex flex-col gap-0.5">
                 <Button
                   ref={isOverviewActive ? revealActiveEntry : undefined}
-                  className="justify-start"
-                  color={isOverviewActive ? "primary" : "default"}
+                  className="bk-help-entry"
+                  aria-current={isOverviewActive ? "page" : undefined}
                   size="sm"
                   startContent={topicDef.icon}
-                  variant={isOverviewActive ? "flat" : "light"}
+                  intent="ghost"
                   onPress={() => setActive({ topicId: topicDef.id })}
                 >
                   {t(topicDef.titleKey)}
@@ -138,12 +139,10 @@ const HelpCenterModal = ({
                         <Button
                           key={item.id}
                           ref={isActive ? revealActiveEntry : undefined}
-                          className={`h-auto min-h-7 justify-start whitespace-normal py-1 pl-5 text-start ${
-                            isActive ? "" : "text-default-600"
-                          }`}
-                          color={isActive ? "primary" : "default"}
+                          className="bk-help-entry bk-help-concept"
+                          aria-current={isActive ? "page" : undefined}
                           size="sm"
-                          variant={isActive ? "flat" : "light"}
+                          intent="ghost"
                           onPress={() => setActive({ topicId: topicDef.id, conceptId: item.id })}
                         >
                           {t(item.labelKey)}

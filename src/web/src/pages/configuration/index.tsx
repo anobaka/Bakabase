@@ -33,6 +33,7 @@ import { normalizeQuery, SettingsSearchResults } from "./components/SettingsSect
 import DependenciesPage from "@/pages/dependencies";
 import { Select } from "@/components/bakaui";
 import { Button, Input } from "@/components/bakaui-next/base";
+import { NavigationIcon } from "@/components/bakaui-next/workspace";
 import { BakaUIProvider } from "@/components/bakaui-next/provider";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import BApi from "@/sdk/BApi";
@@ -221,9 +222,9 @@ export default function ConfigurationPage() {
       locale={i18n?.language?.startsWith("en") ? "en" : "cn"}
       theme={isDarkMode ? "dark" : "light"}
     >
-      <div className="configuration-page flex min-w-0 flex-col gap-4">
+      <div className="bk-page configuration-page flex min-w-0 flex-col gap-4">
         <header className="bk-settings-header">
-          <h1 className="pt-1 text-xl font-semibold">{t("configuration.workspace.title")}</h1>
+          <h1 className="bk-page-heading"><NavigationIcon name="settings" />{t("configuration.workspace.title")}</h1>
           <Input
             isClearable
             aria-label={t("configuration.search.placeholder")}

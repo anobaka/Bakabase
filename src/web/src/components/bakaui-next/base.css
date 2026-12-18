@@ -198,6 +198,14 @@
   font: 400 var(--bk-body) / 1.4 var(--bk-font);
   user-select: text;
 }
+.bk-root .bk-textarea .bk-control {
+  padding-block: var(--bk-step-2);
+}
+.bk-root .bk-textarea .bk-value {
+  height: auto;
+  resize: none;
+  overflow-wrap: anywhere;
+}
 .bk-root .bk-field .bk-clear {
   flex: none;
   display: inline-flex;
@@ -424,4 +432,32 @@
   background: var(--bk-accent);
   height: 100%;
   transition: transform var(--bk-motion);
+}
+
+.bk-root .bk-segments {
+  display: inline-flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--bk-line);
+  background: var(--bk-bg);
+  border-radius: var(--bk-radius);
+}
+.bk-root .bk-segments .bk-btn[data-bk-size] {
+  flex: 1 1 auto;
+  min-height: calc(var(--bk-height) - 8px);
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: var(--bk-step-1) var(--bk-step-2);
+  font-size: var(--bk-caption);
+  line-height: 1.4;
+  border-radius: var(--bk-radius-sm);
+}
+.bk-root .bk-segments .bk-btn[aria-pressed="true"] {
+  color: var(--bk-accent);
+  background: var(--bk-selected);
+  border-color: color-mix(in srgb, var(--bk-accent) 30%, transparent);
 }

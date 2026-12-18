@@ -45,11 +45,12 @@ const WelcomePage = () => {
             onPress={() => {
               createPortal(Modal, {
                 defaultVisible: true,
+                useNextActions: true,
                 size: "5xl",
                 title: t<string>("welcome.label.termsAndConditions"),
                 footer: { actions: ["cancel"] },
                 children: (
-                  <div className={"whitespace-pre-wrap"}>
+                  <div className="whitespace-pre-wrap text-[var(--bk-text)] leading-relaxed">
                     {t<string>("welcome.info.clarityNotice")}
                   </div>
                 ),

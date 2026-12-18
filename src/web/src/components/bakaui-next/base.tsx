@@ -1,4 +1,12 @@
-import type { AriaAttributes, AriaRole, KeyboardEventHandler, ReactNode } from "react";
+import type {
+  ComponentProps,
+  AriaAttributes,
+  AriaRole,
+  KeyboardEventHandler,
+  ReactNode,
+  FocusEventHandler,
+  CompositionEventHandler,
+} from "react";
 import type { ButtonProps as HeroButtonProps } from "@heroui/react";
 
 import { forwardRef } from "react";
@@ -7,6 +15,7 @@ import {
   Checkbox as HeroCheckbox,
   Input as HeroInput,
   Switch as HeroSwitch,
+  Textarea as HeroTextarea,
   Progress as HeroProgress,
   Radio as HeroRadio,
   RadioGroup as HeroRadios,
@@ -27,6 +36,7 @@ export interface ButtonProps extends AriaAttributes {
   isDisabled?: boolean;
   isLoading?: boolean;
   onPress?: HeroButtonProps["onPress"];
+  form?: string;
   type?: "button" | "submit" | "reset";
   id?: string;
   className?: string;
@@ -73,15 +83,15 @@ export interface InputProps extends AriaAttributes {
   defaultValue?: string;
   onValueChange?: (text: string) => void;
   placeholder?: string;
-  type?: "text" | "search" | "password" | "email" | "url" | "number";
+  type?: "text" | "search" | "password" | "email" | "url" | "number" | "datetime-local";
   min?: number;
   max?: number;
   step?: number;
   name?: string;
   id?: string;
   className?: string;
-  description?: string;
-  errorMessage?: string;
+  description?: ReactNode;
+  errorMessage?: ReactNode;
   startContent?: ReactNode;
   isDisabled?: boolean;
   isRequired?: boolean;
@@ -92,9 +102,35 @@ export interface InputProps extends AriaAttributes {
   endContent?: ReactNode;
   role?: AriaRole;
   autoComplete?: string;
+  autoFocus?: boolean;
+  maxLength?: number;
+  isInvalid?: boolean;
+  spellCheck?: boolean | "true" | "false";
+  onFocus?: FocusEventHandler<HTMLInputElement>;
+  onBlur?: FocusEventHandler<HTMLInputElement>;
+  onCompositionStart?: CompositionEventHandler<HTMLInputElement>;
+  onCompositionEnd?: CompositionEventHandler<HTMLInputElement>;
 }
+function toSpellCheck(value: InputProps["spellCheck"]) {
+  if (typeof value !== "boolean") return value;
+  return value ? "true" : "false";
+}
+
+const fieldSlots = (className?: string) => ({
+  base: clsx("bk-field", className),
+  label: "bk-label",
+  mainWrapper: "bk-main-field",
+  inputWrapper: "bk-control",
+  innerWrapper: "bk-inside",
+  input: "bk-value",
+  clearButton: "bk-clear",
+  helperWrapper: "bk-help",
+  description: "bk-description",
+  errorMessage: "bk-error",
+});
+
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { className, errorMessage, ...props },
+  { className, errorMessage, isInvalid, spellCheck, ...props },
   ref,
 ) {
   return (
@@ -102,21 +138,60 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       {...props}
       ref={ref}
       disableAnimation
-      classNames={{
-        base: clsx("bk-field", className),
-        label: "bk-label",
-        mainWrapper: "bk-main-field",
-        inputWrapper: "bk-control",
-        innerWrapper: "bk-inside",
-        input: "bk-value",
-        clearButton: "bk-clear",
-        helperWrapper: "bk-help",
-        description: "bk-description",
-        errorMessage: "bk-error",
-      }}
+      classNames={fieldSlots(className)}
       errorMessage={errorMessage}
-      isInvalid={Boolean(errorMessage)}
+      isInvalid={isInvalid ?? Boolean(errorMessage)}
       labelPlacement="outside-top"
+      spellCheck={toSpellCheck(spellCheck)}
+      validationBehavior="aria"
+    />
+  );
+});
+
+export interface TextareaProps
+  extends Pick<
+      InputProps,
+      | "name"
+      | "id"
+      | "label"
+      | "placeholder"
+      | "defaultValue"
+      | "value"
+      | "onValueChange"
+      | "className"
+      | "description"
+      | "isDisabled"
+      | "isRequired"
+      | "isInvalid"
+      | "errorMessage"
+      | "autoFocus"
+      | "isReadOnly"
+      | "maxLength"
+      | "spellCheck"
+    >,
+    AriaAttributes {
+  minRows?: number;
+  maxRows?: number;
+  endContent?: ReactNode;
+  onBlur?: ComponentProps<typeof HeroTextarea>["onBlur"];
+  onFocus?: ComponentProps<typeof HeroTextarea>["onFocus"];
+  onKeyDown?: ComponentProps<typeof HeroTextarea>["onKeyDown"];
+}
+
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
+  { className, errorMessage, isInvalid, spellCheck, ...props },
+  ref,
+) {
+  return (
+    <HeroTextarea
+      {...props}
+      ref={ref}
+      disableAnimation
+      classNames={fieldSlots(clsx("bk-textarea", className))}
+      errorMessage={errorMessage}
+      isInvalid={isInvalid ?? Boolean(errorMessage)}
+      labelPlacement="outside-top"
+      spellCheck={toSpellCheck(spellCheck)}
       validationBehavior="aria"
     />
   );

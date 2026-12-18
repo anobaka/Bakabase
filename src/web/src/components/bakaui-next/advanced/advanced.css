@@ -396,3 +396,35 @@
 .bk-root .bk-select-trigger::after {
   content: none;
 }
+
+.bk-root .bk-drawer {
+  background: var(--bk-overlay);
+  color: var(--bk-ink);
+  border-inline-start: 1px solid var(--bk-line);
+  box-shadow: var(--bk-shadow);
+}
+.bk-root .bk-drawer-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bk-step-1);
+  border-bottom: 1px solid var(--bk-line);
+  padding: var(--bk-step-5) var(--bk-step-6);
+  padding-inline-end: 54px;
+  font-size: var(--bk-title);
+}
+.bk-root .bk-drawer-description {
+  font-size: var(--bk-body);
+  color: var(--bk-muted);
+  font-weight: 400;
+}
+.bk-root .bk-drawer-close {
+  margin: var(--bk-step-2);
+  color: var(--bk-text);
+}
+.bk-root .bk-drawer-body {
+  padding: var(--bk-step-4);
+  overscroll-behavior: contain;
+}
+.bk-root .bk-drawer-footer {
+  border-top: 1px solid var(--bk-line);
+}

@@ -81,3 +81,13 @@ Keep one provider per themed area. Overlays follow that area's portal.
 - 跨组件库的样式映射仅在 `bk-workspace` 内生效。需要独立密度的弹层由调用方指定。组件盘点里的直接引用数按文件去重，仅继承主题的旧控件单独维护。
 
 BasicLayout supplies the page theme and density. Prefer `PageHeader` where an h1 and a wrapping action row fit. Keep existing scroll and focus anchors on complex pages. Label the control around decorative navigation icons. Keep the HeroUI color mapping inside the mixed workspace and honor explicit dialog density. The inventory counts direct imports by source file. Inheriting the palette does not count as adopting a component.
+
+## 页面起点与页内控件 / Page alignment and controls
+
+- 常规页面的内容根节点使用 `bk-page`，标题复用 `PageHeader`。宽度上限只约束内容右侧，左边距和顶部间距由工作区统一提供。滚动条留在原有容器。页面分组用 `eyebrow`，帮助入口用 `titleEnd`，两者都放在标题旁边。
+- 标题图标占 24 像素，与文字间隔 8 像素。常规区域横向内边距为 20 像素，顶部为 16 像素。小于 640 像素时两者均为 12 像素。标题文字的位置与右侧操作控件的高度无关。
+- 列表要检查有数据和无数据两种情况。用 `Drawer` 承载侧边内容，`Textarea` 处理多行文字，`SegmentedControl` 表示少量互斥选项。选项含图标、分组或自动补全时可以保留现有适配器。对每个浮层检查主题、读屏名称、方向键和 Esc 返回路径。
+
+Use `bk-page` on the content root and `PageHeader` for regular page titles. Keep any width limit anchored to the leading edge. Put the group label and help control alongside the heading. Preserve full-bleed workspaces that start with a tab strip, conversation list, file toolbar or editor. Verify the first heading text node across viewports, sidebar states and locales.
+
+Use `Drawer` for side panels, `Textarea` for multiline fields and `SegmentedControl` for a short list of exclusive choices. Retain specialized selectors for grouped, rich or searchable options. Check the actual menu in its portal, including its theme, accessible name, arrow keys and Escape behavior.

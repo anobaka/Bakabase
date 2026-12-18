@@ -69,6 +69,8 @@ it("loads history on demand and returns a choice to the editable draft without s
   expect(input).toHaveAttribute("type", "text");
   expect(read).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "passwordSelector.choose" }));
+  // Wait for React.lazy to load the chooser independently of the history request.
+  await vi.dynamicImportSettled();
   fireEvent.click(await screen.findByRole("button", { name: /fixture/ }));
   expect(input).toHaveValue("fixture");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

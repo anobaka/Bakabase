@@ -1,6 +1,28 @@
 /* Shared layout primitives can also be applied to existing structural nodes
    without replacing their refs, scroll boundaries or heading levels. */
+/* One content origin, relative to the workspace, for every titled route.
+   A reading-width limit may shorten the right edge, never shift the origin. */
+.bk-root .bk-page {
+  --bk-page-inset-inline: var(--bk-step-5);
+  --bk-page-inset-block: var(--bk-step-4);
+  min-width: 0;
+  width: 100%;
+  margin-inline: 0;
+  padding: var(--bk-page-inset-block) var(--bk-page-inset-inline);
+}
+@media (max-width: 639px) {
+  .bk-root .bk-page {
+    --bk-page-inset-inline: var(--bk-step-3);
+    --bk-page-inset-block: var(--bk-step-3);
+  }
+}
 .bk-root .bk-page-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--bk-step-2);
+  margin: 0;
+  min-width: 0;
+  min-height: var(--bk-height);
   font-size: var(--bk-title);
   font-weight: 650;
   line-height: 1.35;
@@ -15,23 +37,40 @@
 }
 .bk-root .bk-page-header {
   justify-content: space-between;
+  align-items: flex-start;
 }
 .bk-root .bk-page-identity {
   flex: 1 1 16rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.bk-root .bk-page-identity .bk-page-heading {
+.bk-root .bk-page-heading > .bk-nav-icon {
+  width: var(--bk-step-6);
+  height: var(--bk-step-6);
+}
+.bk-root .bk-page-heading > span {
+  min-width: 0;
+}
+.bk-root .bk-page-title-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--bk-step-2);
-  margin: 0;
 }
 .bk-root .bk-page-eyebrow {
+  padding: 2px var(--bk-step-2);
+  background: var(--bk-tint);
+  border-radius: var(--bk-radius-sm);
   font-size: var(--bk-caption);
   color: var(--bk-violet);
   font-weight: 600;
-  margin-bottom: var(--bk-step-1);
+}
+.bk-root .bk-collection-title {
+  gap: var(--bk-step-2);
+}
+.bk-root .bk-collection-title > .bk-btn:first-child {
+  /* Align the back button with the icon column and retain its full hit target. */
+  margin-inline: calc((var(--bk-step-6) - var(--bk-size)) / 2);
 }
 .bk-root .bk-page-description {
   margin-top: var(--bk-step-1);
@@ -86,6 +125,7 @@
   background-color: var(--bk-overlay, hsl(var(--heroui-content1)));
   color: var(--bk-ink);
 }
+.bk-root.bk-workspace.bk-menu-layer,
 .bk-root.bk-workspace.bk-dialog {
   color: var(--bk-ink);
   background-color: var(--bk-overlay);
@@ -100,4 +140,54 @@
 }
 .bk-workspace :where([data-bk-action="primary"][data-hover="true"]) {
   background-color: var(--bk-action-hover);
+}
+
+.bk-root .bk-btn.bk-notification,
+.bk-root .bk-btn.bk-help-entry {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  min-height: var(--bk-height);
+  padding: var(--bk-step-2) var(--bk-step-3);
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  font-weight: 400;
+}
+.bk-root .bk-btn.bk-notification {
+  align-items: flex-start;
+  color: var(--bk-text);
+}
+.bk-root .bk-btn.bk-notification[data-unread] {
+  background: var(--bk-raised);
+  color: var(--bk-ink);
+}
+.bk-root .bk-btn.bk-help-entry svg {
+  flex: none;
+}
+.bk-root .bk-help-entry.bk-help-concept {
+  padding-inline-start: var(--bk-step-5);
+  font-size: var(--bk-caption);
+}
+.bk-root .bk-btn.bk-help-entry[aria-current] {
+  background-color: var(--bk-selected);
+  color: var(--bk-accent);
+  font-weight: 600;
+}
+.bk-root .bk-shortcut-list {
+  display: grid;
+  gap: var(--bk-step-3);
+  color: var(--bk-text);
+}
+.bk-root .bk-shortcut-list kbd {
+  flex: none;
+  background-color: var(--bk-raised);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius-sm);
+  color: var(--bk-ink);
+}
+.bk-root .bk-shortcut-list > div {
+  flex-wrap: wrap;
+  gap: var(--bk-step-2);
 }

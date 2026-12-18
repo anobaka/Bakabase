@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import _ from "lodash";
 
 import { Button, toast } from "@/components/bakaui";
+import { DialogPortal } from "@/components/bakaui-next/advanced/overlay";
 import { Button as NextButton } from "@/components/bakaui-next/base";
 
 // Only adapt standard actions. Specialized footers retain the full HeroUI
@@ -130,6 +131,7 @@ const Modal = (props: ModalProps) => {
 
   const [size, setSize] = useState<NextUIModalProps["size"]>();
 
+  const [localPortal, setLocalPortal] = useState<HTMLDivElement | null>(null);
   const [okLoading, setOkLoading] = useState(false);
   const domRef = useRef<HTMLElement | null>(null);
   const isOpen = visibleProp != undefined ? visibleProp : visible;
@@ -339,8 +341,11 @@ const Modal = (props: ModalProps) => {
         data-description-id={restProps["aria-describedby"]}
       >
         <ModalHeader className="flex flex-col gap-1">{title}</ModalHeader>
-        <ModalBody>{children}</ModalBody>
-        {renderFooter()}
+        <DialogPortal.Provider value={localPortal}>
+          <ModalBody>{children}</ModalBody>
+          {renderFooter()}
+        </DialogPortal.Provider>
+        <div ref={setLocalPortal} className="bk-dialog-portal" />
       </ModalContent>
     </NextUiModal>
   );

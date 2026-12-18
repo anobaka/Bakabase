@@ -108,8 +108,7 @@
   }
 
   .nav-editor-grip:focus-visible,
-  .nav-editor-trigger:focus-visible,
-  .nav-editor-input:focus-within {
+  .nav-editor-trigger:focus-visible {
     outline: 2px solid var(--bk-focus);
     outline-offset: 1px;
   }
@@ -120,8 +119,6 @@
     border-radius: var(--bk-radius-sm);
   }
 
-  // Keep the capped native input and the required location selector.
-  .nav-editor-input,
   .nav-editor-trigger {
     background: var(--bk-surface);
     color: var(--bk-ink);
@@ -134,13 +131,9 @@
     }
   }
 
-  .nav-editor-input input {
-    color: var(--bk-ink);
-    outline: 0 solid transparent;
-  }
-
-  [data-invalid="true"] .nav-editor-input {
-    border-color: var(--bk-danger);
+  .nav-editor-input {
+    --bk-field-height: 32px;
+    font-weight: 500;
   }
 
   .nav-editor-row[data-hidden] {

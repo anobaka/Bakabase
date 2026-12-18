@@ -58,6 +58,24 @@ export const implementations = {
       "Public slots for labels, clear actions and validation. Number fields forward bounds and step, keeping string values while editing.",
     ],
   },
+  SegmentedControl: {
+    source: "SegmentedControl.tsx",
+    strategy: "compound",
+    uses: "Button · role=group",
+    note: [
+      "适用于少量互斥选项。每个按钮提供按下状态，选项值保留原来的类型。长标签可以换行。",
+      "For a small set of mutually exclusive choices. Each button exposes its pressed state. Retain typed values and wrap long labels.",
+    ],
+  },
+  Textarea: {
+    source: base,
+    strategy: "adapter",
+    uses: "HeroUI Textarea",
+    note: [
+      "使用与单行输入相同的标签、描述与错误样式。多行高度由内容和行数限制共同决定。",
+      "Shares field slots with Input. Content and row bounds determine height. Check focus and validation at the upper limit.",
+    ],
+  },
   Checkbox: {
     source: base,
     strategy: "adapter",
@@ -110,6 +128,15 @@ export const implementations = {
     note: [
       "保留键盘选择，清空按钮可单独聚焦。移除触发器占宽的装饰线。当前用于短列表，未启用虚拟滚动。",
       "Keyboard selection and a tabbable clear action. The decorative line no longer takes up trigger space. Short lists only, without virtualization.",
+    ],
+  },
+  Drawer: {
+    source: "advanced/Drawer.tsx",
+    strategy: "adapter",
+    uses: "HeroUI Drawer · DrawerHeader · DrawerContent · DrawerBody · DrawerFooter",
+    note: [
+      "右侧抽屉沿用 HeroUI 焦点管理。选项列表在抽屉内挂载，按 Esc 先关闭列表。",
+      "Right-hand drawer with HeroUI focus management. Nested lists mount inside the drawer so Escape dismisses the list first.",
     ],
   },
   Modal: {

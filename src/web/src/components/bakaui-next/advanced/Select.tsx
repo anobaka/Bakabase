@@ -16,6 +16,8 @@ interface SelectCommon {
   label: string;
   options: readonly SelectOption[];
   placeholder?: string;
+  isRequired?: boolean;
+  description?: string;
   isDisabled?: boolean;
   clearable?: boolean;
   error?: string;
@@ -59,15 +61,18 @@ export function Select(props: SelectProps) {
           innerWrapper: "bk-select-inner",
           value: "bk-select-value",
           selectorIcon: "bk-select-chevron",
+          description: "bk-description",
           errorMessage: "bk-select-error",
           helperWrapper: "bk-select-helper",
           listboxWrapper: "bk-select-scroll",
         }}
+        description={props.description}
         disabledKeys={disabled}
         disallowEmptySelection={!clearable && !props.multiple}
         errorMessage={error}
         isDisabled={isDisabled || !portal}
         isInvalid={!!error}
+        isRequired={props.isRequired}
         isVirtualized={false}
         label={label}
         labelPlacement="outside-top"
