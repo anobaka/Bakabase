@@ -325,7 +325,6 @@ jobs:
         with:
           pattern: vpk-*
           path: ./vpk-artifacts
-        continue-on-error: true
 
       # Present only when deploy.yml's mobile job ran (i.e. the app changed
       # since the previous release); otherwise this quietly finds nothing.
@@ -490,6 +489,13 @@ jobs:
           fail_on_unmatched_files: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Mirror and verify Velopack packages before publishing the update feeds
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          TAG: ${{ steps.release_tag.outputs.name }}
+        run: python3 .github/scripts/mirror_updates.py --version "$VERSION" --tag "$TAG"
 
   # Publishes the changelog archive the in-app "what's new" / changelog page
   # reads. The app never calls the GitHub API itself (60 req/h per IP, and
