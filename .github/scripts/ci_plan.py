@@ -88,6 +88,7 @@ def suites_for(path):
     if path in {
         ".github/workflows/_build.yml", ".github/workflows/_deploy.yml",
         ".github/workflows/_release.yml", ".github/workflows/_package_acceptance.yml",
+        ".github/scripts/mirror_updates.py",
         "src/scripts/check-release-contract.py", "src/scripts/prepare-macos-plist.py",
     }:
         return {PUBLISH}

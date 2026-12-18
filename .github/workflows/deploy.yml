@@ -156,8 +156,11 @@ jobs:
       build_number: ${{ github.run_number }}
       ref: ${{ needs.prepare.outputs.sha }}
 
+  # The updater must never see a new feed until its GitHub mirror is verified.
+  # The mobile ancestor can legitimately be skipped, as in cdn-refresh below.
   deploy:
-    needs: [prepare, build]
+    needs: [prepare, build, release]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.release.result == 'success' }}
     uses: ./.github/workflows/_deploy.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
