@@ -10,7 +10,7 @@
 2. **FranchiseResolver 解析链**（证据强度降序）：
    1. Provider 关系图：Bangumi subject 关联（动画↔漫画↔音乐同 IP）、AniList relations、DLsite 系列字段——强证据，自动归并；
    2. 别名聚类：Alias 模块 + SpecialText 清洗后的标题聚类——中证据，**结果一律进复核**（错并风险）；
-   3. 用户裁定：复核页手动归属 → 写 [Override](04-resolution.md#数据表)——最高优先级。
+   3. 用户裁定：复核页手动归属 → 写 [Override](04-resolution.md#override人工裁定)——最高优先级。
 3. **跨域归一**：同一 Job 内不同 Pipeline 的条目解析出的 franchise 经别名表归一（「Monogatari Series」=「物语系列」），保证动画和 OST 落进同一合集。
 4. **布局表达**：合集只是规则的一种写法——`{franchise}/{domainLabel}/{title…}`；不想要合集就不用该占位符。系统无"合集模式"开关。
 

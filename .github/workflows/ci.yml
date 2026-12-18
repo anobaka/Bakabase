@@ -44,6 +44,18 @@ jobs:
           SUITE: ${{ inputs.suite || 'pull_request' }}
         run: python3 .github/scripts/ci_plan.py --suite "$SUITE"
 
+  documentation:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'documentation')
+    name: Documentation links and website entry points
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/check_docs.py
+
   userscript:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'userscript')
@@ -303,7 +315,7 @@ jobs:
   frontend:
     if: ${{ always() && inputs.suite != 'platforms' && inputs.suite != 'packages' }}
     name: Frontend lint & tests
-    needs: [plan, frontend-quality, frontend-build, userscript]
+    needs: [plan, frontend-quality, frontend-build, userscript, documentation]
     runs-on: ubuntu-latest
     steps: *check-results
 

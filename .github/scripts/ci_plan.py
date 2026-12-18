@@ -18,10 +18,11 @@ PROTOCOL = "federation-protocol"
 BROWSER = "federation-browser"
 PUBLISH = "federation-publish"
 USERSCRIPT = "userscript"
+DOCS = "documentation"
 
 # Artifact-producing jobs are added below once all paths have been classified.
 SERVER = {MAIN, MODULES, PROTOCOL, BROWSER, PUBLISH}
-FULL = SERVER | {QUALITY, USERSCRIPT}
+FULL = SERVER | {QUALITY, USERSCRIPT, DOCS}
 ACQUISITION_TEMPLATES = "src/web/src/pages/acquisition/components/ImportSharedListModal/templates/"
 
 
@@ -37,8 +38,12 @@ def reads_backend_in_vitest(path):
 
 
 def suites_for(path):
-    if path.startswith(("docs/", ".claude/")) or path in {
-        "AGENTS.md", "README.md", "README-en.md", "LICENSE", ".github/UPGRADE_NOTICE.md",
+    if path.startswith("docs/") or path in {
+        "README.md", "README-en.md", ".github/scripts/check_docs.py", ".github/scripts/test_check_docs.py",
+    }:
+        return {DOCS}
+    if path.startswith(".claude/") or path in {
+        "AGENTS.md", "LICENSE", ".github/UPGRADE_NOTICE.md",
     }:
         return set()
     if path.startswith(("src/apps/mobile/", "scripts/mobile/", "docker/")):
