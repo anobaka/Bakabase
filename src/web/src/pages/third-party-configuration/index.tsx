@@ -244,7 +244,7 @@ export default function ThirdPartyConfigurationPage() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 p-4">
+    <div className="bk-page flex min-w-0 flex-col gap-4">
       <PageHeader icon="settings" title={t("menu.thirdParty")} />
       <Select
         disallowEmptySelection

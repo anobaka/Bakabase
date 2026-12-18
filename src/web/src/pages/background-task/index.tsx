@@ -23,7 +23,7 @@ export default function BackgroundTaskPage() {
   const [editing, setEditing] = useState<BTask>();
 
   return (
-    <div className="background-task-page flex min-w-0 flex-col gap-4 p-4">
+    <div className="background-task-page bk-page flex min-w-0 flex-col gap-4">
       <PageHeader
         description={t("backgroundTask.page.description")}
         icon="settings"

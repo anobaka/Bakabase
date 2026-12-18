@@ -11,7 +11,7 @@ import ServerLog from "./ServerLog";
  */
 export default function LogPage() {
   return (
-    <div className="p-4">
+    <div className="bk-page">
       <ServerLog />
     </div>
   );

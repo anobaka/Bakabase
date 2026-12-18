@@ -4,12 +4,12 @@ import type { CookieValidatorTarget, ThirdPartyId } from "@/sdk/constants";
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Input, Button, Textarea } from "@heroui/react";
 import { AiOutlineCheck, AiOutlineClose } from "react-icons/ai";
 
 import { notifyCookieCaptureDismissal } from "./notifyCookieCaptureDismissal";
 import SourceDefaultDownloadPathField from "./SourceDefaultDownloadPathField";
 
+import { Input, Button, Textarea } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 import { toast } from "@/components/bakaui";
 import { useCookieCaptureAvailable, useIsPureClient } from "@/stores/remoteAccess";
@@ -84,7 +84,12 @@ export default function DownloaderOptionsConfig({
       const rsp = await BApi.tool.captureCookie({ target: cookieCaptureTarget });
 
       if (!rsp.code && rsp.data) {
-        setOptions((prev: any) => ({ ...prev, cookie: rsp.data }));
+        const capture = rsp.data;
+
+        setOptions((prev: any) => ({
+          ...prev,
+          cookie: typeof capture === "string" ? capture : capture.cookie,
+        }));
       } else {
         notifyCookieCaptureDismissal(rsp);
       }
@@ -99,7 +104,6 @@ export default function DownloaderOptionsConfig({
         <div>
           <Textarea
             label={t<string>("thirdPartyConfig.label.cookie")}
-            size="sm"
             value={options.cookie || ""}
             onValueChange={(v) => setOptions({ ...options, cookie: v })}
           />
@@ -109,17 +113,15 @@ export default function DownloaderOptionsConfig({
         <h3 className="text-small font-semibold text-default-700">
           {t<string>("thirdPartyConfig.group.dataFetch")}
         </h3>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
             label={t<string>("thirdPartyConfig.label.maxConcurrency")}
-            size="sm"
             type="number"
             value={String(options.maxConcurrency || 1)}
             onValueChange={(v) => setOptions({ ...options, maxConcurrency: Number(v) || 1 })}
           />
           <Input
             label={t<string>("thirdPartyConfig.label.requestInterval")}
-            size="sm"
             type="number"
             value={String(options.requestInterval ?? 1000)}
             onValueChange={(v) =>
@@ -127,17 +129,15 @@ export default function DownloaderOptionsConfig({
             }
           />
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
             label={t<string>("thirdPartyConfig.label.maxRetries")}
-            size="sm"
             type="number"
             value={String(options.maxRetries || 0)}
             onValueChange={(v) => setOptions({ ...options, maxRetries: Number(v) || 0 })}
           />
           <Input
             label={t<string>("thirdPartyConfig.label.requestTimeout")}
-            size="sm"
             type="number"
             value={String(options.requestTimeout || 0)}
             onValueChange={(v) => setOptions({ ...options, requestTimeout: Number(v) || 0 })}
@@ -156,49 +156,35 @@ export default function DownloaderOptionsConfig({
         <div>
           <Input
             label={t<string>("thirdPartyConfig.label.namingConvention")}
-            size="sm"
             value={options.namingConvention || ""}
             onValueChange={(v) => setOptions({ ...options, namingConvention: v })}
           />
         </div>
       </div>
-      <div className="operations flex gap-2">
-        <Button color="primary" size="sm" onPress={handleSave}>
+      <div className="operations flex flex-wrap gap-2">
+        <Button intent="primary" size="sm" onPress={handleSave}>
           {t<string>("thirdPartyConfig.action.save")}
         </Button>
         {!hideCookie && cookieValidatorTarget && options.cookie && (
           <Button
-            color={
-              validationResult === "succeed"
-                ? "success"
-                : validationResult === "failed"
-                  ? "danger"
-                  : "default"
-            }
-            disabled={!options.cookie?.length || validatingCookie}
+            intent={validationResult === "failed" ? "danger" : "secondary"}
+            isDisabled={!options.cookie?.length || validatingCookie}
             isLoading={validatingCookie}
             size="sm"
             startContent={
               validationResult === "succeed" ? (
-                <AiOutlineCheck />
+                <AiOutlineCheck className="text-[var(--bk-success)]" />
               ) : validationResult === "failed" ? (
                 <AiOutlineClose />
               ) : undefined
             }
-            variant="flat"
             onPress={handleValidateCookie}
           >
             {t<string>("thirdPartyConfig.action.validateCookie")}
           </Button>
         )}
         {!hideCookie && isDesktopApp && cookieCaptureTarget != null && (
-          <Button
-            color="secondary"
-            isLoading={capturing}
-            size="sm"
-            variant="flat"
-            onPress={handleCaptureCookie}
-          >
+          <Button intent="secondary" isLoading={capturing} size="sm" onPress={handleCaptureCookie}>
             {t("resourceSource.accounts.loginToImport")}
           </Button>
         )}

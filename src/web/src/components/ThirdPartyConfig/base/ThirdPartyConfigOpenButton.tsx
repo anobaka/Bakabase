@@ -2,7 +2,8 @@
 
 import { useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@heroui/react";
+
+import { Button } from "@/components/bakaui-next/base";
 
 type ConfigProps = {
   isOpen?: boolean;
@@ -30,7 +31,7 @@ export default function ThirdPartyConfigOpenButton({
 
   return (
     <div className="flex items-center gap-2">
-      <Button size="sm" variant="flat" onPress={() => setOpen(true)}>
+      <Button size="sm" onPress={() => setOpen(true)}>
         {accountCount === undefined
           ? t("resourceSource.action.configure")
           : `${t("resourceSource.action.configure")} (${accountCount} ${t("resourceSource.accounts.title", { platform: "" }).trim()})`}

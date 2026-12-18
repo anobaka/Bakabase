@@ -12,8 +12,8 @@ import {
   type IntervalUnit,
 } from "./schedule";
 
-import { Input, Modal, Select, toast } from "@/components/bakaui";
-import { Button } from "@/components/bakaui-next/base";
+import { Modal, toast } from "@/components/bakaui";
+import { Button, Input, Select } from "@/components/bakaui-next";
 import BApi from "@/sdk/BApi";
 
 export default function ScheduleModal({ task, onClose }: { task: BTask; onClose: () => void }) {
@@ -104,30 +104,21 @@ export default function ScheduleModal({ task, onClose }: { task: BTask; onClose:
         <Input
           isDisabled={saving}
           label={t("backgroundTask.column.interval")}
-          labelPlacement="outside-top"
           min={0}
-          size="sm"
           type="number"
           value={amount}
           onValueChange={setAmount}
         />
         <Select
-          disallowEmptySelection
-          dataSource={Object.keys(intervalUnits).map((value) => ({
+          isDisabled={saving}
+          label={t("backgroundTask.schedule.unit")}
+          options={Object.keys(intervalUnits).map((value) => ({
             value,
             label: t(`backgroundTask.schedule.unit.${value}`),
           }))}
-          isDisabled={saving}
-          label={t("backgroundTask.schedule.unit")}
-          labelPlacement="outside-top"
-          selectedKeys={[unit]}
-          size="sm"
-          onSelectionChange={(keys) => {
-            if (keys !== "all") {
-              const value = Array.from(keys)[0] as IntervalUnit;
-
-              if (value in intervalUnits) setUnit(value);
-            }
+          value={unit}
+          onValueChange={(value) => {
+            if (value in intervalUnits) setUnit(value as IntervalUnit);
           }}
         />
       </div>
@@ -135,9 +126,7 @@ export default function ScheduleModal({ task, onClose }: { task: BTask; onClose:
         description={t("backgroundTask.schedule.serverTime")}
         isDisabled={saving}
         label={t("backgroundTask.schedule.enableAfter")}
-        labelPlacement="outside-top"
-        size="sm"
-        step="1"
+        step={1}
         type="datetime-local"
         value={enableAfter}
         onValueChange={setEnableAfter}

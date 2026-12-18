@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FiExternalLink, FiGitBranch, FiRefreshCw } from "react-icons/fi";
 
-import { Button, Select, toast } from "@/components/bakaui";
+import { Button as LinkButton, Select, toast } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import { workflowLabel } from "@/components/Workflow/builtinLabels";
 import BApi from "@/sdk/BApi";
 
@@ -116,11 +117,11 @@ export default function DownloadResultWorkflowField({
           }}
         />
         <Button
-          isIconOnly
+          iconOnly
           aria-label={t("thirdPartyConfig.downloadResultWorkflow.refresh")}
+          intent="ghost"
           isDisabled={loading || saving}
           size="sm"
-          variant="light"
           onPress={() => setRevision((r) => r + 1)}
         >
           <FiRefreshCw aria-hidden size={16} />
@@ -142,7 +143,7 @@ export default function DownloadResultWorkflowField({
         </p>
       )}
       {value != null && (
-        <Button
+        <LinkButton
           as="a"
           href={`#/workflows/editor?id=${value}`}
           rel="noopener noreferrer"
@@ -152,7 +153,7 @@ export default function DownloadResultWorkflowField({
           variant="light"
         >
           {t("thirdPartyConfig.downloadResultWorkflow.view")}
-        </Button>
+        </LinkButton>
       )}
       <p className="text-xs leading-relaxed text-default-500">
         {t("thirdPartyConfig.downloadResultWorkflow.scope")}

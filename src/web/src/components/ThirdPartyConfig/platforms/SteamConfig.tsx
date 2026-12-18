@@ -12,6 +12,7 @@ import MetadataMappingPanel from "../base/MetadataMappingPanel";
 import AutoSyncPanel from "../base/AutoSyncPanel";
 import ThirdPartyConfigModal from "../base/ThirdPartyConfigModal";
 
+import { menuPopover } from "@/components/bakaui/menuSlots";
 import ExternalLink from "@/components/ExternalLink";
 import { ResourceSource } from "@/sdk/constants";
 import { useSteamOptionsStore } from "@/stores/options";
@@ -86,6 +87,7 @@ export const SteamConfigPanel: FC<SteamConfigPanelProps> = ({ fields = "all" }) 
         title: t("resourceSource.config.tab.general"),
         content: (
           <Select
+            popoverProps={menuPopover()}
             className="max-w-xs"
             description={t("thirdPartyConfig.steam.language.description")}
             label={t("thirdPartyConfig.steam.language.label")}

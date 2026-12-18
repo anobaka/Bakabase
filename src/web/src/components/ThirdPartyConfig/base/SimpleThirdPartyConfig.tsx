@@ -4,10 +4,11 @@ import type { CookieValidatorTarget } from "@/sdk/constants";
 
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Modal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@heroui/react";
+import { Modal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@heroui/react";
 
 import AccountsPanel, { type AccountField } from "./AccountsPanel";
 
+import { Button } from "@/components/bakaui-next/base";
 import { toast } from "@/components/bakaui";
 
 interface SimpleThirdPartyConfigProps {
@@ -66,7 +67,12 @@ export default function SimpleThirdPartyConfig({
 
   return (
     <Modal isOpen={isOpen ?? true} scrollBehavior="inside" size="3xl" onClose={handleClose}>
-      <ModalContent>
+      <ModalContent
+        className="bk-root bk-workspace bk-dialog"
+        data-bk-density="standard"
+        data-bk-host=""
+        data-bk-theme="app"
+      >
         <ModalHeader>{title}</ModalHeader>
         <ModalBody>
           <AccountsPanel
@@ -80,10 +86,10 @@ export default function SimpleThirdPartyConfig({
           />
         </ModalBody>
         <ModalFooter>
-          <Button variant="light" onPress={handleClose}>
+          <Button intent="ghost" onPress={handleClose}>
             {t("common.action.cancel")}
           </Button>
-          <Button color="primary" isLoading={saving} onPress={handleSave}>
+          <Button intent="primary" isLoading={saving} onPress={handleSave}>
             {t("common.action.save")}
           </Button>
         </ModalFooter>

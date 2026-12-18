@@ -100,7 +100,7 @@ function History({ requested }: { requested?: string }) {
     );
 
   return (
-    <div className="rn rn-history" style={artworkStyle()}>
+    <div className="bk-page rn rn-history" style={artworkStyle()}>
       <PageHeader
         actions={
           <>

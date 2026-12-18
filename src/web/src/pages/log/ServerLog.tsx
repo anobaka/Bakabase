@@ -17,6 +17,7 @@ import {
   TableCell,
 } from "@heroui/react";
 
+import { menuPopover } from "@/components/bakaui/menuSlots";
 import { Button, Chip, Input } from "@/components/bakaui-next/base";
 import { PageHeader } from "@/components/bakaui-next/workspace";
 import BApi from "@/sdk/BApi";
@@ -124,6 +125,7 @@ export default function ServerLog() {
           onChange={handleDateRangeChange}
         />
         <Select
+          popoverProps={menuPopover()}
           className="min-w-0 flex-[1_1_8rem]"
           label={t<string>("log.filter.level")}
           labelPlacement="outside"

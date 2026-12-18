@@ -6,7 +6,7 @@ import { toast } from "@/components/bakaui";
  */
 export function notifyCookieCaptureDismissal(rsp: {
   code?: number;
-  data?: string | null;
+  data?: string | { cookie: string } | null;
   message?: string | null;
 }): boolean {
   if (rsp.code) {
