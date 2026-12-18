@@ -4,7 +4,7 @@
 
 Browse movies, TV shows, comics, books, music, games and creative assets from your computer, external drives and NAS in one library. Your files can stay where they are.
 
-**[Home](https://www.bakabase.com/en/)** · **[Download](https://github.com/anobaka/Bakabase/releases/latest)** · [Guides](https://www.bakabase.com/en/guide/) · [Best practices](https://www.bakabase.com/en/best-practices/) · [Release notes](https://www.bakabase.com/en/changelog/)
+**[Home](https://www.bakabase.com/en/)** · [Mirror](https://bakabase-compare.pages.dev/en/) · **[Download](https://github.com/anobaka/Bakabase/releases/latest)** · [Guides](https://www.bakabase.com/en/guide/) · [Best practices](https://www.bakabase.com/en/best-practices/) · [Release notes](https://www.bakabase.com/en/changelog/)
 
 ## Features
 

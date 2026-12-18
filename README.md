@@ -4,7 +4,7 @@
 
 把电脑、移动硬盘和 NAS 上的电影、剧集、漫画、小说、音乐、游戏和素材整理成可搜索的个人媒体库。文件可以留在原处。
 
-**[首页](https://www.bakabase.com/)** · **[下载正式版](https://github.com/anobaka/Bakabase/releases/latest)** · [使用指南](https://www.bakabase.com/guide/) · [最佳实践](https://www.bakabase.com/best-practices/) · [更新日志](https://www.bakabase.com/changelog/)
+**[首页](https://www.bakabase.com/)** · [备用官网](https://bakabase-compare.pages.dev/) · **[下载正式版](https://github.com/anobaka/Bakabase/releases/latest)** · [使用指南](https://www.bakabase.com/guide/) · [最佳实践](https://www.bakabase.com/best-practices/) · [更新日志](https://www.bakabase.com/changelog/)
 
 ## 功能
 

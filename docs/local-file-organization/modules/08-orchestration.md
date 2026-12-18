@@ -43,7 +43,7 @@ Discovered → Routed → Extracted → Parsed → Resolved / NeedsReview → Pl
                                                                   ↘ Skipped / Failed（终态）
 ```
 
-- 每次状态推进即落库（checkpoint）→ 断点续跑：重跑跳过已 Applied/Skipped，NeedsReview 保留待裁定，裁定（写 [Override](04-resolution.md#数据表)）后重入队。
+- 每次状态推进即落库（checkpoint）→ 断点续跑：重跑跳过已 Applied/Skipped，NeedsReview 保留待裁定，裁定（写 [Override](04-resolution.md#override人工裁定)）后重入队。
 - 干跑终点 Planned；Applied 只能由用户确认计划后的独立任务触发（[07](07-execution.md)）。
 
 ## 数据表

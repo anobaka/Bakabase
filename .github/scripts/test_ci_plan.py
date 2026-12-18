@@ -10,9 +10,16 @@ import ci_plan as ci
 
 
 class CiPlanTests(unittest.TestCase):
-    def test_docs_mobile_and_compose_do_not_start_desktop_jobs(self):
-        result = ci.plan(["docs/guide.md", "README.md", "src/apps/mobile/app/lib/app.dart", "docker/compose.sh"])
-        self.assertEqual([], result["jobs"])
+    def test_documentation_and_checker_edits_only_run_docs(self):
+        for path in ("docs/guide.md", "docs/art/screen.svg", "README.md", "README-en.md",
+                     ".github/scripts/check_docs.py", ".github/scripts/test_check_docs.py"):
+            with self.subTest(path=path):
+                self.assertEqual([ci.DOCS], ci.plan([path])["jobs"])
+        self.assertEqual([], ci.plan(["src/apps/mobile/app/lib/app.dart", "docker/compose.sh"])["jobs"])
+
+    def test_docs_are_additive_in_mixed_prs_and_included_in_manual_full_runs(self):
+        self.assertCountEqual([ci.QUALITY, ci.DOCS], ci.plan(["src/web/example.test.ts", "docs/a.md"])["jobs"])
+        self.assertIn(ci.DOCS, ci.plan()["jobs"])
 
     def test_mixed_frontend_and_userscript_changes_keep_the_browser_prerequisites(self):
         result = ci.plan(["src/web/src/components/Button.tsx", "src/scripts/baka-monkey/src/requests.ts"])
