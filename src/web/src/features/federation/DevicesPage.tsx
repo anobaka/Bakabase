@@ -2,9 +2,10 @@ import type { DevicesPageContextValue } from "./devices/context";
 import type { DevicesAnchor } from "./switching";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button, PageHeader } from "@/components/bakaui-next";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { AiOutlineLaptop, AiOutlineReload } from "react-icons/ai";
+import { AiOutlineReload } from "react-icons/ai";
 
 import {
   buttonClass,
@@ -277,29 +278,30 @@ function Devices() {
       className="@container mx-auto flex max-w-[1200px] flex-col gap-5 p-4 sm:p-6"
       data-testid="devices-page"
     >
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold">
-            <AiOutlineLaptop aria-hidden />
-            {t("federation.devices.title")}
-          </h1>
-          <p className="mt-2 max-w-3xl text-sm text-default-500">{t("federation.devices.intro")}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            className={buttonClass}
-            disabled={loading || busy}
-            type="button"
-            onClick={() => void data.refreshAll()}
-          >
-            <AiOutlineReload aria-hidden />
-            {t("federation.refresh")}
-          </button>
-          <Link className={buttonClass} to="/federation/map">
-            {t("federation.map.title")}
-          </Link>
-        </div>
-      </header>
+      <PageHeader
+        icon="devices"
+        title={<> {t("federation.devices.title")}</>}
+        description={
+          <>
+            <p className="max-w-3xl text-sm text-default-500">{t("federation.devices.intro")}</p>
+          </>
+        }
+        actions={
+          <>
+            <Button
+              isDisabled={loading || busy}
+              type="button"
+              onPress={() => void data.refreshAll()}
+            >
+              <AiOutlineReload aria-hidden />
+              {t("federation.refresh")}
+            </Button>
+            <Link className={buttonClass} to="/federation/map">
+              {t("federation.map.title")}
+            </Link>
+          </>
+        }
+      />
       {sharingStateUnavailable && (
         <section
           aria-labelledby="federation-recovery-title"
@@ -311,19 +313,18 @@ function Devices() {
           <p className="text-sm">{t("federation.recovery.description")}</p>
           <p className="text-xs text-default-500">{loadError.code}</p>
           <div className="flex flex-wrap gap-2">
-            <button
-              className={buttonClass}
-              disabled={loading || busy}
+            <Button
+              isDisabled={loading || busy}
               type="button"
-              onClick={() => void data.reload(["identity"])}
+              onPress={() => void data.reload(["identity"])}
             >
               {t("federation.retry")}
-            </button>
-            <button
-              className={`${buttonClass} text-danger`}
-              disabled={busy}
+            </Button>
+            <Button
+              intent="danger"
+              isDisabled={busy}
               type="button"
-              onClick={() =>
+              onPress={() =>
                 confirm(
                   t("federation.recovery.reset"),
                   t("federation.recovery.confirm"),
@@ -335,7 +336,7 @@ function Devices() {
               }
             >
               {t("federation.recovery.reset")}
-            </button>
+            </Button>
           </div>
         </section>
       )}

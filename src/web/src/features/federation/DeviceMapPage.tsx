@@ -3,24 +3,18 @@ import type { MapSelection, SelectVia } from "./map/DeviceMapCanvas";
 import type { MapSource } from "./map/useDeviceMapData";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button, PageHeader } from "@/components/bakaui-next";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  AiOutlineApartment,
   AiOutlineLoading3Quarters,
   AiOutlineRadarChart,
   AiOutlineReload,
   AiOutlineSync,
 } from "react-icons/ai";
 
-import {
-  buttonClass,
-  ErrorNotice,
-  FederationAccess,
-  panelClass,
-  primaryClass,
-} from "./components/common";
+import { buttonClass, ErrorNotice, FederationAccess, panelClass } from "./components/common";
 import { FederationError } from "./transport";
 import { devicesRoute } from "./switching";
 import { buildDeviceGraph, followKeys, SELF_ID } from "./map/graph";
@@ -320,52 +314,52 @@ function DeviceMap() {
       className="mx-auto flex max-w-[1500px] flex-col gap-4 p-4 sm:p-6"
       data-testid="device-map-page"
     >
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-primary">{t("federation.mode")}</p>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold">
-            <AiOutlineApartment aria-hidden />
-            {t("federation.map.title")}
-          </h1>
-          <p className="mt-2 max-w-3xl text-sm text-default-500">{t("federation.map.intro")}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            className={buttonClass}
-            disabled={data.identityLoading || data.serversLoading}
-            type="button"
-            onClick={() => void data.refreshAll()}
-          >
-            <AiOutlineReload aria-hidden />
-            {t("federation.refresh")}
-          </button>
-          <button
-            aria-busy={discovery.running || undefined}
-            className={buttonClass}
-            disabled={discovery.running}
-            type="button"
-            onClick={() => void data.discover()}
-          >
-            {discovery.running ? (
-              <AiOutlineLoading3Quarters aria-hidden className="animate-spin" />
-            ) : (
-              <AiOutlineRadarChart aria-hidden />
-            )}
-            {t(
-              discovery.running
-                ? "federation.servers.add.discovering"
-                : "federation.servers.add.discover",
-            )}
-          </button>
-          <Link className={buttonClass} to={devicesRoute()}>
-            {t("federation.devices.title")}
-          </Link>
-          <Link className={buttonClass} to={DATA_SYNC_ROUTE}>
-            <AiOutlineSync aria-hidden />
-            {t("dataSync.title")}
-          </Link>
-        </div>
-      </header>
+      <PageHeader
+        icon="devices"
+        eyebrow={t("federation.mode")}
+        title={<> {t("federation.map.title")}</>}
+        description={
+          <>
+            <p className="max-w-3xl text-sm text-default-500">{t("federation.map.intro")}</p>
+          </>
+        }
+        actions={
+          <>
+            <Button
+              isDisabled={data.identityLoading || data.serversLoading}
+              type="button"
+              onPress={() => void data.refreshAll()}
+            >
+              <AiOutlineReload aria-hidden />
+              {t("federation.refresh")}
+            </Button>
+            <Button
+              aria-busy={discovery.running || undefined}
+              isDisabled={discovery.running}
+              type="button"
+              onPress={() => void data.discover()}
+            >
+              {discovery.running ? (
+                <AiOutlineLoading3Quarters aria-hidden className="animate-spin" />
+              ) : (
+                <AiOutlineRadarChart aria-hidden />
+              )}
+              {t(
+                discovery.running
+                  ? "federation.servers.add.discovering"
+                  : "federation.servers.add.discover",
+              )}
+            </Button>
+            <Link className={buttonClass} to={devicesRoute()}>
+              {t("federation.devices.title")}
+            </Link>
+            <Link className={buttonClass} to={DATA_SYNC_ROUTE}>
+              <AiOutlineSync aria-hidden />
+              {t("dataSync.title")}
+            </Link>
+          </>
+        }
+      />
 
       {(data.identityError ||
         data.serversError ||
@@ -532,12 +526,12 @@ function EmptyState({
         </p>
       )}
       <div className="flex flex-wrap justify-center gap-2 pt-1">
-        <button className={primaryClass} disabled={discovering} type="button" onClick={onDiscover}>
+        <Button intent="primary" isDisabled={discovering} type="button" onPress={onDiscover}>
           {discovering && <AiOutlineLoading3Quarters aria-hidden className="animate-spin" />}
           {t(
             discovering ? "federation.servers.add.discovering" : "federation.servers.add.discover",
           )}
-        </button>
+        </Button>
         <Link className={buttonClass} to={devicesRoute()}>
           {t("federation.devices.title")}
         </Link>

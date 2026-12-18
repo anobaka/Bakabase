@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 
+import { PageHeader } from "@/components/bakaui-next";
 import { clientApi } from "@/core/clientApi";
 import ManagedServerPathMappings from "@/features/federation/components/ManagedServerPathMappings";
 import { ErrorNotice } from "@/features/federation/components/common";
@@ -51,7 +52,7 @@ const ClientPathMappingPage = () => {
 
   if (!isPureClient) {
     return (
-      <div className="p-4 text-sm text-foreground-400">{t("clientPathMapping.onlyInClient")}</div>
+      <div className="bk-page-surface m-4 p-4 text-sm">{t("clientPathMapping.onlyInClient")}</div>
     );
   }
 
@@ -59,7 +60,7 @@ const ClientPathMappingPage = () => {
 
   if (!active) {
     return (
-      <div className="p-4 text-sm text-foreground-400">
+      <div className="bk-page-surface m-4 p-4 text-sm">
         <ErrorNotice error={error} onRetry={() => void load()} />
         {!error && t("clientPathMapping.noServer")}
       </div>
@@ -103,12 +104,11 @@ const ClientPathMappingPage = () => {
 
   return (
     <div className="flex flex-col gap-4 p-4">
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium">
-          {t("clientPathMapping.title", { name: active.serverName ?? active.serverId })}
-        </span>
-        <span className="text-xs text-foreground-400">{t("clientPathMapping.description")}</span>
-      </div>
+      <PageHeader
+        icon="devices"
+        title={t("clientPathMapping.title", { name: active.serverName ?? active.serverId })}
+        description={t("clientPathMapping.description")}
+      />
 
       <ErrorNotice error={error} onRetry={() => void load()} />
       <p className="text-xs text-default-500">{t("federation.managedMappings.relayLocalPath")}</p>
