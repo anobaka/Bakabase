@@ -20,18 +20,24 @@ export interface TreeLine {
   muted?: boolean;
 }
 
+export const markTypeColors: Record<TreeMarkType, string> = {
+  resource: "bg-[var(--bk-success)]",
+  property: "bg-[var(--bk-warning)]",
+  mediaLibrary: "bg-[var(--bk-violet)]",
+};
+
 const markStyles: Record<TreeMarkType, { line: string; badge: string }> = {
   resource: {
-    line: "bg-success/10",
-    badge: "bg-success/15 text-success",
+    line: "bg-[var(--bk-success)]/5",
+    badge: "bg-[var(--bk-success)]/10 text-[var(--bk-success)]",
   },
   property: {
-    line: "bg-primary/10",
-    badge: "bg-primary/15 text-primary",
+    line: "bg-[var(--bk-warning)]/5",
+    badge: "bg-[var(--bk-warning)]/10 text-[var(--bk-warning)]",
   },
   mediaLibrary: {
-    line: "bg-secondary/10",
-    badge: "bg-secondary/15 text-secondary",
+    line: "bg-[var(--bk-violet)]/5",
+    badge: "bg-[var(--bk-violet)]/10 text-[var(--bk-violet)]",
   },
 };
 
@@ -51,7 +57,7 @@ const DirectoryTree = ({ lines, className }: { lines: TreeLine[]; className?: st
 
   return (
     <div
-      className={`flex flex-col gap-0.5 rounded-lg bg-default-50 border border-default-200 p-2 text-sm font-mono ${className ?? ""}`}
+      className={`flex flex-col gap-0.5 rounded-lg bg-[var(--bk-bg)] border border-[var(--bk-line)] p-2 text-sm font-mono ${className ?? ""}`}
     >
       {lines.map((line, index) => {
         const style = line.mark ? markStyles[line.mark] : undefined;
@@ -65,21 +71,21 @@ const DirectoryTree = ({ lines, className }: { lines: TreeLine[]; className?: st
         return (
           <div
             key={index}
-            className={`flex items-center gap-1.5 rounded px-1.5 py-0.5 min-w-0 ${style?.line ?? ""} ${
-              line.muted ? "opacity-50" : ""
+            className={`flex items-center gap-x-1.5 gap-y-1 flex-wrap rounded px-1.5 py-1 min-w-0 ${style?.line ?? ""} ${
+              line.muted ? "text-[var(--bk-muted)]" : "text-[var(--bk-text)]"
             }`}
-            style={{ marginLeft: line.depth * 18 }}
+            style={{ marginLeft: line.depth * 14 }}
           >
             {line.kind === "dir" ? (
-              <AiOutlineFolder className="shrink-0 text-warning" />
+              <AiOutlineFolder className="shrink-0 text-[var(--bk-warning)]" />
             ) : (
-              <AiOutlineFile className="shrink-0 text-default-400" />
+              <AiOutlineFile className="shrink-0 text-[var(--bk-muted)]" />
             )}
-            <span className="truncate text-default-700">{name}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
             {badgeText && (
               <span
-                className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-sans ${
-                  style?.badge ?? "bg-default-200 text-default-600"
+                className={`max-w-full [overflow-wrap:anywhere] rounded px-1.5 py-0.5 text-xs font-sans ${
+                  style?.badge ?? "bg-[var(--bk-raised)] text-[var(--bk-text)]"
                 }`}
               >
                 {badgeText}

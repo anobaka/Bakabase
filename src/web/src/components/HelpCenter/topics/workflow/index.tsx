@@ -9,7 +9,7 @@ import WhatIsSection from "./WhatIsSection";
 import ExamplesSection from "./ExamplesSection";
 import TriggersSection from "./TriggersSection";
 
-import { Tab, Tabs } from "@/components/bakaui";
+import { Tabs } from "@/components/bakaui-next/advanced/Navigation";
 
 const sectionIds: WorkflowHelpSectionId[] = ["whatIs", "examples", "triggers"];
 
@@ -25,24 +25,23 @@ const WorkflowTopic = ({ section, onNavigate }: HelpTopicContentProps) => {
     }
   }, [section]);
 
-  return (
-    <div className="flex flex-col gap-3">
-      <Tabs
-        aria-label={t("helpCenter.topic.workflow")}
-        selectedKey={activeSection}
-        size="sm"
-        variant="underlined"
-        onSelectionChange={(key) => setActiveSection(key as WorkflowHelpSectionId)}
-      >
-        {sectionIds.map((id) => (
-          <Tab key={id} title={t(`helpCenter.workflow.section.${id}`)} />
-        ))}
-      </Tabs>
+  const panels = {
+    whatIs: <WhatIsSection />,
+    examples: <ExamplesSection />,
+    triggers: <TriggersSection onNavigate={onNavigate} />,
+  };
 
-      {activeSection === "whatIs" && <WhatIsSection />}
-      {activeSection === "examples" && <ExamplesSection />}
-      {activeSection === "triggers" && <TriggersSection onNavigate={onNavigate} />}
-    </div>
+  return (
+    <Tabs
+      items={sectionIds.map((id) => ({
+        key: id,
+        label: t(`helpCenter.workflow.section.${id}`),
+        content: panels[id],
+      }))}
+      label={t("helpCenter.topic.workflow")}
+      value={activeSection}
+      onValueChange={(id) => setActiveSection(id as WorkflowHelpSectionId)}
+    />
   );
 };
 

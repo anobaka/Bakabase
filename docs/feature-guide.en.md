@@ -2,13 +2,15 @@
 
 # Bakabase features and upgrades
 
+[Guides](https://www.bakabase.com/en/guide/) · [Walkthroughs](https://www.bakabase.com/en/guide/walkthrough/) · [Workflows](https://www.bakabase.com/en/guide/workflow/) · [Property sources](https://www.bakabase.com/en/guide/metadata/)
+
 ## Features
 
-- **Build a library.** Pick a file or folder as an example and preview what Bakabase will import. Path marks can read the artist, genre or season from folder names. [Try it with two movies](best-practices.en.md#start-with-two-movies)
+- **Build a library.** Pick a file or folder as an example and preview what Bakabase will import. Path marks can read the artist, genre or season from folder names. [Try it with two movies](https://www.bakabase.com/en/best-practices/movies/)
 - **Find a work.** Filter by author, tag or rating. Open an author’s data card to find matching works across your library. Drag the cover, synopsis and properties into place to customize the detail view. [Browsing and filtering](https://github.com/anobaka/Bakabase.Docs/blob/main/en/features/resource.md)
 - **Fill gaps in your catalog.** Fetch covers and tags from Bangumi, TMDB or DLsite. Health rules can flag folders where no subtitle files or covers were found. Click a score to see why. AI can extract or translate properties and group similar files. [Enhancers](https://github.com/anobaka/Bakabase.Docs/blob/refs/heads/main/en/features/enhancer.md)
 - **Play and organize.** Browse images or play videos in the built-in player. Select several works to change their tags together, or batch rename and move files. [File tools](https://github.com/anobaka/Bakabase.Docs/blob/main/en/features/tools.md)
-- **Connect platforms.** [Sync your Steam library](best-practices.en.md#steam-library), check playtime and installation status, and launch games through Steam. You can also browse DLsite and ExHentai or download from Bilibili and Pixiv. On supported sites, the Tampermonkey script can capture download links or create tasks directly.
+- **Connect platforms.** [Sync your Steam library](https://www.bakabase.com/en/best-practices/steam/), check playtime and installation status, and launch games through Steam. You can also browse DLsite and ExHentai or download from Bilibili and Pixiv. On supported sites, the Tampermonkey script can capture download links or create tasks directly.
 
 <details>
 <summary>View actor data cards and the resource detail layout editor</summary>
@@ -28,33 +30,15 @@
 
 ## Best practices
 
-You can give a show one rating, track each season separately or put favorite episodes on a playlist. Start with what you want to see in the library, then choose which files or folders to import.
-
-[![The same two seasons of Fog Harbor yield one series card, two season cards or four episode cards.](best-practices/seasons.en.svg)](best-practices.en.md#tv-shows-by-series-season-or-episode)
-
-| Your collection | What you can do |
-| --- | --- |
-| Standalone movies, extras and alternate cuts | [Skip extras or pick a cut at playback](best-practices.en.md#movies-and-alternate-cuts) · [Find a sci-fi movie you can finish in two hours](best-practices.en.md#what-to-watch-tonight) |
-| TV shows, weekly anime and box sets | [Compare a show, a season and an episode as library entries](best-practices.en.md#tv-shows-by-series-season-or-episode) · [Check season boundaries and follow sequels](best-practices.en.md#anime-by-air-date-and-story-season) |
-| Comics, art books, music and audio | [Find an artist across libraries](best-practices.en.md#comics-and-art-books) · [Play an album without the samples](best-practices.en.md#music-and-audio) |
-| Local games, multiple editions and Steam titles | [Choose the right launcher and track editions](best-practices.en.md#local-games-and-editions) · [Sync Steam and pick a game by developer and play status](best-practices.en.md#steam-library) |
-| Novels, ebooks and monthly magazines | [Organize books, volumes or chapters](best-practices.en.md#novels-and-ebooks) · [Track missing issues and link files later](best-practices.en.md#keeping-track-of-missing-items) |
-| Footage, photos, sound effects, music and project files | [Find shots by project, subject and usable duration, then reuse them across edits](best-practices.en.md#footage-audio-and-project-files) |
-| Archives on several drives or a NAS | [Combine folders in one library](best-practices.en.md#multiple-drives-and-network-storage) · [Flag missing covers and subtitle files](best-practices.en.md#checking-for-missing-covers-and-subtitles) · [Review possible duplicates](best-practices.en.md#reviewing-possible-duplicates) |
-
-[See all best practices and folder examples](best-practices.en.md)
+[Start with two movies](https://www.bakabase.com/en/best-practices/movies/) · [Organize a series](https://www.bakabase.com/en/best-practices/seasons/) · [Keep your own synopsis](https://www.bakabase.com/en/best-practices/synopsis/) · [All best practices](https://www.bakabase.com/en/best-practices/)
 
 ## Usage scenarios
 
-| What do you want to do? | Where to start |
-| --- | --- |
-| Organize and play on the computer that can access your files | [Start the all-in-one desktop app](usage-scenarios.en.md#organize-and-play-on-one-computer). Choose a folder on a local drive or a NAS share the computer can open. |
-| Keep the library available when your everyday PC is off | [Run Docker on the NAS](usage-scenarios.en.md#run-the-library-directly-on-the-nas). Mount the NAS’s local media directory into the container. |
-| Use a separate always-on server to index files stored on the NAS | [Run Docker on a separate server](usage-scenarios.en.md#run-docker-on-a-separate-server). Mount the NAS share on the server, then pass that mount point into the container. |
-
-Both Docker setups support browsing on the web. To open sidecar subtitles in your own player or comic archives in a reader on the viewing PC, see the [Docker and NAS playback guide](docker-nas-playback.en.md).
+[Desktop or server?](https://www.bakabase.com/en/guide/deployment/) · [Docker on a NAS](https://www.bakabase.com/en/guide/docker/) · [Play NAS files on your computer](https://www.bakabase.com/en/guide/nas-playback/)
 
 ## Installation and Updates
+
+[Setup and import](https://www.bakabase.com/en/guide/setup/) · [Backups, upgrades and update feeds](https://www.bakabase.com/en/guide/upgrade/)
 
 | Platform | How to install |
 | --- | --- |
@@ -212,4 +196,4 @@ Keep films on a NAS and comics on another computer, then pair and authorize thos
 
 ## Documentation and Contributing
 
-[User guide](https://github.com/anobaka/Bakabase.Docs/tree/main/en) · [Report a problem or suggest a feature](https://github.com/anobaka/Bakabase/issues) · [Development guide](https://github.com/anobaka/Bakabase.Docs/blob/main/en/development.md) · [Star history](https://www.star-history.com/#anobaka/Bakabase&Date)
+[User guide](https://www.bakabase.com/en/guide/) · [Report a problem or suggest a feature](https://github.com/anobaka/Bakabase/issues) · [Development guide](https://github.com/anobaka/Bakabase.Docs/blob/main/en/development.md) · [Star history](https://www.star-history.com/#anobaka/Bakabase&Date)

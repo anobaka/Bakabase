@@ -13,10 +13,10 @@ import {
   AiOutlineTool,
 } from "react-icons/ai";
 
-import { TopicCallout, TopicCards, TopicHeadline, TopicSteps } from "../../components/TopicBlocks";
+import { TopicCallout, TopicCards, TopicHeadline, TopicFlow } from "../../components/TopicBlocks";
 import { LocalResourceQuestions } from "../localResourceHelp";
 
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import { quickImportPath } from "@/pages/path-mark-config/quickImport/routes";
 
 const k = (key: string) => `helpCenter.gettingStarted.${key}`;
@@ -32,42 +32,42 @@ const capabilityCards = [
     icon: <AiOutlineFolderOpen className="text-lg" />,
     titleKey: k("capability.pathMark.title"),
     descKey: k("capability.pathMark.desc"),
-    tone: "bg-success/10 text-success",
+    tone: "success",
   },
   {
     id: "resourceProfile",
     icon: <AiOutlineProfile className="text-lg" />,
     titleKey: k("capability.resourceProfile.title"),
     descKey: k("capability.resourceProfile.desc"),
-    tone: "bg-primary/10 text-primary",
+    tone: "primary",
   },
   {
     id: "browsing",
     icon: <AiOutlineSearch className="text-lg" />,
     titleKey: k("capability.browsing.title"),
     descKey: k("capability.browsing.desc"),
-    tone: "bg-secondary/10 text-secondary",
+    tone: "violet",
   },
   {
     id: "fileProcessor",
     icon: <AiOutlineTool className="text-lg" />,
     titleKey: k("capability.fileProcessor.title"),
     descKey: k("capability.fileProcessor.desc"),
-    tone: "bg-warning/10 text-warning",
+    tone: "warning",
   },
   {
     id: "downloader",
     icon: <AiOutlineCloudDownload className="text-lg" />,
     titleKey: k("capability.downloader.title"),
     descKey: k("capability.downloader.desc"),
-    tone: "bg-primary/10 text-primary",
+    tone: "primary",
   },
   {
     id: "fileMover",
     icon: <AiOutlineSwap className="text-lg" />,
     titleKey: k("capability.fileMover.title"),
     descKey: k("capability.fileMover.desc"),
-    tone: "bg-success/10 text-success",
+    tone: "success",
   },
 ];
 
@@ -81,14 +81,14 @@ const GettingStartedTopic = ({ onNavigate, onOpenTopic }: HelpTopicContentProps)
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <TopicHeadline introKey={k("intro")} titleKey={k("headline")} />
 
-      <TopicSteps steps={firstSteps} titleKey={k("step.title")} />
+      <TopicFlow steps={firstSteps} titleKey={k("step.title")} />
       {onNavigate && (
         <Button
           className="self-start"
-          color="primary"
+          intent="primary"
           size="sm"
           startContent={<AiOutlineFolderOpen />}
           onPress={() => onNavigate(quickImportPath())}
@@ -100,6 +100,7 @@ const GettingStartedTopic = ({ onNavigate, onOpenTopic }: HelpTopicContentProps)
 
       <TopicCards
         cards={capabilityCards}
+        columns={3}
         subtitleKey={k("capability.subtitle")}
         titleKey={k("capability.title")}
       />
@@ -110,7 +111,7 @@ const GettingStartedTopic = ({ onNavigate, onOpenTopic }: HelpTopicContentProps)
         tone="primary"
       />
 
-      <p className="text-xs text-default-400">{t(k("navHint"))}</p>
+      <p className="text-sm text-[var(--bk-muted)]">{t(k("navHint"))}</p>
     </div>
   );
 };

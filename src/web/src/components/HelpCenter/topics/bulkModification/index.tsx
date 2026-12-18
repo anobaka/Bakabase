@@ -1,5 +1,7 @@
 "use client";
 
+import type { TopicCard } from "../../components/TopicBlocks";
+
 import { useTranslation } from "react-i18next";
 import { AiOutlineBulb, AiOutlineDelete, AiOutlineEdit, AiOutlineFunction } from "react-icons/ai";
 
@@ -14,27 +16,26 @@ const steps = [
   { id: "preview", titleKey: k("step.preview.title"), descKey: k("step.preview.desc") },
 ];
 
-const valueSources = [
+const valueSources: TopicCard[] = [
   {
     id: "fixed",
     icon: <AiOutlineEdit className="text-lg" />,
     titleKey: k("valueSource.fixed.title"),
     descKey: k("valueSource.fixed.desc"),
-    tone: "bg-primary/10 text-primary",
   },
   {
     id: "variable",
     icon: <AiOutlineFunction className="text-lg" />,
     titleKey: k("valueSource.variable.title"),
     descKey: k("valueSource.variable.desc"),
-    tone: "bg-secondary/10 text-secondary",
+    tone: "violet",
   },
   {
     id: "delete",
     icon: <AiOutlineDelete className="text-lg" />,
     titleKey: k("valueSource.delete.title"),
     descKey: k("valueSource.delete.desc"),
-    tone: "bg-danger/10 text-danger",
+    tone: "danger",
   },
 ];
 
@@ -54,29 +55,24 @@ const BulkModificationTopic = () => {
         titleKey={k("valueSource.title")}
       />
 
-      {/* The chained-pipeline idea is the part users most often miss. */}
-      <div className="flex flex-col gap-2">
-        <div className="text-sm font-medium">{t(k("pipeline.title"))}</div>
-        <p className="text-xs text-default-500">{t(k("pipeline.explanation"))}</p>
-        <div className="flex flex-col gap-1.5 rounded-lg border border-default-200 bg-default-50 p-3">
+      <section className="flex flex-col gap-2">
+        <h4 className="font-semibold text-[var(--bk-ink)]">{t(k("pipeline.title"))}</h4>
+        <p>{t(k("pipeline.explanation"))}</p>
+        <ol className="list-decimal space-y-1 rounded-[var(--bk-radius)] bg-[var(--bk-raised)] py-[var(--bk-gap)] pl-9 pr-[var(--bk-gap)] marker:font-semibold marker:text-[var(--bk-accent)]">
           {["example1", "example2", "example3"].map((id) => (
-            <div key={id} className="text-xs text-default-600 font-mono">
-              {t(k(`pipeline.${id}`))}
-            </div>
+            <li key={id}>{t(k(`pipeline.${id}`))}</li>
           ))}
-        </div>
-      </div>
+        </ol>
+      </section>
 
-      <div className="flex flex-col gap-2">
-        <div className="text-sm font-medium">{t(k("saveReuse.title"))}</div>
-        <ul className="flex flex-col gap-1 list-disc pl-5">
+      <section className="flex flex-col gap-2">
+        <h4 className="font-semibold text-[var(--bk-ink)]">{t(k("saveReuse.title"))}</h4>
+        <ul className="list-disc space-y-1 pl-5 marker:text-[var(--bk-violet)]">
           {["point1", "point2", "point3"].map((id) => (
-            <li key={id} className="text-xs text-default-600">
-              {t(k(`saveReuse.${id}`))}
-            </li>
+            <li key={id}>{t(k(`saveReuse.${id}`))}</li>
           ))}
         </ul>
-      </div>
+      </section>
 
       <TopicCallout
         icon={<AiOutlineBulb className="text-sm" />}

@@ -9,6 +9,8 @@ import { AiOutlineSearch } from "react-icons/ai";
 import { HOME_DEVICE, deviceNameKey, deviceStyle, devices, mdk } from "./devices";
 import { MediaIcon, MockWindow } from "./MockWindow";
 
+import { SegmentedControl } from "@/components/bakaui-next";
+
 type Scope = "local" | "all";
 
 /** Interleaved on purpose: a merged result list mixes devices, it does not stack them. */
@@ -35,40 +37,27 @@ const LibraryMockup = () => {
   return (
     <figure className="flex flex-col gap-2" data-testid="multi-device-library-mockup">
       <MockWindow title={t(mdk("browse.mock.title"))}>
-        <div className="flex flex-col gap-3 p-3">
+        <div className="@container flex flex-col gap-3 p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <div
-              aria-label={t(mdk("browse.mock.scope.label"))}
-              className="inline-flex rounded-lg bg-default-100 p-0.5"
-              role="group"
-            >
-              {(["local", "all"] as const).map((id) => (
-                <button
-                  key={id}
-                  aria-pressed={scope === id}
-                  className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
-                    scope === id
-                      ? "bg-content1 font-medium text-foreground shadow-sm"
-                      : "text-default-500 hover:text-default-700"
-                  }`}
-                  data-scope={id}
-                  type="button"
-                  onClick={() => setScope(id)}
-                >
-                  {t(mdk(`browse.mock.scope.${id}`))}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              label={t(mdk("browse.mock.scope.label"))}
+              options={(["local", "all"] as const).map((id) => ({
+                value: id,
+                label: t(mdk(`browse.mock.scope.${id}`)),
+              }))}
+              value={scope}
+              onValueChange={setScope}
+            />
             <div
               aria-hidden
-              className="hidden min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-default-200 px-2 py-1 text-xs text-default-400 sm:flex"
+              className="hidden min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-default-200 px-2 py-1 text-xs text-[var(--bk-muted)] @min-[30rem]:flex"
             >
               <AiOutlineSearch className="shrink-0" />
               <span className="truncate">{t(mdk("browse.mock.search"))}</span>
             </div>
           </div>
 
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-2 @min-[30rem]:grid-cols-3">
             {visible.map((item) => {
               const style = deviceStyle(item.device);
 
@@ -82,10 +71,10 @@ const LibraryMockup = () => {
                     <MediaIcon className={`text-2xl ${style.text}`} kind={style.media} />
                   </div>
                   <div className="flex flex-col gap-1 p-2">
-                    <span className="truncate text-xs font-medium text-foreground">
+                    <span className="text-sm font-medium text-[var(--bk-ink)]">
                       {t(mdk(`browse.item.${item.id}`))}
                     </span>
-                    <span className="flex min-w-0 items-center gap-1 text-[11px] text-default-500">
+                    <span className="flex min-w-0 items-center gap-1 text-xs text-[var(--bk-muted)]">
                       <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${style.dot}`} />
                       <span className="truncate">{t(deviceNameKey(item.device))}</span>
                     </span>
@@ -95,7 +84,7 @@ const LibraryMockup = () => {
             })}
           </ul>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-default-100 pt-2 text-[11px] text-default-500">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-default-100 pt-2 text-xs text-[var(--bk-muted)]">
             <span>{t(mdk("browse.mock.devices"))}</span>
             {searched.map((id) => (
               <span key={id} className="flex items-center gap-1">
@@ -106,7 +95,7 @@ const LibraryMockup = () => {
           </div>
         </div>
       </MockWindow>
-      <figcaption aria-live="polite" className="text-xs text-default-500">
+      <figcaption aria-live="polite" className="text-sm text-[var(--bk-text)]">
         {t(mdk(`browse.mock.caption.${scope}`))}
       </figcaption>
     </figure>

@@ -1,8 +1,10 @@
 # Choose where to run Bakabase
 
+[Choose a setup](https://www.bakabase.com/en/guide/deployment/) · [First launch](https://www.bakabase.com/en/guide/setup/) · [Connect to NAS media](https://www.bakabase.com/en/guide/nas-playback/)
+
 If you usually organize and play media on one computer, start with the desktop app. This works even when all the files live on a NAS. To keep the library available while your computer is off, run Bakabase on an always-on device.
 
-Once you have chosen a device, try the [collection management guide](best-practices.en.md). Start with two movies, [compare seasons and episodes as library entries](best-practices.en.md#tv-shows-by-series-season-or-episode), or [combine folders from multiple drives](best-practices.en.md#multiple-drives-and-network-storage).
+Once you have chosen a device, try the [collection management guide](https://www.bakabase.com/en/best-practices/). Start with two movies, [compare seasons and episodes as library entries](https://www.bakabase.com/en/best-practices/seasons/), or [combine folders from multiple drives](https://www.bakabase.com/en/best-practices/drives/).
 
 ## Organize and play on one computer
 

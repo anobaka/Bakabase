@@ -59,6 +59,7 @@ import NoticesTopic from "@/components/Notices/NoticesTopic";
 export const helpTopics: HelpTopicDefinition[] = [
   {
     id: "gettingStarted",
+    group: "start",
     titleKey: "helpCenter.topic.gettingStarted",
     icon: <AiOutlineRocket className="text-lg" />,
     Content: GettingStartedTopic,
@@ -88,6 +89,7 @@ export const helpTopics: HelpTopicDefinition[] = [
   },
   {
     id: "workflow",
+    group: "manage",
     titleKey: "helpCenter.topic.workflow",
     icon: <AiOutlineApartment className="text-lg" />,
     Content: WorkflowTopic,
@@ -118,6 +120,7 @@ export const helpTopics: HelpTopicDefinition[] = [
   },
   {
     id: "collection",
+    group: "collect",
     titleKey: "helpCenter.topic.collection",
     icon: <AiOutlineDatabase className="text-lg" />,
     Content: CollectionTopic,
@@ -157,6 +160,7 @@ export const helpTopics: HelpTopicDefinition[] = [
   },
   {
     id: "multiDevice",
+    group: "system",
     titleKey: "helpCenter.topic.multiDevice",
     icon: <AiOutlineCluster className="text-lg" />,
     Content: MultiDeviceTopic,

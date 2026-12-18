@@ -50,15 +50,15 @@ const PlayHereDiagram = () => {
   ];
 
   return (
-    <figure className="flex flex-col gap-2" data-testid="multi-device-play-here">
+    <figure className="@container flex flex-col gap-2" data-testid="multi-device-play-here">
       <div className="text-sm font-medium">{t(mdk("switch.play.title"))}</div>
-      <ol className="flex flex-col gap-2 lg:flex-row lg:items-stretch">
+      <ol className="flex flex-col gap-2 @min-[40rem]:flex-row @min-[40rem]:items-stretch">
         {steps.map((step, index) => (
-          <li key={step.id} className="flex min-w-0 flex-1 flex-col gap-2 lg:flex-row">
+          <li key={step.id} className="flex min-w-0 flex-1 flex-col gap-2 @min-[40rem]:flex-row">
             {index > 0 && (
               <span aria-hidden className="self-center text-lg text-default-400">
-                <span className="lg:hidden">↓</span>
-                <span className="hidden lg:inline">→</span>
+                <span className="@min-[40rem]:hidden">↓</span>
+                <span className="hidden @min-[40rem]:inline">→</span>
               </span>
             )}
             <div
@@ -70,14 +70,16 @@ const PlayHereDiagram = () => {
                 </span>
                 <span className="min-w-0">{step.title}</span>
               </div>
-              <code className="break-all rounded bg-content1 px-1.5 py-1 text-[11px] text-default-700">
+              <code className="break-all rounded bg-content1 px-1.5 py-1 text-xs text-[var(--bk-text)]">
                 {step.path}
               </code>
             </div>
           </li>
         ))}
       </ol>
-      <figcaption className="text-xs text-default-500">{t(mdk("switch.play.caption"))}</figcaption>
+      <figcaption className="text-sm text-[var(--bk-muted)]">
+        {t(mdk("switch.play.caption"))}
+      </figcaption>
     </figure>
   );
 };

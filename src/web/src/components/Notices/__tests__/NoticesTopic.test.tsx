@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
 import type * as Registry from "../registry";
 
-import { act } from "@testing-library/react";
+import { act, within } from "@testing-library/react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,15 +25,6 @@ vi.mock("../registry", async (importOriginal) => {
 
   return { ...actual, notices: fixtureRegistry(actual.notices) };
 });
-vi.mock("@/components/bakaui", () => ({
-  Button: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) => (
-    <button type="button" onClick={onPress}>
-      {children}
-    </button>
-  ),
-  Chip: ({ children }: { children: ReactNode }) => <span data-chip>{children}</span>,
-}));
-
 let host: HTMLDivElement;
 let root: Root;
 const onNavigate = vi.fn();
@@ -50,7 +40,10 @@ const render = async () => {
 const listed = () =>
   [...host.querySelectorAll("[data-notice-id]")].map((node) => node.getAttribute("data-notice-id"));
 
-const chips = () => [...host.querySelectorAll("[data-chip]")].map((node) => node.textContent);
+const chips = () =>
+  within(host)
+    .queryAllByText(/^notices\.state\.(unread|read)$/)
+    .map((node) => node.textContent);
 
 const click = async (text: string) => {
   const button = [...host.querySelectorAll("button")].find((b) => b.textContent === text);

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { LuFolder } from "react-icons/lu";
 
 import { TopicCallout, TopicHeadline, TopicSteps } from "../../components/TopicBlocks";
 
@@ -41,31 +42,36 @@ export default function ResourceNamingTopic() {
 
   return (
     <div className="flex flex-col gap-4">
-      <TopicHeadline titleKey={k("headline")} introKey={k("intro")} />
+      <TopicHeadline introKey={k("intro")} titleKey={k("headline")} />
       <TopicSteps steps={steps} />
       <TopicCallout textKey={k("guideCoverage")} />
       {examples.map(({ id, source, folders, url }) => (
-        <section key={id} className="min-w-0 space-y-2 rounded-lg border border-default-200 p-3">
-          <h4 className="text-sm font-semibold">{t(k(`example.${id}.title`))}</h4>
-          <dl className="space-y-1 text-xs">
-            <dt className="text-default-500">{t(k("source"))}</dt>
-            <dd>
-              <code className="break-all">{source}</code>
+        <section key={id} className="min-w-0 space-y-3">
+          <h4 className="font-semibold text-[var(--bk-ink)]">{t(k(`example.${id}.title`))}</h4>
+          <dl className="grid gap-x-3 gap-y-1 rounded-[var(--bk-radius)] bg-[var(--bk-raised)] p-[var(--bk-gap)] md:grid-cols-[8em_minmax(0,1fr)] md:gap-y-3">
+            <dt className="font-medium text-[var(--bk-muted)]">{t(k("source"))}</dt>
+            <dd className="min-w-0">
+              <code className="text-xs [overflow-wrap:anywhere]">{source}</code>
             </dd>
-            <dt className="pt-1 text-default-500">{t(k("folders"))}</dt>
-            <dd>
-              <ul className="space-y-1">
+            <dt className="font-medium text-[var(--bk-accent)] max-md:mt-2">{t(k("folders"))}</dt>
+            <dd className="min-w-0">
+              <ul className="space-y-2">
                 {folders.map((folder) => (
-                  <li key={folder}>
-                    <code className="break-all">{folder}</code>
+                  <li key={folder} className="flex items-start gap-2">
+                    <LuFolder aria-hidden className="mt-0.5 shrink-0 text-[var(--bk-accent)]" />
+                    <code className="min-w-0 text-xs [overflow-wrap:anywhere]">{folder}</code>
                   </li>
                 ))}
               </ul>
             </dd>
           </dl>
-          <p className="text-sm text-default-600">{t(k(`example.${id}.desc`))}</p>
+          <p>{t(k(`example.${id}.desc`))}</p>
           {url && (
-            <ExternalLink href={url} size="sm">
+            <ExternalLink
+              className="max-w-full cursor-pointer gap-1 whitespace-normal text-[var(--bk-accent)]"
+              href={url}
+              size="sm"
+            >
               {t(k(`example.${id}.link`))}
             </ExternalLink>
           )}

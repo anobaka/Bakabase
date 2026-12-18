@@ -5,6 +5,8 @@ import type { WorkflowTriggerDescriptor } from "../triggerPresentation";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createInstance } from "i18next";
 import { createRoot, type Root } from "react-dom/client";
 import { act } from "react-dom/test-utils";
@@ -30,7 +32,7 @@ vi.mock("@/sdk/BApi", async (importOriginal) => {
 });
 vi.mock("react-i18next", async (importOriginal) => ({
   ...(await importOriginal<typeof ReactI18Next>()),
-  useTranslation: () => ({ t: i18n.t }),
+  useTranslation: () => ({ t: i18n.t, i18n }),
 }));
 vi.mock("@/components/HelpCenter", () => ({
   HelpCenterButton: ({ label, section }: { label?: string; section?: string }) => (
@@ -39,8 +41,6 @@ vi.mock("@/components/HelpCenter", () => ({
 }));
 vi.mock("@/components/bakaui", () => ({
   Chip: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-  Card: ({ children }: { children: ReactNode }) => <article>{children}</article>,
-  CardBody: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Button: ({ as, href, children, onPress, isLoading }: any) =>
     as === "a" ? (
       <a href={href}>{children}</a>
@@ -50,19 +50,6 @@ vi.mock("@/components/bakaui", () => ({
       </button>
     ),
   Spinner: () => <span>Loading</span>,
-  Select: ({ dataSource, selectedKeys, onSelectionChange, label }: any) => (
-    <select
-      aria-label={label}
-      value={Array.from(selectedKeys)[0] as string}
-      onChange={(event) => onSelectionChange(new Set([event.target.value]))}
-    >
-      {dataSource.map((item: any) => (
-        <option key={item.value} value={item.value}>
-          {item.label}
-        </option>
-      ))}
-    </select>
-  ),
 }));
 
 const i18n = createInstance();
@@ -245,6 +232,7 @@ describe("workflow trigger presentation contract", () => {
       root.render(
         <>
           <TriggersSection />
+
           <WorkflowTriggerBadge triggerKind="subscription.updated" />
           <TriggerUsageSummary compact triggerKind="subscription.updated" />
         </>,
@@ -256,12 +244,10 @@ describe("workflow trigger presentation contract", () => {
     expect(container.querySelectorAll("article")).toHaveLength(3);
     expect(container.textContent).toContain("Plugin event details");
     expect(container.querySelector('article a[href="#/subscriptions"]')).not.toBeNull();
-    const select = container.querySelector("select")!;
+    const user = userEvent.setup();
 
-    await act(async () => {
-      select.value = "systemEvent";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await user.click(within(container).getByRole("button", { name: /All activation modes/ }));
+    await user.click(within(container).getByRole("option", { name: /System event/ }));
     expect(container.querySelectorAll("article")).toHaveLength(1);
     expect(container.querySelector("article")?.textContent).toContain("New subscription resources");
   });

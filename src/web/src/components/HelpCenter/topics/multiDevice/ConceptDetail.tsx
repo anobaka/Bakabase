@@ -2,6 +2,8 @@
 
 import { useTranslation } from "react-i18next";
 
+import { TopicHeadline, TopicCallout } from "../../components/TopicBlocks";
+
 import { multiDeviceConcepts } from "./concepts";
 import { mdk } from "./devices";
 import PlayHereDiagram from "./PlayHereDiagram";
@@ -18,9 +20,9 @@ const remoteAccessModes = [
 ] as const;
 
 const valueTone: Record<string, string> = {
-  none: "text-default-400",
+  none: "text-[var(--bk-muted)]",
   browse: "text-default-700",
-  full: "font-medium text-warning-700 dark:text-warning",
+  full: "font-medium text-[var(--bk-warning)]",
 };
 
 const RemoteAccessModes = () => {
@@ -28,9 +30,13 @@ const RemoteAccessModes = () => {
   const base = mdk("concept.remoteAccess.table");
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-default-200">
-      <table className="w-full min-w-[360px] text-left text-xs" data-testid="remote-access-modes">
-        <thead className="bg-default-100">
+    <div className="@container overflow-hidden rounded-lg border border-[var(--bk-line)]">
+      <table
+        aria-label={t(mdk("concept.remoteAccess.name"))}
+        className="w-full text-left text-sm @max-[26rem]:block"
+        data-testid="remote-access-modes"
+      >
+        <thead className="bg-[var(--bk-raised)] @max-[26rem]:sr-only">
           <tr>
             {["mode", "unpaired", "paired"].map((column) => (
               <th key={column} className="p-2.5 font-medium" scope="col">
@@ -39,14 +45,26 @@ const RemoteAccessModes = () => {
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="@max-[26rem]:block">
           {remoteAccessModes.map((mode) => (
-            <tr key={mode.id} className="border-t border-default-200">
-              <th className="p-2.5 font-medium text-default-700" scope="row">
+            <tr
+              key={mode.id}
+              className="border-t border-[var(--bk-line)] @max-[26rem]:block @max-[26rem]:first:border-0"
+            >
+              <th
+                className="px-3 py-2 font-semibold text-[var(--bk-ink)] @max-[26rem]:block @max-[26rem]:bg-[var(--bk-raised)]"
+                scope="row"
+              >
                 {t(`federation.management.status.${mode.id}`)}
               </th>
               {[mode.unpaired, mode.paired].map((value, index) => (
-                <td key={index} className={`p-2.5 ${valueTone[value]}`}>
+                <td
+                  key={index}
+                  className={`px-3 py-2 @max-[26rem]:flex @max-[26rem]:items-center @max-[26rem]:justify-between @max-[26rem]:gap-2 ${valueTone[value]}`}
+                >
+                  <span aria-hidden className="hidden text-[var(--bk-text)] @max-[26rem]:inline">
+                    {t(`${base}.${index === 0 ? "unpaired" : "paired"}`)}
+                  </span>
                   {t(`${base}.value.${value}`)}
                 </td>
               ))}
@@ -68,16 +86,16 @@ const MultiDeviceConceptDetail = ({ conceptId }: { conceptId: string }) => {
 
   return (
     <div className="flex flex-col gap-3">
-      <div>
-        <h3 className="text-lg font-semibold">{t(concept.labelKey)}</h3>
-        <p className="text-sm text-default-500">{t(`${base}.short`)}</p>
-      </div>
-      <p className="whitespace-pre-line text-sm text-default-700">{t(`${base}.long`)}</p>
+      <TopicHeadline introKey={`${base}.short`} titleKey={concept.labelKey} />
+      <p className="whitespace-pre-line text-[var(--bk-text)] leading-relaxed">
+        {t(`${base}.long`)}
+      </p>
       {concept.id === "pathMapping" && <PlayHereDiagram />}
       {concept.id === "remoteAccess" && <RemoteAccessModes />}
-      <div className="whitespace-pre-line rounded-lg bg-default-100 px-3 py-2 text-sm text-default-600">
-        {t(`${base}.example`)}
-      </div>
+      <TopicCallout
+        textKey={`${base}.example`}
+        tone={concept.id === "remoteAccess" ? "warning" : "primary"}
+      />
     </div>
   );
 };

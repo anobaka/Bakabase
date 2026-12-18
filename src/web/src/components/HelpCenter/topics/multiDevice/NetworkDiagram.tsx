@@ -180,12 +180,12 @@ const NetworkDiagram = () => {
   const selectedStyle = deviceStyle(selected);
 
   return (
-    <figure className="flex flex-col gap-2" data-testid="multi-device-network">
-      <div className="rounded-xl border border-default-200 bg-default-50 p-2">
+    <figure className="@container flex flex-col gap-2" data-testid="multi-device-network">
+      <div className="rounded-xl border border-[var(--bk-line)] bg-[var(--bk-bg)] p-2">
         <svg
           aria-describedby={captionId}
           aria-labelledby={titleId}
-          className="mx-auto block h-auto w-full max-w-[720px] select-none"
+          className="mx-auto block h-auto w-full max-w-[600px] select-none"
           role="group"
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         >
@@ -340,14 +340,14 @@ const NetworkDiagram = () => {
                   <DeviceGlyph id={device.id} x={x + 12} y={y + 16} />
                   <text
                     className="fill-foreground"
-                    fontSize={15}
+                    fontSize={16}
                     fontWeight={600}
                     x={x + 52}
                     y={y + 27}
                   >
                     {name}
                   </text>
-                  <text className="fill-default-500" fontSize={10.5} x={x + 52} y={y + 45}>
+                  <text className="fill-default-500" fontSize={11} x={x + 52} y={y + 45}>
                     {t(mdk(`diagram.role.${device.id}`))}
                   </text>
                 </g>
@@ -384,6 +384,7 @@ const NetworkDiagram = () => {
       <figcaption className="flex flex-col gap-1.5">
         <p aria-live="polite" className="text-sm text-default-700" id={captionId}>
           <span className={`font-medium ${selectedStyle.text}`}>{t(deviceNameKey(selected))}</span>
+          <span className="@min-[30rem]:hidden"> · {t(mdk(`diagram.role.${selected}`))}</span>
           {" · "}
           {t(mdk(`diagram.caption.${selected}`))}
         </p>
@@ -425,7 +426,7 @@ const NetworkDiagram = () => {
             </svg>
             {t(mdk("diagram.legend.access"))}
           </span>
-          <span className="text-default-400">{t(mdk("diagram.hint"))}</span>
+          <span className="text-[var(--bk-accent)]">{t(mdk("diagram.hint"))}</span>
         </div>
       </figcaption>
     </figure>

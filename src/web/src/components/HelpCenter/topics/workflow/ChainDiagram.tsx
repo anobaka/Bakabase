@@ -45,32 +45,32 @@ const ChainDiagram: React.FC<{ nodes: ChainNode[] }> = ({ nodes }) => {
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col rounded-lg bg-default-50 border border-default-200 px-3 py-2.5">
+    <div className="flex flex-col rounded-lg bg-[var(--bk-bg)] border border-[var(--bk-line)] px-3 py-2.5">
       {nodes.map((node, i) => (
         <React.Fragment key={i}>
           {node.category === "result" ? (
-            <div className="rounded-md border border-dashed border-default-300 px-2.5 py-1.5 text-xs text-default-600">
+            <div className="rounded-md border border-dashed border-default-300 px-2.5 py-1.5 text-sm text-[var(--bk-text)]">
               {t(node.nameKey)}
             </div>
           ) : (
             <div
-              className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 ${categoryStyle[node.category]}`}
+              className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border px-2.5 py-1.5 ${categoryStyle[node.category]}`}
             >
               <span className={`w-2 h-2 rounded-full shrink-0 ${categoryDot[node.category]}`} />
-              <span className="text-xs font-medium text-default-800 shrink-0">
-                {t(node.nameKey)}
-              </span>
+              <span className="text-sm font-medium text-[var(--bk-ink)]">{t(node.nameKey)}</span>
               {node.badgeKey && (
-                <span className="text-xs text-default-500 truncate">{t(node.badgeKey)}</span>
+                <span className="text-xs text-[var(--bk-muted)] [overflow-wrap:anywhere]">
+                  {t(node.badgeKey)}
+                </span>
               )}
             </div>
           )}
 
           {i < nodes.length - 1 && (
             <div className="flex items-center gap-1.5 pl-3 py-0.5 min-h-5">
-              <AiOutlineDown className="text-default-300 text-xs shrink-0" />
+              <AiOutlineDown className="text-[var(--bk-muted)] text-xs shrink-0" />
               {node.edgeNoteKey && (
-                <span className="text-[11px] text-default-400">{t(node.edgeNoteKey)}</span>
+                <span className="text-xs text-[var(--bk-muted)]">{t(node.edgeNoteKey)}</span>
               )}
             </div>
           )}

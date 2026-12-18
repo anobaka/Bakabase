@@ -36,6 +36,7 @@ const AcquisitionConceptDetail = ({ conceptId }: { conceptId: string }) => {
       <TopicHeadline introKey={k(`${base}.intro`)} titleKey={k(`${base}.name`)} />
       {conceptId === "inbox" && <TopicFlow steps={directoryFlow} titleKey={k("directory.title")} />}
       <TopicSteps steps={steps} />
+      {conceptId === "task" && <TopicCallout textKey={k("concept.task.cleanup")} tone="warning" />}
       <TopicCallout icon={<AiOutlineBulb />} textKey={k(`${base}.note`)} tone="primary" />
     </div>
   );

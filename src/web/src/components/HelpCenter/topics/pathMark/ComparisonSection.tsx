@@ -24,17 +24,12 @@ const rows: ComparisonRow[] = [
   { id: "portableRules", levels: ["no", "no", "yes"] },
 ];
 
-const LevelIcon = ({ level }: { level: SupportLevel }) => {
-  switch (level) {
-    case "yes":
-      return <AiOutlineCheck className="text-success text-base mx-auto" />;
-    case "partial":
-      return <AiOutlineMinus className="text-warning text-base mx-auto" />;
-    case "no":
-      return <AiOutlineClose className="text-default-300 text-base mx-auto" />;
-  }
+const supportIcons = {
+  yes: { Icon: AiOutlineCheck, tone: "text-[var(--bk-success)]" },
+  partial: { Icon: AiOutlineMinus, tone: "text-[var(--bk-warning)]" },
+  no: { Icon: AiOutlineClose, tone: "text-[var(--bk-muted)]" },
 };
-
+const columns = ["scraper", "manual", "bakabase"] as const;
 const k = (key: string) => `helpCenter.pathMark.comparison.${key}`;
 
 const ComparisonSection = () => {
@@ -42,61 +37,75 @@ const ComparisonSection = () => {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-default-500">{t(k("intro"))}</p>
+      <p>{t(k("intro"))}</p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        {Object.entries(supportIcons).map(([level, { Icon, tone }]) => (
+          <span key={level} className="flex items-center gap-1">
+            <Icon aria-hidden className={tone} />
+            {t(k(`legend.${level}`))}
+          </span>
+        ))}
+      </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm border-collapse">
-          <thead>
-            <tr className="border-b border-default-200">
-              <th className="text-left font-medium text-default-500 py-2 pr-2">
+      <div className="@container overflow-hidden rounded-lg border border-[var(--bk-line)]">
+        <table
+          aria-label={t("helpCenter.pathMark.section.comparison")}
+          className="w-full border-collapse text-sm @max-[32rem]:block"
+        >
+          <thead className="bg-[var(--bk-bg)] @max-[32rem]:sr-only">
+            <tr>
+              <th className="w-2/5 p-3 text-left font-medium" scope="col">
                 {t(k("column.capability"))}
               </th>
-              <th className="font-medium text-default-500 py-2 px-2 whitespace-nowrap">
-                {t(k("column.scraper"))}
-              </th>
-              <th className="font-medium text-default-500 py-2 px-2 whitespace-nowrap">
-                {t(k("column.manual"))}
-              </th>
-              <th className="font-medium text-primary py-2 px-2 whitespace-nowrap bg-primary/5 rounded-t">
-                {t(k("column.bakabase"))}
-              </th>
+              {columns.map((name) => (
+                <th
+                  key={name}
+                  className={`w-1/5 p-2 font-medium ${name === "bakabase" ? "bg-[var(--bk-selected)] text-[var(--bk-accent)]" : ""}`}
+                  scope="col"
+                >
+                  {t(k(`column.${name}`))}
+                </th>
+              ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="@max-[32rem]:block">
             {rows.map((row) => (
-              <tr key={row.id} className="border-b border-default-100">
-                <td className="py-2 pr-2 text-default-700">{t(k(`row.${row.id}`))}</td>
-                <td className="py-2 px-2 text-center">
-                  <LevelIcon level={row.levels[0]} />
-                </td>
-                <td className="py-2 px-2 text-center">
-                  <LevelIcon level={row.levels[1]} />
-                </td>
-                <td className="py-2 px-2 text-center bg-primary/5">
-                  <LevelIcon level={row.levels[2]} />
-                </td>
+              <tr
+                key={row.id}
+                className="border-t border-[var(--bk-line)] @max-[32rem]:block @max-[32rem]:first:border-0"
+              >
+                <th
+                  className="px-3 py-2 text-left font-normal @max-[32rem]:block @max-[32rem]:bg-[var(--bk-raised)] @max-[32rem]:font-semibold"
+                  scope="row"
+                >
+                  {t(k(`row.${row.id}`))}
+                </th>
+                {row.levels.map((level, index) => {
+                  const { Icon, tone } = supportIcons[level];
+
+                  return (
+                    <td
+                      key={columns[index]}
+                      className={`@max-[32rem]:flex @max-[32rem]:items-center @max-[32rem]:justify-between @max-[32rem]:gap-2 @max-[32rem]:px-3 @max-[32rem]:py-1.5 ${columns[index] === "bakabase" ? "bg-[var(--bk-selected)]" : ""}`}
+                    >
+                      <span aria-hidden className="hidden @max-[32rem]:inline">
+                        {t(k(`column.${columns[index]}`))}
+                      </span>
+                      <Icon
+                        aria-hidden
+                        className={`shrink-0 text-base @min-[32rem]:mx-auto ${tone}`}
+                      />
+                      <span className="sr-only">{t(k(`legend.${level}`))}</span>
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <div className="flex items-center gap-4 text-xs text-default-400">
-        <span className="flex items-center gap-1">
-          <AiOutlineCheck className="text-success" />
-          {t(k("legend.yes"))}
-        </span>
-        <span className="flex items-center gap-1">
-          <AiOutlineMinus className="text-warning" />
-          {t(k("legend.partial"))}
-        </span>
-        <span className="flex items-center gap-1">
-          <AiOutlineClose className="text-default-300" />
-          {t(k("legend.no"))}
-        </span>
-      </div>
-
-      <p className="text-xs text-default-400">{t(k("note"))}</p>
+      <p className="text-sm text-[var(--bk-muted)]">{t(k("note"))}</p>
     </div>
   );
 };

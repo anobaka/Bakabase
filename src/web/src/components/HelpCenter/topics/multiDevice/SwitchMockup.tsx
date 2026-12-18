@@ -15,6 +15,8 @@ import {
 import { HOME_DEVICE, deviceNameKey, deviceStyle, devices, mdk } from "./devices";
 import { MediaIcon, MockWindow } from "./MockWindow";
 
+import { Button } from "@/components/bakaui-next";
+
 /**
  * The desktop app's window, switching between devices. Mirrors the real switcher at the
  * top of the left menu (`ServerSwitcher`): this device first, then the managed devices;
@@ -37,7 +39,7 @@ const SwitchMockup = () => {
       <MockWindow title={t(mdk("switch.mock.window"))}>
         <div className="flex flex-col sm:flex-row">
           {/* Left menu, with the switcher on top. */}
-          <div className="flex shrink-0 flex-col gap-1 border-b border-default-200 p-2 sm:w-48 sm:border-b-0 sm:border-r">
+          <div className="flex shrink-0 flex-col gap-1 border-b border-default-200 p-2 sm:w-56 sm:border-b-0 sm:border-r">
             <div
               className={`flex items-center gap-2 rounded-lg px-2 py-1 ${
                 managing
@@ -62,21 +64,20 @@ const SwitchMockup = () => {
               <p className="px-2 pb-1 pt-1 text-[10px] font-medium uppercase tracking-wide text-default-400">
                 {t("federation.switcher.switchTo")}
               </p>
-              <div aria-label={t(mdk("switch.mock.listLabel"))} role="group">
+              <div aria-label={t(mdk("switch.mock.listLabel"))} className="grid" role="group">
                 {devices.map((device) => {
                   const isCurrent = device.id === current;
                   const isHome = device.id === HOME_DEVICE;
 
                   return (
-                    <button
+                    <Button
                       key={device.id}
                       aria-pressed={isCurrent}
-                      className={`flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs hover:bg-default-100 ${
-                        isCurrent ? "bg-default-100" : ""
-                      }`}
+                      className="text-left aria-pressed:font-bold"
                       data-device={device.id}
-                      type="button"
-                      onClick={() => setCurrent(device.id)}
+                      intent="ghost"
+                      size="sm"
+                      onPress={() => setCurrent(device.id)}
                     >
                       {isHome ? (
                         <AiOutlineDesktop aria-hidden className="shrink-0" />
@@ -95,14 +96,14 @@ const SwitchMockup = () => {
                       {isCurrent && (
                         <AiOutlineCheck aria-hidden className="shrink-0 text-primary" />
                       )}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
               <div aria-hidden className="my-1 h-px bg-default-200" />
               <div
                 aria-hidden
-                className="flex items-center gap-2 px-2 py-1 text-xs text-default-500"
+                className="flex items-center gap-2 px-2 py-1 text-sm text-[var(--bk-text)]"
               >
                 <AiOutlineSetting className="shrink-0" />
                 <span className="truncate">{t("federation.switcher.manageDevices")}</span>
@@ -125,7 +126,7 @@ const SwitchMockup = () => {
                 className={`shrink-0 text-base ${currentStyle.text}`}
                 kind={currentStyle.media}
               />
-              <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+              <span className="min-w-0 flex-1 text-sm font-medium text-[var(--bk-ink)]">
                 {t(mdk("switch.mock.ownUi"), { name: currentName })}
               </span>
             </div>
@@ -143,7 +144,7 @@ const SwitchMockup = () => {
               <span className="h-2 w-3/4 rounded bg-default-200" />
               <span className="h-2 w-1/2 rounded bg-default-200" />
             </div>
-            <p className="text-[11px] text-default-500">
+            <p className="text-sm text-[var(--bk-muted)]">
               {managing
                 ? t(mdk("switch.mock.remote"), { name: currentName })
                 : t(mdk("switch.mock.local"))}
@@ -151,7 +152,7 @@ const SwitchMockup = () => {
           </div>
         </div>
       </MockWindow>
-      <figcaption aria-live="polite" className="text-xs text-default-500">
+      <figcaption aria-live="polite" className="text-sm text-[var(--bk-text)]">
         {managing
           ? t(mdk("switch.mock.caption.remote"), { name: currentName })
           : t(mdk("switch.mock.caption.local"))}
