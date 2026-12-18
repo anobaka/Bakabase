@@ -14,7 +14,7 @@ import {
 } from "../../../ChoiceList/ReferenceItemTools";
 import { tagText } from "../../../ChoiceList/helpers";
 
-import { Input } from "@/components/bakaui";
+import { Input } from "@/components/bakaui-next";
 
 interface Props {
   id: string;
@@ -35,7 +35,7 @@ export function SortableTag({ id, tag, compact, onRemove, onChange, style, check
   return (
     <div
       ref={setNodeRef}
-      className="pb-1"
+      className="property-reference-row pb-1"
       style={{
         ...style,
         transform: CSS.Transform.toString(transform),
@@ -59,22 +59,14 @@ export function SortableTag({ id, tag, compact, onRemove, onChange, style, check
               <Input
                 aria-label={t("property.referenceEditor.tags.group")}
                 className="min-w-0"
-                classNames={{
-                  inputWrapper: "h-8 min-h-8 rounded-md bg-default-100 px-2 shadow-none",
-                }}
                 placeholder={t("property.referenceEditor.tags.group")}
-                size="sm"
                 value={tag.group ?? ""}
                 onValueChange={(group) => onChange?.({ ...tag, group })}
               />
               <Input
                 aria-label={t("property.referenceEditor.tags.name")}
                 className="min-w-0"
-                classNames={{
-                  inputWrapper: "h-8 min-h-8 rounded-md bg-default-100 px-2 shadow-none",
-                }}
                 placeholder={t("property.referenceEditor.tags.name")}
-                size="sm"
                 value={tag.name ?? ""}
                 onValueChange={(name) => onChange?.({ ...tag, name })}
               />

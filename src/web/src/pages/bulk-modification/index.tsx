@@ -16,12 +16,11 @@ import {
   AccordionItem,
   Button as LegacyButton,
   Chip as LegacyChip,
-  Input,
   Modal,
   Spinner,
   Tooltip,
 } from "@/components/bakaui";
-import { Button, Chip, PageHeader } from "@/components/bakaui-next";
+import { Button, Chip, Input, PageHeader } from "@/components/bakaui-next";
 import BApi from "@/sdk/BApi";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -87,11 +86,13 @@ const BulkModification2Page = () => {
 
                 createPortal(Modal, {
                   defaultVisible: true,
+                  useNextActions: true,
                   size: "lg",
                   title: t<string>("bulkModification.action.editName"),
                   children: (
                     <Input
                       isRequired
+                      aria-label={t<string>("bulkModification.action.editName")}
                       defaultValue={bm.name}
                       onValueChange={(v) => (newName = v.trim())}
                     />
@@ -177,6 +178,8 @@ const BulkModification2Page = () => {
           onPress={() => {
             createPortal(Modal, {
               defaultVisible: true,
+              useNextActions: true,
+              okProps: { color: "danger", children: t("common.action.delete") },
               title: t<string>("bulkModification.action.delete"),
               children: t<string>("bulkModification.confirm.delete"),
               onOk: async () => {
@@ -193,7 +196,7 @@ const BulkModification2Page = () => {
   );
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-4 p-3 sm:p-5">
+    <div className="bk-page flex max-w-[1600px] flex-col gap-4">
       <PageHeader
         actions={
           <>

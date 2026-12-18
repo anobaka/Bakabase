@@ -11,8 +11,10 @@ import { DeleteOutlined, FolderAddOutlined, PlusOutlined } from "@ant-design/ico
 
 import { PredicateParametersEditor } from "./PredicateParametersEditor";
 import { PropertyLeafEditor } from "./PropertyLeafEditor";
+import { scoreNumberSlots } from "./scoreNumberSlots";
 
-import { Button, Card, Input, NumberInput, Select, Switch, Tooltip } from "@/components/bakaui";
+import { Card, NumberInput, Select, Tooltip } from "@/components/bakaui";
+import { Button, Input, Switch } from "@/components/bakaui-next";
 import BApi from "@/sdk/BApi";
 import { ResourceMatcherLeafKind, SearchCombinator } from "@/pages/health-score/types";
 
@@ -22,8 +24,8 @@ interface Props {
 }
 
 const COMBINATORS = [
-  { value: SearchCombinator.And, label: "And" },
-  { value: SearchCombinator.Or, label: "Or" },
+  { value: SearchCombinator.And, label: "enum.combinator.and" },
+  { value: SearchCombinator.Or, label: "enum.combinator.or" },
 ];
 
 const blankLeaf = (predicateId: string): ResourceMatcherLeaf => ({
@@ -98,19 +100,19 @@ export const RulesEditor = ({ rules, onChange }: Props) => {
       )}
 
       {rules.map((rule, i) => (
-        <Card key={i} className="p-3">
+        <Card key={i} className="bk-page-surface min-w-0 p-3" shadow="none">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm text-default-500 font-mono">{i + 1}.</span>
             <Input
-              className="w-60"
+              className="max-w-xs flex-1 basis-48"
               label={t<string>("healthScore.label.ruleName")}
-              size="sm"
               value={rule.name ?? ""}
               onValueChange={(v) => updateRule(i, { name: v })}
             />
             <Tooltip content={t<string>("healthScore.tip.delta")}>
               <NumberInput
-                className="w-32"
+                className="max-w-40 flex-1 basis-28"
+                classNames={scoreNumberSlots}
                 label={t<string>("healthScore.label.delta")}
                 size="sm"
                 value={rule.delta}
@@ -119,10 +121,11 @@ export const RulesEditor = ({ rules, onChange }: Props) => {
             </Tooltip>
             <div className="ml-auto">
               <Button
-                isIconOnly
-                color="danger"
+                iconOnly
+                aria-label={t("common.action.delete")}
+                className="!text-[var(--bk-danger)]"
+                intent="ghost"
                 size="sm"
-                variant="light"
                 onPress={() => removeRule(i)}
               >
                 <DeleteOutlined className="text-lg" />
@@ -143,7 +146,11 @@ export const RulesEditor = ({ rules, onChange }: Props) => {
       ))}
 
       <div>
-        <Button startContent={<PlusOutlined className="text-lg" />} onPress={addRule}>
+        <Button
+          intent="primary"
+          startContent={<PlusOutlined className="text-lg" />}
+          onPress={addRule}
+        >
           {t<string>("healthScore.action.addRule")}
         </Button>
       </div>
@@ -194,11 +201,11 @@ const MatcherEditor = ({ matcher, predicates, onChange, depth, path }: MatcherEd
 
   return (
     <div className={depth > 0 ? "border-l-2 border-default-200 pl-3" : undefined}>
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         {depth > 0 && <span className="text-sm text-default-500 font-mono">{path}</span>}
         <Select
           className="w-28"
-          dataSource={COMBINATORS.map((c) => ({ value: String(c.value), label: c.label }))}
+          dataSource={COMBINATORS.map((c) => ({ value: String(c.value), label: t(c.label) }))}
           label={t<string>("healthScore.label.combinator")}
           selectedKeys={[String(matcher.combinator ?? SearchCombinator.And)]}
           size="sm"
@@ -210,7 +217,6 @@ const MatcherEditor = ({ matcher, predicates, onChange, depth, path }: MatcherEd
         />
         <Switch
           isSelected={matcher.disabled ?? false}
-          size="sm"
           onValueChange={(v) => onChange({ ...matcher, disabled: v })}
         >
           {t<string>("healthScore.label.disabled")}
@@ -244,7 +250,7 @@ const MatcherEditor = ({ matcher, predicates, onChange, depth, path }: MatcherEd
             key={`group-${i}`}
             className="rounded-medium bg-default-50 p-2 flex items-start gap-2"
           >
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <MatcherEditor
                 depth={depth + 1}
                 matcher={group}
@@ -259,10 +265,11 @@ const MatcherEditor = ({ matcher, predicates, onChange, depth, path }: MatcherEd
               />
             </div>
             <Button
-              isIconOnly
-              color="danger"
+              iconOnly
+              aria-label={t("common.action.delete")}
+              className="!text-[var(--bk-danger)]"
+              intent="ghost"
               size="sm"
-              variant="light"
               onPress={() => {
                 const list = (matcher.groups ?? []).slice();
 
@@ -276,27 +283,27 @@ const MatcherEditor = ({ matcher, predicates, onChange, depth, path }: MatcherEd
         ))}
       </div>
 
-      <div className="mt-2 flex gap-2">
+      <div className="mt-2 flex min-w-0 flex-wrap gap-2">
         <Button
+          className="max-w-full !h-auto !min-h-8 !whitespace-normal !py-1"
           size="sm"
           startContent={<PlusOutlined className="text-lg" />}
-          variant="flat"
           onPress={addFileLeaf}
         >
           {t<string>("healthScore.action.addFileLeaf")}
         </Button>
         <Button
+          className="max-w-full !h-auto !min-h-8 !whitespace-normal !py-1"
           size="sm"
           startContent={<PlusOutlined className="text-lg" />}
-          variant="flat"
           onPress={addPropertyLeaf}
         >
           {t<string>("healthScore.action.addPropertyLeaf")}
         </Button>
         <Button
+          className="max-w-full !h-auto !min-h-8 !whitespace-normal !py-1"
           size="sm"
           startContent={<FolderAddOutlined className="text-lg" />}
-          variant="flat"
           onPress={addGroup}
         >
           {t<string>("healthScore.action.addGroup")}
@@ -323,7 +330,6 @@ const LeafRow = ({ leaf, predicates, label, onChange, onRemove }: LeafRowProps) 
       <span className="text-sm text-default-500 font-mono">{label}</span>
       <Switch
         isSelected={leaf.negated ?? false}
-        size="sm"
         onValueChange={(v) => onChange({ ...leaf, negated: v })}
       >
         {t<string>("healthScore.label.negated")}
@@ -334,7 +340,7 @@ const LeafRow = ({ leaf, predicates, label, onChange, onRemove }: LeafRowProps) 
       ) : (
         <>
           <Select
-            className="w-56"
+            className="w-56 max-w-full"
             dataSource={predicates.map((p) => ({
               value: p.id ?? "",
               label: t<string>(p.displayNameKey ?? p.id ?? ""),
@@ -366,11 +372,11 @@ const LeafRow = ({ leaf, predicates, label, onChange, onRemove }: LeafRowProps) 
       )}
 
       <Button
-        isIconOnly
-        className="ml-auto"
-        color="danger"
+        iconOnly
+        aria-label={t("common.action.delete")}
+        className="!ml-auto !text-[var(--bk-danger)]"
+        intent="ghost"
         size="sm"
-        variant="light"
         onPress={onRemove}
       >
         <DeleteOutlined className="text-lg" />

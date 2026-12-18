@@ -23,8 +23,8 @@ import { EditOutlined, PlusOutlined, SortAscendingOutlined } from "@ant-design/i
 
 import { moveReferenceValue, sortReferenceValues } from "./helpers";
 
-import { Button as ActionButton } from "@/components/bakaui-next";
-import { Button, Popover, Textarea } from "@/components/bakaui";
+import { Button, Textarea } from "@/components/bakaui-next";
+import { Popover } from "@/components/bakaui";
 
 type Item = { value: string };
 interface Props<T extends Item> {
@@ -87,7 +87,7 @@ export default function ReferenceListEditor<T extends Item>({
         <div className="min-w-0">
           <div className="text-sm font-medium">
             {t(`property.referenceEditor.${kind}.title`)}
-            <span className="ml-2 text-xs font-normal tabular-nums text-default-400">
+            <span className="ml-2 text-xs font-normal tabular-nums text-[var(--bk-muted)]">
               {items.length}
             </span>
           </div>
@@ -96,22 +96,16 @@ export default function ReferenceListEditor<T extends Item>({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            color="primary"
-            size="sm"
-            startContent={<PlusOutlined />}
-            variant="flat"
-            onPress={addItem}
-          >
+          <Button intent="primary" size="sm" startContent={<PlusOutlined />} onPress={addItem}>
             {t(`property.referenceEditor.${kind}.add`)}
           </Button>
           <Popover
             classNames={{ content: "max-w-[calc(100vw-2rem)]" }}
             placement="bottom-end"
             trigger={
-              <ActionButton intent="ghost" size="sm" startContent={<EditOutlined />}>
+              <Button intent="ghost" size="sm" startContent={<EditOutlined />}>
                 {t("property.referenceEditor.bulkEdit")}
-              </ActionButton>
+              </Button>
             }
             visible={bulkOpen}
             onVisibleChange={(open) => {
@@ -143,10 +137,11 @@ export default function ReferenceListEditor<T extends Item>({
                 </span>
               </div>
               <div className="flex justify-end gap-2">
-                <ActionButton intent="ghost" size="sm" onPress={() => setBulkOpen(false)}>
+                <Button intent="ghost" size="sm" onPress={() => setBulkOpen(false)}>
                   {t("common.action.cancel")}
-                </ActionButton>
-                <ActionButton intent="primary"
+                </Button>
+                <Button
+                  intent="primary"
                   size="sm"
                   onPress={() => {
                     setItems(bulkItems);
@@ -154,22 +149,23 @@ export default function ReferenceListEditor<T extends Item>({
                   }}
                 >
                   {t("common.action.apply")}
-                </ActionButton>
+                </Button>
               </div>
             </div>
           </Popover>
-          <ActionButton intent="ghost"
+          <Button
+            intent="ghost"
             isDisabled={items.length < 2}
             size="sm"
             startContent={<SortAscendingOutlined />}
             onPress={() => setItems((previous) => sortReferenceValues(previous, itemText))}
           >
             {t("property.referenceEditor.sort")}
-          </ActionButton>
+          </Button>
         </div>
       </div>
       {items.length === 0 ? (
-        <div className="rounded-xl bg-default-50 px-4 py-6 text-center text-sm text-default-400">
+        <div className="rounded-xl bg-default-50 px-4 py-6 text-center text-sm text-[var(--bk-muted)]">
           {t(`property.referenceEditor.${kind}.empty`)}
         </div>
       ) : (
@@ -178,7 +174,7 @@ export default function ReferenceListEditor<T extends Item>({
             items={items.map((item) => item.value)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="flex items-center justify-between gap-3 px-3 text-xs text-default-400">
+            <div className="flex items-center justify-between gap-3 px-3 text-xs text-[var(--bk-muted)]">
               <span>{t(`property.referenceEditor.${kind}.columns`)}</span>
               <span className="shrink-0">{t("property.referenceEditor.usageActions")}</span>
             </div>

@@ -262,7 +262,7 @@ const TextPage = () => {
 
   return (
     <div
-      className="text-page mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-4 p-3 sm:p-5"
+      className="text-page bk-page flex max-w-[1600px] flex-col gap-4"
       title="Text"
     >
       <PageHeader icon="data" title={t<string>("menu.text")} />

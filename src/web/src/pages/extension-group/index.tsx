@@ -6,7 +6,6 @@ import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import toast from "react-hot-toast";
 
 import {
-  Button as LegacyButton,
   Chip as LegacyChip,
   Modal,
   Table,
@@ -15,9 +14,8 @@ import {
   TableColumn,
   TableHeader,
   TableRow,
-  Textarea,
 } from "@/components/bakaui";
-import { Button, Chip, Input, PageHeader } from "@/components/bakaui-next";
+import { Button, Chip, Input, PageHeader, Textarea } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import {
   DataSyncHeaderLink,
@@ -79,8 +77,9 @@ const ExtensionGroupPage = () => {
   const dataSync = useDefinitionSync("extensionGroup", loadGroups);
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-4 p-3 sm:p-5">
+    <div className="bk-page flex max-w-[1600px] flex-col gap-4">
       <Modal
+        useNextActions
         footer={{ actions: ["ok", "cancel"], okProps: { isDisabled: !canSave } }}
         title={t<string>("extensionGroup.action.editGroup")}
         visible={!!editingGroup}
@@ -116,7 +115,6 @@ const ExtensionGroupPage = () => {
         />
         <div>
           <Textarea
-            fullWidth
             label={t<string>("extensionGroup.label.extensions")}
             minRows={4}
             placeholder={t<string>("extensionGroup.input.separatePlaceholder")}
@@ -131,7 +129,11 @@ const ExtensionGroupPage = () => {
           />
           <div className={"mt-2 flex flex-wrap gap-1"}>
             {editingGroup?.extensions?.map((ext, i) => {
-              return <Chip key={i}>{ext}</Chip>;
+              return (
+                <Chip key={i} tone="violet">
+                  {ext}
+                </Chip>
+              );
             })}
           </div>
         </div>
@@ -237,16 +239,18 @@ const ExtensionGroupPage = () => {
                     >
                       <EditOutlined className={"text-base"} />
                     </Button>
-                    <LegacyButton
-                      isIconOnly
+                    <Button
+                      iconOnly
                       aria-label={t<string>("common.action.delete")}
-                      color={"danger"}
+                      className="!text-[var(--bk-danger)]"
+                      intent="ghost"
                       isDisabled={!canEditCatalogItem(eg)}
                       size={"sm"}
-                      variant={"light"}
                       onPress={() => {
                         createPortal(Modal, {
                           defaultVisible: true,
+                          useNextActions: true,
+                          okProps: { color: "danger", children: t("common.action.delete") },
                           title: t<string>("extensionGroup.confirm.deleteTitle"),
                           children: t<string>("common.confirm.irreversibleWarning"),
                           onOk: async () => {
@@ -258,7 +262,7 @@ const ExtensionGroupPage = () => {
                       }}
                     >
                       <DeleteOutlined className={"text-base"} />
-                    </LegacyButton>
+                    </Button>
                   </div>
                 </TableCell>
               </TableRow>

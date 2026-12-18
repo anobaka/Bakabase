@@ -13,7 +13,7 @@ import {
   ReferenceItemActions,
 } from "../../ReferenceItemTools";
 
-import { Input } from "@/components/bakaui";
+import { Input } from "@/components/bakaui-next";
 
 interface Props {
   id: string;
@@ -44,7 +44,7 @@ export function SortableChoice({
   return (
     <div
       ref={setNodeRef}
-      className="pb-1"
+      className="property-reference-row pb-1"
       style={{
         ...style,
         transform: CSS.Transform.toString(transform),
@@ -70,11 +70,7 @@ export function SortableChoice({
             <Input
               aria-label={t("property.referenceEditor.choices.name")}
               className="min-w-0 flex-1"
-              classNames={{
-                inputWrapper: "h-8 min-h-8 rounded-md bg-default-100 px-2 shadow-none",
-              }}
               placeholder={t("property.referenceEditor.choices.name")}
-              size="sm"
               value={choice.label ?? ""}
               onKeyDown={(event) => {
                 if (event.key === "Enter") onEnterKeyDown?.();

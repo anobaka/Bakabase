@@ -19,14 +19,9 @@ import {
 import AliasTextModal from "./components/AliasTextModal";
 import CandidateMenu from "./components/CandidateMenu";
 
+import { NavigationIcon } from "@/components/bakaui-next/workspace";
 import BApi from "@/sdk/BApi";
-import {
-  Button as LegacyButton,
-  Chip as LegacyChip,
-  Modal,
-  Pagination,
-  Spinner,
-} from "@/components/bakaui";
+import { Modal, Pagination, Spinner } from "@/components/bakaui";
 import { Button, Checkbox, Chip, Input } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { FileSystemSelectorModal } from "@/components/FileSystemSelector";
@@ -142,6 +137,7 @@ export default function AliasPage() {
   const deleteAlias = (text: string) =>
     createPortal(Modal, {
       defaultVisible: true,
+      useNextActions: true,
       size: "sm",
       title: t("alias.confirm.deleteSingle"),
       children: (
@@ -161,6 +157,7 @@ export default function AliasPage() {
 
     createPortal(Modal, {
       defaultVisible: true,
+      useNextActions: true,
       size: "md",
       title: t(
         operation === "merge"
@@ -180,16 +177,13 @@ export default function AliasPage() {
           </p>
           <div className="flex max-h-40 flex-wrap gap-1 overflow-auto">
             {texts.map((text, index) => (
-              <LegacyChip
+              <Chip
                 key={text}
-                className="h-auto max-w-full py-1"
-                classNames={{ content: "whitespace-normal break-words" }}
-                color={operation === "merge" && index === 0 ? "primary" : "default"}
-                size="sm"
-                variant="flat"
+                className="whitespace-normal [overflow-wrap:anywhere]"
+                tone={operation === "merge" && index === 0 ? "violet" : "neutral"}
               >
                 {text}
-              </LegacyChip>
+              </Chip>
             ))}
           </div>
         </div>
@@ -238,14 +232,14 @@ export default function AliasPage() {
   const busy = loading || changingPreferred;
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 p-3 sm:p-5">
+    <div className="bk-page flex max-w-6xl flex-col gap-5">
       <header className="bk-page-header">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <TagsOutlined aria-hidden className="text-xl" />
-            </div>
-            <h1 className="bk-page-heading">{t("alias.title")}</h1>
+            <h1 className="bk-page-heading">
+              <NavigationIcon name="data" />
+              {t("alias.title")}
+            </h1>
             <Chip>{t("alias.label.groupCount", { count: totalCount })}</Chip>
           </div>
           <p className="bk-page-description max-w-2xl leading-relaxed">
@@ -343,16 +337,16 @@ export default function AliasPage() {
               >
                 {t("alias.action.merge")}
               </Button>
-              <LegacyButton
-                color="danger"
+              <Button
+                className="!text-[var(--bk-danger)]"
+                intent="ghost"
                 isDisabled={busy}
                 size="sm"
                 startContent={<DeleteOutlined aria-hidden />}
-                variant="light"
                 onPress={() => confirmBulk("delete")}
               >
                 {t("common.action.delete")}
-              </LegacyButton>
+              </Button>
               <Button intent="ghost" size="sm" onPress={() => setSelected([])}>
                 {t("alias.action.clearSelection")}
               </Button>

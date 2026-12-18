@@ -144,8 +144,8 @@ const CollectionDetailContent = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-4 p-3 sm:p-5">
-      <div className="bk-page-toolbar">
+    <div className="bk-page flex max-w-[1600px] flex-col gap-4">
+      <div className="bk-page-toolbar bk-collection-title">
         <Button
           iconOnly
           aria-label={t<string>("collection.action.backToList")}
@@ -156,7 +156,7 @@ const CollectionDetailContent = () => {
           <AiOutlineArrowLeft className="text-base" />
         </Button>
         <span
-          className="bk-page-heading min-w-0 break-words"
+          className="bk-page-heading break-words"
           style={{ color: collection.color ?? undefined }}
         >
           {collection.name}

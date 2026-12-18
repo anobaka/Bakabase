@@ -5,9 +5,11 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 
+import { scoreNumberSlots } from "./scoreNumberSlots";
 import { RulesEditor } from "./RulesEditor";
 
-import { Input, Modal, NumberInput, Tab, Tabs, Tooltip } from "@/components/bakaui";
+import { Modal, NumberInput, Tooltip } from "@/components/bakaui";
+import { Input, Tabs } from "@/components/bakaui-next";
 import { ResourceFilterController } from "@/components/ResourceFilter";
 import BApi from "@/sdk/BApi";
 import { apiFilterGroupToInternal, internalFilterGroupToApi } from "@/pages/health-score/types";
@@ -34,6 +36,7 @@ export const HealthScoreProfileEditor = ({ profile, onClose, onSaved }: Props) =
   const [filterGroup, setFilterGroup] = useState<SearchFilterGroup | undefined>(() =>
     apiFilterGroupToInternal(profile.membershipFilter),
   );
+  const [activeTab, setActiveTab] = useState("basic");
   const [saving, setSaving] = useState(false);
   const isEmpty = useMemo(() => isEmptyInternalFilter(filterGroup), [filterGroup]);
 
@@ -59,6 +62,7 @@ export const HealthScoreProfileEditor = ({ profile, onClose, onSaved }: Props) =
   return (
     <Modal
       defaultVisible
+      useNextActions
       footer={{
         actions: ["cancel", "ok"],
         okProps: { children: t<string>("healthScore.action.save"), isLoading: saving },
@@ -68,57 +72,74 @@ export const HealthScoreProfileEditor = ({ profile, onClose, onSaved }: Props) =
       onClose={onClose}
       onOk={save}
     >
-      <Tabs>
-        <Tab key="basic" title={t<string>("healthScore.tab.basic")}>
-          <div className="flex flex-col gap-3 mt-2">
-            <Input
-              label={t<string>("healthScore.label.name")}
-              value={draft.name ?? ""}
-              onValueChange={(v) => setDraft({ ...draft, name: v })}
-            />
-            <div className="flex items-center gap-3">
-              <Tooltip content={t<string>("healthScore.tip.priority")}>
-                <NumberInput
-                  className="w-40"
-                  label={t<string>("healthScore.label.priority")}
-                  value={draft.priority ?? 0}
-                  onValueChange={(v) => setDraft({ ...draft, priority: Number(v ?? 0) })}
+      <Tabs
+        items={[
+          {
+            key: "basic",
+            label: t<string>("healthScore.tab.basic"),
+            content: (
+              <div className="mt-1 flex min-w-0 flex-col gap-4">
+                <Input
+                  label={t<string>("healthScore.label.name")}
+                  value={draft.name ?? ""}
+                  onValueChange={(v) => setDraft({ ...draft, name: v })}
                 />
-              </Tooltip>
-              <NumberInput
-                className="w-40"
-                label={t<string>("healthScore.label.baseScore")}
-                value={draft.baseScore ?? 100}
-                onValueChange={(v) => setDraft({ ...draft, baseScore: Number(v ?? 100) })}
-              />
-            </div>
-          </div>
-        </Tab>
-
-        <Tab key="resources" title={t<string>("healthScore.tab.resources")}>
-          <div className="mt-2 flex flex-col gap-2">
-            {isEmpty && (
-              <div className="text-default-500 text-sm">
-                {t<string>("healthScore.empty.allResources")}
+                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Tooltip content={t<string>("healthScore.tip.priority")}>
+                    <NumberInput
+                      className="min-w-0"
+                      classNames={scoreNumberSlots}
+                      label={t<string>("healthScore.label.priority")}
+                      value={draft.priority ?? 0}
+                      onValueChange={(v) => setDraft({ ...draft, priority: Number(v ?? 0) })}
+                    />
+                  </Tooltip>
+                  <NumberInput
+                    className="min-w-0"
+                    classNames={scoreNumberSlots}
+                    label={t<string>("healthScore.label.baseScore")}
+                    value={draft.baseScore ?? 100}
+                    onValueChange={(v) => setDraft({ ...draft, baseScore: Number(v ?? 100) })}
+                  />
+                </div>
               </div>
-            )}
-            <ResourceFilterController
-              filterLayout="vertical"
-              group={filterGroup}
-              onGroupChange={setFilterGroup}
-            />
-          </div>
-        </Tab>
-
-        <Tab key="rules" title={t<string>("healthScore.tab.rules")}>
-          <div className="mt-2">
-            <RulesEditor
-              rules={draft.rules ?? []}
-              onChange={(rules) => setDraft({ ...draft, rules })}
-            />
-          </div>
-        </Tab>
-      </Tabs>
+            ),
+          },
+          {
+            key: "resources",
+            label: t<string>("healthScore.tab.resources"),
+            content: (
+              <div className="mt-2 flex flex-col gap-2">
+                {isEmpty && (
+                  <div className="text-default-500 text-sm">
+                    {t<string>("healthScore.empty.allResources")}
+                  </div>
+                )}
+                <ResourceFilterController
+                  filterLayout="vertical"
+                  group={filterGroup}
+                  onGroupChange={setFilterGroup}
+                />
+              </div>
+            ),
+          },
+          {
+            key: "rules",
+            label: t<string>("healthScore.tab.rules"),
+            content: (
+              <div className="mt-2">
+                <RulesEditor
+                  rules={draft.rules ?? []}
+                  onChange={(rules) => setDraft({ ...draft, rules })}
+                />
+              </div>
+            ),
+          },
+        ]}
+        label={draft.name || t<string>("menu.healthScore")}
+        value={activeTab}
+        onValueChange={setActiveTab}
+      />
     </Modal>
   );
 };

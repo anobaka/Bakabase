@@ -155,6 +155,7 @@ const CustomPropertyPage = () => {
     if (!canEditCatalogItem(property)) return;
     createPortal(Modal, {
       defaultVisible: true,
+      useNextActions: true,
       title: t<string>("customProperty.confirm.deleteTitle", { name: property.name }),
       children: t<string>("customProperty.confirm.deleteDescription"),
       footer: {
@@ -174,7 +175,7 @@ const CustomPropertyPage = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-col gap-5 p-3 sm:p-5">
+    <div className="bk-page flex max-w-[1440px] flex-col gap-5">
       {editing && (
         <ResourceOwnerProvider key={catalogItemKey(editing)} source={editingSource}>
           <PropertyModal

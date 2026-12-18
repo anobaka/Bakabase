@@ -72,3 +72,29 @@
     }
   }
 }
+
+.bk-root .property-editor .property-type-trigger {
+  width: 100%;
+  justify-content: space-between;
+  border-color: var(--bk-field-border);
+  color: var(--bk-text);
+  background: var(--bk-surface);
+}
+.bk-root .property-editor-types .property-type-option {
+  height: auto;
+  min-height: 4rem;
+  padding: var(--bk-step-2);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  align-items: flex-start;
+  justify-content: flex-start;
+  &[aria-pressed="true"] {
+    background: var(--bk-selected);
+    color: var(--bk-accent);
+  }
+}
+// Virtualized rows reserve 40px, including their gap and padding.
+.bk-root .property-editor .property-reference-row {
+  --bk-field-height: 32px;
+}
