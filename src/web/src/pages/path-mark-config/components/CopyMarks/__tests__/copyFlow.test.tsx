@@ -1,3 +1,4 @@
+import type * as HeroUI from "@heroui/react";
 import type { ReactNode } from "react";
 import type { BakabaseAbstractionsModelsInputPathMarkCopyInputModel as CopyRequest } from "@/sdk/Api";
 
@@ -38,10 +39,11 @@ vi.mock("@/components/FileSystemSelector", () => ({
     fileSystemSelectorProps: { onSelected: (item: { path: string }) => void };
   }) => <button onClick={() => p.onSelected({ path: "/Archive" })}>change target</button>,
 }));
-vi.mock("@heroui/react", () => {
+vi.mock("@heroui/react", async (importOriginal) => {
   const Part = ({ children }: { children: ReactNode }) => <div>{children}</div>;
 
   return {
+    ...(await importOriginal<typeof HeroUI>()),
     Drawer: ({ children }: { children: ReactNode }) => <aside>{children}</aside>,
     DrawerBody: Part,
     DrawerContent: Part,

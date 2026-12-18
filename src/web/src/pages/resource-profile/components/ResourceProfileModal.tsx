@@ -10,7 +10,8 @@ import { AiOutlineInfoCircle } from "react-icons/ai";
 import { profileSourceApi } from "../sourceProfiles";
 import { checkProfileResponse } from "../profileUtils";
 
-import { Modal, Input, Select } from "@/components/bakaui";
+import { Modal, Select } from "@/components/bakaui";
+import { Input } from "@/components/bakaui-next";
 import BApi from "@/sdk/BApi";
 
 type Props = {
@@ -113,6 +114,7 @@ export default function ResourceProfileModal({
   return (
     <Modal
       defaultVisible
+      useNextActions
       footer={{
         actions: ["ok", "cancel"],
         okProps: {
@@ -138,7 +140,7 @@ export default function ResourceProfileModal({
       <p className="text-sm leading-6 text-default-500">
         {t<string>("resourceProfile.basic.description")}
       </p>
-      <div className="flex flex-col gap-5 py-2">
+      <div className="flex min-w-0 flex-col gap-4 py-2">
         <Select
           disallowEmptySelection
           dataSource={[
@@ -167,7 +169,6 @@ export default function ResourceProfileModal({
           isDisabled={saving}
           isInvalid={!name.trim()}
           label={t<string>("resourceProfile.label.name")}
-          labelPlacement="outside"
           placeholder={t<string>("resourceProfile.label.profileName")}
           value={name}
           onValueChange={setName}
@@ -182,7 +183,6 @@ export default function ResourceProfileModal({
           isDisabled={saving}
           isInvalid={!priorityValid}
           label={t<string>("resourceProfile.label.priority")}
-          labelPlacement="outside"
           step={1}
           type="number"
           value={priorityText}
@@ -190,8 +190,11 @@ export default function ResourceProfileModal({
         />
       </div>
       {!isEdit && (
-        <div className="flex items-start gap-3 rounded-xl bg-primary/5 p-3">
-          <AiOutlineInfoCircle aria-hidden className="mt-0.5 shrink-0 text-lg text-primary" />
+        <div className="flex items-start gap-3 rounded-[var(--bk-radius)] bg-[var(--bk-tint)] p-3">
+          <AiOutlineInfoCircle
+            aria-hidden
+            className="mt-0.5 shrink-0 text-lg text-[var(--bk-violet)]"
+          />
           <p className="text-sm leading-6 text-default-600">
             {t<string>("resourceProfile.basic.newScopeHint")}
           </p>

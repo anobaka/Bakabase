@@ -26,7 +26,8 @@ import {
   waitForBTaskSnapshot,
 } from "./pathMarkSyncTask";
 
-import { Button, Chip, Modal } from "@/components/bakaui";
+import { Modal } from "@/components/bakaui";
+import { Button, Chip } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { BTaskStatus, PathMarkType, PathMarkSyncStatus } from "@/sdk/constants";
 import BApi from "@/sdk/BApi";
@@ -331,6 +332,8 @@ const SyncProgressModal = ({
     if (confirmations.length > 0) {
       createPortal(Modal, {
         defaultVisible: true,
+        useNextActions: true,
+        okProps: { color: "danger", children: t("common.action.stop") },
         title: t("common.action.stop"),
         children: confirmations
           .map(({ task, response }) => task.messageOnInterruption ?? response.message)
@@ -377,7 +380,7 @@ const SyncProgressModal = ({
         }
       }}
     >
-      <ModalContent>
+      <ModalContent className="bk-root bk-workspace bk-dialog" data-bk-density="standard" data-bk-host="" data-bk-theme="app">
         <ModalHeader className="flex flex-col gap-1">
           {t("pathMarkConfig.modal.syncProgress")}
         </ModalHeader>
@@ -448,17 +451,17 @@ const SyncProgressModal = ({
                 <span className="text-sm text-success">{t("pathMarkConfig.status.completed")}</span>
                 <div className="flex items-center gap-4 text-sm">
                   {data?.resourcesCreated !== undefined && (
-                    <Chip color="success" size="sm" variant="flat">
+                    <Chip tone="success">
                       {t("pathMarkConfig.label.resources")}: {data.resourcesCreated}
                     </Chip>
                   )}
                   {data?.propertiesApplied !== undefined && (
-                    <Chip color="primary" size="sm" variant="flat">
+                    <Chip tone="violet">
                       {t("pathMarkConfig.label.properties")}: {data.propertiesApplied}
                     </Chip>
                   )}
                   {(data?.failedMarks || 0) > 0 && (
-                    <Chip color="danger" size="sm" variant="flat">
+                    <Chip tone="danger">
                       {t("pathMarkConfig.status.failed")}: {data?.failedMarks}
                     </Chip>
                   )}
@@ -469,52 +472,48 @@ const SyncProgressModal = ({
         </ModalBody>
         <ModalFooter>
           {isSyncing ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
-                color="warning"
+                className="!text-[var(--bk-warning)]"
                 isDisabled={!activeTasks.some((task) => task.status === BTaskStatus.Running)}
                 startContent={<AiOutlinePause />}
-                variant="flat"
                 onPress={handlePause}
               >
                 {t("pathMarkConfig.action.pause")}
               </Button>
               <Button
-                color="danger"
+                intent="danger"
                 isDisabled={activeTasks.length === 0}
                 startContent={<AiOutlineStop />}
-                variant="flat"
                 onPress={handleStop}
               >
                 {t("pathMarkConfig.action.stop")}
               </Button>
               {!cannotClose && (
-                <Button color="default" onPress={handleClose}>
+                <Button onPress={handleClose}>
                   {t("common.action.close")}
                 </Button>
               )}
             </div>
           ) : isPaused ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
-                color="primary"
+                intent="primary"
                 startContent={<AiOutlinePlayCircle />}
-                variant="flat"
                 onPress={handleResume}
               >
                 {t("pathMarkConfig.action.resume")}
               </Button>
               <Button
-                color="danger"
+                intent="danger"
                 startContent={<AiOutlineStop />}
-                variant="flat"
                 onPress={handleStop}
               >
                 {t("pathMarkConfig.action.stop")}
               </Button>
             </div>
           ) : (
-            <Button color="primary" onPress={handleClose}>
+            <Button intent="primary" onPress={handleClose}>
               {t("common.action.close")}
             </Button>
           )}

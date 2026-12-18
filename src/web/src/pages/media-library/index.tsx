@@ -38,15 +38,7 @@ import SortableLibraryCard from "./components/SortableLibraryCard";
 import styles from "./index.module.scss";
 
 import { quickImportPath } from "@/pages/path-mark-config/quickImport/routes";
-import {
-  Button as LegacyButton,
-  Checkbox as LegacyCheckbox,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownTrigger,
-  Modal,
-} from "@/components/bakaui";
+import { Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Modal } from "@/components/bakaui";
 import { Button, Checkbox, Input, NavigationIcon } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { HelpCenterButton } from "@/components/HelpCenter";
@@ -181,6 +173,7 @@ const MediaLibraryPage = () => {
 
     createPortal(Modal, {
       defaultVisible: true,
+      useNextActions: true,
       title: t(
         libraries.length === 1
           ? "mediaLibrary.confirm.deleteTitle"
@@ -205,7 +198,7 @@ const MediaLibraryPage = () => {
           )}
           <p className="text-sm text-default-500">{t("mediaLibrary.confirm.deleteDescription")}</p>
           <div className="rounded-xl border border-default-200 p-3">
-            <LegacyCheckbox
+            <Checkbox
               aria-describedby="media-library-delete-path-marks-description"
               defaultSelected={false}
               onValueChange={(value) => {
@@ -213,7 +206,7 @@ const MediaLibraryPage = () => {
               }}
             >
               {t("mediaLibrary.confirm.removeRelatedPathMarks.label")}
-            </LegacyCheckbox>
+            </Checkbox>
             <p
               className="mt-2 pl-7 text-xs leading-6 text-default-500"
               id="media-library-delete-path-marks-description"
@@ -365,7 +358,7 @@ const MediaLibraryPage = () => {
   const initialLoading = (loading || catalog.loading) && allLibraries.length === 0;
 
   return (
-    <div className={styles.page}>
+    <div className={`bk-page ${styles.page}`}>
       <header className="bk-page-header">
         <div className="min-w-0">
           <div className="flex items-center gap-3">
@@ -386,18 +379,17 @@ const MediaLibraryPage = () => {
         <div className="bk-page-toolbar">
           <HelpCenterButton concept="library" topic="localResourceHelp" />
           {(selectionMode || allLibraries.length > 0) && (
-            <LegacyButton
+            <Button
               aria-controls={selectionMode ? "media-library-selection-toolbar" : undefined}
               aria-expanded={selectionMode}
-              color={selectionMode ? "primary" : "default"}
-              variant="flat"
+              className={selectionMode ? styles.activeOption : undefined}
               onPress={() => {
                 setSelectionMode((active) => !active);
                 setSelectedKeys(new Set());
               }}
             >
               {t(selectionMode ? "mediaLibrary.selection.exit" : "mediaLibrary.action.bulkManage")}
-            </LegacyButton>
+            </Button>
           )}
           <Button
             intent="primary"
@@ -470,20 +462,19 @@ const MediaLibraryPage = () => {
             role="group"
           >
             {(["all", "withResources", "empty"] as const).map((value) => (
-              <LegacyButton
+              <Button
                 key={value}
                 aria-pressed={filter === value}
-                className="gap-2"
-                color={filter === value ? "primary" : "default"}
+                className={filter === value ? styles.activeOption : undefined}
+                intent="ghost"
                 size="sm"
-                variant={filter === value ? "flat" : "light"}
                 onPress={() => setFilter(value)}
               >
                 {t(`mediaLibrary.filter.${value}`)}
                 <span aria-hidden className="text-xs tabular-nums opacity-70">
                   {counts[value]}
                 </span>
-              </LegacyButton>
+              </Button>
             ))}
           </div>
           {selectionMode && (
@@ -514,16 +505,15 @@ const MediaLibraryPage = () => {
                   <Button intent="ghost" size="sm" onPress={() => setSelectedKeys(new Set())}>
                     {t("mediaLibrary.selection.clear")}
                   </Button>
-                  <LegacyButton
-                    color="danger"
+                  <Button
+                    intent="danger"
                     isDisabled={selectedLibraries.some((library) => !canEditCatalogItem(library))}
                     size="sm"
                     startContent={<MdOutlineDelete aria-hidden />}
-                    variant="flat"
                     onPress={() => deleteLibraries(selectedLibraries)}
                   >
                     {t("mediaLibrary.action.deleteSelected")}
-                  </LegacyButton>
+                  </Button>
                 </>
               )}
             </div>
@@ -607,18 +597,18 @@ const MediaLibraryPage = () => {
                           </div>
                           <Dropdown>
                             <DropdownTrigger>
-                              <LegacyButton
-                                isIconOnly
+                              <Button
+                                iconOnly
                                 aria-label={t("mediaLibrary.action.manageNamed", {
                                   name: library.name,
                                 })}
                                 className="text-default-500"
+                                intent="ghost"
                                 isDisabled={!canEditCatalogItem(library)}
                                 size="sm"
-                                variant="light"
                               >
                                 <AiOutlineMore aria-hidden className="text-xl" />
-                              </LegacyButton>
+                              </Button>
                             </DropdownTrigger>
                             <DropdownMenu
                               aria-label={t("mediaLibrary.action.manageNamed", {
@@ -634,7 +624,7 @@ const MediaLibraryPage = () => {
                               </DropdownItem>
                               <DropdownItem
                                 key="delete"
-                                className="text-danger"
+                                className="text-[var(--bk-danger)]"
                                 color="danger"
                                 startContent={<MdOutlineDelete aria-hidden />}
                                 onPress={() => deleteLibraries([library])}

@@ -140,7 +140,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5 p-4 sm:p-6">
+    <div className="bk-page flex max-w-[1600px] flex-col gap-5">
       <PageHeader
         actions={
           <form

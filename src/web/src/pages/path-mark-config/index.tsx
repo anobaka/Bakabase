@@ -18,6 +18,7 @@ import usePathMarks from "./hooks/usePathMarks";
 import PathMarkIntroduction from "./components/PathMarkIntroduction";
 
 import { Button } from "@/components/bakaui-next/base";
+import { NavigationIcon } from "@/components/bakaui-next/workspace";
 import { BakaUIProvider } from "@/components/bakaui-next/provider";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import "./appearance.scss";
@@ -83,10 +84,10 @@ const FullPathMarkConfig = () => {
 
   return (
     <div className="path-mark-config-page flex h-full min-h-[460px] flex-col">
-      <div className="bk-library-content flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div className="bk-page bk-library-content flex min-h-0 flex-1 flex-col overflow-y-auto">
         <div className="bk-library-heading flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-semibold">{t("pathMarkConfig.title")}</h2>
+            <h1 className="bk-page-heading"><NavigationIcon name="media" />{t("pathMarkConfig.title")}</h1>
             <BetaChip />
             <HelpCenterButton topic="pathMark" />
           </div>

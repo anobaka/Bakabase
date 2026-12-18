@@ -4,8 +4,6 @@
   gap: 24px;
   width: 100%;
   max-width: 1600px;
-  margin: 0 auto;
-  padding: var(--bk-step-5);
 }
 
 .toolbar {
@@ -179,7 +177,6 @@
 @media (max-width: 640px) {
   .page {
     gap: 20px;
-    padding: 20px 16px;
   }
   .grid {
     gap: 16px;
@@ -194,10 +191,6 @@
 }
 
 @media (min-width: 641px) and (max-width: 900px) {
-  .page {
-    padding: 24px 20px;
-  }
-
   .grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
     gap: 16px;
@@ -212,4 +205,11 @@
   .skeleton {
     animation: none;
   }
+}
+
+.page button.activeOption[aria-pressed="true"],
+.page button.activeOption[aria-expanded="true"] {
+  color: var(--bk-accent);
+  background: var(--bk-selected);
+  border-color: transparent;
 }

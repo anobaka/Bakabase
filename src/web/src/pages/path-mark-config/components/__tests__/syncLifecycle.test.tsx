@@ -1,3 +1,4 @@
+import type * as HeroUI from "@heroui/react";
 import type { BTask } from "@/core/models/BTask";
 import type * as ReactI18next from "react-i18next";
 
@@ -77,7 +78,8 @@ vi.mock("@/components/bakaui", () => ({
       </div>
     ) : null,
 }));
-vi.mock("@heroui/react", () => ({
+vi.mock("@heroui/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof HeroUI>()),
   Modal: ({ children, isOpen }: any) => (isOpen ? <div>{children}</div> : null),
   ModalBody: ({ children }: any) => <div>{children}</div>,
   ModalContent: ({ children }: any) => <div>{children}</div>,

@@ -183,7 +183,7 @@ const PathMarksPage = () => {
 
   return (
     <div className="path-marks-page bk-library-setup flex h-full min-h-[460px] flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-5">
+      <div className="bk-page flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
         {/* Header */}
         <div className="bk-page-header">
           <div className="flex items-center gap-2">

@@ -8,7 +8,6 @@
 
 .bk-library-setup {
   .bk-library-content {
-    padding: var(--bk-step-4) var(--bk-step-5);
     gap: var(--bk-step-3);
     color: var(--bk-text);
   }
@@ -17,12 +16,6 @@
     flex: none;
     color: var(--bk-ink);
 
-    h2 {
-      font-size: var(--bk-title);
-      font-weight: 670;
-      line-height: 1.4;
-      letter-spacing: -0.015em;
-    }
   }
 
   .bk-library-actions {
@@ -240,7 +233,6 @@
 
 @container library-setup (max-width: 880px) {
   .bk-root .bk-library-content {
-    padding: var(--bk-gap);
     gap: var(--bk-step-2);
   }
 
@@ -254,9 +246,6 @@
 }
 
 @container library-setup (max-width: 520px) {
-  .bk-root .bk-library-content {
-    padding: var(--bk-step-2);
-  }
 
   .bk-library-intro p {
     line-height: 1.55;
