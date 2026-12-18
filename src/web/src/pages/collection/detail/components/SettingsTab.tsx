@@ -6,7 +6,8 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useResourceApi } from "@/features/management/resourceContext";
-import { Button, Checkbox, Input, NumberInput, Textarea, toast } from "@/components/bakaui";
+import { NumberInput, toast } from "@/components/bakaui";
+import { Button, Checkbox, Input, Textarea } from "@/components/bakaui-next";
 
 type Props = {
   collection: CollectionModel;
@@ -49,7 +50,7 @@ const SettingsTab: React.FC<Props> = ({ collection, onSaved, configurationAvaila
   };
 
   return (
-    <div className="flex flex-col gap-3 max-w-2xl">
+    <div className="flex w-full min-w-0 max-w-2xl flex-col gap-4">
       <Input
         label={t<string>("collection.label.name")}
         value={draft.name ?? ""}
@@ -61,7 +62,12 @@ const SettingsTab: React.FC<Props> = ({ collection, onSaved, configurationAvaila
         onValueChange={(v) => setDraft({ ...draft, description: v })}
       />
       <NumberInput
-        className="w-40"
+        className="max-w-40"
+        classNames={{
+          stepperButton: "w-8",
+          inputWrapper:
+            "rounded-[var(--bk-radius)] border border-[var(--bk-field-border)] bg-[var(--bk-surface)] shadow-none",
+        }}
         label={t<string>("collection.label.order")}
         value={draft.order ?? 0}
         onValueChange={(v) => setDraft({ ...draft, order: Number(v ?? 0) })}
@@ -71,17 +77,17 @@ const SettingsTab: React.FC<Props> = ({ collection, onSaved, configurationAvaila
           isSelected={draft.autoAcquire ?? false}
           onValueChange={(v) => setDraft({ ...draft, autoAcquire: v })}
         >
-          <div className="flex flex-col">
+          <span className="flex min-w-0 flex-col gap-1">
             <span>{t<string>("collection.label.autoAcquire")}</span>
             <span className="text-xs text-default-500">
               {t<string>("collection.label.autoAcquireDescription")}
             </span>
-          </div>
+          </span>
         </Checkbox>
       )}
       {configurationAvailable && (
         <div>
-          <Button color="primary" isLoading={saving} onPress={save}>
+          <Button intent="primary" isLoading={saving} onPress={save}>
             {t<string>("collection.action.save")}
           </Button>
         </div>

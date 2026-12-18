@@ -21,12 +21,14 @@ const ChangeCaseOperationFields: React.FC<OperationFieldsProps> = ({ operation, 
     <Select
       disallowEmptySelection
       className="w-full min-w-0"
+      classNames={{ trigger: "bk-tool-trigger", label: "bk-tool-picker-label" }}
       dataSource={CaseTypeOptions.map((opt) => ({
         label: t<string>(opt.label),
         value: opt.value,
       }))}
       isRequired={requirements.caseType}
       label={t<string>("FileNameModifier.Label.CaseType")}
+      labelPlacement="outside-top"
       placeholder={t<string>("FileNameModifier.Placeholder.CaseType")}
       selectedKeys={[operation.caseType?.toString() || ""]}
       size="sm"

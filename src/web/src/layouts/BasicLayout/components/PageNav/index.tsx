@@ -19,7 +19,8 @@ import styles from "./index.module.scss";
 import { useMediaQuery } from "@/features/federation/map/useMediaQuery";
 import AppUpdateBanner from "@/layouts/BasicLayout/components/AppUpdateBanner";
 import ResourceUsage from "@/layouts/BasicLayout/components/ResourceUsage";
-import { Button, Popover } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Popover } from "@/components/bakaui";
 import { HelpCenterModal } from "@/components/HelpCenter";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import BApi from "@/sdk/BApi";
@@ -29,8 +30,8 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import NotificationCenter from "@/components/NotificationCenter";
 import { useDataSyncStatusIndicator } from "@/features/data-sync/components/DataSyncStatusIndicator";
 
-const iconButton = "h-8 w-8 min-w-8 rounded-md";
-const toolRow = "h-8 w-full justify-start gap-2 rounded-md px-2 text-xs";
+const iconButton = styles.iconButton;
+const toolRow = styles.toolRow;
 
 export default function Navigation() {
   const { t } = useTranslation();
@@ -107,14 +108,14 @@ export default function Navigation() {
   const fold = (
     <Button
       ref={toggleRef}
-      isIconOnly
+      iconOnly
       aria-expanded={!collapsed}
       aria-label={foldLabel}
       className={iconButton}
       isDisabled={savingCollapse}
       size="sm"
       title={foldLabel}
-      variant="light"
+      intent="ghost"
       onPress={toggleCollapsed}
     >
       {collapsed ? (
@@ -131,10 +132,10 @@ export default function Navigation() {
       aria-label={themeLabel}
       className={collapsed ? toolRow : iconButton}
       isDisabled={savingTheme}
-      isIconOnly={!collapsed}
+      iconOnly={!collapsed}
       size="sm"
       title={themeLabel}
-      variant="light"
+      intent="ghost"
       onPress={toggleTheme}
     >
       {isDarkMode ? <LuSun aria-hidden size={16} /> : <LuMoon aria-hidden size={16} />}
@@ -147,10 +148,10 @@ export default function Navigation() {
     <Button
       aria-label={helpLabel}
       className={collapsed ? toolRow : iconButton}
-      isIconOnly={!collapsed}
+      iconOnly={!collapsed}
       size="sm"
       title={helpLabel}
-      variant="light"
+      intent="ghost"
       onPress={() => {
         setMoreOpen(false);
         setHelpVisible(true);
@@ -163,7 +164,10 @@ export default function Navigation() {
 
   return (
     <aside
-      className={`${styles.nav} ${collapsed ? styles.collapsed : ""}`}
+      data-bk-theme="app"
+      data-bk-host=""
+      data-bk-density="standard"
+      className={`bk-root bk-app-nav ${styles.nav} ${collapsed ? styles.collapsed : ""}`}
       data-page-nav={collapsed ? "collapsed" : "expanded"}
     >
       <div className={styles.top}>
@@ -187,23 +191,28 @@ export default function Navigation() {
           {collapsed ? (
             <>
               <Popover
+                classNames={{ content: styles.popover }}
                 isOpen={moreOpen}
                 placement="right-end"
                 trigger={
                   <Button
-                    isIconOnly
+                    iconOnly
                     aria-label={t("mainNavigation.more")}
                     className={iconButton}
                     size="sm"
                     title={t("mainNavigation.more")}
-                    variant="light"
+                    intent="ghost"
                   >
                     <LuMoreHorizontal aria-hidden size={17} />
                   </Button>
                 }
                 onOpenChange={setMoreOpen}
               >
-                <div className="flex w-48 flex-col gap-0.5 p-1">
+                <div
+                  className={`bk-root bk-workspace flex w-48 flex-col gap-0.5 p-1 ${styles.tools}`}
+                  data-bk-density="standard"
+                  data-bk-theme="app"
+                >
                   <div className="px-2 pb-1 text-xs font-semibold">{t("mainNavigation.more")}</div>
                   {theme}
                   {syncIndicator}

@@ -1,6 +1,7 @@
 import type { BakabaseInfrastructuresComponentsAppModelsResponseModelsAppInfo } from "@/sdk/Api";
 
 import { useTranslation } from "react-i18next";
+import { LuHardDrive } from "react-icons/lu";
 
 import { filterItems, normalizeQuery, useSettingsSearchMatch } from "../SettingsSection";
 
@@ -9,6 +10,8 @@ import AppDataStorage, { getAppDataStorageItems } from "./AppDataStorage";
 import ProfilesSettings, { matchesProfilesSettings } from "@/features/profiles/ProfilesSettings";
 import { useDesktopProfiles } from "@/features/profiles/useDesktopProfiles";
 import { useIsPureClient, useRemoteAccessStore } from "@/stores/remoteAccess";
+
+import "./storage.css";
 
 const storageKeywords = ["storage", "data", "数据", "存储"];
 const workspaceKeywords = [
@@ -73,24 +76,24 @@ export default function StorageSettings({
   if (!matched) return null;
 
   return (
-    <section
-      aria-label={title}
-      className="overflow-hidden rounded-large border border-default-200 dark:border-default-100"
-    >
-      <h2 className="bg-default-100/60 px-4 py-2 text-sm font-semibold dark:bg-default-50/40">
+    <section aria-label={title} className="bk-settings-section bk-storage-section">
+      <h2 className="bk-settings-title">
+        <LuHardDrive aria-hidden />
         {title}
       </h2>
       {profiles.localDesktop && (
-        <p className="px-4 pt-3 pb-1 text-sm text-default-500">{t("profiles.description")}</p>
+        <p className="bk-storage-help px-4 pt-3 pb-1 text-sm">{t("profiles.description")}</p>
       )}
       {isManagedView && (
-        <p className="px-4 pt-3 pb-1 text-sm text-default-500">
+        <p className="bk-storage-help px-4 pt-3 pb-1 text-sm">
           {t("configuration.storage.serverDescription")}
           {serverName && ` ${serverName}`}
         </p>
       )}
       {managementMatches && (
-        <ProfilesSettings controller={profiles} query={sectionMatches ? "" : normalizedQuery} />
+        <div className="bk-storage-workspaces">
+          <ProfilesSettings controller={profiles} query={sectionMatches ? "" : normalizedQuery} />
+        </div>
       )}
       <AppDataStorage
         detailItems={detailItems}

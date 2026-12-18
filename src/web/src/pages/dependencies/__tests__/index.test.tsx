@@ -1,3 +1,4 @@
+import type * as HeroUI from "@heroui/react";
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -47,7 +48,8 @@ vi.mock("@/components/Dependency/DependencyManager", () => ({
 vi.mock("@/components/Dependency/PythonRuntimeConfiguration", () => ({
   default: () => <p>dependencies.pythonAutomatic</p>,
 }));
-vi.mock("@heroui/react", () => ({
+vi.mock("@heroui/react", async (importOriginal) => ({
+  Button: (await importOriginal<typeof HeroUI>()).Button,
   Drawer: ({ isOpen, children }: { isOpen: boolean; children: ReactNode }) =>
     isOpen ? <div role="dialog">{children}</div> : null,
   DrawerContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,

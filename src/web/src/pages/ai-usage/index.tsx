@@ -7,8 +7,9 @@ import type {
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Chip } from "@heroui/react";
 
+import { PageHeader } from "@/components/bakaui-next/workspace";
+import { Chip } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 import { AiProviderKindLabel } from "@/sdk/constants";
 
@@ -61,70 +62,59 @@ const AiUsagePage = () => {
     return key ? t<string>(key) : feature;
   };
 
+  const title = <PageHeader icon="ai" title={t("configuration.ai.usage.title")} />;
+
   if (!summary || summary.totalCalls === 0) {
-    return <div className="p-4 text-default-400">{t("configuration.ai.usage.noData")}</div>;
+    return (
+      <div className="bk-page flex flex-col gap-4">
+        {title}
+        <p className="bk-page-surface px-4 py-12 text-center">
+          {t("configuration.ai.usage.noData")}
+        </p>
+      </div>
+    );
   }
 
-  return (
-    <div className="flex flex-col gap-6 p-4">
-      {/* Summary cards */}
-      <div className="grid grid-cols-3 gap-4">
-        <div className="flex flex-col gap-1 p-4 rounded-lg bg-default-100">
-          <span className="text-xs text-default-400">
-            {t("configuration.ai.usage.todayTokens")}
-          </span>
-          <span className="text-2xl font-semibold">{summary.todayTokens.toLocaleString()}</span>
-        </div>
-        <div className="flex flex-col gap-1 p-4 rounded-lg bg-default-100">
-          <span className="text-xs text-default-400">
-            {t("configuration.ai.usage.monthTokens")}
-          </span>
-          <span className="text-2xl font-semibold">{summary.monthTokens.toLocaleString()}</span>
-        </div>
-        <div className="flex flex-col gap-1 p-4 rounded-lg bg-default-100">
-          <span className="text-xs text-default-400">
-            {t("configuration.ai.usage.totalTokens")}
-          </span>
-          <span className="text-2xl font-semibold">{summary.totalTokens.toLocaleString()}</span>
-        </div>
-      </div>
+  const metrics = [
+    [t("configuration.ai.usage.todayTokens"), summary.todayTokens.toLocaleString()],
+    [t("configuration.ai.usage.monthTokens"), summary.monthTokens.toLocaleString()],
+    [t("configuration.ai.usage.totalTokens"), summary.totalTokens.toLocaleString()],
+    [t("configuration.ai.usage.totalCalls"), summary.totalCalls.toLocaleString()],
+    [t("configuration.ai.usage.cacheHits"), summary.cacheHits.toLocaleString()],
+    [t("configuration.ai.usage.cacheHitRate"), (summary.cacheHitRate * 100).toFixed(1) + "%"],
+  ];
 
-      <div className="grid grid-cols-3 gap-4">
-        <div className="flex flex-col gap-1 p-4 rounded-lg bg-default-100">
-          <span className="text-xs text-default-400">{t("configuration.ai.usage.totalCalls")}</span>
-          <span className="text-2xl font-semibold">{summary.totalCalls.toLocaleString()}</span>
-        </div>
-        <div className="flex flex-col gap-1 p-4 rounded-lg bg-default-100">
-          <span className="text-xs text-default-400">{t("configuration.ai.usage.cacheHits")}</span>
-          <span className="text-2xl font-semibold">{summary.cacheHits.toLocaleString()}</span>
-        </div>
-        <div className="flex flex-col gap-1 p-4 rounded-lg bg-default-100">
-          <span className="text-xs text-default-400">
-            {t("configuration.ai.usage.cacheHitRate")}
-          </span>
-          <span className="text-2xl font-semibold">{(summary.cacheHitRate * 100).toFixed(1)}%</span>
-        </div>
-      </div>
+  return (
+    <div className="bk-page flex min-w-0 flex-col gap-4">
+      {title}
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {metrics.map(([label, value]) => (
+          <div key={label} className="bk-page-surface flex min-w-0 flex-col gap-1 p-4">
+            <dt className="text-xs text-[var(--bk-muted)]">{label}</dt>
+            <dd className="break-all text-2xl font-semibold tabular-nums text-[var(--bk-accent)]">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
 
       {/* By provider */}
       {summary.byProvider.length > 0 && (
         <div className="flex flex-col gap-3">
-          <span className="text-sm font-medium">{t("configuration.ai.usage.byProvider")}</span>
-          <div className="grid grid-cols-2 gap-3">
+          <h2 className="text-sm font-semibold">{t("configuration.ai.usage.byProvider")}</h2>
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {summary.byProvider.map((p) => (
               <div
                 key={`${p.providerConfigId}-${p.modelId}`}
-                className="flex items-center justify-between p-3 rounded-lg bg-default-50 border border-default-200"
+                className="bk-page-surface flex min-w-0 flex-wrap items-center justify-between gap-2 p-3"
               >
-                <div className="flex flex-col gap-0.5">
+                <div className="flex min-w-0 flex-col gap-0.5 break-all">
                   <span className="text-sm">{getProviderLabel(p.providerConfigId)}</span>
-                  <span className="text-xs text-default-400 font-mono">{p.modelId}</span>
+                  <span className="text-xs text-[var(--bk-muted)] font-mono">{p.modelId}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Chip size="sm" variant="flat">
-                    {p.totalTokens.toLocaleString()} tokens
-                  </Chip>
-                  <Chip color="primary" size="sm" variant="flat">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Chip>{p.totalTokens.toLocaleString()} tokens</Chip>
+                  <Chip tone="violet">
                     {t("configuration.ai.usage.calls", { count: p.callCount })}
                   </Chip>
                 </div>
@@ -137,19 +127,17 @@ const AiUsagePage = () => {
       {/* By feature */}
       {summary.byFeature.length > 0 && (
         <div className="flex flex-col gap-3">
-          <span className="text-sm font-medium">{t("configuration.ai.usage.byFeature")}</span>
-          <div className="grid grid-cols-2 gap-3">
+          <h2 className="text-sm font-semibold">{t("configuration.ai.usage.byFeature")}</h2>
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {summary.byFeature.map((f) => (
               <div
                 key={f.feature}
-                className="flex items-center justify-between p-3 rounded-lg bg-default-50 border border-default-200"
+                className="bk-page-surface flex min-w-0 flex-wrap items-center justify-between gap-2 p-3"
               >
                 <span className="text-sm">{getFeatureLabel(f.feature)}</span>
-                <div className="flex items-center gap-2">
-                  <Chip size="sm" variant="flat">
-                    {f.totalTokens.toLocaleString()} tokens
-                  </Chip>
-                  <Chip color="primary" size="sm" variant="flat">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Chip>{f.totalTokens.toLocaleString()} tokens</Chip>
+                  <Chip tone="violet">
                     {t("configuration.ai.usage.calls", { count: f.callCount })}
                   </Chip>
                 </div>

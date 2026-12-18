@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ExportOutlined } from "@ant-design/icons";
 
-import { Button, Modal, Pagination, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Modal, Pagination, Spinner } from "@/components/bakaui";
 import Resource from "@/components/Resource";
 import { useResourceSearch } from "@/hooks/useResourceSearch";
 import { usePendingSearchStore } from "@/stores/pendingSearch";
@@ -93,7 +94,6 @@ export default function ReferenceValueResourcesModal({
           </span>
           <Button
             size="sm"
-            variant="flat"
             onPress={() => {
               setPendingSearch({ ...searchForm, ...(owner ? { owner } : {}) });
               closeAllModals();

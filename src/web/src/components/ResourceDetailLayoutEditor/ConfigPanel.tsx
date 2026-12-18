@@ -34,6 +34,7 @@ import {
   toggleCompactSectionVisibility,
 } from "./responsive";
 
+import { menuPopover } from "@/components/bakaui/menuSlots";
 import Tooltip from "@/components/bakaui/components/Tooltip";
 
 type Props = {
@@ -222,6 +223,7 @@ export function ConfigPanel({
             />
             <div className="flex items-center gap-2">
               <Select
+                popoverProps={menuPopover()}
                 className="max-w-[120px]"
                 label={t<string>("resource.detailLayout.gridCols")}
                 selectedKeys={[String(config.gridCols)]}
@@ -310,6 +312,7 @@ export function ConfigPanel({
 
           <div className="flex items-center gap-2">
             <Select
+              popoverProps={menuPopover()}
               className="max-w-[120px]"
               label={t<string>("resource.detailLayout.gridCols")}
               selectedKeys={[String(compactResolved.gridCols)]}

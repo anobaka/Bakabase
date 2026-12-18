@@ -46,3 +46,40 @@
     box-shadow: none;
   }
 }
+
+:global(.bk-resource-page [data-resource-filter-panel]) .value {
+  // SelectableChip supplies user colors inline, so these are only defaults.
+  :global([data-value-option]) {
+    min-height: calc(var(--bk-height) - var(--bk-step-2));
+    padding: 3px 6px;
+    border-radius: var(--bk-radius-sm);
+    box-shadow: inset 0 0 0 1px var(--bk-line);
+    background-color: var(--bk-raised);
+    color: var(--bk-text);
+  }
+
+  :global([data-value-selected]) {
+    opacity: 1;
+  }
+
+  :global([data-value-selected="true"]) {
+    background-color: var(--bk-tint);
+    color: var(--bk-violet);
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+
+  :global([data-value-selected]:hover) {
+    box-shadow: inset 0 0 0 1px var(--bk-violet);
+  }
+
+  :global([data-slot="input-wrapper"]) {
+    background-color: var(--bk-surface);
+    border: 1px solid var(--bk-field-border);
+    border-radius: var(--bk-radius);
+  }
+
+  :global([data-slot="input-wrapper"]:focus-within) {
+    outline: 2px solid var(--bk-focus);
+    outline-offset: 1px;
+  }
+}

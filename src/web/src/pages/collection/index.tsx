@@ -27,17 +27,17 @@ import {
 import BApi from "@/sdk/BApi";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import {
-  Button,
+  Button as LegacyButton,
   Card,
   CardBody,
   Chip,
   ColorPicker,
-  Input,
   Modal,
   Spinner,
   Tooltip,
   toast,
 } from "@/components/bakaui";
+import { Button, Input, PageHeader } from "@/components/bakaui-next";
 import { buildColorValueString } from "@/components/bakaui/components/ColorPicker";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { selectCollectionList, useCollectionsStore } from "@/stores/collections";
@@ -164,7 +164,10 @@ const CollectionPage = () => {
         }
       }}
     >
-      <Card className="h-full transition-shadow hover:shadow-md" shadow="sm">
+      <Card
+        className="bk-page-surface h-full transition-colors hover:border-[var(--bk-violet)]"
+        shadow="none"
+      >
         <CardBody className="p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <CatalogOwnerMark owner={collection.owner} />
@@ -220,17 +223,17 @@ const CollectionPage = () => {
           <div className="flex items-center gap-1">
             <Tooltip content={t<string>("collection.action.openInResourcePage")}>
               <Button
-                isIconOnly
+                iconOnly
                 aria-label={t<string>("collection.action.openInResourcePage")}
+                intent="ghost"
                 size="sm"
-                variant="light"
                 onPress={() => openInResourcePage(collection)}
               >
                 <AiOutlineSearch className="text-base" />
               </Button>
             </Tooltip>
             <Tooltip content={t<string>("collection.action.delete")}>
-              <Button
+              <LegacyButton
                 isIconOnly
                 aria-label={t<string>("collection.action.delete")}
                 className="ml-auto"
@@ -241,7 +244,7 @@ const CollectionPage = () => {
                 onPress={() => remove(collection)}
               >
                 <MdOutlineDelete className="text-base" />
-              </Button>
+              </LegacyButton>
             </Tooltip>
           </div>
         </CardBody>
@@ -258,31 +261,37 @@ const CollectionPage = () => {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-2">
-      <div className="flex items-center gap-2">
-        <Button
-          color="primary"
-          isDisabled={!scope.canCreateLocally}
-          size="sm"
-          startContent={<AiOutlinePlusCircle className="text-base" />}
-          onPress={add}
-        >
-          {t<string>("collection.action.create")}
-        </Button>
-        <Input
-          className="max-w-xs"
-          placeholder={t<string>("collection.action.search")}
-          size="sm"
-          value={keyword}
-          onValueChange={setKeyword}
-        />
-        <HelpCenterButton topic="collection" />
-      </div>
+    <div className="bk-page flex max-w-[1600px] flex-col gap-4">
+      <PageHeader
+        actions={
+          <>
+            <Button
+              intent="primary"
+              isDisabled={!scope.canCreateLocally}
+              size="sm"
+              startContent={<AiOutlinePlusCircle className="text-base" />}
+              onPress={add}
+            >
+              {t<string>("collection.action.create")}
+            </Button>
+            <Input
+              aria-label={t<string>("collection.action.search")}
+              className="min-w-0 max-w-xs flex-1 basis-44"
+              placeholder={t<string>("collection.action.search")}
+              value={keyword}
+              onValueChange={setKeyword}
+            />
+            <HelpCenterButton topic="collection" />
+          </>
+        }
+        icon="collection"
+        title={t<string>("menu.collection")}
+      />
 
       {scope.indicator}
       <CatalogSourceStatus {...catalog} sources={catalog.sources.filter(scope.matches)} />
       {allCollections.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 gap-4 text-center">
+        <div className="bk-page-surface flex flex-col items-center justify-center gap-4 p-5 py-16 text-center">
           <div className="w-20 h-20 rounded-full bg-secondary/10 flex items-center justify-center">
             <HiOutlineCollection className="text-4xl text-secondary" />
           </div>
@@ -292,7 +301,7 @@ const CollectionPage = () => {
               {t<string>("collection.empty.description")}
             </div>
           </div>
-          <Button color="primary" isDisabled={!scope.canCreateLocally} onPress={add}>
+          <Button isDisabled={!scope.canCreateLocally} onPress={add}>
             {t<string>("collection.action.createFirst")}
           </Button>
         </div>

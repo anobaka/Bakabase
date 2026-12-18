@@ -1,0 +1,24 @@
+// The AI settings page uses this same list in a table cell.
+.bk-root .baka-chat-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--bk-step-2);
+
+  &.compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.bk-root .baka-chat-tool-option {
+  display: flex;
+  gap: var(--bk-step-2);
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--bk-step-2) var(--bk-gap);
+  border-radius: var(--bk-radius);
+  background: var(--bk-surface);
+  overflow-wrap: anywhere;
+
+  .bk-switch {
+    flex-shrink: 0;
+  }
+}

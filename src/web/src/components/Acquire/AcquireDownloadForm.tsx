@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Checkbox, Input, Select } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Checkbox, Input, Select } from "@/components/bakaui";
 import DownloadDirectoryField from "@/components/ThirdPartyConfig/base/DownloadDirectoryField";
 import { useDownloaderGlobalOptionsStore } from "@/stores/options";
 import BApi from "@/sdk/BApi";
@@ -175,10 +176,9 @@ export default function AcquireDownloadForm({
               {selectedMethods.map((method) => downloadMethodLabel(method, t)).join(" · ")}
             </span>
           )}
-          <Button
+          <Button intent="ghost"
             type="button"
             size="sm"
-            variant="light"
             isDisabled={busy}
             isLoading={refreshing}
             onPress={refresh}

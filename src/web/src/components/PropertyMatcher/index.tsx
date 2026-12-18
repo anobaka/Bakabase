@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AiOutlineDisconnect, AiOutlineSearch } from "react-icons/ai";
 import { IoLocate } from "react-icons/io5";
 
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Card, Modal, Tooltip } from "@/components/bakaui";
 import { PropertyPool } from "@/sdk/constants";
 import BApi from "@/sdk/BApi";
@@ -55,10 +56,8 @@ const PropertyMatcher = ({
     <div className={"inline-flex items-center gap-1"}>
       {property && (
         <>
-          <Button
+          <ActionButton intent="ghost"
             size={"sm"}
-            // color={'primary'}
-            variant={"light"}
             onPress={() => {
               createPortal(PropertySelector, {
                 v2: true,
@@ -71,7 +70,7 @@ const PropertyMatcher = ({
             }}
           >
             <BriefProperty property={property} />
-          </Button>
+          </ActionButton>
           {isClearable && (
             <Button
               isIconOnly

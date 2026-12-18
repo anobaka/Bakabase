@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuFolderInput } from "react-icons/lu";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Modal, Spinner } from "@/components/bakaui";
 import { bytesToSize } from "@/components/utils";
 import { planTaskApi } from "./api";
@@ -54,14 +55,14 @@ function RegisteredDownloadPicker({ taskId, revision, onApplied, onClose }: Prop
   return (
     <Modal visible size="2xl" title={t("acquisition.registered.title")} onClose={() => { if (!saving) onClose(); }}
       isDismissable={!saving} isKeyboardDismissDisabled={saving} footer={<>
-        <Button variant="light" isDisabled={saving} onPress={onClose}>{t("common.action.close")}</Button>
-        <Button color="primary" isDisabled={!candidate || !!error || saving} isLoading={saving}
-          onPress={() => void apply()}>{t("acquisition.registered.use")}</Button>
+        <ActionButton intent="ghost" isDisabled={saving} onPress={onClose}>{t("common.action.close")}</ActionButton>
+        <ActionButton intent="primary" isDisabled={!candidate || !!error || saving} isLoading={saving}
+          onPress={() => void apply()}>{t("acquisition.registered.use")}</ActionButton>
       </>}>
       {error ? (
         <div role="alert" className="flex flex-wrap items-center gap-2">
           <span>{t(`acquisition.registered.${error}`)}</span>
-          <Button size="sm" variant="flat" onPress={() => setRefresh(n => n + 1)}>{t("common.action.retry")}</Button>
+          <ActionButton size="sm" onPress={() => setRefresh(n => n + 1)}>{t("common.action.retry")}</ActionButton>
         </div>
       ) : !preview ? <Spinner size="sm" aria-label={t("common.state.loading")} /> :
         !preview.candidates.length ? <p role="status">{t("acquisition.registered.empty")}</p> : (
@@ -90,8 +91,8 @@ export default function RegisteredDownloadAction(props: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return <div>
-    <Button size="sm" variant="flat" startContent={<LuFolderInput />} aria-haspopup="dialog"
-      isDisabled={props.disabled} onPress={() => setOpen(true)}>{t("acquisition.registered.title")}</Button>
+    <ActionButton size="sm" startContent={<LuFolderInput />} aria-haspopup="dialog"
+      isDisabled={props.disabled} onPress={() => setOpen(true)}>{t("acquisition.registered.title")}</ActionButton>
     {open && <RegisteredDownloadPicker {...props} onClose={() => setOpen(false)} />}
   </div>;
 }

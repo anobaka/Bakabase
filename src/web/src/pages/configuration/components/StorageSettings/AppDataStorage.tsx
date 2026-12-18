@@ -16,14 +16,15 @@ import StorageUsageButton from "./StorageUsage";
 
 import { DataPathSource } from "@/sdk/constants";
 import FilePathValue from "@/components/FilePathValue";
-import { Accordion, AccordionItem, Chip, Divider } from "@/components/bakaui";
+import { Accordion, AccordionItem, Divider } from "@/components/bakaui";
+import { Chip } from "@/components/bakaui-next/base";
 
 export function getAppDataStorageItems(
   appInfo: Partial<BakabaseInfrastructuresComponentsAppModelsResponseModelsAppInfo>,
   t: TFunction,
 ): SettingItem[] {
   const renderPathValue = (path?: string, description?: string) => (
-    <FilePathValue description={description} path={path} />
+    <FilePathValue className="bk-storage-path" description={description} path={path} />
   );
 
   const renderDataPathSource = () => {
@@ -31,29 +32,24 @@ export function getAppDataStorageItems(
     const envVarName = appInfo.envVarName ?? "BAKABASE_DATA_DIR";
 
     let label: string;
-    let color: "default" | "primary" | "warning" = "default";
+    let tone: "neutral" | "violet" | "warning" = "neutral";
 
     switch (source) {
       case DataPathSource.Environment:
         label = t("configuration.appInfo.dataPathSource.environment", { name: envVarName });
-        color = "warning";
+        tone = "warning";
         break;
       case DataPathSource.UserConfigured:
         label = t("configuration.appInfo.dataPathSource.userConfigured");
-        color = "primary";
+        tone = "violet";
         break;
       case DataPathSource.Default:
       default:
         label = t("configuration.appInfo.dataPathSource.default");
-        color = "default";
         break;
     }
 
-    return (
-      <Chip color={color} radius="sm" size="sm" variant="flat">
-        {label}
-      </Chip>
-    );
+    return <Chip tone={tone}>{label}</Chip>;
   };
 
   const items: (Omit<SettingItem, "label" | "render"> & {
@@ -81,9 +77,9 @@ export function getAppDataStorageItems(
         "统计",
       ],
       value: (
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-1 flex-wrap">
-            <FilePathValue path={appInfo.appDataPath} />
+        <div className="bk-storage-location flex min-w-0 flex-col gap-2">
+          <div className="bk-storage-actions flex flex-wrap items-end gap-2">
+            <FilePathValue className="bk-storage-path" path={appInfo.appDataPath} />
             {renderDataPathSource()}
             <AppDataImportButton />
             <StorageUsageButton />
@@ -96,10 +92,10 @@ export function getAppDataStorageItems(
                 </>
               )}
           </div>
-          <span className="text-xs text-foreground-400">
+          <span className="bk-storage-help text-xs">
             {t("configuration.appInfo.tip.appDataPath")}
           </span>
-          <span className="text-xs text-foreground-400">
+          <span className="bk-storage-help text-xs">
             {t("configuration.appInfo.tip.appDataPath.manualMerge")}
           </span>
           <IdentityRecoveryLink />
@@ -191,7 +187,7 @@ export default function AppDataStorage({
       {primaryItems.length > 0 && <SettingsRows items={primaryItems} />}
       {detailItems.length > 0 && (
         <Accordion
-          className="px-0"
+          className="bk-storage-details px-0"
           selectedKeys={expanded || expandedBySearch ? new Set(["storage"]) : new Set()}
           onSelectionChange={(keys) => setExpanded(keys === "all" || keys.has("storage"))}
         >
@@ -199,9 +195,10 @@ export default function AppDataStorage({
             key="storage"
             aria-label={t("configuration.storage.details")}
             classNames={{
-              trigger: "px-4 py-2.5",
-              title: "text-sm text-foreground-600",
-              content: "pt-0 pb-2",
+              trigger: "bk-storage-toggle px-4 py-2.5",
+              title: "bk-storage-caption text-sm",
+              indicator: "bk-storage-indicator",
+              content: "bk-storage-items pt-0 pb-2",
             }}
             title={t("configuration.storage.details")}
           >

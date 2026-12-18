@@ -5,6 +5,7 @@ import { AiOutlineSync } from "react-icons/ai";
 import PendingSyncListModal from "./PendingSyncListModal";
 import { usePathMarkSyncCompletion } from "./pathMarkSyncTask";
 
+import { Button as ActionButton } from "@/components/bakaui-next/base";
 import { Button, Badge } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import { usePathMarksStore } from "@/stores/pathMarks";
@@ -14,13 +15,14 @@ export interface PendingSyncButtonRef {
 }
 
 interface PendingSyncButtonProps {
+  librarySetup?: boolean;
   buttonSize?: "sm" | "md";
   className?: string;
   onSyncComplete?: () => void;
 }
 
 const PendingSyncButton = forwardRef<PendingSyncButtonRef, PendingSyncButtonProps>(
-  ({ buttonSize = "sm", className, onSyncComplete }, ref) => {
+  ({ buttonSize = "sm", className, librarySetup, onSyncComplete }, ref) => {
     const { t } = useTranslation();
 
     const [pendingSyncCount, setPendingSyncCount] = useState(0);
@@ -79,20 +81,33 @@ const PendingSyncButton = forwardRef<PendingSyncButtonRef, PendingSyncButtonProp
           isInvisible={pendingSyncCount === 0}
           size="sm"
         >
-          <Button
-            className={className}
-            color={pendingSyncCount > 0 ? "warning" : "default"}
-            size={buttonSize}
-            startContent={<AiOutlineSync />}
-            variant="flat"
-            onPress={() => setShowPendingSyncModal(true)}
-          >
-            {t("pathMarkConfig.action.syncMarks")}
-          </Button>
+          {librarySetup ? (
+            <ActionButton
+              className={className}
+              intent={pendingSyncCount > 0 ? "primary" : "secondary"}
+              size={buttonSize}
+              onPress={() => setShowPendingSyncModal(true)}
+            >
+              <AiOutlineSync aria-hidden />
+              {t("pathMarkConfig.action.syncMarks")}
+            </ActionButton>
+          ) : (
+            <Button
+              className={className}
+              color={pendingSyncCount > 0 ? "warning" : "default"}
+              size={buttonSize}
+              startContent={<AiOutlineSync />}
+              variant="flat"
+              onPress={() => setShowPendingSyncModal(true)}
+            >
+              {t("pathMarkConfig.action.syncMarks")}
+            </Button>
+          )}
         </Badge>
 
         {showPendingSyncModal && (
           <PendingSyncListModal
+            librarySetup={librarySetup}
             visible={showPendingSyncModal}
             onClose={() => setShowPendingSyncModal(false)}
             onSyncComplete={handleSyncComplete}

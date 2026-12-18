@@ -1,0 +1,58 @@
+.bk-settings-page .bk-access-note {
+  color: var(--bk-muted);
+  overflow-wrap: anywhere;
+}
+
+.bk-settings-page .bk-access-warning {
+  color: var(--bk-warning);
+}
+
+.bk-settings-page .bk-access-device {
+  padding: var(--bk-step-3);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius);
+  background: var(--bk-bg);
+  overflow-wrap: anywhere;
+}
+
+.bk-settings-page .bk-pairing-code {
+  background: var(--bk-tint);
+  color: var(--bk-violet);
+  border-color: transparent;
+  border-radius: var(--bk-radius);
+}
+
+.bk-settings-page .bk-access-addresses {
+  color: var(--bk-text);
+}
+
+.bk-settings-page .bk-access-addresses :is(code, h3, label) {
+  color: var(--bk-ink);
+}
+
+.bk-settings-page .bk-access-addresses input {
+  background: var(--bk-bg);
+  border-color: var(--bk-field-border);
+  border-radius: var(--bk-radius);
+  color: var(--bk-ink);
+}
+
+.bk-settings-page .bk-access-addresses input:focus {
+  border-color: var(--bk-focus);
+  box-shadow: 0 0 0 1px var(--bk-focus);
+}
+
+.bk-settings-page .bk-access-addresses input[aria-invalid="true"] {
+  border-color: var(--bk-danger);
+}
+
+.bk-settings-page .bk-access-addresses button[type="submit"] {
+  background: var(--bk-action);
+  color: var(--bk-action-ink);
+  border-radius: var(--bk-radius);
+  font-weight: 600;
+}
+
+.bk-settings-page .bk-access-addresses button[type="submit"]:enabled:hover {
+  background: var(--bk-action-hover);
+}

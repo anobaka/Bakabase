@@ -1,5 +1,6 @@
 "use client";
 
+import "@/pages/toolPages.css";
 import type { EditorSeedLike } from "@/components/Workflow/CanvasEditor/types";
 import type { components } from "@/sdk/BApi2";
 

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button, Input, Select } from "@/components/bakaui";
+import { interfaceLanguage, templates, type NamingPreferences } from "./namingPreferences";
+import { Select } from "@/components/bakaui";
+import { Button, Input } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 import { ResourceNamingTemplateFields } from "@/sdk/constants";
-import { interfaceLanguage, templates, type NamingPreferences } from "./namingPreferences";
 
 export default function NamingOptions({
   providerId,
@@ -106,9 +107,9 @@ export default function NamingOptions({
         <div className="flex items-center gap-2 text-sm text-warning">
           <span role="status">{t("resourceNaming.languageLoadFailed")}</span>
           <Button
-            size="sm"
-            variant="light"
+            intent="ghost"
             isDisabled={busy}
+            size="sm"
             onPress={() => setRevision((n) => n + 1)}
           >
             {t("resourceNaming.retry")}
@@ -118,11 +119,10 @@ export default function NamingOptions({
       {value.preset === "custom" ? (
         <>
           <Input
-            size="sm"
-            label={t("resourceNaming.customTemplate")}
-            value={value.customTemplate}
-            placeholder={templates.default}
             isDisabled={busy}
+            label={t("resourceNaming.customTemplate")}
+            placeholder={templates.default}
+            value={value.customTemplate}
             onValueChange={(customTemplate) => onChange({ ...value, customTemplate })}
           />
           <p className="text-xs text-default-600">{t("resourceNaming.fieldHint")}</p>

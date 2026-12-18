@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
 import { humanFileSize } from "@/components/utils";
 import ExternalLink from "@/components/ExternalLink";
 import urls from "@/cons/Urls";
@@ -86,7 +86,7 @@ export default function PikPakAccountCapacity({
     <section aria-label={t("pikpakCli.capacity.title")} className="space-y-2">
       <div className="flex items-center gap-3">
         <h4 className="text-sm font-medium">{t("pikpakCli.capacity.title")}</h4>
-        <Button size="sm" variant="flat" isLoading={loading} onPress={() => void refresh()}>
+        <Button size="sm" isLoading={loading} onPress={() => void refresh()}>
           {t("pikpakCli.capacity.refresh")}
         </Button>
         <ExternalLink href={urls.PikPakDrive} size="sm">

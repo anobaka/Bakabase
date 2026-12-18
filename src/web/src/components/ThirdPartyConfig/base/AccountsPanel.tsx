@@ -4,11 +4,12 @@ import type { CookieValidatorTarget } from "@/sdk/constants";
 
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Textarea, Chip, Divider } from "@heroui/react";
+import { Divider } from "@heroui/react";
 import { AiOutlinePlus, AiOutlineDelete, AiOutlineCheck, AiOutlineClose } from "react-icons/ai";
 
 import { notifyCookieCaptureDismissal } from "./notifyCookieCaptureDismissal";
 
+import { Button, Input, Textarea, Chip } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 import { useCookieCaptureAvailable } from "@/stores/remoteAccess";
 
@@ -187,21 +188,17 @@ export default function AccountsPanel({
       ) : (
         <div className="space-y-4">
           {accounts.map((account, index) => (
-            <div key={index} className="border-small border-default-200 rounded-lg p-3 space-y-3">
+            <div key={index} className="bk-page-surface min-w-0 p-3 space-y-3">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  {index === 0 && (
-                    <Chip color="primary" size="sm" variant="flat">
-                      {t("resourceSource.accounts.default")}
-                    </Chip>
-                  )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {index === 0 && <Chip tone="accent">{t("resourceSource.accounts.default")}</Chip>}
                   <span className="text-sm text-default-500">#{index + 1}</span>
                 </div>
                 <Button
-                  isIconOnly
-                  color="danger"
+                  iconOnly
+                  aria-label={t("common.action.delete") + " " + (account.name || String(index + 1))}
+                  intent="danger"
                   size="sm"
-                  variant="light"
                   onPress={() => removeAccount(index)}
                 >
                   <AiOutlineDelete className="text-lg" />
@@ -212,7 +209,6 @@ export default function AccountsPanel({
                 isRequired
                 label={t("resourceSource.accounts.name")}
                 placeholder={t("resourceSource.accounts.namePlaceholder")}
-                size="sm"
                 value={account.name || ""}
                 onValueChange={(v) => updateAccount(index, "name", v)}
               />
@@ -235,33 +231,25 @@ export default function AccountsPanel({
                       label={field.label}
                       maxRows={3}
                       placeholder={field.placeholder}
-                      size="sm"
                       value={account[field.key] || ""}
                       onValueChange={(v) => updateAccount(index, field.key, v)}
                     />
                     {(field.cookieValidatorTarget != null ||
                       (isDesktopApp && field.cookieCaptureTarget != null)) && (
-                      <div className="flex items-center gap-2 mt-1">
+                      <div className="flex flex-wrap items-center gap-2 mt-2">
                         {field.cookieValidatorTarget != null && (
                           <Button
-                            color={
-                              vStatus === "succeed"
-                                ? "success"
-                                : vStatus === "failed"
-                                  ? "danger"
-                                  : "primary"
-                            }
+                            intent={vStatus === "failed" ? "danger" : "secondary"}
                             isDisabled={!account[field.key]}
                             isLoading={vStatus === "loading"}
                             size="sm"
                             startContent={
                               vStatus === "succeed" ? (
-                                <AiOutlineCheck />
+                                <AiOutlineCheck className="text-[var(--bk-success)]" />
                               ) : vStatus === "failed" ? (
                                 <AiOutlineClose />
                               ) : undefined
                             }
-                            variant="flat"
                             onPress={() => handleValidateCookie(index, field)}
                           >
                             {t("common.action.validate")}
@@ -269,10 +257,9 @@ export default function AccountsPanel({
                         )}
                         {isDesktopApp && field.cookieCaptureTarget != null && (
                           <Button
-                            color="secondary"
+                            intent="secondary"
                             isLoading={captureStatus[`${index}-${field.key}`] === "loading"}
                             size="sm"
-                            variant="flat"
                             onPress={() => handleCaptureCookie(index, field)}
                           >
                             {t("resourceSource.accounts.loginToImport")}
@@ -289,7 +276,6 @@ export default function AccountsPanel({
                     <Input
                       label={field.label}
                       placeholder={field.placeholder}
-                      size="sm"
                       type={field.type === "password" ? "password" : "text"}
                       value={account[field.key] || ""}
                       onValueChange={(v) => updateAccount(index, field.key, v)}
@@ -307,14 +293,14 @@ export default function AccountsPanel({
         </div>
       )}
 
-      <div className="flex gap-2">
-        <Button size="sm" startContent={<AiOutlinePlus />} variant="flat" onPress={addAccount}>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" startContent={<AiOutlinePlus />} onPress={addAccount}>
           {t("resourceSource.accounts.add")}
         </Button>
         {!hideFooter && (
           <>
             <div className="flex-1" />
-            <Button color="primary" isLoading={saving} size="sm" onPress={handleSave}>
+            <Button intent="primary" isLoading={saving} size="sm" onPress={handleSave}>
               {t("thirdPartyConfig.action.save")}
             </Button>
           </>

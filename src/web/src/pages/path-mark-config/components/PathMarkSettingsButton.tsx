@@ -2,19 +2,24 @@ import { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineSetting } from "react-icons/ai";
 
-import { Button, Modal, Checkbox, toast } from "@/components/bakaui";
+import { libraryDialog } from "../libraryDialog";
+
+import { Modal, toast } from "@/components/bakaui";
+import { Button, Checkbox } from "@/components/bakaui-next";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { useResourceOptionsStore } from "@/stores/options";
 import BApi from "@/sdk/BApi";
 
 interface PathMarkSettingsButtonProps {
+  librarySetup?: boolean;
   buttonVariant?: "light" | "solid" | "bordered" | "flat";
   buttonSize?: "sm" | "md";
   className?: string;
 }
 
 const PathMarkSettingsButton = ({
+  librarySetup,
   buttonVariant = "light",
   buttonSize = "sm",
   className,
@@ -40,6 +45,7 @@ const PathMarkSettingsButton = ({
         const confirmed = await new Promise<boolean>((resolve) => {
           const modal = createPortal(Modal, {
             defaultVisible: true,
+            useNextActions: true,
             title: t("pathMarkConfig.modal.enableSyncImmediatelyTitle"),
             children: (
               <div className="flex flex-col gap-2">
@@ -101,10 +107,12 @@ const PathMarkSettingsButton = ({
   return (
     <>
       <Button
-        isIconOnly
+        iconOnly
+        aria-label={t<string>("pathMarkConfig.modal.settingsTitle")}
         className={className}
+        intent={buttonVariant === "light" ? "ghost" : "secondary"}
         size={buttonSize}
-        variant={buttonVariant}
+        title={t<string>("pathMarkConfig.modal.settingsTitle")}
         onPress={() => setVisible(true)}
       >
         <AiOutlineSetting className="text-xl" />
@@ -112,6 +120,7 @@ const PathMarkSettingsButton = ({
 
       {visible && (
         <Modal
+          {...(librarySetup && libraryDialog)}
           footer={false}
           size="md"
           title={
@@ -123,31 +132,31 @@ const PathMarkSettingsButton = ({
           visible={visible}
           onClose={() => setVisible(false)}
         >
-          <div className="flex flex-col gap-4 py-2">
+          <div className="flex min-w-0 flex-col gap-3 py-2">
             <Checkbox
+              className="!items-start rounded-[var(--bk-radius)] border border-[var(--bk-line)] !p-3"
               isSelected={syncMarksImmediately}
-              size="sm"
               onValueChange={handleToggleSyncImmediately}
             >
-              <div className="flex flex-col">
+              <span className="flex min-w-0 flex-col gap-1">
                 <span>{t("pathMarkConfig.label.syncImmediately")}</span>
-                <span className="text-xs text-default-500">
+                <span className="text-xs leading-relaxed text-[var(--bk-muted)]">
                   {t("pathMarkConfig.tip.syncImmediately")}
                 </span>
-              </div>
+              </span>
             </Checkbox>
 
             <Checkbox
+              className="!items-start rounded-[var(--bk-radius)] border border-[var(--bk-line)] !p-3"
               isSelected={keepResourcesOnPathChange}
-              size="sm"
               onValueChange={handleToggleKeepResourcesOnPathChange}
             >
-              <div className="flex flex-col">
+              <span className="flex min-w-0 flex-col gap-1">
                 <span>{t("pathMarkConfig.label.keepResourcesOnPathChange")}</span>
-                <span className="text-xs text-default-500">
+                <span className="text-xs leading-relaxed text-[var(--bk-muted)]">
                   {t("pathMarkConfig.tip.keepResourcesOnPathChange")}
                 </span>
-              </div>
+              </span>
             </Checkbox>
           </div>
         </Modal>

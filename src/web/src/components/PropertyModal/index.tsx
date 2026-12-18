@@ -52,6 +52,7 @@ const PropertyModal = ({
 
   return (
     <Modal
+      useNextActions
       className="property-editor-dialog"
       footer={{
         actions: ["ok", "cancel"],
@@ -59,7 +60,7 @@ const PropertyModal = ({
           isDisabled: !property || readOnly,
           children: t<string>("property.editor.save"),
         },
-        cancelProps: { children: t<string>("property.editor.cancel"), color: "default" },
+        cancelProps: { children: t<string>("property.editor.cancel") },
       }}
       scrollBehavior="inside"
       size="4xl"

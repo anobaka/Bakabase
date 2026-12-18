@@ -9,7 +9,7 @@ import PlaybackPrioritySettings from "./PlaybackPrioritySettings";
 import { useResourceSettings, useResourceSettingsFeedback } from "./resourceSettingsState";
 import "./resourceBehaviorSettings.scss";
 
-import { Button, ButtonGroup, Input, Switch } from "@/components/bakaui";
+import { Button, Input, SegmentedControl, Switch } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import CoverOperationsSettings from "@/components/Resource/components/Operations/CoverOperationsSettings";
 import QuickSetPropertyConfig from "@/components/Resource/components/QuickSetPropertyConfig";
@@ -52,29 +52,21 @@ export function PlaybackSettings({ sources }: { sources?: readonly ManagementSou
       <section>
         <h3>{t("resource.settings.playback.files")}</h3>
         <SettingRow label={t("resource.settings.playback.multiple")}>
-          <ButtonGroup
-            aria-label={t("resource.settings.playback.multiple")}
-            size="sm"
-            variant="flat"
-          >
-            {[false, true].map((auto) => (
-              <Button
-                key={String(auto)}
-                aria-pressed={first === auto}
-                color={first === auto ? "primary" : "default"}
-                onPress={() => {
-                  if (first !== auto) void patch({ autoSelectFirstPlayableFile: auto });
-                }}
-              >
-                {t(auto ? "resource.settings.playback.first" : "resource.settings.playback.choose")}
-              </Button>
-            ))}
-          </ButtonGroup>
+          <SegmentedControl
+            label={t("resource.settings.playback.multiple")}
+            options={[false, true].map(auto => ({
+              value: auto,
+              label: t(auto ? "resource.settings.playback.first" : "resource.settings.playback.choose"),
+            }))}
+            value={first}
+            onValueChange={auto => {
+              if (first !== auto) void patch({ autoSelectFirstPlayableFile: auto });
+            }}
+          />
         </SettingRow>
         <SettingRow label={t("resource.display.previewFiles")}>
           <Switch
             aria-label={t("resource.display.previewFiles")}
-            size="sm"
             isSelected={!options?.disableMediaPreviewer}
             onValueChange={(on) => void patch({ disableMediaPreviewer: !on })}
           />
@@ -85,7 +77,6 @@ export function PlaybackSettings({ sources }: { sources?: readonly ManagementSou
         >
           <Switch
             aria-label={t("resource.display.usePlayableFileCache")}
-            size="sm"
             isSelected={!options?.disablePlayableFileCache}
             onValueChange={(on) => void patch({ disablePlayableFileCache: !on })}
           />
@@ -164,7 +155,7 @@ export function DetailFilterSettings() {
             <p className="behavior-setting-hint">{t("resource.settings.details.layoutHint")}</p>
             <Button
               size="sm"
-              variant="flat"
+              intent="secondary"
               onPress={() => createPortal(ResourceDetailLayoutConfigModal, {})}
             >
               {t("resource.detailLayout.adjustLayout")}
@@ -184,9 +175,9 @@ export function DetailFilterSettings() {
             aria-label={t("resource.settings.details.expanded")}
           >
             <Button
-              isIconOnly
+              iconOnly
               size="sm"
-              variant="light"
+              intent="ghost"
               isDisabled={threshold <= 1}
               aria-label={t("resource.settings.details.fewer")}
               onPress={() => saveThreshold(threshold - 1)}
@@ -196,8 +187,6 @@ export function DetailFilterSettings() {
             <Input
               aria-label={t("resource.settings.details.expanded")}
               className="behavior-threshold"
-              classNames={{ input: "text-center tabular-nums", inputWrapper: "px-1" }}
-              size="sm"
               type="number"
               min={1}
               step={1}
@@ -211,9 +200,9 @@ export function DetailFilterSettings() {
               }}
             />
             <Button
-              isIconOnly
+              iconOnly
               size="sm"
-              variant="light"
+              intent="ghost"
               aria-label={t("resource.settings.details.more")}
               isDisabled={threshold >= Number.MAX_SAFE_INTEGER}
               onPress={() => saveThreshold(threshold + 1)}
@@ -228,7 +217,7 @@ export function DetailFilterSettings() {
           </p>
           <Button
             size="sm"
-            variant="light"
+            intent="ghost"
             isDisabled={threshold === DEFAULT_FILTER_OPTIONS_THRESHOLD}
             onPress={() => saveThreshold(DEFAULT_FILTER_OPTIONS_THRESHOLD)}
           >

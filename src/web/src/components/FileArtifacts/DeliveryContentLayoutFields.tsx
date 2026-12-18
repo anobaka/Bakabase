@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Button, Checkbox } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Checkbox } from "@/components/bakaui";
 import type { BakabaseModulesWorkflowArtifactsArtifactDeliveryPolicy as DeliveryContentLayout } from "@/sdk/Api";
 
 export type { DeliveryContentLayout };
@@ -59,7 +60,6 @@ export default function DeliveryContentLayoutFields({
           <p className="text-xs text-default-500">{t("artifact.deliveryLayout.legacy")}</p>
           <Button
             size="sm"
-            variant="flat"
             isDisabled={disabled}
             onPress={() => onChange(defaultDeliveryContentLayout())}
           >

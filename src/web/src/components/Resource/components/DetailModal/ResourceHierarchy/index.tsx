@@ -85,7 +85,7 @@ const ResourceHierarchy: React.FC<Props> = ({ resource, onReload }) => {
       : ancestors;
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="bk-detail-hierarchy flex flex-col gap-1">
       <div className="flex items-center gap-2">
         {loading ? (
           <Spinner size="sm" />
@@ -94,6 +94,7 @@ const ResourceHierarchy: React.FC<Props> = ({ resource, onReload }) => {
             classNames={{
               list: "flex-wrap",
             }}
+            itemClasses={{ base: "bk-hierarchy-part", item: "bk-hierarchy-label" }}
             size="sm"
             variant="light"
           >
@@ -132,7 +133,7 @@ const ResourceHierarchy: React.FC<Props> = ({ resource, onReload }) => {
               key={resource.id}
               isCurrent
               classNames={{
-                item: "font-semibold",
+                item: "bk-hierarchy-current font-semibold",
               }}
             >
               {resource.displayName}
@@ -164,7 +165,9 @@ const ResourceHierarchy: React.FC<Props> = ({ resource, onReload }) => {
       </div>
 
       {/* Description text */}
-      <div className="text-xs text-default-500">{t("resource.tip.hierarchyDescription")}</div>
+      <div className="bk-hierarchy-hint text-xs text-default-500">
+        {t("resource.tip.hierarchyDescription")}
+      </div>
     </div>
   );
 };

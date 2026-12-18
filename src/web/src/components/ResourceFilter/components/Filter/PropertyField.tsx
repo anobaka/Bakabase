@@ -56,7 +56,7 @@ const PropertyField = ({ property, isReadonly, onSelect, onCancel }: PropertyFie
   const label = (
     <>
       {property && (
-        <span className="inline-flex shrink-0 text-default-400">
+        <span className="bk-filter-glyph inline-flex shrink-0 text-default-400">
           <PropertyTypeIcon textVariant="none" type={property.type} />
         </span>
       )}
@@ -70,12 +70,12 @@ const PropertyField = ({ property, isReadonly, onSelect, onCancel }: PropertyFie
   return (
     <span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
       {isReadonly ? (
-        <span className="inline-flex min-h-8 min-w-0 items-center gap-1.5 py-1 text-sm font-medium text-foreground">
+        <span className="bk-filter-property inline-flex min-h-8 min-w-0 items-center gap-1.5 py-1 text-sm font-medium text-foreground">
           {label}
         </span>
       ) : (
         <Button
-          className="h-auto min-h-8 min-w-0 max-w-full justify-start gap-1.5 px-1.5 py-1 text-left text-sm font-medium whitespace-normal"
+          className="bk-filter-property h-auto min-h-8 min-w-0 max-w-full justify-start gap-1.5 px-1.5 py-1 text-left text-sm font-medium whitespace-normal"
           size="sm"
           variant="light"
           onPress={handlePress}

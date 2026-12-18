@@ -4,6 +4,7 @@ import { AiOutlineCloudServer, AiOutlineDesktop, AiOutlineDown } from "react-ico
 
 import { localToolAppUrl, localToolRoute, localToolServerUrl, type LocalTool } from "./localTools";
 
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Input, Popover } from "@/components/bakaui";
 import { openLocalView } from "@/features/federation/switching";
 import { ClientMode } from "@/sdk/constants";
@@ -61,8 +62,7 @@ export default function ToolExecutionNotice({ tool }: { tool: LocalTool }) {
           <div className="border-t border-default-200 pt-3">
             <p className="mb-2 leading-relaxed text-default-600">{t("toolExecution.useHere")}</p>
             {canSwitch ? (
-              <Button
-                color="primary"
+              <ActionButton intent="primary"
                 isLoading={switching}
                 size="sm"
                 startContent={<AiOutlineDesktop aria-hidden className="text-base" />}
@@ -80,7 +80,7 @@ export default function ToolExecutionNotice({ tool }: { tool: LocalTool }) {
                 }}
               >
                 {t("toolExecution.switchLocal")}
-              </Button>
+              </ActionButton>
             ) : (
               <a
                 className="inline-flex h-8 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
@@ -141,9 +141,9 @@ export default function ToolExecutionNotice({ tool }: { tool: LocalTool }) {
                   setInvalidAddress(false);
                 }}
               />
-              <Button size="sm" type="submit" variant="flat">
+              <ActionButton size="sm" type="submit">
                 {t("toolExecution.openServer")}
-              </Button>
+              </ActionButton>
             </form>
           </details>
         )}

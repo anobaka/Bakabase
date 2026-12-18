@@ -312,8 +312,33 @@ it("opens the selected entry in a single mobile inspector and returns to the cur
   expect(screen.queryByTestId("subject")).toBeNull();
   await user.click(screen.getByRole("button", { name: "fileExplorer.inspector.title" }));
   const dialog = await screen.findByRole("dialog");
+  expect(dialog).not.toHaveClass("bk-library-setup");
   expect(within(dialog).getByTestId("subject")).toHaveTextContent("photos/1");
   await user.click(within(dialog).getByRole("button", { name: "fileExplorer.inspector.currentDirectory" }));
   expect(within(dialog).getByTestId("subject").textContent).toBe("photos");
   expect(filesystemRequest).not.toHaveBeenCalled();
+});
+
+it("keeps an opted-in explorer's theme on its mobile inspector portal", async () => {
+  const user = userEvent.setup();
+  const { container } = render(
+    <FileExplorer
+      inspectorModalProps={{
+        className: "bk-root bk-library-setup",
+        "data-bk-theme": "app",
+        "data-bk-density": "compact",
+      }}
+      renderInspector={inspector}
+      selectable="multiple"
+      virtualDirectory={indexPage}
+    />,
+  );
+
+  await user.click(await screen.findByRole("button", { name: "fileExplorer.inspector.title" }));
+  const dialog = await screen.findByRole("dialog");
+
+  expect(container).not.toContainElement(dialog);
+  expect(dialog).toHaveClass("bk-root", "bk-library-setup");
+  expect(dialog).toHaveAttribute("data-bk-theme", "app");
+  expect(dialog).toHaveAttribute("data-bk-density", "compact");
 });

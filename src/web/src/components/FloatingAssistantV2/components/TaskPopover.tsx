@@ -1,14 +1,12 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import {
-  CaretRightOutlined,
-  ClearOutlined,
-  PauseOutlined,
-  MessageOutlined,
-} from "@ant-design/icons";
+import { LuEraser, LuListChecks, LuMessageCircle, LuPause, LuPlay } from "react-icons/lu";
+
+import "./taskPopover.css";
 
 import { BTaskStatus } from "@/sdk/constants";
-import { Button, Divider, Switch, Tooltip } from "@/components/bakaui";
+import { Tooltip } from "@/components/bakaui";
+import { Button, Switch } from "@/components/bakaui-next";
 import BApi from "@/sdk/BApi";
 import { useBTasksStore, selectTasks } from "@/stores/bTasks";
 import { useUiOptionsStore } from "@/stores/options";
@@ -36,93 +34,84 @@ const TaskPopover: React.FC<Props> = ({ onOpenChat }) => {
   const pausedTasks = bTasks.filter((task) => task.status === BTaskStatus.Paused);
 
   return (
-    <div className="flex min-w-[min(300px,calc(100dvw-3rem))] max-w-[calc(100dvw-3rem)] flex-col gap-2 p-2">
-      <div className="flex flex-col gap-2">
-        <div className="flex max-h-[min(600px,65dvh)] flex-col gap-1 overflow-auto">
-          <TaskTable tasks={bTasks} />
-        </div>
-        <Divider orientation="horizontal" />
-        <div className="flex items-center gap-2 flex-wrap">
-          {runningTasks.length > 0 && (
-            <Tooltip content={t("floatingAssistant.tip.pauseAllRunningTasks")}>
-              <Button
-                color="warning"
-                size="sm"
-                variant="ghost"
-                onPress={async () => {
-                  for (const task of runningTasks) {
-                    await BApi.backgroundTask.pauseBackgroundTask(task.id);
-                  }
-                }}
-              >
-                <PauseOutlined className="text-base" />
-                {t("common.action.pauseAll")}
-              </Button>
-            </Tooltip>
-          )}
-          {pausedTasks.length > 0 && (
-            <Tooltip content={t("floatingAssistant.tip.resumeAllPausedTasks")}>
-              <Button
-                color="secondary"
-                size="sm"
-                variant="ghost"
-                onPress={async () => {
-                  for (const task of pausedTasks) {
-                    await BApi.backgroundTask.resumeBackgroundTask(task.id);
-                  }
-                }}
-              >
-                <CaretRightOutlined className="text-base" />
-                {t("common.action.resumeAll")}
-              </Button>
-            </Tooltip>
-          )}
-          {clearableTasks.length > 0 && (
-            <Tooltip content={t("floatingAssistant.tip.clearInactiveTasks")}>
-              <Button
-                size="sm"
-                variant="ghost"
-                onPress={() => BApi.backgroundTask.cleanInactiveBackgroundTasks()}
-              >
-                <ClearOutlined className="text-base" />
-                {t("floatingAssistant.action.clearInactiveTasks")}
-              </Button>
-            </Tooltip>
-          )}
-        </div>
+    <section aria-label={t("floatingAssistant.label.taskList")} className="bk-task-popover">
+      <header className="bk-task-heading">
+        <h2>
+          <LuListChecks aria-hidden />
+          {t("menu.backgroundTask")}
+        </h2>
+        {(runningTasks.length > 0 || pausedTasks.length > 0 || clearableTasks.length > 0) && (
+          <div className="bk-task-actions">
+            {runningTasks.length > 0 && (
+              <Tooltip content={t("floatingAssistant.tip.pauseAllRunningTasks")}>
+                <Button
+                  className="bk-pause-all"
+                  intent="ghost"
+                  size="sm"
+                  onPress={async () => {
+                    for (const task of runningTasks) {
+                      await BApi.backgroundTask.pauseBackgroundTask(task.id);
+                    }
+                  }}
+                >
+                  <LuPause aria-hidden />
+                  {t("common.action.pauseAll")}
+                </Button>
+              </Tooltip>
+            )}
+            {pausedTasks.length > 0 && (
+              <Tooltip content={t("floatingAssistant.tip.resumeAllPausedTasks")}>
+                <Button
+                  className="bk-resume-all"
+                  intent="ghost"
+                  size="sm"
+                  onPress={async () => {
+                    for (const task of pausedTasks) {
+                      await BApi.backgroundTask.resumeBackgroundTask(task.id);
+                    }
+                  }}
+                >
+                  <LuPlay aria-hidden />
+                  {t("common.action.resumeAll")}
+                </Button>
+              </Tooltip>
+            )}
+            {clearableTasks.length > 0 && (
+              <Tooltip content={t("floatingAssistant.tip.clearInactiveTasks")}>
+                <Button
+                  intent="ghost"
+                  size="sm"
+                  onPress={() => BApi.backgroundTask.cleanInactiveBackgroundTasks()}
+                >
+                  <LuEraser aria-hidden />
+                  {t("floatingAssistant.action.clearInactiveTasks")}
+                </Button>
+              </Tooltip>
+            )}
+          </div>
+        )}
+      </header>
+      <div className="bk-task-scroll">
+        <TaskTable tasks={bTasks} />
       </div>
-
-      <Divider orientation="horizontal" />
-
-      <div className="flex flex-col gap-3">
+      <footer className="bk-task-footer">
         <Switch
           isSelected={hideResourceCovers}
-          size="sm"
           onValueChange={(v) => patchUiOptions({ hideResourceCovers: v })}
         >
           {t("floatingAssistant.label.hideResourceCovers")}
         </Switch>
-      </div>
-
-      <Divider orientation="horizontal" />
-
-      {/* Chat hint */}
-      <div
-        className="flex items-center gap-2 p-2 rounded-lg cursor-pointer transition-colors hover:bg-default-100"
-        role="button"
-        tabIndex={0}
-        onClick={onOpenChat}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onOpenChat?.();
-          }
-        }}
-      >
-        <MessageOutlined className="text-primary text-base" />
-        <span className="text-sm">{t("bakaChat.hint.doubleClickToChat")}</span>
-      </div>
-    </div>
+        <Button
+          className="bk-open-chat"
+          intent="ghost"
+          size="sm"
+          startContent={<LuMessageCircle aria-hidden />}
+          onPress={onOpenChat}
+        >
+          {t("bakaChat.hint.doubleClickToChat")}
+        </Button>
+      </footer>
+    </section>
   );
 };
 

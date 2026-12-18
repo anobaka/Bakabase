@@ -1,5 +1,6 @@
 "use client";
 
+import "@/pages/toolPages.css";
 import { useSearchParams } from "react-router-dom";
 import WorkflowBrowser from "@/components/Workflow/WorkflowBrowser";
 

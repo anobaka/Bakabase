@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineDelete, AiOutlinePlus } from "react-icons/ai";
-import { Accordion, AccordionItem, Button, Input, Select, Switch } from "@/components/bakaui";
+
 import ParameterValueField from "./ParameterValueField";
 import { emptyParameterValue, parameterTypes, type WorkflowParameter } from "./model";
+
+import { Accordion, AccordionItem, Select } from "@/components/bakaui";
+import { Button, Input, Switch } from "@/components/bakaui-next/base";
 
 export default function ParameterDefinitionsEditor({
   parameters,
@@ -24,14 +27,17 @@ export default function ParameterDefinitionsEditor({
     setInvalid((previous) => {
       if (previous.has(index) === !valid) return previous;
       const next = new Set(previous);
+
       if (valid) next.delete(index);
       else next.add(index);
       onValidityChange(next.size === 0);
+
       return next;
     });
   };
+
   return (
-    <Accordion variant="light" className="mb-2 px-1">
+    <Accordion className="mb-2 px-1" variant="light">
       <AccordionItem
         key="parameters"
         title={t("workflow.parameters.title", { count: parameters.length })}
@@ -39,35 +45,34 @@ export default function ParameterDefinitionsEditor({
         <div className="space-y-3 pb-2">
           <p className="text-xs text-default-500">{t("workflow.parameters.contractHint")}</p>
           {parameters.map((parameter, index) => (
-            <div key={index} className="space-y-2 rounded-lg border border-default-200 p-3">
-              <div className="grid gap-2 md:grid-cols-[1fr_1fr_10rem_auto]">
+            <div key={index} className="bk-page-surface min-w-0 space-y-2 p-3">
+              <div className="grid items-end gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem_auto]">
                 <Input
-                  size="sm"
-                  label={t("workflow.parameters.key")}
-                  value={parameter.key}
                   isInvalid={
                     !/^[A-Za-z][A-Za-z0-9_.-]*$/.test(parameter.key) ||
                     parameters.filter((item) => item.key === parameter.key).length > 1
                   }
+                  label={t("workflow.parameters.key")}
+                  value={parameter.key}
                   onValueChange={(key) => update(index, { key })}
                 />
                 <Input
-                  size="sm"
                   label={t("workflow.parameters.label")}
                   value={parameter.label ?? ""}
                   onValueChange={(label) => update(index, { label })}
                 />
                 <Select
-                  size="sm"
-                  label={t("workflow.parameters.type")}
                   disallowEmptySelection
-                  selectedKeys={[parameter.type]}
                   dataSource={parameterTypes.map((type) => ({
                     value: type,
                     label: t(`workflow.parameters.type.${type}`),
                   }))}
+                  label={t("workflow.parameters.type")}
+                  selectedKeys={[parameter.type]}
+                  size="sm"
                   onSelectionChange={(keys) => {
                     const type = String(Array.from(keys)[0]);
+
                     update(index, {
                       type,
                       format: undefined,
@@ -79,11 +84,11 @@ export default function ParameterDefinitionsEditor({
                   }}
                 />
                 <Button
-                  size="sm"
-                  isIconOnly
-                  color="danger"
-                  variant="light"
+                  iconOnly
                   aria-label={t("workflow.parameters.remove", { key: parameter.key })}
+                  data-tool-danger=""
+                  intent="ghost"
+                  size="sm"
                   onPress={() => {
                     onChange(parameters.filter((_, i) => i !== index));
                     setInvalid(new Set());
@@ -94,21 +99,18 @@ export default function ParameterDefinitionsEditor({
                 </Button>
               </div>
               <Input
-                size="sm"
                 label={t("workflow.parameters.description")}
                 value={parameter.description ?? ""}
                 onValueChange={(description) => update(index, { description })}
               />
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
                 <Switch
-                  size="sm"
                   isSelected={parameter.required}
                   onValueChange={(required) => update(index, { required })}
                 >
                   {t("workflow.parameters.required")}
                 </Switch>
                 <Switch
-                  size="sm"
                   isSelected={parameter.sensitive}
                   onValueChange={(sensitive) =>
                     update(index, {
@@ -120,7 +122,6 @@ export default function ParameterDefinitionsEditor({
                   {t("workflow.parameters.sensitive")}
                 </Switch>
                 <Switch
-                  size="sm"
                   isDisabled={parameter.sensitive || ["object", "array"].includes(parameter.type)}
                   isSelected={parameter.displayInRun}
                   onValueChange={(displayInRun) => update(index, { displayInRun })}
@@ -129,7 +130,6 @@ export default function ParameterDefinitionsEditor({
                 </Switch>
                 {parameter.type === "string" && (
                   <Switch
-                    size="sm"
                     isSelected={parameter.format === "directory"}
                     onValueChange={(directory) =>
                       update(index, { format: directory ? "directory" : undefined })
@@ -139,7 +139,6 @@ export default function ParameterDefinitionsEditor({
                   </Switch>
                 )}
                 <Switch
-                  size="sm"
                   isSelected={parameter.defaultValue != null}
                   onValueChange={(enabled) => {
                     update(index, {
@@ -153,9 +152,9 @@ export default function ParameterDefinitionsEditor({
               </div>
               {parameter.defaultValue != null && (
                 <ParameterValueField
+                  label={t("workflow.parameters.defaultValue")}
                   parameter={{ ...parameter, required: true }}
                   value={parameter.defaultValue}
-                  label={t("workflow.parameters.defaultValue")}
                   onChange={(defaultValue) => update(index, { defaultValue })}
                   onValidityChange={(valid) => report(index, valid)}
                 />
@@ -164,10 +163,10 @@ export default function ParameterDefinitionsEditor({
           ))}
           <Button
             size="sm"
-            variant="flat"
             startContent={<AiOutlinePlus />}
             onPress={() => {
               let key = `parameter${parameters.length + 1}`;
+
               while (parameters.some((parameter) => parameter.key === key)) key += "_";
               onChange([
                 ...parameters,

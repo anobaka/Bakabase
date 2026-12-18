@@ -11,7 +11,7 @@ import {
   LuTags,
 } from "react-icons/lu";
 
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import { PATH_MARK_FIRST_RUN_KEY } from "@/components/HelpCenter";
 
 const exampleOpenKey = "pathMarkConfig.showExample";
@@ -45,7 +45,7 @@ export default function PathMarkIntroduction({
     {
       title: t("pathMarkGuide.resource"),
       icon: LuBoxes,
-      tone: "bg-success-100 text-success-700",
+      tone: "resource",
       text: perFile
         ? t("pathMarkIntro.twoFiles", { files: files.join(t<string>("pathMarkIntro.separator")) })
         : t("pathMarkIntro.oneFolder", { album }),
@@ -53,13 +53,13 @@ export default function PathMarkIntroduction({
     {
       title: t("pathMarkGuide.property"),
       icon: LuTags,
-      tone: "bg-primary-100 text-primary-700",
+      tone: "property",
       text: t("pathMarkIntro.authorValue", { author }),
     },
     {
       title: t("pathMarkGuide.library"),
       icon: LuLibrary,
-      tone: "bg-secondary-100 text-secondary-700",
+      tone: "library",
       text: t("pathMarkIntro.libraryValue"),
     },
   ] as const;
@@ -73,7 +73,7 @@ export default function PathMarkIntroduction({
   };
 
   return (
-    <div className="shrink-0">
+    <div className="bk-library-intro shrink-0">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
         <p className="min-w-56 flex-1 text-sm leading-5 text-default-600">
           {t("pathMarkIntro.instruction")}
@@ -81,21 +81,20 @@ export default function PathMarkIntroduction({
         <Button
           aria-controls={id}
           aria-expanded={open}
-          className="h-7 min-w-0 shrink-0 px-2 text-xs"
-          color="primary"
-          endContent={open ? <LuChevronUp aria-hidden /> : <LuChevronDown aria-hidden />}
+          className="bk-example-toggle"
+          intent="ghost"
           isDisabled={editing}
           size="sm"
-          variant="light"
           onPress={toggle}
         >
           {t(open ? "pathMarkIntro.hide" : "pathMarkIntro.show")}
+          {open ? <LuChevronUp aria-hidden /> : <LuChevronDown aria-hidden />}
         </Button>
       </div>
       {open && (
         <section
           aria-label={t<string>("pathMarkIntro.show")}
-          className="mt-2 grid max-h-[32dvh] min-w-0 gap-3 overflow-auto rounded-xl border border-divider bg-default-50 p-3 lg:grid-cols-[minmax(250px,1fr)_3fr] lg:items-center"
+          className="bk-library-guide mt-2 grid max-h-[32dvh] min-w-0 gap-3 overflow-auto rounded-xl border border-divider bg-default-50 p-3 lg:grid-cols-[minmax(250px,1fr)_3fr] lg:items-center"
           id={id}
         >
           <div className="flex flex-col gap-2">
@@ -103,15 +102,13 @@ export default function PathMarkIntroduction({
               <span className="text-xs font-medium text-default-500">
                 {t("pathMarkIntro.example")}
               </span>
-              <div className="inline-flex gap-0.5 rounded-lg border border-divider bg-content1 p-0.5">
+              <div className="bk-example-modes">
                 {[true, false].map((mode) => (
                   <Button
                     key={String(mode)}
                     aria-pressed={perFile === mode}
-                    className="h-6 min-w-0 rounded-md px-2 text-xs"
-                    color={perFile === mode ? "primary" : "default"}
+                    intent="ghost"
                     size="sm"
-                    variant={perFile === mode ? "flat" : "light"}
                     onPress={() => setPerFile(mode)}
                   >
                     {t(mode ? "pathMarkIntro.perFile" : "pathMarkIntro.perFolder")}
@@ -123,11 +120,7 @@ export default function PathMarkIntroduction({
               <LuFolder aria-hidden className="text-warning-600" />
               <span>{author}</span>
               <LuChevronRight aria-hidden className="text-default-400" />
-              <span
-                className={
-                  !perFile ? "rounded bg-success-100 px-1 font-medium text-success-700" : ""
-                }
-              >
+              <span className={!perFile ? "bk-example-match rounded px-1 font-medium" : ""}>
                 {album}
               </span>
             </div>
@@ -137,7 +130,7 @@ export default function PathMarkIntroduction({
                   key={file}
                   className={
                     "inline-flex items-center gap-1 rounded px-1 text-xs " +
-                    (perFile ? "bg-success-100 text-success-700" : "text-default-500")
+                    (perFile ? "bk-example-match" : "text-default-500")
                   }
                 >
                   <LuFileImage aria-hidden />
@@ -151,10 +144,11 @@ export default function PathMarkIntroduction({
               {results.map(({ icon: Icon, tone, title, text }) => (
                 <div
                   key={title}
-                  className="flex flex-wrap items-center gap-2 rounded-lg border border-divider bg-content1 px-3 py-2 sm:block"
+                  className="bk-guide-step flex flex-wrap items-center gap-2 sm:block"
+                  data-mark-kind={tone}
                 >
                   <div className="flex items-center gap-2 text-sm font-semibold">
-                    <span className={"rounded-md p-1 " + tone}>
+                    <span className="bk-guide-icon">
                       <Icon aria-hidden />
                     </span>
                     {title}

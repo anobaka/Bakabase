@@ -6,13 +6,22 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AiOutlineArrowRight, AiOutlineSetting } from "react-icons/ai";
+import { LuAlertTriangle, LuCheckCircle2, LuClock3, LuRefreshCw } from "react-icons/lu";
 
 import { fullPathMarkEditor, quickImportPath } from "./routes";
 
-import { Button, Card, CardBody, Spinner } from "@/components/bakaui";
+import { Card, CardBody, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import { PathMarkSyncStatus, PathMarkType } from "@/sdk/constants";
 import BApi from "@/sdk/BApi";
+
+const statusIcons = {
+  failed: LuAlertTriangle,
+  syncing: LuRefreshCw,
+  synced: LuCheckCircle2,
+  pending: LuClock3,
+};
 
 export default function QuickImportResult({
   markId,
@@ -114,31 +123,31 @@ export default function QuickImportResult({
   const done = marks?.every((mark) => mark.syncStatus === PathMarkSyncStatus.Synced);
   const syncing = marks?.some((mark) => mark.syncStatus === PathMarkSyncStatus.Syncing);
   const status = failed ? "failed" : syncing ? "syncing" : done ? "synced" : "pending";
+  const StatusIcon = statusIcons[status];
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 md:p-6">
+    <div className="bk-quick-import mx-auto flex w-full max-w-4xl flex-col gap-4 overflow-y-auto p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold">{t("quickImport.syncResult")}</h2>
-          <p className="mt-1 break-all text-sm text-default-500">{resource?.path}</p>
+          <h2 className="bk-quick-heading">{t("quickImport.syncResult")}</h2>
+          <p className="mt-1 break-all text-sm bk-quick-help">{resource?.path}</p>
         </div>
         {resource && (
-          <Button
-            size="sm"
-            startContent={<AiOutlineSetting />}
-            variant="flat"
-            onPress={() => navigate(fullPathMarkEditor(resource.path, markId))}
-          >
+          <Button size="sm" onPress={() => navigate(fullPathMarkEditor(resource.path, markId))}>
+            <AiOutlineSetting aria-hidden />
             {t("quickImport.editRule")}
           </Button>
         )}
       </div>
-      <Card shadow="sm">
+      <Card className="bk-quick-panel" shadow="none">
         <CardBody aria-live="polite" className="gap-3 p-5">
           {marks ? (
             <>
-              <h3 className="text-lg font-semibold">{t(`pathMarkConfig.status.${status}`)}</h3>
-              <p className="text-sm text-default-500">
+              <h3 className="bk-quick-status" data-state={status}>
+                <StatusIcon aria-hidden />
+                {t(`pathMarkConfig.status.${status}`)}
+              </h3>
+              <p className="text-sm bk-quick-help">
                 {done
                   ? count === undefined
                     ? t("quickImport.loadingCount")
@@ -147,7 +156,7 @@ export default function QuickImportResult({
                     t(syncing ? "quickImport.syncingHint" : "quickImport.pendingHint")}
               </p>
               {snapshotKnown && (
-                <p className="text-sm text-default-600">
+                <p className="text-sm bk-quick-note">
                   {t(
                     snapshot.matched > 0 && snapshot.matched === snapshot.collected
                       ? "quickImport.allAlreadyCollected"
@@ -157,36 +166,36 @@ export default function QuickImportResult({
                 </p>
               )}
               {done && count === 0 && (
-                <div className="flex flex-wrap items-center gap-2 text-sm text-default-500">
+                <div className="flex flex-wrap items-center gap-2 text-sm bk-quick-help">
                   {t("quickImport.zeroResult")}
                   <HelpCenterButton concept="unit" topic="localResourceHelp" />
                 </div>
               )}
               {queueError && !done && (
-                <p className="text-sm text-danger" role="alert">
+                <p className="text-sm bk-quick-error" role="alert">
                   {t("quickImport.queueFailed")}
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-2">
                 {done && count !== 0 && (
                   <Button
-                    color="primary"
-                    endContent={<AiOutlineArrowRight />}
+                    intent="primary"
                     onPress={() => navigate(`/resource?pathMarkId=${markId}`)}
                   >
                     {t("quickImport.viewResults")}
+                    <AiOutlineArrowRight aria-hidden />
                   </Button>
                 )}
                 {done && count === 0 && resource && (
                   <Button
-                    color="primary"
+                    intent="primary"
                     onPress={() => navigate(fullPathMarkEditor(resource.path, markId))}
                   >
                     {t("quickImport.adjust")}
                   </Button>
                 )}
                 {!done && !syncing && (
-                  <Button color="primary" isLoading={queueing} onPress={() => void start()}>
+                  <Button intent="primary" isLoading={queueing} onPress={() => void start()}>
                     {t("pathMarkConfig.action.syncNow")}
                   </Button>
                 )}
@@ -196,9 +205,9 @@ export default function QuickImportResult({
             !error && <Spinner size="sm" />
           )}
           {error && (
-            <div className="flex flex-wrap items-center gap-2 text-sm text-danger" role="alert">
+            <div className="flex flex-wrap items-center gap-2 text-sm bk-quick-error" role="alert">
               {error}
-              <Button size="sm" variant="flat" onPress={() => setRefresh((n) => n + 1)}>
+              <Button size="sm" onPress={() => setRefresh((n) => n + 1)}>
                 {t("common.action.retry")}
               </Button>
             </div>
@@ -207,8 +216,8 @@ export default function QuickImportResult({
       </Card>
       <div>
         <Button
+          intent="ghost"
           size="sm"
-          variant="light"
           onPress={() => navigate(quickImportPath({ path: resource?.path }))}
         >
           {t("quickImport.addOther")}

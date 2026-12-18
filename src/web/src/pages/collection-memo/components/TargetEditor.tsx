@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 
 import { isManagedMemoConflict } from "../helpers";
 
-import { Input, Modal } from "@/components/bakaui";
+import { Modal } from "@/components/bakaui";
+import { Input } from "@/components/bakaui-next/base";
 
 interface Props extends DestroyableProps {
   target?: CollectionMemoTarget;
@@ -23,6 +24,8 @@ const TargetEditor = ({ target, ownerName, onSave, onDestroyed }: Props) => {
   return (
     <Modal
       defaultVisible
+      useNextActions
+      className="bk-tool-dialog bk-memo-target"
       footer={{
         actions: ["ok", "cancel"],
         okProps: { children: t<string>("common.action.save"), isDisabled: changedOnSource },
@@ -59,7 +62,13 @@ const TargetEditor = ({ target, ownerName, onSave, onDestroyed }: Props) => {
       )}
       <Input
         isRequired
-        errorMessage={changedOnSource ? t<string>("managedSummary.editChanged") : error}
+        errorMessage={
+          changedOnSource || error ? (
+            <span role="alert">
+              {changedOnSource ? t<string>("managedSummary.editChanged") : error}
+            </span>
+          ) : undefined
+        }
         isInvalid={changedOnSource || !!error}
         label={t<string>("collectionMemo.target.label")}
         maxLength={200}

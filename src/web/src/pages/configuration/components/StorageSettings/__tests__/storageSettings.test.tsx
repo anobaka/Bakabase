@@ -151,6 +151,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("workspace and server storage settings", () => {
+  it("renders the default directory source during startup, then follows the loaded server options", () => {
+    mocks.context.clientMode = ClientMode.PureClient;
+    const { rerender } = render(<StorageSettings appInfo={{}} />);
+
+    expect(screen.getByText("configuration.appInfo.dataPathSource.default")).toBeVisible();
+    rerender(<StorageSettings appInfo={{ ...appInfo, dataPathSource: DataPathSource.Default }} />);
+    expect(screen.getByText("configuration.appInfo.dataPathSource.default")).toBeVisible();
+    rerender(<StorageSettings appInfo={{ ...appInfo, dataPathSource: DataPathSource.Environment }} />);
+    expect(screen.getByText("configuration.appInfo.dataPathSource.environment")).toBeVisible();
+    expect(screen.queryByText("configuration.appInfo.dataPathSource.default")).toBeNull();
+  });
+
   it("combines compact workspace selection with current storage while details remain collapsed", async () => {
     render(fixture());
     expect(await screen.findByRole("combobox", { name: "profiles.select" })).toHaveValue("main");

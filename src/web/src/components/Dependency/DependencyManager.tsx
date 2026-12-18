@@ -11,6 +11,7 @@ import {
 
 import { useDependencyChecks } from "./dependencyChecks";
 
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Chip, Progress, Spinner } from "@/components/bakaui";
 import ErrorDetails from "@/components/Error/Details";
 import { useDependentComponentContextsStore } from "@/stores/dependentComponentContexts";
@@ -134,7 +135,7 @@ const Component = ({
           </Chip>
           {busy && !unsupported && <Spinner size="sm" />}
         </div>
-        <dl className="grid grid-cols-2 gap-2 text-xs">
+        <dl className="dependency-versions grid grid-cols-2 gap-2 text-xs">
           <div className="min-w-0">
             <dt className="truncate text-foreground-400">
               {t("configuration.dependency.currentVersion")}
@@ -193,9 +194,10 @@ const Component = ({
             </p>
           ) : null}
         </div>
-        <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
+        <div className="dependency-actions mt-auto flex flex-wrap items-center gap-1.5 pt-1">
           {!unsupported && (
             <Button
+              className="dependency-check"
               isDisabled={busy}
               size="sm"
               variant="flat"
@@ -206,6 +208,7 @@ const Component = ({
           )}
           {canInstall && (
             <Button
+              className="dependency-install"
               color="primary"
               isDisabled={busy}
               isLoading={installRequested}
@@ -273,18 +276,16 @@ const Component = ({
         </div>
         {!unsupported && (
           <div className="flex shrink-0 items-center gap-2">
-            <Button
+            <ActionButton intent="ghost"
               isDisabled={busy}
               size="sm"
               startContent={<ReloadOutlined aria-hidden />}
-              variant="light"
               onPress={() => void checkDependency(id, true, true)}
             >
               {t("configuration.dependency.checkAgain")}
-            </Button>
+            </ActionButton>
             {canInstall && (
-              <Button
-                color="primary"
+              <ActionButton intent="primary"
                 isDisabled={busy}
                 isLoading={installRequested}
                 size="sm"
@@ -296,7 +297,7 @@ const Component = ({
                     ? "configuration.dependency.update"
                     : "configuration.dependency.install",
                 )}
-              </Button>
+              </ActionButton>
             )}
           </div>
         )}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Select, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Input, Select, Spinner } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import { PythonRuntimeMode } from "@/sdk/constants";
 import { useRemoteAccessStore } from "@/stores/remoteAccess";
@@ -205,7 +206,6 @@ export default function PythonRuntimeConfiguration() {
           )}
           <Button
             size="sm"
-            variant="flat"
             isDisabled={!!busy}
             isLoading={busy === "discover"}
             onPress={() => void perform("discover")}
@@ -235,16 +235,14 @@ export default function PythonRuntimeConfiguration() {
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
-              variant="flat"
               isDisabled={!!busy || !complete || !current}
               isLoading={busy === "validate"}
               onPress={() => void perform("validate")}
             >
               {t("dependencies.python.validate")}
             </Button>
-            <Button
+            <Button intent="primary"
               size="sm"
-              color="primary"
               isDisabled={!!busy || !complete || !current}
               isLoading={busy === "apply"}
               onPress={() => void perform("apply")}
@@ -282,7 +280,7 @@ export default function PythonRuntimeConfiguration() {
           <p className="break-words">{t(error, { defaultValue: error })}</p>
           <p>{t("dependencies.python.unchanged")}</p>
           {!current && (
-            <Button size="sm" variant="light" onPress={() => setReload((value) => value + 1)}>
+            <Button intent="ghost" size="sm" onPress={() => setReload((value) => value + 1)}>
               {t("common.action.retry")}
             </Button>
           )}

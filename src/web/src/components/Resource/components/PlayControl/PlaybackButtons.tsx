@@ -483,7 +483,7 @@ export const ResourceDetailPlaybackButton = (props: PlayControlPortalProps) => {
       <Tooltip content={tooltipContent}>
         <Button
           aria-label={primaryLabel}
-          className="font-medium px-3.5 shadow-sm"
+          className="bk-detail-play font-medium px-3.5 shadow-sm"
           color="primary"
           isDisabled={
             status === "loading" ||

@@ -427,9 +427,12 @@ const Resource = React.forwardRef<IResourceHandler, Props>((props, ref) => {
               ? ""
               : "border-default-200"
       }`}
+      data-border={!hideResourceBorder}
       data-id={resourceId}
+      data-inline-name={inlineDisplayName || undefined}
       data-move-source={pendingMoveSource || undefined}
       data-resource-owner={owner?.serverId}
+      data-selected={selected || undefined}
       style={propStyle}
       onClickCapture={(e) => {
         if (moveLocked) {
@@ -454,7 +457,7 @@ const Resource = React.forwardRef<IResourceHandler, Props>((props, ref) => {
       }}
     >
       {selected && (
-        <div className="absolute top-2 right-2 z-20 text-primary">
+        <div className="resource-selection-indicator absolute top-2 right-2 z-20 text-primary">
           <CheckCircleFilled className="text-xl drop-shadow-md" />
         </div>
       )}

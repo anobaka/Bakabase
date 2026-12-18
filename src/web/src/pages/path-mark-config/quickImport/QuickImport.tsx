@@ -12,6 +12,7 @@ import {
   AiOutlineFolderOpen,
   AiOutlineSetting,
 } from "react-icons/ai";
+import { LuEye, LuFolderInput, LuMousePointerClick } from "react-icons/lu";
 
 import { layerBetween, segmentsOf } from "../utils/markByExample";
 import { buildConfigJson } from "../components/MarkConfigModal/utils";
@@ -21,7 +22,8 @@ import { fullPathMarkEditor, positiveId, quickImportPath } from "./routes";
 import { sampleRule } from "./sampleRule";
 import QuickImportResult from "./QuickImportResult";
 
-import { Button, Card, CardBody, Select, Spinner } from "@/components/bakaui";
+import { Card, CardBody, Select, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import { FileExplorer } from "@/components/FileExplorer";
 import { FileSystemSelectorButton } from "@/components/FileSystemSelector";
 import { HelpCenterButton } from "@/components/HelpCenter";
@@ -29,6 +31,7 @@ import { useConfiguredMediaLibraryChoices } from "@/features/management/mediaLib
 import BApi from "@/sdk/BApi";
 import { useResourceOptionsStore } from "@/stores/options";
 import { PathFilterFsType, PathMarkType } from "@/sdk/constants";
+import "./quickImport.css";
 
 const k = (key: string) => `quickImport.${key}`;
 
@@ -131,24 +134,29 @@ function RulePreview({
         : "files";
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <h3 className="text-base font-semibold">{t(k("preview"))}</h3>
-      <p className="text-sm text-default-500">
+    <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <h3 className="bk-quick-title">
+        <LuEye aria-hidden />
+        {t(k("preview"))}
+      </h3>
+      <p className="text-sm bk-quick-help">
         {t(k(ruleText), { layer: config.layer, extension: config.extensions?.[0] })}
       </p>
       {loading || (matchedPathCount == null && !error) ? (
         <Spinner size="sm" />
       ) : error ? (
-        <p className="text-sm text-danger" role="alert">
+        <p className="text-sm bk-quick-error" role="alert">
           {t(error)}
         </p>
       ) : (
         <div aria-live="polite" className="flex flex-col gap-2">
-          <strong className="text-sm">{t(k("previewCount"), { count: matchedPathCount })}</strong>
+          <strong className="bk-quick-count text-sm">
+            {t(k("previewCount"), { count: matchedPathCount })}
+          </strong>
           {results.map((result) => (
             <div
               key={result.path}
-              className="flex min-w-0 items-center gap-2 rounded-lg bg-default-100 px-3 py-2 text-sm"
+              className="bk-quick-match flex min-w-0 items-center gap-2 px-3 py-2 text-sm"
             >
               {folder ? (
                 <AiOutlineFolderOpen className="shrink-0" />
@@ -162,27 +170,27 @@ function RulePreview({
           ))}
           {matchedPathCount === 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm text-default-500">{t(k("noMatches"))}</p>
-              <Button size="sm" variant="flat" onPress={() => navigate(fullPathMarkEditor(root))}>
+              <p className="text-sm bk-quick-help">{t(k("noMatches"))}</p>
+              <Button size="sm" onPress={() => navigate(fullPathMarkEditor(root))}>
                 {t(k("adjust"))}
               </Button>
             </div>
           )}
           {(matchedPathCount ?? 0) > results.length && (
-            <p className="text-xs text-default-500">
+            <p className="text-xs bk-quick-help">
               {t(k("sampleCount"), { count: results.length })}
             </p>
           )}
         </div>
       )}
       {saveError && (
-        <p className="text-sm text-danger" role="alert">
+        <p className="text-sm bk-quick-error" role="alert">
           {saveError}
         </p>
       )}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
         <Button
-          color="primary"
+          intent="primary"
           isDisabled={!matchedPathCount || !libraryValid || saving}
           isLoading={saving}
           onPress={() => void save(true)}
@@ -191,8 +199,8 @@ function RulePreview({
         </Button>
         {!syncImmediately && (
           <Button
+            intent="ghost"
             isDisabled={!matchedPathCount || !libraryValid || saving}
-            variant="light"
             onPress={() => void save(false)}
           >
             {t(k("saveOnly"))}
@@ -254,28 +262,30 @@ export default function QuickImport({ params }: { params: URLSearchParams }) {
   const libraryValid = !libraryId || !!libraries?.some((library) => library.id === libraryId);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 overflow-y-auto p-4 md:p-6">
+    <div className="bk-quick-import mx-auto flex w-full max-w-6xl flex-col gap-4 overflow-y-auto p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold">{t(k("title"))}</h2>
-          <p className="mt-1 text-sm text-default-500">{t(k("intro"))}</p>
+          <h2 className="bk-quick-heading">{t(k("title"))}</h2>
+          <p className="mt-1 text-sm bk-quick-help">{t(k("intro"))}</p>
         </div>
         <Button
           isDisabled={savingRules}
           size="sm"
-          startContent={<AiOutlineSetting />}
-          variant="flat"
           onPress={() => navigate(fullPathMarkEditor(root))}
         >
+          <AiOutlineSetting aria-hidden />
           {t(k("fullEditor"))}
         </Button>
       </div>
-      <Card shadow="sm">
+      <Card className="bk-quick-panel" shadow="none">
         <CardBody className="flex flex-col gap-3 p-4">
-          <h3 className="font-semibold">{t(k("root"))}</h3>
+          <h3 className="bk-quick-title">
+            <LuFolderInput aria-hidden />
+            {t(k("root"))}
+          </h3>
           <FileSystemSelectorButton
             wrapPath
-            className="max-w-full self-start"
+            className="bk-quick-folder max-w-full self-start"
             fileSystemSelectorProps={{
               targetType: "folder",
               startPath: root || undefined,
@@ -291,14 +301,17 @@ export default function QuickImport({ params }: { params: URLSearchParams }) {
         </CardBody>
       </Card>
       {root && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Card shadow="sm">
+        <div className="bk-quick-columns grid grid-cols-1 gap-4">
+          <Card className="bk-quick-panel" shadow="none">
             <CardBody className="min-w-0 gap-3 p-4">
               <div className="flex items-center gap-2">
-                <h3 className="font-semibold">{t(k("sample"))}</h3>
+                <h3 className="bk-quick-title">
+                  <LuMousePointerClick aria-hidden />
+                  {t(k("sample"))}
+                </h3>
                 <HelpCenterButton concept="unit" topic="localResourceHelp" />
               </div>
-              <p className="text-sm text-default-500">{t(k("sampleHint"))}</p>
+              <p className="text-sm bk-quick-help">{t(k("sampleHint"))}</p>
               <div
                 aria-busy={savingRules}
                 className={savingRules ? "min-h-36 pointer-events-none opacity-70" : "min-h-36"}
@@ -327,6 +340,11 @@ export default function QuickImport({ params }: { params: URLSearchParams }) {
                 />
               </div>
               <Select
+                classNames={{
+                  trigger: "bk-quick-library",
+                  label: "bk-quick-library-label",
+                  value: "bk-quick-library-value",
+                }}
                 dataSource={[
                   { value: "none", label: t(k("unfiled")) },
                   ...ordered.choices.map((library) => ({
@@ -343,21 +361,21 @@ export default function QuickImport({ params }: { params: URLSearchParams }) {
                 }
               />
               {!!libraryId && (
-                <p className="text-xs text-default-500">
+                <p className="text-xs bk-quick-help">
                   {t(k(config?.extensions?.length ? "libraryScopeFiles" : "libraryScope"))}
                 </p>
               )}
               {((libraries && !libraryValid) || librariesError) && (
-                <div className="flex items-center gap-2 text-sm text-warning">
+                <div className="flex items-center gap-2 text-sm bk-quick-warning">
                   {t(k("checkLibrary"))}
-                  <Button size="sm" variant="light" onPress={() => setLoadAttempt((n) => n + 1)}>
+                  <Button intent="ghost" size="sm" onPress={() => setLoadAttempt((n) => n + 1)}>
                     {t("common.action.retry")}
                   </Button>
                 </div>
               )}
             </CardBody>
           </Card>
-          <Card shadow="sm">
+          <Card className="bk-quick-panel" shadow="none">
             <CardBody className="gap-3 p-4">
               {config ? (
                 <RulePreview
@@ -370,8 +388,11 @@ export default function QuickImport({ params }: { params: URLSearchParams }) {
                 />
               ) : (
                 <>
-                  <h3 className="font-semibold">{t(k("preview"))}</h3>
-                  <p className="text-sm text-default-500">{t(k("pickBeforePreview"))}</p>
+                  <h3 className="bk-quick-title">
+                    <LuEye aria-hidden />
+                    {t(k("preview"))}
+                  </h3>
+                  <p className="text-sm bk-quick-help">{t(k("pickBeforePreview"))}</p>
                 </>
               )}
             </CardBody>
@@ -380,13 +401,13 @@ export default function QuickImport({ params }: { params: URLSearchParams }) {
       )}
       <div>
         <Button
-          endContent={<AiOutlineArrowRight />}
+          intent="ghost"
           isDisabled={savingRules}
           size="sm"
-          variant="light"
           onPress={() => navigate("/resource")}
         >
           {t(k("allResources"))}
+          <AiOutlineArrowRight aria-hidden />
         </Button>
       </div>
     </div>

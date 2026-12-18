@@ -8,7 +8,7 @@ import { LuChevronDown, LuEye, LuImage, LuStar } from "react-icons/lu";
 
 import previewImage from "./resource-card-preview.jpg";
 import "@/components/Resource/index.css";
-import { Button, ButtonGroup, Chip } from "@/components/bakaui";
+import { Button, Chip, SegmentedControl } from "@/components/bakaui-next";
 import HealthScoreBadge from "@/components/HealthScoreBadge";
 import { CoverLikeCountBadge, CoverLikeIcon } from "@/components/Resource/components/CoverEngagement";
 import ListAppearanceIndicator from "@/components/Resource/components/ListAppearanceIndicator";
@@ -47,7 +47,7 @@ export default function ResourceCardPreview({
       </div>
       <Button
         aria-controls={previewId} aria-expanded={expanded}
-        className="resource-card-settings__preview-toggle" size="sm" variant="light"
+        className="resource-card-settings__preview-toggle" size="sm" intent="ghost"
         onPress={() => setExpanded(!expanded)}
       >
         <LuEye aria-hidden />{previewTitle}<LuChevronDown aria-hidden />
@@ -66,7 +66,7 @@ export default function ResourceCardPreview({
                 style={{ objectFit: options?.coverFit === CoverFit.Cover ? "cover" : "contain" }} />
             ) : options?.useNameAsCover ? <NameCover name={title} /> : <LuImage aria-hidden className="resource-card-settings__placeholder" />}
             <div className="resource-card-settings__badges">
-              {options?.displayResourceId && <Chip radius="sm" size="sm" variant="flat">2048</Chip>}
+              {options?.displayResourceId && <Chip>2048</Chip>}
               {!options?.hideHealthScore && (
                 <span title={t<string>("healthScore.label.scoreTip", { score: 92 })}>
                   <HealthScoreBadge score={92} />
@@ -112,10 +112,13 @@ export default function ResourceCardPreview({
           </div>
           {!options?.inlineDisplayName && <div className="resource-card-settings__caption"><strong>{title}</strong></div>}
         </article>
-        <ButtonGroup aria-label={t<string>("resource.settings.card.sampleCover")} className="resource-card-settings__sample-selector" radius="sm" size="sm">
-          <Button aria-pressed={hasImage} variant={hasImage ? "solid" : "light"} onPress={() => setHasImage(true)}>{hasImageText}</Button>
-          <Button aria-pressed={!hasImage} variant={!hasImage ? "solid" : "light"} onPress={() => setHasImage(false)}>{noImageText}</Button>
-        </ButtonGroup>
+        <SegmentedControl
+          className="resource-card-settings__sample-selector"
+          label={t<string>("resource.settings.card.sampleCover")}
+          options={[{ value: true, label: hasImageText }, { value: false, label: noImageText }]}
+          value={hasImage}
+          onValueChange={setHasImage}
+        />
         <div className="resource-card-settings__density">
           <span>{t("resource.settings.card.density")}</span>
           <span>{t("resource.settings.card.columnsCount", { count: columns })}</span>

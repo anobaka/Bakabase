@@ -5,17 +5,10 @@ import type { DestroyableProps } from "@/components/bakaui/types";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  Button,
-  Checkbox,
-  CheckboxGroup,
-  Input,
-  Modal,
-  Textarea,
-  toast,
-} from "@/components/bakaui";
+import { Checkbox, CheckboxGroup, Modal, toast } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import { PostParseTarget, postParseTargets } from "@/sdk/constants";
+import { Button, Input, Textarea } from "@/components/bakaui-next/base";
 
 interface Props extends DestroyableProps {
   automaticallyParsing: boolean;
@@ -55,6 +48,8 @@ const AddTasksModal = ({ automaticallyParsing, onDestroyed }: Props) => {
   return (
     <Modal
       defaultVisible
+      useNextActions
+      className="bk-tool-dialog bk-post-parser-form"
       footer={{
         actions: ["cancel", "ok"],
         okProps: {
@@ -84,14 +79,17 @@ const AddTasksModal = ({ automaticallyParsing, onDestroyed }: Props) => {
       }}
     >
       <div className="flex flex-col gap-4">
-        <div aria-label={t<string>("postParser.input.mode")} className="flex gap-2" role="group">
+        <div
+          aria-label={t<string>("postParser.input.mode")}
+          className="bk-tool-methods flex flex-wrap gap-2"
+          role="group"
+        >
           {(["links", "text"] as const).map((value) => (
             <Button
               key={value}
               aria-pressed={mode === value}
-              color={mode === value ? "primary" : "default"}
+              intent="ghost"
               size="sm"
-              variant="flat"
               onPress={() => setMode(value)}
             >
               {t<string>(`postParser.input.${value}`)}

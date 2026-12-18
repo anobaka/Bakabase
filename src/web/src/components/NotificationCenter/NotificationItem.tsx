@@ -2,6 +2,7 @@ import React from "react";
 
 import type { NotificationViewModel } from "@/stores/notifications";
 
+import { Button } from "@/components/bakaui-next/base";
 import { AppNotificationSeverity } from "@/sdk/constants";
 
 interface IProps {
@@ -26,30 +27,26 @@ function formatTime(iso: string): string {
 
 const NotificationItem: React.FC<IProps> = ({ notification, onClick }) => {
   const isUnread = !notification.readAt;
-  const dot =
-    severityColor[notification.severity as AppNotificationSeverity] ?? "bg-default-300";
+  const dot = severityColor[notification.severity as AppNotificationSeverity] ?? "bg-default-300";
 
   return (
-    <button
-      className={`text-left w-full px-3 py-2 rounded-md hover:bg-default-100 transition-colors flex gap-2 ${
-        isUnread ? "bg-default-50" : "opacity-70"
-      }`}
-      type="button"
-      onClick={onClick}
+    <Button
+      className="bk-notification"
+      data-unread={isUnread || undefined}
+      intent="ghost"
+      onPress={onClick}
     >
       <span className={`mt-1 inline-block w-2 h-2 rounded-full flex-shrink-0 ${dot}`} />
       <span className="flex-1 min-w-0">
         <span className="block font-medium truncate">{notification.title}</span>
         {notification.body && (
-          <span className="block text-sm text-default-500 line-clamp-2">
-            {notification.body}
-          </span>
+          <span className="block text-sm text-default-500 line-clamp-2">{notification.body}</span>
         )}
         <span className="block text-xs text-default-400 mt-1">
           {formatTime(notification.createdAt)}
         </span>
       </span>
-    </button>
+    </Button>
   );
 };
 

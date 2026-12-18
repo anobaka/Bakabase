@@ -1,0 +1,50 @@
+.bk-app-nav .bk-btn.bk-nav-usage-trigger {
+  display: flex;
+  margin-inline: auto;
+  font-weight: 500;
+  color: var(--bk-text);
+}
+.bk-app-nav .bk-btn.bk-nav-usage-trigger:not([data-bk-icon]) {
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+  gap: var(--bk-step-1);
+  padding-inline: var(--bk-step-1);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+.bk-app-nav .bk-nav-usage-trigger svg,
+.bk-nav-usage .bk-nav-metric svg {
+  color: var(--bk-violet);
+}
+.bk-app-nav .bk-btn.bk-nav-usage-trigger:is(:hover, [aria-expanded="true"]) {
+  color: var(--bk-ink);
+  background: var(--bk-raised);
+  border-color: var(--bk-line);
+}
+
+.bk-nav-usage-float:has(.bk-nav-usage) {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.bk-root.bk-nav-usage {
+  max-width: calc(100vw - 20px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: var(--bk-step-3);
+  background: var(--bk-surface);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius-lg);
+  box-shadow: var(--bk-shadow);
+  font-size: var(--bk-body);
+}
+.bk-nav-usage .bk-nav-metric {
+  border-top: 1px solid var(--bk-line);
+  padding-top: var(--bk-step-2);
+}
+.bk-nav-usage .bk-nav-metric-hint {
+  color: var(--bk-muted);
+  font-size: var(--bk-caption);
+}

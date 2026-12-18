@@ -31,7 +31,18 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       }
     }
 
-    return <NextUiButton ref={ref} isDisabled={props.disabled} {...props} size={nSize} />;
+    // Keep the caller's dimensions, ref and press events on the real control.
+    const primary = props.color === "primary" && (!props.variant || props.variant === "solid");
+
+    return (
+      <NextUiButton
+        ref={ref}
+        data-bk-action={primary ? "primary" : undefined}
+        isDisabled={props.disabled}
+        {...props}
+        size={nSize}
+      />
+    );
   },
 );
 

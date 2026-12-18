@@ -8,7 +8,9 @@ import { LuSearch, LuX } from "react-icons/lu";
 
 import styles from "./index.module.scss";
 
-import { Button, Input, Popover } from "@/components/bakaui";
+import { Button, Input, NavigationIcon } from "@/components/bakaui-next";
+import { navigationIcons } from "./navigationIcons";
+import { Popover } from "@/components/bakaui";
 import {
   matchesPrimaryShortcut,
   primaryShortcutLabel,
@@ -129,19 +131,19 @@ export default function MenuSearch({
 
   return (
     <Popover
+      classNames={{ content: styles.popover }}
       disableAnimation
       shouldCloseOnBlur
       placement={collapsed ? "right-start" : "bottom-start"}
       trigger={
         <Button
           ref={trigger}
-          disableRipple
           aria-keyshortcuts="Meta+K Control+K"
           aria-label={t("mainNavigation.search")}
           className={styles.searchTrigger}
           size="sm"
           title={t("mainNavigation.search") + " (" + primaryShortcutLabel("K") + ")"}
-          variant="light"
+          intent="ghost"
         >
           <LuSearch aria-hidden />
           {!collapsed && (
@@ -155,7 +157,12 @@ export default function MenuSearch({
       visible={open}
       onOpenChange={changeOpen}
     >
-      <div aria-label={t("mainNavigation.search")} className={styles.palette}>
+      <div
+        aria-label={t("mainNavigation.search")}
+        className={`bk-root bk-workspace ${styles.palette}`}
+        data-bk-theme="app"
+        data-bk-density="standard"
+      >
         <div className={styles.searchBar}>
           <Input
             ref={focusSearch}
@@ -165,13 +172,8 @@ export default function MenuSearch({
             aria-expanded={open}
             aria-label={t("mainNavigation.search")}
             autoComplete="off"
-            classNames={{
-              inputWrapper: "h-8 min-h-8 bg-transparent shadow-none",
-              input: "text-sm",
-            }}
             placeholder={t("mainNavigation.placeholder")}
             role="combobox"
-            size="sm"
             startContent={<LuSearch aria-hidden />}
             value={query}
             onKeyDown={handleKey}
@@ -181,11 +183,11 @@ export default function MenuSearch({
             }}
           />
           <Button
-            isIconOnly
+            iconOnly
             aria-label={t("Close")}
             className="h-7 w-7 min-w-7"
             size="sm"
-            variant="light"
+            intent="ghost"
             onPress={dismiss}
           >
             <LuX aria-hidden />
@@ -198,23 +200,26 @@ export default function MenuSearch({
           id={listId}
           role="listbox"
         >
-          {results.map((page, index) => (
-            <Button
-              key={page.item.id}
-              disableRipple
-              aria-selected={index === cursor}
-              className={styles.result}
-              id={listId + "-" + index}
-              role="option"
-              size="sm"
-              tabIndex={-1}
-              variant="light"
-              onPress={() => goTo(page)}
-            >
-              <span>{page.item.label}</span>
-              <small>{page.parent?.label ?? "Bakabase"}</small>
-            </Button>
-          ))}
+          {results.map((page, index) => {
+            const icon = navigationIcons[page.parent?.name ?? page.item.name];
+            return (
+              <Button
+                key={page.item.id}
+                aria-selected={index === cursor}
+                className={styles.result}
+                id={listId + "-" + index}
+                role="option"
+                size="sm"
+                tabIndex={-1}
+                intent="ghost"
+                onPress={() => goTo(page)}
+              >
+                {icon && <NavigationIcon name={icon} size={18} />}
+                <span>{page.item.label}</span>
+                <small>{page.parent?.label ?? "Bakabase"}</small>
+              </Button>
+            );
+          })}
         </div>
         {!results.length && (
           <div className={styles.empty} role="status">

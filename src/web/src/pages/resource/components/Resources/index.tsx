@@ -662,7 +662,7 @@ const Resources = forwardRef<ResourcesRef, Props>(
           <div
             ref={rectOverlayRef}
             className={
-              "hidden absolute z-30 pointer-events-none rounded-sm border border-primary bg-primary/20"
+              "resource-selection-rectangle hidden absolute z-30 pointer-events-none rounded-sm border border-primary bg-primary/20"
             }
           />
         </div>

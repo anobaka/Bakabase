@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Checkbox, Modal, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Checkbox, Modal, Spinner } from "@/components/bakaui";
 import FileSystemSelectorButton from "@/components/FileSystemSelector/components/Button";
 import BApi from "@/sdk/BApi";
 import type { AcquisitionStage } from "./AcquisitionExecutionTimeline";
@@ -65,8 +66,8 @@ export default function TaskDirectoriesModal({ taskId, onClose, onChanged }: {
   return <Modal visible size="4xl" scrollBehavior="inside" title={t("acquisition.directories.title")}
     onClose={() => { if (!busy) onClose(); }} isDismissable={!busy} isKeyboardDismissDisabled={busy} hideCloseButton={busy}
     footer={<div className="flex justify-end gap-2">
-      <Button variant="light" isDisabled={busy} onPress={onClose}>{t("common.action.cancel")}</Button>
-      <Button color="primary" isLoading={busy} isDisabled={!snapshot || (!snapshot.canChange && !snapshot.pendingChange) || (!changed && !snapshot.pendingChange)} onPress={apply}>
+      <Button intent="ghost" isDisabled={busy} onPress={onClose}>{t("common.action.cancel")}</Button>
+      <Button intent="primary" isLoading={busy} isDisabled={!snapshot || (!snapshot.canChange && !snapshot.pendingChange) || (!changed && !snapshot.pendingChange)} onPress={apply}>
         {t(snapshot?.pendingChange ? "acquisition.directories.resume" : "common.action.apply")}
       </Button>
     </div>}>
@@ -102,7 +103,7 @@ export default function TaskDirectoriesModal({ taskId, onClose, onChanged }: {
     {busy && <p role="status" className="text-sm text-default-500">{t("acquisition.directories.moving")}</p>}
     {error && <div role="alert" className="flex items-center gap-2 text-sm text-danger">
       {t(`acquisition.directories.error.${error}`, { defaultValue: t("acquisition.plan.actionFailed") })}
-      <Button size="sm" variant="light" onPress={() => { setError(undefined); setReload(value => value + 1); }}>{t("common.action.retry")}</Button>
+      <Button intent="ghost" size="sm" onPress={() => { setError(undefined); setReload(value => value + 1); }}>{t("common.action.retry")}</Button>
     </div>}
   </Modal>;
 }

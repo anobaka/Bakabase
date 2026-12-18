@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BakabaseModulesAcquisitionAbstractionsModelsDomainAcquisitionHandoffView as Handoff } from "@/sdk/Api";
 import type { DestroyableProps } from "@/components/bakaui/types";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Spinner } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 
@@ -85,9 +86,9 @@ export default function AcquisitionHandoffNotice({
         </Button>
       )}
       {needsInput && !handoff.acquisitionTaskId && onRetry && (
-        <Button size="sm" variant="flat" isDisabled={busy} isLoading={busy} onPress={retry}>
+        <ActionButton size="sm" isDisabled={busy} isLoading={busy} onPress={retry}>
           {t("acquire.handoff.retry")}
-        </Button>
+        </ActionButton>
       )}
       {error && (
         <p className="text-danger" role="alert">

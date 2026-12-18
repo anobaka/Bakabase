@@ -43,6 +43,11 @@ export interface ExplorerPresentation {
   getEntryDropProps?: (entry: ExplorerEntry) => ExplorerEntryDropProps | undefined;
   renderInspector?: (context: ExplorerInspectorContext) => ReactNode;
   inspectorLabel?: string;
+  /** Carry the host's appearance into the narrow inspector, which portals outside the page. */
+  inspectorModalProps?: {
+    className?: string;
+    [attribute: `data-${string}`]: string | undefined;
+  };
 }
 
 export type ExplorerRowPresentation = Pick<ExplorerPresentation, "getEntryBadges" | "getEntryHighlight" | "getEntryDropProps"> & {

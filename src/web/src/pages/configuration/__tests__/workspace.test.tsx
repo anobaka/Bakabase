@@ -13,6 +13,9 @@ vi.mock("react-i18next", () => ({
       options?.group ? `${key}:${options.group}` : key,
   }),
 }));
+vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
+  useBakabaseContext: () => ({ isDarkMode: false }),
+}));
 vi.mock("@/sdk/BApi", () => ({ default: { app: { getAppInfo: state.appInfo } } }));
 vi.mock("@/components/bakaui", () => ({
   Button: ({

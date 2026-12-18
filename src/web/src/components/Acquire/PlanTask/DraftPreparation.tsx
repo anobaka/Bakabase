@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Input, Select, Spinner } from "@/components/bakaui";
 import ExternalLink from "@/components/ExternalLink";
 import { planTaskApi } from "./api";
@@ -37,7 +38,7 @@ export default function DraftPreparation({ detail, busy, onAction }: {
     <Input label={t("acquisition.plan.titleLabel")} value={title} onValueChange={setTitle} maxLength={512} isDisabled={busy} />
     {loading ? <Spinner size="sm" /> : failed ? <div role="alert" className="flex items-center gap-2 text-danger">
       {t("acquisition.plan.loadFailed")}
-      <Button size="sm" variant="light" onPress={() => setRetry(value => value + 1)}>{t("common.action.retry")}</Button>
+      <ActionButton intent="ghost" size="sm" onPress={() => setRetry(value => value + 1)}>{t("common.action.retry")}</ActionButton>
     </div> : <Select label={t("acquisition.plan.builderLabel")} selectedKeys={builderId ? [builderId] : []}
       isDisabled={busy} disallowEmptySelection
       dataSource={builders.map(builder => ({ value: builder.id, label: t(builder.nameKey), textValue: t(builder.nameKey), description: t(builder.descriptionKey) }))}

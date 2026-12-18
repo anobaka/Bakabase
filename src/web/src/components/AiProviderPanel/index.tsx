@@ -12,15 +12,6 @@ import type {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Button,
-  Chip,
-  Input,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-  Switch,
   Table,
   TableBody,
   TableCell,
@@ -33,7 +24,8 @@ import { AiOutlineDelete, AiOutlinePlus, AiOutlineUpload } from "react-icons/ai"
 
 import { AigcProviderConfigSamples } from "./samples";
 
-import { Select, toast } from "@/components/bakaui";
+import { Modal, toast } from "@/components/bakaui";
+import { Button, Chip, Input, Select, Switch, BakaUIProvider } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import ConfirmModal from "@/components/ConfirmModal";
 import BApi from "@/sdk/BApi";
@@ -51,8 +43,8 @@ const supportsAigc = (caps: number) =>
   (caps & AiProviderCapability.Aigc) === AiProviderCapability.Aigc;
 
 const AiProviderPanel = () => {
-  const { t } = useTranslation();
-  const { createPortal } = useBakabaseContext();
+  const { t, i18n } = useTranslation();
+  const { createPortal, isDarkMode } = useBakabaseContext();
   const { isOpen, onOpen, onClose } = useDisclosure();
 
   const [providers, setProviders] = useState<AiProvider[]>([]);
@@ -282,31 +274,21 @@ const AiProviderPanel = () => {
     return (
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 flex-wrap">
-          <Chip size="sm" variant="flat">
-            {kindLabel(p.kind)}
-          </Chip>
-          <Chip color={p.isEnabled ? "success" : "default"} size="sm" variant="dot">
+          <Chip>{kindLabel(p.kind)}</Chip>
+          <Chip tone={p.isEnabled ? "success" : "neutral"}>
             {p.isEnabled ? t<string>("common.enabled") : t<string>("common.disabled")}
           </Chip>
-          {p.llmEnabled && (
-            <Chip color="primary" size="sm" variant="flat">
-              LLM
-            </Chip>
+          {p.llmEnabled && <Chip tone="accent">LLM</Chip>}
+          {p.aigcEnabled && <Chip tone="violet">AIGC</Chip>}
+          {p.endpoint && (
+            <span className="break-all text-xs text-[var(--bk-muted)] font-mono">{p.endpoint}</span>
           )}
-          {p.aigcEnabled && (
-            <Chip color="secondary" size="sm" variant="flat">
-              AIGC
-            </Chip>
-          )}
-          {p.endpoint && <span className="text-xs text-default-400 font-mono">{p.endpoint}</span>}
         </div>
 
         {p.llmEnabled && models && models.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {models.map((m) => (
-              <Chip key={m.modelId} size="sm" variant="flat">
-                {m.displayName}
-              </Chip>
+              <Chip key={m.modelId}>{m.displayName}</Chip>
             ))}
           </div>
         )}
@@ -315,15 +297,10 @@ const AiProviderPanel = () => {
         )}
 
         <div className="flex gap-2 flex-wrap">
-          <Button size="sm" variant="flat" onPress={() => handleEdit(p)}>
+          <Button size="sm" onPress={() => handleEdit(p)}>
             {t<string>("common.action.edit")}
           </Button>
-          <Button
-            isLoading={testing.has(p.id)}
-            size="sm"
-            variant="flat"
-            onPress={() => handleTest(p.id)}
-          >
+          <Button isLoading={testing.has(p.id)} size="sm" onPress={() => handleTest(p.id)}>
             {testing.has(p.id)
               ? t<string>("aiProvider.testing")
               : t<string>("aiProvider.testConnection")}
@@ -332,17 +309,15 @@ const AiProviderPanel = () => {
             <Button
               isLoading={loadingModels[p.id]}
               size="sm"
-              variant="flat"
               onPress={() => handleLoadModels(p.id)}
             >
               {t<string>("aiProvider.loadModels")}
             </Button>
           )}
           <Button
-            color="danger"
+            intent="danger"
             size="sm"
             startContent={<AiOutlineDelete />}
-            variant="flat"
             onPress={() => handleDelete(p.id)}
           >
             {t<string>("common.action.delete")}
@@ -354,180 +329,191 @@ const AiProviderPanel = () => {
 
   return (
     <>
-      <Table removeWrapper>
+      <Table
+        removeWrapper
+        aria-label={t<string>("aiProvider.title")}
+        classNames={{
+          base: "min-w-0 overflow-x-auto",
+          table: "max-sm:table-fixed",
+          tr: "max-sm:grid max-sm:grid-cols-1",
+          td: "max-sm:px-1",
+        }}
+      >
         <TableHeader>
-          <TableColumn width={200}>{t<string>("aiProvider.title")}</TableColumn>
-          <TableColumn>&nbsp;</TableColumn>
+          <TableColumn className="sm:w-[200px]">{t<string>("aiProvider.title")}</TableColumn>
+          <TableColumn className="max-sm:sr-only">&nbsp;</TableColumn>
         </TableHeader>
         <TableBody>
-          {providers.map((p) => (
-            <TableRow key={p.id} className="hover:bg-[var(--bakaui-overlap-background)]">
+          {[
+            ...providers.map((p) => (
+              <TableRow key={p.id} className="hover:bg-[var(--bk-raised)]">
+                <TableCell>
+                  <div className="break-all font-medium">{p.name}</div>
+                </TableCell>
+                <TableCell>{renderProviderRow(p)}</TableCell>
+              </TableRow>
+            )),
+            <TableRow key="create" className="hover:bg-[var(--bk-raised)]">
               <TableCell>
-                <div className="flex items-center font-medium">{p.name}</div>
+                <Button
+                  intent="primary"
+                  size="sm"
+                  startContent={<AiOutlinePlus />}
+                  onPress={handleAdd}
+                >
+                  {t<string>("aiProvider.add")}
+                </Button>
               </TableCell>
-              <TableCell>{renderProviderRow(p)}</TableCell>
-            </TableRow>
-          ))}
-          <TableRow className="hover:bg-[var(--bakaui-overlap-background)]">
-            <TableCell>
-              <Button
-                color="primary"
-                size="sm"
-                startContent={<AiOutlinePlus />}
-                onPress={handleAdd}
-              >
-                {t<string>("aiProvider.add")}
-              </Button>
-            </TableCell>
-            <TableCell>&nbsp;</TableCell>
-          </TableRow>
+              <TableCell className="max-sm:sr-only">&nbsp;</TableCell>
+            </TableRow>,
+          ]}
         </TableBody>
       </Table>
 
-      <Modal isOpen={isOpen} scrollBehavior="inside" size="3xl" onClose={onClose}>
-        <ModalContent>
-          <ModalHeader>
-            {isEditMode ? t<string>("aiProvider.edit") : t<string>("aiProvider.add")}
-          </ModalHeader>
-          <ModalBody>
-            {editing && (
-              <div className="flex flex-col gap-3">
-                {/* Row 1: Kind + Name */}
-                <div className="grid grid-cols-2 gap-3">
-                  <Select
-                    isRequired
-                    dataSource={kinds.map((k) => ({ label: k.displayName, value: String(k.kind) }))}
-                    label={t<string>("aiProvider.kind")}
-                    selectedKeys={editing.kind ? [String(editing.kind)] : []}
-                    size="sm"
-                    onSelectionChange={(keys) => {
-                      const v = Array.from(keys)[0];
-
-                      if (v) handleKindChange(Number(v));
-                    }}
-                  />
-                  <Input
-                    isRequired
-                    label={t<string>("aiProvider.name")}
-                    size="sm"
-                    value={editing.name ?? ""}
-                    onValueChange={(v) => setEditing({ ...editing, name: v })}
-                  />
-                </div>
-
-                {/* Row 2: Endpoint + API Key */}
-                <div className="grid grid-cols-2 gap-3">
-                  <Input
-                    isRequired={editingKi?.requiresEndpoint}
-                    label={t<string>("aiProvider.endpoint")}
-                    placeholder={editingKi?.defaultEndpoint ?? ""}
-                    size="sm"
-                    value={editing.endpoint ?? ""}
-                    onValueChange={(v) => setEditing({ ...editing, endpoint: v })}
-                  />
-                  <Input
-                    isRequired={editingKi?.requiresApiKey}
-                    label={t<string>("aiProvider.apiKey")}
-                    size="sm"
-                    type="password"
-                    value={editing.apiKey ?? ""}
-                    onValueChange={(v) => setEditing({ ...editing, apiKey: v })}
-                  />
-                </div>
-
-                {/* Row 3: Capabilities */}
-                <div className="flex items-center gap-6">
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      isSelected={editing.isEnabled ?? true}
-                      size="sm"
-                      onValueChange={(v) => setEditing({ ...editing, isEnabled: v })}
-                    />
-                    <span className="text-sm">{t<string>("common.enabled")}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      isDisabled={!editingSupportsLlm}
-                      isSelected={editing.llmEnabled ?? false}
-                      size="sm"
-                      onValueChange={(v) => setEditing({ ...editing, llmEnabled: v })}
-                    />
-                    <span className="text-sm">{t<string>("aiProvider.useForLlm")}</span>
-                    {!editingSupportsLlm && (
-                      <span className="text-xs text-default-400">
-                        ({t<string>("aiProvider.notSupportedByKind")})
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      isDisabled={!editingSupportsAigc}
-                      isSelected={editing.aigcEnabled ?? false}
-                      size="sm"
-                      onValueChange={(v) => setEditing({ ...editing, aigcEnabled: v })}
-                    />
-                    <span className="text-sm">{t<string>("aiProvider.useForAigc")}</span>
-                    {!editingSupportsAigc && (
-                      <span className="text-xs text-default-400">
-                        ({t<string>("aiProvider.notSupportedByKind")})
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* AIGC config (only visible if AIGC capability enabled) */}
-                {editing.aigcEnabled && editingSupportsAigc && (
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="text-xs text-default-500">
-                        {t<string>("aiProvider.aigcConfigJson")}
-                        <span className="ml-2 text-default-400">
-                          {t<string>("aiProvider.aigcConfigJsonHelp")}
-                        </span>
-                      </div>
-                      <Button
-                        size="sm"
-                        startContent={<AiOutlineUpload />}
-                        variant="flat"
-                        onPress={() => aigcFileInputRef.current?.click()}
-                      >
-                        {t<string>("aiProvider.uploadJson")}
-                      </Button>
-                      <input
-                        ref={aigcFileInputRef}
-                        accept="application/json,.json"
-                        className="hidden"
-                        type="file"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-
-                          if (f) handleUploadAigcConfig(f);
-                          e.target.value = "";
-                        }}
-                      />
-                    </div>
-                    <JsonEditor
-                      key={`aigc-config-${editing.kind ?? 0}-${editing.id ?? "new"}`}
-                      sampleBody={aigcSample?.body}
-                      sampleHeader={aigcSample?.header}
-                      value={editing.aigcConfigJson ?? ""}
-                      onChange={(v) => setEditing({ ...editing, aigcConfigJson: v })}
-                    />
-                  </div>
-                )}
+      {/* Providers can also be edited from a separately mounted parser dialog. */}
+      <BakaUIProvider
+        inheritHeroUI
+        locale={i18n.language.startsWith("en") ? "en" : "cn"}
+        theme={isDarkMode ? "dark" : "light"}
+      >
+        <Modal
+          footer={
+            <>
+              <Button intent="ghost" onPress={onClose}>
+                {t<string>("common.action.cancel")}
+              </Button>
+              <Button intent="primary" onPress={handleSave}>
+                {t<string>("common.action.save")}
+              </Button>
+            </>
+          }
+          size="3xl"
+          title={isEditMode ? t<string>("aiProvider.edit") : t<string>("aiProvider.add")}
+          visible={isOpen}
+          onClose={onClose}
+        >
+          {editing && (
+            <div className="flex flex-col gap-3">
+              {/* Row 1: Kind + Name */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Select
+                  isRequired
+                  label={t<string>("aiProvider.kind")}
+                  options={kinds.map((k) => ({ label: k.displayName, value: String(k.kind) }))}
+                  value={editing.kind ? String(editing.kind) : ""}
+                  onValueChange={(v) => {
+                    if (v) handleKindChange(Number(v));
+                  }}
+                />
+                <Input
+                  isRequired
+                  label={t<string>("aiProvider.name")}
+                  value={editing.name ?? ""}
+                  onValueChange={(v) => setEditing({ ...editing, name: v })}
+                />
               </div>
-            )}
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="flat" onPress={onClose}>
-              {t<string>("common.action.cancel")}
-            </Button>
-            <Button color="primary" onPress={handleSave}>
-              {t<string>("common.action.save")}
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+
+              {/* Row 2: Endpoint + API Key */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input
+                  isRequired={editingKi?.requiresEndpoint}
+                  label={t<string>("aiProvider.endpoint")}
+                  placeholder={editingKi?.defaultEndpoint ?? ""}
+                  value={editing.endpoint ?? ""}
+                  onValueChange={(v) => setEditing({ ...editing, endpoint: v })}
+                />
+                <Input
+                  isRequired={editingKi?.requiresApiKey}
+                  label={t<string>("aiProvider.apiKey")}
+                  type="password"
+                  value={editing.apiKey ?? ""}
+                  onValueChange={(v) => setEditing({ ...editing, apiKey: v })}
+                />
+              </div>
+
+              {/* Row 3: Capabilities */}
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <Switch
+                    isSelected={editing.isEnabled ?? true}
+                    onValueChange={(v) => setEditing({ ...editing, isEnabled: v })}
+                  >
+                    {t<string>("common.enabled")}
+                  </Switch>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Switch
+                    isDisabled={!editingSupportsLlm}
+                    isSelected={editing.llmEnabled ?? false}
+                    onValueChange={(v) => setEditing({ ...editing, llmEnabled: v })}
+                  >
+                    {t<string>("aiProvider.useForLlm")}
+                  </Switch>
+                  {!editingSupportsLlm && (
+                    <span className="text-xs text-default-400">
+                      ({t<string>("aiProvider.notSupportedByKind")})
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Switch
+                    isDisabled={!editingSupportsAigc}
+                    isSelected={editing.aigcEnabled ?? false}
+                    onValueChange={(v) => setEditing({ ...editing, aigcEnabled: v })}
+                  >
+                    {t<string>("aiProvider.useForAigc")}
+                  </Switch>
+                  {!editingSupportsAigc && (
+                    <span className="text-xs text-default-400">
+                      ({t<string>("aiProvider.notSupportedByKind")})
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* AIGC config (only visible if AIGC capability enabled) */}
+              {editing.aigcEnabled && editingSupportsAigc && (
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <div className="text-xs text-default-500">
+                      {t<string>("aiProvider.aigcConfigJson")}
+                      <span className="ml-2 text-default-400">
+                        {t<string>("aiProvider.aigcConfigJsonHelp")}
+                      </span>
+                    </div>
+                    <Button
+                      size="sm"
+                      startContent={<AiOutlineUpload />}
+                      onPress={() => aigcFileInputRef.current?.click()}
+                    >
+                      {t<string>("aiProvider.uploadJson")}
+                    </Button>
+                    <input
+                      ref={aigcFileInputRef}
+                      accept="application/json,.json"
+                      className="hidden"
+                      type="file"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+
+                        if (f) handleUploadAigcConfig(f);
+                        e.target.value = "";
+                      }}
+                    />
+                  </div>
+                  <JsonEditor
+                    key={`aigc-config-${editing.kind ?? 0}-${editing.id ?? "new"}`}
+                    sampleBody={aigcSample?.body}
+                    sampleHeader={aigcSample?.header}
+                    value={editing.aigcConfigJson ?? ""}
+                    onChange={(v) => setEditing({ ...editing, aigcConfigJson: v })}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </Modal>
+      </BakaUIProvider>
     </>
   );
 };

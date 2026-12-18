@@ -1,0 +1,36 @@
+.bk-root .bk-interaction {
+  min-width: 0;
+  width: min(100%, 620px);
+  padding: var(--bk-step-5);
+  color: var(--bk-ink);
+  border-radius: var(--bk-radius-lg);
+  border: 1px solid var(--bk-line);
+  background: var(--bk-surface);
+}
+.bk-root .bk-interaction h3 {
+  font-size: 1.15em;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.bk-root .bk-interaction p {
+  font-size: 13px;
+  color: var(--bk-muted);
+  margin-top: var(--bk-step-5);
+}
+.bk-root .bk-examples {
+  display: grid;
+  gap: var(--bk-inset);
+  margin-top: var(--bk-step-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+.bk-root .bk-examples-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--bk-gap);
+}
+.bk-root .bk-examples-options {
+  display: grid;
+  gap: var(--bk-gap);
+  grid-template-columns: minmax(0, 1fr);
+}

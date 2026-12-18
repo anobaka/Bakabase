@@ -11,7 +11,8 @@ import { useValueScopePriority } from "@/components/Property/ScopePriority/useSc
 
 import { createScopePreferenceLookup, resolveScopedValue } from "@/core/models/Resource";
 import { PropertyPool, ReservedProperty } from "@/sdk/constants";
-import { Button, Card, CardBody, Textarea } from "@/components/bakaui";
+import { Card, CardBody } from "@/components/bakaui";
+import { Button, Textarea } from "@/components/bakaui-next/base";
 import { useResourceApi } from "@/features/management/resourceContext";
 import { serializeStandardValue } from "@/components/StandardValue";
 import { StandardValueType } from "@/sdk/constants";
@@ -82,13 +83,13 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
         <Card
           isPressable
           aria-label={t<string>("common.label.introduction")}
-          className="w-full cursor-pointer border border-default-200/70 bg-default-50/50 text-left transition-colors hover:bg-default-100/70"
+          className="bk-intro-card w-full cursor-pointer border border-default-200/70 bg-default-50/50 text-left transition-colors hover:bg-default-100/70"
           radius="lg"
           shadow="none"
           onPress={handleOpenDrawer}
         >
           <CardBody className="gap-1.5 p-3">
-            <div className="flex items-center gap-2 text-xs font-medium text-default-500">
+            <div className="bk-intro-label flex items-center gap-2 text-xs font-medium text-default-500">
               <FileTextOutlined aria-hidden className="text-default-400" />
               <span className="flex-1">{t<string>("common.label.introduction")}</span>
               {isTruncated && (
@@ -100,14 +101,14 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
             </div>
             <div
               dangerouslySetInnerHTML={{ __html: introduction }}
-              className={`${contentClassName} line-clamp-2`}
+              className={`bk-intro-content ${contentClassName} line-clamp-2`}
             />
           </CardBody>
         </Card>
       ) : (
         <button
           aria-label={t<string>("common.label.introduction")}
-          className="flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-default-300/70 px-3 py-2 text-left text-xs text-default-400 transition-colors hover:border-primary/60 hover:bg-default-50/70 hover:text-default-700"
+          className="bk-intro-empty flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-default-300/70 px-3 py-2 text-left text-xs text-default-400 transition-colors hover:border-primary/60 hover:bg-default-50/70 hover:text-default-700"
           type="button"
           onClick={handleOpenDrawer}
         >
@@ -128,7 +129,7 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
           setIsEditing(false);
         }}
       >
-        <DrawerContent>
+        <DrawerContent className="bk-root bk-workspace bk-dialog" data-bk-density="standard" data-bk-host="" data-bk-theme="app">
           <DrawerHeader>
             <div className="flex items-center gap-2">
               <FileTextOutlined />
@@ -149,7 +150,7 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
                 <div className="flex gap-2 justify-end">
                   <Button
                     size="sm"
-                    variant="light"
+                    intent="ghost"
                     onPress={() => {
                       setIsEditing(false);
                       setEditValue(introduction || "");
@@ -157,7 +158,7 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
                   >
                     {t("common.action.cancel")}
                   </Button>
-                  <Button color="primary" isLoading={isSaving} size="sm" onPress={handleSave}>
+                  <Button intent="primary" isLoading={isSaving} size="sm" onPress={handleSave}>
                     {t("common.action.save")}
                   </Button>
                 </div>
@@ -176,10 +177,9 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
                 )}
                 <div className="flex justify-end border-t border-default-200 pt-3">
                   <Button
-                    color="primary"
+                    intent="primary"
                     size="sm"
                     startContent={<EditOutlined />}
-                    variant="flat"
                     onPress={() => {
                       setEditValue(introduction || "");
                       setIsEditing(true);

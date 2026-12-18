@@ -17,14 +17,15 @@ import { ErrorBoundary } from "@/components/Error";
 import BApi from "@/sdk/BApi";
 import { buildLogger } from "@/components/utils";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
+import { BakaUIProvider } from "@/components/bakaui-next";
 import { Modal } from "@/components/bakaui";
 import { UpdateRestartOverlay } from "@/components/UpdateRestart";
 
 const log = buildLogger("BasicLayout");
 
 export default function BasicLayout({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation();
-  const { createPortal } = useBakabaseContext();
+  const { t, i18n } = useTranslation();
+  const { createPortal, isDarkMode } = useBakabaseContext();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -47,7 +48,12 @@ export default function BasicLayout({ children }: { children: React.ReactNode })
   return (
     <TourProvider steps={[]}>
       <ErrorBoundary>
-        <div className={styles.insideWorld}>
+        <BakaUIProvider
+          inheritHeroUI
+          className={`bk-workspace ${styles.insideWorld}`}
+          locale={i18n?.language?.startsWith("en") ? "en" : "cn"}
+          theme={isDarkMode ? "dark" : "light"}
+        >
           <UpdateRestartOverlay />
           {/* Dialogs the app opens by itself. They take the screen one at a time, in the
               order startupQueue defines (the dashboard's welcome takes part too). */}
@@ -57,7 +63,7 @@ export default function BasicLayout({ children }: { children: React.ReactNode })
           <ResourceMovePanelRoute />
           <PageNav />
           <div className={`${styles.main} pt-2 pb-2 pr-2`}>{children}</div>
-        </div>
+        </BakaUIProvider>
       </ErrorBoundary>
     </TourProvider>
   );

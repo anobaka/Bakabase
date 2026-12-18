@@ -1,0 +1,38 @@
+.bk-settings-page .bk-backup-help,
+.bk-root.bk-backup-modal .bk-backup-help {
+  color: var(--bk-muted);
+  line-height: 1.6;
+}
+.bk-settings-page .bk-backup-field {
+  width: 10rem;
+  max-width: 100%;
+  min-width: 0;
+}
+.bk-settings-page .bk-backup-control {
+  min-height: var(--bk-field-height);
+  border: 1px solid var(--bk-field-border);
+  border-radius: var(--bk-radius);
+  background: var(--bk-bg);
+  box-shadow: none;
+}
+.bk-settings-page .bk-backup-control:focus-within {
+  border-color: var(--bk-focus);
+  outline: 2px solid var(--bk-focus);
+  outline-offset: 1px;
+}
+.bk-settings-page .bk-backup-field[data-invalid="true"] .bk-backup-control {
+  border-color: var(--bk-danger);
+}
+.bk-settings-page .bk-backup-value {
+  color: var(--bk-ink);
+  font-size: var(--bk-body);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: 0 solid transparent;
+}
+.bk-root.bk-backup-modal .bk-btn {
+  white-space: normal;
+  line-height: 1.3;
+  min-height: var(--bk-height);
+  height: auto;
+}

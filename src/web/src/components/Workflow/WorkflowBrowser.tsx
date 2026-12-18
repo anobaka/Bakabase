@@ -44,15 +44,15 @@ import {
   AccordionItem,
   Button,
   Chip,
-  Input,
   Modal,
   Select,
   Spinner,
-  Switch,
   Tab,
   Tabs,
   toast,
 } from "@/components/bakaui";
+import { NavigationIcon } from "@/components/bakaui-next/workspace";
+import { Button as ToolButton, Input, Switch } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 
 type WorkflowVm =
@@ -290,23 +290,30 @@ const WorkflowBrowser: React.FC<WorkflowBrowserProps> = ({
 
   return (
     <div
-      className={`flex min-w-0 flex-col gap-3 ${embedded ? "p-1" : "p-4"}`}
+      className={`flex min-w-0 flex-col gap-3 ${embedded ? "p-1" : "bk-page bk-tool-page"}`}
       data-workflow-browser
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold">{t<string>("workflow.title")}</h2>
+        <h2 className="bk-page-heading flex items-center gap-2">
+          {!embedded && <NavigationIcon name="tools" />}
+          {t<string>("workflow.title")}
+        </h2>
         <HelpCenterButton topic="workflow" />
-        <Button color="primary" size="sm" startContent={<PlusCircleOutlined />} onPress={handleAdd}>
+        <ToolButton
+          intent="primary"
+          size="sm"
+          startContent={<PlusCircleOutlined />}
+          onPress={handleAdd}
+        >
           {t<string>("workflow.action.add")}
-        </Button>
-        <Button
+        </ToolButton>
+        <ToolButton
           size="sm"
           startContent={<ThunderboltOutlined />}
-          variant="flat"
           onPress={handleAddFromTemplate}
         >
           {t<string>("workflow.templates.title")}
-        </Button>
+        </ToolButton>
       </div>
       {triggerFilter && !triggerKind && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-default-500">
@@ -315,12 +322,12 @@ const WorkflowBrowser: React.FC<WorkflowBrowserProps> = ({
               name: triggerDisplayName(t, triggerFilter, triggerNameByKind.get(triggerFilter)),
             })}
           </Chip>
-          <Button size="sm" variant="light" onPress={clearTriggerFilter}>
+          <ToolButton intent="ghost" size="sm" onPress={clearTriggerFilter}>
             {t("workflow.filter.clear")}
-          </Button>
+          </ToolButton>
         </div>
       )}
-      <div className="grid grid-cols-1 gap-3 rounded-xl bg-default-50 p-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="bk-page-surface grid grid-cols-1 items-end gap-3 rounded-xl bg-default-50 p-3 sm:grid-cols-2 xl:grid-cols-4">
         <Select
           aria-label={t("workflow.browser.filter.source")}
           label={t("workflow.browser.filter.source")}
@@ -379,14 +386,11 @@ const WorkflowBrowser: React.FC<WorkflowBrowserProps> = ({
         </Select>
         <Input
           aria-label={t("workflow.browser.filter.keyword")}
-          label={t("workflow.browser.filter.keyword")}
-          labelPlacement="outside"
           className="min-w-0"
-          variant="bordered"
-          size="sm"
+          label={t("workflow.browser.filter.keyword")}
+          placeholder={t("workflow.browser.filter.keywordHint")}
           type="search"
           value={keyword}
-          placeholder={t("workflow.browser.filter.keywordHint")}
           onValueChange={setKeyword}
         />
         <Select
@@ -407,6 +411,7 @@ const WorkflowBrowser: React.FC<WorkflowBrowserProps> = ({
       </div>
       <Tabs
         aria-label={t("workflow.sections.label")}
+        classNames={{ tabList: "max-sm:flex-wrap", tab: "max-sm:w-auto max-sm:flex-1" }}
         selectedKey={section}
         onSelectionChange={(key) => setSelection({ filter: triggerFilter, section: String(key) })}
       >
@@ -431,9 +436,9 @@ const WorkflowBrowser: React.FC<WorkflowBrowserProps> = ({
       {triggersFailed && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-warning-600" role="alert">
           <span>{t("workflow.list.triggersFailed")}</span>
-          <Button size="sm" variant="light" onPress={() => void reloadTriggers()}>
+          <ToolButton intent="ghost" size="sm" onPress={() => void reloadTriggers()}>
             {t("workflow.diagnostics.retry")}
-          </Button>
+          </ToolButton>
         </div>
       )}
       {loading ? (
@@ -442,26 +447,21 @@ const WorkflowBrowser: React.FC<WorkflowBrowserProps> = ({
         </div>
       ) : loadFailed ? (
         <div
-          className="flex flex-col items-center gap-3 py-12 text-sm text-default-500"
+          className="bk-tool-empty bk-page-surface flex flex-col items-center gap-3 p-3 py-12 text-sm text-default-500"
           role="alert"
         >
           <p>{t("workflow.list.loadFailed")}</p>
-          <Button
-            size="sm"
-            startContent={<ReloadOutlined />}
-            variant="flat"
-            onPress={() => void load()}
-          >
+          <ToolButton size="sm" startContent={<ReloadOutlined />} onPress={() => void load()}>
             {t("workflow.diagnostics.retry")}
-          </Button>
+          </ToolButton>
         </div>
       ) : displayedWorkflows.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 py-12 text-sm text-default-500">
+        <div className="bk-tool-empty bk-page-surface flex flex-col items-center gap-3 p-3 py-12 text-sm text-default-500">
           <p>{t(`workflow.sections.${section}Empty`)}</p>
           {section === "custom" && (
-            <Button size="sm" variant="flat" onPress={handleAddFromTemplate}>
+            <ToolButton size="sm" onPress={handleAddFromTemplate}>
               {t("workflow.templates.title")}
-            </Button>
+            </ToolButton>
           )}
         </div>
       ) : (
@@ -480,17 +480,16 @@ const WorkflowBrowser: React.FC<WorkflowBrowserProps> = ({
             return (
               <div
                 key={wf.id}
-                className="border border-default-200 rounded-lg p-3 flex flex-wrap items-center gap-3"
+                className="bk-page-surface border border-default-200 rounded-lg p-3 flex flex-wrap items-center gap-3"
                 data-workflow-id={wf.id}
               >
                 <Switch
                   aria-label={t("workflow.field.enabled")}
                   isSelected={wf.enabled}
-                  size="sm"
                   onValueChange={(v) => handleToggleEnabled(wf, v)}
                 />
 
-                <div className="flex-1 min-w-0 flex flex-col gap-1">
+                <div className="flex min-w-0 basis-56 grow flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <span className="font-medium truncate">{workflowLabel(wf, t)}</span>
                     <WorkflowTriggerBadge
@@ -558,7 +557,7 @@ const WorkflowBrowser: React.FC<WorkflowBrowserProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1">
-                  <Button
+                  <ToolButton
                     aria-label={t(
                       managedRun
                         ? (runEntry?.labelKey ?? "workflow.entry.managed")
@@ -566,9 +565,9 @@ const WorkflowBrowser: React.FC<WorkflowBrowserProps> = ({
                           ? "workflow.diagnostics.configure"
                           : "workflow.manualRun.tooltip",
                     )}
-                    color="primary"
+                    intent="ghost"
                     isDisabled={!triggerByKind.has(wf.triggerKind) || (managedRun && !runEntry)}
-                    isIconOnly={!managedRun && !needsConfiguration}
+                    iconOnly={!managedRun && !needsConfiguration}
                     size="sm"
                     title={t<string>(
                       managedRun
@@ -577,7 +576,6 @@ const WorkflowBrowser: React.FC<WorkflowBrowserProps> = ({
                           ? "workflow.diagnostics.configure"
                           : "workflow.manualRun.tooltip",
                     )}
-                    variant="light"
                     onPress={() => handleRun(wf)}
                   >
                     {managedRun ? (
@@ -589,28 +587,28 @@ const WorkflowBrowser: React.FC<WorkflowBrowserProps> = ({
                     )}
                     {managedRun && t(runEntry?.labelKey ?? "workflow.entry.managed")}
                     {needsConfiguration && t("workflow.diagnostics.configure")}
-                  </Button>
-                  <Button
-                    isIconOnly
+                  </ToolButton>
+                  <ToolButton
+                    iconOnly
                     aria-label={t<string>("workflow.runs.openTooltip")}
+                    intent="ghost"
                     size="sm"
                     title={t<string>("workflow.runs.openTooltip")}
-                    variant="light"
                     onPress={() => setRunsDrawerFor(wf)}
                   >
                     <HistoryOutlined className="text-lg" />
-                  </Button>
-                  <Button
-                    isIconOnly
+                  </ToolButton>
+                  <ToolButton
+                    iconOnly
                     aria-label={t(
                       wf.isBuiltin ? "workflow.templates.configure" : "workflow.action.edit",
                     )}
+                    intent="ghost"
                     size="sm"
-                    variant="light"
                     onPress={() => handleEdit(wf)}
                   >
                     <EditOutlined className="text-lg" />
-                  </Button>
+                  </ToolButton>
                   {!wf.isBuiltin && (
                     <Button
                       isIconOnly

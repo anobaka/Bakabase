@@ -1,3 +1,4 @@
+import type * as HeroUI from "@heroui/react";
 import type { SourceRevisionOptions, SourceRevisionPreview } from "../sourceRevisionApi";
 
 import { Children, type ReactElement, type ReactNode } from "react";
@@ -21,7 +22,8 @@ vi.mock("../../MethodPreparation", () => ({
   ),
 }));
 vi.mock("@/components/ThirdPartyIcon", () => ({ default: () => <svg aria-hidden /> }));
-vi.mock("@heroui/react", () => ({ SelectItem: () => null }));
+vi.mock("@heroui/react", async (importOriginal) => ({
+  Button: (await importOriginal<typeof HeroUI>()).Button, SelectItem: () => null }));
 vi.mock("@/components/bakaui", () => ({
   Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
   Button: ({

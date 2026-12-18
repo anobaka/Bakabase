@@ -16,7 +16,8 @@ import { folderName, segmentsOf } from "../../utils/markByExample";
 
 import { relativeTo, samePath, shortLocation } from "./model";
 
-import { Button, Chip, Input, Spinner } from "@/components/bakaui";
+import { Spinner } from "@/components/bakaui";
+import { Button, Chip, Input } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 import { IwFsType } from "@/sdk/constants";
 
@@ -186,7 +187,7 @@ export default function FolderPicker({
       size="lg"
       onClose={onCancel}
     >
-      <DrawerContent>
+      <DrawerContent className="bk-root bk-workspace bk-dialog" data-bk-density="standard" data-bk-host="" data-bk-theme="app">
         <DrawerHeader className="border-b border-divider pr-12 [overflow-wrap:anywhere]">
           {source
             ? t("pathMarkCopy.source.title")
@@ -202,7 +203,6 @@ export default function FolderPicker({
             isClearable
             aria-label={t<string>("pathMarkCopy.search")}
             placeholder={t<string>("pathMarkCopy.search")}
-            size="sm"
             startContent={<LuSearch aria-hidden />}
             value={query}
             onClear={() => setQuery("")}
@@ -233,15 +233,15 @@ export default function FolderPicker({
                 >
                   {canExpand ? (
                     <Button
-                      isIconOnly
+                      iconOnly
                       aria-expanded={open}
                       aria-label={t<string>(
                         open ? "pathMarkCopy.collapse" : "pathMarkCopy.expand",
                         { path },
                       )}
-                      className="w-6 min-w-6"
+                      className="!w-6"
                       size="sm"
-                      variant="light"
+                      intent="ghost"
                       onPress={() => toggle(path)}
                     >
                       {open ? <LuChevronDown aria-hidden /> : <LuChevronRight aria-hidden />}
@@ -251,12 +251,11 @@ export default function FolderPicker({
                   )}
                   <Button
                     aria-pressed={chosen}
-                    className="h-9 min-w-0 flex-1 justify-start gap-2 px-2 text-[13px]"
-                    color={chosen ? "primary" : "default"}
+                    className="!h-9 min-w-0 flex-1 !justify-start !px-2 aria-pressed:!text-[var(--bk-accent)]"
                     isDisabled={busy || (source && samePath(target, path))}
                     size="sm"
                     title={path}
-                    variant="light"
+                    intent="ghost"
                     onPress={() => {
                       setFocus(path);
                       setError(false);
@@ -274,7 +273,7 @@ export default function FolderPicker({
                           : shortLocation(target, path)}
                     </span>
                     {count != null && (
-                      <Chip className="shrink-0" size="sm" variant="flat">
+                      <Chip className="shrink-0">
                         {t("pathMarkCopy.source.count", { count })}
                       </Chip>
                     )}
@@ -294,14 +293,14 @@ export default function FolderPicker({
               <p className="p-3 text-sm text-default-500">{t("pathMarkCopy.notFound")}</p>
             )}
             {tree.more && (
-              <Button fullWidth size="sm" variant="light" onPress={tree.loadMore}>
+              <Button className="!w-full" size="sm" intent="ghost" onPress={tree.loadMore}>
                 {t("pathMarkCopy.more")}
               </Button>
             )}
             {tree.failed && (
               <div className="text-sm text-danger">
                 {t("pathMarkCopy.folderError")}{" "}
-                <Button size="sm" variant="light" onPress={tree.retry}>
+                <Button size="sm" intent="ghost" onPress={tree.retry}>
                   {t("common.action.retry")}
                 </Button>
               </div>
@@ -326,11 +325,11 @@ export default function FolderPicker({
               </p>
             )}
           </div>
-          <Button isDisabled={busy} size="sm" variant="light" onPress={onCancel}>
+          <Button isDisabled={busy} size="sm" intent="ghost" onPress={onCancel}>
             {t("common.action.cancel")}
           </Button>
           <Button
-            color="primary"
+            intent="primary"
             isDisabled={
               !focus || (source ? samePath(target, focus) : relativeTo(target, focus) === undefined)
             }

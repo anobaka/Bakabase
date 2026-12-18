@@ -5,13 +5,13 @@ import { useTranslation } from "react-i18next";
 import { AiOutlinePlusCircle } from "react-icons/ai";
 
 import OperationCard from "@/components/FileNameModifier/OperationCard";
-import { Button } from "@/components/bakaui";
 import {
   FileNameModifierCaseType,
   FileNameModifierFileNameTarget,
   FileNameModifierOperationType,
   FileNameModifierPosition,
 } from "@/sdk/constants";
+import { Button } from "@/components/bakaui-next/base";
 
 interface Props {
   value: FsFileNameOpConfig;
@@ -42,7 +42,8 @@ const ConfigForm: React.FC<Props> = ({ value, onChange }) => {
   const { t } = useTranslation();
   const ops = value.operations ?? [];
 
-  const setOps = (operations: FileNameModifierOperationModel[]) => onChange({ ...value, operations });
+  const setOps = (operations: FileNameModifierOperationModel[]) =>
+    onChange({ ...value, operations });
 
   return (
     <div className="flex flex-col gap-2">
@@ -59,7 +60,6 @@ const ConfigForm: React.FC<Props> = ({ value, onChange }) => {
       <Button
         size="sm"
         startContent={<AiOutlinePlusCircle />}
-        variant="flat"
         onPress={() => setOps([...ops, newOperation()])}
       >
         {t<string>("workflow.activity.fsFileNameOp.addOperation")}

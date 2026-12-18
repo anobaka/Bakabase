@@ -7,10 +7,11 @@ import type {
 } from "./components/SyncLinksDiagram";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button, PageHeader } from "@/components/bakaui-next";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
-import { AiOutlineLoading3Quarters, AiOutlineReload, AiOutlineSync } from "react-icons/ai";
+import { AiOutlineLoading3Quarters, AiOutlineReload } from "react-icons/ai";
 
 import { dataSyncApi } from "./api";
 import { readDataSyncQuery } from "./routes";
@@ -23,11 +24,9 @@ import { useElementWidth } from "./hooks/useElementWidth";
 import { overallStatus, pendingRequestsLine, waitingElsewhereLine } from "./viewModels";
 import AddLinkWizard from "./components/AddLinkWizard";
 import {
-  buttonClass,
   DataSyncConfirmDialog,
   DataSyncErrorNotice,
   panelClass,
-  primaryClass,
   SectionHeading,
   StatusDot,
   syncText,
@@ -51,7 +50,6 @@ import { useEscapeKey } from "@/features/federation/map/useEscapeKey";
 import { useMediaQuery } from "@/features/federation/map/useMediaQuery";
 import HelpCenterButton from "@/components/HelpCenter/HelpCenterButton";
 import { RemoteAccessMode } from "@/sdk/constants";
-import { Button } from "@/components/bakaui";
 
 /**
  * The data sync page, under System: every device this one syncs definitions with, drawn first,
@@ -324,68 +322,65 @@ function DataSync() {
   return (
     <div
       ref={page}
-      className="mx-auto flex max-w-[1500px] flex-col gap-4 p-4 sm:p-6"
+      className="bk-page flex max-w-[1500px] flex-col gap-4"
       data-testid="data-sync-page"
     >
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-primary-700">{t("federation.mode")}</p>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold">
-            <AiOutlineSync aria-hidden />
-            {t("dataSync.title")}
-            <HelpCenterButton section="dataSync" topic="multiDevice" />
-          </h1>
-          <p className="mt-2 max-w-3xl text-sm text-default-500">{t("dataSync.description")}</p>
-          {status && (
-            <p
-              className={`mt-1 flex items-start gap-2 text-sm ${toneText[status.tone]}`}
-              data-testid="data-sync-overall-status"
-            >
-              <StatusDot tone={status.tone} />
-              <span>
-                {status.text}
-                {elsewhere ? ` · ${elsewhere}` : ""}
-              </span>
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            className={buttonClass}
-            disabled={actions.busy}
-            size="sm"
-            type="button"
-            variant="bordered"
-            onClick={() => void data.reload()}
-          >
-            <AiOutlineReload aria-hidden />
-            {t("dataSync.refresh")}
-          </Button>
-          {peers.some((peer) => peer.linkId !== undefined) && (
+      <PageHeader
+        icon="devices"
+        eyebrow={t("federation.mode")}
+        title={t("dataSync.title")}
+        titleEnd={<HelpCenterButton section="dataSync" topic="multiDevice" />}
+        description={
+          <>
+            <p className="max-w-3xl text-sm text-default-500">{t("dataSync.description")}</p>
+            {status && (
+              <p
+                className={`mt-1 flex items-start gap-2 text-sm ${toneText[status.tone]}`}
+                data-testid="data-sync-overall-status"
+              >
+                <StatusDot tone={status.tone} />
+                <span>
+                  {status.text}
+                  {elsewhere ? ` · ${elsewhere}` : ""}
+                </span>
+              </p>
+            )}
+          </>
+        }
+        actions={
+          <>
             <Button
-              className={buttonClass}
-              data-testid="data-sync-sync-all"
-              disabled={actions.busy}
+              isDisabled={actions.busy}
               size="sm"
               type="button"
-              variant="bordered"
-              onClick={() => void actions.run(() => dataSyncApi.syncNow(), ["dataSync"])}
+              onPress={() => void data.reload()}
             >
-              {t("dataSync.link.syncAll")}
+              <AiOutlineReload aria-hidden />
+              {t("dataSync.refresh")}
             </Button>
-          )}
-          <Button
-            className={primaryClass}
-            data-testid="data-sync-open-wizard"
-            size="sm"
-            type="button"
-            variant="bordered"
-            onClick={() => setWizard(true)}
-          >
-            {t("dataSync.wizard.open")}
-          </Button>
-        </div>
-      </header>
+            {peers.some((peer) => peer.linkId !== undefined) && (
+              <Button
+                data-testid="data-sync-sync-all"
+                isDisabled={actions.busy}
+                size="sm"
+                type="button"
+                onPress={() => void actions.run(() => dataSyncApi.syncNow(), ["dataSync"])}
+              >
+                {t("dataSync.link.syncAll")}
+              </Button>
+            )}
+            <Button
+              intent="primary"
+              data-testid="data-sync-open-wizard"
+              size="sm"
+              type="button"
+              onPress={() => setWizard(true)}
+            >
+              {t("dataSync.wizard.open")}
+            </Button>
+          </>
+        }
+      />
 
       {(overview?.restorePending || query.restore) && (
         <div ref={restoreSection}>
@@ -575,11 +570,9 @@ function DataSync() {
           <SectionHeading id="data-sync-definitions" title={t("dataSync.entity.title")}>
             <Button
               aria-expanded={definitions.open}
-              className={buttonClass}
               size="sm"
               type="button"
-              variant="bordered"
-              onClick={() => setDefinitions((current) => ({ ...current, open: !current.open }))}
+              onPress={() => setDefinitions((current) => ({ ...current, open: !current.open }))}
             >
               {t(definitions.open ? "dataSync.entity.hide" : "dataSync.entity.show")}
             </Button>

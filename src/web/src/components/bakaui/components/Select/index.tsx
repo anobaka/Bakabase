@@ -7,6 +7,8 @@ import type { ReactNode } from "react";
 import { Select as HeroSelect, SelectItem as HeroSelectItem } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 
+import { menuPopover } from "../../menuSlots";
+
 import { Chip } from "@/components/bakaui";
 
 type Data = {
@@ -75,13 +77,19 @@ const Select: React.FC<SelectProps> = ({ dataSource, ...props }) => {
       items={items}
       renderValue={renderValue}
       {...props}
+      popoverProps={menuPopover(props.popoverProps)}
     >
       {props.children ??
         ((data: Data) => {
           return (
             <HeroSelectItem
               key={data.value}
-              aria-label={data.label?.toString()}
+              aria-label={
+                data.textValue ??
+                (typeof data.label === "string" || typeof data.label === "number"
+                  ? String(data.label)
+                  : undefined)
+              }
               description={data.description}
               textValue={data.textValue ?? data.label?.toString()}
             >

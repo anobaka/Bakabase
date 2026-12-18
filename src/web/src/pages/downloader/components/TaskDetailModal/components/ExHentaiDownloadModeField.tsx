@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button, Checkbox } from "@/components/bakaui";
+import { Button } from "@/components/bakaui";
 import { ExHentaiDownloadMode } from "@/sdk/constants";
 import {
   exHentaiDownloadPolicyPatch,
@@ -10,6 +10,7 @@ import {
   type ExHentaiDownloadOptions,
   type ExHentaiDownloadPatch,
 } from "@/pages/downloader/exHentaiDownloadMode";
+import { Checkbox } from "@/components/bakaui-next/base";
 
 interface Props {
   appearance?: "card" | "plain";
@@ -28,6 +29,7 @@ export default function ExHentaiDownloadModeField({
   const mode = resolveExHentaiPolicyMode(options, isExistingTask);
   const preferTorrent = mode !== ExHentaiDownloadMode.Direct;
   const savedBtSelection = useRef({ save: !!options?.saveTorrentFile, download: true });
+
   if (preferTorrent) {
     savedBtSelection.current = {
       save: mode === ExHentaiDownloadMode.TorrentFile || !!options?.saveTorrentFile,
@@ -52,7 +54,6 @@ export default function ExHentaiDownloadModeField({
         <Checkbox
           className={checkboxClass}
           isSelected={preferTorrent}
-          size="sm"
           onValueChange={(value) => changePolicy(value)}
         >
           {t("downloader.policy.preferBt")}
@@ -65,17 +66,15 @@ export default function ExHentaiDownloadModeField({
         <div className="space-y-2 rounded-lg bg-default-50 p-3">
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             <Checkbox
-              isSelected={save}
               isDisabled={save && !download}
-              size="sm"
+              isSelected={save}
               onValueChange={(value) => changePolicy(true, value, download)}
             >
               {t("downloader.policy.saveTorrent")}
             </Checkbox>
             <Checkbox
-              isSelected={download}
               isDisabled={download && !save}
-              size="sm"
+              isSelected={download}
               onValueChange={(value) => changePolicy(true, save, value)}
             >
               {t("downloader.policy.downloadBt")}
@@ -95,9 +94,9 @@ export default function ExHentaiDownloadModeField({
             {t("downloader.policy.legacyNoFallback")}
           </p>
           <Button
+            color="warning"
             size="sm"
             variant="flat"
-            color="warning"
             onPress={() => changePolicy(preferTorrent)}
           >
             {t("downloader.policy.adoptFallback")}

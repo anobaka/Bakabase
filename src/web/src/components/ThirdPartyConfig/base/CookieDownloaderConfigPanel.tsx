@@ -5,7 +5,6 @@ import type { CookieValidatorTarget, ThirdPartyId } from "@/sdk/constants";
 
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Textarea } from "@heroui/react";
 
 import AccountsPanel, { type AccountField } from "./AccountsPanel";
 import ConfigurableThirdPartyPanel, { type ConfigFieldTab } from "./ConfigurableThirdPartyPanel";
@@ -13,7 +12,8 @@ import ProxyField from "./ProxyField";
 import { useAutoSaveToast } from "./useAutoSaveToast";
 import SourceDefaultDownloadPathField from "./SourceDefaultDownloadPathField";
 
-import { Chip, NumberInput, toast } from "@/components/bakaui";
+import { Textarea, Button } from "@/components/bakaui-next/base";
+import { NumberInput, toast } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 
 export enum CookieDownloaderConfigField {
@@ -152,12 +152,10 @@ export default function CookieDownloaderConfigPanel({
                     <div>{t<string>("thirdPartyConfig.field.namingConvention.description")}</div>
                     <div className="flex flex-wrap gap-1 mt-2">
                       {namingDefinition.namingFields.map((x, i) => (
-                        <Chip
+                        <Button
                           key={i}
-                          color="secondary"
                           size="sm"
-                          variant="flat"
-                          onClick={() =>
+                          onPress={() =>
                             saveAuto({
                               namingConvention:
                                 (options?.namingConvention || "") + `{${x.name || x.key}}`,
@@ -165,7 +163,7 @@ export default function CookieDownloaderConfigPanel({
                           }
                         >
                           {x.name || x.key}
-                        </Chip>
+                        </Button>
                       ))}
                     </div>
                   </div>
@@ -175,7 +173,6 @@ export default function CookieDownloaderConfigPanel({
               }
               label={t<string>("thirdPartyConfig.field.namingConvention.label")}
               placeholder={namingDefinition?.defaultConvention}
-              size="sm"
               value={options?.namingConvention || ""}
               onValueChange={(v) => saveAuto({ namingConvention: v })}
             />

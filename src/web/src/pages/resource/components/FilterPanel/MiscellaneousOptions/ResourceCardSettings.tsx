@@ -13,7 +13,8 @@ import useCardPropertyFont from "./useCardPropertyFont";
 import { useResourceSettings } from "./resourceSettingsState";
 import "./resourceCardSettings.scss";
 
-import { Accordion, AccordionItem, Button, ButtonGroup, Switch } from "@/components/bakaui";
+import { Accordion, AccordionItem } from "@/components/bakaui";
+import { Button, SegmentedControl, Switch } from "@/components/bakaui-next";
 import BusinessConstants from "@/components/BusinessConstants";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import PropertySelector from "@/components/PropertySelector";
@@ -50,7 +51,7 @@ function Toggle({ label, selected, onChange, description, disabled }: {
 }) {
   return (
     <Row label={label} description={description}>
-      <Switch aria-label={label} className="m-0 shrink-0" isDisabled={disabled} isSelected={selected} size="sm" onValueChange={onChange} />
+      <Switch aria-label={label} className="m-0 shrink-0" isDisabled={disabled} isSelected={selected} onValueChange={onChange} />
     </Row>
   );
 }
@@ -130,7 +131,7 @@ export default function ResourceCardSettings({ onClose }: { onClose?: () => void
         onChange={enabled => void patch({ disableCoverCarousel: !enabled })} />
       <Toggle label={t<string>("resource.display.useCoverCache")} selected={!options?.disableCoverCache}
         description={t<string>("resource.display.useCacheDesc")} onChange={enabled => void patch({ disableCoverCache: !enabled })} />
-      <Button className="mb-2" color="primary" size="sm" variant="light" onPress={() => { onClose?.(); navigate("/cache"); }}>
+      <Button className="mb-2" size="sm" intent="ghost" onPress={() => { onClose?.(); navigate("/cache"); }}>
         {t("resource.display.manageCache")}
       </Button>
     </MoreOptions>
@@ -144,22 +145,23 @@ export default function ResourceCardSettings({ onClose }: { onClose?: () => void
             <h3><LuGrid aria-hidden />{t("resource.settings.card.arrangement")}</h3>
             <Row label={columnsLabel} description={t<string>("resource.settings.card.columnRange")}>
               <div aria-label={columnsLabel} className="card-setting-stepper" role="group">
-                <Button aria-label={t<string>("resource.settings.card.fewerColumns")} isDisabled={columns <= MIN_COLUMNS} isIconOnly
-                  size="sm" variant="light" onPress={() => void patch({ colCount: columns - 1 })}><LuMinus /></Button>
+                <Button aria-label={t<string>("resource.settings.card.fewerColumns")} isDisabled={columns <= MIN_COLUMNS} iconOnly
+                  size="sm" intent="ghost" onPress={() => void patch({ colCount: columns - 1 })}><LuMinus /></Button>
                 <output>{columns}</output>
-                <Button aria-label={t<string>("resource.settings.card.moreColumns")} isDisabled={columns >= MAX_COLUMNS} isIconOnly
-                  size="sm" variant="light" onPress={() => void patch({ colCount: columns + 1 })}><LuPlus /></Button>
+                <Button aria-label={t<string>("resource.settings.card.moreColumns")} isDisabled={columns >= MAX_COLUMNS} iconOnly
+                  size="sm" intent="ghost" onPress={() => void patch({ colCount: columns + 1 })}><LuPlus /></Button>
               </div>
             </Row>
             <Row label={fitLabel}>
-              <ButtonGroup aria-label={fitLabel} radius="sm" size="sm">
-                {[CoverFit.Contain, CoverFit.Cover].map(fit => (
-                  <Button key={fit} aria-pressed={coverFit === fit} variant={coverFit === fit ? "solid" : "light"}
-                    onPress={() => void patch({ coverFit: fit })}>
-                    {t(fit === CoverFit.Cover ? "resource.settings.card.fitCover" : "resource.settings.card.fitContain")}
-                  </Button>
-                ))}
-              </ButtonGroup>
+              <SegmentedControl
+                label={fitLabel}
+                options={[CoverFit.Contain, CoverFit.Cover].map(fit => ({
+                  value: fit,
+                  label: t(fit === CoverFit.Cover ? "resource.settings.card.fitCover" : "resource.settings.card.fitContain"),
+                }))}
+                value={coverFit}
+                onValueChange={(fit) => void patch({ coverFit: fit })}
+              />
             </Row>
             {previewOptions}
           </section>
@@ -170,7 +172,7 @@ export default function ResourceCardSettings({ onClose }: { onClose?: () => void
                 {selected.length ? selected.map(p => (
                   <span key={p.key} className="card-setting-property">
                     <span>{p.name}</span>
-                    <Button aria-label={t<string>("resource.settings.card.removeProperty", { name: p.name })} isIconOnly size="sm" variant="light"
+                    <Button aria-label={t<string>("resource.settings.card.removeProperty", { name: p.name })} iconOnly size="sm" intent="ghost"
                       onPress={() => {
                         setShowHoverActions(false);
                         void patch({ displayProperties: selection.filter(item => propertyKey(item) !== p.key) });
@@ -179,12 +181,12 @@ export default function ResourceCardSettings({ onClose }: { onClose?: () => void
                     </Button>
                   </span>
                 )) : t("resource.settings.card.noProperties")}
-                {loadError && <Button size="sm" variant="light" onPress={() => setReload(r => r + 1)}>
+                {loadError && <Button size="sm" intent="ghost" onPress={() => setReload(r => r + 1)}>
                   {t("resource.settings.card.retryProperties")}
                 </Button>}
               </div>
             }>
-              <Button radius="sm" size="sm" variant="flat" onPress={chooseProperties}>{t("resource.display.selectProperties")}</Button>
+              <Button size="sm" onPress={chooseProperties}>{t("resource.display.selectProperties")}</Button>
             </Row>
             <Row label={fontLabel}>
               <div className="card-setting-font">

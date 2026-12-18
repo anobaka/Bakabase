@@ -3,7 +3,8 @@
 import { useTranslation } from "react-i18next";
 import { LuLanguages } from "react-icons/lu";
 
-import { Button, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import { useAppOptionsStore } from "@/stores/options";
 
@@ -48,9 +49,8 @@ const LanguageSwitcher = ({
               key={option.code}
               aria-pressed={current.code === option.code}
               className="h-7 min-w-0 flex-1 px-2"
-              color={current.code === option.code ? "primary" : "default"}
+              intent={current.code === option.code ? "secondary" : "ghost"}
               size="sm"
-              variant={current.code === option.code ? "flat" : "light"}
               onPress={() => void choose(option.code)}
             >
               {option.label}
@@ -65,12 +65,11 @@ const LanguageSwitcher = ({
     <Dropdown>
       <DropdownTrigger>
         <Button
-          isIconOnly
+          iconOnly
           aria-label={label}
-          className={presentation === "icon" ? "h-8 w-8 min-w-8" : undefined}
-          color="default"
+          size={presentation === "icon" ? "sm" : "md"}
           title={label}
-          variant="light"
+          intent="ghost"
         >
           {presentation === "icon" ? (
             <LuLanguages aria-hidden size={16} />

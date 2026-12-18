@@ -24,7 +24,7 @@ import { FaDocker, FaWindows } from "react-icons/fa";
 
 import BApi from "@/sdk/BApi";
 import ExternalLink from "@/components/ExternalLink";
-import { Button, Chip } from "@/components/bakaui";
+import { Button, Chip, PageHeader } from "@/components/bakaui-next";
 
 const releasesUrl = "https://github.com/anobaka/Bakabase/releases";
 const dockerHubUrl = "https://hub.docker.com/r/anobaka/bakabase";
@@ -66,16 +66,12 @@ const OtherDevicesPage = () => {
   const mobile = downloads?.mobile;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 md:p-6">
-      <header>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-          <AiOutlineDownload aria-hidden className="text-primary" />
-          {t<string>("otherDevices.title")}
-        </h1>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-default-500">
-          {t<string>("otherDevices.intro")}
-        </p>
-      </header>
+    <div className="bk-page flex max-w-6xl flex-col gap-5">
+      <PageHeader
+        icon="devices"
+        title={t<string>("otherDevices.title")}
+        description={t<string>("otherDevices.intro")}
+      />
 
       <DownloadSection
         icon={<AiOutlineDesktop aria-hidden />}
@@ -89,15 +85,15 @@ const OtherDevicesPage = () => {
               {t<string>("otherDevices.desktop.intro")}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Chip size="sm" startContent={<FaWindows aria-hidden />} variant="flat">
+              <Chip>
+                <FaWindows aria-hidden />
                 Windows · x64
               </Chip>
-              <Chip size="sm" startContent={<AiOutlineApple aria-hidden />} variant="flat">
+              <Chip>
+                <AiOutlineApple aria-hidden />
                 macOS · Intel / Apple Silicon
               </Chip>
-              <Chip color="primary" size="sm" variant="flat">
-                {t<string>("otherDevices.canManage")}
-              </Chip>
+              <Chip tone="violet">{t<string>("otherDevices.canManage")}</Chip>
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-3">
@@ -143,7 +139,6 @@ const OtherDevicesPage = () => {
                 <Button
                   size="sm"
                   startContent={<AiOutlineReload aria-hidden />}
-                  variant="flat"
                   onPress={() => void load()}
                 >
                   {t<string>("otherDevices.retry")}
@@ -167,12 +162,11 @@ const OtherDevicesPage = () => {
                 {t<string>("otherDevices.docker.intro")}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Chip size="sm" startContent={<AiOutlineCloudServer aria-hidden />} variant="flat">
+                <Chip>
+                  <AiOutlineCloudServer aria-hidden />
                   NAS / Linux · x64
                 </Chip>
-                <Chip color="primary" size="sm" variant="flat">
-                  {t<string>("otherDevices.canManage")}
-                </Chip>
+                <Chip tone="violet">{t<string>("otherDevices.canManage")}</Chip>
               </div>
             </div>
             <ExternalLink className="text-sm" href={dockerHubUrl}>
@@ -213,10 +207,7 @@ const DownloadSection = ({
   subtitle: string;
   children: ReactNode;
 }) => (
-  <section
-    aria-labelledby={`${id}-title`}
-    className="overflow-hidden rounded-2xl border border-default-200 bg-content1 shadow-sm"
-  >
+  <section aria-labelledby={`${id}-title`} className="bk-page-surface overflow-hidden">
     <div className="flex items-center gap-3 border-b border-default-100 px-5 py-4">
       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-2xl text-primary">
         {icon}
@@ -237,11 +228,7 @@ const ReleaseInfo = ({ downloads }: { downloads: MobileDownloads }) => {
 
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-default-500">
-      {downloads.version && (
-        <Chip size="sm" variant="flat">
-          v{downloads.version}
-        </Chip>
-      )}
+      {downloads.version && <Chip>v{downloads.version}</Chip>}
       {downloads.publishedAt && <span>{new Date(downloads.publishedAt).toLocaleDateString()}</span>}
       {downloads.releaseUrl && (
         <ExternalLink href={downloads.releaseUrl} size="sm">
@@ -297,9 +284,7 @@ const MobilePackages = ({ downloads }: { downloads: MobileDownloads }) => {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="font-medium">{file.platform?.replace("android-", "")}</span>
               {file.platform === "android-arm64-v8a" && (
-                <Chip color="primary" size="sm" variant="flat">
-                  {t<string>("otherDevices.recommended")}
-                </Chip>
+                <Chip tone="violet">{t<string>("otherDevices.recommended")}</Chip>
               )}
               <FileSize file={file} />
             </div>

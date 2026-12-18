@@ -1,0 +1,166 @@
+/* The explorer shell is never imported by application code. */
+.bk-root .bk-lab {
+  min-height: 100dvh;
+  background: var(--bk-bg);
+}
+.bk-root .bk-canvas {
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: clamp(16px, 3.8vw, 54px);
+}
+.bk-root .bk-evidence {
+  padding: 12px clamp(15px, 3vw, 40px);
+  font-size: 13px;
+  color: var(--bk-text);
+  border-bottom: 1px solid var(--bk-line);
+  background: var(--bk-surface);
+}
+.bk-root .bk-evidence summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.bk-root .bk-evidence summary b {
+  margin-right: 6px;
+  color: var(--bk-ink);
+}
+.bk-root .bk-evidence summary span {
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 3px 9px;
+  color: var(--bk-violet);
+  background: var(--bk-tint);
+}
+.bk-root .bk-evidence summary em {
+  font-style: normal;
+  margin-left: auto;
+  color: var(--bk-muted);
+}
+.bk-root .bk-evidence summary em:after {
+  content: " ＋";
+  color: var(--bk-accent);
+}
+.bk-root .bk-evidence[open] summary em:after {
+  content: " −";
+}
+.bk-root .bk-evidence > div {
+  border-top: 1px solid var(--bk-line);
+  margin-top: 14px;
+  padding-block: 12px 6px;
+}
+.bk-root .bk-evidence code {
+  font: 12px var(--bk-mono);
+  overflow-wrap: anywhere;
+  color: var(--bk-muted);
+}
+.bk-root .bk-evidence p {
+  padding: 6px 0;
+}
+.bk-root .bk-stack {
+  display: grid;
+  align-items: start;
+  gap: calc(var(--bk-gap) * 1.6);
+  min-width: 0;
+}
+.bk-root .bk-stack > .bk-panel {
+  min-width: 0;
+}
+.bk-root .bk-panel {
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius-lg);
+  background: var(--bk-surface);
+  padding: clamp(16px, 2.2vw, 30px);
+  color: var(--bk-ink);
+}
+.bk-root .bk-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bk-gap);
+  align-items: center;
+}
+.bk-root .bk-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 var(--bk-inset);
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--bk-ink);
+}
+.bk-root .bk-section-head:before {
+  content: "";
+  width: 15px;
+  height: 15px;
+  flex: none;
+  background: var(--bk-glow);
+  clip-path: polygon(
+    33% 0,
+    67% 0,
+    67% 33%,
+    100% 33%,
+    100% 67%,
+    67% 67%,
+    67% 100%,
+    33% 100%,
+    33% 67%,
+    0 67%,
+    0 33%,
+    33% 33%
+  );
+}
+.bk-root .bk-heading {
+  font-weight: 750;
+  line-height: 1.25;
+  font-size: clamp(26px, 3.2vw, 40px);
+  letter-spacing: -0.035em;
+}
+.bk-root .bk-lead {
+  margin-top: 9px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--bk-text);
+  max-width: 60em;
+}
+.bk-root .bk-note {
+  font-size: 13px;
+  color: var(--bk-muted);
+  line-height: 1.7;
+}
+.bk-root .bk-example {
+  max-width: 920px;
+}
+.bk-root .bk-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--bk-gap) * 1.4);
+}
+.bk-root .bk-control-stack {
+  max-width: 430px;
+  display: grid;
+  gap: var(--bk-gap);
+}
+.bk-root .bk-pairs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.bk-root .bk-pairs .bk-root {
+  flex: 1 1 260px;
+  padding: var(--bk-step-5);
+  border-radius: 12px;
+  border: 1px solid var(--bk-line);
+}
+.bk-root .bk-pairs .bk-root p {
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--bk-muted);
+}
+@media (max-width: 680px) {
+  .bk-root .bk-grid2 {
+    grid-template-columns: 1fr;
+  }
+  .bk-root .bk-evidence summary em {
+    font-size: 12px;
+  }
+}

@@ -84,6 +84,7 @@ const SelectableChip = ({
       className={classNames.join(" ")}
       classNames={{ content: "standard-value-option-content" }}
       color={chipColor}
+      data-value-selected={isDisabled ? undefined : isSelected}
       isDisabled={isDisabled}
       size={size}
       style={Object.keys(style).length > 0 ? style : undefined}

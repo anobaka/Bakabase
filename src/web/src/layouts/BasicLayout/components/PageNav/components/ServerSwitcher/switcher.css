@@ -1,0 +1,86 @@
+.bk-app-nav .bk-nav-brand {
+  max-width: 100%;
+  border-radius: var(--bk-radius-sm);
+}
+
+.bk-app-nav .bk-device-switch {
+  min-height: var(--bk-height);
+  color: var(--bk-text);
+  background: var(--bk-raised);
+  border-radius: var(--bk-radius);
+  transition: background-color var(--bk-motion);
+}
+
+.bk-app-nav .bk-device-switch:is(:hover, [aria-expanded="true"]) {
+  background: var(--bk-tint);
+  color: var(--bk-violet);
+}
+
+/* A managed window must stay distinguishable even when only its initial is visible. */
+.bk-app-nav .bk-device-switch[data-managing] {
+  color: var(--bk-warning);
+  background: color-mix(in srgb, var(--bk-warning) 12%, var(--bk-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bk-warning) 50%, transparent);
+}
+
+.bk-app-nav :is(.bk-nav-brand, .bk-device-switch):focus-visible {
+  outline: 2px solid var(--bk-focus);
+  outline-offset: 2px;
+}
+
+.bk-nav-switcher-float:has(.bk-nav-servers) {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.bk-root.bk-nav-servers {
+  max-width: calc(100vw - 20px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  background: var(--bk-surface);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius-lg);
+  box-shadow: var(--bk-shadow);
+}
+
+.bk-nav-servers .bk-switcher-item {
+  border-radius: var(--bk-radius-sm);
+  color: var(--bk-text);
+}
+
+.bk-nav-servers .bk-switcher-item:is([data-hover="true"], [data-focus="true"]) {
+  background: var(--bk-raised);
+  color: var(--bk-ink);
+}
+.bk-nav-servers .bk-switcher-item[aria-current="true"] {
+  color: var(--bk-accent);
+  background: var(--bk-selected);
+}
+.bk-nav-servers :is(.bk-switcher-check, .bk-switcher-retry) {
+  color: var(--bk-accent);
+}
+.bk-nav-servers .bk-switcher-hint {
+  color: var(--bk-muted);
+}
+.bk-nav-servers .bk-switcher-separator {
+  border-top-color: var(--bk-line);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+.bk-nav-servers .bk-device-state[data-state="Online"] {
+  background: var(--bk-success);
+}
+.bk-nav-servers .bk-device-state[data-state="Offline"] {
+  background: var(--bk-muted);
+}
+.bk-nav-servers .bk-device-state[data-state="Revoked"] {
+  background: var(--bk-danger);
+}
+.bk-nav-servers .bk-device-state[data-state="WrongServer"] {
+  background: var(--bk-warning);
+}
+.bk-nav-servers .bk-device-state[data-state="Unknown"] {
+  border-color: var(--bk-muted);
+}

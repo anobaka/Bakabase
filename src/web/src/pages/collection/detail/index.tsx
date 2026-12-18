@@ -20,12 +20,14 @@ import {
   useResourceApi,
   useResourceOwner,
 } from "@/features/management/resourceContext";
+import { useMediaQuery } from "@/features/federation/map/useMediaQuery";
 import { useManagementSources } from "@/features/management/useManagementSources";
 import { canReadSourceMetadata } from "@/features/management/metadata";
 import { CatalogOwnerMark, catalogOwnerSearch } from "@/features/management/ownedCatalog";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import CollectionRuleEditor from "@/components/CollectionRuleEditor";
-import { Button, Spinner, Tab, Tabs, Tooltip, toast } from "@/components/bakaui";
+import { Spinner, Tab, Tabs, Tooltip, toast } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
 import { usePendingSearchStore } from "@/stores/pendingSearch";
 
 /** A collection's resources, subscriptions, automatic inclusion criteria and settings. */
@@ -35,6 +37,7 @@ const CollectionDetailContent = () => {
   const remoteOwner = !!owner && !owner.isLocal;
   const readOnly = remoteOwner && !owner.available;
   const { t } = useTranslation();
+  const verticalTabs = useMediaQuery("(min-width: 768px)");
   const navigate = useNavigate();
   const location = useLocation();
   const [params] = useSearchParams();
@@ -87,7 +90,7 @@ const CollectionDetailContent = () => {
     return (
       <div className="flex flex-col items-center gap-3 py-16">
         <span className="text-default-400">{error || t<string>("collection.notFound")}</span>
-        <Button size="sm" variant="light" onPress={() => navigate("/collections")}>
+        <Button intent="ghost" size="sm" onPress={() => navigate("/collections")}>
           {t<string>("collection.action.backToList")}
         </Button>
       </div>
@@ -141,31 +144,45 @@ const CollectionDetailContent = () => {
   };
 
   return (
-    <div className="flex flex-col gap-3 p-2">
-      <div className="flex items-center gap-2">
-        <Button isIconOnly size="sm" variant="light" onPress={() => navigate("/collections")}>
+    <div className="bk-page flex max-w-[1600px] flex-col gap-4">
+      <div className="bk-page-toolbar bk-collection-title">
+        <Button
+          iconOnly
+          aria-label={t<string>("collection.action.backToList")}
+          intent="ghost"
+          size="sm"
+          onPress={() => navigate("/collections")}
+        >
           <AiOutlineArrowLeft className="text-base" />
         </Button>
-        <span className="text-lg font-medium" style={{ color: collection.color ?? undefined }}>
+        <span
+          className="bk-page-heading break-words"
+          style={{ color: collection.color ?? undefined }}
+        >
           {collection.name}
         </span>
         <CatalogOwnerMark owner={owner} />
         <ProgressChip collection={collection} />
         <HelpCenterButton topic="collection" />
         <Tooltip content={t<string>("collection.action.openInResourcePage")}>
-          <Button isIconOnly size="sm" variant="light" onPress={openInResourcePage}>
+          <Button
+            iconOnly
+            aria-label={t<string>("collection.action.openInResourcePage")}
+            intent="ghost"
+            size="sm"
+            onPress={openInResourcePage}
+          >
             <AiOutlineSearch className="text-base" />
           </Button>
         </Tooltip>
         {!remoteOwner && (
           <Button
-            className="ml-auto"
-            color="primary"
+            className="!ml-auto"
+            intent="primary"
             isDisabled={readOnly || (collection.progress?.total ?? 0) === 0}
             isLoading={acquiring}
             size="sm"
             startContent={<AiOutlineCloudDownload className="text-base" />}
-            variant="flat"
             onPress={acquireMissing}
           >
             {t<string>("collection.action.acquireMissing")}
@@ -181,20 +198,21 @@ const CollectionDetailContent = () => {
       <CompositionBar collection={collection} />
 
       <Tabs
-        isVertical
         aria-label={collection.name}
         classNames={{
-          tabWrapper: "w-full min-w-0 items-start gap-2 sm:gap-4",
-          base: "w-24 shrink-0 sm:w-32",
-          tabList: "w-full",
-          tab: "justify-start px-2 sm:px-3",
-          tabContent: "whitespace-normal text-left",
-          panel: "min-w-0 flex-1 overflow-x-auto px-0",
+          tabWrapper: "w-full min-w-0 items-start gap-2 md:gap-4",
+          base: "w-full shrink-0 md:w-32",
+          tabList:
+            "w-full bg-[var(--bk-surface)] border border-[var(--bk-line)] max-md:grid max-md:grid-cols-2",
+          tab: "h-auto min-h-8 px-1 md:justify-start md:px-2",
+          tabContent: "min-w-0 whitespace-normal [overflow-wrap:anywhere] md:text-left",
+          panel: "bk-page-surface w-full min-w-0 overflow-x-auto px-2 sm:px-4 md:w-auto md:flex-1",
         }}
+        isVertical={verticalTabs}
       >
         <Tab key="members" title={t<string>("collection.tab.members")}>
           {readOnly ? (
-            <Button size="sm" variant="flat" onPress={openInResourcePage}>
+            <Button size="sm" onPress={openInResourcePage}>
               {t("collection.action.openInResourcePage")}
             </Button>
           ) : (
@@ -213,7 +231,7 @@ const CollectionDetailContent = () => {
               {/* Saving is a decision. A rule that saved itself on every keystroke would keep
                   rewriting who is in the collection while somebody is still choosing. */}
               <Button
-                color="primary"
+                intent="primary"
                 isDisabled={readOnly || ruleDraft === undefined}
                 size="sm"
                 onPress={saveRule}

@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { LuShieldCheck } from "react-icons/lu";
 import { useTranslation } from "react-i18next";
 
 import SettingsSection from "./SettingsSection";
 
-import { Button, Input, Modal } from "@/components/bakaui";
+import { Input, Modal } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import { accessErrorKey, changeAccess, useAccess } from "@/features/access/session";
 
 export default function AccessProtection({ query }: { query?: string }) {
@@ -51,6 +53,8 @@ export default function AccessProtection({ query }: { query?: string }) {
   return (
     <>
       <SettingsSection
+        inlineTips
+        icon={<LuShieldCheck aria-hidden />}
         items={[
           {
             id: "instance-access-password",
@@ -58,15 +62,13 @@ export default function AccessProtection({ query }: { query?: string }) {
             tip: t("access.settingTip"),
             keywords: ["access", "password", "security", "密码", "安全", "锁定"],
             render: () => (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm text-default-500">
+              <div className="bk-access-actions flex flex-wrap items-center gap-2">
+                <span className="bk-access-state text-sm text-default-500">
                   {t(enabled ? "access.enabled" : "access.disabled")}
                 </span>
                 {session.canManagePassword && (
                   <>
                     <Button
-                      size="sm"
-                      variant="flat"
                       onPress={() => {
                         reset();
                         setAction(enabled ? "change" : "set");
@@ -76,8 +78,8 @@ export default function AccessProtection({ query }: { query?: string }) {
                     </Button>
                     {enabled && (
                       <Button
+                        intent="ghost"
                         size="sm"
-                        variant="light"
                         onPress={() => {
                           reset();
                           setAction("disable");
@@ -92,7 +94,6 @@ export default function AccessProtection({ query }: { query?: string }) {
                   <Button
                     isDisabled={busy}
                     size="sm"
-                    variant="flat"
                     onPress={async () => {
                       setBusy(true);
                       setFailure("");
@@ -121,7 +122,15 @@ export default function AccessProtection({ query }: { query?: string }) {
         title={t("access.title")}
       />
       {action && (
-        <Modal defaultVisible footer={false} title={t(`access.${action}`)} onClose={reset}>
+        <Modal
+          defaultVisible
+          className="bk-root bk-settings-dialog"
+          data-bk-density="standard"
+          data-bk-theme="app"
+          footer={false}
+          title={t(`access.${action}`)}
+          onClose={reset}
+        >
           <form
             className="grid gap-3 pb-3"
             onSubmit={(event) => {
@@ -168,7 +177,7 @@ export default function AccessProtection({ query }: { query?: string }) {
               </p>
             )}
             <Button
-              color={action === "disable" ? "danger" : "primary"}
+              intent={action === "disable" ? "danger" : "primary"}
               isDisabled={
                 busy ||
                 (action !== "set" && !current) ||

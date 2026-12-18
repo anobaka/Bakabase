@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useMoveText } from "./messages";
 
-import { Button, Checkbox, Input, Modal } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Checkbox, Input, Modal } from "@/components/bakaui";
 import { FileExplorer } from "@/components/FileExplorer";
 import BApi from "@/sdk/BApi";
 import { IwFsType } from "@/sdk/constants";
@@ -166,11 +167,10 @@ export default function DestinationEditor({
           </div>
         )}
         <div className="move-panel-actions">
-          <Button isDisabled={saving} size="sm" variant="light" onPress={onClose}>
+          <Button intent="ghost" isDisabled={saving} size="sm" onPress={onClose}>
             {text("cancel")}
           </Button>
-          <Button
-            color="primary"
+          <Button intent="primary"
             isDisabled={!path.trim() || saving}
             isLoading={saving}
             size="sm"

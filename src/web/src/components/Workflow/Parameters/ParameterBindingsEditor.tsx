@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Accordion, AccordionItem, Button, Select } from "@/components/bakaui";
+
 import {
   configFields,
   pathsOverlap,
@@ -8,6 +8,9 @@ import {
   type ParameterBinding,
   type WorkflowParameter,
 } from "./model";
+
+import { Accordion, AccordionItem, Select } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 
 export default function ParameterBindingsEditor({
   configJson,
@@ -25,6 +28,7 @@ export default function ParameterBindingsEditor({
   const fields = configFields(configJson);
   const compatible = (path: string) => {
     const field = fields.find((candidate) => candidate.path === path);
+
     return parameters.filter(
       (parameter) =>
         field && (field.value == null || valueMatchesType(field.value, parameter.type)),
@@ -41,12 +45,13 @@ export default function ParameterBindingsEditor({
       .slice(1)
       .map((segment) => {
         const name = segment.replace(/~1/g, "/").replace(/~0/g, "~");
+
         return t(`workflow.parameters.fields.${name}`, { defaultValue: name });
       })
       .join(" / ");
 
   return (
-    <Accordion variant="light" className="px-0">
+    <Accordion className="px-0" variant="light">
       <AccordionItem
         key="bindings"
         title={t("workflow.parameters.bindings", { count: bindings.length })}
@@ -59,14 +64,10 @@ export default function ParameterBindingsEditor({
           {bindings.map((binding, index) => {
             const choices = compatible(binding.configPath);
             const exists = choices.some((parameter) => parameter.key === binding.parameterKey);
+
             return (
               <Select
                 key={`${binding.configPath}:${index}`}
-                size="sm"
-                label={title(binding.configPath)}
-                isInvalid={!exists}
-                errorMessage={t("workflow.parameters.bindingInvalid")}
-                selectedKeys={[binding.parameterKey]}
                 disallowEmptySelection
                 dataSource={[
                   { value: "__fixed__", label: t("workflow.parameters.fixedValue") },
@@ -86,8 +87,14 @@ export default function ParameterBindingsEditor({
                       ]
                     : []),
                 ]}
+                errorMessage={t("workflow.parameters.bindingInvalid")}
+                isInvalid={!exists}
+                label={title(binding.configPath)}
+                selectedKeys={[binding.parameterKey]}
+                size="sm"
                 onSelectionChange={(keys) => {
                   const key = String(Array.from(keys)[0]);
+
                   onChange(
                     key === "__fixed__"
                       ? bindings.filter((_, i) => i !== index)
@@ -102,21 +109,21 @@ export default function ParameterBindingsEditor({
           {available.length > 0 && (
             <div className="space-y-2">
               <Select
-                size="sm"
-                label={t("workflow.parameters.bindField")}
-                selectedKeys={available.some((field) => field.path === nextPath) ? [nextPath] : []}
                 dataSource={available.map((field) => ({
                   value: field.path,
                   label: title(field.path),
                 }))}
+                label={t("workflow.parameters.bindField")}
+                selectedKeys={available.some((field) => field.path === nextPath) ? [nextPath] : []}
+                size="sm"
                 onSelectionChange={(keys) => setNextPath(String(Array.from(keys)[0] ?? ""))}
               />
               <Button
-                size="sm"
-                variant="flat"
                 isDisabled={!available.some((field) => field.path === nextPath)}
+                size="sm"
                 onPress={() => {
                   const parameter = compatible(nextPath)[0];
+
                   if (parameter)
                     onChange([...bindings, { configPath: nextPath, parameterKey: parameter.key }]);
                   setNextPath("");

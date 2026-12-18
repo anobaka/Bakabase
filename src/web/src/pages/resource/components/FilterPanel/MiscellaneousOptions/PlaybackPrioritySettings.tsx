@@ -29,7 +29,8 @@ import {
   LuPlay,
 } from "react-icons/lu";
 
-import { Button } from "@/components/bakaui";
+import { Button as DragButton } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import { useResourceSettingsFeedback } from "./resourceSettingsState";
 import { clientApi } from "@/core/clientApi";
 import { managedServerApi } from "@/features/federation/serverApi";
@@ -84,7 +85,7 @@ function PriorityRow({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`behavior-priority-row ${isDragging ? "z-10 bg-content2" : ""}`}
     >
-      <Button
+      <DragButton
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
@@ -102,7 +103,7 @@ function PriorityRow({
         aria-label={t("resource.playOrder.drag", { name: label })}
       >
         <LuGripVertical aria-hidden size={16} />
-      </Button>
+      </DragButton>
       <span aria-hidden className="w-3 shrink-0 text-center text-xs tabular-nums text-default-500">
         {index + 1}
       </span>
@@ -122,9 +123,9 @@ function PriorityRow({
       </div>
       <div className="behavior-order-controls">
         <Button
-          isIconOnly
+          iconOnly
           size="sm"
-          variant="light"
+          intent="ghost"
           className="h-7 w-7 min-w-7"
           isDisabled={busy || index === 0}
           aria-label={t("resource.playOrder.up", { name: label })}
@@ -133,9 +134,9 @@ function PriorityRow({
           <LuArrowUp aria-hidden />
         </Button>
         <Button
-          isIconOnly
+          iconOnly
           size="sm"
-          variant="light"
+          intent="ghost"
           className="h-7 w-7 min-w-7"
           isDisabled={busy || index === count - 1}
           aria-label={t("resource.playOrder.down", { name: label })}
@@ -246,7 +247,7 @@ export default function PlaybackPrioritySettings({
         <h3>{t("resource.settings.playback.order")}</h3>
         <Button
           size="sm"
-          variant="flat"
+          intent="secondary"
           isDisabled={!priority.ready || !!pending || atDefault}
           onPress={() => void save([...DEFAULT_PLAYBACK_PRIORITY])}
         >
@@ -257,7 +258,7 @@ export default function PlaybackPrioritySettings({
       {priority.error && (
         <div role="alert" className="text-sm text-danger">
           {t("resource.playOrder.loadError")}{" "}
-          <Button size="sm" variant="light" onPress={() => void priority.reload()}>
+          <Button size="sm" intent="ghost" onPress={() => void priority.reload()}>
             {t("management.retry")}
           </Button>
         </div>

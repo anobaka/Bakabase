@@ -249,6 +249,7 @@ const AppVersionPanel = ({
               <Button
                 isIconOnly
                 aria-label={updateLabel}
+                className="bk-version-action"
                 color="primary"
                 size="sm"
                 variant="flat"
@@ -267,6 +268,7 @@ const AppVersionPanel = ({
         </div>
         {effectiveStatus === UpdaterStatus.PendingRestart && (
           <Button
+            className="bk-version-update"
             color="primary"
             isDisabled={restarting}
             isLoading={restarting}
@@ -280,6 +282,7 @@ const AppVersionPanel = ({
         )}
         {updateFailed && (
           <Button
+            className="bk-version-action"
             color="primary"
             size="sm"
             startContent={<SyncOutlined />}
@@ -296,6 +299,7 @@ const AppVersionPanel = ({
           <Button
             isIconOnly
             aria-label={t<string>("configuration.appInfo.checkForUpdates")}
+            className={checkFailed ? "bk-version-action" : undefined}
             color={checkFailed ? "primary" : "default"}
             isDisabled={checking}
             isLoading={checking}

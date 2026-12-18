@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Input } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Input } from "@/components/bakaui";
 import FileSystemSelectorButton from "@/components/FileSystemSelector/components/Button";
 import type { BakabaseModulesAcquisitionAbstractionsModelsDomainAcquisitionDeliverySettings as DeliverySettings } from "@/sdk/Api";
 import {
@@ -113,9 +114,8 @@ export default function DeliverySettingsFields({
             {t("acquisition.delivery.chooseRoot")}
           </FileSystemSelectorButton>
           {!!value.rootDirectory && (
-            <Button
+            <Button intent="ghost"
               size="sm"
-              variant="light"
               isDisabled={disabled}
               onPress={() => onChange({ ...value, rootDirectory: "" })}
             >
@@ -155,7 +155,7 @@ export default function DeliverySettingsFields({
       {value.contentLayout && !deliveryContentLayoutsEqual(value.contentLayout, defaultDeliveryContentLayout()) ? (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-xs text-default-500">{t("artifact.deliveryLayout.customPolicy")}</p>
-          <Button size="sm" variant="flat" isDisabled={disabled}
+          <Button size="sm" isDisabled={disabled}
             onPress={() => onChange({ ...value, contentLayout: defaultDeliveryContentLayout() })}>
             {t("artifact.deliveryLayout.restoreDefault")}
           </Button>

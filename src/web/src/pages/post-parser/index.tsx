@@ -1,9 +1,11 @@
 ("use client");
 
+import "@/pages/toolPages.css";
 import type { ReactNode } from "react";
 import type { PostParserTask } from "@/core/models/PostParserTask";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { NavigationIcon } from "@/components/bakaui-next/workspace";
 import { useTranslation } from "react-i18next";
 import {
   AiOutlineAim,
@@ -80,6 +82,7 @@ import {
   Spinner,
   toast,
 } from "@/components/bakaui";
+import { Button as ToolButton } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
 import TampermonkeyInstallButton from "@/components/ThirdPartyConfig/base/TampermonkeyInstallButton";
@@ -1010,8 +1013,8 @@ const PostParserPage = () => {
                   {hasContent && (
                     <Button
                       size="sm"
-                      variant="light"
                       startContent={<AiOutlineFileText aria-hidden />}
+                      variant="light"
                       onPress={() => showContent(task)}
                     >
                       {t("postParser.action.viewContent")}
@@ -1019,10 +1022,10 @@ const PostParserPage = () => {
                   )}
                   {canReviewContent && (
                     <Button
-                      size="sm"
-                      variant="flat"
                       color="primary"
                       isDisabled={!!busy || processing || confirmingPurchase}
+                      size="sm"
+                      variant="flat"
                       onPress={() => openContentReview({ status: "all", taskIds: [task.id] })}
                     >
                       {t("postParser.contentPurchaseReview.title")}
@@ -1035,11 +1038,7 @@ const PostParserPage = () => {
                       size="sm"
                       startContent={<AiOutlinePlayCircle aria-hidden />}
                       variant="light"
-                      onPress={() =>
-                        action(`fetch-${task.id}`, () =>
-                          reparseReviewedTask(task),
-                        )
-                      }
+                      onPress={() => action(`fetch-${task.id}`, () => reparseReviewedTask(task))}
                     >
                       {t("postParser.action.fetchPost")}
                     </Button>
@@ -1053,8 +1052,8 @@ const PostParserPage = () => {
                     <Button
                       color="warning"
                       size="sm"
-                      variant="flat"
                       startContent={<AiOutlineQuestionCircle aria-hidden />}
+                      variant="flat"
                       onPress={() => setRuns(task)}
                     >
                       {t("postParser.action.reviewWaiting")}
@@ -1111,8 +1110,8 @@ const PostParserPage = () => {
                       <Button
                         color="primary"
                         size="sm"
-                        variant="flat"
                         startContent={<AiOutlineCloudDownload aria-hidden />}
+                        variant="flat"
                       >
                         {t("acquire.plan.create")}
                       </Button>
@@ -1182,8 +1181,8 @@ const PostParserPage = () => {
                 </Button>
                 <Button
                   size="sm"
-                  variant="light"
                   startContent={<AiOutlineHistory aria-hidden />}
+                  variant="light"
                   onPress={() => setSourceHistoryScope(postSourceRef(task))}
                 >
                   {t("acquire.history.title")}
@@ -1250,28 +1249,27 @@ const PostParserPage = () => {
 
   return (
     <div
-      className="flex h-full min-h-0 min-w-0 flex-col gap-2 overflow-hidden"
+      className="bk-page bk-tool-page flex h-full min-h-0 min-w-0 flex-col gap-2 overflow-hidden"
       data-post-parser-page
     >
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-lg font-semibold">
-            <AiOutlineFileText aria-hidden className="text-primary" />
+          <h1 className="bk-page-heading flex items-center gap-2">
+            <NavigationIcon name="tools" />
             {t<string>("postParser.page.title")}
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <WorkflowIntegrationHint surface="postParser" />
-          <Button
+          <ToolButton
             size="sm"
             startContent={<AiOutlineSetting aria-hidden />}
-            variant="flat"
             onPress={() => createPortal(ConfigurationModal, {})}
           >
             {t<string>("postParser.action.configuration")}
-          </Button>
-          <Button
-            color="primary"
+          </ToolButton>
+          <ToolButton
+            intent="primary"
             size="sm"
             startContent={<AiOutlinePlus aria-hidden />}
             onPress={() =>
@@ -1279,10 +1277,10 @@ const PostParserPage = () => {
             }
           >
             {t<string>("postParser.action.addTasks")}
-          </Button>
+          </ToolButton>
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl bg-default-50 px-2 py-1.5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 bk-page-surface px-3 py-2">
         <div className="flex min-w-0 flex-[1_1_34rem] flex-wrap items-center gap-2">
           <TaskSearch
             isFiltered={statusFilter !== "all" || !!reasonCode}
@@ -1292,22 +1290,20 @@ const PostParserPage = () => {
             onChange={changeSearch}
           />
           {(search || statusFilter !== "all") && (
-            <Button size="sm" variant="light" onPress={clearFilters}>
+            <ToolButton intent="ghost" size="sm" onPress={clearFilters}>
               {t<string>("postParser.filters.clear")}
-            </Button>
+            </ToolButton>
           )}
-          <Button
+          <ToolButton
             className="shrink-0"
-            color="primary"
             isDisabled={!hasStartableTasks || !!busy || dispatching}
             isLoading={busy === "start" || dispatching}
             size="sm"
             startContent={<AiOutlinePlayCircle aria-hidden className="text-base" />}
-            variant="flat"
             onPress={() => action("start", () => BApi.postParser.startAllPostParserTasks())}
           >
             {t<string>(dispatching ? "postParser.action.queueing" : "postParser.action.start")}
-          </Button>
+          </ToolButton>
           <Button
             color="warning"
             isDisabled={!failedTaskCount || !!busy || confirmingFailedReparse}
@@ -1329,16 +1325,16 @@ const PostParserPage = () => {
             )}
           >
             <span className="inline-flex" tabIndex={firstRunningTask ? undefined : 0}>
-              <Button
-                isIconOnly
+              <ToolButton
+                iconOnly
                 aria-label={t("postParser.action.locateRunning")}
+                intent="ghost"
                 isDisabled={!firstRunningTask}
                 size="sm"
-                variant="light"
                 onPress={locateRunningTask}
               >
                 <AiOutlineAim aria-hidden className="text-base" />
-              </Button>
+              </ToolButton>
             </span>
           </Tooltip>
         </div>
@@ -1401,18 +1397,18 @@ const PostParserPage = () => {
               })
             }
           />
-          <Button
+          <ToolButton
+            intent="ghost"
             size="sm"
             startContent={<AiOutlineHistory aria-hidden />}
-            variant="light"
             onPress={() => setRuns("all")}
           >
             {t<string>("postParser.action.viewAllRuns")}
-          </Button>
-          <Button
+          </ToolButton>
+          <ToolButton
             size="sm"
             startContent={<AiOutlineQuestionCircle aria-hidden />}
-            variant="light"
+            intent="ghost"
             onPress={() =>
               createPortal(Modal, {
                 defaultVisible: true,
@@ -1445,7 +1441,7 @@ const PostParserPage = () => {
             }
           >
             {t<string>("postParser.action.instructions")}
-          </Button>
+          </ToolButton>
         </div>
       </div>
       <div
@@ -1458,7 +1454,7 @@ const PostParserPage = () => {
         tabIndex={0}
       >
         <div className="flex min-h-full min-w-0 flex-col gap-2">
-          <div className="shrink-0 space-y-1 rounded-xl bg-default-50 px-2 py-1.5">
+          <div className="shrink-0 space-y-1 bk-page-surface px-3 py-2">
             <TaskStatusSummary
               summary={
                 taskPage.data
@@ -1544,9 +1540,9 @@ const PostParserPage = () => {
           {taskPage.error && !!taskPage.data && (
             <div role="alert" className="flex shrink-0 items-center gap-3 text-sm text-warning-600">
               <span>{t("postParser.loading.refreshFailed")}</span>
-              <Button size="sm" variant="flat" onPress={() => void refresh()}>
+              <ToolButton size="sm" onPress={() => void refresh()}>
                 {t("common.action.retry")}
-              </Button>
+              </ToolButton>
             </div>
           )}
           {linkedTaskId &&
@@ -1562,7 +1558,7 @@ const PostParserPage = () => {
             )}
           {!taskPage.data ? (
             <div
-              className="flex min-h-72 flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-default-200 text-center"
+              className="flex min-h-72 flex-1 flex-col items-center justify-center gap-3 bk-page-surface text-center"
               aria-busy={taskPage.loading}
             >
               {taskPage.loading ? (
@@ -1575,9 +1571,9 @@ const PostParserPage = () => {
                   <p role="alert" className="text-sm text-danger">
                     {t("postParser.loading.failed")}
                   </p>
-                  <Button size="sm" variant="flat" onPress={() => void refresh()}>
+                  <ToolButton size="sm" onPress={() => void refresh()}>
                     {t("common.action.retry")}
-                  </Button>
+                  </ToolButton>
                 </>
               )}
             </div>
@@ -1612,7 +1608,7 @@ const PostParserPage = () => {
             </div>
           ) : (
             <div
-              className="relative flex min-h-72 flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-default-200 px-4 py-12 text-center"
+              className="relative flex min-h-72 flex-1 flex-col items-center justify-center bk-page-surface bk-tool-empty px-4 py-12 text-center"
               aria-busy={taskPage.loading}
             >
               {taskPage.changing && (
@@ -1630,18 +1626,18 @@ const PostParserPage = () => {
                 )}
               </p>
               {taskPage.data.globalTotal > 0 && (
-                <Button className="mt-3" size="sm" variant="flat" onPress={clearFilters}>
+                <ToolButton className="mt-3" size="sm" onPress={clearFilters}>
                   {t<string>(
                     statusFilter === "all" ? "postParser.search.clear" : "postParser.filters.clear",
                   )}
-                </Button>
+                </ToolButton>
               )}
             </div>
           )}
         </div>
       </div>
       {!!taskPage.data?.globalTotal && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex shrink-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
           <span className="text-xs tabular-nums text-default-500" aria-live="polite">
             {t<string>("postParser.pagination.range", {
               start: tasks.length ? pageStart + 1 : 0,
@@ -1683,9 +1679,9 @@ const PostParserPage = () => {
           <span>
             {t(sourceAcquisitions.error ? "acquire.plan.loadFailed" : "acquire.history.loadFailed")}
           </span>
-          <Button size="sm" variant="light" onPress={refreshAcquisitions}>
+          <ToolButton intent="ghost" size="sm" onPress={refreshAcquisitions}>
             {t("common.action.retry")}
-          </Button>
+          </ToolButton>
         </div>
       )}
       {sourceHistoryScope && (

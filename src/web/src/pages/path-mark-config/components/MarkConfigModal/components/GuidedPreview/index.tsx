@@ -196,6 +196,7 @@ function SinglePreview(props: Props & { rootPath: string }) {
         ) : (
           <Button
             color="primary"
+            className="bk-rule-link"
             isDisabled={config.unreadable}
             size="sm"
             startContent={<LuMousePointer2 aria-hidden />}
@@ -208,7 +209,7 @@ function SinglePreview(props: Props & { rootPath: string }) {
       </div>
       <div
         aria-live="polite"
-        className="break-words rounded-lg bg-primary-50 px-3 py-2 text-xs leading-5 text-primary-700"
+        className="bk-rule-matches break-words rounded-lg bg-primary-50 px-3 py-2 text-xs leading-5 text-primary-700"
       >
         {config.unreadable ? (
           <span className="text-danger" role="alert">

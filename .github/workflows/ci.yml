@@ -253,6 +253,12 @@ jobs:
         if: matrix.lane == '1/2'
         run: yarn lint
 
+      - name: Check BakaUI inventories and build Storybook
+        if: matrix.lane == '2/2'
+        env:
+          STORYBOOK_DISABLE_TELEMETRY: '1'
+        run: yarn build-storybook -o "$RUNNER_TEMP/bakaui-storybook"
+
       - name: Unit tests
         if: ${{ !cancelled() && matrix.lane != 'backend-contracts' }}
         env:

@@ -7,16 +7,8 @@ import { useTranslation } from "react-i18next";
 import { EditOutlined, LayoutOutlined, SearchOutlined } from "@ant-design/icons";
 
 import { useResourceApi } from "@/features/management/resourceContext";
-import {
-  Accordion,
-  AccordionItem,
-  Button,
-  Card,
-  CardBody,
-  Chip,
-  Spinner,
-  Tooltip,
-} from "@/components/bakaui";
+import { Accordion, AccordionItem, Card, CardBody, Spinner, Tooltip } from "@/components/bakaui";
+import { Button, Chip } from "@/components/bakaui-next";
 import DataCardBody, { computeFixedOuterWidth } from "@/components/DataCardBody";
 import { CustomPropertyAdditionalItem } from "@/sdk/constants";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -191,54 +183,64 @@ const DataCardAssociationPanel = ({
     return (
       <Card
         key={card.id}
-        className="group relative shrink-0 border border-default-200"
+        className="bk-page-surface shrink-0"
+        shadow="none"
         style={{ width: outerWidth, maxWidth: "100%" }}
       >
-        <div className="absolute top-1 right-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-          <Tooltip
-            content={
-              searchEnabled
-                ? t<string>("dataCard.search.button.tooltip")
-                : t<string>("dataCard.search.disabled.tooltip")
-            }
-          >
-            <span>
-              <Button
-                isIconOnly
-                className="bg-background/80 backdrop-blur"
-                isDisabled={!searchEnabled}
-                size="sm"
-                variant="flat"
-                onPress={() => {
-                  if (cardType) {
-                    triggerSearch(card, cardType, allProperties, {
-                      confirm: true,
-                      beforeNavigate: onBeforeNavigateToSearch,
-                    });
-                  }
-                }}
-              >
-                <SearchOutlined className="text-sm" />
-              </Button>
-            </span>
-          </Tooltip>
-          <Tooltip content={t<string>("common.action.edit")}>
-            <Button
-              isIconOnly
-              className="bg-background/80 backdrop-blur"
-              isDisabled={!cardType}
-              size="sm"
-              variant="flat"
-              onPress={() => {
-                if (cardType) openCardEditor(card, cardType);
-              }}
-            >
-              <EditOutlined className="text-sm" />
-            </Button>
-          </Tooltip>
-        </div>
         <CardBody className="p-3">
-          {card.name && <div className="font-medium text-sm mb-2 truncate">{card.name}</div>}
+          <div className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-1 border-b border-[var(--bk-line)] pb-1">
+            {card.name && (
+              <span
+                className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--bk-ink)]"
+                title={card.name}
+              >
+                {card.name}
+              </span>
+            )}
+            <div className="flex shrink-0">
+              <Tooltip
+                content={
+                  searchEnabled
+                    ? t<string>("dataCard.search.button.tooltip")
+                    : t<string>("dataCard.search.disabled.tooltip")
+                }
+              >
+                <span>
+                  <Button
+                    iconOnly
+                    aria-label={t("dataCard.search.button.tooltip")}
+                    intent="ghost"
+                    isDisabled={!searchEnabled}
+                    size="sm"
+                    onPress={() => {
+                      if (cardType) {
+                        triggerSearch(card, cardType, allProperties, {
+                          confirm: true,
+                          beforeNavigate: onBeforeNavigateToSearch,
+                        });
+                      }
+                    }}
+                  >
+                    <SearchOutlined className="text-sm" />
+                  </Button>
+                </span>
+              </Tooltip>
+              <Tooltip content={t<string>("common.action.edit")}>
+                <Button
+                  iconOnly
+                  aria-label={t("dataCard.card.edit")}
+                  intent="ghost"
+                  isDisabled={!cardType}
+                  size="sm"
+                  onPress={() => {
+                    if (cardType) openCardEditor(card, cardType);
+                  }}
+                >
+                  <EditOutlined className="text-sm" />
+                </Button>
+              </Tooltip>
+            </div>
+          </div>
           {cardType && (
             <DataCardBody
               allProperties={allProperties}
@@ -256,7 +258,7 @@ const DataCardAssociationPanel = ({
     return (
       <div className="flex items-center gap-2 py-4">
         <Spinner size="sm" />
-        <span className="text-sm text-default-400">{t("dataCard.association.loading")}</span>
+        <span className="text-sm text-[var(--bk-muted)]">{t("dataCard.association.loading")}</span>
       </div>
     );
   }
@@ -269,14 +271,14 @@ const DataCardAssociationPanel = ({
     <div className="flex flex-col gap-2">
       <div className="text-sm font-medium flex items-center gap-2">
         <span>{t("dataCard.association.title")}</span>
-        <Chip size="sm" variant="flat">
-          {cards.length}
-        </Chip>
+        <Chip tone="violet">{cards.length}</Chip>
       </div>
       <Accordion
         defaultExpandedKeys={defaultExpandedKeys}
         itemClasses={{
-          trigger: "py-2",
+          base: "bk-page-surface shadow-none",
+          trigger: "min-w-0 flex-1 py-2",
+          titleWrapper: "min-w-0",
           title: "text-sm",
           content: "pt-0 pb-2",
         }}
@@ -286,32 +288,20 @@ const DataCardAssociationPanel = ({
         {grouped.map(({ type, typeId, items }) => (
           <AccordionItem
             key={String(typeId)}
-            aria-label={type?.name ?? `#${typeId}`}
-            title={
-              <div className="group flex items-center gap-2 pr-2">
-                <span className="text-sm">{type?.name ?? `#${typeId}`}</span>
-                <Chip size="sm" variant="flat">
-                  {items.length}
-                </Chip>
+            HeadingComponent={({
+              children,
+              ...props
+            }: React.HTMLAttributes<HTMLHeadingElement>) => (
+              <h3 {...props} className="flex items-center gap-2">
+                {children}
                 {type && (
-                  <div
-                    className="ml-auto flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
-                    role="button"
-                    tabIndex={0}
-                    onClick={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        e.stopPropagation();
-                      }
-                    }}
-                    onPointerDown={(e) => e.stopPropagation()}
-                  >
+                  <span className="flex shrink-0 items-center">
                     <Tooltip content={t<string>("common.action.edit")}>
                       <Button
-                        isIconOnly
+                        iconOnly
+                        aria-label={t("dataCard.type.edit")}
+                        intent="ghost"
                         size="sm"
-                        variant="light"
                         onPress={() => openTypeEditor(type)}
                       >
                         <EditOutlined className="text-base" />
@@ -319,17 +309,25 @@ const DataCardAssociationPanel = ({
                     </Tooltip>
                     <Tooltip content={t<string>("dataCard.type.displayTemplate")}>
                       <Button
-                        isIconOnly
+                        iconOnly
+                        aria-label={t("dataCard.type.displayTemplate")}
+                        intent="ghost"
                         size="sm"
-                        variant="light"
                         onPress={() => openLayoutDesigner(type)}
                       >
                         <LayoutOutlined className="text-base" />
                       </Button>
                     </Tooltip>
-                  </div>
+                  </span>
                 )}
-              </div>
+              </h3>
+            )}
+            aria-label={type?.name ?? `#${typeId}`}
+            title={
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-sm">{type?.name ?? `#${typeId}`}</span>
+                <Chip>{items.length}</Chip>
+              </span>
             }
           >
             <div className="flex flex-wrap gap-2 pb-1">

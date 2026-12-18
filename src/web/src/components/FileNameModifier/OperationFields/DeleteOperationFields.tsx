@@ -4,10 +4,11 @@ import type { Operation, OperationFieldsProps } from "./types";
 
 import React from "react";
 
-import { Input, NumberInput, Select } from "../../bakaui";
+import { NumberInput, Select } from "../../bakaui";
 import { getFieldRequirements } from "../validation";
 
 import { FileNameModifierPosition, fileNameModifierPositions } from "@/sdk/constants";
+import { Input } from "@/components/bakaui-next/base";
 
 const PositionType = FileNameModifierPosition;
 const PositionTypeOptions = fileNameModifierPositions.map((opt) => ({
@@ -48,19 +49,20 @@ const DeleteOperationFields: React.FC<OperationFieldsProps> = ({ operation, t, o
         isRequired={requirements.targetText}
         label={t<string>("FileNameModifier.Label.MatchText")}
         placeholder={t<string>("FileNameModifier.Placeholder.MatchText")}
-        size="sm"
         value={operation.targetText || ""}
         onValueChange={(e) => handleChangeField("targetText", e)}
       />
       <Select
         disallowEmptySelection
         className="w-full min-w-0"
+        classNames={{ trigger: "bk-tool-trigger", label: "bk-tool-picker-label" }}
         dataSource={PositionTypeOptions.map((opt) => ({
           label: t<string>(opt.label),
           value: opt.value,
         }))}
         isRequired={requirements.position}
         label={t<string>("FileNameModifier.Label.PositionType")}
+        labelPlacement="outside-top"
         placeholder={t<string>("FileNameModifier.Placeholder.PositionType")}
         selectedKeys={[operation.position?.toString() || ""]}
         size="sm"

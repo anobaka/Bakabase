@@ -9,7 +9,9 @@ import { LoadingOutlined, WarningOutlined } from "@ant-design/icons";
 import toast from "react-hot-toast";
 
 import BApi from "@/sdk/BApi";
-import { Checkbox, Modal } from "@/components/bakaui";
+import { Modal } from "@/components/bakaui";
+import { Checkbox } from "@/components/bakaui-next";
+import "./forms.css";
 import { CustomPropertyAdditionalItem } from "@/sdk/constants";
 
 interface CardType {
@@ -135,6 +137,7 @@ const CreateInitialDataModal = ({
   return (
     <Modal
       defaultVisible
+      useNextActions
       okProps={{
         isDisabled: previewing || preview?.toCreate === 0,
       }}
@@ -143,23 +146,23 @@ const CreateInitialDataModal = ({
       onDestroyed={onDestroyed}
       onOk={handleCreate}
     >
-      <div className="flex flex-col gap-4">
+      <div className="bk-card-form flex flex-col gap-3">
         <p className="text-sm text-default-600">
           {t("dataCard.action.createInitialData.description")}
         </p>
 
         {/* Only from resources */}
-        <div className="border border-default-200 rounded-lg p-4">
+        <div className="bk-card-section">
           <Checkbox isSelected={onlyFromResources} onValueChange={setOnlyFromResources}>
             <span className="text-sm">
               {t("dataCard.action.createInitialData.onlyFromResources")}
             </span>
           </Checkbox>
-          <p className="text-xs text-default-400 mt-2 ml-7">
+          <p className="ml-7 text-xs text-default-500">
             {t("dataCard.action.createInitialData.onlyFromResources.description")}
           </p>
           {!onlyFromResources && (
-            <div className="flex items-start gap-2 mt-3 ml-7 p-2 bg-warning-50 rounded text-warning-600">
+            <div className="bk-card-notice">
               <WarningOutlined className="text-sm mt-0.5 flex-shrink-0" />
               <p className="text-xs">
                 {t("dataCard.action.createInitialData.onlyFromResources.warning")}
@@ -170,11 +173,11 @@ const CreateInitialDataModal = ({
 
         {/* Per-property null control */}
         {identityProperties.length > 1 && (
-          <div className="border border-default-200 rounded-lg p-4">
+          <div className="bk-card-section">
             <p className="text-sm font-medium mb-1">
               {t("dataCard.action.createInitialData.allowNull")}
             </p>
-            <p className="text-xs text-default-400 mb-3">
+            <p className="text-xs text-default-500">
               {t("dataCard.action.createInitialData.allowNull.description")}
             </p>
             <div className="flex flex-col gap-2">
@@ -182,7 +185,6 @@ const CreateInitialDataModal = ({
                 <Checkbox
                   key={p.id}
                   isSelected={allowNullPropertyIds.has(p.id)}
-                  size="sm"
                   onValueChange={() => toggleAllowNull(p.id)}
                 >
                   <span className="text-sm">{p.name}</span>
@@ -193,7 +195,7 @@ const CreateInitialDataModal = ({
         )}
 
         {/* Preview / estimation */}
-        <div className="border border-default-200 rounded-lg p-3 bg-default-50 min-h-[48px] flex items-center">
+        <div className="bk-card-estimate" role="status">
           {previewing ? (
             <div className="flex items-center gap-2 text-default-500 text-sm">
               <LoadingOutlined />
@@ -214,7 +216,7 @@ const CreateInitialDataModal = ({
               )}
             </div>
           ) : (
-            <p className="text-sm text-default-400">
+            <p className="text-sm text-default-500">
               {t("dataCard.action.createInitialData.preview.failed")}
             </p>
           )}

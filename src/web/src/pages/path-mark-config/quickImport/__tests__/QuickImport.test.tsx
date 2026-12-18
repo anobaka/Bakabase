@@ -45,11 +45,6 @@ vi.mock("@/components/FileExplorer", () => ({
   ),
 }));
 vi.mock("@/components/bakaui", () => ({
-  Button: ({ children, onPress, isDisabled }: any) => (
-    <button disabled={isDisabled} onClick={onPress}>
-      {children}
-    </button>
-  ),
   Select: ({ selectedKeys }: any) => <span>library {selectedKeys[0]}</span>,
   Card: ({ children }: any) => <section>{children}</section>,
   CardBody: ({ children }: any) => <div>{children}</div>,
@@ -98,6 +93,38 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("quick import", () => {
+  it("keeps both save modes and navigation locked while a rule is being submitted", async () => {
+    let rejectSave!: (reason: Error) => void;
+
+    ensure.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectSave = reject;
+        }),
+    );
+    open();
+    fireEvent.click(screen.getByText("Arrival"));
+    await screen.findByText("quickImport.previewCount 8");
+    const save = screen.getByRole("button", { name: "quickImport.saveSync" });
+    const saveOnly = screen.getByRole("button", { name: "quickImport.saveOnly" });
+    const back = screen.getByRole("button", { name: "quickImport.fullEditor" });
+
+    fireEvent.click(save);
+    expect(save).toHaveAttribute("aria-busy", "true");
+    expect(save).toBeDisabled();
+    expect(saveOnly).toBeDisabled();
+    expect(back).toBeDisabled();
+    fireEvent.click(saveOnly);
+    expect(ensure).toHaveBeenCalledTimes(1);
+    rejectSave(new Error("offline"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("offline");
+    expect(save).toBeEnabled();
+    expect(saveOnly).toBeEnabled();
+    expect(back).toBeEnabled();
+    expect(queue).not.toHaveBeenCalled();
+    expect(screen.getByText("library 7")).toBeTruthy();
+  });
+
   it("keeps the originating library, shows an honest sample, and opens every matched resource", async () => {
     open();
     fireEvent.click(screen.getByText("Arrival"));

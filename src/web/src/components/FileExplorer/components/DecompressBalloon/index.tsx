@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FileZipOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Modal, Spinner, Tooltip, toast } from "@/components/bakaui";
 import ArchivePasswordInput from "@/components/PasswordSelector/ArchivePasswordInput";
 import { useResourceOwnerScope } from "@/features/management/resourceContext";
@@ -108,10 +109,10 @@ export default function DecompressBalloon({ trigger, entry, passwords = [] }: Pr
       title={<span className="inline-flex items-center gap-2"><FileZipOutlined aria-hidden />{t("fileExplorer.decompress.title")}</span>}
       isDismissable={!submitting} isKeyboardDismissDisabled={submitting} hideCloseButton={submitting}
       footer={<div className="flex w-full flex-wrap justify-end gap-2">
-        <Button variant="light" isDisabled={submitting} onPress={close}>{t("common.action.close")}</Button>
-        <Button color="primary" isLoading={submitting} isDisabled={!current || !canUseServer || submitting} onPress={start}>
+        <ActionButton intent="ghost" isDisabled={submitting} onPress={close}>{t("common.action.close")}</ActionButton>
+        <ActionButton intent="primary" isLoading={submitting} isDisabled={!current || !canUseServer || submitting} onPress={start}>
           {t("fileExplorer.decompress.start")}
-        </Button>
+        </ActionButton>
       </div>}>
       <div className="min-w-0 space-y-1">
         <p className="text-sm font-medium [overflow-wrap:anywhere]">{selection.path.replace(/\\/g, "/").split("/").pop()}</p>
@@ -143,7 +144,7 @@ export default function DecompressBalloon({ trigger, entry, passwords = [] }: Pr
           <p className="text-xs text-default-500">{t("fileExplorer.decompress.choicesHint")}</p>
           {savedForSelection?.failed && <div role="status" className="flex flex-wrap items-center gap-1 text-xs text-warning">
             <span>{t("fileExplorer.decompress.passwordsFailed")}</span>
-            <Button size="sm" variant="light" isDisabled={submitting} onPress={() => setRetry(value => value + 1)}>{t("common.action.retry")}</Button>
+            <ActionButton intent="ghost" size="sm" isDisabled={submitting} onPress={() => setRetry(value => value + 1)}>{t("common.action.retry")}</ActionButton>
           </div>}
         </div>
       </>}

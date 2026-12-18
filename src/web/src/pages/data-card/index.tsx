@@ -18,7 +18,8 @@ import DataCardList from "./components/DataCardList";
 import DisplayTemplateDesigner from "./components/DisplayTemplateDesigner";
 
 import BApi from "@/sdk/BApi";
-import { Button, Card, CardBody, CardHeader, Divider, Modal, Tooltip } from "@/components/bakaui";
+import { Card, CardBody, CardHeader, Divider, Modal, Tooltip } from "@/components/bakaui";
+import { Button, PageHeader } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { CustomPropertyAdditionalItem } from "@/sdk/constants";
 
@@ -70,6 +71,8 @@ const DataCardPage = () => {
   const handleDeleteType = (typeId: number) => {
     createPortal(Modal, {
       defaultVisible: true,
+      useNextActions: true,
+      okProps: { color: "danger", children: t("common.action.delete") },
       title: t("common.action.delete"),
       children: t("dataCard.type.delete.confirm"),
       onOk: async () => {
@@ -86,22 +89,20 @@ const DataCardPage = () => {
   const selectedType = cardTypes.find((ct) => ct.id === selectedTypeId);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">{t("dataCard.title")}</h2>
-      </div>
+    <div className="bk-page flex max-w-[1600px] flex-col gap-4">
+      <PageHeader icon="data" title={t<string>("dataCard.title")} />
 
-      <div className="flex gap-4">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
         {/* Left: Card Type List */}
-        <div className="w-80 flex-shrink-0">
-          <Card>
+        <div className="min-w-0">
+          <Card className="bk-page-surface min-w-0" shadow="none">
             <CardHeader className="flex items-center justify-between">
               <span className="font-semibold">{t("dataCard.type.title")}</span>
               <Button
-                isIconOnly
-                color="primary"
+                iconOnly
+                aria-label={t<string>("dataCard.type.create")}
+                intent="ghost"
                 size="sm"
-                variant="light"
                 onPress={() => {
                   createPortal(DataCardTypeEditor, {
                     allProperties,
@@ -115,7 +116,7 @@ const DataCardPage = () => {
             <Divider />
             <CardBody className="p-0">
               {cardTypes.length === 0 ? (
-                <div className="p-4 text-center text-default-400 text-sm">
+                <div className="p-4 text-center text-[var(--bk-muted)] text-sm">
                   {t("dataCard.card.noCards")}
                 </div>
               ) : (
@@ -123,39 +124,35 @@ const DataCardPage = () => {
                   {cardTypes.map((ct) => (
                     <div
                       key={ct.id}
-                      className={`flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-default-100 transition-colors ${
-                        selectedTypeId === ct.id ? "bg-primary-50" : ""
-                      }`}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setSelectedTypeId(ct.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          setSelectedTypeId(ct.id);
-                        }
-                      }}
+                      className={`flex items-center justify-between gap-1 px-2 py-1.5 transition-colors hover:bg-default-100 ${selectedTypeId === ct.id ? "bg-[var(--bk-selected)] text-[var(--bk-accent)]" : ""}`}
                     >
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-sm truncate">{ct.name}</span>
+                      <button
+                        aria-pressed={selectedTypeId === ct.id}
+                        className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-[var(--bk-radius)] pl-2 text-left focus-visible:outline focus-visible:outline-[var(--bk-focus)]"
+                        title={ct.name}
+                        type="button"
+                        onClick={() => setSelectedTypeId(ct.id)}
+                      >
+                        <span className="text-sm [overflow-wrap:anywhere]">{ct.name}</span>
                         {!ct.matchRules?.autoBindEnabled && (
                           <Tooltip
                             content={t<string>("dataCard.matchRules.autoBindDisabled.tooltip")}
                           >
                             <span
                               className="inline-flex items-center flex-shrink-0"
-                              style={{ color: "hsl(var(--heroui-warning))" }}
+                              style={{ color: "var(--bk-warning)" }}
                             >
                               <WarningOutlined className="text-base" />
                             </span>
                           </Tooltip>
                         )}
-                      </div>
-                      <div className="flex gap-1">
+                      </button>
+                      <div className="flex shrink-0">
                         <Button
-                          isIconOnly
+                          iconOnly
+                          aria-label={t<string>("dataCard.type.edit")}
+                          intent="ghost"
                           size="sm"
-                          variant="light"
                           onPress={() => {
                             createPortal(DataCardTypeEditor, {
                               cardType: ct,
@@ -167,9 +164,10 @@ const DataCardPage = () => {
                           <EditOutlined className="text-lg" />
                         </Button>
                         <Button
-                          isIconOnly
+                          iconOnly
+                          aria-label={t<string>("dataCard.type.displayTemplate")}
+                          intent="ghost"
                           size="sm"
-                          variant="light"
                           onPress={() => {
                             createPortal(DisplayTemplateDesigner, {
                               cardTypeId: ct.id,
@@ -183,10 +181,11 @@ const DataCardPage = () => {
                           <LayoutOutlined className="text-lg" />
                         </Button>
                         <Button
-                          isIconOnly
-                          color="danger"
+                          iconOnly
+                          aria-label={t<string>("common.action.delete")}
+                          className="!text-[var(--bk-danger)]"
+                          intent="ghost"
                           size="sm"
-                          variant="light"
                           onPress={() => handleDeleteType(ct.id)}
                         >
                           <DeleteOutlined className="text-lg" />
@@ -201,13 +200,13 @@ const DataCardPage = () => {
         </div>
 
         {/* Right: Card List for Selected Type */}
-        <div className="flex-1">
+        <div className="min-w-0">
           {selectedType ? (
             <DataCardList allProperties={allProperties} cardType={selectedType} />
           ) : (
-            <Card>
+            <Card className="bk-page-surface min-w-0" shadow="none">
               <CardBody>
-                <div className="text-center text-default-400 py-8">
+                <div className="text-center text-[var(--bk-muted)] py-8">
                   {t("dataCard.card.noCards")}
                 </div>
               </CardBody>

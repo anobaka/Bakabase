@@ -1,6 +1,9 @@
 import { useTranslation } from "react-i18next";
 
-import { Input, NumberInput, Select } from "@/components/bakaui";
+import { scoreNumberSlots } from "./scoreNumberSlots";
+
+import { NumberInput, Select } from "@/components/bakaui";
+import { Input } from "@/components/bakaui-next";
 import { PredicateMediaType, predicateMediaTypes } from "@/sdk/constants";
 
 const COMPARISON_OPS: { value: number; label: string }[] = [
@@ -35,12 +38,12 @@ export const PredicateParametersEditor = ({ predicateId, parameters, onChange }:
       const currentMediaType = parameters?.mediaType ?? PredicateMediaType.All;
 
       return (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex min-w-0 flex-wrap items-end gap-2">
           <Select
             className="w-40"
             dataSource={predicateMediaTypes.map((m) => ({
               value: String(m.value),
-              label: m.label,
+              label: t<string>(`healthScore.mediaType.${m.label}`),
             }))}
             label={t<string>("healthScore.label.parameters")}
             selectedKeys={[String(currentMediaType)]}
@@ -53,7 +56,7 @@ export const PredicateParametersEditor = ({ predicateId, parameters, onChange }:
           <Select
             className="w-24"
             dataSource={COMPARISON_OPS.map((o) => ({ value: String(o.value), label: o.label }))}
-            label="Op"
+            label={t<string>("healthScore.label.operator")}
             selectedKeys={parameters?.operator ? [String(parameters.operator)] : []}
             onSelectionChange={(keys: any) => {
               const v = Array.from(keys)[0];
@@ -63,7 +66,8 @@ export const PredicateParametersEditor = ({ predicateId, parameters, onChange }:
           />
           <NumberInput
             className="w-32"
-            label={isCount ? "Count" : "Bytes"}
+            classNames={scoreNumberSlots}
+            label={t<string>(isCount ? "common.label.count" : "healthScore.label.bytes")}
             value={isCount ? (parameters?.count ?? 0) : (parameters?.bytes ?? 0)}
             onValueChange={(v) => (isCount ? set({ count: Number(v) }) : set({ bytes: Number(v) }))}
           />
@@ -73,17 +77,17 @@ export const PredicateParametersEditor = ({ predicateId, parameters, onChange }:
 
     case "FileNamePatternCount": {
       return (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex min-w-0 flex-wrap items-end gap-2">
           <Input
-            className="w-72"
-            label="Regex"
+            className="max-w-72 flex-1 basis-44"
+            label={t<string>("common.label.regex")}
             value={parameters?.pattern ?? ""}
             onValueChange={(v) => set({ pattern: v })}
           />
           <Select
             className="w-24"
             dataSource={COMPARISON_OPS.map((o) => ({ value: String(o.value), label: o.label }))}
-            label="Op"
+            label={t<string>("healthScore.label.operator")}
             selectedKeys={parameters?.operator ? [String(parameters.operator)] : []}
             onSelectionChange={(keys: any) => {
               const v = Array.from(keys)[0];
@@ -92,8 +96,9 @@ export const PredicateParametersEditor = ({ predicateId, parameters, onChange }:
             }}
           />
           <NumberInput
-            className="w-24"
-            label="Count"
+            className="w-32"
+            classNames={scoreNumberSlots}
+            label={t<string>("common.label.count")}
             value={parameters?.count ?? 0}
             onValueChange={(v) => set({ count: Number(v) })}
           />
@@ -103,16 +108,18 @@ export const PredicateParametersEditor = ({ predicateId, parameters, onChange }:
 
     case "FileSizeOutOfRange": {
       return (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex min-w-0 flex-wrap items-end gap-2">
           <NumberInput
             className="w-40"
-            label="Min (bytes)"
+            classNames={scoreNumberSlots}
+            label={t<string>("healthScore.label.minBytes")}
             value={parameters?.min ?? undefined}
             onValueChange={(v) => set({ min: v == null ? null : Number(v) })}
           />
           <NumberInput
             className="w-40"
-            label="Max (bytes)"
+            classNames={scoreNumberSlots}
+            label={t<string>("healthScore.label.maxBytes")}
             value={parameters?.max ?? undefined}
             onValueChange={(v) => set({ max: v == null ? null : Number(v) })}
           />
@@ -127,7 +134,7 @@ export const PredicateParametersEditor = ({ predicateId, parameters, onChange }:
     default:
       return (
         <Input
-          className="w-72"
+          className="max-w-72 flex-1 basis-44"
           label={t<string>("healthScore.label.parameters")}
           value={JSON.stringify(parameters ?? {})}
           onValueChange={(v) => {

@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 
 import { VNDB_RELATIONS } from "./types";
 
-import { Input, Select, Switch } from "@/components/bakaui";
+import { Select } from "@/components/bakaui";
+import { Input, Switch } from "@/components/bakaui-next/base";
 
 const VndbSeriesForm: React.FC<SubscriptionProviderFormProps<VndbSeriesTarget>> = ({
   value,
@@ -40,7 +41,6 @@ const VndbSeriesForm: React.FC<SubscriptionProviderFormProps<VndbSeriesTarget>> 
       />
       <Switch
         isSelected={value.officialOnly}
-        size="sm"
         onValueChange={(officialOnly) => onChange({ ...value, officialOnly })}
       >
         <span className="text-sm">
@@ -49,7 +49,6 @@ const VndbSeriesForm: React.FC<SubscriptionProviderFormProps<VndbSeriesTarget>> 
       </Switch>
       <Switch
         isSelected={value.includeSelf}
-        size="sm"
         onValueChange={(includeSelf) => onChange({ ...value, includeSelf })}
       >
         <span className="text-sm">

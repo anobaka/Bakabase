@@ -1,3 +1,4 @@
+import "@/pages/toolPages.css";
 import WorkflowIntegrationHint from "@/components/Workflow/WorkflowIntegrationHint";
 ("use client");
 
@@ -17,7 +18,9 @@ import { getProviderUI } from "@/components/Subscription/Providers";
 import ThirdPartyLabel from "@/components/ThirdPartyLabel";
 import BApi from "@/sdk/BApi";
 import { HelpCenterButton } from "@/components/HelpCenter";
-import { Button, Chip, Modal, Spinner, Switch, toast } from "@/components/bakaui";
+import { Button, Chip, Modal, Spinner, toast } from "@/components/bakaui";
+import { PageHeader } from "@/components/bakaui-next/workspace";
+import { Button as ToolButton, Switch } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 
 type SubscriptionVm =
@@ -51,6 +54,7 @@ const SubscriptionPage: React.FC = () => {
         BApi.subscription.searchSubscriptions({}),
         BApi.subscription.getSubscriptionProviders(),
       ]);
+
       setSubscriptions((subRsp.data ?? []) as SubscriptionVm[]);
       setProviders((provRsp.data ?? []) as ProviderVm[]);
     } finally {
@@ -99,6 +103,7 @@ const SubscriptionPage: React.FC = () => {
       // notifications + workflow triggers are intentionally suppressed.
       const rsp = await BApi.subscription.runSubscriptionCheck(sub.id);
       const summary = rsp.data;
+
       if (!summary) {
         toast.warning(t<string>("subscription.runNow.notFound", { name: sub.displayName }));
       } else if (summary.error) {
@@ -136,14 +141,19 @@ const SubscriptionPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col gap-3 p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-semibold">{t<string>("subscription.title")}</h2>
+    <div className="bk-page bk-tool-page flex flex-col gap-3">
+      <div className="bk-page-toolbar">
+        <PageHeader icon="tools" title={t<string>("subscription.title")} />
         <HelpCenterButton topic="subscription" />
         <WorkflowIntegrationHint surface="subscription" />
-        <Button color="primary" size="sm" startContent={<PlusCircleOutlined />} onPress={handleAdd}>
+        <ToolButton
+          intent="primary"
+          size="sm"
+          startContent={<PlusCircleOutlined />}
+          onPress={handleAdd}
+        >
           {t<string>("subscription.action.add")}
-        </Button>
+        </ToolButton>
       </div>
 
       {loading ? (
@@ -151,7 +161,9 @@ const SubscriptionPage: React.FC = () => {
           <Spinner size="lg" />
         </div>
       ) : subscriptions.length === 0 ? (
-        <div className="text-center text-default-500 py-10">{t<string>("subscription.empty")}</div>
+        <div className="bk-page-surface bk-tool-empty text-center py-10">
+          {t<string>("subscription.empty")}
+        </div>
       ) : (
         <div className="flex flex-col gap-2">
           {subscriptions.map((sub) => {
@@ -161,21 +173,18 @@ const SubscriptionPage: React.FC = () => {
             const SummaryComponent = providerUi?.Summary;
 
             return (
-              <div
-                key={sub.id}
-                className="border border-default-200 rounded-lg p-3 flex items-center gap-3"
-              >
+              <div key={sub.id} className="bk-page-surface flex flex-wrap items-center gap-3 p-3">
                 <Switch
+                  aria-label={t<string>("subscription.field.enabled")}
                   isSelected={sub.enabled}
-                  size="sm"
                   onValueChange={(v) => handleToggleEnabled(sub, v)}
                 />
 
-                <div className="flex-1 min-w-0 flex flex-col gap-1">
+                <div className="flex min-w-0 basis-48 grow flex-col gap-1">
                   {/* Source + name + type all on the same line — Source label leads
                       so it works as a visual icon column, then the name (taking the
                       bulk of the width), then the kind chip on the right. */}
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
                     {providerUi ? (
                       <ThirdPartyLabel thirdPartyId={providerUi.thirdPartyId} />
                     ) : (
@@ -212,21 +221,29 @@ const SubscriptionPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-1">
-                  <Button
-                    isIconOnly
+                  <ToolButton
+                    iconOnly
+                    aria-label={t<string>("subscription.action.runNow.tooltip")}
+                    intent="ghost"
                     isLoading={running[sub.id]}
                     size="sm"
                     title={t<string>("subscription.action.runNow.tooltip")}
-                    variant="light"
                     onPress={() => void handleRunNow(sub)}
                   >
                     <ReloadOutlined className="text-lg" />
-                  </Button>
-                  <Button isIconOnly size="sm" variant="light" onPress={() => handleEdit(sub)}>
+                  </ToolButton>
+                  <ToolButton
+                    iconOnly
+                    aria-label={t<string>("subscription.action.edit")}
+                    intent="ghost"
+                    size="sm"
+                    onPress={() => handleEdit(sub)}
+                  >
                     <EditOutlined className="text-lg" />
-                  </Button>
+                  </ToolButton>
                   <Button
                     isIconOnly
+                    aria-label={t<string>("common.action.delete")}
                     color="danger"
                     size="sm"
                     variant="light"

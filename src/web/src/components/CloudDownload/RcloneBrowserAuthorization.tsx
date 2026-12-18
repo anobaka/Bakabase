@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Accordion, AccordionItem, Button, Input, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Accordion, AccordionItem, Input, Spinner } from "@/components/bakaui";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import type { BakabaseServiceComponentsCloudDownloadsRcloneRcloneAuthorizationSessionViewModel as Session } from "@/sdk/Api";
 
@@ -60,9 +61,8 @@ export default function RcloneBrowserAuthorization({
           )}
           <div className="space-y-2">
             <p className="text-sm font-medium">{t("rclone.browser.openStep")}</p>
-            <Button
+            <Button intent="primary"
               size="sm"
-              color="primary"
               isDisabled={busy || !canContinue}
               onPress={() => {
                 // Preserve browser user activation: no request or await before opening.
@@ -92,9 +92,8 @@ export default function RcloneBrowserAuthorization({
                 value={callbackUrl}
                 onValueChange={setCallbackUrl}
               />
-              <Button
+              <Button intent="primary"
                 size="sm"
-                color="primary"
                 isDisabled={busy || !canContinue || !callbackUrl.trim()}
                 isLoading={busy}
                 onPress={() => {
@@ -110,7 +109,6 @@ export default function RcloneBrowserAuthorization({
           {!canContinue && !busy && !exchanging && (
             <Button
               size="sm"
-              variant="flat"
               onPress={() => {
                 setCallbackUrl("");
                 void onStart();

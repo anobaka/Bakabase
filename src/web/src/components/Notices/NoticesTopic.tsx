@@ -10,7 +10,7 @@ import NoticeContent from "./NoticeContent";
 import { useNoticeStore, useNoticeViewer, useReadNoticeIds } from "./noticeStore";
 import { audienceOf, notices } from "./registry";
 
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
 import { TopicHeadline } from "@/components/HelpCenter/components/TopicBlocks";
 
 /** Newest first. */
@@ -60,7 +60,7 @@ const NoticesTopic = ({ onNavigate, onOpenTopic }: HelpTopicContentProps) => {
               <NoticeContent
                 extra={
                   isRead === false ? (
-                    <Button size="sm" variant="light" onPress={() => void markRead([notice.id])}>
+                    <Button intent="ghost" size="sm" onPress={() => void markRead([notice.id])}>
                       {t("notices.action.gotIt")}
                     </Button>
                   ) : undefined

@@ -34,7 +34,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-import { Button, Switch, Chip } from "@/components/bakaui";
+import { Button, Switch, Chip } from "@/components/bakaui-next";
 import { PropertyPool } from "@/sdk/constants";
 import { useResourceApi } from "@/features/management/resourceContext";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -117,9 +117,9 @@ const SortablePropertyItem = ({
         </div>
         <div className="ml-auto flex items-center gap-1">
           <Button
-            isIconOnly
+            iconOnly
             size="sm"
-            variant="light"
+            intent="ghost"
             className="min-w-7 w-7 h-7"
             isDisabled={!moveUp}
             aria-label={t("resource.playOrder.up", { name })}
@@ -128,9 +128,9 @@ const SortablePropertyItem = ({
             <ArrowUpOutlined />
           </Button>
           <Button
-            isIconOnly
+            iconOnly
             size="sm"
-            variant="light"
+            intent="ghost"
             className="min-w-7 w-7 h-7"
             isDisabled={!moveDown}
             aria-label={t("resource.playOrder.down", { name })}
@@ -140,7 +140,7 @@ const SortablePropertyItem = ({
           </Button>
           <Button
             size="sm"
-            variant="flat"
+            intent="secondary"
             aria-expanded={editing}
             aria-label={t("resource.settings.shortcuts.editPresets", { name })}
             onPress={() => setEditing(!editing)}
@@ -160,13 +160,13 @@ const SortablePropertyItem = ({
                     <PropertyValueRenderer isReadonly dbValue={bv} property={property} size="sm" />
                   )}
                   <Button
-                    isIconOnly
-                    color="danger"
+                    iconOnly
+                    data-destructive="true"
                     aria-label={t("resource.settings.shortcuts.removePreset", {
                       index: valIdx + 1,
                     })}
                     size="sm"
-                    variant="light"
+                    intent="ghost"
                     onPress={() => {
                       onPresetChange(presetValues.filter((_, i) => i !== valIdx));
                     }}
@@ -185,7 +185,7 @@ const SortablePropertyItem = ({
                 className="self-start"
                 size="sm"
                 startContent={<PlusOutlined />}
-                variant="flat"
+                intent="secondary"
                 onPress={() => {
                   createPortal(PropertyValueEditorModal, {
                     property,
@@ -212,8 +212,8 @@ const SortablePropertyItem = ({
           )}
           <Button
             size="sm"
-            color="danger"
-            variant="light"
+            data-destructive="true"
+            intent="ghost"
             className="self-start"
             onPress={onRemove}
             startContent={<DeleteOutlined />}
@@ -322,7 +322,7 @@ const QuickSetPropertyConfig = ({
         <Button
           size="sm"
           startContent={<PlusOutlined />}
-          variant="flat"
+          intent="secondary"
           onPress={handleAddProperty}
         >
           {t("resource.display.contextMenu.addProperty")}
@@ -334,7 +334,7 @@ const QuickSetPropertyConfig = ({
       {loadFailed && (
         <div role="alert" className="mt-1 text-xs text-danger">
           {t("resource.settings.shortcuts.loadFailed")}
-          <Button size="sm" variant="light" onPress={() => void loadProperties()}>
+          <Button size="sm" intent="ghost" onPress={() => void loadProperties()}>
             {t("management.retry")}
           </Button>
         </div>
@@ -389,7 +389,6 @@ const QuickSetPropertyConfig = ({
         <div className="mt-2 flex items-center justify-between gap-3 border-t border-divider pt-3">
           <div className="text-sm">{t("resource.settings.shortcuts.collectRecent")}</div>
           <Switch
-            size="sm"
             aria-label={t("resource.settings.shortcuts.collectRecent")}
             isSelected={!!autoAddRecentPropertyValues}
             onValueChange={(checked) => onAutoAddChange(checked)}

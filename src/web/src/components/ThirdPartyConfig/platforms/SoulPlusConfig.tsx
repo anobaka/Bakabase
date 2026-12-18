@@ -14,6 +14,7 @@ import ConfigurableThirdPartyPanel, {
 import ThirdPartyConfigModal from "../base/ThirdPartyConfigModal";
 import TampermonkeyInstallButton from "../base/TampermonkeyInstallButton";
 
+import { menuPopover } from "@/components/bakaui/menuSlots";
 import { toast } from "@/components/bakaui";
 import { CookieValidatorTarget, ThirdPartyId } from "@/sdk/constants";
 import { useSoulPlusOptionsStore } from "@/stores/options";
@@ -107,6 +108,7 @@ export const SoulPlusConfigPanel: FC<SoulPlusConfigPanelProps> = ({ fields = "al
               tlsPreset: (account, index, updateAccount) => (
                 <div>
                   <Select
+                    popoverProps={menuPopover()}
                     label={t("resourceSource.accounts.tlsPreset")}
                     placeholder={t("resourceSource.accounts.tlsPresetPlaceholder")}
                     selectedKeys={account.tlsPreset ? [account.tlsPreset] : []}

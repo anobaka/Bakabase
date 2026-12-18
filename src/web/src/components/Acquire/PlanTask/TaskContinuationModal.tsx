@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Modal, Radio, RadioGroup, Tooltip } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Modal, Radio, RadioGroup, Tooltip } from "@/components/bakaui";
 import { ResumeActionsContext } from "@/components/Workflow/ResumeActions";
 
 export default function TaskContinuationModal({
@@ -40,7 +41,7 @@ export default function TaskContinuationModal({
       isKeyboardDismissDisabled={isBusy}
       hideCloseButton={isBusy}
       footer={<div className="flex w-full flex-wrap items-center justify-end gap-2">
-        <Button variant="light" isDisabled={isBusy} onPress={onClose}>{t("acquisition.plan.close")}</Button>
+        <Button intent="ghost" isDisabled={isBusy} onPress={onClose}>{t("acquisition.plan.close")}</Button>
         <div ref={setActionContainer} className="min-w-0" />
       </div>}
     >

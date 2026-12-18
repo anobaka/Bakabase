@@ -24,6 +24,8 @@ import MarkDescription from "./MarkDescription";
 import AddMarkDropdown from "./AddMarkDropdown";
 import { folderName } from "../utils/markByExample";
 
+import "./inspectors.scss";
+
 export type MarkBadge = Pick<ExplorerBadge, "label" | "tone" | "title" | "syncStatus"> & {
   onDragStart?: DragEventHandler<HTMLElement>;
   onDragEnd?: DragEventHandler<HTMLElement>;
@@ -61,7 +63,7 @@ function InspectorRule({ mark, actions }: { mark: PathMark; actions: Actions }) 
   };
 
   return (
-    <div className="min-w-0 rounded-lg border border-divider bg-content1 p-2.5">
+    <div className="bk-mark-rule min-w-0 rounded-lg border border-divider bg-content1 p-2.5">
       <div className="flex items-center justify-between gap-1">
         <span
           className="inline-flex min-w-0 max-w-full items-center gap-1"
@@ -80,19 +82,23 @@ function InspectorRule({ mark, actions }: { mark: PathMark; actions: Actions }) 
             <LuGripVertical aria-hidden className="shrink-0 cursor-grab text-default-400" />
           )}
           <Chip
-            color={badge.tone}
-            size="sm"
-            variant="flat"
+            className="bk-mark-label"
             classNames={{
-              base: badge.syncStatus ? "relative mr-[5px] min-w-0 overflow-visible pr-3" : undefined,
+              base: badge.syncStatus
+                ? "relative mr-[5px] min-w-0 overflow-visible pr-3"
+                : undefined,
               content: "flex min-w-0",
             }}
+            color={badge.tone}
+            data-tone={badge.tone}
+            size="sm"
+            variant="flat"
           >
             <span className="truncate">{badge.label}</span>
             {badge.syncStatus && <PendingBadgeCorner state={badge.syncStatus.state} />}
           </Chip>
         </span>
-        <div className="flex shrink-0">
+        <div className="bk-rule-tools flex shrink-0">
           <Button
             isIconOnly
             size="sm"
@@ -119,7 +125,7 @@ function InspectorRule({ mark, actions }: { mark: PathMark; actions: Actions }) 
         </div>
       </div>
       <MarkDescription
-        className="mt-1 block break-words text-xs text-default-600"
+        className="bk-rule-description mt-1 block break-words text-xs text-default-600"
         mark={mark}
         priority={mark.priority}
       />
@@ -129,6 +135,7 @@ function InspectorRule({ mark, actions }: { mark: PathMark; actions: Actions }) 
             ? "mt-1 text-xs text-danger"
             : "mt-1 text-xs text-default-500"
         }
+        data-rule-status={badge.syncStatus?.state ?? "ready"}
       >
         {t(`pathMarkConfig.status.${statusKeys[mark.syncStatus] ?? "unknown"}`)} {mark.syncError}
         {mark.priority > 0 && (
@@ -138,7 +145,7 @@ function InspectorRule({ mark, actions }: { mark: PathMark; actions: Actions }) 
         )}
       </div>
       {expanded && (
-        <div className="mt-2 flex flex-wrap gap-1 border-t border-divider pt-2">
+        <div className="bk-rule-commands mt-2 flex flex-wrap gap-1 border-t border-divider pt-2">
           <Button
             size="sm"
             variant="flat"
@@ -158,7 +165,13 @@ function InspectorRule({ mark, actions }: { mark: PathMark; actions: Actions }) 
           <Button size="sm" variant="light" isDisabled={busy} onPress={() => void sync()}>
             {t("pathMarkConfig.action.syncNow")}
           </Button>
-          <Button size="sm" color="danger" variant="light" onPress={() => actions.remove(mark)}>
+          <Button
+            className="bk-rule-delete"
+            color="danger"
+            size="sm"
+            variant="light"
+            onPress={() => actions.remove(mark)}
+          >
             {t("common.action.delete")}
           </Button>
         </div>
@@ -188,24 +201,29 @@ export default function PathMarkInspector({
   pathActions?: ReactNode;
 }) {
   const { t } = useTranslation();
+
   if (!items.length)
-    return <p className="text-sm text-default-500">{t("pathMarkConfig.inspector.select")}</p>;
+    return (
+      <p className="bk-mark-hint text-sm text-default-500">
+        {t("pathMarkConfig.inspector.select")}
+      </p>
+    );
   const multiple = items.length > 1;
   const { entry, path } = items[0];
   const Icon = multiple ? LuFiles : entry.isDirectory ? LuFolder : LuFile;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="bk-mark-inspector flex min-w-0 flex-col gap-4">
       <div>
         <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold">
-          <Icon aria-hidden className="shrink-0 text-default-500" />
+          <Icon aria-hidden className="bk-path-icon shrink-0 text-default-500" />
           <span className="truncate" title={multiple ? undefined : path}>
             {multiple
               ? t("pathMarkConfig.inspector.selection", { count: items.length })
               : folderName(entry.name || path)}
           </span>
         </h3>
-        <ul className="mt-1 max-h-28 overflow-y-auto text-xs text-default-500">
+        <ul className="bk-mark-hint mt-1 max-h-28 overflow-y-auto text-xs text-default-500">
           {items.map((item) => (
             <li className="truncate" key={item.path} title={item.path} dir="ltr">
               {item.path}
@@ -215,7 +233,7 @@ export default function PathMarkInspector({
       </div>
       {canConfigure && <AddMarkDropdown onSelect={add} />}
       {!multiple && (
-        <section className="min-w-0 border-t border-divider pt-3">
+        <section className="bk-inspector-section min-w-0 border-t border-divider pt-3">
           <h4 className="mb-2 text-sm font-medium">
             {t("pathMarkConfig.inspector.direct", { count: marks.length })}
           </h4>
@@ -228,19 +246,28 @@ export default function PathMarkInspector({
       )}
       {!multiple && canConfigure && entry.isDirectory && (
         <Button
-          size="sm"
-          variant="light"
+          className="bk-inspector-link"
           color="primary"
+          size="sm"
           startContent={<LuLayers aria-hidden />}
+          variant="light"
           onPress={startExample}
         >
           {t("pathMarkConfig.inspector.byExample")}
         </Button>
       )}
-      {!multiple&&canConfigure&&entry.isDirectory&&copyFrom&&
-        <Button size="sm" variant="light" color="primary" startContent={<LuCopy aria-hidden/>} onPress={copyFrom}>
+      {!multiple && canConfigure && entry.isDirectory && copyFrom && (
+        <Button
+          className="bk-inspector-link"
+          color="primary"
+          size="sm"
+          startContent={<LuCopy aria-hidden />}
+          variant="light"
+          onPress={copyFrom}
+        >
           {t("pathMarkGuide.copy")}
-        </Button>}
+        </Button>
+      )}
       {pathActions}
     </div>
   );

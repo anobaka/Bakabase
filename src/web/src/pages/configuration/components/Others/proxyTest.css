@@ -1,0 +1,5 @@
+.bk-proxy-test .bk-btn[aria-pressed="true"] {
+  border-color: var(--bk-violet);
+  background: var(--bk-tint);
+  color: var(--bk-violet);
+}

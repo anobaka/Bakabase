@@ -1,0 +1,84 @@
+/* Only rendered blocks carry panel styles. Empty sections stay absent from the masonry layout. */
+.bk-resource-detail :is(.bk-detail-association, .bk-detail-facts, .bk-detail-hierarchy) {
+  min-width: 0;
+  padding: var(--bk-step-3);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius);
+  background: var(--bk-surface);
+  color: var(--bk-text);
+}
+
+.bk-resource-detail .bk-association-label {
+  gap: var(--bk-step-2);
+  color: var(--bk-ink);
+  font-size: var(--bk-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bk-resource-detail .bk-association-label svg {
+  flex: none;
+  color: var(--bk-violet);
+  font-size: 1em;
+}
+
+/* Library and collection colors are supplied inline by the user. */
+.bk-resource-detail .bk-association-chip {
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--bk-step-6);
+  border-radius: var(--bk-radius-sm);
+  background-color: var(--bk-raised);
+  color: var(--bk-text);
+}
+
+.bk-resource-detail .bk-association-content {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bk-resource-detail .bk-association-profile {
+  background-color: var(--bk-tint);
+  color: var(--bk-violet);
+}
+
+.bk-resource-detail .bk-association-add {
+  border-color: var(--bk-track);
+  border-radius: var(--bk-radius-sm);
+  color: var(--bk-muted);
+}
+
+.bk-resource-detail .bk-association-add:hover:not(:disabled) {
+  border-color: var(--bk-accent);
+  color: var(--bk-accent);
+  background: var(--bk-selected);
+}
+
+.bk-resource-detail :is(.bk-detail-time-label, .bk-hierarchy-hint) {
+  color: var(--bk-muted);
+  font-size: var(--bk-caption);
+  overflow-wrap: anywhere;
+}
+
+.bk-resource-detail .bk-detail-time-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--bk-text);
+  line-height: 1.5;
+}
+
+.bk-resource-detail :is(.bk-hierarchy-part, .bk-hierarchy-label, .bk-hierarchy-current) {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bk-resource-detail .bk-hierarchy-current {
+  color: var(--bk-ink);
+}
+
+.bk-resource-detail .bk-detail-hierarchy [role="button"] {
+  color: var(--bk-accent);
+}

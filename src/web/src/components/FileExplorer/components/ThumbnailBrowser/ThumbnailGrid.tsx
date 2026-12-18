@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Mo
 import { useTranslation } from "react-i18next";
 import { List, type ListRowRenderer } from "react-virtualized";
 import { LuCheck, LuChevronRight, LuPlayCircle, LuMoreHorizontal, LuFolder, LuMinus, LuPlus } from "react-icons/lu";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button } from "@/components/bakaui";
 import EntryBadges from "../EntryBadges";
 import { entryDropHandlers, isExplorerBadgeTarget } from "../../entryPresentation";
@@ -172,12 +173,12 @@ export default function ThumbnailGrid({
           <span className="thumbnail-rule" />
           {(fileSection || (folderThumbnails && !files.length)) && (
             <div className="thumbnail-zoom" role="group" aria-label={t("fileExplorer.thumbnails.size")}>
-              <Button variant="bordered" isIconOnly size="sm" aria-label={t("fileExplorer.thumbnails.smaller")}
+              <ActionButton iconOnly size="sm" aria-label={t("fileExplorer.thumbnails.smaller")}
                 isDisabled={size <= thumbnailSizes[0]} onPress={() => onSizeChange(
-                  [...thumbnailSizes].reverse().find(value => value < size) ?? thumbnailSizes[0])}><LuMinus /></Button>
-              <Button variant="bordered" isIconOnly size="sm" aria-label={t("fileExplorer.thumbnails.larger")}
+                  [...thumbnailSizes].reverse().find(value => value < size) ?? thumbnailSizes[0])}><LuMinus /></ActionButton>
+              <ActionButton iconOnly size="sm" aria-label={t("fileExplorer.thumbnails.larger")}
                 isDisabled={size >= thumbnailSizes[2]} onPress={() => onSizeChange(
-                  thumbnailSizes.find(value => value > size) ?? thumbnailSizes[2])}><LuPlus /></Button>
+                  thumbnailSizes.find(value => value > size) ?? thumbnailSizes[2])}><LuPlus /></ActionButton>
             </div>
           )}
         </div>

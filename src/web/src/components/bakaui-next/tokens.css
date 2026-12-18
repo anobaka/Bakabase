@@ -1,0 +1,199 @@
+/* Single source for native CSS colors and the HSL channels required by HeroUI. */
+.bk-root {
+  --bk-lime: #baf600;
+  --bk-glow: #a84cf7;
+  --bk-night-950-hsl: 245 31.58% 7.45%;
+  --bk-night-950: hsl(var(--bk-night-950-hsl));
+  --bk-night-900-hsl: 245 22.22% 10.59%;
+  --bk-night-900: hsl(var(--bk-night-900-hsl));
+  --bk-night-800-hsl: 247.06 21.52% 15.49%;
+  --bk-night-800: hsl(var(--bk-night-800-hsl));
+  --bk-snow-hsl: 247.5 100% 98.43%;
+  --bk-snow: hsl(var(--bk-snow-hsl));
+  --bk-mono: "SFMono-Regular", Menlo, Consolas, monospace;
+  --bk-font:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --bk-step-1: 4px;
+  --bk-step-2: 8px;
+  --bk-step-3: 12px;
+  --bk-step-4: 16px;
+  --bk-step-5: 20px;
+  --bk-step-6: 24px;
+  --bk-step-8: 32px;
+  --bk-caption: 12px;
+  --bk-body: 14px;
+  --bk-title: 20px;
+  --bk-heading: 28px;
+  --bk-radius-sm: 5px;
+  --bk-radius: 8px;
+  --bk-radius-lg: 12px;
+  --bk-motion: 140ms;
+  --bk-pixel-cut: polygon(
+    0 5px,
+    3px 5px,
+    3px 2px,
+    6px 2px,
+    6px 0,
+    calc(100% - 6px) 0,
+    calc(100% - 6px) 2px,
+    calc(100% - 3px) 2px,
+    calc(100% - 3px) 5px,
+    100% 5px,
+    100% calc(100% - 5px),
+    calc(100% - 3px) calc(100% - 5px),
+    calc(100% - 3px) calc(100% - 2px),
+    calc(100% - 6px) calc(100% - 2px),
+    calc(100% - 6px) 100%,
+    6px 100%,
+    6px calc(100% - 2px),
+    3px calc(100% - 2px),
+    3px calc(100% - 5px),
+    0 calc(100% - 5px)
+  );
+  font: 400 var(--bk-body) / 1.5 var(--bk-font);
+  color: var(--bk-ink);
+  background-color: var(--bk-bg);
+  -webkit-font-smoothing: antialiased;
+  min-width: 0;
+}
+/* Legacy body portals can opt into the application's resolved theme. */
+html.dark .bk-root:is([data-bk-theme="app"], .bk-menu-layer),
+.bk-root[data-bk-theme="dark"] {
+  color-scheme: dark;
+  --bk-bg-hsl: var(--bk-night-950-hsl);
+  --bk-bg: hsl(var(--bk-bg-hsl));
+  --bk-surface-hsl: var(--bk-night-900-hsl);
+  --bk-surface: hsl(var(--bk-surface-hsl));
+  --bk-raised-hsl: var(--bk-night-800-hsl);
+  --bk-raised: hsl(var(--bk-raised-hsl));
+  --bk-ink-hsl: var(--bk-snow-hsl);
+  --bk-ink: hsl(var(--bk-ink-hsl));
+  --bk-text-hsl: 246.67 20.93% 83.14%;
+  --bk-text: hsl(var(--bk-text-hsl));
+  --bk-muted-hsl: 247.2 16.56% 70.39%;
+  --bk-muted: hsl(var(--bk-muted-hsl));
+  --bk-line-hsl: 247.2 19.08% 25.69%;
+  --bk-line: hsl(var(--bk-line-hsl));
+  --bk-tint-hsl: 263.64 30.28% 21.37%;
+  --bk-tint: hsl(var(--bk-tint-hsl));
+  --bk-violet-hsl: 264.95 100% 80.2%;
+  --bk-violet: hsl(var(--bk-violet-hsl));
+  --bk-accent: var(--bk-lime);
+  --bk-selected-hsl: 88.8 30.86% 15.88%;
+  --bk-selected: hsl(var(--bk-selected-hsl));
+  --bk-danger: #ff8fa6;
+  --bk-success: #58e4bd;
+  --bk-warning: #ffcf66;
+  --bk-focus-hsl: 264.58 100% 83.73%;
+  --bk-focus: hsl(var(--bk-focus-hsl));
+  --bk-track-hsl: 249.23 13.83% 36.86%;
+  --bk-track: hsl(var(--bk-track-hsl));
+  --bk-shadow: 0 18px 64px #02010a66;
+}
+html.light .bk-root:is([data-bk-theme="app"], .bk-menu-layer),
+.bk-root[data-bk-theme="light"] {
+  color-scheme: light;
+  --bk-bg-hsl: 240 41.18% 96.67%;
+  --bk-bg: hsl(var(--bk-bg-hsl));
+  --bk-surface-hsl: 0 0% 100%;
+  --bk-surface: hsl(var(--bk-surface-hsl));
+  --bk-raised-hsl: 248.57 58.33% 95.29%;
+  --bk-raised: hsl(var(--bk-raised-hsl));
+  --bk-ink-hsl: 247.2 33.33% 14.71%;
+  --bk-ink: hsl(var(--bk-ink-hsl));
+  --bk-text-hsl: 250.71 18.42% 29.8%;
+  --bk-text: hsl(var(--bk-text-hsl));
+  --bk-muted-hsl: 250.71 12.39% 44.31%;
+  --bk-muted: hsl(var(--bk-muted-hsl));
+  --bk-line-hsl: 250 28.12% 87.45%;
+  --bk-line: hsl(var(--bk-line-hsl));
+  --bk-tint-hsl: 262.22 100% 94.71%;
+  --bk-tint: hsl(var(--bk-tint-hsl));
+  --bk-violet-hsl: 270.2 67.4% 44.51%;
+  --bk-violet: hsl(var(--bk-violet-hsl));
+  --bk-accent: #631db2;
+  --bk-selected-hsl: 262.76 100% 94.31%;
+  --bk-selected: hsl(var(--bk-selected-hsl));
+  --bk-danger: #b11844;
+  --bk-success: #006347;
+  --bk-warning: #905600;
+  --bk-focus-hsl: 268.24 72.03% 46.27%;
+  --bk-focus: hsl(var(--bk-focus-hsl));
+  --bk-track-hsl: 248.89 11.69% 54.71%;
+  --bk-track: hsl(var(--bk-track-hsl));
+  --bk-shadow: 0 18px 60px #24134121;
+}
+.bk-root[data-bk-density="compact"] {
+  --bk-height: 30px;
+  --bk-gap: 8px;
+  --bk-inset: 10px;
+}
+.bk-root.bk-menu-layer,
+.bk-root[data-bk-density="standard"] {
+  --bk-height: 36px;
+  --bk-gap: 12px;
+  --bk-inset: 14px;
+}
+.bk-root[data-bk-density="comfortable"] {
+  --bk-height: 44px;
+  --bk-gap: 16px;
+  --bk-inset: 18px;
+}
+.bk-root.bk-menu-layer,
+.bk-root[data-bk-theme] {
+  --bk-action: var(--bk-lime);
+  --bk-action-ink: #141707;
+  --bk-action-hover: #caff2b;
+  --bk-field-height: var(--bk-height);
+  --bk-field-border: var(--bk-track);
+  --bk-button-radius: var(--bk-radius);
+  --bk-overlay: var(--bk-surface);
+}
+.bk-root,
+.bk-root *,
+.bk-root *::before,
+.bk-root *::after {
+  box-sizing: border-box;
+}
+/* Mixed pages already have a reset. Preserve the host's existing typography,
+   semantic colors, list spacing and media sizing on legacy descendants. */
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"], .bk-menu-layer))
+  :where(h1, h2, h3, h4, p, ul, ol, figure, dl, dd) {
+  margin: 0;
+}
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"], .bk-menu-layer))
+  :where(button, input, textarea) {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+.bk-root :where(button:not(:disabled), summary) {
+  cursor: pointer;
+}
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"], .bk-menu-layer)) :where(svg) {
+  vertical-align: middle;
+  flex: none;
+}
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"], .bk-menu-layer)) :where(img) {
+  max-width: 100%;
+}
+.bk-root:where(:not([data-bk-host], [data-bk-theme="app"], .bk-menu-layer)) :where(a) {
+  color: var(--bk-accent);
+}
+.bk-root ::selection {
+  background: var(--bk-action);
+  color: var(--bk-action-ink);
+}
+.bk-root :focus-visible {
+  outline: 2px solid var(--bk-focus);
+  outline-offset: 3px;
+}
+.bk-root [data-bk-portal] {
+  position: static;
+  overflow: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bk-root[data-bk-density] {
+    --bk-motion: 0ms;
+  }
+}

@@ -8,7 +8,8 @@ import { AiOutlineDelete, AiOutlineEdit, AiOutlineThunderbolt } from "react-icon
 
 import BApi from "@/sdk/BApi";
 import { stopAnalytics } from "@/services/Analytics";
-import { Button, Input, Modal, Switch } from "@/components/bakaui";
+import { Input, Modal } from "@/components/bakaui";
+import { Button, Switch } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { useNetworkOptionsStore, useAppOptionsStore } from "@/stores/options";
 import SettingsSection from "@/pages/configuration/components/SettingsSection";
@@ -16,6 +17,12 @@ import ProxyTestModal from "@/pages/configuration/components/Others/ProxyTestMod
 import ProxySelector, { ProxyMode } from "@/components/ProxySelector";
 import DownloadToolProxies from "./DownloadToolProxies";
 import { DownloadToolProxyTargets } from "@/sdk/constants";
+
+const dialogAppearance = {
+  classNames: { base: "bk-root bk-settings-dialog" },
+  "data-bk-theme": "app",
+  "data-bk-density": "standard",
+};
 
 interface OthersProps {
   applyPatches: <T>(
@@ -47,6 +54,7 @@ const Others: React.FC<OthersProps> = ({ applyPatches, query, group = "all" }) =
     let address = existing?.address ?? "";
 
     createPortal(Modal, {
+      ...dialogAppearance,
       defaultVisible: true,
       size: "lg",
       title: t(
@@ -113,7 +121,7 @@ const Others: React.FC<OthersProps> = ({ applyPatches, query, group = "all" }) =
               />
             </div>
 
-            <Button color="primary" size="sm" onClick={() => openProxyEditor()}>
+            <Button intent="primary" size="sm" onPress={() => openProxyEditor()}>
               {t("common.action.add")}
             </Button>
 
@@ -122,7 +130,6 @@ const Others: React.FC<OthersProps> = ({ applyPatches, query, group = "all" }) =
                 proxy apart from a broken network. */}
             <Button
               size="sm"
-              variant="flat"
               onPress={() =>
                 createPortal(ProxyTestModal, {
                   customProxyId: selectedCustomProxy?.id,
@@ -150,21 +157,20 @@ const Others: React.FC<OthersProps> = ({ applyPatches, query, group = "all" }) =
             {selectedCustomProxy && (
               <>
                 <Button
-                  isIconOnly
+                  iconOnly
                   aria-label={t("common.action.edit")}
+                  intent="ghost"
                   size="sm"
-                  variant="light"
                   onPress={() => openProxyEditor(selectedCustomProxy)}
                 >
                   <AiOutlineEdit className="text-lg" />
                 </Button>
                 <Button
-                  isIconOnly
+                  iconOnly
                   aria-label={t("common.action.delete")}
-                  color="danger"
+                  intent="danger"
                   size="sm"
-                  variant="light"
-                  onClick={async () => {
+                  onPress={async () => {
                     const remaining = (networkOptions.customProxies ?? []).filter(
                       (c) => c.id !== selectedCustomProxy.id,
                     );
@@ -217,8 +223,8 @@ const Others: React.FC<OthersProps> = ({ applyPatches, query, group = "all" }) =
       render: () => {
         return (
           <Switch
+            aria-label={t("configuration.others.enableTracking")}
             isSelected={appOptions.enableAnonymousDataTracking}
-            size="sm"
             onValueChange={(checked) => {
               if (!checked) stopAnalytics();
               applyPatches(BApi.options.patchAppOptions, { enableAnonymousDataTracking: checked });
@@ -235,6 +241,7 @@ const Others: React.FC<OthersProps> = ({ applyPatches, query, group = "all" }) =
       render: () => {
         return (
           <Input
+            aria-label={t("configuration.others.maxParallelism")}
             className="w-24"
             min={1}
             placeholder={String(appOptions.effectiveMaxParallelism)}

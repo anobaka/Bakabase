@@ -168,8 +168,10 @@ const PropertyPreview = ({ name, type, options }: Props) => {
   };
 
   return (
-    <aside className="property-editor-preview min-w-0 self-start rounded-xl bg-default-50 p-4">
-      <h3 className="text-xs font-medium text-default-500">{t("property.editor.preview")}</h3>
+    <aside className="property-editor-preview min-w-0 self-start rounded-[var(--bk-radius-lg)] border border-[var(--bk-line)] bg-[var(--bk-raised)] p-4">
+      <h3 className="text-sm font-semibold text-[var(--bk-violet)]">
+        {t("property.editor.preview")}
+      </h3>
       <div className="mt-4 min-w-0">
         <div className="mb-2 break-words text-sm font-medium text-default-700">{property.name}</div>
         <div className="min-w-0 break-words">{renderExample()}</div>

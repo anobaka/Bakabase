@@ -16,8 +16,9 @@ import {
 import Timeline from "./Timeline";
 
 import DeviceDot from "@/features/management/DeviceDot";
-import { Button, Card, CardBody } from "@/components/bakaui";
+import { Card, CardBody } from "@/components/bakaui";
 import ExternalLink from "@/components/ExternalLink";
+import { Button } from "@/components/bakaui-next/base";
 
 export interface MemoActions {
   addRange?: (target: CollectionMemoTarget) => void;
@@ -48,7 +49,7 @@ export default function MemoTargetCard({
   const { addRange, editRange, editTarget, remove, fillGap, resizeCoverage } = actions ?? {};
 
   return (
-    <Card shadow="sm">
+    <Card className="bk-page-surface" shadow="none">
       <CardBody className="flex flex-col gap-2 px-3 py-2">
         <div className="flex flex-wrap items-center gap-1">
           {owner && <DeviceDot isSource name={owner.name} serverId={owner.serverId} />}
@@ -68,7 +69,6 @@ export default function MemoTargetCard({
               isDisabled={!settings || busy}
               size="sm"
               startContent={<AiOutlinePlus />}
-              variant="flat"
               onPress={() => addRange(target)}
             >
               {t<string>("collectionMemo.action.addRange")}
@@ -76,11 +76,11 @@ export default function MemoTargetCard({
           )}
           {editTarget && (
             <Button
-              isIconOnly
+              iconOnly
               aria-label={t<string>("collectionMemo.action.editTarget")}
               className="h-7 min-h-7 w-7 min-w-7"
+              intent="ghost"
               size="sm"
-              variant="light"
               onPress={() => editTarget(target)}
             >
               <AiOutlineEdit />
@@ -88,12 +88,12 @@ export default function MemoTargetCard({
           )}
           {remove && (
             <Button
-              isIconOnly
+              iconOnly
               aria-label={t<string>("collectionMemo.action.deleteTarget")}
               className="h-7 min-h-7 w-7 min-w-7"
-              color="danger"
+              data-tool-danger=""
+              intent="ghost"
               size="sm"
-              variant="light"
               onPress={() => remove(target)}
             >
               <AiOutlineDelete />
@@ -179,12 +179,12 @@ export default function MemoTargetCard({
                     </div>
                     {editRange && (
                       <Button
-                        isIconOnly
+                        iconOnly
                         aria-label={t<string>("collectionMemo.action.editRange")}
                         className="h-7 min-h-7 w-7 min-w-7"
+                        intent="ghost"
                         isDisabled={!settings || busy}
                         size="sm"
-                        variant="light"
                         onPress={() => editRange(target, range)}
                       >
                         <AiOutlineEdit />
@@ -192,12 +192,12 @@ export default function MemoTargetCard({
                     )}
                     {remove && (
                       <Button
-                        isIconOnly
+                        iconOnly
                         aria-label={t<string>("collectionMemo.action.deleteRange")}
                         className="h-7 min-h-7 w-7 min-w-7"
-                        color="danger"
+                        data-tool-danger=""
+                        intent="ghost"
                         size="sm"
-                        variant="light"
                         onPress={() => remove(target, range)}
                       >
                         <AiOutlineDelete />

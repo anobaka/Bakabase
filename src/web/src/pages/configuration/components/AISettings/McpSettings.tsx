@@ -7,7 +7,8 @@ import SettingsSection from "../SettingsSection";
 
 import { mcpEndpoint } from "./mcpEndpoint";
 
-import { Button, Input, Modal, Radio, RadioGroup, Select, toast } from "@/components/bakaui";
+import { Modal, Radio, RadioGroup, Select, toast } from "@/components/bakaui";
+import { Button, Input } from "@/components/bakaui-next/base";
 import { copyTextToClipboard } from "@/core/clipboard";
 import { envConfig } from "@/config/env";
 
@@ -29,7 +30,7 @@ export default function McpSettings() {
       await copyTextToClipboard(text);
       toast.success(t<string>("common.message.copiedToClipboard"));
     } catch {
-      toast.error(t<string>("common.message.copyFailed"));
+      toast.danger(t<string>("common.message.copyFailed"));
     }
   };
 
@@ -55,7 +56,6 @@ export default function McpSettings() {
               errorMessage={custom && !endpoint ? t("configuration.ai.mcp.invalid") : undefined}
               isInvalid={!!custom && !endpoint}
               placeholder="https://media.example.com"
-              size="sm"
               value={custom}
               onValueChange={setCustom}
             />
@@ -93,20 +93,17 @@ export default function McpSettings() {
             isReadOnly
             aria-label={t("configuration.ai.mcp.endpoint")}
             className="min-w-0 basis-full sm:basis-52 sm:grow"
-            classNames={{ input: "font-mono" }}
-            size="sm"
             value={endpoint ?? ""}
           />
           <Button
-            color="primary"
+            intent="primary"
             isDisabled={!endpoint}
             size="sm"
-            variant="flat"
             onPress={() => endpoint && copy(endpoint)}
           >
             {t("configuration.ai.mcp.copyUrl")}
           </Button>
-          <Button size="sm" variant="light" onPress={() => setGuideOpen(true)}>
+          <Button intent="ghost" size="sm" onPress={() => setGuideOpen(true)}>
             {t("configuration.ai.mcp.guide")}
           </Button>
         </div>
@@ -126,11 +123,11 @@ export default function McpSettings() {
       <Modal
         footer={
           <>
-            <Button size="sm" variant="flat" onPress={() => setGuideOpen(false)}>
+            <Button size="sm" onPress={() => setGuideOpen(false)}>
               {t("common.action.close")}
             </Button>
             <Button
-              color="primary"
+              intent="primary"
               isDisabled={!config}
               size="sm"
               onPress={() => config && copy(config)}

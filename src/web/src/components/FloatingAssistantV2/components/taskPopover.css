@@ -1,0 +1,88 @@
+/* Keep the portaled content within the viewport even on short windows.
+   Only the task list scrolls until the actions alone exceed the viewport. */
+.bk-root .bk-task-surface {
+  padding: 0;
+  border-radius: var(--bk-radius-lg);
+  box-shadow: var(--bk-shadow);
+}
+.bk-root .bk-task-popover {
+  display: flex;
+  flex-direction: column;
+  width: min(820px, calc(100dvw - 44px));
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bk-overlay);
+  border: 1px solid var(--bk-line);
+  border-radius: inherit;
+  color: var(--bk-text);
+  font-size: var(--bk-body);
+}
+.bk-task-popover .bk-task-scroll {
+  max-height: min(600px, 65dvh);
+  min-height: min(110px, 38dvh);
+  padding: var(--bk-step-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.bk-task-popover :is(.bk-task-heading, .bk-task-footer, .bk-task-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bk-step-2);
+}
+.bk-task-popover :is(.bk-task-heading, .bk-task-footer) {
+  flex: none;
+  justify-content: space-between;
+  padding: var(--bk-step-3) var(--bk-step-4);
+}
+.bk-task-popover .bk-task-heading {
+  border-bottom: 1px solid var(--bk-line);
+}
+.bk-task-popover .bk-task-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--bk-step-2);
+  font-weight: 650;
+  font-size: var(--bk-body);
+  color: var(--bk-ink);
+}
+.bk-task-popover .bk-task-heading h2 svg {
+  font-size: var(--bk-title);
+  color: var(--bk-violet);
+}
+.bk-task-popover .bk-task-footer {
+  background: color-mix(in srgb, var(--bk-raised) 60%, var(--bk-surface));
+  border-top: 1px solid var(--bk-line);
+}
+.bk-task-popover .bk-task-footer .bk-btn.bk-open-chat,
+.bk-task-popover .bk-task-actions .bk-btn {
+  height: auto;
+  min-height: var(--bk-height);
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+  line-height: 1.35;
+  padding-block: var(--bk-step-1);
+}
+.bk-task-popover .bk-task-footer .bk-btn.bk-open-chat {
+  color: var(--bk-violet);
+}
+.bk-task-popover .bk-task-actions .bk-btn.bk-pause-all {
+  color: var(--bk-warning);
+}
+.bk-task-popover .bk-task-actions .bk-btn.bk-resume-all {
+  color: var(--bk-success);
+}
+@media (max-width: 600px) {
+  .bk-task-popover :is(.bk-task-heading, .bk-task-footer, .bk-task-scroll) {
+    padding: var(--bk-step-2) var(--bk-step-3);
+  }
+  .bk-task-popover .bk-task-actions {
+    gap: var(--bk-step-1);
+  }
+  .bk-task-popover .bk-task-footer .bk-btn.bk-open-chat {
+    padding-inline: 0;
+  }
+}

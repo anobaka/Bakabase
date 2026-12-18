@@ -1,3 +1,4 @@
+import type * as HeroUI from "@heroui/react";
 import type * as ManagementApi from "@/features/management/api";
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -81,7 +82,8 @@ vi.mock("../components/AcquisitionRow", () => ({
     </div>
   ),
 }));
-vi.mock("@heroui/react", () => ({
+vi.mock("@heroui/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof HeroUI>()),
   Drawer: () => null,
   DrawerBody: () => null,
   DrawerContent: () => null,

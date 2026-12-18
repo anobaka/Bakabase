@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineLink } from "react-icons/ai";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Input, Modal, Select, Spinner } from "@/components/bakaui";
 import ExternalLink from "@/components/ExternalLink";
 import { postTaskId } from "../AcquisitionCreationOrigin";
@@ -183,17 +184,16 @@ function ImagePicker({
       isKeyboardDismissDisabled={saving}
       footer={
         <>
-          <Button variant="light" isDisabled={saving} onPress={onClose}>
+          <ActionButton intent="ghost" isDisabled={saving} onPress={onClose}>
             {t("common.action.close")}
-          </Button>
-          <Button
-            color="primary"
+          </ActionButton>
+          <ActionButton intent="primary"
             isDisabled={!chosen || busy || saving}
             isLoading={saving}
             onPress={() => void applySelectedImage()}
           >
             {t("acquisition.sourceImage.use")}
-          </Button>
+          </ActionButton>
         </>
       }
     >
@@ -250,14 +250,13 @@ function ImagePicker({
                 <ExternalLink href={selected.url} className="text-sm">
                   {t("acquisition.sourceImage.openImage")}
                 </ExternalLink>
-                <Button
+                <ActionButton intent="ghost"
                   size="sm"
-                  variant="light"
                   isDisabled={saving || busy}
                   onPress={() => fileInput.current?.click()}
                 >
                   {t("acquisition.sourceImage.local")}
-                </Button>
+                </ActionButton>
                 <input
                   ref={fileInput}
                   type="file"
@@ -296,9 +295,9 @@ function ImagePicker({
             defaultValue: t("acquisition.sourceImage.status.imageUnavailable"),
           })}
           {(!list || status === "sourceChanged") && (
-            <Button size="sm" variant="flat" onPress={() => setReload((n) => n + 1)}>
+            <ActionButton size="sm" onPress={() => setReload((n) => n + 1)}>
               {t("common.action.retry")}
-            </Button>
+            </ActionButton>
           )}
         </div>
       )}
@@ -339,15 +338,14 @@ export default function PostImageSourceAction({
           onSelectionChange={(keys) => setChosenPost(Number(Array.from(keys)[0]))}
         />
       )}
-      <Button
+      <ActionButton
         size="sm"
-        variant="flat"
         isDisabled={disabled}
         startContent={<AiOutlineLink aria-hidden />}
         onPress={() => setOpen(true)}
       >
         {t("acquisition.sourceImage.title")}
-      </Button>
+      </ActionButton>
       {open && (
         <ImagePicker
           key={postId}

@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { AiOutlineArrowRight, AiOutlineBranches, AiOutlineCloudDownload } from "react-icons/ai";
 
-import { Button, Card, CardBody, Chip } from "@/components/bakaui";
+import { Card, CardBody, Chip } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
 import { DownloadTaskStatus } from "@/sdk/constants";
 import { useDownloadTasksStore } from "@/stores/downloadTasks";
 
@@ -64,9 +65,9 @@ function ActivityPanel({
   children: ReactNode;
 }) {
   return (
-    <Card className="min-w-0 border border-default-200/70 bg-content1" shadow="none">
+    <Card className="bk-page-surface min-w-0" shadow="none">
       <CardBody className="gap-3 p-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="bk-page-header">
           <h3 className="m-0 flex min-w-0 items-center gap-2 text-sm font-semibold">
             <span aria-hidden className="flex text-lg text-default-500">
               {icon}
@@ -76,8 +77,8 @@ function ActivityPanel({
           <Button
             className="h-7 shrink-0 gap-1 px-2 text-xs"
             endContent={<AiOutlineArrowRight aria-hidden className="text-sm" />}
+            intent="ghost"
             size="sm"
-            variant="light"
             onPress={onManage}
           >
             {action}

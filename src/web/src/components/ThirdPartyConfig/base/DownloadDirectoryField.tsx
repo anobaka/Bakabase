@@ -6,7 +6,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { FiFolder, FiX } from "react-icons/fi";
 
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import { FileSystemSelectorButton } from "@/components/FileSystemSelector";
 
 type Props = {
@@ -48,13 +48,13 @@ export default function DownloadDirectoryField({
           aria-describedby={description ? descriptionId : undefined}
           aria-labelledby={labelId}
           className="min-w-0 max-w-full justify-start"
-          isDisabled={isDisabled}
           fileSystemSelectorProps={{
             targetType: "folder",
             defaultSelectedPath: configuredPath,
             startPath: configuredPath ?? startPath,
             onSelected: (entry) => onChange(entry.path),
           }}
+          isDisabled={isDisabled}
           startContent={<FiFolder aria-hidden className="shrink-0" />}
           variant="flat"
         >
@@ -62,13 +62,13 @@ export default function DownloadDirectoryField({
         </FileSystemSelectorButton>
         {configuredPath && (
           <Button
-            isIconOnly
-            isDisabled={isDisabled}
+            iconOnly
             aria-label={resetLabel}
             className="shrink-0"
+            intent="ghost"
+            isDisabled={isDisabled}
             size="sm"
             title={resetLabel}
-            variant="light"
             onPress={() => onChange("")}
           >
             <FiX aria-hidden />

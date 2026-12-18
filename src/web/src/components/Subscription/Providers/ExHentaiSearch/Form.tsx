@@ -1,10 +1,10 @@
-import React from "react";
-import { useTranslation } from "react-i18next";
-
 import type { SubscriptionProviderFormProps } from "../types";
 import type { ExHentaiSearchTarget } from "./types";
 
-import { Input } from "@/components/bakaui";
+import React from "react";
+import { useTranslation } from "react-i18next";
+
+import { Input } from "@/components/bakaui-next/base";
 
 const ExHentaiSearchForm: React.FC<SubscriptionProviderFormProps<ExHentaiSearchTarget>> = ({
   value,

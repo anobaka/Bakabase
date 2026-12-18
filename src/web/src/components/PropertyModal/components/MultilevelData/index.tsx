@@ -10,7 +10,8 @@ import { useTranslation } from "react-i18next";
 import ReferenceValueUsage from "../ReferenceValueUsage";
 import { ReferenceColor } from "../ChoiceList/ReferenceItemTools";
 
-import { Button, Input, Modal, Tree } from "@/components/bakaui";
+import { Button, Input } from "@/components/bakaui-next";
+import { Modal, Tree } from "@/components/bakaui";
 import { buildUntitledLabel, uuidv4 } from "@/components/utils";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 
@@ -79,10 +80,6 @@ const MultilevelData = ({ options: propOptions, onChange }: Props) => {
               ref={editingInputRef}
               aria-label={t("property.referenceEditor.tree.name")}
               className="min-w-[6rem] flex-1"
-              classNames={{
-                inputWrapper: "h-8 min-h-8 rounded-md bg-default-100 px-2 shadow-none",
-              }}
-              size="sm"
               value={node.label ?? ""}
               onBlur={() => setEditingKey(undefined)}
               onKeyDown={(event) => {
@@ -96,10 +93,10 @@ const MultilevelData = ({ options: propOptions, onChange }: Props) => {
           ) : (
             <Button
               aria-label={t("property.referenceEditor.tree.rename", { name: node.label })}
-              className="h-auto min-h-8 min-w-[6rem] flex-1 justify-start whitespace-normal break-words px-1 text-left text-sm"
+              className="!h-auto !min-h-8 !min-w-[6rem] flex-1 !justify-start !whitespace-normal break-words !px-1 text-left text-sm"
               endContent={<EditOutlined className="shrink-0 text-xs text-default-400" />}
+              intent="ghost"
               size="sm"
-              variant="light"
               onPress={() => setEditingKey(node.value)}
             >
               <span className="min-w-0 break-words">
@@ -110,11 +107,11 @@ const MultilevelData = ({ options: propOptions, onChange }: Props) => {
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
             <ReferenceValueUsage label={node.label} value={node.value} />
             <Button
-              isIconOnly
+              iconOnly
               aria-label={t("property.referenceEditor.tree.addChild")}
+              intent="ghost"
               size="sm"
               title={t("property.referenceEditor.tree.addChild")}
-              variant="light"
               onPress={() => {
                 const child = createNode(node.children ?? []);
 
@@ -127,16 +124,17 @@ const MultilevelData = ({ options: propOptions, onChange }: Props) => {
               <PlusOutlined />
             </Button>
             <Button
-              isIconOnly
+              iconOnly
               aria-label={t("property.referenceEditor.delete")}
-              className="text-default-400 hover:text-danger"
-              color="danger"
+              className="!text-[var(--bk-danger)]"
+              intent="ghost"
               size="sm"
               title={t("property.referenceEditor.delete")}
-              variant="light"
               onPress={() =>
                 createPortal(Modal, {
                   defaultVisible: true,
+                  useNextActions: true,
+                  okProps: { color: "danger", children: t("common.action.delete") },
                   size: "sm",
                   title: t("property.referenceEditor.tree.deleteTitle"),
                   children: t("property.referenceEditor.tree.deleteDescription"),
@@ -165,10 +163,9 @@ const MultilevelData = ({ options: propOptions, onChange }: Props) => {
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
-            color="primary"
+            intent="primary"
             size="sm"
             startContent={<PlusOutlined />}
-            variant="flat"
             onPress={() => {
               const node = createNode(options.data ?? []);
 
@@ -179,17 +176,17 @@ const MultilevelData = ({ options: propOptions, onChange }: Props) => {
             {t("property.referenceEditor.tree.addRoot")}
           </Button>
           <Button
+            intent="ghost"
             isDisabled={allKeys.length === 0}
             size="sm"
-            variant="light"
             onPress={() => setExpandedKeys(allKeys)}
           >
             {t("property.referenceEditor.tree.expandAll")}
           </Button>
           <Button
+            intent="ghost"
             isDisabled={expandedKeys.length === 0}
             size="sm"
-            variant="light"
             onPress={() => setExpandedKeys([])}
           >
             {t("property.referenceEditor.tree.collapseAll")}

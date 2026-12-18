@@ -1,0 +1,40 @@
+.bk-app-nav .bk-nav-updates {
+  min-width: 0;
+  flex: none;
+}
+.bk-app-nav .bk-update-status {
+  max-width: 100%;
+  min-width: 0;
+  background: var(--bk-raised);
+  border-color: var(--bk-line);
+  border-radius: var(--bk-radius);
+  color: var(--bk-text);
+}
+.bk-app-nav .bk-update-label {
+  min-width: 0;
+  max-width: 100%;
+}
+.bk-app-nav .bk-update-status .bk-update-track {
+  background: var(--bk-track);
+}
+.bk-app-nav .bk-update-status .bk-update-fill {
+  background: var(--bk-accent);
+}
+.bk-app-nav .bk-nav-updates .bk-update-action:not([data-bk-icon]) {
+  width: 100%;
+  min-height: var(--bk-size);
+  height: auto;
+  padding-block: 6px;
+}
+.bk-app-nav .bk-update-action .bk-update-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.bk-app-nav .bk-update-delayed {
+  color: var(--bk-warning);
+}
+.bk-app-nav .bk-update-explanation {
+  color: var(--bk-muted);
+  font-size: var(--bk-caption);
+}

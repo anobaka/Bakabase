@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import ModalContent from "../components/ModalContent";
 
-import { PropertyPool, PropertyType } from "@/sdk/constants";
+import { AttachmentLayout, PropertyPool, PropertyType } from "@/sdk/constants";
 
 const state = vi.hoisted(() => ({
   choiceProps: undefined as any,
@@ -48,38 +48,7 @@ vi.mock("@/components/StandardValue/ValueRenderer", () => ({ default: () => null
 vi.mock("@/components/Property/components/PropertyTypeIcon", () => ({
   default: ({ type }: any) => <span>icon-{type}</span>,
 }));
-vi.mock("@heroui/react", () => ({
-  Radio: ({ children }: any) => children,
-  RadioGroup: ({ children }: any) => children,
-  TableHeader: ({ children }: any) => children,
-}));
 vi.mock("@/components/bakaui", () => ({
-  Button: ({ children, onPress, isDisabled, ...props }: any) => (
-    <button
-      aria-label={props["aria-label"]}
-      aria-pressed={props["aria-pressed"]}
-      disabled={isDisabled}
-      onClick={onPress}
-    >
-      {children}
-    </button>
-  ),
-  Input: ({ label, value, onValueChange }: any) => (
-    <label>
-      {label}
-      <input value={value} onChange={(e) => onValueChange(e.target.value)} />
-    </label>
-  ),
-  Switch: ({ children, isSelected, onValueChange }: any) => (
-    <label>
-      {children}
-      <input
-        checked={isSelected}
-        type="checkbox"
-        onChange={(e) => onValueChange(e.target.checked)}
-      />
-    </label>
-  ),
   Select: ({ label, selectedKeys, selectionMode, dataSource = [], onSelectionChange }: any) => (
     <label>
       {label}
@@ -266,4 +235,16 @@ it("does not enable saving a whitespace-only name", async () => {
   await render(PropertyType.SingleLineText);
   await rename("   ");
   expect(changed).toHaveBeenCalledWith(undefined);
+});
+
+it("persists the selected attachment layout and retains it after a rename", async () => {
+  await render(PropertyType.Attachment, { layout: AttachmentLayout.Tile });
+  const radios = container.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+
+  expect(radios).toHaveLength(2);
+  expect(radios[0]).toBeChecked();
+  await act(async () => radios[1].click());
+  expect(latest().options.layout).toBe(AttachmentLayout.Carousel);
+  await rename("Alternate name");
+  expect(latest().options.layout).toBe(AttachmentLayout.Carousel);
 });

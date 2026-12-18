@@ -1,0 +1,103 @@
+.bk-library-setup .bk-quick-import {
+  container: quick-import / inline-size;
+  height: 100%;
+  min-width: 0;
+  color: var(--bk-ink);
+  overflow-wrap: anywhere;
+}
+
+.bk-library-setup .bk-quick-heading {
+  color: var(--bk-ink);
+  font-size: var(--bk-title);
+  line-height: 1.4;
+  font-weight: 650;
+}
+
+.bk-library-setup .bk-quick-panel {
+  flex: none;
+  min-width: 0;
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius-lg);
+  color: var(--bk-text);
+  background: var(--bk-surface);
+}
+
+.bk-library-setup :is(.bk-quick-title, .bk-quick-status) {
+  display: flex;
+  align-items: center;
+  gap: var(--bk-step-2);
+  color: var(--bk-ink);
+  font-size: 16px;
+  font-weight: 620;
+}
+
+.bk-library-setup :is(.bk-quick-title, .bk-quick-status, .bk-quick-match) svg {
+  flex: none;
+  color: var(--bk-violet);
+}
+
+.bk-library-setup .bk-quick-count {
+  color: var(--bk-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-library-setup .bk-quick-match {
+  background: var(--bk-raised);
+  color: var(--bk-text);
+  border-radius: var(--bk-radius);
+}
+
+.bk-library-setup .bk-quick-folder {
+  background: var(--bk-tint);
+  color: var(--bk-violet);
+  height: auto;
+  min-height: var(--bk-height);
+  padding: var(--bk-step-2) var(--bk-inset);
+  border-radius: var(--bk-radius);
+}
+
+.bk-library-setup .bk-quick-library {
+  border: 1px solid var(--bk-field-border);
+  border-radius: var(--bk-radius);
+  color: var(--bk-text);
+  background: var(--bk-bg);
+  box-shadow: none;
+}
+
+.bk-library-setup .bk-quick-library:is(:hover, [aria-expanded="true"]) {
+  border-color: var(--bk-violet);
+}
+
+.bk-library-setup :is(.bk-quick-library-label, .bk-quick-help) {
+  color: var(--bk-muted);
+}
+
+.bk-library-setup :is(.bk-quick-library-value, .bk-quick-note) {
+  color: var(--bk-text);
+}
+
+.bk-library-setup .bk-quick-status[data-state="synced"] svg {
+  color: var(--bk-success);
+}
+
+.bk-library-setup :is(.bk-quick-status[data-state="pending"] svg, .bk-quick-warning) {
+  color: var(--bk-warning);
+}
+
+.bk-library-setup :is(.bk-quick-status[data-state="failed"] svg, .bk-quick-error) {
+  color: var(--bk-danger);
+}
+
+.bk-library-setup .bk-quick-import .bk-btn {
+  max-width: 100%;
+  min-height: var(--bk-size);
+  height: auto;
+  white-space: normal;
+  line-height: 1.4;
+}
+
+@container quick-import (min-width: 800px) {
+  .bk-library-setup .bk-quick-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

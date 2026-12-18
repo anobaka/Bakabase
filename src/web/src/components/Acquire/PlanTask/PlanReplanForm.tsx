@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Checkbox, Select } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Checkbox, Select } from "@/components/bakaui";
 import ProcessingPlanField, {
   isCompleteProcessingPlan,
 } from "@/components/Workflow/ProcessingPlanField";
@@ -71,7 +72,6 @@ export default function PlanReplanForm({
       {hasStoppedProcessingInputs(snapshot) && (
         <Button
           size="sm"
-          variant="flat"
           isDisabled={saving}
           onPress={() => setContinueLocalFiles(true)}
         >
@@ -149,11 +149,10 @@ export default function PlanReplanForm({
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="light" isDisabled={saving} onPress={onCancel}>
+        <Button intent="ghost" isDisabled={saving} onPress={onCancel}>
           {t("common.action.cancel")}
         </Button>
-        <Button
-          color="primary"
+        <Button intent="primary"
           isDisabled={!valid}
           isLoading={saving}
           onPress={() => {

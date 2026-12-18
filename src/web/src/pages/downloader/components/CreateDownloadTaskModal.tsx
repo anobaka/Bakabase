@@ -1,19 +1,23 @@
+import type { DestroyableProps } from "@/components/bakaui/types";
+import type { BakabaseInsideWorldBusinessComponentsDownloaderAbstractionsModelsDownloaderDefinition as DownloaderDefinition } from "@/sdk/Api";
+import type { DownloadFormState } from "./downloadForm";
+
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FiFile, FiGlobe } from "react-icons/fi";
 import { TbMagnet } from "react-icons/tb";
-import { Button, Modal, Spinner } from "@/components/bakaui";
-import type { DestroyableProps } from "@/components/bakaui/types";
+
+import { GeneralDownloadForm, type GeneralDownloadKind } from "./GeneralDownloadForm";
+import { SiteDownloadForm } from "./TaskDetailModal";
+
+import { Modal, Spinner } from "@/components/bakaui";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
 import AcquireDownloadForm from "@/components/Acquire/AcquireDownloadForm";
 import BApi from "@/sdk/BApi";
 import { CloudDownloadSources, ThirdPartyId } from "@/sdk/constants";
 import { getEnumKey } from "@/i18n";
-import type { BakabaseInsideWorldBusinessComponentsDownloaderAbstractionsModelsDownloaderDefinition as DownloaderDefinition } from "@/sdk/Api";
-import { GeneralDownloadForm, type GeneralDownloadKind } from "./GeneralDownloadForm";
-import { SiteDownloadForm } from "./TaskDetailModal";
-import type { DownloadFormState } from "./downloadForm";
 import { DownloadMethodStatusChip } from "@/components/CloudDownload/DownloadMethodAvailability";
+import { Button } from "@/components/bakaui-next/base";
 
 const cloudProviders = new Map(
   CloudDownloadSources.map((source) => [source.thirdPartyId, source.providerId]),
@@ -37,8 +41,10 @@ export default function CreateDownloadTaskModal({
   const [definitions, setDefinitions] = useState<DownloaderDefinition[]>();
   const [loadError, setLoadError] = useState<string>();
   const [reload, setReload] = useState(0);
+
   useEffect(() => {
     let active = true;
+
     setLoadError(undefined);
     void BApi.downloadTask
       .getAllDownloaderDefinitions()
@@ -50,13 +56,16 @@ export default function CreateDownloadTaskModal({
         if (active)
           setLoadError(error instanceof Error ? error.message : t("downloadCenter.error.action"));
       });
+
     return () => {
       active = false;
     };
   }, [reload]);
   const sites = useMemo(() => {
     const ids = new Set<ThirdPartyId>(cloudProviders.keys());
+
     definitions?.forEach((definition) => ids.add(definition.thirdPartyId));
+
     return [...ids].sort((a, b) => a - b);
   }, [definitions]);
   const thirdPartyId = method.startsWith("site:")
@@ -75,44 +84,48 @@ export default function CreateDownloadTaskModal({
 
   return (
     <Modal
-      visible={visible}
-      size="4xl"
-      title={t("downloader.modal.creatingTask")}
-      onDestroyed={onDestroyed}
-      onClose={() => setVisible(false)}
-      isDismissable={!state.busy}
-      isKeyboardDismissDisabled={state.busy}
-      hideCloseButton={state.busy}
+      className="bk-tool-dialog bk-download-create"
       footer={
         <>
-          <Button isDisabled={state.busy} variant="light" onPress={() => setVisible(false)}>
+          <Button intent="ghost" isDisabled={state.busy} onPress={() => setVisible(false)}>
             {t("common.action.cancel")}
           </Button>
           <Button
-            color="primary"
-            type="submit"
             form={formId}
-            isLoading={state.busy}
+            intent="primary"
             isDisabled={!state.canSubmit || state.busy}
+            isLoading={state.busy}
+            type="submit"
           >
             {t("downloader.action.createTask")}
           </Button>
         </>
       }
+      hideCloseButton={state.busy}
+      isDismissable={!state.busy}
+      isKeyboardDismissDisabled={state.busy}
+      size="4xl"
+      title={t("downloader.modal.creatingTask")}
+      visible={visible}
+      onClose={() => setVisible(false)}
+      onDestroyed={onDestroyed}
     >
-      <h3 id={sourceLabelId} className="text-sm font-medium">
+      <h3 className="text-sm font-medium" id={sourceLabelId}>
         {t("downloadCenter.add.source")}
       </h3>
-      <div role="group" aria-labelledby={sourceLabelId} className="flex flex-wrap gap-2">
+      <div
+        aria-labelledby={sourceLabelId}
+        className="bk-tool-methods flex flex-wrap gap-2"
+        role="group"
+      >
         {generalMethods.map(({ id, label, Icon }) => (
           <Button
             key={id}
             aria-pressed={method === id}
+            className="bk-source-button"
+            intent="ghost"
             isDisabled={state.busy}
-            color={method === id ? "primary" : "default"}
-            variant="flat"
             size="sm"
-            className="h-8 min-w-0 shrink-0 gap-2 px-2"
             onPress={() => select(id)}
           >
             <span
@@ -129,15 +142,15 @@ export default function CreateDownloadTaskModal({
           const key = `site:${id}`;
           const name = ThirdPartyId[id];
           const fallback = definitions?.find((definition) => definition.thirdPartyId === id)?.name;
+
           return (
             <Button
               key={key}
               aria-pressed={method === key}
+              className="bk-source-button"
+              intent="ghost"
               isDisabled={state.busy}
-              color={method === key ? "primary" : "default"}
-              variant="flat"
               size="sm"
-              className="h-8 min-w-0 shrink-0 gap-2 px-2"
               onPress={() => select(key)}
             >
               <span
@@ -155,9 +168,9 @@ export default function CreateDownloadTaskModal({
         {!definitions && !loadError && <Spinner size="sm" />}
       </div>
       {loadError && (
-        <div role="alert" className="text-sm text-danger">
+        <div className="text-sm text-danger" role="alert">
           {loadError}
-          <Button size="sm" variant="light" onPress={() => setReload((value) => value + 1)}>
+          <Button intent="ghost" size="sm" onPress={() => setReload((value) => value + 1)}>
             {t("common.action.retry")}
           </Button>
         </div>
@@ -167,25 +180,25 @@ export default function CreateDownloadTaskModal({
           key={method}
           formId={formId}
           providerId={cloudProvider}
-          onStateChange={setState}
           onCreated={created}
+          onStateChange={setState}
         />
       ) : thirdPartyId != null ? (
         <SiteDownloadForm
           key={method}
+          definitions={definitions}
           formId={formId}
           thirdPartyId={thirdPartyId}
-          definitions={definitions}
-          onStateChange={setState}
           onCreated={created}
+          onStateChange={setState}
         />
       ) : (
         <GeneralDownloadForm
           key={method}
           formId={formId}
           kind={method as GeneralDownloadKind}
-          onStateChange={setState}
           onCreated={created}
+          onStateChange={setState}
         />
       )}
     </Modal>

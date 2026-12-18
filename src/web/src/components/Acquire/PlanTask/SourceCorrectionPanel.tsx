@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { v4 as uuidv4 } from "uuid";
-import { Button, Input, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Input, Spinner } from "@/components/bakaui";
 import AcquisitionSourceDetails from "../AcquisitionSourceDetails";
 import { planTaskApi } from "./api";
 import type { SourceCorrections } from "./useSourceCorrections";
@@ -57,9 +58,8 @@ function CorrectionInput({
         maxLength={512}
         autoComplete="off"
       />
-      <Button
+      <Button intent="primary"
         size="sm"
-        color="primary"
         isLoading={submitting}
         isDisabled={disabled || value === current}
         onPress={() => onSubmit(value.length ? value : null)}
@@ -156,9 +156,8 @@ export default function SourceCorrectionPanel({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium">{t("acquisition.sourceCorrection.title")}</h3>
-        <Button
+        <Button intent="ghost"
           size="sm"
-          variant="light"
           isDisabled={!!submitting || disabled}
           isLoading={loading}
           onPress={() => void onRefresh()}

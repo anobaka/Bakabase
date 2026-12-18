@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useTranslation } from "react-i18next";
 import { EditOutlined, PlusOutlined } from "@ant-design/icons";
-import { Button, Checkbox, Chip, Input, Modal, Radio, RadioGroup, Select, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Checkbox, Chip, Input, Modal, Radio, RadioGroup, Select, Spinner } from "@/components/bakaui";
 import { downloadSourceProviderLabel } from "@/components/DownloadSource";
 import ArchivePasswordInput from "@/components/PasswordSelector/ArchivePasswordInput";
 import SourceHealthBadge from "@/components/SourceAvailability/SourceHealthBadge";
@@ -61,8 +62,8 @@ function SharedDownloadReview({ preview, saving, busy, stale, error, onClose, on
     <Modal visible size="2xl" scrollBehavior="inside" title={t("acquisition.preparation.sharedDownload.title")}
       isDismissable={!saving} isKeyboardDismissDisabled={saving} onClose={() => { if (!saving) onClose(); }}
       footer={<>
-        <Button variant="light" isDisabled={saving} onPress={onClose}>{t("common.action.cancel")}</Button>
-        <Button color="primary" isLoading={saving} isDisabled={disabled || requiresRefresh || !keepPartId}
+        <Button intent="ghost" isDisabled={saving} onPress={onClose}>{t("common.action.cancel")}</Button>
+        <Button intent="primary" isLoading={saving} isDisabled={disabled || requiresRefresh || !keepPartId}
           onPress={() => {
             if (!disabled && !requiresRefresh && keepPartId) onConfirm(keepPartId, useArchiveDirectories);
           }}>
@@ -213,8 +214,8 @@ export default function TaskPreparationModal({ detail, busy, onAction, onClose }
       isDismissable={!sharedReview} isKeyboardDismissDisabled={!!sharedReview}
       onClose={() => { if (!sharedReview) onClose(); }}
       footer={<>
-        <Button variant="light" isDisabled={saving || !!sharedReview} onPress={onClose}>{t("common.action.cancel")}</Button>
-        {hasSources && <Button color="primary" isLoading={saving} isDisabled={disabled || refreshing || !preview?.canConfirm || !!error}
+        <Button intent="ghost" isDisabled={saving || !!sharedReview} onPress={onClose}>{t("common.action.cancel")}</Button>
+        {hasSources && <Button intent="primary" isLoading={saving} isDisabled={disabled || refreshing || !preview?.canConfirm || !!error}
           onPress={() => {
             if (!disabled && !refreshing && preview?.canConfirm && !error)
               submitPreparation({ ...request, checkAvailability: false }, setError);
@@ -225,7 +226,7 @@ export default function TaskPreparationModal({ detail, busy, onAction, onClose }
         {stale && <p role="alert" className="text-warning-700">{t("acquisition.plan.replan.error.PLAN_VERSION_CONFLICT")}</p>}
         {error && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
           <span>{t(`acquisition.plan.replan.error.${error}`, { defaultValue: t("acquisition.plan.actionFailed") })}</span>
-          <Button size="sm" variant="light" isDisabled={disabled} onPress={() => setRetry(value => value + 1)}>{t("common.action.retry")}</Button>
+          <Button intent="ghost" size="sm" isDisabled={disabled} onPress={() => setRetry(value => value + 1)}>{t("common.action.retry")}</Button>
         </div>}
         {!hasSources && !detail.plan && <DraftPreparation detail={detail} busy={disabled} onAction={onAction} />}
         {refreshing && <div className="flex items-center gap-2 text-sm text-default-500"><Spinner size="sm" />{t("acquisition.preparation.checking")}</div>}
@@ -236,17 +237,17 @@ export default function TaskPreparationModal({ detail, busy, onAction, onClose }
           onSelectionChange={keys => { setEditedRevision(value => value ?? detail.task.planRevision); setRelationship(String(Array.from(keys)[0]) as Relationship); setSelected(undefined); setAllowUnavailableSourceIds([]); }} />}
         {hasSources && preview && <div className="flex flex-wrap items-center gap-1">
           <p className="text-xs text-default-500">{t("acquisition.preparation.priorityHint")}</p>
-          <Button size="sm" variant="light" isDisabled={disabled || refreshing} onPress={() => createPortal(SourcePriorityModal, {
+          <Button intent="ghost" size="sm" isDisabled={disabled || refreshing} onPress={() => createPortal(SourcePriorityModal, {
             onDestroyed: () => {
               if (editedRevision === undefined) setSelected(undefined);
               setRetry(value => value + 1);
             },
           })}>{t("sourceAvailability.priority.title")}</Button>
-          <Button size="sm" variant="light" isDisabled={disabled || refreshing}
+          <Button intent="ghost" size="sm" isDisabled={disabled || refreshing}
             onPress={() => setRetry(value => value + 1)}>{t("sourceAvailability.review.refresh")}</Button>
         </div>}
         {preview?.sharedDownload && editedRevision === undefined && !editing && (
-          <Button size="sm" variant="flat" aria-haspopup="dialog" isDisabled={disabled || refreshing || !!error}
+          <Button size="sm" aria-haspopup="dialog" isDisabled={disabled || refreshing || !!error}
             onPress={() => {
               if (disabled || refreshing || error || !preview.sharedDownload) return;
               setSharedError(undefined);
@@ -276,7 +277,7 @@ export default function TaskPreparationModal({ detail, busy, onAction, onClose }
                     onValueChange={checked => toggle(group, item, checked)}>
                     <span className="break-words font-medium">{label}</span>
                   </Checkbox>
-                  <Button isIconOnly size="sm" variant="light" aria-label={t("acquisition.preparation.editSource", { source: label })}
+                  <Button intent="ghost" iconOnly size="sm" aria-label={t("acquisition.preparation.editSource", { source: label })}
                     isDisabled={disabled || refreshing} onPress={() => editSource(editableSource)}><EditOutlined aria-hidden /></Button>
                 </div>
                 <div className="my-2 flex flex-wrap items-center gap-1">
@@ -307,10 +308,10 @@ export default function TaskPreparationModal({ detail, busy, onAction, onClose }
               </article>;
             })}
           </div>
-          {!preview.requiresRelationshipChoice && <Button size="sm" variant="light" startContent={<PlusOutlined />} isDisabled={disabled || refreshing}
+          {!preview.requiresRelationshipChoice && <Button intent="ghost" size="sm" startContent={<PlusOutlined />} isDisabled={disabled || refreshing}
             onPress={() => addSource(group.sources[0]?.candidate.groupId)}>{t("acquisition.draft.addSource")}</Button>}
         </section>)}
-        {(!preview || preview.requiresRelationshipChoice || !hasSources) && <Button size="sm" variant="flat" startContent={<PlusOutlined />} isDisabled={disabled || refreshing}
+        {(!preview || preview.requiresRelationshipChoice || !hasSources) && <Button size="sm" startContent={<PlusOutlined />} isDisabled={disabled || refreshing}
           onPress={() => addSource()}>{t("acquisition.draft.addSource")}</Button>}
         {detail.plan?.parts.filter(part => part.processingSource).map(part => <section key={part.id} className="space-y-2">
           <h3 className="text-sm font-medium">{t("acquisition.preparation.processingData")}</h3>
@@ -341,8 +342,8 @@ export default function TaskPreparationModal({ detail, busy, onAction, onClose }
       }} />}
     {editing && <Modal visible size="2xl" title={t("acquisition.preparation.sourceDetails")} onClose={() => setEditing(undefined)}
       footer={<>
-        <Button variant="light" onPress={() => setEditing(undefined)}>{t("common.action.cancel")}</Button>
-        <Button color="primary" isDisabled={!editing.url.trim() || stale || editingRevision !== detail.task.planRevision} onPress={() => {
+        <Button intent="ghost" onPress={() => setEditing(undefined)}>{t("common.action.cancel")}</Button>
+        <Button intent="primary" isDisabled={!editing.url.trim() || stale || editingRevision !== detail.task.planRevision} onPress={() => {
           if (stale || editingRevision !== detail.task.planRevision) return;
           const current = currentSources();
           const original = current.find(source => source.id === editing.id);

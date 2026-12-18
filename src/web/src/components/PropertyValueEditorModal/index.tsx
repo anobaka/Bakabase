@@ -16,7 +16,8 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingOutlined } from "@ant-design/icons";
 
-import { Button, Modal } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Modal } from "@/components/bakaui";
 import { buildLogger } from "@/components/utils";
 
 const log = buildLogger("PropertyValueEditorModal");
@@ -123,10 +124,9 @@ const PropertyValueEditorModal: React.FC<Props> = ({
         <div className={"flex items-center gap-2"}>
           <span>{title ?? property.name}</span>
           {isReference && (
-            <Button
+            <Button intent="ghost"
               size="sm"
               startContent={<SettingOutlined />}
-              variant="light"
               onPress={handleEditPropertyConfig}
             >
               {t<string>("propertyValueEditor.editPropertyConfig")}

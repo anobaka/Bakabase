@@ -1,0 +1,157 @@
+// Both inspectors are reused by the rule catalog. Opt in only in library setup.
+.bk-library-setup {
+  .bk-mark-inspector,
+  .bk-example-inspector {
+    color: var(--bk-text);
+
+    h3,
+    h4 {
+      color: var(--bk-ink);
+      font-weight: 620;
+    }
+
+    .bk-mark-label {
+      --rule-color: var(--bk-muted);
+      color: var(--rule-color);
+      background-color: color-mix(in srgb, var(--rule-color) 13%, transparent);
+      border-radius: var(--bk-radius-sm);
+      font-weight: 550;
+      &[data-tone="primary"] {
+        --rule-color: var(--bk-text);
+      }
+      &[data-tone="secondary"] {
+        --rule-color: var(--bk-violet);
+      }
+      &[data-tone="success"] {
+        --rule-color: var(--bk-success);
+      }
+    }
+
+    :is(.bk-mark-hint, [data-rule-status]) {
+      color: var(--bk-muted);
+      overflow-wrap: anywhere;
+    }
+    .bk-path-icon,
+    .bk-match-tree svg:not([data-badge-corner]) {
+      color: var(--bk-warning);
+    }
+
+    :is(.bk-inspector-section, .bk-rule-commands, .bk-example-actions, .bk-match-root) {
+      border-color: var(--bk-line);
+    }
+
+    :is(.bk-rule-commands, .bk-example-modes, .bk-example-actions) button,
+    .bk-inspector-link {
+      min-width: 0;
+      height: auto;
+      min-height: 32px;
+      padding-inline: var(--bk-step-2);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.4;
+    }
+  }
+
+  .bk-mark-inspector {
+    gap: var(--bk-gap);
+
+    .bk-mark-rule {
+      color: var(--bk-ink);
+      background: var(--bk-raised);
+      border: 1px solid var(--bk-line);
+      border-radius: var(--bk-radius);
+    }
+
+    .bk-rule-tools button,
+    .bk-rule-commands button {
+      background: transparent;
+      color: var(--bk-text);
+      border-radius: var(--bk-radius-sm);
+    }
+    .bk-rule-commands .bk-rule-delete,
+    [data-rule-status="failed"] {
+      color: var(--bk-danger);
+    }
+    [data-rule-status="pending"] {
+      color: var(--bk-warning);
+    }
+    [data-rule-status="syncing"],
+    .bk-inspector-link {
+      color: var(--bk-violet);
+    }
+    .bk-rule-description {
+      color: var(--bk-text);
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+
+    :is(.bk-inspector-link, .bk-rule-tools button, .bk-rule-commands button):hover:not(:disabled),
+    .bk-rule-tools [aria-expanded="true"] {
+      background: var(--bk-tint);
+    }
+    .bk-mark-add {
+      min-height: var(--bk-height);
+      border-radius: var(--bk-radius);
+      background: var(--bk-tint);
+      color: var(--bk-violet);
+      font-size: 13px;
+      font-weight: 600;
+      &:hover,
+      &[aria-expanded="true"] {
+        box-shadow: inset 0 0 0 1px var(--bk-violet);
+      }
+    }
+  }
+
+  .bk-example-inspector {
+    .bk-mark-choices {
+      max-height: 11rem;
+      display: grid;
+      gap: var(--bk-step-1);
+    }
+    .bk-example-modes button,
+    .bk-mark-choice {
+      color: var(--bk-text);
+      background-color: var(--bk-raised);
+    }
+    .bk-example-modes button[aria-pressed="true"],
+    .bk-match-tree [data-sample] {
+      background: var(--bk-selected);
+      color: var(--bk-accent);
+    }
+    .bk-mark-choice[data-selected="true"] {
+      background: var(--bk-tint);
+
+      .bk-example-check {
+        color: var(--bk-action-ink);
+        &::after {
+          background: var(--bk-action);
+        }
+      }
+    }
+    .bk-example-root-trigger {
+      background: var(--bk-surface);
+      border: 1px solid var(--bk-field-border);
+      border-radius: var(--bk-radius);
+      &[aria-expanded="true"],
+      &:hover {
+        border-color: var(--bk-violet);
+      }
+    }
+    .bk-match-tree li:not([data-sample]) {
+      color: var(--bk-text);
+    }
+    .bk-match-root,
+    .bk-example-actions {
+      background: var(--bk-surface);
+    }
+    .bk-example-apply {
+      font-weight: 600;
+      background: var(--bk-action);
+      color: var(--bk-action-ink);
+      &:hover:not(:disabled) {
+        background: var(--bk-action-hover);
+      }
+    }
+  }
+}

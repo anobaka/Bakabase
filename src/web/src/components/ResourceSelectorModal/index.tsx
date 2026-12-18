@@ -8,7 +8,8 @@ import type { components } from "@/sdk/BApi2";
 import React, { useEffect, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Modal, Spinner, Pagination, Button, Chip } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Modal, Spinner, Pagination, Chip } from "@/components/bakaui";
 import Resource from "@/components/Resource";
 import { buildLogger } from "@/components/utils";
 import { useResourceSearch } from "@/hooks/useResourceSearch";
@@ -148,10 +149,10 @@ const ResourceSelectorModal: React.FC<ResourceSelectorModalProps> = ({
             )}
           </div>
           <div className="flex gap-2">
-            <Button color="default" variant="light" onPress={handleCancel}>
+            <Button intent="ghost" onPress={handleCancel}>
               {t<string>("Cancel")}
             </Button>
-            <Button color="primary" isDisabled={selectedIds.length === 0} onPress={handleConfirm}>
+            <Button intent="primary" isDisabled={selectedIds.length === 0} onPress={handleConfirm}>
               {t<string>("Confirm")}
             </Button>
           </div>

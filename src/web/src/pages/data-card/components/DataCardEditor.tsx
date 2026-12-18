@@ -8,7 +8,9 @@ import { useTranslation } from "react-i18next";
 import { WarningOutlined } from "@ant-design/icons";
 
 import { useResourceApi } from "@/features/management/resourceContext";
-import { Button, Chip, Modal } from "@/components/bakaui";
+import { Modal } from "@/components/bakaui";
+import { Button, Chip } from "@/components/bakaui-next";
+import "./forms.css";
 import PropertyValueRenderer from "@/components/Property/components/PropertyValueRenderer";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 
@@ -167,8 +169,8 @@ const DataCardEditor = ({
   };
 
   const renderField = (p: IProperty, fillContainer = false) => (
-    <div className="flex flex-col gap-1 min-w-0">
-      <label className="text-sm text-default-600">{p.name}</label>
+    <div className="bk-card-value">
+      <label className="font-medium text-[var(--bk-ink)]">{p.name}</label>
       <div className="min-w-0">
         <PropertyValueRenderer
           isEditing
@@ -189,6 +191,7 @@ const DataCardEditor = ({
 
   return (
     <Modal
+      useNextActions
       okProps={{ isDisabled: !!duplicateCard }}
       size="lg"
       title={
@@ -196,7 +199,7 @@ const DataCardEditor = ({
           <span>
             {`${isEditing ? t("dataCard.card.edit") : t("dataCard.card.create")} - ${cardType.name}`}
           </span>
-          {isEditing && card && <Chip size="sm" variant="flat">{`#${card.id}`}</Chip>}
+          {isEditing && card && <Chip tone="violet">{`#${card.id}`}</Chip>}
         </span>
       }
       visible={visible}
@@ -204,16 +207,18 @@ const DataCardEditor = ({
       onDestroyed={onDestroyed}
       onOk={handleSave}
     >
-      <div className="flex flex-col gap-4">
+      <div className="bk-card-form flex flex-col gap-3">
         {duplicateCard && (
-          <div className="flex items-start gap-2 p-3 bg-warning-50 rounded border border-warning-200">
-            <WarningOutlined className="text-warning-600 text-base mt-0.5 flex-shrink-0" />
-            <div className="flex-1 flex flex-col gap-2">
-              <span className="text-sm text-warning-700">
-                {t("dataCard.card.duplicate.message")}
-              </span>
+          <div className="bk-card-notice" role="alert">
+            <WarningOutlined className="mt-0.5 shrink-0 text-base" />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <span className="text-sm">{t("dataCard.card.duplicate.message")}</span>
               <div>
-                <Button color="warning" size="sm" variant="flat" onPress={handleSwitchToExisting}>
+                <Button
+                  className="max-w-full !whitespace-normal"
+                  size="sm"
+                  onPress={handleSwitchToExisting}
+                >
                   {t("dataCard.card.duplicate.switch", { id: duplicateCard.id })}
                 </Button>
               </div>
@@ -223,7 +228,7 @@ const DataCardEditor = ({
 
         {hasLayout && (
           <div
-            className="grid gap-3"
+            className="bk-card-value-grid grid gap-3"
             style={{
               gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
               gridAutoRows: "minmax(40px, auto)",

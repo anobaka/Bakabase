@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Chip, Input, Modal, Spinner } from "@/components/bakaui";
 import ExternalLink from "@/components/ExternalLink";
 import { openExternalUrl } from "@/utils/openExternalUrl";
@@ -156,9 +157,8 @@ export default function TeraBoxCliAccountsPanel({
           aria-label={t("terabox.authorization.title")}
         >
           <p className="text-sm">{t("terabox.authorization.instructions")}</p>
-          <Button
+          <ActionButton intent="primary"
             size="sm"
-            color="primary"
             isDisabled={busy || !session.authorizationUri}
             onPress={() => {
               // Keep browser opening synchronous with the click, including on remote devices.
@@ -166,7 +166,7 @@ export default function TeraBoxCliAccountsPanel({
             }}
           >
             {t("terabox.authorization.open")}
-          </Button>
+          </ActionButton>
           <Input
             label={t("terabox.authorization.code")}
             description={t("terabox.authorization.codeHint")}
@@ -177,9 +177,8 @@ export default function TeraBoxCliAccountsPanel({
             isDisabled={codeDisabled}
           />
           <div className="flex flex-wrap gap-2">
-            <Button
+            <ActionButton intent="primary"
               size="sm"
-              color="primary"
               isLoading={busy}
               isDisabled={codeDisabled || !code.trim()}
               onPress={() => {
@@ -200,10 +199,9 @@ export default function TeraBoxCliAccountsPanel({
               }}
             >
               {t("terabox.authorization.complete")}
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton intent="ghost"
               size="sm"
-              variant="light"
               isDisabled={disabled}
               onPress={() =>
                 void perform(async (current) => {
@@ -218,7 +216,7 @@ export default function TeraBoxCliAccountsPanel({
               }
             >
               {t("terabox.authorization.cancel")}
-            </Button>
+            </ActionButton>
           </div>
           <p className="text-xs text-default-500">{t("terabox.authorization.noCallback")}</p>
           {session.problem && (
@@ -237,9 +235,8 @@ export default function TeraBoxCliAccountsPanel({
         )}
       <div className="flex flex-wrap items-center gap-2">
         {!pending && (
-          <Button
+          <ActionButton intent="primary"
             size="sm"
-            color="primary"
             isLoading={busy}
             isDisabled={disabled}
             onPress={() =>
@@ -252,11 +249,10 @@ export default function TeraBoxCliAccountsPanel({
             }
           >
             {t(account?.isConfigured ? "terabox.account.reauthorize" : "terabox.account.authorize")}
-          </Button>
+          </ActionButton>
         )}
-        <Button
+        <ActionButton intent="ghost"
           size="sm"
-          variant="light"
           isDisabled={busy}
           onPress={() =>
             void perform(async (current) => {
@@ -266,7 +262,7 @@ export default function TeraBoxCliAccountsPanel({
           }
         >
           {t("terabox.account.refresh")}
-        </Button>
+        </ActionButton>
         {account?.isConfigured && !pending && (
           <Button
             size="sm"
@@ -290,11 +286,10 @@ export default function TeraBoxCliAccountsPanel({
           onClose={() => setDisconnectOpen(false)}
           footer={
             <div className="flex gap-2">
-              <Button variant="light" isDisabled={busy} onPress={() => setDisconnectOpen(false)}>
+              <ActionButton intent="ghost" isDisabled={busy} onPress={() => setDisconnectOpen(false)}>
                 {t("common.action.close")}
-              </Button>
-              <Button
-                color="danger"
+              </ActionButton>
+              <ActionButton intent="danger"
                 isLoading={busy}
                 isDisabled={disabled}
                 onPress={() =>
@@ -309,7 +304,7 @@ export default function TeraBoxCliAccountsPanel({
                 }
               >
                 {t("terabox.account.disconnect")}
-              </Button>
+              </ActionButton>
             </div>
           }
         >

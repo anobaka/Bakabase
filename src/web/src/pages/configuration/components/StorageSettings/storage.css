@@ -1,0 +1,80 @@
+.bk-settings-page .bk-storage-section,
+.bk-root.bk-storage-modal {
+  overflow-wrap: anywhere;
+}
+
+:is(.bk-settings-page, .bk-root.bk-storage-modal) .bk-storage-help {
+  color: var(--bk-muted);
+  line-height: 1.6;
+}
+
+.bk-settings-page .bk-storage-actions .bk-chip {
+  min-height: calc(var(--bk-height) - var(--bk-step-1));
+  white-space: normal;
+}
+
+:is(.bk-settings-page, .bk-root.bk-storage-modal) .bk-storage-path {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--bk-muted);
+}
+
+:is(.bk-settings-page, .bk-root.bk-storage-modal) .bk-storage-path code {
+  font-family: var(--bk-mono);
+  color: var(--bk-ink);
+}
+
+.bk-settings-page .bk-storage-location a {
+  align-self: flex-start;
+  color: var(--bk-accent);
+  text-underline-offset: 3px;
+}
+
+/* Keep the desktop profile manager in its existing host and permission context. */
+.bk-settings-page .bk-storage-workspaces {
+  min-width: 0;
+  border-bottom: 1px solid var(--bk-line);
+}
+.bk-settings-page .bk-storage-workspaces [aria-haspopup="listbox"] {
+  min-height: var(--bk-field-height);
+  border: 1px solid var(--bk-field-border);
+  border-radius: var(--bk-radius);
+  background: var(--bk-bg);
+  color: var(--bk-text);
+  box-shadow: none;
+}
+.bk-settings-page .bk-storage-workspaces [aria-haspopup="listbox"][aria-expanded="true"] {
+  border-color: var(--bk-violet);
+}
+
+/* The host controls the expanded key so matching paths are visible while searching. */
+.bk-settings-page .bk-storage-details {
+  border-top: 1px solid var(--bk-line);
+}
+.bk-settings-page .bk-storage-toggle {
+  min-height: calc(var(--bk-height) + var(--bk-step-3));
+  transition: background-color var(--bk-motion);
+}
+.bk-settings-page .bk-storage-toggle:is(:hover, [aria-expanded="true"]) {
+  background: var(--bk-raised);
+}
+.bk-settings-page .bk-storage-caption {
+  color: var(--bk-text);
+  font-weight: 600;
+}
+.bk-settings-page .bk-storage-indicator,
+.bk-settings-page .bk-storage-toggle[aria-expanded="true"] .bk-storage-caption {
+  color: var(--bk-violet);
+}
+.bk-settings-page .bk-storage-items {
+  background: var(--bk-bg);
+}
+
+.bk-storage-modal .bk-storage-categories {
+  background: var(--bk-raised);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius);
+}
+.bk-storage-modal .bk-storage-category + .bk-storage-category {
+  border-top: 1px solid var(--bk-line);
+}

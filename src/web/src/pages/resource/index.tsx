@@ -21,6 +21,9 @@ import ResourceTabBar from "@/pages/resource/components/ResourceTabBar";
 import RecentlyPlayedDrawer from "@/pages/resource/components/RecentlyPlayedDrawer";
 import { buildAutoTabName } from "@/pages/resource/utils/buildAutoTabName";
 import { ResourceMovePanelDock } from "@/components/ResourceMovePanel";
+import { BakaUIProvider } from "@/components/bakaui-next/provider";
+import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
+import "./appearance.css";
 
 type SearchForm = components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchInputModel"];
 type SavedSearchTab = IdName<string> & { color?: string | null };
@@ -547,7 +550,7 @@ const LocalResourcePage = () => {
   }
 
   return (
-    <div className={"flex flex-col h-full max-h-full gap-1.5"}>
+    <div className="flex h-full min-h-0 flex-col">
       {tabItems.length > 0 && (
         <ResourceTabBar
           activeId={activeSearchId}
@@ -607,10 +610,19 @@ const LocalResourcePage = () => {
 /** The same resource page renders local and managed resources; only the data scope changes. */
 const ResourcePage = () => {
   const management = useManagementSources();
+  const { isDarkMode } = useBakabaseContext();
+  const { i18n } = useTranslation();
 
   return (
     <ResourceSourcesProvider value={management}>
-      <LocalResourcePage />
+      <BakaUIProvider
+        inheritHeroUI
+        className="bk-resource-page"
+        locale={i18n?.language?.startsWith("en") ? "en" : "cn"}
+        theme={isDarkMode ? "dark" : "light"}
+      >
+        <LocalResourcePage />
+      </BakaUIProvider>
     </ResourceSourcesProvider>
   );
 };

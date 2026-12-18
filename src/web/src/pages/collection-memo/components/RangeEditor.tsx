@@ -11,8 +11,9 @@ import {
   resolveRangeBoundary,
 } from "../helpers";
 
-import { Input, Modal, Textarea } from "@/components/bakaui";
+import { Modal } from "@/components/bakaui";
 import { formatDateTimeInput } from "@/components/bakaui/components/Date/dateTimeInput";
+import { Input, Textarea } from "@/components/bakaui-next/base";
 
 interface Props extends DestroyableProps {
   range?: CollectionMemoRange;
@@ -96,6 +97,8 @@ const RangeEditor = ({
   return (
     <Modal
       defaultVisible
+      useNextActions
+      className="bk-tool-dialog"
       footer={{
         actions: ["ok", "cancel"],
         okProps: {
@@ -217,7 +220,9 @@ const RangeEditor = ({
         <Input
           description={t<string>("collectionMemo.range.urlHint")}
           errorMessage={
-            urlEdited && invalidUrl ? t<string>("collectionMemo.validation.url") : undefined
+            urlEdited && invalidUrl ? (
+              <span role="alert">{t<string>("collectionMemo.validation.url")}</span>
+            ) : undefined
           }
           isInvalid={urlEdited && invalidUrl}
           label={t<string>("collectionMemo.range.url")}

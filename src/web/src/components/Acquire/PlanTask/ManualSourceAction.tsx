@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineLink } from "react-icons/ai";
-import { Button, Input, Modal } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Input, Modal } from "@/components/bakaui";
 
 type Props = {
   disabled: boolean;
@@ -43,7 +44,7 @@ export default function ManualSourceAction({ disabled, onUse }: Props) {
   };
   return (
     <>
-      <Button size="sm" variant="flat" isDisabled={disabled} startContent={<AiOutlineLink aria-hidden />}
+      <Button size="sm" isDisabled={disabled} startContent={<AiOutlineLink aria-hidden />}
         onPress={() => { setUrl(""); setAccessCode(""); setError(""); setOpen(true); }}>
         {t("acquisition.manualSource.title")}
       </Button>
@@ -51,8 +52,8 @@ export default function ManualSourceAction({ disabled, onUse }: Props) {
         <Modal visible title={t("acquisition.manualSource.title")} onClose={() => { if (!saving) setOpen(false); }}
           isDismissable={!saving} isKeyboardDismissDisabled={saving}
           footer={<>
-            <Button variant="light" isDisabled={saving} onPress={() => setOpen(false)}>{t("common.action.close")}</Button>
-            <Button color="primary" isDisabled={disabled || !canSubmit(url) || saving} isLoading={saving} onPress={() => void save()}>
+            <Button intent="ghost" isDisabled={saving} onPress={() => setOpen(false)}>{t("common.action.close")}</Button>
+            <Button intent="primary" isDisabled={disabled || !canSubmit(url) || saving} isLoading={saving} onPress={() => void save()}>
               {t("acquisition.sourceImage.use")}
             </Button>
           </>}>

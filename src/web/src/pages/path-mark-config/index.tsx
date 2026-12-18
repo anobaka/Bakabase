@@ -17,7 +17,11 @@ import PathCheckWarnings from "./components/PathCheckWarnings";
 import usePathMarks from "./hooks/usePathMarks";
 import PathMarkIntroduction from "./components/PathMarkIntroduction";
 
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
+import { NavigationIcon } from "@/components/bakaui-next/workspace";
+import { BakaUIProvider } from "@/components/bakaui-next/provider";
+import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
+import "./appearance.scss";
 import { PathMarkType } from "@/sdk/constants";
 import BetaChip from "@/components/Chips/BetaChip";
 import { HelpCenterButton } from "@/components/HelpCenter";
@@ -80,22 +84,20 @@ const FullPathMarkConfig = () => {
 
   return (
     <div className="path-mark-config-page flex h-full min-h-[460px] flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="bk-page bk-library-content flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="bk-library-heading flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-semibold">{t("pathMarkConfig.title")}</h2>
+            <h1 className="bk-page-heading"><NavigationIcon name="media" />{t("pathMarkConfig.title")}</h1>
             <BetaChip />
             <HelpCenterButton topic="pathMark" />
           </div>
 
           {/* Actions */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="bk-library-actions flex flex-wrap items-center gap-2">
             <Button
-              color="primary"
-              size="sm"
-              startContent={<AiOutlineFolderAdd />}
+              className="bk-library-quick"
+              intent="ghost"
               title={t<string>("pathMarkIntro.quickTip")}
-              variant="flat"
               onPress={() =>
                 navigate(
                   quickImportPath({
@@ -104,31 +106,29 @@ const FullPathMarkConfig = () => {
                 )
               }
             >
+              <AiOutlineFolderAdd aria-hidden />
               {t("pathMarkConfig.action.useSetupWizard")}
             </Button>
-            <Button
-              size="sm"
-              startContent={<AiOutlineAppstore aria-hidden />}
-              variant="light"
-              onPress={() => navigate("/resource")}
-            >
+            <Button intent="ghost" onPress={() => navigate("/resource")}>
+              <AiOutlineAppstore aria-hidden />
               {t("quickImport.allResources")}
             </Button>
             {/* View all marks button */}
-            <Button
-              size="sm"
-              startContent={<AiOutlineTags />}
-              variant="flat"
-              onPress={() => navigate("/path-marks")}
-            >
+            <Button onPress={() => navigate("/path-marks")}>
+              <AiOutlineTags aria-hidden />
               {t("pathMarkConfig.action.viewAllMarks")}
             </Button>
 
             {/* Pending sync button */}
-            <PendingSyncButton ref={pendingSyncButtonRef} onSyncComplete={loadAllMarks} />
+            <PendingSyncButton
+              ref={pendingSyncButtonRef}
+              librarySetup
+              buttonSize="md"
+              onSyncComplete={loadAllMarks}
+            />
 
             {/* Settings button */}
-            <PathMarkSettingsButton />
+            <PathMarkSettingsButton librarySetup className="bk-setup-settings" />
           </div>
         </div>
 
@@ -164,6 +164,7 @@ const FullPathMarkConfig = () => {
       {targetMark && (
         <MarkConfigModal
           key={targetMark.id}
+          librarySetup
           mark={targetMark}
           markType={PathMarkType.Resource}
           rootPath={targetMark.path}
@@ -177,11 +178,22 @@ const FullPathMarkConfig = () => {
 
 const PathRuleConfigPage = () => {
   const [params] = useSearchParams();
+  const { isDarkMode } = useBakabaseContext();
+  const { i18n } = useTranslation();
 
-  return params.get("quick") === "1" ? (
-    <QuickImport key={params.toString()} params={params} />
-  ) : (
-    <FullPathMarkConfig key={params.get("path") ?? ""} />
+  return (
+    <BakaUIProvider
+      inheritHeroUI
+      className="bk-library-setup"
+      locale={i18n?.language?.startsWith("en") ? "en" : "cn"}
+      theme={isDarkMode ? "dark" : "light"}
+    >
+      {params.get("quick") === "1" ? (
+        <QuickImport key={params.toString()} params={params} />
+      ) : (
+        <FullPathMarkConfig key={params.get("path") ?? ""} />
+      )}
+    </BakaUIProvider>
   );
 };
 

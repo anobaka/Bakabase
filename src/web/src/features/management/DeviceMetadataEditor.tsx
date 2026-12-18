@@ -5,15 +5,12 @@ import { useTranslation } from "react-i18next";
 
 import { managedServerApi } from "../federation/serverApi";
 import { FederationError, isAbort } from "../federation/transport";
-import {
-  buttonClass,
-  ErrorNotice,
-  fieldClass,
-  primaryClass,
-} from "../federation/components/common";
+import { ErrorNotice } from "../federation/components/common";
 
+import "./deviceEditor.css";
 import DeviceColorEditor from "./DeviceColorEditor";
 
+import { Button, Input } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 
 /** Name belongs to the owner; color belongs to the viewing server. Each saves independently. */
@@ -108,19 +105,15 @@ export default function DeviceMetadataEditor({
 
   if (!open)
     return (
-      <button
-        className={`${buttonClass} !px-2 !py-1 text-xs`}
-        type="button"
-        onClick={() => setOpen(true)}
-      >
+      <Button className="bk-device-edit" size="sm" type="button" onPress={() => setOpen(true)}>
         {t("deviceAppearance.editMetadata")}
-      </button>
+      </Button>
     );
 
   return (
     <section
       aria-label={t("deviceAppearance.detailsFor", { name: displayName })}
-      className="w-full max-w-xl space-y-3 rounded-lg border border-divider bg-default-50 p-3"
+      className="bk-device-editor bk-page-surface w-full min-w-0 max-w-xl space-y-3 p-3"
     >
       <form
         className="space-y-2"
@@ -136,19 +129,16 @@ export default function DeviceMetadataEditor({
         )}
         <ErrorNotice error={error} />
         {snapshot && (
-          <label className="block space-y-1 text-sm">
-            <span>{t("federation.name.label")}</span>
-            <input
-              className={fieldClass}
-              disabled={saving || snapshot.environmentControlled}
-              maxLength={64}
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                setSaved(false);
-              }}
-            />
-          </label>
+          <Input
+            isDisabled={saving || snapshot.environmentControlled}
+            label={t("federation.name.label")}
+            maxLength={64}
+            value={name}
+            onValueChange={(value) => {
+              setName(value);
+              setSaved(false);
+            }}
+          />
         )}
         <p className="text-xs text-default-500">{t("federation.servers.name.tip")}</p>
         {saved && (
@@ -162,9 +152,9 @@ export default function DeviceMetadataEditor({
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <button
-            className={primaryClass}
-            disabled={
+          <Button
+            intent="primary"
+            isDisabled={
               busy ||
               loading ||
               saving ||
@@ -172,29 +162,32 @@ export default function DeviceMetadataEditor({
               snapshot.environmentControlled ||
               !name.trim()
             }
+            size="sm"
             type="submit"
           >
             {t("deviceAppearance.saveName")}
-          </button>
+          </Button>
           {snapshot && !snapshot.environmentControlled && (
-            <button
-              className={buttonClass}
-              disabled={busy || loading || saving}
+            <Button
+              intent="secondary"
+              isDisabled={busy || loading || saving}
+              size="sm"
               type="button"
-              onClick={() => void save(null)}
+              onPress={() => void save(null)}
             >
               {t("federation.name.reset")}
-            </button>
+            </Button>
           )}
           {error && (
-            <button
-              className={buttonClass}
-              disabled={saving || loading}
+            <Button
+              intent="secondary"
+              isDisabled={saving || loading}
+              size="sm"
               type="button"
-              onClick={() => setRevision((current) => current + 1)}
+              onPress={() => setRevision((current) => current + 1)}
             >
               {t("federation.servers.name.reload")}
-            </button>
+            </Button>
           )}
         </div>
       </form>
@@ -206,14 +199,15 @@ export default function DeviceMetadataEditor({
           onSavingChange={setColorSaving}
         />
       </div>
-      <button
-        className={buttonClass}
-        disabled={saving || colorSaving}
+      <Button
+        intent="ghost"
+        isDisabled={saving || colorSaving}
+        size="sm"
         type="button"
-        onClick={() => setOpen(false)}
+        onPress={() => setOpen(false)}
       >
         {t("deviceAppearance.close")}
-      </button>
+      </Button>
     </section>
   );
 }

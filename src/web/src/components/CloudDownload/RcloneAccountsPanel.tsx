@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import {
   Accordion,
   AccordionItem,
@@ -331,9 +332,8 @@ export default function RcloneAccountsPanel({
         </p>
       )}
       {hasSuggestedAnswers && !question.exclusive && (
-        <Button
+        <ActionButton intent="ghost"
           size="sm"
-          variant="light"
           isDisabled={busy}
           onPress={() => {
             if (manualAnswer && !isSuggestedAnswer) setAnswer("");
@@ -345,11 +345,10 @@ export default function RcloneAccountsPanel({
               ? "rclone.authorization.useSuggestedAnswer"
               : "rclone.authorization.enterManualAnswer",
           )}
-        </Button>
+        </ActionButton>
       )}
-      <Button
+      <ActionButton intent="primary"
         size="sm"
-        color="primary"
         isDisabled={
           busy ||
           ((question.required || isRcloneDriveQuestion(question)) && !answer.trim()) ||
@@ -377,7 +376,7 @@ export default function RcloneAccountsPanel({
         }}
       >
         {t("rclone.authorization.answer")}
-      </Button>
+      </ActionButton>
     </>
   );
   const clearEditor = () => {
@@ -459,9 +458,8 @@ export default function RcloneAccountsPanel({
             >
               {t("cloudDownload.account.default")}
             </Switch>
-            <Button
+            <ActionButton intent="ghost"
               size="sm"
-              variant="light"
               isDisabled={busy || !account.isConfigured || awaiting}
               onPress={() =>
                 void perform(async (isCurrent) => {
@@ -471,11 +469,10 @@ export default function RcloneAccountsPanel({
               }
             >
               {t("rclone.account.validate")}
-            </Button>
+            </ActionButton>
             {providerId === "oneDrive" ? (
-              <Button
+              <ActionButton
                 size="sm"
-                variant="flat"
                 isDisabled={busy || awaiting || !canStartAuthorization}
                 onPress={() =>
                   void perform(async (isCurrent) =>
@@ -490,11 +487,10 @@ export default function RcloneAccountsPanel({
                 }
               >
                 {t("rclone.authorization.start")}
-              </Button>
+              </ActionButton>
             ) : (
-              <Button
+              <ActionButton intent="ghost"
                 size="sm"
-                variant="light"
                 isDisabled={busy || awaiting}
                 onPress={() => {
                   clearEditor();
@@ -503,7 +499,7 @@ export default function RcloneAccountsPanel({
                 }}
               >
                 {t("rclone.account.updateCredentials")}
-              </Button>
+              </ActionButton>
             )}
             <Button
               size="sm"
@@ -575,9 +571,8 @@ export default function RcloneAccountsPanel({
           <p className="text-xs text-default-500">{t("rclone.authorization.createHint")}</p>
         )}
         <div className="flex gap-2">
-          <Button
+          <ActionButton intent="primary"
             size="sm"
-            color="primary"
             isLoading={busy}
             isDisabled={
               busy ||
@@ -607,11 +602,11 @@ export default function RcloneAccountsPanel({
             }
           >
             {t("rclone.account.save")}
-          </Button>
+          </ActionButton>
           {editingId && (
-            <Button size="sm" variant="light" isDisabled={busy} onPress={clearEditor}>
+            <ActionButton intent="ghost" size="sm" isDisabled={busy} onPress={clearEditor}>
               {t("common.action.cancel")}
-            </Button>
+            </ActionButton>
           )}
         </div>
       </div>
@@ -729,9 +724,8 @@ export default function RcloneAccountsPanel({
           ) : null}
           {awaiting && (
             <div className="flex gap-2">
-              <Button
+              <ActionButton intent="ghost"
                 size="sm"
-                variant="light"
                 isDisabled={busy}
                 onPress={() =>
                   void perform(async (isCurrent) =>
@@ -745,16 +739,15 @@ export default function RcloneAccountsPanel({
                 }
               >
                 {t("rclone.authorization.refresh")}
-              </Button>
-              <Button
+              </ActionButton>
+              <ActionButton intent="ghost"
                 size="sm"
-                variant="light"
                 isDisabled={cancelling}
                 isLoading={cancelling}
                 onPress={() => void cancelAuthorization()}
               >
                 {t("common.action.cancel")}
-              </Button>
+              </ActionButton>
             </div>
           )}
         </div>
@@ -764,9 +757,9 @@ export default function RcloneAccountsPanel({
           {problemLabel(error)}
         </p>
       )}
-      <Button size="sm" variant="light" isDisabled={busy} onPress={() => void perform(load)}>
+      <ActionButton intent="ghost" size="sm" isDisabled={busy} onPress={() => void perform(load)}>
         {t("cloudDownload.account.refresh")}
-      </Button>
+      </ActionButton>
     </div>
   );
 }

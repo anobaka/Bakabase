@@ -363,10 +363,10 @@ const Filter = ({
 
   return (
     <div
-      className={`grid min-w-0 max-w-full items-start gap-x-2 gap-y-1 rounded-xl p-2 text-sm ${actionsVisible ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-1"} ${isVertical ? "w-full" : ""} ${removeBackground ? "" : "bg-default-100/60"}`}
+      className={`bk-filter-row grid min-w-0 max-w-full items-start gap-x-2 gap-y-1 rounded-xl p-2 text-sm ${actionsVisible ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-1"} ${isVertical ? "w-full" : ""} ${removeBackground ? "" : "bg-default-100/60"}`}
     >
       <div className={`min-w-0 flex-1 ${filter.disabled ? "opacity-60" : ""}`}>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="bk-filter-heading flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {leadingControl}
           <PropertyField
             isReadonly={isReadonly || isSimpleMode}

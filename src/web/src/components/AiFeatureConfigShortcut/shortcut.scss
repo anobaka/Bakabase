@@ -1,0 +1,27 @@
+.bk-root .ai-model-shortcut {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--bk-step-2);
+  max-width: 100%;
+  min-width: 0;
+
+  .bk-btn.ai-model-trigger {
+    max-width: 100%;
+    flex-shrink: 1;
+
+    svg {
+      flex-shrink: 0;
+    }
+  }
+}
+.bk-root .ai-model-settings {
+  display: flex;
+  flex-direction: column;
+  width: min(334px, calc(100dvw - 56px));
+  max-height: min(560px, calc(100dvh - 96px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--bk-gap);
+  gap: var(--bk-gap);
+}

@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
 import type { BTask } from "@/core/models/BTask";
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as renderView, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ScheduleModal from "./ScheduleModal";
+
+import { BakaUIProvider } from "@/components/bakaui-next/provider";
+
+const render = (ui: ReactNode) => renderView(<BakaUIProvider>{ui}</BakaUIProvider>);
 
 const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), success: vi.fn() }));
 
@@ -18,69 +22,6 @@ vi.mock("@/components/bakaui", () => ({
       {children}
       {footer}
     </div>
-  ),
-  Button: ({
-    children,
-    onPress,
-    isLoading,
-    isDisabled,
-  }: {
-    children: ReactNode;
-    onPress: () => void;
-    isLoading?: boolean;
-    isDisabled?: boolean;
-  }) => (
-    <button disabled={isLoading || isDisabled} onClick={onPress}>
-      {children}
-    </button>
-  ),
-  Input: ({
-    label,
-    value,
-    onValueChange,
-    isDisabled,
-  }: {
-    label: string;
-    value: string;
-    onValueChange: (value: string) => void;
-    isDisabled?: boolean;
-  }) => (
-    <label>
-      {label}
-      <input
-        disabled={isDisabled}
-        value={value}
-        onChange={(event) => onValueChange(event.target.value)}
-      />
-    </label>
-  ),
-  Select: ({
-    label,
-    selectedKeys,
-    onSelectionChange,
-    dataSource,
-    isDisabled,
-  }: {
-    label: string;
-    selectedKeys: string[];
-    onSelectionChange: (keys: Set<string>) => void;
-    dataSource: { value: string; label: string }[];
-    isDisabled?: boolean;
-  }) => (
-    <label>
-      {label}
-      <select
-        disabled={isDisabled}
-        value={selectedKeys[0]}
-        onChange={(event) => onSelectionChange(new Set([event.target.value]))}
-      >
-        {dataSource.map(({ value, label }) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-    </label>
   ),
   toast: { success: api.success },
 }));
@@ -146,7 +87,7 @@ describe("schedule editor", () => {
     });
     fireEvent.click(screen.getByText("common.action.save"));
     expect(await screen.findByRole("alert")).toHaveTextContent("Schedule refused");
-    expect(screen.getByLabelText("backgroundTask.column.interval")).toHaveValue("12");
+    expect(screen.getByLabelText("backgroundTask.column.interval")).toHaveValue(12);
     expect(close).not.toHaveBeenCalled();
     expect(api.success).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("common.action.save"));
@@ -162,11 +103,12 @@ describe("schedule editor", () => {
   });
   it("keeps the server's wall-clock date and validates an empty existing gate", async () => {
     render(
-      <ScheduleModal task={{ ...task, enableAfter: "2026-10-10 12:30:00" }} onClose={vi.fn()} />,
+      <ScheduleModal task={{ ...task, enableAfter: "2026-10-10 12:30:41" }} onClose={vi.fn()} />,
     );
     const date = screen.getByLabelText("backgroundTask.schedule.enableAfter");
 
-    expect(date).toHaveValue("2026-10-10T12:30:00");
+    // Browsers may normalize the datetime-local value with a zero millisecond suffix.
+    expect((date as HTMLInputElement).value).toMatch(/^2026-10-10T12:30:41(?:\.000)?$/);
     fireEvent.change(date, { target: { value: "" } });
     fireEvent.click(screen.getByText("common.action.save"));
     expect(await screen.findByRole("alert")).toHaveTextContent(

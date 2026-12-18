@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AutoSizer } from "react-virtualized";
 import { LuArrowUp, LuChevronRight, LuFolderTree } from "react-icons/lu";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Modal } from "@/components/bakaui";
 import { DirectoryTree, useDirectoryNavigation } from "./DirectoryNavigation";
 import ThumbnailGrid from "./ThumbnailGrid";
@@ -43,26 +44,26 @@ function Browser(props: ThumbnailBrowserProps) {
             <Button isIconOnly size="sm" variant="light" className="thumbnail-mobile-toggle"
               aria-label={t("fileExplorer.thumbnails.showFolders")} aria-haspopup="dialog"
               onPress={() => setOverlay("tree")}><LuFolderTree /></Button>
-            <Button isIconOnly size="sm" variant="light" aria-label={t("fileExplorer.navigation.parent")}
+            <ActionButton intent="ghost" iconOnly size="sm" aria-label={t("fileExplorer.navigation.parent")}
               isDisabled={directory === rootPath} onPress={() => navigate(lineage.at(-2)?.path ?? rootPath)}>
               <LuArrowUp />
-            </Button>
+            </ActionButton>
             <div className="thumbnail-crumb-trail">
               {lineage.map((node, index) => {
                 if (lineage.length > 3 && index > 0 && index < lineage.length - 2) {
                   return index === 1 ? <span key="path-ellipsis" className="thumbnail-crumb">
                     <LuChevronRight aria-hidden />
-                    <Button variant="light" size="sm" aria-label={t("fileExplorer.thumbnails.fullPath")}
-                      aria-haspopup="dialog" onPress={() => setOverlay("path")}>…</Button>
+                    <ActionButton intent="ghost" size="sm" aria-label={t("fileExplorer.thumbnails.fullPath")}
+                      aria-haspopup="dialog" onPress={() => setOverlay("path")}>…</ActionButton>
                   </span> : null;
                 }
                 return (
                 <span key={node.path} className="thumbnail-crumb">
                   {index > 0 && <LuChevronRight aria-hidden />}
                   {node.path === directory ? <strong aria-current="location" title={node.name}>{node.name}</strong> : (
-                    <Button variant="light" size="sm" title={node.name} onPress={() => navigate(node.path)}>
+                    <ActionButton intent="ghost" size="sm" title={node.name} onPress={() => navigate(node.path)}>
                       {node.name}
-                    </Button>
+                    </ActionButton>
                   )}
                 </span>
                 );

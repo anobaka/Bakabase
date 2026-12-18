@@ -2,14 +2,15 @@
 
 import type { IProperty } from "@/components/Property/models";
 import type { ResourceSource } from "@/sdk/constants";
+import type { ReservedProperty } from "@/sdk/constants";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Divider, Input, Spinner } from "@heroui/react";
+import { Divider, Spinner } from "@heroui/react";
 import { AiOutlineDelete, AiOutlinePlus, AiOutlineSync } from "react-icons/ai";
 
+import { Button, Input } from "@/components/bakaui-next/base";
 import { toast } from "@/components/bakaui";
-import type { ReservedProperty } from "@/sdk/constants";
 import { PropertyPool, ResourceSourceLabel } from "@/sdk/constants";
 import PropertySelector from "@/components/PropertySelector";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -84,10 +85,7 @@ export default function MetadataMappingPanel({ source }: Props) {
       setReservedPropsById(reservedById);
 
       // Build property lookup from loaded mappings
-      const allProps: IProperty[] = [
-        ...reservedProps,
-        ...((customPropsRes?.data as any[]) ?? []),
-      ];
+      const allProps: IProperty[] = [...reservedProps, ...((customPropsRes?.data as any[]) ?? [])];
       const propMap: Record<string, IProperty> = {};
 
       for (const m of loadedMappings) {
@@ -185,7 +183,7 @@ export default function MetadataMappingPanel({ source }: Props) {
   const openPropertySelector = (onSelect: (p: IProperty) => void) => {
     createPortal(PropertySelector, {
       v2: true,
-      pool: 6,
+      pool: PropertyPool.Reserved | PropertyPool.Custom,
       multiple: false,
       onSubmit: async (selection: IProperty[]) => {
         if (selection[0]) onSelect(selection[0]);
@@ -245,9 +243,9 @@ export default function MetadataMappingPanel({ source }: Props) {
         </code>
         <span className="text-default-400">&rarr;</span>
         <Button
-          className="flex-1 justify-start"
+          className="min-w-0 flex-1 justify-start"
+          intent={mapping ? "ghost" : "secondary"}
           size="sm"
-          variant={mapping ? "light" : "flat"}
           onPress={() => openPropertySelector((p) => setPropertyForField(fieldName, p))}
         >
           {mapping && cachedProp ? (
@@ -271,10 +269,10 @@ export default function MetadataMappingPanel({ source }: Props) {
         </Button>
         {mapping && (
           <Button
-            isIconOnly
-            color="danger"
+            iconOnly
+            aria-label={t("common.action.delete") + " " + fieldName}
+            intent="danger"
             size="sm"
-            variant="light"
             onPress={() => removeMapping(fieldName)}
           >
             <AiOutlineDelete />
@@ -311,9 +309,9 @@ export default function MetadataMappingPanel({ source }: Props) {
       <Divider />
       <div className="flex items-center gap-2">
         <Input
+          aria-label={t("resourceSource.metadataMapping.fieldPlaceholder")}
           className="flex-1"
           placeholder={t("resourceSource.metadataMapping.fieldPlaceholder")}
-          size="sm"
           value={newFieldName}
           onKeyDown={(e) => {
             if (e.key === "Enter" && newFieldName.trim()) {
@@ -323,11 +321,10 @@ export default function MetadataMappingPanel({ source }: Props) {
           onValueChange={setNewFieldName}
         />
         <Button
-          color="primary"
+          intent="secondary"
           isDisabled={!newFieldName.trim()}
           size="sm"
           startContent={<AiOutlinePlus />}
-          variant="flat"
           onPress={() => openPropertySelector((p) => handleAddCustomMapping(p))}
         >
           {t("resourceSource.metadataMapping.add")}
@@ -336,12 +333,11 @@ export default function MetadataMappingPanel({ source }: Props) {
 
       <div className="flex justify-end">
         <Button
-          color="primary"
+          intent="secondary"
           isDisabled={mappings.length === 0}
           isLoading={applying}
           size="sm"
           startContent={<AiOutlineSync />}
-          variant="flat"
           onPress={handleReapply}
         >
           {t("resourceSource.metadataMapping.reapply")}

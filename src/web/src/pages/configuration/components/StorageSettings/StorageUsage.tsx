@@ -6,7 +6,8 @@ import { DatabaseOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 
 import BApi from "@/sdk/BApi";
-import { Button, Chip, Modal, Spinner } from "@/components/bakaui";
+import { Modal, Spinner } from "@/components/bakaui";
+import { Button, Chip } from "@/components/bakaui-next/base";
 import FilePathValue from "@/components/FilePathValue";
 import { humanFileSize } from "@/components/utils";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -52,6 +53,9 @@ export function StorageUsageModal(props: DestroyableProps) {
   return (
     <Modal
       defaultVisible
+      classNames={{ base: "bk-root bk-settings-dialog bk-storage-modal" }}
+      data-bk-density="standard"
+      data-bk-theme="app"
       footer={{ actions: ["cancel"] }}
       scrollBehavior="inside"
       size="3xl"
@@ -59,7 +63,7 @@ export function StorageUsageModal(props: DestroyableProps) {
       {...props}
     >
       <div aria-busy={loading} className="flex flex-col gap-4">
-        <p className="text-sm text-default-500">{t(key("description"))}</p>
+        <p className="bk-storage-help text-sm">{t(key("description"))}</p>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div aria-live="polite">
             {usage && (
@@ -67,7 +71,7 @@ export function StorageUsageModal(props: DestroyableProps) {
                 <div className="text-3xl font-semibold tabular-nums">
                   {humanFileSize(usage.totalBytes || 0)}
                 </div>
-                <div className="text-xs text-default-500">
+                <div className="bk-storage-help text-xs">
                   {t(key("files"), { count: usage.fileCount || 0 })}
                 </div>
               </>
@@ -77,15 +81,14 @@ export function StorageUsageModal(props: DestroyableProps) {
             isDisabled={loading}
             isLoading={loading}
             size="sm"
-            startContent={<ReloadOutlined />}
-            variant="flat"
             onPress={() => void load(true)}
           >
+            <ReloadOutlined aria-hidden />
             {t(key("refresh"))}
           </Button>
         </div>
         {loading && (
-          <div className="flex items-center gap-2 text-sm text-default-500" role="status">
+          <div className="bk-storage-help flex items-center gap-2 text-sm" role="status">
             <Spinner size="sm" />
             {t(key("scanning"))}
           </div>
@@ -98,9 +101,9 @@ export function StorageUsageModal(props: DestroyableProps) {
         )}
         {usage && (
           <>
-            <FilePathValue path={usage.rootPath} />
-            <div className="flex flex-wrap items-center gap-2 text-xs text-default-500">
-              <Chip size="sm" variant="flat">
+            <FilePathValue className="bk-storage-path" path={usage.rootPath} />
+            <div className="bk-storage-help flex flex-wrap items-center gap-2 text-xs">
+              <Chip tone={usage.fromCache ? "neutral" : "success"}>
                 {t(key(usage.fromCache ? "cached" : "fresh"))}
               </Chip>
               {usage.scannedAt && (
@@ -117,19 +120,19 @@ export function StorageUsageModal(props: DestroyableProps) {
               </p>
             )}
             {!!usage.skippedSymbolicLinks && (
-              <p className="text-xs text-default-500">
+              <p className="bk-storage-help text-xs">
                 {t(key("skippedLinks"), { count: usage.skippedSymbolicLinks })}
               </p>
             )}
-            <div className="divide-y divide-default-200 rounded-lg border border-default-200">
+            <div className="bk-storage-categories">
               {categories.map((category) => (
-                <div key={category.id} className="flex flex-col gap-2 p-3">
-                  <div className="flex items-start justify-between gap-3">
+                <div key={category.id} className="bk-storage-category flex flex-col gap-2 p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="text-sm font-medium">
                         {t(key(`category.${category.id}.label`))}
                       </div>
-                      <p className="text-xs text-default-500">
+                      <p className="bk-storage-help text-xs">
                         {t(key(`category.${category.id}.description`))}
                       </p>
                     </div>
@@ -137,12 +140,14 @@ export function StorageUsageModal(props: DestroyableProps) {
                       <div className="text-sm font-medium tabular-nums">
                         {humanFileSize(category.bytes || 0)}
                       </div>
-                      <div className="text-xs text-default-500">
+                      <div className="bk-storage-help text-xs">
                         {t(key("files"), { count: category.fileCount || 0 })}
                       </div>
                     </div>
                   </div>
-                  {category.path && <FilePathValue path={category.path} />}
+                  {category.path && (
+                    <FilePathValue className="bk-storage-path" path={category.path} />
+                  )}
                   {category.partial && (
                     <span className="text-xs text-warning-600">{t(key("categoryPartial"))}</span>
                   )}
@@ -150,7 +155,7 @@ export function StorageUsageModal(props: DestroyableProps) {
               ))}
             </div>
             {!!usage.errors?.length && (
-              <details className="text-xs text-default-500">
+              <details className="bk-storage-help text-xs">
                 <summary className="w-fit cursor-pointer">
                   {t(key("errors"), { count: usage.errorCount || usage.errors.length })}
                 </summary>
@@ -179,12 +184,8 @@ export default function StorageUsageButton() {
   const { createPortal } = useBakabaseContext();
 
   return (
-    <Button
-      size="sm"
-      startContent={<DatabaseOutlined />}
-      variant="flat"
-      onPress={() => createPortal(StorageUsageModal, {})}
-    >
+    <Button size="sm" onPress={() => createPortal(StorageUsageModal, {})}>
+      <DatabaseOutlined aria-hidden />
       {t(key("open"))}
     </Button>
   );

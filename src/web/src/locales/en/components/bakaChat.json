@@ -11,6 +11,7 @@
   "bakaChat.notConfigured.label": "AI model not configured. Please set up a model first.",
   "bakaChat.empty.label": "Say something to start chatting...",
   "bakaChat.input.placeholder": "Type a message...",
+  "bakaChat.send.label": "Send message",
   "bakaChat.toolResult.label": "Tool result",
   "bakaChat.tools.label": "Tools",
   "bakaChat.tools.enabled": "Enabled",

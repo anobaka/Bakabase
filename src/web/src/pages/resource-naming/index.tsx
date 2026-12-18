@@ -1,3 +1,4 @@
+import "@/pages/toolPages.css";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineFolderOpen, AiOutlineSearch } from "react-icons/ai";
@@ -14,8 +15,10 @@ import {
   savePreferences,
   templates,
 } from "./namingPreferences";
+import { PageHeader } from "@/components/bakaui-next/workspace";
 import { FileSystemSelectorButton } from "@/components/FileSystemSelector";
-import { Button, Checkbox, Select } from "@/components/bakaui";
+import { Select } from "@/components/bakaui";
+import { Button, Checkbox } from "@/components/bakaui-next/base";
 import { extractErrorMessage } from "@/components/utils";
 import BApi from "@/sdk/BApi";
 
@@ -105,17 +108,17 @@ export default function ResourceNamingPage() {
 
   const busy = scanning || applying;
   return (
-    <main className="flex min-w-0 max-w-6xl flex-col gap-4">
-      <header className="flex items-center gap-2">
-        <h1 className="text-xl font-semibold">{t("resourceNaming.title")}</h1>
+    <main className="bk-page bk-tool-page flex min-w-0 max-w-6xl flex-col gap-4">
+      <div className="bk-page-toolbar">
+        <PageHeader icon="tools" title={t<string>("resourceNaming.title")} />
         <HelpCenterButton topic="resourceNaming" />
-      </header>
-      <section className="space-y-4 rounded-lg border border-default-200 p-4">
+      </div>
+      <section className="bk-page-surface space-y-4 p-4">
         <div className="flex flex-wrap items-end gap-4">
           <div className="min-w-0 max-w-full space-y-1">
             <p className="text-sm font-medium">{t("resourceNaming.directory")}</p>
             <FileSystemSelectorButton
-              className="h-auto min-h-10 min-w-0 max-w-full justify-start"
+              className="bk-naming-folder min-w-0 max-w-full"
               wrapPath
               isDisabled={busy}
               variant="flat"
@@ -185,7 +188,6 @@ export default function ResourceNamingPage() {
         />
         <div className="space-y-1">
           <Checkbox
-            size="sm"
             isDisabled={busy}
             isSelected={useAi}
             onValueChange={(value) => {
@@ -200,24 +202,24 @@ export default function ResourceNamingPage() {
         {!loadingProviders && !providers.length ? (
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm text-default-600">{t("resourceNaming.noProviders")}</p>
-            <Button size="sm" variant="flat" onPress={() => setProviderRevision((n) => n + 1)}>
+            <Button size="sm" onPress={() => setProviderRevision((n) => n + 1)}>
               {t("resourceNaming.retry")}
             </Button>
           </div>
         ) : (
           <div className="flex items-center gap-2">
             <Button
-              size="sm"
-              color="primary"
-              startContent={scanning ? undefined : <AiOutlineSearch aria-hidden />}
-              isLoading={scanning}
+              intent="primary"
               isDisabled={busy || !rootPath || !providerId}
+              isLoading={scanning}
+              size="sm"
+              startContent={scanning ? undefined : <AiOutlineSearch aria-hidden />}
               onPress={preview}
             >
               {t(scanning ? "resourceNaming.scanning" : "resourceNaming.preview")}
             </Button>
             {scanning && (
-              <Button size="sm" variant="light" onPress={() => pendingScan.current?.abort()}>
+              <Button intent="ghost" size="sm" onPress={() => pendingScan.current?.abort()}>
                 {t("resourceNaming.cancelScan")}
               </Button>
             )}

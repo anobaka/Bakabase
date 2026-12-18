@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MdDelete } from "react-icons/md";
 
+import { Button as ActionButton } from "@/components/bakaui-next/base";
 import { Button, Modal, Radio, RadioGroup, Spinner, Tooltip } from "@/components/bakaui";
 import { useResourceOwnerScope } from "@/features/management/resourceContext";
 import BApi from "@/sdk/BApi";
@@ -66,9 +67,9 @@ function PasswordSelector({ onSelect, onDestroyed, selectionOnly }: Props) {
         <div className="flex items-center gap-2">
           <span role="status">{t("passwordSelector.unavailable")}</span>
           {canRead && (
-            <Button size="sm" onPress={() => setRetry((n) => n + 1)}>
+            <ActionButton size="sm" onPress={() => setRetry((n) => n + 1)}>
               {t("common.action.retry")}
-            </Button>
+            </ActionButton>
           )}
         </div>
       ) : !sorted ? (

@@ -6,7 +6,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 
-import { Spinner, Switch } from "@/components/bakaui";
+import { PageHeader } from "@/components/bakaui-next/workspace";
+import { Spinner } from "@/components/bakaui";
+import { Switch } from "@/components/bakaui-next/base";
 import { ChangelogBrowser, RELEASES_URL } from "@/components/Changelog";
 import {
   archiveKey,
@@ -98,28 +100,32 @@ function History({ requested }: { requested?: string }) {
     );
 
   return (
-    <div className="rn rn-history" style={artworkStyle()}>
-      <div className="rn-history-top">
-        <h1>{t<string>("changelog.title")}</h1>
-        <label className="rn-filter">
-          {t<string>("changelog.showPreReleases")}
-          <Switch
-            aria-label={t<string>("changelog.showPreReleases")}
-            isSelected={includeBeta}
-            size="sm"
-            onValueChange={(checked) => {
-              showBeta(checked);
-              if (
-                !checked &&
-                shown !== current &&
-                releases.find((r) => r.version === shown)?.prerelease
-              )
-                select(undefined);
-            }}
-          />
-        </label>
-        {all}
-      </div>
+    <div className="bk-page rn rn-history" style={artworkStyle()}>
+      <PageHeader
+        actions={
+          <>
+            <Switch
+              className="rn-filter"
+              isSelected={includeBeta}
+              onValueChange={(checked) => {
+                showBeta(checked);
+                if (
+                  !checked &&
+                  shown !== current &&
+                  releases.find((r) => r.version === shown)?.prerelease
+                )
+                  select(undefined);
+              }}
+            >
+              {t<string>("changelog.showPreReleases")}
+            </Switch>
+            {all}
+          </>
+        }
+        className="rn-history-top"
+        icon="settings"
+        title={t<string>("changelog.title")}
+      />
       {index === null && <div className="rn-range-msg">{tx("showWebsiteOnly")}</div>}
       {shown ? (
         <ChangelogBrowser

@@ -10,7 +10,8 @@ import { EDITOR_TEMPLATES } from "./CanvasEditor/templates";
 import TriggerUsageSummary from "./TriggerUsageSummary";
 import { useWorkflowTriggerDescriptors } from "./triggerPresentation";
 
-import { Button, Card, CardBody, Modal } from "@/components/bakaui";
+import { Modal } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 
 type Workflow =
   components["schemas"]["Bakabase.Modules.Workflow.Abstractions.Models.View.WorkflowDefinitionViewModel"];
@@ -50,6 +51,8 @@ const TemplateLibrary = ({ workflows, onChoose, onDestroyed, triggerKind }: Prop
 
   return (
     <Modal
+      useNextActions
+      className="bk-tool-dialog bk-workflow-templates"
       footer={{ actions: ["cancel"] }}
       size="4xl"
       title={t("workflow.templates.title")}
@@ -57,34 +60,30 @@ const TemplateLibrary = ({ workflows, onChoose, onDestroyed, triggerKind }: Prop
       onClose={() => setVisible(false)}
       onDestroyed={onDestroyed}
     >
-      <p className="mb-4 text-sm leading-relaxed text-default-500">
+      <p className="text-sm leading-relaxed text-default-500">
         {t("workflow.templates.description")}
       </p>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {entries.map((entry) => (
-          <Card key={entry.id} className="bg-default-50" shadow="none">
-            <CardBody className="flex gap-3 p-4">
-              <h3 className="text-sm font-semibold">{entry.title}</h3>
-              <TriggerUsageSummary
-                compact
-                trigger={triggers?.find((item) => item.kind === entry.triggerKind)}
-                triggerKind={entry.triggerKind}
-              />
-              {entry.guide && <PresetUsage guide={entry.guide} />}
-              <Button
-                className="mt-auto self-start"
-                color="primary"
-                size="sm"
-                variant="flat"
-                onPress={() => {
-                  setVisible(false);
-                  onChoose(entry.path);
-                }}
-              >
-                {t("workflow.templates.configure")}
-              </Button>
-            </CardBody>
-          </Card>
+          <section key={entry.id} className="bk-template-card flex min-w-0 flex-col gap-3 p-4">
+            <h3 className="text-sm font-semibold">{entry.title}</h3>
+            <TriggerUsageSummary
+              compact
+              trigger={triggers?.find((item) => item.kind === entry.triggerKind)}
+              triggerKind={entry.triggerKind}
+            />
+            {entry.guide && <PresetUsage guide={entry.guide} />}
+            <Button
+              className="bk-template-action self-start"
+              size="sm"
+              onPress={() => {
+                setVisible(false);
+                onChoose(entry.path);
+              }}
+            >
+              {t("workflow.templates.configure")}
+            </Button>
+          </section>
         ))}
       </div>
     </Modal>

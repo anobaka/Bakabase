@@ -25,10 +25,20 @@ const AiFeaturePanel: FC<AiFeaturePanelProps> = ({ features = defaultFeatures })
   const { t } = useTranslation();
 
   return (
-    <Table removeWrapper>
+    <Table
+      removeWrapper
+      aria-label={t<string>("configuration.ai.scenarios")}
+      classNames={{
+        table: "max-sm:table-fixed",
+        tr: "max-sm:grid max-sm:grid-cols-1",
+        td: "max-sm:px-1",
+      }}
+    >
       <TableHeader>
-        <TableColumn width={200}>{t<string>("configuration.ai.scenarios")}</TableColumn>
-        <TableColumn>&nbsp;</TableColumn>
+        <TableColumn className="sm:w-[200px]">
+          {t<string>("configuration.ai.scenarios")}
+        </TableColumn>
+        <TableColumn className="max-sm:sr-only">&nbsp;</TableColumn>
       </TableHeader>
       <TableBody>
         {features.map((feature) => (

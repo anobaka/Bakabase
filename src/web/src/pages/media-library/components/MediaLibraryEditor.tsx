@@ -3,7 +3,8 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HiOutlineCheck, HiOutlineCollection, HiOutlineColorSwatch } from "react-icons/hi";
 
-import { Button, Input, Modal } from "@/components/bakaui";
+import { Modal } from "@/components/bakaui";
+import { Button, Input } from "@/components/bakaui-next";
 
 type LibraryAppearance = {
   name: string;
@@ -76,7 +77,7 @@ export default function MediaLibraryEditor({ library, onSave, onClose }: Props) 
     <Modal
       visible
       classNames={{
-        base: "rounded-2xl border border-default-200/70",
+        base: "rounded-[var(--bk-radius-lg)]",
         header: "pb-1 pt-6",
       }}
       footer={false}
@@ -100,16 +101,12 @@ export default function MediaLibraryEditor({ library, onSave, onClose }: Props) 
           autoFocus
           isRequired
           autoComplete="off"
-          classNames={{ inputWrapper: "border-default-200" }}
           errorMessage={nameInvalid ? t("mediaLibrary.error.nameEmpty") : undefined}
           isDisabled={saving}
           isInvalid={nameInvalid}
           label={t("mediaLibrary.editor.name.label")}
-          labelPlacement="outside"
           placeholder={t("mediaLibrary.editor.name.placeholder")}
-          radius="lg"
           value={name}
-          variant="bordered"
           onBlur={() => setNameTouched(true)}
           onValueChange={setName}
         />
@@ -127,7 +124,7 @@ export default function MediaLibraryEditor({ library, onSave, onClose }: Props) 
                   key={preset}
                   aria-label={t("mediaLibrary.editor.color.option", { color: preset })}
                   aria-pressed={selected}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-background text-white shadow-sm outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--bk-radius)] border-2 border-background text-white shadow-sm outline-none transition-transform aria-pressed:ring-2 aria-pressed:ring-[var(--bk-violet)] hover:scale-110 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
                   style={{ backgroundColor: preset }}
                   type="button"
                   onClick={() => setColor(preset)}
@@ -136,7 +133,7 @@ export default function MediaLibraryEditor({ library, onSave, onClose }: Props) 
                 </button>
               );
             })}
-            <label className="relative ml-1 inline-flex h-8 items-center gap-2 overflow-hidden rounded-full border border-default-200 px-3 text-xs text-default-600 transition-colors hover:bg-default-100 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-background">
+            <label className="relative ml-1 inline-flex h-8 items-center gap-2 overflow-hidden rounded-[var(--bk-radius)] border border-[var(--bk-line)] px-3 text-xs text-default-600 transition-colors hover:bg-default-100 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-background">
               <HiOutlineColorSwatch aria-hidden className="text-base" />
               {t("mediaLibrary.editor.color.custom")}
               <input
@@ -157,7 +154,7 @@ export default function MediaLibraryEditor({ library, onSave, onClose }: Props) 
           </div>
         </fieldset>
 
-        <div className="rounded-xl border border-default-200/70 bg-default-50/70 p-4">
+        <div className="rounded-[var(--bk-radius-lg)] border border-[var(--bk-line)] bg-[var(--bk-raised)] p-4">
           <p className="mb-3 text-xs font-medium text-default-500">
             {t("mediaLibrary.editor.preview")}
           </p>
@@ -186,14 +183,13 @@ export default function MediaLibraryEditor({ library, onSave, onClose }: Props) 
         )}
 
         <div className="flex justify-end gap-2 border-t border-default-100 pt-5">
-          <Button isDisabled={saving} radius="lg" type="button" variant="light" onPress={close}>
+          <Button intent="ghost" isDisabled={saving} type="button" onPress={close}>
             {t("mediaLibrary.action.cancel")}
           </Button>
           <Button
-            color="primary"
+            intent="primary"
             isDisabled={nameEmpty || saving}
             isLoading={saving}
-            radius="lg"
             type="submit"
           >
             {t(library ? "mediaLibrary.action.save" : "mediaLibrary.action.create")}

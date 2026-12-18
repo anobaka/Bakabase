@@ -1,0 +1,80 @@
+@import "./toolForms.css";
+
+.bk-root .bk-tool-empty {
+  color: var(--bk-muted);
+  text-align: center;
+}
+.bk-root .bk-tool-page .bk-btn:not([data-bk-icon]) {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--bk-size);
+  padding-block: var(--bk-step-1);
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bk-root .bk-tool-page .bk-naming-folder {
+  justify-content: flex-start;
+  height: auto;
+  min-height: var(--bk-height);
+}
+.bk-root :is(.bk-download-filters, .bk-parser-filters) .bk-btn[aria-pressed="true"] {
+  background-color: var(--bk-selected);
+  border-color: color-mix(in srgb, var(--bk-accent) 28%, transparent);
+  color: var(--bk-accent);
+}
+.bk-root .bk-download-filters .bk-field {
+  flex: 1 1 10rem;
+}
+.bk-root .file-mover .bk-target-path {
+  color: var(--bk-violet);
+}
+.bk-root .bk-name-modifier .bk-btn.bk-name-add {
+  width: 100%;
+}
+.bk-root .bk-name-modifier .bk-btn.bk-name-workflow {
+  justify-content: flex-start;
+  margin-top: var(--bk-step-2);
+}
+.bk-root .bk-name-modifier {
+  container: bk-names / inline-size;
+}
+.bk-root .bk-name-panels {
+  grid-template-columns: minmax(20rem, 23rem) minmax(0, 1fr);
+  min-height: 20rem;
+}
+@container bk-names (max-width: 810px) {
+  .bk-root .bk-name-panels {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(21rem, 1fr));
+    min-height: calc(42rem + var(--bk-step-5));
+  }
+}
+.bk-root .bk-workflow-editor {
+  container: bk-editor / inline-size;
+  padding-inline-start: var(--bk-step-2);
+}
+.bk-root .bk-workflow-canvas {
+  background-color: var(--bk-bg);
+}
+.bk-root .bk-workflow-layout > :first-child,
+.bk-root .bk-workflow-layout > :last-child {
+  min-width: 0;
+  border-color: var(--bk-line);
+}
+@container bk-editor (max-width: 880px) {
+  /* Keep the pan/zoom surface reachable below the palette on narrow hosts. */
+  .bk-root .bk-workflow-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(11rem, 1fr) minmax(15rem, 1.5fr) minmax(11rem, 1fr);
+    overflow-y: auto;
+  }
+  .bk-root .bk-workflow-layout > :first-child {
+    border-right: 0;
+    border-bottom: 1px solid var(--bk-line);
+  }
+  .bk-root .bk-workflow-layout > :last-child {
+    border-left: 0;
+    border-top: 1px solid var(--bk-line);
+  }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Input, Spinner, Switch } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import DependencyComponent from "@/components/Dependency/DependencyManager";
@@ -85,17 +86,15 @@ export default function BaiduNetdiskConfig({ onChanged }: { onChanged?: () => vo
           >
             {t("cloudDownload.account.default")}
           </Switch>
-          <Button
+          <ActionButton intent="ghost"
             size="sm"
-            variant="light"
             isDisabled={busy || !account.isLoggedIn}
             onPress={() => void perform(() => BApi.baiduPcs.validateBaiduPcsAccount(account.id))}
           >
             {t("cloudDownload.account.validate")}
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton intent="ghost"
             size="sm"
-            variant="light"
             isDisabled={busy}
             onPress={() => {
               setEditingId(account.id);
@@ -106,15 +105,14 @@ export default function BaiduNetdiskConfig({ onChanged }: { onChanged?: () => vo
             }}
           >
             {t("cloudDownload.account.login")}
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton intent="ghost"
             size="sm"
-            variant="light"
             isDisabled={busy || !account.isLoggedIn}
             onPress={() => void perform(() => BApi.baiduPcs.logoutBaiduPcsAccount(account.id))}
           >
             {t("cloudDownload.account.logout")}
-          </Button>
+          </ActionButton>
           <Button
             size="sm"
             variant="light"
@@ -181,9 +179,8 @@ export default function BaiduNetdiskConfig({ onChanged }: { onChanged?: () => vo
           {t("cloudDownload.account.loginGuide")}
         </ExternalLink>
         <div className="flex gap-2">
-          <Button
+          <ActionButton intent="primary"
             size="sm"
-            color="primary"
             isLoading={busy}
             isDisabled={
               !name.trim() || (cookieMode ? !cookies.trim() : !bduss.trim() || !stoken.trim())
@@ -209,11 +206,10 @@ export default function BaiduNetdiskConfig({ onChanged }: { onChanged?: () => vo
             }
           >
             {t("cloudDownload.account.login")}
-          </Button>
+          </ActionButton>
           {editingId && (
-            <Button
+            <ActionButton intent="ghost"
               size="sm"
-              variant="light"
               onPress={() => {
                 setEditingId(undefined);
                 setName("");
@@ -223,7 +219,7 @@ export default function BaiduNetdiskConfig({ onChanged }: { onChanged?: () => vo
               }}
             >
               {t("common.action.cancel")}
-            </Button>
+            </ActionButton>
           )}
         </div>
       </div>

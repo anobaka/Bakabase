@@ -14,6 +14,8 @@ import MarkDescription from "./MarkDescription";
 import PendingBadgeCorner from "@/components/PendingBadgeCorner";
 import { Button, ButtonGroup, Checkbox, Chip, Select } from "@/components/bakaui";
 
+import "./inspectors.scss";
+
 type Props = {
   example: ReturnType<typeof usePathMarkExample>;
   describe: (mark: PathMark) => MarkBadge;
@@ -37,12 +39,14 @@ function MatchTree({ example, describe }: Props) {
         <Chip
           key={source?.id ?? "resource"}
           aria-label={title}
+          className="bk-mark-label"
           classNames={{
             base: `h-5 min-w-0 rounded-md px-1.5 ${existing ? "" : "relative mr-1 max-w-[calc(100%-4px)] overflow-visible pr-2"}`,
             content: "flex min-w-0 items-center gap-1 px-0 text-[11px]",
           }}
           color={existing ? "default" : name.tone}
           data-pending={!existing || undefined}
+          data-tone={existing ? "default" : name.tone}
           role="img"
           size="sm"
           title={title}
@@ -73,10 +77,10 @@ function MatchTree({ example, describe }: Props) {
   }, [root, paths, limit]);
 
   return (
-    <div className="max-h-72 overflow-y-auto pr-1 text-xs">
+    <div className="bk-match-tree max-h-72 overflow-y-auto pr-1 text-xs">
       {example.layerRule && (
         <div
-          className="sticky top-0 z-10 flex min-w-0 items-center gap-1.5 border-b border-divider bg-content1 py-1.5 font-medium"
+          className="bk-match-root sticky top-0 z-10 flex min-w-0 items-center gap-1.5 border-b border-divider bg-content1 py-1.5 font-medium"
           title={root}
         >
           <LuFolderOpen aria-hidden className="shrink-0 text-primary" />
@@ -88,7 +92,7 @@ function MatchTree({ example, describe }: Props) {
         <div key={parent} className="mt-1">
           {parent && (
             <div
-              className="flex min-w-0 items-center gap-1.5 py-1 font-medium text-default-500"
+              className="bk-mark-hint flex min-w-0 items-center gap-1.5 py-1 font-medium text-default-500"
               title={parent}
             >
               <LuFolderOpen aria-hidden className="shrink-0" />
@@ -105,6 +109,7 @@ function MatchTree({ example, describe }: Props) {
                 <li
                   key={path}
                   className={`flex min-w-0 flex-wrap items-center gap-1 rounded-md px-1 py-1 ${isSample ? "bg-primary/10 text-primary" : "text-default-700"}`}
+                  data-sample={isSample || undefined}
                   title={path}
                 >
                   <span className="mr-auto flex min-w-0 items-center gap-1">
@@ -147,18 +152,23 @@ export default function ExampleInspector({ example, describe }: Props) {
   const action = layerRule ? "createRule" : copying ? "copyAction" : "createAction";
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="bk-example-inspector flex min-w-0 flex-col gap-3">
       <div>
         <h3 className="text-sm font-semibold">{t("pathMarkConfig.inspector.byExample")}</h3>
         <div
-          className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-default-500"
+          className="bk-mark-hint mt-1 flex min-w-0 items-center gap-1.5 text-xs text-default-500"
           title={path}
         >
-          <LuFolder aria-hidden className="shrink-0 text-primary" />
+          <LuFolder aria-hidden className="bk-path-icon shrink-0 text-primary" />
           <span className="truncate">{segmentsOf(path).slice(-2).join(" / ")}</span>
         </div>
       </div>
-      <ButtonGroup fullWidth aria-label={t<string>("pathMarkConfig.markByExample.mode")} size="sm">
+      <ButtonGroup
+        fullWidth
+        aria-label={t<string>("pathMarkConfig.markByExample.mode")}
+        className="bk-example-modes"
+        size="sm"
+      >
         <Button
           aria-pressed={!layerRule}
           color={layerRule ? "default" : "primary"}
@@ -183,7 +193,7 @@ export default function ExampleInspector({ example, describe }: Props) {
         </Button>
       </ButtonGroup>
       {copying && (
-        <div className="max-h-36 space-y-1.5 overflow-y-auto">
+        <div className="bk-mark-choices max-h-36 space-y-1.5 overflow-y-auto">
           {marks.map((mark) => {
             const badge = describe(mark);
 
@@ -191,8 +201,8 @@ export default function ExampleInspector({ example, describe }: Props) {
               <Checkbox
                 key={mark.id}
                 classNames={{
-                  base: "m-0 w-full max-w-full items-start rounded-lg bg-default-100 p-2",
-                  wrapper: "mt-0.5",
+                  base: "bk-mark-choice m-0 w-full max-w-full items-start rounded-lg bg-default-100 p-2",
+                  wrapper: "bk-example-check mt-0.5",
                   label: "min-w-0",
                 }}
                 isDisabled={saving}
@@ -206,7 +216,7 @@ export default function ExampleInspector({ example, describe }: Props) {
               >
                 <span className="block truncate text-xs font-medium">{badge.label}</span>
                 <MarkDescription
-                  className="mt-0.5 block break-all text-xs text-default-500"
+                  className="bk-mark-hint mt-0.5 block break-all text-xs text-default-500"
                   mark={mark}
                 />
               </Checkbox>
@@ -216,6 +226,7 @@ export default function ExampleInspector({ example, describe }: Props) {
       )}
       <Select
         disallowEmptySelection
+        classNames={{ trigger: "bk-example-root-trigger" }}
         dataSource={sample.candidates.map((candidate) => ({
           value: candidate.rootPath,
           label: `${folderName(candidate.rootPath)} · ${t("pathMarkConfig.markByExample.layer", { layer: candidate.layer })}`,
@@ -251,9 +262,9 @@ export default function ExampleInspector({ example, describe }: Props) {
           <p className="text-xs text-default-500">{t("pathMarkConfig.status.loadingPreview")}</p>
         )}
       </section>
-      <div className="sticky bottom-0 border-t border-divider bg-content1 pt-2">
+      <div className="bk-example-actions sticky bottom-0 border-t border-divider bg-content1 pt-2">
         {preview && (
-          <p className="mb-2 break-words text-xs leading-5 text-default-600">
+          <p className="bk-mark-hint mb-2 break-words text-xs leading-5 text-default-600">
             {!example.includesSample
               ? t("pathMarkConfig.markByExample.notMatched")
               : copying && selected.length === 0
@@ -272,7 +283,7 @@ export default function ExampleInspector({ example, describe }: Props) {
         )}
         <div className="flex items-center gap-1">
           <Button
-            className="min-w-0 flex-1 px-2"
+            className="bk-example-apply min-w-0 flex-1 px-2"
             color="primary"
             isDisabled={!example.canSave || saving}
             isLoading={saving}

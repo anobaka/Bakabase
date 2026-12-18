@@ -1,0 +1,105 @@
+.bk-root .bk-card-canvas {
+  max-width: 100%;
+  overflow: auto;
+  padding: var(--bk-step-3);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius-lg);
+  background: var(--bk-bg);
+}
+.bk-root .bk-card-grid {
+  position: relative;
+  width: 100%;
+  margin: auto;
+  box-shadow: 0 0 0 1px var(--bk-line);
+  background-image:
+    linear-gradient(to right, var(--bk-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--bk-line) 1px, transparent 1px);
+  user-select: none;
+}
+.bk-root .bk-card-cell,
+.bk-root .bk-card-placement {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  background: var(--bk-tint);
+  color: var(--bk-violet);
+  border: 1px solid currentColor;
+  border-radius: var(--bk-radius-sm);
+  font-size: var(--bk-caption);
+  touch-action: none;
+  cursor: move;
+  container-type: inline-size;
+}
+.bk-root .bk-card-cell[data-active="true"] {
+  background: var(--bk-selected);
+  color: var(--bk-accent);
+}
+.bk-root .bk-card-cell[data-dragging="true"] {
+  opacity: 0.45;
+}
+.bk-root .bk-card-cell-title {
+  min-width: 0;
+  width: 100%;
+  padding: 0 3px;
+  color: inherit;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: move;
+}
+.bk-root .bk-card-layout-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.bk-root .bk-card-cell .bk-card-layout-actions {
+  display: none;
+}
+@container (min-width: 114px) {
+  .bk-root .bk-card-cell .bk-card-layout-actions {
+    display: flex;
+    position: absolute;
+    right: 1px;
+    top: 0;
+  }
+  .bk-root .bk-card-cell .bk-card-layout-actions .bk-btn {
+    --bk-size: 22px;
+    font-size: 12px;
+    color: inherit;
+  }
+  .bk-root .bk-card-cell-title {
+    padding: 19px 12px 0;
+  }
+}
+.bk-root .bk-card-resize {
+  display: grid;
+  place-content: end;
+  padding: 2px;
+  width: 18px;
+  height: 18px;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  cursor: se-resize;
+}
+.bk-root .bk-card-placement {
+  pointer-events: none;
+  border: 2px dashed currentColor;
+  background: var(--bk-surface);
+  color: var(--bk-success);
+}
+.bk-root .bk-card-placement[data-overlap="true"] {
+  color: var(--bk-danger);
+}
+.bk-root .bk-card-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bk-step-2);
+  color: var(--bk-accent);
+  background: var(--bk-selected);
+  border-radius: var(--bk-radius);
+  padding: var(--bk-step-1) var(--bk-step-3);
+}

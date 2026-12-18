@@ -4,10 +4,11 @@ import type { Operation, OperationFieldsProps } from "./types";
 
 import React from "react";
 
-import { Input, Select, NumberInput } from "../../bakaui";
+import { Select, NumberInput } from "../../bakaui";
 import { getFieldRequirements } from "../validation";
 
 import { FileNameModifierPosition, fileNameModifierPositions } from "@/sdk/constants";
+import { Input } from "@/components/bakaui-next/base";
 
 const PositionType = FileNameModifierPosition;
 const PositionTypeOptions = fileNameModifierPositions.map((opt) => ({
@@ -28,7 +29,6 @@ const InsertOperationFields: React.FC<OperationFieldsProps> = ({ operation, t, o
         isRequired={requirements.text}
         label={t<string>("FileNameModifier.Label.Text")}
         placeholder={t<string>("FileNameModifier.Placeholder.Text")}
-        size="sm"
         value={operation.text || ""}
         onValueChange={(e) => handleChangeField("text", e)}
       />
@@ -39,7 +39,6 @@ const InsertOperationFields: React.FC<OperationFieldsProps> = ({ operation, t, o
           isRequired={requirements.targetText}
           label={t<string>("FileNameModifier.Label.TargetText")}
           placeholder={t<string>("FileNameModifier.Placeholder.TargetText")}
-          size="sm"
           value={operation.targetText || ""}
           onValueChange={(e) => handleChangeField("targetText", e)}
         />
@@ -47,12 +46,14 @@ const InsertOperationFields: React.FC<OperationFieldsProps> = ({ operation, t, o
       <Select
         disallowEmptySelection
         className="w-full min-w-0"
+        classNames={{ trigger: "bk-tool-trigger", label: "bk-tool-picker-label" }}
         dataSource={PositionTypeOptions.map((opt) => ({
           label: t<string>(opt.label),
           value: opt.value,
         }))}
         isRequired={requirements.position}
         label={t<string>("FileNameModifier.Label.PositionType")}
+        labelPlacement="outside-top"
         placeholder={t<string>("FileNameModifier.Placeholder.PositionType")}
         selectedKeys={[operation.position?.toString() || ""]}
         size="sm"

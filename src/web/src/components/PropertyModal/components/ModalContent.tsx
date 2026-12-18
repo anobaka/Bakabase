@@ -2,7 +2,7 @@
 
 import type { Key } from "@react-types/shared";
 
-import { Radio, RadioGroup, TableHeader } from "@heroui/react";
+import { TableHeader } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { FiChevronDown, FiCheck } from "react-icons/fi";
@@ -13,13 +13,10 @@ import { ReferenceValueUsageProvider } from "./ReferenceValueUsage";
 
 import { isReferenceValueType } from "@/components/Property/PropertySystem";
 import {
-  Button,
   Chip,
-  Input,
   Modal,
   Popover,
   Select,
-  Switch,
   Table,
   TableBody,
   TableCell,
@@ -27,6 +24,7 @@ import {
   TableRow,
   Tooltip,
 } from "@/components/bakaui";
+import { Button, Input, RadioGroup, Switch } from "@/components/bakaui-next";
 import { AttachmentLayout, PropertyPool, PropertyType } from "@/sdk/constants";
 import {
   type SingleChoicePropertyOptions,
@@ -250,7 +248,6 @@ const ModalContent = ({
               />
               <Switch
                 isSelected={options.showProgressBar ?? options.showProgressbar ?? false}
-                size={"sm"}
                 onValueChange={(c) => {
                   patchProperty({
                     options: {
@@ -300,6 +297,16 @@ const ModalContent = ({
           return (
             <RadioGroup
               label={t<string>("property.attachment.layout.label")}
+              options={[
+                {
+                  value: AttachmentLayout.Tile.toString(),
+                  label: t<string>("property.attachment.layout.tile"),
+                },
+                {
+                  value: AttachmentLayout.Carousel.toString(),
+                  label: t<string>("property.attachment.layout.carousel"),
+                },
+              ]}
               orientation="horizontal"
               value={layout.toString()}
               onValueChange={(v) => {
@@ -310,14 +317,7 @@ const ModalContent = ({
                   },
                 });
               }}
-            >
-              <Radio value={AttachmentLayout.Tile.toString()}>
-                {t<string>("property.attachment.layout.tile")}
-              </Radio>
-              <Radio value={AttachmentLayout.Carousel.toString()}>
-                {t<string>("property.attachment.layout.carousel")}
-              </Radio>
-            </RadioGroup>
+            />
           );
         }
         case PropertyType.Date:
@@ -441,6 +441,7 @@ const ModalContent = ({
         // change property type
         createPortal(Modal, {
           defaultVisible: true,
+          useNextActions: true,
           title: t<string>("You are changing property type"),
           children: (
             <div>
@@ -493,6 +494,7 @@ const ModalContent = ({
 
               createPortal(Modal, {
                 defaultVisible: true,
+                useNextActions: true,
                 title: t<string>("Final check"),
                 size: changes.length! > 0 ? "lg" : undefined,
                 children: (
@@ -591,12 +593,11 @@ const ModalContent = ({
           isRequired
           className="min-w-0"
           label={t<string>("property.editor.name")}
-          labelPlacement="outside"
           placeholder={t<string>("property.editor.namePlaceholder")}
           value={property.name ?? ""}
           onValueChange={(name) => patchProperty({ name })}
         />
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <span className="text-sm font-medium">{t("property.editor.type")}</span>
           <Popover
             isDismissable
@@ -606,9 +607,8 @@ const ModalContent = ({
             trigger={
               <Button
                 aria-label={t<string>("property.editor.chooseType")}
-                className="h-10 w-full justify-between gap-3"
+                className="property-type-trigger"
                 endContent={<FiChevronDown className="shrink-0" />}
-                variant="flat"
                 onPress={() => settypeGroupsVisible(true)}
               >
                 {property.type == undefined ? (
@@ -645,10 +645,9 @@ const ModalContent = ({
                         <Button
                           key={type}
                           aria-pressed={property.type === type}
-                          className="h-auto min-h-16 min-w-0 justify-start whitespace-normal px-2 py-2 text-left"
-                          color={property.type === type ? "primary" : "default"}
+                          className="property-type-option"
+                          intent="ghost"
                           isDisabled={disabled}
-                          variant={property.type === type ? "flat" : "light"}
                           onPress={() => selectType(type)}
                         >
                           <span className="mt-0.5 shrink-0 self-start text-lg">
@@ -677,7 +676,9 @@ const ModalContent = ({
         <p className="text-xs text-default-500">{t("management.propertyTypeHelp")}</p>
       )}
       {property.type == undefined ? (
-        <p className="py-5 text-sm text-default-500">{t("property.editor.chooseTypeHint")}</p>
+        <p className="rounded-[var(--bk-radius)] bg-[var(--bk-raised)] p-4 text-sm text-[var(--bk-muted)]">
+          {t("property.editor.chooseTypeHint")}
+        </p>
       ) : (
         <div className="flex min-w-0 flex-col gap-3">
           <p className="text-sm leading-relaxed text-default-500">
@@ -712,7 +713,6 @@ const ModalContent = ({
                   <div className="flex flex-col gap-1.5 pt-1">
                     <Switch
                       isSelected={property.options?.ignoreCase ?? false}
-                      size="sm"
                       onValueChange={(ignoreCase) =>
                         patchProperty({ options: { ...property.options, ignoreCase } })
                       }

@@ -1,0 +1,25 @@
+# AI and system page review
+
+Compared with `ddf439800` using the isolated server. The application tests and browser fixtures never submitted an AI job, changed a live account, or deleted user data. The CSS scope follows the application theme. The page header and basic controls import BakaUI Next directly. Shared feature panels, complex tables and specialized editors retain their existing behavior.
+
+| Route | Capabilities checked in source and preserved | Presentation and review focus |
+| --- | --- | --- |
+| `/ai/chat` | Shared ChatView page mode, conversation list and actions, model and tool setup, warnings, streaming, resource cards, composer and keyboard handlers | Page-only tokens and a stacked sidebar in narrow containers. The floating assistant still owns its own layout. |
+| `/ai/configuration` | Provider and feature editors, MCP, tool settings, cache and quotas | PageHeader and a contained settings surface. Wide child tables have local scrolling. |
+| `/ai/usage` | Empty state, today/month/total tokens, calls, cache hits/rate, provider/model and feature groups | PageHeader, responsive metric grid, Next Chip. Checked populated and empty views. |
+| `/ai/audit-log` | Search is applied on submission, filtering by provider resets pagination, status/token details and request/response/error dialog | Next Input, explicit Search button and Enter submission, Next Chip and accessible detail action. Shared provider selector now has a translated accessible name. |
+| `/ai/cache` | Live filtering by model or key, provider selection, expiry in server time, paging, details, JSON fallback, item deletion and clear-all confirmation | Next search field, count and status chips, accessible actions. Checked expiry, empty results, detail and opening the clear dialog. |
+| `/aigc/configs` | Add/edit, conditional ComfyUI workflow and preset validation, hash, run prompt override, delete confirmation, multi-path import, deduplication and per-item result statuses | Next Button, Chip, Input and Switch in themed dialogs. Server file picker, JSON editor, textareas, required selects and scrolling dialogs are retained. |
+| `/aigc/records` | Generator filter, live task refresh, expandable runs, prompt and lazy artifacts, stop/delete/open and artifact confirmation | Next actions and status chips. Retained the expandable table and event boundaries. Checked expansion and opening artifact deletion confirmation. |
+| `/third-party-configuration` | Persisted provider, stale-key fallback, vertical keyboard tabs, compact selector, source icons, secondary names, availability and a single mounted form | PageHeader, source and active-tab styling. Kept rich tabs and selector with their orientation and keyboard handling. |
+| `/background-task` | Shared task filters, progress, pause/resume and operations, persistent vs one-off, interval formatting, server-wall-time schedule, validation and save lock | Next schedule buttons and footer actions. Kept the unit selector and numeric/datetime inputs. Labels sit above the fields so the date placeholder stays clear. |
+| `/profiler` | Original server endpoint, iframe title, sizing and interaction | The themed outer frame leaves the embedded profiler in control of its contents. |
+| `/log` | Current server's raw-log path, date range, level and text filters, paging reset, clear operation, full long messages | Next text inputs, severity chips and actions. Kept date/level controls and local calendar to UTC string conversion. Expand stays reachable beside long text. |
+| `/changelog` | Release ordering, target and current version, beta filter, fallback, illustrated notes, links, revision changes | PageHeader and Next Switch with a single label. Shared release browser and spinner stay in place. |
+
+## Verification
+
+- The 12 routes opened with no page errors or horizontal overflow of the outer content area in Chinese dark/light at 1920 × 965 and English light at 390 × 844. At 390 px the previous overflow was 65 px on AI configuration, 178 px on the audit log, 67 px on AI cache, 123 px on AIGC configurations and 7 px on logs. Wide tables still scroll inside their own surface. See `qa/before-*` and `qa/ai/build-*`.
+- The browser check exercised eight routes with safe fixtures at dark 1280 × 850 and light 390 × 844. All 16 cases passed. This included submitting model search by Enter with a provider selection, using the calendar and message filter, opening full text and detail dialogs, changing an unsaved switch by keyboard, opening the import and schedule forms, and toggling pre-releases.
+- Six selected Vitest files passed all 47 tests including a new audit-log submission and accessible selector regression. The existing menu PopoverTrigger test logs a React ref warning. The production Vite build and targeted lint passed.
+- Live AI chat and streaming, authenticating third-party accounts, generators and workflow imports, destructive actions, real schedule writes, task execution and profiler internals were outside this visual check.

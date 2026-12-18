@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import DeviceDot from "./DeviceDot";
 import { deviceColor } from "./resourceIdentity";
 
-import { buttonClass, primaryClass } from "@/features/federation/components/common";
+import "./deviceEditor.css";
+import { Button } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 import { useUiOptionsStore } from "@/stores/options";
 
@@ -58,11 +59,12 @@ export default function DeviceColorEditor({
 
   if (!open && !embedded)
     return (
-      <button
+      <Button
         aria-label={t("deviceAppearance.editFor", { name })}
-        className={`${buttonClass} !px-2 !py-1 text-xs`}
+        className="bk-device-edit"
+        size="sm"
         type="button"
-        onClick={() => {
+        onPress={() => {
           setDraft(undefined);
           setSaved(false);
           setError(undefined);
@@ -71,12 +73,16 @@ export default function DeviceColorEditor({
       >
         <DeviceDot name={name} serverId={serverId} />
         {t("deviceAppearance.color")}
-      </button>
+      </Button>
     );
 
   return (
     <form
-      className={embedded ? "space-y-2 text-sm" : "space-y-2 rounded-lg bg-default-50 p-3 text-sm"}
+      className={
+        embedded
+          ? "bk-device-colors space-y-2 text-sm"
+          : "bk-device-colors bk-page-surface space-y-2 p-3 text-sm"
+      }
       onSubmit={(event) => {
         event.preventDefault();
         void save(draft ?? currentColor);
@@ -85,7 +91,7 @@ export default function DeviceColorEditor({
       <label className="flex items-center gap-2">
         <input
           aria-label={t("deviceAppearance.editFor", { name })}
-          className="h-8 w-10 cursor-pointer rounded border border-divider bg-transparent p-0.5"
+          className="bk-device-swatch h-8 w-10 shrink-0 cursor-pointer rounded border border-divider bg-transparent p-0.5"
           disabled={saving}
           type="color"
           value={draft ?? currentColor}
@@ -108,26 +114,28 @@ export default function DeviceColorEditor({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <button className={primaryClass} disabled={saving} type="submit">
+        <Button intent="primary" isDisabled={saving} size="sm" type="submit">
           {t(embedded ? "deviceAppearance.saveColor" : "federation.save")}
-        </button>
-        <button
-          className={buttonClass}
-          disabled={saving}
+        </Button>
+        <Button
+          intent="secondary"
+          isDisabled={saving}
+          size="sm"
           type="button"
-          onClick={() => void save(null)}
+          onPress={() => void save(null)}
         >
           {t("deviceAppearance.automatic")}
-        </button>
+        </Button>
         {!embedded && (
-          <button
-            className={buttonClass}
-            disabled={saving}
+          <Button
+            intent="secondary"
+            isDisabled={saving}
+            size="sm"
             type="button"
-            onClick={() => setOpen(false)}
+            onPress={() => setOpen(false)}
           >
             {t("federation.cancel")}
-          </button>
+          </Button>
         )}
       </div>
     </form>

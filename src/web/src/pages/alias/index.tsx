@@ -19,8 +19,10 @@ import {
 import AliasTextModal from "./components/AliasTextModal";
 import CandidateMenu from "./components/CandidateMenu";
 
+import { NavigationIcon } from "@/components/bakaui-next/workspace";
 import BApi from "@/sdk/BApi";
-import { Button, Checkbox, Chip, Input, Modal, Pagination, Spinner } from "@/components/bakaui";
+import { Modal, Pagination, Spinner } from "@/components/bakaui";
+import { Button, Checkbox, Chip, Input } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { FileSystemSelectorModal } from "@/components/FileSystemSelector";
 import { toAbsoluteBackendUrl } from "@/config/env";
@@ -135,6 +137,7 @@ export default function AliasPage() {
   const deleteAlias = (text: string) =>
     createPortal(Modal, {
       defaultVisible: true,
+      useNextActions: true,
       size: "sm",
       title: t("alias.confirm.deleteSingle"),
       children: (
@@ -154,6 +157,7 @@ export default function AliasPage() {
 
     createPortal(Modal, {
       defaultVisible: true,
+      useNextActions: true,
       size: "md",
       title: t(
         operation === "merge"
@@ -175,11 +179,8 @@ export default function AliasPage() {
             {texts.map((text, index) => (
               <Chip
                 key={text}
-                className="h-auto max-w-full py-1"
-                classNames={{ content: "whitespace-normal break-words" }}
-                color={operation === "merge" && index === 0 ? "primary" : "default"}
-                size="sm"
-                variant="flat"
+                className="whitespace-normal [overflow-wrap:anywhere]"
+                tone={operation === "merge" && index === 0 ? "violet" : "neutral"}
               >
                 {text}
               </Chip>
@@ -231,24 +232,22 @@ export default function AliasPage() {
   const busy = loading || changingPreferred;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 pb-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+    <div className="bk-page flex max-w-6xl flex-col gap-5">
+      <header className="bk-page-header">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <TagsOutlined aria-hidden className="text-xl" />
-            </div>
-            <h1 className="text-2xl font-semibold tracking-tight">{t("alias.title")}</h1>
-            <Chip size="sm" variant="flat">
-              {t("alias.label.groupCount", { count: totalCount })}
-            </Chip>
+            <h1 className="bk-page-heading">
+              <NavigationIcon name="data" />
+              {t("alias.title")}
+            </h1>
+            <Chip>{t("alias.label.groupCount", { count: totalCount })}</Chip>
           </div>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-default-500">
+          <p className="bk-page-description max-w-2xl leading-relaxed">
             {t("alias.info.description")}
           </p>
         </div>
         <Button
-          color="primary"
+          intent="primary"
           size="sm"
           startContent={<PlusOutlined aria-hidden />}
           onPress={() => addAlias()}
@@ -256,7 +255,7 @@ export default function AliasPage() {
           {t("alias.action.add")}
         </Button>
       </header>
-      <section className="flex flex-wrap items-center gap-2 rounded-xl border border-default-200 bg-content1 p-3">
+      <section className="bk-page-surface bk-page-toolbar p-3">
         <form
           className="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-72"
           onSubmit={(event) => {
@@ -269,41 +268,40 @@ export default function AliasPage() {
             aria-label={t("alias.input.searchLabel")}
             className="min-w-0 flex-1"
             placeholder={t("alias.input.searchPlaceholder")}
-            size="sm"
             startContent={<SearchOutlined aria-hidden className="text-default-400" />}
             value={searchText}
             onClear={clearSearch}
             onValueChange={setSearchText}
           />
-          <Button isLoading={loading} size="sm" type="submit" variant="flat">
+          <Button isLoading={loading} size="sm" type="submit">
             {t("alias.action.search")}
           </Button>
         </form>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-1">
           <Button
-            isIconOnly
+            iconOnly
             aria-label={t("alias.action.refresh")}
+            intent="ghost"
             isDisabled={busy}
             size="sm"
             title={t("alias.action.refresh")}
-            variant="light"
             onPress={() => void search()}
           >
             <ReloadOutlined aria-hidden />
           </Button>
           <span aria-hidden className="mx-1 h-5 w-px bg-default-200" />
           <Button
+            intent="ghost"
             size="sm"
             startContent={<UploadOutlined aria-hidden />}
-            variant="light"
             onPress={importAliases}
           >
             {t("alias.action.import")}
           </Button>
           <Button
+            intent="ghost"
             size="sm"
             startContent={<DownloadOutlined aria-hidden />}
-            variant="light"
             onPress={() => openExternalUrl(toAbsoluteBackendUrl("/alias/xlsx"))}
           >
             {t("alias.action.export")}
@@ -315,7 +313,7 @@ export default function AliasPage() {
           <p className="text-sm text-danger" role="alert">
             {error}
           </p>
-          <Button size="sm" variant="light" onPress={() => void search()}>
+          <Button intent="ghost" size="sm" onPress={() => void search()}>
             {t("alias.action.retry")}
           </Button>
         </div>
@@ -323,7 +321,7 @@ export default function AliasPage() {
       {selected.length > 0 && (
         <section
           aria-label={t("alias.label.bulkOperations")}
-          className="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3"
+          className="flex flex-col gap-3 rounded-[var(--bk-radius-lg)] border border-[var(--bk-line)] bg-[var(--bk-tint)] p-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-sm font-medium">
@@ -331,26 +329,25 @@ export default function AliasPage() {
             </div>
             <div className="flex flex-wrap items-center gap-1">
               <Button
-                color="primary"
+                intent="primary"
                 isDisabled={selected.length < 2 || busy}
                 size="sm"
                 startContent={<MergeOutlined aria-hidden />}
-                variant="flat"
                 onPress={() => confirmBulk("merge")}
               >
                 {t("alias.action.merge")}
               </Button>
               <Button
-                color="danger"
+                className="!text-[var(--bk-danger)]"
+                intent="ghost"
                 isDisabled={busy}
                 size="sm"
                 startContent={<DeleteOutlined aria-hidden />}
-                variant="light"
                 onPress={() => confirmBulk("delete")}
               >
                 {t("common.action.delete")}
               </Button>
-              <Button size="sm" variant="light" onPress={() => setSelected([])}>
+              <Button intent="ghost" size="sm" onPress={() => setSelected([])}>
                 {t("alias.action.clearSelection")}
               </Button>
             </div>
@@ -372,11 +369,11 @@ export default function AliasPage() {
                   <span className="whitespace-normal break-words">{text}</span>
                 </button>
                 <Button
-                  isIconOnly
+                  iconOnly
                   aria-label={t("alias.selection.remove", { text })}
                   className="h-8 min-w-8 rounded-l-none"
+                  intent="ghost"
                   size="sm"
-                  variant="light"
                   onPress={() =>
                     setSelected((previous) => previous.filter((value) => value !== text))
                   }
@@ -398,7 +395,6 @@ export default function AliasPage() {
             isDisabled={busy || aliases.length === 0}
             isIndeterminate={selectedOnPage > 0 && selectedOnPage < aliases.length}
             isSelected={aliases.length > 0 && selectedOnPage === aliases.length}
-            size="sm"
             onValueChange={(checked) =>
               setSelected((previous) =>
                 checked
@@ -428,7 +424,7 @@ export default function AliasPage() {
             {t("alias.label.loading")}
           </div>
         ) : error && aliases.length === 0 ? null : aliases.length === 0 ? (
-          <div className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-default-200 bg-default-50 px-6 py-8 text-center">
+          <div className="bk-page-surface flex min-h-60 flex-col items-center justify-center gap-3 px-6 py-8 text-center">
             <TagsOutlined aria-hidden className="text-3xl text-default-300" />
             <h2 className="text-base font-medium">
               {t(form.fuzzyText ? "alias.empty.noResults" : "alias.empty.title")}
@@ -437,9 +433,8 @@ export default function AliasPage() {
               {t(form.fuzzyText ? "alias.empty.searchDescription" : "alias.empty.description")}
             </p>
             <Button
-              color="primary"
+              intent="primary"
               size="sm"
-              variant="flat"
               onPress={form.fuzzyText ? clearSearch : () => addAlias()}
             >
               {t(form.fuzzyText ? "alias.action.clearSearch" : "alias.action.add")}
@@ -458,7 +453,6 @@ export default function AliasPage() {
                     className="mt-0.5"
                     isDisabled={busy}
                     isSelected={selected.includes(group.text)}
-                    size="sm"
                     onValueChange={(checked) =>
                       setSelected((previous) =>
                         checked
@@ -481,10 +475,10 @@ export default function AliasPage() {
                     </h2>
                   </div>
                   <Button
+                    intent="ghost"
                     isDisabled={busy}
                     size="sm"
                     startContent={<PlusOutlined aria-hidden />}
-                    variant="light"
                     onPress={() => addAlias(group)}
                   >
                     {t("alias.action.addToGroup")}
@@ -512,7 +506,7 @@ export default function AliasPage() {
         )}
       </section>
       {totalCount > form.pageSize && (
-        <div className="flex justify-center pt-1">
+        <div className="flex max-w-full justify-start overflow-x-auto pt-1 sm:justify-center">
           <Pagination
             showControls
             isDisabled={loading}

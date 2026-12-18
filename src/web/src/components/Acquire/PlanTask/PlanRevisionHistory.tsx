@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Accordion, AccordionItem, Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Accordion, AccordionItem } from "@/components/bakaui";
 import PlanSummary from "@/components/ProcessingPlanRevisions/PlanSummary";
 import type { PlanTaskDetail } from "./models";
 import DetailExpansionControls from "@/components/Workflow/DetailExpansionControls";
@@ -45,7 +46,7 @@ export default function PlanRevisionHistory({
                     {new Date(entry.createdAt).toLocaleString()}
                   </time>
                   {!!entry.previousRunId && (
-                    <Button size="sm" variant="light" onPress={() => onRun(entry.previousRunId!)}>
+                    <Button intent="ghost" size="sm" onPress={() => onRun(entry.previousRunId!)}>
                       {t("acquisition.plan.history.previousRun", { id: entry.previousRunId })}
                     </Button>
                   )}

@@ -21,10 +21,10 @@ const DetailTimestamp = ({ label, value, unavailableText, action }: Props) => {
   return (
     <div className="min-w-0 py-1">
       <div className="flex min-h-5 items-center justify-between gap-2">
-        <span className="text-xs font-medium text-default-500">{label}</span>
+        <span className="bk-detail-time-label text-xs font-medium text-default-500">{label}</span>
         {action}
       </div>
-      <div className="mt-1 break-words text-sm leading-relaxed tabular-nums text-default-700">
+      <div className="bk-detail-time-value mt-1 break-words text-sm leading-relaxed tabular-nums text-default-700">
         {unavailableText ? (
           <span className="text-default-400">{unavailableText}</span>
         ) : date ? (

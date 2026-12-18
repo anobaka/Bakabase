@@ -1,31 +1,35 @@
 "use client";
 
 import type { IProperty } from "@/components/Property/models";
+
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DatabaseOutlined, DeleteOutlined, EditOutlined, PlusCircleOutlined, SearchOutlined } from "@ant-design/icons";
+import {
+  DatabaseOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  PlusCircleOutlined,
+  SearchOutlined,
+} from "@ant-design/icons";
 import toast from "react-hot-toast";
+
+import DataCardEditor from "./DataCardEditor";
+import CreateInitialDataModal from "./CreateInitialDataModal";
 
 import BApi from "@/sdk/BApi";
 import {
-  Button,
   Card,
   CardBody,
   CardHeader,
-  Chip,
   Divider,
-  Input,
   Modal,
   Pagination,
   Tooltip,
 } from "@/components/bakaui";
+import { Button, Chip, Input } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-
 import DataCardBody from "@/components/DataCardBody";
 import { useSearchByDataCard } from "@/hooks/useSearchByDataCard";
-
-import DataCardEditor from "./DataCardEditor";
-import CreateInitialDataModal from "./CreateInitialDataModal";
 
 interface DataCardType {
   id: number;
@@ -97,6 +101,8 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
   const handleDelete = (cardId: number) => {
     createPortal(Modal, {
       defaultVisible: true,
+      useNextActions: true,
+      okProps: { color: "danger", children: t("common.action.delete") },
       title: t("common.action.delete"),
       children: t("dataCard.card.delete.confirm"),
       onOk: async () => {
@@ -110,29 +116,30 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
   const totalPages = Math.ceil(totalCount / pageSize);
 
   return (
-    <Card>
-      <CardHeader className="flex items-center justify-between px-4 py-3 gap-2">
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="font-semibold whitespace-nowrap">
+    <Card className="bk-page-surface min-w-0" shadow="none">
+      <CardHeader className="bk-page-header px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 break-words font-semibold">
             {cardType.name} - {t("dataCard.card.title")}
-            <span className="text-default-400 text-sm ml-2">({totalCount})</span>
           </span>
+          <Chip tone="violet">{totalCount}</Chip>
         </div>
-        <div className="flex items-center gap-2 flex-wrap justify-end">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Input
-            className="w-40"
+            aria-label={t("dataCard.card.search.placeholder")}
+            className="flex-1 basis-48 sm:max-w-64"
             endContent={
               <Button
+                iconOnly
+                aria-label={t<string>("common.action.search")}
+                intent="ghost"
                 size="sm"
-                variant="light"
-                isIconOnly
                 onPress={handleSearch}
               >
                 <SearchOutlined className="text-small" />
               </Button>
             }
             placeholder={t("dataCard.card.search.placeholder")}
-            size="sm"
             value={keyword}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -143,7 +150,7 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
           />
           <Button
             className="whitespace-nowrap"
-            color="primary"
+            intent="primary"
             size="sm"
             onPress={() => {
               createPortal(DataCardEditor, {
@@ -153,14 +160,12 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
               });
             }}
           >
-            <PlusCircleOutlined className="text-lg" />
+            <PlusCircleOutlined aria-hidden className="text-lg" />
             {t("dataCard.card.create")}
           </Button>
           <Button
             className="whitespace-nowrap"
-            color="secondary"
             size="sm"
-            variant="flat"
             onPress={() => {
               createPortal(CreateInitialDataModal, {
                 typeId: cardType.id,
@@ -169,18 +174,19 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
               });
             }}
           >
-            <DatabaseOutlined className="text-lg" />
+            <DatabaseOutlined aria-hidden className="text-lg" />
             {t("dataCard.action.createInitialData")}
           </Button>
           <Button
-            className="whitespace-nowrap"
-            color="danger"
+            className="!text-[var(--bk-danger)]"
+            intent="ghost"
             isDisabled={totalCount === 0}
             size="sm"
-            variant="light"
             onPress={() => {
               createPortal(Modal, {
                 defaultVisible: true,
+                useNextActions: true,
+                okProps: { color: "danger", children: t("common.action.delete") },
                 title: t("dataCard.action.deleteAll"),
                 children: t("dataCard.action.deleteAll.confirm"),
                 onOk: async () => {
@@ -192,7 +198,7 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
               });
             }}
           >
-            <DeleteOutlined className="text-lg" />
+            <DeleteOutlined aria-hidden className="text-lg" />
             {t("dataCard.action.deleteAll")}
           </Button>
         </div>
@@ -200,21 +206,28 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
       <Divider />
       <CardBody>
         {cards.length === 0 ? (
-          <div className="text-center text-default-400 py-8">{t("dataCard.card.noCards")}</div>
+          <div className="text-center text-[var(--bk-muted)] py-8">
+            {t("dataCard.card.noCards")}
+          </div>
         ) : (
           <>
             <div
               className="grid gap-3"
-              style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}
+              style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))" }}
             >
               {cards.map((card) => {
                 const searchEnabled = canSearch(card, cardType, allProperties);
 
                 return (
-                  <Card key={card.id} className="border border-default-200">
+                  <Card key={card.id} className="bk-page-surface min-w-0" shadow="none">
                     <CardBody className="p-3">
-                      <div className="flex items-start justify-between mb-2">
-                        <span className="font-medium text-sm truncate">{card.name || "-"}</span>
+                      <div className="mb-2 flex min-w-0 items-center justify-between gap-2 border-b border-[var(--bk-line)] pb-2">
+                        <span
+                          className="min-w-0 truncate text-sm font-semibold text-[var(--bk-ink)]"
+                          title={card.name}
+                        >
+                          {card.name || "-"}
+                        </span>
                         <div className="flex gap-1 flex-shrink-0">
                           <Tooltip
                             content={
@@ -225,41 +238,42 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
                           >
                             <span>
                               <Button
-                                isIconOnly
-                              isDisabled={!searchEnabled}
-                              size="sm"
-                              variant="light"
-                              onPress={() =>
-                                triggerSearch(card, cardType, allProperties)
-                              }
+                                iconOnly
+                                aria-label={t<string>("dataCard.search.button.tooltip")}
+                                intent="ghost"
+                                isDisabled={!searchEnabled}
+                                size="sm"
+                                onPress={() => triggerSearch(card, cardType, allProperties)}
                               >
                                 <SearchOutlined className="text-lg" />
                               </Button>
                             </span>
                           </Tooltip>
                           <Button
-                            isIconOnly
-                          size="sm"
-                          variant="light"
-                          onPress={() => {
-                            createPortal(DataCardEditor, {
-                              card,
-                              cardType,
-                              allProperties: typeProperties,
-                              onSaved: () => loadCards(),
-                            });
-                          }}
+                            iconOnly
+                            aria-label={t<string>("dataCard.card.edit")}
+                            intent="ghost"
+                            size="sm"
+                            onPress={() => {
+                              createPortal(DataCardEditor, {
+                                card,
+                                cardType,
+                                allProperties: typeProperties,
+                                onSaved: () => loadCards(),
+                              });
+                            }}
                           >
                             <EditOutlined className="text-lg" />
                           </Button>
                           <Button
+                            iconOnly
+                            aria-label={t<string>("common.action.delete")}
+                            className="!text-[var(--bk-danger)]"
+                            intent="ghost"
                             size="sm"
-                            variant="light"
-                            color="danger"
-                            isIconOnly
                             onPress={() => handleDelete(card.id)}
                           >
-                            <DeleteOutlined className="text-lg" />
+                            <DeleteOutlined aria-hidden className="text-lg" />
                           </Button>
                         </div>
                       </div>
@@ -271,7 +285,7 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
             </div>
 
             {totalPages > 1 && (
-              <div className="flex justify-center mt-4">
+              <div className="mt-4 flex overflow-x-auto sm:justify-center">
                 <Pagination
                   page={pageIndex}
                   total={totalPages}

@@ -12,7 +12,8 @@ import {
   type IntervalUnit,
 } from "./schedule";
 
-import { Button, Input, Modal, Select, toast } from "@/components/bakaui";
+import { Modal, toast } from "@/components/bakaui";
+import { Button, Input, Select } from "@/components/bakaui-next";
 import BApi from "@/sdk/BApi";
 
 export default function ScheduleModal({ task, onClose }: { task: BTask; onClose: () => void }) {
@@ -81,10 +82,10 @@ export default function ScheduleModal({ task, onClose }: { task: BTask; onClose:
       visible
       footer={
         <>
-          <Button isDisabled={saving} variant="light" onPress={onClose}>
+          <Button intent="ghost" isDisabled={saving} onPress={onClose}>
             {t("common.action.cancel")}
           </Button>
-          <Button color="primary" isLoading={saving} onPress={() => void save()}>
+          <Button intent="primary" isLoading={saving} onPress={() => void save()}>
             {t("common.action.save")}
           </Button>
         </>
@@ -104,27 +105,20 @@ export default function ScheduleModal({ task, onClose }: { task: BTask; onClose:
           isDisabled={saving}
           label={t("backgroundTask.column.interval")}
           min={0}
-          size="sm"
           type="number"
           value={amount}
           onValueChange={setAmount}
         />
         <Select
-          disallowEmptySelection
-          dataSource={Object.keys(intervalUnits).map((value) => ({
+          isDisabled={saving}
+          label={t("backgroundTask.schedule.unit")}
+          options={Object.keys(intervalUnits).map((value) => ({
             value,
             label: t(`backgroundTask.schedule.unit.${value}`),
           }))}
-          isDisabled={saving}
-          label={t("backgroundTask.schedule.unit")}
-          selectedKeys={[unit]}
-          size="sm"
-          onSelectionChange={(keys) => {
-            if (keys !== "all") {
-              const value = Array.from(keys)[0] as IntervalUnit;
-
-              if (value in intervalUnits) setUnit(value);
-            }
+          value={unit}
+          onValueChange={(value) => {
+            if (value in intervalUnits) setUnit(value as IntervalUnit);
           }}
         />
       </div>
@@ -132,8 +126,7 @@ export default function ScheduleModal({ task, onClose }: { task: BTask; onClose:
         description={t("backgroundTask.schedule.serverTime")}
         isDisabled={saving}
         label={t("backgroundTask.schedule.enableAfter")}
-        size="sm"
-        step="1"
+        step={1}
         type="datetime-local"
         value={enableAfter}
         onValueChange={setEnableAfter}

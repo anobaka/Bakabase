@@ -1,6 +1,6 @@
 "use client";
 
-import type { DateValue, RangeValue } from "@heroui/react";
+import type { DateRangePickerProps } from "@heroui/react";
 
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,19 +11,22 @@ import {
   TableColumn,
   TableRow,
   Pagination,
-  Input,
-  Button,
   Select,
   SelectItem,
   DateRangePicker,
   TableCell,
 } from "@heroui/react";
 
+import { menuPopover } from "@/components/bakaui/menuSlots";
+import { Button, Chip, Input } from "@/components/bakaui-next/base";
+import { PageHeader } from "@/components/bakaui-next/workspace";
 import BApi from "@/sdk/BApi";
 import { LogLevel } from "@/sdk/constants";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { Modal } from "@/components/bakaui";
 import FilePathValue from "@/components/FilePathValue";
+
+type LogDateRange = NonNullable<DateRangePickerProps["value"]> | null;
 
 /**
  * The log the server recorded into its database.
@@ -50,7 +53,7 @@ export default function ServerLog() {
     pageIndex: 1,
     totalCount: 0,
   });
-  const [dateRange, setDateRange] = useState<RangeValue<DateValue> | null>(null);
+  const [dateRange, setDateRange] = useState<LogDateRange>(null);
   const [expandedMsg, setExpandedMsg] = useState<string | null>(null);
   const [logPath, setLogPath] = useState<string>();
   const { createPortal } = useBakabaseContext();
@@ -61,8 +64,16 @@ export default function ServerLog() {
 
   useEffect(() => {
     search();
-    // eslint-disable-next-line
-  }, [form.pageIndex, form.pageSize, form.startDt, form.endDt, form.level, form.logger, form.event, form.message]);
+  }, [
+    form.pageIndex,
+    form.pageSize,
+    form.startDt,
+    form.endDt,
+    form.level,
+    form.logger,
+    form.event,
+    form.message,
+  ]);
 
   const search = async () => {
     const d = await BApi.log.searchLogs(form);
@@ -79,93 +90,87 @@ export default function ServerLog() {
     setForm((prev) => ({ ...prev, ...patches, pageIndex: 1 }));
   };
 
-  const handleDateRangeChange = (range: RangeValue<DateValue> | null) => {
+  const handleDateRangeChange = (range: LogDateRange) => {
+    // The picker emits local calendar dates. Keep the server's existing UTC text format.
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
     setDateRange(range);
     patchForm({
       startDt: range?.start
-        ? range.start.toDate().toISOString().slice(0, 19).replace("T", " ")
+        ? range.start.toDate(timeZone).toISOString().slice(0, 19).replace("T", " ")
         : undefined,
       endDt: range?.end
-        ? range.end.toDate().toISOString().slice(0, 19).replace("T", " ")
+        ? range.end.toDate(timeZone).toISOString().slice(0, 19).replace("T", " ")
         : undefined,
     });
   };
 
   return (
-    <div className="flex flex-col">
+    <div className="flex min-w-0 flex-col gap-4">
+      <PageHeader icon="settings" title={t("menu.log")} />
       {/* This page only lists what the app recorded into its database. The raw
           per-run log files hold more (startup, crashes, third-party output), so
           point at them rather than leaving the user to hunt for the directory. */}
       {logPath && (
-        <div className="mb-4 rounded-medium border border-default-200 dark:border-default-100 px-3 py-2">
+        <div className="bk-page-surface px-3 py-2">
           <FilePathValue description={t<string>("log.tip.rawLogDirectory")} path={logPath} />
         </div>
       )}
-      <div className="flex flex-wrap gap-4 items-center mb-4">
-        <div className="flex items-center gap-1 min-w-[260px]">
-          <span className="font-medium mr-2 min-w-[60px]">{t<string>("log.filter.time")}</span>
-          <DateRangePicker className="flex-1" value={dateRange} onChange={handleDateRangeChange} />
-        </div>
-        <div className="flex items-center gap-1 min-w-[100px]">
-          <span className="font-medium mr-2 min-w-[60px]">{t<string>("log.filter.level")}</span>
-          <Select
-            className="min-w-[100px]"
-            placeholder={t<string>("log.filter.all")}
-            selectedKeys={form.level !== undefined ? new Set([String(form.level)]) : new Set()}
-            onSelectionChange={(keys) => {
-              const key = Array.from(keys)[0];
+      <div className="flex flex-wrap items-end gap-[var(--bk-gap)]">
+        <DateRangePicker
+          className="min-w-0 flex-[2_1_18rem]"
+          label={t<string>("log.filter.time")}
+          labelPlacement="outside"
+          value={dateRange}
+          onChange={handleDateRangeChange}
+        />
+        <Select
+          popoverProps={menuPopover()}
+          className="min-w-0 flex-[1_1_8rem]"
+          label={t<string>("log.filter.level")}
+          labelPlacement="outside"
+          placeholder={t<string>("log.filter.all")}
+          selectedKeys={form.level !== undefined ? new Set([String(form.level)]) : new Set()}
+          onSelectionChange={(keys) => {
+            const key = Array.from(keys)[0];
 
-              patchForm({ level: key ? Number(key) : undefined });
-            }}
-          >
-            {Object.keys(LogLevel)
-              .filter((k) => !isNaN(Number(k)))
-              .map((k) => (
-                <SelectItem key={k}>{LogLevel[Number(k)]}</SelectItem>
-              ))}
-          </Select>
-        </div>
-        <div className="flex items-center gap-1 min-w-[120px]">
-          <span className="font-medium mr-2 min-w-[60px]">{t<string>("log.filter.logger")}</span>
-          <Input
-            className="min-w-[120px]"
-            placeholder={t<string>("log.filter.logger")}
-            size="sm"
-            value={form.logger}
-            onChange={(e) => patchForm({ logger: e.target.value })}
-          />
-        </div>
-        <div className="flex items-center gap-1 min-w-[120px]">
-          <span className="font-medium mr-2 min-w-[60px]">{t<string>("log.filter.event")}</span>
-          <Input
-            className="min-w-[120px]"
-            placeholder={t<string>("log.filter.event")}
-            size="sm"
-            value={form.event}
-            onChange={(e) => patchForm({ event: e.target.value })}
-          />
-        </div>
-        <div className="flex items-center gap-1 min-w-[120px]">
-          <span className="font-medium mr-2 min-w-[60px]">{t<string>("log.filter.message")}</span>
-          <Input
-            className="min-w-[120px]"
-            placeholder={t<string>("log.filter.message")}
-            size="sm"
-            value={form.message}
-            onChange={(e) => patchForm({ message: e.target.value })}
-          />
-        </div>
-        <div className="flex items-center gap-1 ml-auto">
-          <Button
-            size="sm"
-            type="button"
-            onClick={() => BApi.log.clearAllLog().then(() => setLogs([]))}
-          >
-            {t<string>("log.action.clearAll")}
-          </Button>
-        </div>
+            patchForm({ level: key ? Number(key) : undefined });
+          }}
+        >
+          {Object.keys(LogLevel)
+            .filter((k) => !isNaN(Number(k)))
+            .map((k) => (
+              <SelectItem key={k}>{LogLevel[Number(k)]}</SelectItem>
+            ))}
+        </Select>
+        <Input
+          className="flex-[1_1_7rem]"
+          label={t<string>("log.filter.logger")}
+          value={form.logger}
+          onValueChange={(logger) => patchForm({ logger })}
+        />
+        <Input
+          className="flex-[1_1_7rem]"
+          label={t<string>("log.filter.event")}
+          value={form.event}
+          onValueChange={(event) => patchForm({ event })}
+        />
+        <Input
+          className="flex-[2_1_10rem]"
+          label={t<string>("log.filter.message")}
+          value={form.message}
+          onValueChange={(message) => patchForm({ message })}
+        />
+        <Button intent="danger" onPress={() => BApi.log.clearAllLog().then(() => setLogs([]))}>
+          {t<string>("log.action.clearAll")}
+        </Button>
       </div>
-      <Table removeWrapper aria-label="logs" className="mb-4" selectionMode="none" size="sm">
+      <Table
+        removeWrapper
+        aria-label="logs"
+        classNames={{ base: "bk-page-surface min-w-0 overflow-x-auto" }}
+        selectionMode="none"
+      >
         <TableHeader>
           <TableColumn>{t<string>("log.filter.time")}</TableColumn>
           <TableColumn>{t<string>("log.filter.level")}</TableColumn>
@@ -178,28 +183,27 @@ export default function ServerLog() {
             <TableRow key={item.id || item.dateTime + item.logger + item.event}>
               <TableCell>{item.dateTime ? item.dateTime.slice(5, 16) : "-"}</TableCell>
               <TableCell>
-                <span
-                  className={
-                    item.level === LogLevel.Error ||
-                    item.level === LogLevel.Critical ||
-                    item.level === LogLevel.Warning
-                      ? "text-red-600"
-                      : "text-blue-600"
+                <Chip
+                  tone={
+                    item.level === LogLevel.Error || item.level === LogLevel.Critical
+                      ? "danger"
+                      : item.level === LogLevel.Warning
+                        ? "warning"
+                        : "violet"
                   }
                 >
                   {item.level === LogLevel.Information ? "Info" : LogLevel[item.level]}
-                </span>
+                </Chip>
               </TableCell>
               <TableCell>{item.logger}</TableCell>
               <TableCell>{item.event}</TableCell>
-              <TableCell className="max-w-[300px] truncate">
+              <TableCell className="max-w-[300px]">
                 {item.message && item.message.length > 60 ? (
-                  <pre className="inline">
-                    {item.message.slice(0, 60)}...
+                  <div className="flex items-center gap-1">
+                    <pre className="min-w-0 truncate">{item.message.slice(0, 60)}...</pre>
                     <Button
-                      color="primary"
+                      intent="ghost"
                       size="sm"
-                      variant="light"
                       onPress={() =>
                         createPortal(Modal, {
                           size: "xl",
@@ -213,9 +217,9 @@ export default function ServerLog() {
                     >
                       {t<string>("log.action.expand")}
                     </Button>
-                  </pre>
+                  </div>
                 ) : (
-                  <pre className="inline">{item.message}</pre>
+                  <pre className="whitespace-pre-wrap break-all">{item.message}</pre>
                 )}
               </TableCell>
             </TableRow>

@@ -29,3 +29,5 @@ bun.lockb
 .yarn
 .vite
 .sdk-cache
+# BakaUI component explorer
+storybook-static/

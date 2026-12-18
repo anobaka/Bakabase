@@ -46,7 +46,10 @@ import {
   setNavigationNodeHidden,
 } from "../AntdMenu/navigationLayout";
 
-import { Button, Chip, Input, Modal, Select, Tooltip } from "@/components/bakaui";
+import { Chip, Modal, Select, Tooltip } from "@/components/bakaui";
+import { Button, Input } from "@/components/bakaui-next/base";
+import "@/components/bakaui-next/tokens.css";
+import "./appearance.scss";
 
 const ROOT_LOCATION = "navigation-editor-root";
 const MAXIMUM_DIRECTORY_NAME = 80;
@@ -137,12 +140,11 @@ const NavigationRow = ({
   const action = (key: string, icon: React.ReactNode, run: () => void, disabled = false) => (
     <Tooltip content={t(key, { name: label })}>
       <Button
-        isIconOnly
+        iconOnly
         aria-label={t(key, { name: label })}
-        className="h-7 w-7 min-w-7 text-default-500"
+        intent="ghost"
         isDisabled={saving || disabled}
         size="sm"
-        variant="light"
         onPress={run}
       >
         {icon}
@@ -153,7 +155,7 @@ const NavigationRow = ({
   return (
     <div
       ref={setNodeRef}
-      className={directory ? "rounded-lg border border-default-200 bg-default-50/40" : "rounded-md"}
+      className={directory ? "nav-editor-directory" : "nav-editor-feature"}
       data-navigation-editor-node={node.id}
       style={{
         transform: CSS.Transform.toString(transform),
@@ -161,55 +163,50 @@ const NavigationRow = ({
         opacity: isDragging ? 0.4 : 1,
       }}
     >
-      <div
-        className={`flex flex-wrap items-center gap-1 px-2 py-1 sm:flex-nowrap ${hidden ? "text-default-400" : ""}`}
-      >
+      <div className="nav-editor-row" data-hidden={hidden || undefined}>
         <button
           ref={setActivatorNodeRef}
           {...attributes}
           {...listeners}
           aria-label={t("navigationEditor.drag.label", { name: label })}
-          className="flex h-7 w-6 shrink-0 touch-none items-center justify-center rounded text-default-400 hover:bg-default-200 focus-visible:outline-primary"
+          className="nav-editor-grip flex h-7 w-6 shrink-0 touch-none items-center justify-center rounded"
           disabled={saving}
           type="button"
         >
           <TbGripVertical size={17} />
         </button>
-        <Icon
-          className={`shrink-0 text-lg ${directory ? "text-primary-400" : "text-default-400"}`}
-        />
-        <div className="min-w-0 flex-1">
+        <Icon className="nav-editor-icon shrink-0 text-lg" />
+        <div className="nav-editor-name min-w-0 flex-1">
           {directory ? (
             <Input
               ref={nameInput}
               aria-label={t("navigationEditor.directoryName.label", { name: label })}
-              classNames={{
-                inputWrapper: "h-8 min-h-8 bg-transparent shadow-none",
-                input: "text-sm font-medium",
-              }}
-              errorMessage={invalidName ? t("navigationEditor.directoryName.error") : undefined}
+              className="nav-editor-input"
+              errorMessage={invalidName ? <span role="alert">{t("navigationEditor.directoryName.error")}</span> : undefined}
               isDisabled={saving}
               isInvalid={invalidName}
               maxLength={MAXIMUM_DIRECTORY_NAME}
-              size="sm"
               value={label}
-              variant="flat"
               onValueChange={onName}
             />
           ) : (
-            <div className="flex min-w-0 items-center gap-1.5 py-1 text-sm">
+            <div className="nav-editor-label flex min-w-0 flex-wrap items-center gap-1.5 py-1 text-sm">
               <span className="truncate" title={label}>
                 {label}
               </span>
               {entry?.unavailable && (
                 <Tooltip content={t("navigationEditor.unavailable.description")}>
-                  <Chip className="h-5 shrink-0 text-[10px]" size="sm" variant="flat">
+                  <Chip
+                    className="nav-editor-unavailable h-5 shrink-0 text-[10px]"
+                    size="sm"
+                    variant="flat"
+                  >
                     {t("navigationEditor.unavailable.label")}
                   </Chip>
                 </Tooltip>
               )}
               {parentHidden && (
-                <span className="shrink-0 text-[10px] text-default-400">
+                <span className="nav-editor-hint text-xs">
                   {t("navigationEditor.parentHidden.label")}
                 </span>
               )}
@@ -220,8 +217,8 @@ const NavigationRow = ({
           <Select
             disallowEmptySelection
             aria-label={t("navigationEditor.location.label", { name: label })}
-            className="w-40 shrink-0"
-            classNames={{ trigger: "h-8 min-h-8", value: "text-xs" }}
+            className="nav-editor-location w-40 shrink-0"
+            classNames={{ trigger: "nav-editor-trigger h-8 min-h-8", value: "text-xs" }}
             dataSource={[
               { value: ROOT_LOCATION, label: t("navigationEditor.location.root") },
               ...directories.map((item) => ({
@@ -241,7 +238,7 @@ const NavigationRow = ({
             }}
           />
         )}
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="nav-editor-actions flex shrink-0 items-center gap-0.5">
           {action(
             node.hidden ? "navigationEditor.show.label" : "navigationEditor.hide.label",
             node.hidden ? <TbEyeOff size={17} /> : <TbEye size={17} />,
@@ -264,9 +261,9 @@ const NavigationRow = ({
         </div>
       </div>
       {directory && (
-        <div className="ml-8 border-l border-default-200 pl-1">
+        <div className="nav-editor-children">
           {children || (
-            <p className="px-3 py-2 text-xs text-default-400">
+            <p className="nav-editor-hint px-3 py-2 text-xs">
               {t("navigationEditor.emptyDirectory.description")}
             </p>
           )}
@@ -463,27 +460,36 @@ const NavigationEditor = ({
 
   return (
     <Modal
+      className="bk-root bk-nav-editor"
+      classNames={{
+        header: "nav-editor-header",
+        body: "nav-editor-body",
+        footer: "nav-editor-footer",
+        closeButton: "nav-editor-close",
+      }}
+      data-bk-density="standard"
+      data-bk-theme="app"
       footer={
-        <div className="flex w-full items-center justify-between gap-3">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <Button
+            intent="ghost"
             isDisabled={saving}
             size="sm"
-            startContent={<TbRefresh size={16} />}
-            variant="light"
             onPress={() => {
               update(mergeNavigationLayout(catalog, undefined, (key) => t(key)));
               setNames({});
               setNewDirectoryId(undefined);
             }}
           >
+            <TbRefresh aria-hidden size={16} />
             {t("navigationEditor.restore.label")}
           </Button>
-          <div className="flex gap-2">
-            <Button isDisabled={saving} size="sm" variant="light" onPress={onClose}>
+          <div className="ml-auto flex gap-2">
+            <Button intent="ghost" isDisabled={saving} size="sm" onPress={onClose}>
               {t("navigationEditor.cancel.label")}
             </Button>
             <Button
-              color="primary"
+              intent="primary"
               isDisabled={invalidNames}
               isLoading={saving}
               size="sm"
@@ -505,23 +511,17 @@ const NavigationEditor = ({
       }}
     >
       <div className="flex flex-col gap-3">
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-xs leading-relaxed text-default-500">
+        <div className="nav-editor-intro flex items-start justify-between gap-3">
+          <p className="nav-editor-hint text-xs leading-relaxed">
             {t("navigationEditor.description")}
           </p>
-          <Button
-            className="shrink-0"
-            isDisabled={saving}
-            size="sm"
-            startContent={<TbPlus size={16} />}
-            variant="flat"
-            onPress={addDirectory}
-          >
+          <Button isDisabled={saving} size="sm" onPress={addDirectory}>
+            <TbPlus aria-hidden size={16} />
             {t("navigationEditor.addDirectory.label")}
           </Button>
         </div>
         {error && (
-          <p className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger" role="alert">
+          <p className="nav-editor-error rounded-lg px-3 py-2 text-sm" role="alert">
             {error}
           </p>
         )}
@@ -537,12 +537,12 @@ const NavigationEditor = ({
             items={layout.items.map((node) => node.id)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="max-h-[57vh] space-y-1.5 overflow-y-auto rounded-xl border border-default-200 p-2">
+            <div className="nav-editor-list max-h-[57vh] space-y-1.5 overflow-y-auto">
               {layout.items.map((node, index) => renderRow(node, null, index, layout.items.length))}
             </div>
           </SortableContext>
         </DndContext>
-        <p className="text-[11px] text-default-400">
+        <p className="nav-editor-hint text-xs">
           {t("navigationEditor.removeDirectory.description")}
         </p>
         <span aria-live="polite" className="sr-only">

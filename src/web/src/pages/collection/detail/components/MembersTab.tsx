@@ -1,5 +1,4 @@
-import WorkflowIntegrationHint from "@/components/Workflow/WorkflowIntegrationHint";
-("use client");
+"use client";
 
 import type { CollectionModel } from "@/stores/collections";
 import type { Resource as ResourceModel } from "@/core/models/Resource";
@@ -12,8 +11,10 @@ import { SelectItem } from "@heroui/react";
 
 import { useResourceApi } from "@/features/management/resourceContext";
 import Resource from "@/components/Resource";
+import WorkflowIntegrationHint from "@/components/Workflow/WorkflowIntegrationHint";
+import { Button } from "@/components/bakaui-next";
 import {
-  Button,
+  Button as LegacyButton,
   Chip,
   Input,
   Modal,
@@ -221,7 +222,7 @@ const MembersTab: React.FC<Props> = ({ collection, onChanged }) => {
     const membership = memberships.get(resource.id);
 
     return (
-      <div key={resource.id} className="flex flex-col gap-1">
+      <div key={resource.id} className="flex min-w-0 flex-col gap-1">
         <Resource
           resource={resource}
           selected={false}
@@ -229,7 +230,7 @@ const MembersTab: React.FC<Props> = ({ collection, onChanged }) => {
           onSelected={() => {}}
           onSelectedResourcesChanged={() => {}}
         />
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {membership?.isFromRule && (
             <Tooltip content={t<string>("collection.member.fromRuleTip")}>
               <Chip color="secondary" size="sm" variant="flat">
@@ -238,8 +239,8 @@ const MembersTab: React.FC<Props> = ({ collection, onChanged }) => {
             </Tooltip>
           )}
           <Button
+            intent="ghost"
             size="sm"
-            variant="light"
             onPress={() => setIgnored(resource.id, !membership?.isIgnored)}
           >
             {membership?.isIgnored
@@ -247,14 +248,14 @@ const MembersTab: React.FC<Props> = ({ collection, onChanged }) => {
               : t<string>("collection.member.ignore")}
           </Button>
           {membership && !membership.isFromRule && (
-            <Button
+            <LegacyButton
               color="danger"
               size="sm"
               variant="light"
               onPress={() => removeMember(resource.id)}
             >
               {t<string>("collection.member.remove")}
-            </Button>
+            </LegacyButton>
           )}
         </div>
       </div>
@@ -267,9 +268,9 @@ const MembersTab: React.FC<Props> = ({ collection, onChanged }) => {
         {FILTERS.map((f) => (
           <Button
             key={f}
-            color={filter === f ? "primary" : "default"}
+            aria-pressed={filter === f}
+            intent={filter === f ? "primary" : "ghost"}
             size="sm"
-            variant={filter === f ? "solid" : "light"}
             onPress={() => {
               setFilter(f);
               setPage(1);
@@ -301,10 +302,10 @@ const MembersTab: React.FC<Props> = ({ collection, onChanged }) => {
 
         <WorkflowIntegrationHint surface="collection" />
         <Button
-          className="ml-auto"
+          className="!ml-auto max-w-full !whitespace-normal"
+          intent="ghost"
           size="sm"
-          startContent={<AiOutlinePlusCircle className="text-base" />}
-          variant="light"
+          startContent={<AiOutlinePlusCircle className="shrink-0 text-base" />}
           onPress={addPlaceholder}
         >
           {t<string>("collection.member.addPlaceholder")}
@@ -333,7 +334,7 @@ const MembersTab: React.FC<Props> = ({ collection, onChanged }) => {
                   {group.label} · {group.resources.length}
                 </div>
               )}
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,160px),1fr))] gap-2">
                 {group.resources.map(renderResource)}
               </div>
             </div>
@@ -342,7 +343,7 @@ const MembersTab: React.FC<Props> = ({ collection, onChanged }) => {
       )}
 
       {total > PAGE_SIZE && (
-        <div className="flex justify-center">
+        <div className="flex overflow-x-auto sm:justify-center">
           <Pagination
             showControls
             page={page}

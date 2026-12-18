@@ -10,7 +10,6 @@ import type { SearchFilterGroup } from "@/components/ResourceFilter/models";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatResourceProfileName } from "@/utils/resourceProfileDisplayName";
 import {
   AppstoreOutlined,
   CheckOutlined,
@@ -50,18 +49,19 @@ import PropertyPoolModal from "./components/PropertyPoolModal";
 import DeleteEnhancementsModal from "./components/DeleteEnhancementsModal";
 import { checkProfileResponse, hasProfileConditions, toProfileInputModel } from "./profileUtils";
 
+import { formatResourceProfileName } from "@/utils/resourceProfileDisplayName";
 import {
-  Button,
+  Button as LegacyButton,
   Card,
   CardBody,
-  Chip,
-  Input,
+  Chip as LegacyChip,
   Listbox,
   ListboxItem,
   Popover,
   Spinner,
   Select,
 } from "@/components/bakaui";
+import { Button, Chip, Input, NavigationIcon } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import { PropertyLabel } from "@/components/Property";
@@ -89,7 +89,7 @@ function ConfigSection({
     <section className="min-w-0 py-5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 gap-3">
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-default-100 text-default-500">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--bk-radius)] bg-[var(--bk-tint)] text-[var(--bk-violet)]">
             {icon}
           </span>
           <div className="min-w-0">
@@ -338,7 +338,6 @@ export default function ResourceProfilePage() {
       isDisabled={busy || (needsMetadata && (!metadataReady || !sourceMetadataReady))}
       size="sm"
       startContent={<EditOutlined />}
-      variant="flat"
       onPress={onPress}
     >
       {label}
@@ -436,24 +435,27 @@ export default function ResourceProfilePage() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-5 p-4 md:p-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+    <div className="bk-page flex max-w-[1500px] flex-col gap-5">
+      <header className="bk-page-header">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold">{t("menu.resourceProfile")}</h1>
+            <h1 className="bk-page-heading flex items-center gap-2">
+              <NavigationIcon name="media" />
+              {t("menu.resourceProfile")}
+            </h1>
             <HelpCenterButton topic="resourceProfile" />
           </div>
-          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-default-500">
+          <p className="bk-page-description max-w-3xl leading-relaxed">
             {t("resourceProfile.page.description")}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Button
-            isIconOnly
+            iconOnly
             aria-label={t("common.action.refresh")}
+            intent="ghost"
             isDisabled={busy || !!draft}
             isLoading={loading}
-            variant="light"
             onPress={() => {
               void loadProfiles();
               void loadScopes();
@@ -465,7 +467,7 @@ export default function ResourceProfilePage() {
             <ReloadOutlined />
           </Button>
           <Button
-            color="primary"
+            intent="primary"
             isDisabled={busy || !!draft}
             startContent={<PlusOutlined />}
             onPress={create}
@@ -486,8 +488,8 @@ export default function ResourceProfilePage() {
         >
           {error}
           <Button
+            intent="ghost"
             size="sm"
-            variant="light"
             onPress={() => {
               void loadProfiles();
               void loadScopes();
@@ -500,7 +502,7 @@ export default function ResourceProfilePage() {
           </Button>
         </div>
       )}
-      <details className="rounded-xl bg-primary-50/50 px-4 py-3 text-sm">
+      <details className="rounded-[var(--bk-radius)] bg-[var(--bk-tint)] px-4 py-3 text-sm">
         <summary className="cursor-pointer text-primary">
           <InfoCircleOutlined className="mr-2" />
           {t("resourceProfile.page.howItWorks")}
@@ -535,7 +537,7 @@ export default function ResourceProfilePage() {
         </p>
       </div>
       <details
-        className="rounded-xl border border-default-200 p-3"
+        className="bk-page-surface p-3"
         open={showProcessingTasks}
         onToggle={(event) => setShowProcessingTasks(event.currentTarget.open)}
       >
@@ -547,7 +549,7 @@ export default function ResourceProfilePage() {
         </div>
       </details>
       {scopes.length > 0 && (
-        <details className="rounded-xl border border-divider p-3">
+        <details className="bk-page-surface p-3">
           <summary className="cursor-pointer text-sm font-medium">
             {t("resourceProfile.scope.library")}
           </summary>
@@ -565,14 +567,14 @@ export default function ResourceProfilePage() {
                   </p>
                 </div>
                 <Button
+                  intent="ghost"
                   isDisabled={busy || !!draft}
                   size="sm"
-                  variant="light"
                   onPress={() => editReusableScope(scope)}
                 >
                   {t("common.action.edit")}
                 </Button>
-                <Button
+                <LegacyButton
                   color="danger"
                   isDisabled={busy || !!draft || scope.ruleCount > 0}
                   size="sm"
@@ -591,7 +593,7 @@ export default function ResourceProfilePage() {
                   }
                 >
                   {t("common.action.delete")}
-                </Button>
+                </LegacyButton>
               </div>
             ))}
           </div>
@@ -602,20 +604,20 @@ export default function ResourceProfilePage() {
           <Spinner />
         </div>
       ) : !profiles.length && !error ? (
-        <Card className="border border-divider" shadow="none">
+        <Card className="bk-page-surface" shadow="none">
           <CardBody className="items-center gap-3 py-14 text-center">
             <SettingOutlined className="text-3xl text-primary" />
             <h2 className="font-semibold">{t("resourceProfile.empty.title")}</h2>
             <p className="max-w-lg text-sm text-default-500">
               {t("resourceProfile.empty.description")}
             </p>
-            <Button color="primary" startContent={<PlusOutlined />} onPress={create}>
+            <Button intent="primary" startContent={<PlusOutlined />} onPress={create}>
               {t("resourceProfile.action.addProfile")}
             </Button>
           </CardBody>
         </Card>
       ) : (
-        <div className="flex min-w-0 flex-col items-start gap-5 lg:flex-row">
+        <div className="flex min-w-0 flex-col items-start gap-4 lg:flex-row">
           <aside className="w-full shrink-0 lg:sticky lg:top-4 lg:w-64">
             <div className="mb-3 flex items-center justify-between px-1">
               <h2 className="text-sm font-medium">{t("resourceProfile.label.profiles")}</h2>
@@ -625,7 +627,6 @@ export default function ResourceProfilePage() {
               isClearable
               aria-label={t("resourceProfile.input.search")}
               placeholder={t("resourceProfile.input.search")}
-              size="sm"
               startContent={<SearchOutlined className="text-default-400" />}
               value={keyword}
               onClear={() => setKeyword("")}
@@ -639,7 +640,7 @@ export default function ResourceProfilePage() {
                 <button
                   key={profile.id}
                   aria-pressed={profile.id === selectedId}
-                  className={`w-full rounded-xl px-4 py-3 text-left transition-colors focus-visible:outline-primary disabled:opacity-50 ${profile.id === selectedId ? "bg-primary-50 text-primary ring-1 ring-inset ring-primary-200" : "bg-content1 hover:bg-default-100"}`}
+                  className={`w-full rounded-xl px-4 py-3 text-left transition-colors focus-visible:outline-primary disabled:opacity-50 ${profile.id === selectedId ? "bg-[var(--bk-selected)] text-[var(--bk-accent)] ring-1 ring-inset ring-[var(--bk-accent)]" : "bg-content1 hover:bg-default-100"}`}
                   disabled={busy || (!!draft && draft.id !== profile.id)}
                   type="button"
                   onClick={() => setSelectedId(profile.id)}
@@ -675,7 +676,7 @@ export default function ResourceProfilePage() {
             </div>
           </aside>
           {selected && (
-            <Card className="min-w-0 w-full flex-1 border border-divider" shadow="none">
+            <Card className="bk-page-surface min-w-0 w-full flex-1" shadow="none">
               <CardBody className="gap-5 p-4 md:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-divider pb-5">
                   <div className="min-w-0 flex-1">
@@ -683,7 +684,7 @@ export default function ResourceProfilePage() {
                       <h2 className="break-words text-lg font-semibold">
                         {formatResourceProfileName(selected.name, t)}
                       </h2>
-                      <Chip size="sm" variant="flat">
+                      <Chip>
                         {t("resourceProfile.label.priority")} {selected.priority}
                       </Chip>
                     </div>
@@ -703,11 +704,11 @@ export default function ResourceProfilePage() {
                       placement="bottom-end"
                       trigger={
                         <Button
-                          isIconOnly
+                          iconOnly
                           aria-label={t("resourceProfile.label.more")}
+                          intent="ghost"
                           isDisabled={busy || !!draft}
                           size="sm"
-                          variant="light"
                         >
                           <MoreOutlined />
                         </Button>
@@ -784,7 +785,7 @@ export default function ResourceProfilePage() {
                       <h3 className="text-sm font-semibold">
                         {t("resourceProfile.label.appliesTo")}
                       </h3>
-                      <Chip
+                      <LegacyChip
                         color={hasProfileConditions(search) ? "primary" : "default"}
                         size="sm"
                         variant="flat"
@@ -794,14 +795,14 @@ export default function ResourceProfilePage() {
                             ? "resourceProfile.status.filtered"
                             : "resourceProfile.status.allResources",
                         )}
-                      </Chip>
+                      </LegacyChip>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Button
+                        intent="ghost"
                         isDisabled={!sourceMetadataReady}
                         size="sm"
                         startContent={<EyeOutlined />}
-                        variant="light"
                         onPress={() =>
                           createPortal(ResourceProfileTestModal, {
                             profile: { ...selected, search },
@@ -816,7 +817,6 @@ export default function ResourceProfilePage() {
                           isDisabled={busy || !sourceMetadataReady}
                           size="sm"
                           startContent={<EditOutlined />}
-                          variant="flat"
                           onPress={() =>
                             setDraft({
                               id: selected.id,
@@ -829,15 +829,15 @@ export default function ResourceProfilePage() {
                       ) : (
                         <>
                           <Button
+                            intent="ghost"
                             isDisabled={busy}
                             size="sm"
-                            variant="light"
                             onPress={() => setDraft(undefined)}
                           >
                             {t("common.action.cancel")}
                           </Button>
                           <Button
-                            color="primary"
+                            intent="primary"
                             isLoading={busy}
                             size="sm"
                             startContent={<CheckOutlined />}
@@ -893,7 +893,6 @@ export default function ResourceProfilePage() {
                     <Button
                       isDisabled={busy || scopeEditing || !sourceMetadataReady}
                       size="sm"
-                      variant="flat"
                       onPress={() =>
                         createPortal(ResourceScopeEditorModal, {
                           profile: { ...selected, search },
@@ -974,7 +973,7 @@ export default function ResourceProfilePage() {
                       {!!search?.tags?.length && (
                         <div className="flex flex-wrap gap-2">
                           {search.tags.map((tag) => (
-                            <Chip
+                            <LegacyChip
                               key={tag}
                               size="sm"
                               variant="flat"
@@ -997,7 +996,7 @@ export default function ResourceProfilePage() {
                               }
                             >
                               {t(`ResourceTag.${ResourceTagLabel[tag]}`)}
-                            </Chip>
+                            </LegacyChip>
                           ))}
                         </div>
                       )}
@@ -1047,9 +1046,9 @@ export default function ResourceProfilePage() {
                       {(selected.propertyOptions?.properties?.length ?? 0) > 12 && (
                         <Button
                           className="mt-2"
+                          intent="ghost"
                           isDisabled={!metadataReady || busy}
                           size="sm"
-                          variant="light"
                           onPress={() => openProperties(selected)}
                         >
                           {t("resourceProfile.action.viewAllProperties", {
@@ -1125,7 +1124,7 @@ export default function ResourceProfilePage() {
                         className={`grid gap-3 ${!selected.sourceDeviceId ? "xl:grid-cols-2" : ""}`}
                       >
                         {canProcessSource && showRule("playableFileOptions") && (
-                          <div className="rounded-xl bg-default-50 p-3">
+                          <div className="rounded-[var(--bk-radius)] bg-[var(--bk-raised)] p-3">
                             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                               <h4 className="text-xs font-medium">
                                 {t("resourceProfile.label.playableFiles")}
@@ -1151,9 +1150,7 @@ export default function ResourceProfilePage() {
                             {selected.playableFileOptions ? (
                               <div className="flex flex-wrap gap-1.5">
                                 {selected.playableFileOptions.extensions?.map((extension) => (
-                                  <Chip key={extension} size="sm" variant="flat">
-                                    {extension}
-                                  </Chip>
+                                  <Chip key={extension}>{extension}</Chip>
                                 ))}
                                 {selected.playableFileOptions.fileNamePattern && (
                                   <code className="w-full break-all text-xs text-default-500">
@@ -1167,10 +1164,9 @@ export default function ResourceProfilePage() {
                             {selected.playableFileOptions && (
                               <Button
                                 className="mt-3"
-                                color="primary"
+                                intent="primary"
                                 isDisabled={busy || !!draft}
                                 size="sm"
-                                variant="flat"
                                 onPress={() => void startProcessing(selected, 0)}
                               >
                                 {t("resourceProfile.processing.run")}
@@ -1194,7 +1190,7 @@ export default function ResourceProfilePage() {
                           </div>
                         )}
                         {showRule("playerOptions") && (
-                          <div className="rounded-xl bg-default-50 p-3">
+                          <div className="rounded-[var(--bk-radius)] bg-[var(--bk-raised)] p-3">
                             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                               <h4 className="text-xs font-medium">
                                 {t("resourceProfile.label.players")}
@@ -1215,9 +1211,9 @@ export default function ResourceProfilePage() {
                             {selected.sourceDeviceId && (
                               <div className="mb-3 flex flex-wrap gap-2">
                                 <Button
+                                  intent="ghost"
                                   isDisabled={busy}
                                   size="sm"
-                                  variant="light"
                                   onPress={() =>
                                     void updateProfile(selected.id, {
                                       playerOptions: { players: [] },
@@ -1228,9 +1224,9 @@ export default function ResourceProfilePage() {
                                   {t("resourceProfile.source.systemDefault")}
                                 </Button>
                                 <Button
+                                  intent="ghost"
                                   isDisabled={busy || !selected.playerOptions}
                                   size="sm"
-                                  variant="light"
                                   onPress={() =>
                                     void updateProfile(selected.id, {
                                       playerOptions: undefined,
@@ -1285,10 +1281,9 @@ export default function ResourceProfilePage() {
                       {!!selected.enhancerOptions?.enhancers?.length && (
                         <Button
                           className="mb-3"
-                          color="primary"
+                          intent="primary"
                           isDisabled={busy || !!draft || !sourceMetadataReady}
                           size="sm"
-                          variant="flat"
                           onPress={() => void startProcessing(selected, 1)}
                         >
                           {t("resourceProfile.processing.run")}

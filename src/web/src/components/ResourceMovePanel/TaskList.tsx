@@ -12,6 +12,7 @@ import {
   saveClearedMoveTaskIds,
 } from "./taskHistory";
 
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Checkbox, Modal, Progress, Select, Tooltip } from "@/components/bakaui";
 import { useBTasksStore } from "@/stores/bTasks";
 import { refreshMovePanel, useResourceMovePanelStore } from "@/stores/resourceMovePanel";
@@ -68,11 +69,10 @@ function ConflictActions({
           </Button>
         </>
       )}
-      <Button
+      <ActionButton
         isDisabled={isDisabled}
         size="sm"
         type="button"
-        variant="flat"
         onPress={() =>
           onAction(() =>
             movePanelApi.resolve(record.id, "skip", "once", record.conflictVersion ?? 0),
@@ -80,7 +80,7 @@ function ConflictActions({
         }
       >
         {text("skip")}
-      </Button>
+      </ActionButton>
     </div>
   );
 }
@@ -130,15 +130,14 @@ function LegacyRecoveryActions({
 
   return (
     <>
-      <Button
+      <ActionButton
         isDisabled={isDisabled}
         size="sm"
         type="button"
-        variant="flat"
         onPress={() => setConfirming(true)}
       >
         {text(restorePlatformLinks ? "restorePlatformSource" : "restoreSource")}
-      </Button>
+      </ActionButton>
       {confirming && (
         <Modal
           visible
@@ -170,11 +169,10 @@ function LegacyRecoveryActions({
               </p>
             )}
             <div className="move-panel-actions">
-              <Button isDisabled={busy} size="sm" type="button" variant="flat" onPress={close}>
+              <ActionButton isDisabled={busy} size="sm" type="button" onPress={close}>
                 {text("cancel")}
-              </Button>
-              <Button
-                color="primary"
+              </ActionButton>
+              <ActionButton intent="primary"
                 isDisabled={!acknowledged || busy}
                 isLoading={busy}
                 size="sm"
@@ -182,7 +180,7 @@ function LegacyRecoveryActions({
                 onPress={() => void confirm()}
               >
                 {text(restorePlatformLinks ? "restorePlatformSourceSubmit" : "restoreSourceSubmit")}
-              </Button>
+              </ActionButton>
             </div>
           </div>
         </Modal>
@@ -277,26 +275,24 @@ export function MoveTaskCard({ batch }: { batch: MoveBatch }) {
       )}
       <fieldset className="move-panel-task-actions" disabled={busy}>
         {batch.canCancel && (
-          <Button
+          <ActionButton
             isDisabled={busy}
             size="sm"
             type="button"
-            variant="flat"
             onPress={() => void act(() => movePanelApi.cancel(batch.batchId))}
           >
             {text("stop")}
-          </Button>
+          </ActionButton>
         )}
         {batch.canRetry && (
-          <Button
+          <ActionButton
             isDisabled={busy}
             size="sm"
             type="button"
-            variant="flat"
             onPress={() => void act(() => movePanelApi.retry(batch.batchId))}
           >
             {text("retry")}
-          </Button>
+          </ActionButton>
         )}
         <details open={hasConflicts || undefined}>
           <summary>
@@ -482,8 +478,7 @@ export default function TaskList() {
             }}
           />
           <Tooltip content={text("clearCompletedHelp")}>
-            <Button
-              isIconOnly
+            <ActionButton intent="ghost" iconOnly
               aria-label={text("clearCompleted")}
               isDisabled={
                 clearing ||
@@ -493,11 +488,10 @@ export default function TaskList() {
               isLoading={clearing}
               size="sm"
               type="button"
-              variant="light"
               onPress={() => void clearCompleted()}
             >
               <ClearOutlined />
-            </Button>
+            </ActionButton>
           </Tooltip>
         </div>
       </div>
@@ -520,16 +514,15 @@ export default function TaskList() {
           <p className="move-panel-empty">{text("noTasks")}</p>
         )}
         {hasMore && batches.length >= 100 && (
-          <Button
+          <ActionButton
             isDisabled={moreLoading || clearing}
             isLoading={moreLoading}
             size="sm"
             type="button"
-            variant="flat"
             onPress={() => void more()}
           >
             {text("more")}
-          </Button>
+          </ActionButton>
         )}
         {moreError && (
           <p className="move-panel-error" role="alert">

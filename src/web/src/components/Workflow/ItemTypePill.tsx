@@ -7,6 +7,7 @@ import { AiOutlineQuestion } from "react-icons/ai";
 
 import { workflowItemTypeDisplayName } from "./itemTypes";
 
+import { menuSlots } from "@/components/bakaui/menuSlots";
 import { Chip } from "@/components/bakaui";
 
 interface Props {
@@ -43,7 +44,7 @@ const ItemTypePill: React.FC<Props> = ({ itemType, index, fromTrigger, invalid, 
       <span className="text-default-400 text-xs">
         {horizontal ? "→" : fromTrigger ? t<string>("workflow.itemType.from.trigger") : "↓"}
       </span>
-      <Popover placement="right">
+      <Popover classNames={menuSlots()} placement="right">
         <PopoverTrigger>
           <Chip
             className="cursor-pointer"

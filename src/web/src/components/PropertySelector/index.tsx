@@ -19,7 +19,8 @@ import { PropertyPool, PropertyType, ResourceProperty, StandardValueType } from 
 import { useResourceApi } from "@/features/management/resourceContext";
 import { ResourceOwnerProvider } from "@/features/management/resourceContext";
 import DeviceDot from "@/features/management/DeviceDot";
-import { Button, Chip, Divider, Input, Modal, Spacer } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Chip, Divider, Input, Modal, Spacer } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 
 type Key = {
@@ -351,8 +352,7 @@ const PropertySelector = (props: IProps) => {
             {t<string>("property.empty.noPropertiesAvailable")}
           </span>
           {addable && (
-            <Button
-              color="primary"
+            <Button intent="primary"
               size="sm"
               onPress={() => {
                 createPortal(PropertyModal, {
@@ -463,8 +463,7 @@ const PropertySelector = (props: IProps) => {
               {t("common.state.selected")}: {selection.length}
             </div>
             {addable && (
-              <Button
-                color="primary"
+              <Button intent="primary"
                 size="sm"
                 onPress={() => {
                   createPortal(PropertyModal, {

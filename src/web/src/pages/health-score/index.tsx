@@ -17,7 +17,8 @@ import { HealthScoreProfileEditor } from "./components/HealthScoreProfileEditor"
 import { ScoreNowButton } from "./components/ScoreNowButton";
 
 import ConfirmModal from "@/components/ConfirmModal";
-import { Button, Chip, Spinner, Switch, Tooltip } from "@/components/bakaui";
+import { Button as LegacyButton, Chip as LegacyChip, Spinner, Tooltip } from "@/components/bakaui";
+import { Button, Chip, PageHeader, Switch } from "@/components/bakaui-next";
 import { ResourceFilterController } from "@/components/ResourceFilter";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import BApi from "@/sdk/BApi";
@@ -98,38 +99,39 @@ const HealthScorePage = () => {
   if (!profiles) return <Spinner />;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">{t<string>("healthScore.title")}</h1>
-          <p className="text-sm text-default-500">{t<string>("healthScore.description")}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <ScoreNowButton />
-          <Button
-            color="warning"
-            startContent={<ClearOutlined className="text-lg" />}
-            variant="flat"
-            onPress={handleClearAll}
-          >
-            {t<string>("healthScore.action.clearAllCaches")}
-          </Button>
-          <Button
-            color="primary"
-            startContent={<PlusOutlined className="text-lg" />}
-            onPress={handleAdd}
-          >
-            {t<string>("healthScore.action.add")}
-          </Button>
-        </div>
-      </div>
+    <div className="bk-page flex max-w-[1600px] flex-col gap-4">
+      <PageHeader
+        actions={
+          <>
+            <ScoreNowButton />
+            <LegacyButton
+              color="warning"
+              startContent={<ClearOutlined className="text-lg" />}
+              variant="flat"
+              onPress={handleClearAll}
+            >
+              {t<string>("healthScore.action.clearAllCaches")}
+            </LegacyButton>
+            <Button
+              intent="primary"
+              startContent={<PlusOutlined className="text-lg" />}
+              onPress={handleAdd}
+            >
+              {t<string>("healthScore.action.add")}
+            </Button>
+          </>
+        }
+        description={t<string>("healthScore.description")}
+        icon="resource"
+        title={t<string>("healthScore.title")}
+      />
 
       {profiles.length === 0 ? (
-        <div className="flex flex-col items-center justify-center min-h-[300px] gap-3">
+        <div className="bk-page-surface flex flex-col items-center justify-center min-h-[300px] gap-3 p-4 text-center">
           <AiOutlineRadarChart className="text-6xl text-default-300" />
           <p className="text-default-500">{t<string>("healthScore.empty.noProfiles")}</p>
           <Button
-            color="primary"
+            intent="primary"
             startContent={<PlusOutlined className="text-lg" />}
             onPress={handleAdd}
           >
@@ -137,7 +139,7 @@ const HealthScorePage = () => {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {profiles.map((p) => (
             <ProfileCard
               key={p.id}
@@ -190,24 +192,28 @@ const ProfileCard = ({
   const rules = p.rules ?? [];
 
   return (
-    <div className="border border-default-200 rounded-lg p-3 flex flex-col gap-2">
+    <div className="bk-page-surface flex min-w-0 flex-col gap-2 p-4">
       <div className="flex items-center justify-between">
         <div className="font-medium">{p.name}</div>
-        <Switch isSelected={p.enabled ?? false} size="sm" onValueChange={onToggleEnabled} />
+        <Switch
+          aria-label={t<string>("healthScore.label.enabled")}
+          isSelected={p.enabled ?? false}
+          onValueChange={onToggleEnabled}
+        />
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs text-default-500">
-        <Chip size="sm" variant="flat">
+        <Chip>
           {t<string>("healthScore.label.priority")}: {p.priority ?? 0}
         </Chip>
-        <Chip size="sm" variant="flat">
+        <Chip>
           {t<string>("healthScore.label.baseScore")}: {p.baseScore ?? 100}
         </Chip>
-        <Chip size="sm" variant="flat">
+        <Chip>
           {t<string>("healthScore.label.lastMatched")}: {p.lastMatchedResourceCount ?? "—"}
         </Chip>
       </div>
 
-      <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1">
         <div className="text-xs font-medium text-default-600">
           {t<string>("healthScore.tab.resources")}
         </div>
@@ -223,7 +229,7 @@ const ProfileCard = ({
         )}
       </div>
 
-      <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1">
         <div className="text-xs font-medium text-default-600">
           {t<string>("healthScore.tab.rules")} ({rules.length})
         </div>
@@ -236,40 +242,65 @@ const ProfileCard = ({
               const color = delta > 0 ? "success" : delta < 0 ? "danger" : "default";
 
               return (
-                <Chip key={i} color={color} size="sm" variant="flat">
+                <LegacyChip key={i} color={color} size="sm" variant="flat">
                   {r.name || `#${i + 1}`} ({delta > 0 ? "+" : ""}
                   {delta})
-                </Chip>
+                </LegacyChip>
               );
             })}
           </div>
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-1">
+      <div className="flex flex-wrap items-center justify-between gap-1">
         <span className="text-xs text-default-400">
           {p.createdAt ? new Date(p.createdAt).toLocaleString() : ""}
         </span>
         <div className="flex gap-1">
           <Tooltip content={t<string>("healthScore.action.edit")}>
-            <Button isIconOnly size="sm" variant="light" onPress={onEdit}>
+            <Button
+              iconOnly
+              aria-label={t<string>("healthScore.action.edit")}
+              intent="ghost"
+              size="sm"
+              onPress={onEdit}
+            >
               <EditOutlined className="text-lg" />
             </Button>
           </Tooltip>
           <Tooltip content={t<string>("healthScore.action.duplicate")}>
-            <Button isIconOnly size="sm" variant="light" onPress={onDuplicate}>
+            <Button
+              iconOnly
+              aria-label={t<string>("healthScore.action.duplicate")}
+              intent="ghost"
+              size="sm"
+              onPress={onDuplicate}
+            >
               <CopyOutlined className="text-lg" />
             </Button>
           </Tooltip>
           <Tooltip content={t<string>("healthScore.action.clearCache")}>
-            <Button isIconOnly size="sm" variant="light" onPress={onClearCache}>
+            <Button
+              iconOnly
+              aria-label={t<string>("healthScore.action.clearCache")}
+              intent="ghost"
+              size="sm"
+              onPress={onClearCache}
+            >
               <ClearOutlined className="text-lg" />
             </Button>
           </Tooltip>
           <Tooltip content={t<string>("healthScore.action.delete")}>
-            <Button isIconOnly color="danger" size="sm" variant="light" onPress={onDelete}>
+            <LegacyButton
+              isIconOnly
+              aria-label={t<string>("healthScore.action.delete")}
+              color="danger"
+              size="sm"
+              variant="light"
+              onPress={onDelete}
+            >
               <DeleteOutlined className="text-lg" />
-            </Button>
+            </LegacyButton>
           </Tooltip>
         </div>
       </div>

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Drawer, DrawerBody, DrawerContent, DrawerHeader } from "@heroui/react";
+import { Drawer } from "@/components/bakaui-next";
 
 import { Pagination, Spinner } from "@/components/bakaui";
 import Resource from "@/components/Resource";
@@ -58,56 +58,42 @@ const RecentlyPlayedDrawer = ({ isOpen, onClose }: IProps) => {
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   return (
-    <Drawer isOpen={isOpen} placement="right" size="xl" onClose={onClose}>
-      <DrawerContent>
-        <DrawerHeader className="flex flex-col gap-1">
-          {t("resource.recentlyPlayed.title")}
-          {totalCount > 0 && (
-            <span className="text-sm text-default-500">
-              {t("resource.recentlyPlayed.count", { count: totalCount })}
-            </span>
-          )}
-        </DrawerHeader>
-        <DrawerBody>
-          {loading ? (
-            <div className="flex justify-center items-center h-full">
-              <Spinner size="lg" />
-            </div>
-          ) : resources.length === 0 ? (
-            <div className="flex justify-center items-center h-full text-default-500">
-              {t("resource.recentlyPlayed.empty")}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              {totalPages > 1 && (
-                <div className="flex justify-center">
-                  <Pagination
-                    page={page}
-                    size="sm"
-                    total={totalPages}
-                    onChange={(p) => setPage(p)}
-                  />
-                </div>
-              )}
-              <div className="grid grid-cols-3 gap-2">
-                {resources.map((resource) => (
-                  <Resource key={resource.id} resource={resource} />
-                ))}
-              </div>
-              {totalPages > 1 && (
-                <div className="flex justify-center">
-                  <Pagination
-                    page={page}
-                    size="sm"
-                    total={totalPages}
-                    onChange={(p) => setPage(p)}
-                  />
-                </div>
-              )}
+    <Drawer
+      title={t("resource.recentlyPlayed.title")}
+      description={
+        totalCount > 0 ? t("resource.recentlyPlayed.count", { count: totalCount }) : undefined
+      }
+      isOpen={isOpen}
+      size="xl"
+      onClose={onClose}
+    >
+      {loading ? (
+        <div className="flex justify-center items-center h-full">
+          <Spinner size="lg" />
+        </div>
+      ) : resources.length === 0 ? (
+        <div className="flex justify-center items-center h-full text-default-500">
+          {t("resource.recentlyPlayed.empty")}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {totalPages > 1 && (
+            <div className="flex justify-center">
+              <Pagination page={page} size="sm" total={totalPages} onChange={(p) => setPage(p)} />
             </div>
           )}
-        </DrawerBody>
-      </DrawerContent>
+          <div className="bk-recent-resources grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {resources.map((resource) => (
+              <Resource key={resource.id} className="resource-grid-card" resource={resource} />
+            ))}
+          </div>
+          {totalPages > 1 && (
+            <div className="flex justify-center">
+              <Pagination page={page} size="sm" total={totalPages} onChange={(p) => setPage(p)} />
+            </div>
+          )}
+        </div>
+      )}
     </Drawer>
   );
 };

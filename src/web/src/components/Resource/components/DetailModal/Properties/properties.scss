@@ -1,0 +1,86 @@
+// The same property editors render the title, rating and cover in other sections.
+.bk-resource-detail [data-detail-section="properties"] {
+  .bk-property-card,
+  .bk-empty-properties,
+  .bk-property-empty-state {
+    border-radius: var(--bk-radius);
+    border-color: var(--bk-line);
+    background: var(--bk-surface);
+    transition-duration: var(--bk-motion);
+  }
+
+  .bk-property-card {
+    gap: var(--bk-step-2);
+    padding: var(--bk-step-3);
+
+    &:hover,
+    &:focus-within {
+      border-color: var(--bk-violet);
+    }
+  }
+
+  .bk-property-label {
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .bk-property-note,
+  .bk-property-tools button {
+    color: var(--bk-muted);
+  }
+
+  .bk-property-caption {
+    color: var(--bk-text);
+    font-size: var(--bk-caption);
+    font-weight: 550;
+  }
+
+  .bk-property-tools button {
+    width: var(--bk-step-6);
+    height: var(--bk-step-6);
+    border-radius: var(--bk-radius-sm);
+  }
+
+  .bk-property-tools button:is(:hover, :focus-visible, [data-scope-override]),
+  .bk-property-empty-icon {
+    background: var(--bk-tint);
+    color: var(--bk-violet);
+  }
+
+  .bk-property-value {
+    color: var(--bk-ink);
+    font-size: var(--bk-body);
+
+    // SelectableChip's explicit foreground and background stay authoritative.
+    [data-value-selected="true"] {
+      max-width: 100%;
+      height: auto;
+      border-radius: var(--bk-radius-sm);
+      padding: var(--bk-step-1) var(--bk-step-2);
+      color: var(--bk-violet);
+      background-color: var(--bk-tint);
+
+      .standard-value-option-content {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
+  }
+
+  .bk-property-toggle {
+    color: var(--bk-accent);
+  }
+
+  .bk-property-pin {
+    border-radius: var(--bk-radius-sm);
+    border-color: var(--bk-line);
+    background: var(--bk-raised);
+    color: var(--bk-text);
+    overflow-wrap: anywhere;
+
+    &:hover {
+      border-color: var(--bk-violet);
+      color: var(--bk-violet);
+    }
+  }
+}

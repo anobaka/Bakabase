@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
 import DeliverySettingsFields, {
   defaultDeliverySettings,
   deliverySettingsAreInvalid,
@@ -39,7 +39,6 @@ export default function TaskDeliverySettings({
         {onSave && editable && !editing && (
           <Button
             size="sm"
-            variant="flat"
             isDisabled={busy}
             onPress={() => {
               setDraft(detail.deliverySettings ?? defaultDeliverySettings);
@@ -62,9 +61,8 @@ export default function TaskDeliverySettings({
             showHint={false}
           />
           <div className="flex flex-wrap gap-2">
-            <Button
+            <Button intent="primary"
               size="sm"
-              color="primary"
               isLoading={busy}
               isDisabled={busy || deliverySettingsAreInvalid(draft)}
               onPress={async () => {
@@ -73,7 +71,7 @@ export default function TaskDeliverySettings({
             >
               {t("acquisition.delivery.save")}
             </Button>
-            <Button size="sm" variant="light" isDisabled={busy} onPress={() => setEditing(false)}>
+            <Button intent="ghost" size="sm" isDisabled={busy} onPress={() => setEditing(false)}>
               {t("acquisition.delivery.cancelEdit")}
             </Button>
           </div>

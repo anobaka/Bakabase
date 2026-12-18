@@ -10,11 +10,10 @@ import type {
 
 import React, { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ButtonGroup, Input, Textarea } from "@heroui/react";
 import moment from "moment";
 
 import { DownloadTaskActionOnConflict, ThirdPartyId } from "@/sdk/constants";
-import { Alert, Button, Modal } from "@/components/bakaui";
+import { Alert, Modal } from "@/components/bakaui";
 import { useDownloaderGlobalOptionsStore, useExHentaiOptionsStore } from "@/stores/options";
 import NavigateButton from "@/components/NavigateButton";
 import { isThirdPartyDeveloping } from "@/pages/downloader/models";
@@ -42,6 +41,7 @@ import TaskLinkCopyButton from "@/pages/downloader/components/TaskLinkCopyButton
 import { useDownloadTasksStore } from "@/stores/downloadTasks";
 import type { DownloadFormHandle, DownloadFormState } from "../downloadForm";
 import { getEnumKey } from "@/i18n";
+import { Button, Input, Textarea } from "@/components/bakaui-next/base";
 
 type Form =
   components["schemas"]["Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Models.Input.DownloadTaskAddInputModel"];
@@ -227,7 +227,6 @@ export const SiteDownloadForm = forwardRef<
                 endContent={<TaskLinkCopyButton value={form.keys?.[0]} />}
                 label={f.label && t(f.label)}
                 placeholder={f.placeholder}
-                size={"sm"}
                 value={form.keys?.[0]}
                 onValueChange={(v) => {
                   setForm({
@@ -243,7 +242,6 @@ export const SiteDownloadForm = forwardRef<
                 endContent={<TaskLinkCopyButton value={form.keys?.join("\n")} />}
                 label={f.label && t(f.label)}
                 placeholder={f.placeholder}
-                size={"sm"}
                 value={form.keys?.join("\n")}
                 onValueChange={(v) => {
                   setForm({
@@ -457,7 +455,11 @@ export const SiteDownloadForm = forwardRef<
             <>
               <div className="whitespace-nowrap">{t<string>("downloader.label.site")}</div>
               <div className="min-w-0">
-                <ButtonGroup size={"sm"} className="max-w-full flex-wrap justify-start gap-y-1">
+                <div
+                  aria-label={t("downloader.label.site")}
+                  className="bk-tool-methods flex max-w-full flex-wrap justify-start gap-1"
+                  role="group"
+                >
                   {availableThirdParties.map((thirdParty) => {
                     const isSelected = form.thirdPartyId === thirdParty.id;
                     const isDeveloping = isThirdPartyDeveloping(thirdParty.id);
@@ -465,7 +467,9 @@ export const SiteDownloadForm = forwardRef<
                     return (
                       <Button
                         key={thirdParty.id}
-                        color={isSelected ? "primary" : undefined}
+                        aria-pressed={isSelected}
+                        intent="ghost"
+                        size="sm"
                         isDisabled={!isAdding}
                         onPress={() => {
                           if (form.thirdPartyId !== thirdParty.id) {
@@ -482,7 +486,7 @@ export const SiteDownloadForm = forwardRef<
                       </Button>
                     );
                   })}
-                </ButtonGroup>
+                </div>
               </div>
             </>
           )}
@@ -491,7 +495,11 @@ export const SiteDownloadForm = forwardRef<
               <>
                 <div className="whitespace-nowrap">{t<string>("downloader.label.taskType")}</div>
                 <div className="min-w-0">
-                  <ButtonGroup size={"sm"} className="max-w-full flex-wrap justify-start gap-y-1">
+                  <div
+                    aria-label={t("downloader.label.taskType")}
+                    className="bk-tool-methods flex max-w-full flex-wrap justify-start gap-1"
+                    role="group"
+                  >
                     {availableTaskTypes.map((taskType) => {
                       const isSelected = form.type === taskType.value;
                       const Icon = DownloadTaskTypeIconMap[form.thirdPartyId!]?.[taskType.value];
@@ -499,7 +507,9 @@ export const SiteDownloadForm = forwardRef<
                       return (
                         <Button
                           key={taskType.value}
-                          color={isSelected ? "primary" : undefined}
+                          aria-pressed={isSelected}
+                          intent="ghost"
+                          size="sm"
                           isDisabled={!isAdding}
                           title={taskType.description}
                           onPress={() => {
@@ -517,7 +527,7 @@ export const SiteDownloadForm = forwardRef<
                         </Button>
                       );
                     })}
-                  </ButtonGroup>
+                  </div>
                 </div>
               </>
             ) : (
@@ -562,6 +572,8 @@ const DownloadTaskDetailModal = ({ onDestroyed, id }: Props) => {
   const [state, setState] = useState<DownloadFormState>({ canSubmit: false, busy: false });
   return (
     <Modal
+      useNextActions
+      className="bk-tool-dialog"
       defaultVisible
       size="xl"
       title={t(id ? "downloader.modal.taskDetail" : "downloader.modal.creatingTask")}

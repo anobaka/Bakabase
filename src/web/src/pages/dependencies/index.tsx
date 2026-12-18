@@ -65,29 +65,41 @@ export default function DependenciesPage({
     setQuery(params.get("q") ?? "");
   }, [params.get("q")]);
   return (
-    <div ref={root} className="@container mx-auto flex w-full max-w-[1440px] flex-col gap-5">
+    <div
+      ref={root}
+      className="@container mx-auto flex w-full max-w-[1440px] flex-col gap-5"
+      data-embedded-dependencies={embedded || undefined}
+    >
       <header className="space-y-2">
         {!embedded && <h1 className="text-xl font-semibold">{t("dependencies.title")}</h1>}
-        <p className="text-sm text-default-500">{t("dependencies.description")}</p>
-        <p className="rounded-lg bg-default-100/70 p-3 text-sm text-default-600">
+        <p className="dependency-description text-sm text-default-500">
+          {t("dependencies.description")}
+        </p>
+        <p className="dependency-server rounded-lg bg-default-100/70 p-3 text-sm text-default-600">
           {t("dependencies.server", { name: serverName || t("dependencies.currentServer") })}
         </p>
       </header>
       <div
-        className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"
+        className="dependency-counts flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"
         aria-label={t("dependencies.summary")}
       >
         <span>{t("dependencies.count.installed", { count: counts.installed })}</span>
         <span>{t("dependencies.count.installing", { count: counts.installing })}</span>
-        <span className={counts.attention ? "text-warning-600" : "text-default-500"}>
+        <span
+          data-attention={!!counts.attention}
+          className={counts.attention ? "text-warning-600" : "text-default-500"}
+        >
           {t("dependencies.count.attention", { count: counts.attention })}
         </span>
-        <span className="text-xs text-default-500">{t("dependencies.optionalHint")}</span>
+        <span className="dependency-hint text-xs text-default-500">
+          {t("dependencies.optionalHint")}
+        </span>
       </div>
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="dependency-toolbar flex flex-wrap items-end gap-3">
         <Input
           className="min-w-48 flex-1"
           label={t("dependencies.search")}
+          labelPlacement={embedded ? "outside-top" : undefined}
           value={query}
           onValueChange={setQuery}
           isClearable
@@ -96,13 +108,14 @@ export default function DependenciesPage({
         <Select
           className="w-full sm:w-48"
           label={t("dependencies.filter.label")}
+          labelPlacement={embedded ? "outside-top" : undefined}
           selectedKeys={[filter]}
           disallowEmptySelection
           dataSource={filters.map((value) => ({ value, label: t(`dependencies.filter.${value}`) }))}
           onSelectionChange={(keys) => setFilter(String(Array.from(keys)[0]) as DependencyFilter)}
         />
         <Button
-          className="mb-0.5"
+          className="dependency-check-all mb-0.5"
           variant="flat"
           isLoading={checking}
           isDisabled={checking || !contexts.some((context) => context.isAvailableOnCurrentPlatform)}
@@ -125,7 +138,7 @@ export default function DependenciesPage({
       )}
       {focused && (
         <div
-          className="flex flex-wrap items-center gap-2 rounded-lg bg-primary-50 p-3 text-sm"
+          className="dependency-focus flex flex-wrap items-center gap-2 rounded-lg bg-primary-50 p-3 text-sm"
           role="status"
         >
           <span>
@@ -147,12 +160,12 @@ export default function DependenciesPage({
         </div>
       )}
       {!contexts.length ? (
-        <div className="flex items-center gap-2 py-10 text-sm text-default-500">
+        <div className="dependency-empty flex items-center gap-2 py-10 text-sm text-default-500">
           <Spinner size="sm" />
           {t("configuration.dependency.loadingComponents")}
         </div>
       ) : !visible.length ? (
-        <p className="rounded-xl bg-default-50 p-8 text-center text-sm text-default-500">
+        <p className="dependency-empty rounded-xl bg-default-50 p-8 text-center text-sm text-default-500">
           {t("dependencies.empty")}
         </p>
       ) : (

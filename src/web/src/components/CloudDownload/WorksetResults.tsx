@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
-import { Accordion, AccordionItem, Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Accordion, AccordionItem } from "@/components/bakaui";
 import { useDetailAccordion, type DetailExpansionRequest } from "@/hooks/useDetailExpansion";
 import type { CleanupRestoreStatus } from "./artifactCleanupApi";
 import { downloadProblemLabel } from "./problemLabels";
@@ -72,7 +73,6 @@ export function CleanupReceipt({
         status === "quarantined" && (
           <Button
             size="sm"
-            variant="flat"
             isLoading={busy}
             isDisabled={busy}
             onPress={() => void restore()}

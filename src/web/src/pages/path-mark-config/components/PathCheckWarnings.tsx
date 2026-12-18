@@ -16,7 +16,7 @@ export default function PathCheckWarnings({ errors, checking, onRetry, onManage 
 
   return (
     <div
-      className="space-y-2 rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm"
+      className="bk-path-warning space-y-2 rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm"
       role="alert"
     >
       <p className="font-medium">{t("pathMarkConfig.pathCheck.title", { count: errors.size })}</p>

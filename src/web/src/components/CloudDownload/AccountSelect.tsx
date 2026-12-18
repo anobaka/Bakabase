@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SelectItem } from "@heroui/react";
-import { Button, Select } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Select } from "@/components/bakaui";
 import type { BaiduAccount } from "@/components/ThirdPartyConfig/platforms/BaiduNetdiskConfig";
 import BApi from "@/sdk/BApi";
 
@@ -55,9 +56,8 @@ export default function AccountSelect({
           >{`${account.name}${account.isDefault ? ` (${t("cloudDownload.account.default")})` : ""}${!account.isLoggedIn ? ` · ${t("cloudDownload.account.loggedOut")}` : ""}`}</SelectItem>
         ))}
       </Select>
-      <Button
+      <Button intent="ghost"
         size="sm"
-        variant="light"
         isDisabled={isDisabled}
         onPress={() => setRevision((current) => current + 1)}
       >

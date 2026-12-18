@@ -116,6 +116,32 @@ describe("filter value surfaces with real HeroUI DOM", () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it("applies the Next selection treatment only in the resource panel", async () => {
+    const choices = (
+      <div className={surfaceClassName}>
+        <SelectableChip isSelected itemKey="selected" label="Selected" />
+        <SelectableChip isSelected={false} itemKey="other" label="Other" />
+        <SelectableChip isDisabled isSelected={false} itemKey="disabled" label="Disabled" />
+      </div>
+    );
+
+    await render(
+      <div className="bk-resource-page">
+        <section data-resource-filter-panel="">{choices}</section>
+        {choices}
+      </div>,
+    );
+    const [selected, other, disabled, outside] =
+      host.querySelectorAll<HTMLElement>("[data-value-option]");
+
+    expect(selected).toHaveAttribute("data-value-selected", "true");
+    expect(other).toHaveAttribute("data-value-selected", "false");
+    expect(disabled).not.toHaveAttribute("data-value-selected");
+    expect(getComputedStyle(selected).opacity).toBe("1");
+    expect(getComputedStyle(other).opacity).toBe("1");
+    expect(getComputedStyle(outside).opacity).not.toBe("1");
+  });
+
   it("keeps disabled options unavailable while the filter's border and target-size styling applies", async () => {
     const onClick = vi.fn();
 

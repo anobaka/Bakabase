@@ -157,6 +157,7 @@ const SortableResourceTab = ({
     >
       <span
         aria-hidden
+        data-resource-tab-marker=""
         className={clsx(
           "shrink-0 rounded-full transition-colors",
           accentColor

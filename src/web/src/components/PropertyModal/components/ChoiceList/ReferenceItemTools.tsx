@@ -6,7 +6,8 @@ import { MdOutlineDragIndicator } from "react-icons/md";
 
 import ReferenceValueUsage from "../ReferenceValueUsage";
 
-import { Button, ColorPicker, Modal, toast } from "@/components/bakaui";
+import { ColorPicker, Modal, toast } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { buildColorValueString } from "@/components/bakaui/components/ColorPicker";
 import colors from "@/components/bakaui/colors";
@@ -83,25 +84,24 @@ export function ReferenceItemActions({
     <div className="flex shrink-0 items-center gap-0.5">
       <ReferenceValueUsage label={label} value={value} />
       <Button
-        isIconOnly
+        iconOnly
         aria-label={visibilityLabel}
         aria-pressed={!!hidden}
-        className={hidden ? "text-warning" : "text-default-400"}
+        className={hidden ? "!text-[var(--bk-warning)]" : "!text-[var(--bk-muted)]"}
+        intent="ghost"
         size="sm"
         title={visibilityLabel}
-        variant="light"
         onPress={onToggleHidden}
       >
         {hidden ? <EyeInvisibleOutlined /> : <EyeOutlined />}
       </Button>
       <Button
-        isIconOnly
+        iconOnly
         aria-label={t("property.referenceEditor.delete")}
-        className="text-default-400 hover:text-danger"
-        color="danger"
+        className="!text-[var(--bk-danger)]"
+        intent="ghost"
         size="sm"
         title={t("property.referenceEditor.delete")}
-        variant="light"
         onPress={async () => {
           let count: number;
 
@@ -116,6 +116,8 @@ export function ReferenceItemActions({
           if (count > 0) {
             createPortal(Modal, {
               defaultVisible: true,
+              useNextActions: true,
+              okProps: { color: "danger", children: t("common.action.delete") },
               size: "sm",
               title: t("property.referenceEditor.deleteReferencedTitle", { count }),
               children: t("property.referenceEditor.deleteReferencedDescription"),

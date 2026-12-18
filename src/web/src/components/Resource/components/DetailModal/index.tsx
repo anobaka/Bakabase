@@ -4,7 +4,9 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocalStorage, useMeasure } from "react-use";
 import dayjs from "dayjs";
 
+import "@/components/bakaui-next/tokens.css";
 import "./index.scss";
+import "./associations.css";
 import { useTranslation } from "react-i18next";
 import {
   AppstoreOutlined,
@@ -42,8 +44,8 @@ import ResourceCover from "@/components/Resource/components/ResourceCover";
 import DataCardAssociationPanel from "@/components/DataCardAssociationPanel";
 
 import type { Resource as ResourceModel } from "@/core/models/Resource";
-import { isResourceScopePreference } from "@/core/models/Resource";
 
+import { isResourceScopePreference } from "@/core/models/Resource";
 import {
   Button,
   ButtonGroup,
@@ -55,6 +57,7 @@ import {
   Tooltip,
   toast,
 } from "@/components/bakaui";
+import { Button as ActionButton } from "@/components/bakaui-next/base";
 
 import type { DestroyableProps } from "@/components/bakaui/types";
 
@@ -69,7 +72,6 @@ import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContext
 import ScopePriorityModal from "@/components/Property/ScopePriority";
 import PlayControl from "@/components/Resource/components/PlayControl";
 import { ResourceDetailPlaybackButton as PlayControlPortal } from "@/components/Resource/components/PlayControl/PlaybackButtons";
-
 import CustomPropertySortModal from "@/components/CustomPropertySortModal";
 import AiTranslateModal from "@/components/Resource/components/DetailModal/AiTranslateModal";
 import ConflictResolutionModal from "@/components/Resource/components/DetailModal/ConflictResolutionModal";
@@ -145,7 +147,7 @@ const DetailCoverSection = ({
   return (
     <div
       ref={measureRef}
-      className="group/detail-cover relative flex w-full items-center justify-center overflow-hidden rounded-xl border border-default-200/70 bg-default-100/35 shadow-sm transition-[height] duration-150"
+      className="bk-detail-cover group/detail-cover relative flex w-full items-center justify-center overflow-hidden rounded-xl border border-default-200/70 bg-default-100/35 shadow-sm transition-[height] duration-150"
       style={{ height: computedHeight }}
     >
       <ResourceCover
@@ -163,11 +165,11 @@ const DetailCoverSection = ({
         }`}
       >
         <Popover
-          classNames={{ content: "border border-default-200/80 shadow-large" }}
+          classNames={{ content: "bk-detail-float" }}
           placement="bottom-start"
           trigger={
             <button
-              className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-black/70 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md transition-colors hover:bg-primary/90"
+              className="bk-cover-manage pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-black/70 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md transition-colors hover:bg-primary/90"
               type="button"
             >
               <PictureOutlined className="text-xs" />
@@ -177,7 +179,11 @@ const DetailCoverSection = ({
           visible={coverEditorOpen}
           onVisibleChange={setCoverEditorOpen}
         >
-          <div className="min-w-[260px] max-w-[360px] p-2">
+          <div
+            className="bk-root bk-detail-popup min-w-[260px] max-w-[360px] p-2"
+            data-bk-density="compact"
+            data-bk-theme="app"
+          >
             <Properties
               columns={1}
               reload={() => onReload({ bustMedia: true })}
@@ -200,6 +206,7 @@ interface Props extends DestroyableProps {
 const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
   const BApi = useResourceApi();
   const analyticsOwner = useResourceOwner();
+
   useResourceEntitySignalRSync();
   const entityKey = resourceSelectionKey({
     id,
@@ -208,6 +215,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
   const storeLikeCount = useResourceEntitiesStore((s) => s.entities[entityKey]?.likeCount);
   const storeSeenInList = useResourceEntitiesStore((s) => s.entities[entityKey]?.seenInList);
   const mediaToken = useResourceMediaToken(entityKey, initialResource);
+
   useEffect(() => {
     trackAnalyticsEvent("resource_opened", {
       source_scope: analyticsOwner && !analyticsOwner.isLocal ? "managed" : "local",
@@ -313,15 +321,17 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
       additionalItems: ResourceAdditionalItem.All,
     });
     const raw = r.data?.[0] as ResourceModel | undefined;
+
     if (!raw) {
       setLoading(false);
+
       return;
     }
 
     // Write raw (unconverted) API data into the normalized entity store BEFORE converting
     // property values in place for DetailModal's local editor components.
     const rawForStore =
-      initialResource?.owner ?? analyticsOwner
+      (initialResource?.owner ?? analyticsOwner)
         ? ({ ...raw, owner: initialResource?.owner ?? analyticsOwner } as ResourceModel)
         : raw;
 
@@ -413,7 +423,8 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                 hidePropertyName
                 columns={1}
                 propertyClassNames={{
-                  value: "text-xl font-bold leading-snug tracking-tight text-foreground",
+                  value:
+                    "bk-detail-title text-xl font-bold leading-snug tracking-tight text-foreground",
                 }}
                 reload={loadResource}
                 resource={resource}
@@ -424,7 +435,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
           );
         case "rating":
           return (
-            <div className="flex min-h-[40px] items-center justify-center rounded-xl border border-default-200/60 bg-default-50/50 px-2 py-1 [&_.rc-rate]:!flex [&_.rc-rate]:!flex-nowrap [&_.rc-rate]:!items-center [&_.rc-rate]:!text-[17px] [&_.rc-rate-star]:!mr-1 [&_.rc-rate-star:last-child]:!mr-0">
+            <div className="bk-detail-stat flex min-h-[40px] items-center justify-center rounded-xl border border-default-200/60 bg-default-50/50 px-2 py-1 [&_.rc-rate]:!flex [&_.rc-rate]:!flex-nowrap [&_.rc-rate]:!items-center [&_.rc-rate]:!text-[17px] [&_.rc-rate-star]:!mr-1 [&_.rc-rate-star:last-child]:!mr-0">
               <Properties
                 hidePropertyName
                 propertyClassNames={{ value: "justify-center" }}
@@ -438,7 +449,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
           );
         case "likeCount":
           return (
-            <div className="flex min-h-[40px] items-center justify-center rounded-xl border border-default-200/60 bg-default-50/50 px-2">
+            <div className="bk-detail-stat flex min-h-[40px] items-center justify-center rounded-xl border border-default-200/60 bg-default-50/50 px-2">
               <DetailLikeCount
                 count={resource.likeCount ?? 0}
                 id={id}
@@ -451,7 +462,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
           );
         case "seenInList":
           return (
-            <div className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-default-200/60 bg-default-50/50 px-3 text-xs text-default-600">
+            <div className="bk-detail-stat flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-default-200/60 bg-default-50/50 px-3 text-xs text-default-600">
               <ListAppearanceIcon seen={!!resource.seenInList} />
               <span className="truncate">
                 {t(resource.seenInList ? "resource.seenInList.yes" : "resource.seenInList.no")}
@@ -463,36 +474,25 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
             <>
               {resource.hasLocalPath && (
                 <Tooltip content={folderAction.label}>
-                  <Button
+                  <ActionButton
                     aria-label={folderAction.label}
-                    color="default"
-                    isIconOnly={!showActionLabels}
+                    iconOnly={!showActionLabels}
+                    intent={isWideSlot ? "secondary" : "ghost"}
                     size="sm"
-                    startContent={
-                      showActionLabels ? <FolderOpenOutlined className="text-base" /> : undefined
-                    }
-                    variant={isWideSlot ? "flat" : "light"}
                     onPress={() => folderAction.open(resource)}
                   >
-                    {showActionLabels ? (
-                      <span>{folderAction.label}</span>
-                    ) : (
-                      <FolderOpenOutlined className="text-base" />
-                    )}
-                  </Button>
+                    <FolderOpenOutlined className="text-base" />
+                    {showActionLabels && <span>{folderAction.label}</span>}
+                  </ActionButton>
                 </Tooltip>
               )}
               {resource.hasChildren && (
                 <Tooltip content={t("common.action.viewChildren")}>
-                  <Button
+                  <ActionButton
                     aria-label={t<string>("common.action.viewChildren")}
-                    color="default"
-                    isIconOnly={!showActionLabels}
+                    iconOnly={!showActionLabels}
+                    intent={isWideSlot ? "secondary" : "ghost"}
                     size="sm"
-                    startContent={
-                      showActionLabels ? <TiFlowChildren className="text-base" /> : undefined
-                    }
-                    variant={isWideSlot ? "flat" : "light"}
                     onPress={() => {
                       createPortal(ChildrenModal, {
                         resourceId: resource.id,
@@ -500,23 +500,19 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                       });
                     }}
                   >
-                    {showActionLabels ? (
-                      <span>{t("common.action.viewChildren")}</span>
-                    ) : (
-                      <TiFlowChildren className="text-base" />
-                    )}
-                  </Button>
+                    <TiFlowChildren className="text-base" />
+                    {showActionLabels && <span>{t("common.action.viewChildren")}</span>}
+                  </ActionButton>
                 </Tooltip>
               )}
               {(resource.dataStates?.length ?? 0) > 0 && (
                 <Tooltip content={t("resource.action.refreshCache.tooltip")}>
-                  <Button
-                    isIconOnly
+                  <ActionButton
+                    iconOnly
                     aria-label={t<string>("resource.action.refreshCache.tooltip")}
-                    color="default"
+                    intent={isWideSlot ? "secondary" : "ghost"}
                     isDisabled={refreshingCache}
                     size="sm"
-                    variant={isWideSlot ? "flat" : "light"}
                     onPress={async () => {
                       setRefreshingCache(true);
                       try {
@@ -536,7 +532,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                     ) : (
                       <ReloadOutlined className="text-base" />
                     )}
-                  </Button>
+                  </ActionButton>
                 </Tooltip>
               )}
               <Tooltip
@@ -544,17 +540,17 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                   hideTimeInfo ? t("common.action.showTimeInfo") : t("common.action.hideTimeInfo")
                 }
               >
-                <Button
-                  isIconOnly
+                <ActionButton
+                  iconOnly
                   aria-label={
                     hideTimeInfo
                       ? t<string>("common.action.showTimeInfo")
                       : t<string>("common.action.hideTimeInfo")
                   }
+                  aria-pressed={!hideTimeInfo}
                   className={hideTimeInfo ? "opacity-50" : undefined}
-                  color={hideTimeInfo ? "default" : "primary"}
+                  intent={isWideSlot ? "secondary" : "ghost"}
                   size="sm"
-                  variant={isWideSlot ? "flat" : "light"}
                   onPress={() => {
                     BApi.options.patchUiOptions({
                       ...uiOptions,
@@ -566,14 +562,14 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                   }}
                 >
                   <MdCalendarMonth className="text-base" />
-                </Button>
+                </ActionButton>
               </Tooltip>
             </>
           );
 
           if (isWideSlot) {
             return (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="bk-detail-actions flex flex-wrap items-center gap-2">
                 <PlayControl PortalComponent={PlayControlPortal} resource={resource} />
                 {secondaryButtons}
               </div>
@@ -581,11 +577,13 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
           }
 
           return (
-            <div className="flex flex-col items-center gap-1.5 rounded-xl border border-default-200/60 bg-default-50/40 p-2">
+            <div className="bk-detail-actions bk-actions-vertical flex flex-col items-center gap-1.5 rounded-xl border border-default-200/60 bg-default-50/40 p-2">
               <div className="flex w-full items-center justify-center">
                 <PlayControl PortalComponent={PlayControlPortal} resource={resource} />
               </div>
-              <div className="flex items-center justify-center gap-1">{secondaryButtons}</div>
+              <div className="flex flex-wrap items-center justify-center gap-1">
+                {secondaryButtons}
+              </div>
             </div>
           );
         }
@@ -636,8 +634,10 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
 
           if (isCompactPlayedAt) {
             return (
-              <Tooltip content={`${t<string>("resource.label.lastPlayedAt")}: ${resource.playedAt}`}>
-                <div className="flex min-h-[40px] items-center justify-between gap-1.5 rounded-xl border border-default-200/60 bg-default-50/50 px-3 text-xs text-default-600">
+              <Tooltip
+                content={`${t<string>("resource.label.lastPlayedAt")}: ${resource.playedAt}`}
+              >
+                <div className="bk-detail-stat flex min-h-[40px] items-center justify-between gap-1.5 rounded-xl border border-default-200/60 bg-default-50/50 px-3 text-xs text-default-600">
                   <span className="flex min-w-0 items-center gap-1.5 tabular-nums">
                     <ClockCircleOutlined className="shrink-0 text-default-400" />
                     <span className="truncate">{formatted}</span>
@@ -649,7 +649,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
           }
 
           return (
-            <div className="flex min-h-[38px] items-center justify-between gap-2 rounded-xl border border-default-200/60 bg-default-50/50 px-3 text-xs text-default-500">
+            <div className="bk-detail-stat flex min-h-[38px] items-center justify-between gap-2 rounded-xl border border-default-200/60 bg-default-50/50 px-3 text-xs text-default-500">
               <span className="flex min-w-0 items-center gap-2">
                 <ClockCircleOutlined className="shrink-0 text-default-400" />
                 <span className="shrink-0">{t<string>("resource.label.lastPlayedAt")}</span>
@@ -682,7 +682,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
 
           return (
             <section className="flex min-w-0 flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-default-200/60 pb-2">
+              <div className="bk-properties-header flex flex-wrap items-center justify-between gap-2 border-b border-default-200/60 pb-2">
                 <h3 className="text-sm font-semibold text-default-700">
                   {t<string>("resource.detail.customProperties")}
                 </h3>
@@ -690,10 +690,14 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                   <div className="flex items-center gap-2">
                     <ButtonGroup
                       aria-label={t<string>("resource.detail.customPropertiesColumns")}
+                      className="bk-properties-columns"
                       size="sm"
                     >
                       {columnOptions.map(({ col, icon }) => (
-                        <Tooltip key={col} content={t("resource.detail.columnCount", { count: col })}>
+                        <Tooltip
+                          key={col}
+                          content={t("resource.detail.columnCount", { count: col })}
+                        >
                           <Button
                             isIconOnly
                             aria-label={t<string>("resource.detail.columnCount", { count: col })}
@@ -774,9 +778,14 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
     <Modal
       defaultVisible
       classNames={{
-        base: "max-w-[var(--detail-modal-w)] max-h-[var(--detail-modal-h)] w-[var(--detail-modal-w)] h-[var(--detail-modal-h)]",
-        ...(isMobileViewport ? { header: "px-3 py-2.5", body: "px-3 py-2" } : {}),
+        base: "bk-root bk-resource-detail max-w-[var(--detail-modal-w)] max-h-[var(--detail-modal-h)] w-[var(--detail-modal-w)] h-[var(--detail-modal-h)]",
+        header: isMobileViewport ? "bk-detail-header px-3 py-2.5" : "bk-detail-header",
+        body: isMobileViewport ? "bk-detail-body px-3 py-2" : "bk-detail-body",
+        closeButton: "bk-detail-close",
+        backdrop: "bk-detail-backdrop",
       }}
+      data-bk-density={isCompactViewport ? "compact" : "standard"}
+      data-bk-theme="app"
       footer={false}
       size={"7xl"}
       style={
@@ -795,12 +804,12 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {hasNameBlock && resource ? (
               <>
-                <span className="shrink-0 rounded-md bg-default-100 px-1.5 py-0.5 font-mono text-xs font-normal text-default-500">
+                <span className="bk-detail-id shrink-0 rounded-md bg-default-100 px-1.5 py-0.5 font-mono text-xs font-normal text-default-500">
                   #{resource.id}
                 </span>
                 {resource.path ? (
                   <span
-                    className="truncate font-mono text-xs font-normal text-default-500"
+                    className="bk-detail-path truncate font-mono text-xs font-normal text-default-500"
                     title={resource.path}
                   >
                     {resource.path}
@@ -816,11 +825,12 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
             )}
           </div>
           {/* Right side: Source priority / Conflict / AI translate / Layout / Settings */}
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="bk-detail-tools flex shrink-0 items-center gap-1.5">
             {resource && (
               <Button
                 aria-label={t<string>("resource.scopeOrder.title")}
                 color={hasScopeOrder ? "primary" : "default"}
+                data-scope-override={hasScopeOrder || undefined}
                 isDisabled={!resource.properties}
                 isIconOnly={isCompactViewport}
                 size="sm"
@@ -841,6 +851,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
               <Tooltip content={t("resource.conflict.tooltip", { count: conflictCount })}>
                 <Button
                   isIconOnly
+                  aria-label={t<string>("resource.conflict.tooltip", { count: conflictCount })}
                   color={"warning"}
                   size={"sm"}
                   variant={"light"}
@@ -865,6 +876,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
               <Tooltip content={t("resource.action.aiTranslate.tooltip")}>
                 <Button
                   isIconOnly
+                  aria-label={t<string>("resource.action.aiTranslate.tooltip")}
                   size={"sm"}
                   variant={"light"}
                   onPress={() => {
@@ -879,7 +891,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
               </Tooltip>
             )}
             <Popover
-              classNames={{ content: "border border-default-200/80 shadow-large" }}
+              classNames={{ content: "bk-detail-float" }}
               placement="bottom-end"
               trigger={
                 <Button
@@ -895,7 +907,11 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
               visible={presetMenuOpen}
               onVisibleChange={setPresetMenuOpen}
             >
-              <div className="flex w-72 flex-col gap-2 p-2">
+              <div
+                className="bk-root bk-detail-popup bk-detail-presets flex w-72 flex-col gap-2 p-2"
+                data-bk-density="compact"
+                data-bk-theme="app"
+              >
                 <div className="flex items-center justify-between gap-2 px-1">
                   <span className="text-xs font-medium text-default-500">
                     {t<string>("resource.detailLayout.presetsHeader")}
@@ -936,7 +952,8 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                               <CheckOutlined className="shrink-0 text-xs text-primary" />
                             ) : (
                               <span className="shrink-0 font-mono text-[10px] text-default-400">
-                                {preset.config.modalWidthPercent}%×{preset.config.modalHeightPercent}%
+                                {preset.config.modalWidthPercent}%×
+                                {preset.config.modalHeightPercent}%
                               </span>
                             )}
                           </div>
@@ -950,7 +967,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
                 </div>
                 <div className="border-t border-default-200/70 pt-1.5">
                   <Button
-                    className="w-full justify-start"
+                    className="bk-adjust-layout w-full justify-start"
                     size="sm"
                     startContent={<LayoutOutlined className="text-sm" />}
                     variant="light"
@@ -966,16 +983,26 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
             </Popover>
             <Popover
               shouldCloseOnBlur
+              classNames={{ content: "bk-detail-float" }}
               placement={"left-start"}
               trigger={
-                <Button isIconOnly size={"sm"} variant={"light"}>
+                <Button
+                  isIconOnly
+                  aria-label={t<string>("common.label.settings")}
+                  size={"sm"}
+                  variant={"light"}
+                >
                   <SettingOutlined className={"text-base"} />
                 </Button>
               }
             >
-              <div className="flex flex-col gap-2 p-2">
+              <div
+                className="bk-root bk-detail-popup flex flex-col gap-2 p-2"
+                data-bk-density="compact"
+                data-bk-theme="app"
+              >
                 <Listbox
-                  aria-label="Actions"
+                  aria-label={t<string>("common.label.settings")}
                   onAction={(key) => {
                     switch (key) {
                       case "AdjustPropertyScopePriority": {
@@ -1040,9 +1067,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
         ) : (
           <div
             className={
-              isHeroArrangement
-                ? "relative -mx-2 rounded-xl bg-gradient-to-b from-primary/[0.05] via-transparent to-transparent px-2 pt-1"
-                : undefined
+              isHeroArrangement ? "bk-detail-hero relative -mx-2 rounded-xl px-2 pt-1" : undefined
             }
           >
             <MasonryViewer config={effectiveLayout} renderSection={renderSection} />
@@ -1060,8 +1085,8 @@ export default function OwnedDetailModal(props: Props) {
 
   return (
     <ResourceOwnerProvider
-      source={props.initialResource?.owner ?? inheritedOwner}
       resourceId={props.id}
+      source={props.initialResource?.owner ?? inheritedOwner}
     >
       <DetailModal {...props} />
     </ResourceOwnerProvider>

@@ -4,12 +4,12 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { LuBell } from "react-icons/lu";
-import { Drawer, DrawerBody, DrawerContent, DrawerFooter, DrawerHeader } from "@heroui/react";
 
 import NotificationItem from "./NotificationItem";
 import { groupByDate } from "./groupByDate";
 
-import { Badge, Button, Spinner } from "@/components/bakaui";
+import { Button, Drawer } from "@/components/bakaui-next";
+import { Badge, Spinner } from "@/components/bakaui";
 import { useNotificationsStore } from "@/stores/notifications";
 
 const NotificationCenter: React.FC = () => {
@@ -70,61 +70,57 @@ const NotificationCenter: React.FC = () => {
     <>
       <Badge color="danger" content={unreadCount} isInvisible={unreadCount === 0} size="sm">
         <Button
-          isIconOnly
+          iconOnly
           aria-label={t("notificationCenter.openTooltip")}
-          className="h-8 w-8 min-w-8"
-          color="default"
+          size="sm"
           title={t<string>("notificationCenter.openTooltip")}
-          variant="light"
+          intent="ghost"
           onPress={handleOpen}
         >
           <LuBell aria-hidden size={16} />
         </Button>
       </Badge>
 
-      <Drawer isOpen={isOpen} placement="right" size="md" onClose={() => setIsOpen(false)}>
-        <DrawerContent>
-          <DrawerHeader className="flex flex-col gap-1">
-            {t("notificationCenter.title")}
-          </DrawerHeader>
-          <DrawerBody>
-            {loading && !loaded ? (
-              <div className="flex justify-center items-center h-full">
-                <Spinner size="lg" />
+      <Drawer
+        isOpen={isOpen}
+        title={t("notificationCenter.title")}
+        onClose={() => setIsOpen(false)}
+        footer={
+          items.length > 0 && (
+            <Button size="sm" intent="ghost" onPress={() => void clearRead()}>
+              {t("notificationCenter.clearRead")}
+            </Button>
+          )
+        }
+      >
+        {loading && !loaded ? (
+          <div className="flex justify-center items-center h-full">
+            <Spinner size="lg" />
+          </div>
+        ) : items.length === 0 ? (
+          <div className="flex justify-center items-center h-full text-default-500">
+            {t("notificationCenter.empty")}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {groups.map((g) => (
+              <div key={g.key} className="flex flex-col gap-1">
+                <div className="text-xs text-default-500 px-1">
+                  {t(`notificationCenter.group.${g.key}`)}
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  {g.items.map((n) => (
+                    <NotificationItem
+                      key={n.id}
+                      notification={n}
+                      onClick={() => openNotification(n)}
+                    />
+                  ))}
+                </div>
               </div>
-            ) : items.length === 0 ? (
-              <div className="flex justify-center items-center h-full text-default-500">
-                {t("notificationCenter.empty")}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-4">
-                {groups.map((g) => (
-                  <div key={g.key} className="flex flex-col gap-1">
-                    <div className="text-xs text-default-500 px-1">
-                      {t(`notificationCenter.group.${g.key}`)}
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                      {g.items.map((n) => (
-                        <NotificationItem
-                          key={n.id}
-                          notification={n}
-                          onClick={() => openNotification(n)}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </DrawerBody>
-          {items.length > 0 && (
-            <DrawerFooter className="flex gap-2 justify-end">
-              <Button size="sm" variant="light" onPress={() => void clearRead()}>
-                {t("notificationCenter.clearRead")}
-              </Button>
-            </DrawerFooter>
-          )}
-        </DrawerContent>
+            ))}
+          </div>
+        )}
       </Drawer>
     </>
   );

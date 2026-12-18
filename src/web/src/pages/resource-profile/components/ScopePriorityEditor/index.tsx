@@ -10,7 +10,8 @@ import { AiOutlineDown, AiOutlinePlus, AiOutlineUndo } from "react-icons/ai";
 import ScopePriorityList, {
   scopeLabel,
 } from "@/components/Property/ScopePriority/ScopePriorityList";
-import { Button } from "@/components/bakaui";
+import { menuSlots } from "@/components/bakaui/menuSlots";
+import { Button } from "@/components/bakaui-next/base";
 
 type Props = {
   value: PropertyValueScope[] | null;
@@ -49,6 +50,7 @@ export default function ScopePriorityEditor({
         )}
       </div>
       <Popover
+        classNames={menuSlots()}
         isOpen={open}
         placement="bottom-end"
         onOpenChange={(next) => {
@@ -60,7 +62,7 @@ export default function ScopePriorityEditor({
             endContent={<AiOutlineDown className="text-xs" />}
             isDisabled={isDisabled}
             size="sm"
-            variant="light"
+            intent="ghost"
           >
             {t<string>(
               isCustom
@@ -81,11 +83,10 @@ export default function ScopePriorityEditor({
           </div>
           {!isCustom && (
             <Button
-              className="mt-3"
-              color="primary"
+              className="!mt-3"
+              intent="primary"
               isDisabled={isDisabled}
               size="sm"
-              variant="flat"
               onPress={() => onChange([...availableScopes])}
             >
               {t<string>("resourceProfile.scopePriority.useCustomOrder")}
@@ -99,7 +100,7 @@ export default function ScopePriorityEditor({
                   isDisabled={isDisabled}
                   size="sm"
                   startContent={<AiOutlinePlus />}
-                  variant="light"
+                  intent="ghost"
                   onPress={() => onChange([...scopes, scope])}
                 >
                   {scopeLabel(scope, t)}
@@ -109,11 +110,11 @@ export default function ScopePriorityEditor({
           )}
           {isCustom && (
             <Button
-              className="mt-3 justify-start"
+              className="!mt-3 !justify-start"
               isDisabled={isDisabled}
               size="sm"
               startContent={<AiOutlineUndo />}
-              variant="light"
+              intent="ghost"
               onPress={() => {
                 onChange(null);
                 setOpen(false);

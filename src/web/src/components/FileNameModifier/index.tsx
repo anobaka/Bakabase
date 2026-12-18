@@ -30,7 +30,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 
-import { Button, Textarea, Modal, Checkbox, Chip } from "../bakaui";
+import { Textarea, Modal, Chip } from "../bakaui";
 
 import SortableOperationCard from "./SortableOperationCard";
 import PreviewList from "./PreviewList";
@@ -38,6 +38,7 @@ import { getDroppedPaths } from "./droppedPaths";
 import { normalizeFilePaths, useFileNameModifier } from "./useFileNameModifier";
 import { detectCommonPrefix } from "./utils";
 
+import { Button, Checkbox } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { FileSystemSelectorModal } from "@/components/FileSystemSelector";
 import { EDITOR_SEED_STORAGE_KEY } from "@/components/Workflow/CanvasEditor/templates";
@@ -223,9 +224,9 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
   };
 
   return (
-    <div className="flex h-full min-h-[34rem] min-w-0 flex-col gap-4">
+    <div className="bk-name-modifier flex h-full min-h-[34rem] min-w-0 flex-col gap-4">
       <div
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3 transition-colors ${isDraggingPaths ? "border-primary bg-primary/10" : "border-transparent bg-default-50"}`}
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3 transition-colors ${isDraggingPaths ? "border-primary bg-primary/10" : "border-default-200 bg-default-50"}`}
         data-testid="file-name-modifier-drop-zone"
         onDragEnter={(event) => {
           if (!modifying && acceptsPathDrop(event.dataTransfer.types)) setIsDraggingPaths(true);
@@ -279,20 +280,18 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
-            color="primary"
             isDisabled={modifying}
             size="sm"
             startContent={<AiOutlineFolderAdd aria-hidden className="text-base" />}
-            variant="flat"
             onPress={addPaths}
           >
             {t<string>("FileNameModifier.AddFromFileSystem")}
           </Button>
           <Button
+            intent="ghost"
             isDisabled={modifying || editingPaths}
             size="sm"
             startContent={<AiOutlineEdit aria-hidden />}
-            variant="light"
             onPress={() => setPathDraft(filePaths.join("\n"))}
           >
             {t<string>("FileNameModifier.EditFileList")}
@@ -302,7 +301,7 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
       {editingPaths && (
         <section
           aria-label={t<string>("FileNameModifier.EditFileList")}
-          className="rounded-xl bg-default-50 p-4"
+          className="bk-page-surface rounded-xl bg-default-50 p-4"
         >
           <Textarea
             aria-label={t<string>("FileNameModifier.FilePathsTextarea")}
@@ -316,7 +315,7 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
           />
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
-              color="primary"
+              intent="primary"
               size="sm"
               onPress={() => {
                 setFilePaths(normalizeFilePaths(pathDraft.split("\n")));
@@ -328,7 +327,6 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
             </Button>
             <Button
               size="sm"
-              variant="flat"
               onPress={() =>
                 setPathDraft((value) =>
                   [...new Set(normalizeFilePaths((value ?? "").split("\n")))].join("\n"),
@@ -337,16 +335,16 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
             >
               {t<string>("FileNameModifier.Deduplicate")}
             </Button>
-            <Button size="sm" variant="light" onPress={() => setPathDraft(undefined)}>
+            <Button intent="ghost" size="sm" onPress={() => setPathDraft(undefined)}>
               {t<string>("FileNameModifier.Cancel")}
             </Button>
           </div>
         </section>
       )}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-[minmax(20rem,23rem)_minmax(0,1fr)]">
+      <div className="bk-name-panels grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-[minmax(20rem,23rem)_minmax(0,1fr)]">
         <section
           aria-label={t<string>("FileNameModifier.OperationsList")}
-          className="flex min-h-0 min-w-0 flex-col"
+          className="bk-page-surface flex min-h-0 min-w-0 flex-col p-3"
         >
           <div className="flex items-center justify-between gap-2 pb-3">
             <div>
@@ -356,11 +354,10 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
               <p className="mt-1 text-xs text-default-500">{t<string>(k("rules.orderHint"))}</p>
             </div>
             <Button
-              isIconOnly
+              iconOnly
               aria-label={t<string>("FileNameModifier.AddOperation")}
               isDisabled={modifying}
               size="sm"
-              variant="flat"
               onPress={addOperation}
             >
               <AiOutlinePlus aria-hidden />
@@ -373,7 +370,7 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
                 <p className="text-sm text-default-500">
                   {t<string>("FileNameModifier.EmptyOperationsHint")}
                 </p>
-                <Button color="primary" size="sm" variant="flat" onPress={addOperation}>
+                <Button size="sm" onPress={addOperation}>
                   {t<string>("FileNameModifier.AddFirstOperation")}
                 </Button>
               </div>
@@ -415,11 +412,11 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
             )}
             {operations.length > 0 && (
               <Button
-                className="w-full"
+                className="bk-name-add"
+                intent="ghost"
                 isDisabled={modifying}
                 size="sm"
                 startContent={<AiOutlinePlus aria-hidden />}
-                variant="light"
                 onPress={addOperation}
               >
                 {t<string>("FileNameModifier.AddOperation")}
@@ -427,11 +424,11 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
             )}
           </div>
           <Button
-            className="mt-2 shrink-0 justify-start"
+            className="bk-name-workflow"
+            intent="ghost"
             isDisabled={modifying || operations.length === 0 || hasInvalidOperations}
             size="sm"
             startContent={<AiOutlinePartition aria-hidden />}
-            variant="light"
             onPress={() => {
               sessionStorage.setItem(
                 EDITOR_SEED_STORAGE_KEY,
@@ -458,7 +455,7 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
         </section>
         <section
           aria-label={t<string>("FileNameModifier.PreviewResults")}
-          className="flex min-h-[20rem] min-w-0 flex-col overflow-hidden rounded-xl bg-default-50/50"
+          className="bk-page-surface flex min-h-[20rem] min-w-0 flex-col overflow-hidden rounded-xl bg-default-50/50"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-3">
             <div>
@@ -470,15 +467,16 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Checkbox isSelected={onlyChanges} size="sm" onValueChange={setOnlyChanges}>
+              <Checkbox isSelected={onlyChanges} onValueChange={setOnlyChanges}>
                 {t<string>(k("preview.onlyChanges"))}
               </Checkbox>
-              <Checkbox isSelected={showFullPaths} size="sm" onValueChange={setShowFullPaths}>
+              <Checkbox isSelected={showFullPaths} onValueChange={setShowFullPaths}>
                 {t<string>(k("preview.fullPaths"))}
               </Checkbox>
               <Button
-                isIconOnly
+                iconOnly
                 aria-label={t<string>(k("preview.refresh"))}
+                intent="ghost"
                 isDisabled={
                   modifying ||
                   hasInvalidOperations ||
@@ -486,7 +484,6 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
                   operations.length === 0
                 }
                 size="sm"
-                variant="light"
                 onPress={refreshPreview}
               >
                 <AiOutlineReload aria-hidden className="text-base" />
@@ -504,7 +501,7 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
         </section>
       </div>
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-default-100 pt-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-56 grow">
           <p
             className={`text-sm ${hasInvalidOperations || error ? "text-danger" : "text-default-600"}`}
             role={error ? "alert" : "status"}
@@ -516,11 +513,11 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
         <div className="flex flex-wrap gap-2">
           {lastFilePaths && (
             <Button
+              intent="ghost"
               isDisabled={modifying || editingPaths}
               size="sm"
               startContent={<AiOutlineUndo aria-hidden />}
               title={t<string>(k("files.restoreHint"))}
-              variant="light"
               onPress={() => {
                 setFilePaths(lastFilePaths);
                 setLastFilePaths(null);
@@ -530,7 +527,7 @@ const FileNameModifier = ({ initialFilePaths = [] }: Props) => {
             </Button>
           )}
           <Button
-            color="primary"
+            intent="primary"
             isDisabled={!canExecute || editingPaths}
             isLoading={modifying}
             startContent={<AiOutlineCheckCircle aria-hidden />}

@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { ALL_SECTIONS, SECTION_HEIGHT_BEHAVIOR } from "./defaultLayout";
 import { anchorToCell, clampSpan, colUnitFor, packDesigner, settleLayout } from "./masonry";
 
+import { menuSlots } from "@/components/bakaui/menuSlots";
 import Tooltip from "@/components/bakaui/components/Tooltip";
 
 // Square designer grid: row height = column width. Keeps colSpan and
@@ -653,7 +654,7 @@ function AddBlockAffordance({
 
   return (
     <div className="absolute z-30" style={{ left, top, width: colUnit, height: rowUnit }}>
-      <Popover placement="bottom">
+      <Popover classNames={menuSlots()} placement="bottom">
         <PopoverTrigger>
           <button
             aria-label={t<string>("resource.detailLayout.addSection")}

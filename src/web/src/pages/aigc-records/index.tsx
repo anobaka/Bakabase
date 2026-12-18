@@ -12,8 +12,6 @@ import { useTranslation } from "react-i18next";
 import {
   Accordion,
   AccordionItem,
-  Button,
-  Chip,
   Table,
   TableBody,
   TableCell,
@@ -23,7 +21,10 @@ import {
 } from "@heroui/react";
 import { AiOutlineDelete, AiOutlineFolderOpen, AiOutlineStop } from "react-icons/ai";
 
-import { Select, toast } from "@/components/bakaui";
+import { PageHeader } from "@/components/bakaui-next/workspace";
+import { Button, Chip } from "@/components/bakaui-next/base";
+import { toast } from "@/components/bakaui";
+import { Select } from "@/components/bakaui-next/advanced/Select";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import ConfirmModal from "@/components/ConfirmModal";
 import { selectTasks, useBTasksStore } from "@/stores/bTasks";
@@ -33,13 +34,13 @@ type Run = BakabaseModulesAIModelsDbAigcGenerationRunDbModel;
 type Artifact = BakabaseModulesAIModelsDbAigcArtifactDbModel;
 type Generator = BakabaseModulesAIModelsDbAigcGeneratorDbModel;
 
-const STATUS_COLORS: Record<number, "default" | "primary" | "success" | "danger" | "warning"> = {
-  1: "default", // Pending
-  2: "primary", // Running
+const STATUS_TONES: Record<number, "neutral" | "accent" | "success" | "danger" | "warning"> = {
+  1: "neutral", // Pending
+  2: "accent", // Running
   3: "success", // Succeeded
   4: "danger", // Failed
   5: "warning", // Imported
-  6: "default", // Cancelled
+  6: "neutral", // Cancelled
 };
 
 const RUN_STATUS_PENDING = 1;
@@ -165,28 +166,36 @@ const AigcRecordsPage = () => {
   };
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold">{t<string>("aigc.records.title")}</h1>
-        <div className="w-64">
-          <Select
-            dataSource={[
-              { label: t<string>("aigc.records.allConfigs"), value: "" },
-              ...generators.map((g) => ({ label: g.name, value: String(g.id) })),
-            ]}
-            label={t<string>("aigc.records.filterByConfig")}
-            selectedKeys={filterGeneratorId ? [String(filterGeneratorId)] : []}
-            size="sm"
-            onSelectionChange={(keys) => {
-              const v = Array.from(keys)[0];
-
-              setFilterGeneratorId(v ? Number(v) : null);
-            }}
-          />
-        </div>
-      </div>
+    <div className="bk-page flex min-w-0 flex-col gap-4">
+      <PageHeader
+        actions={
+          <div className="w-64 max-w-full min-w-0">
+            <Select
+              clearable
+              label={t<string>("aigc.records.filterByConfig")}
+              options={[
+                { label: t<string>("aigc.records.allConfigs"), value: "all" },
+                ...generators.map((g) => ({ label: g.name, value: String(g.id) })),
+              ]}
+              placeholder={t<string>("aigc.records.allConfigs")}
+              value={filterGeneratorId != null ? String(filterGeneratorId) : ""}
+              onValueChange={(v) => {
+                setFilterGeneratorId(v && v !== "all" ? Number(v) : null);
+              }}
+            />
+          </div>
+        }
+        icon="ai"
+        title={t<string>("aigc.records.title")}
+      />
 
       <Accordion
+        className="px-0"
+        itemClasses={{
+          base: "bk-page-surface min-w-0 shadow-none",
+          titleWrapper: "min-w-0",
+          content: "min-w-0",
+        }}
         variant="splitted"
         onSelectionChange={(keys) => {
           if (keys === "all") return;
@@ -219,30 +228,28 @@ const AigcRecordsPage = () => {
                   >
                     {isStoppable(r.status) && (
                       <Button
-                        isIconOnly
-                        color="warning"
+                        iconOnly
+                        aria-label={t<string>("aigc.records.stopRun")}
+                        intent="ghost"
                         size="sm"
                         title={t<string>("aigc.records.stopRun")}
-                        variant="light"
                         onPress={() => handleStopRun(r.id)}
                       >
-                        <AiOutlineStop className="text-lg" />
+                        <AiOutlineStop className="text-lg text-[var(--bk-warning)]" />
                       </Button>
                     )}
                     <Button
-                      isIconOnly
-                      color="danger"
+                      iconOnly
+                      aria-label={t<string>("aigc.records.deleteRun")}
+                      intent="danger"
                       size="sm"
                       title={t<string>("aigc.records.deleteRun")}
-                      variant="light"
                       onPress={() => handleDeleteRun(r.id)}
                     >
                       <AiOutlineDelete className="text-lg" />
                     </Button>
                   </div>
-                  <Chip color={STATUS_COLORS[r.status] ?? "default"} size="sm" variant="dot">
-                    {tStatus(r.status)}
-                  </Chip>
+                  <Chip tone={STATUS_TONES[r.status] ?? "neutral"}>{tStatus(r.status)}</Chip>
                   <span className="text-sm text-default-500">{generatorName(r.generatorId)}</span>
                   {r.createdAt && (
                     <span className="text-xs text-default-400">
@@ -250,21 +257,32 @@ const AigcRecordsPage = () => {
                     </span>
                   )}
                   {r.errorMessage && (
-                    <span className="text-xs text-danger truncate max-w-md">{r.errorMessage}</span>
+                    <span className="text-xs text-danger truncate min-w-0 max-w-md">
+                      {r.errorMessage}
+                    </span>
                   )}
                 </div>
               }
             >
-              <div className="flex flex-col gap-3">
+              <div className="flex min-w-0 flex-col gap-3">
                 {r.prompt && (
                   <div>
                     <div className="text-xs text-default-400">
                       {t<string>("aigc.records.prompt")}
                     </div>
-                    <div className="text-sm whitespace-pre-wrap">{r.prompt}</div>
+                    <div className="text-sm whitespace-pre-wrap break-words">{r.prompt}</div>
                   </div>
                 )}
-                <Table removeWrapper aria-label={`artifacts for run ${r.id}`}>
+                <Table
+                  removeWrapper
+                  aria-label={`artifacts for run ${r.id}`}
+                  classNames={{
+                    base: "min-w-0 overflow-x-auto",
+                    thead: "max-sm:sr-only",
+                    tr: "max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:items-center",
+                    td: "max-sm:px-1",
+                  }}
+                >
                   <TableHeader>
                     <TableColumn>#</TableColumn>
                     <TableColumn>{t<string>("aigc.records.path")}</TableColumn>
@@ -276,12 +294,13 @@ const AigcRecordsPage = () => {
                       <TableRow key={a.id}>
                         <TableCell>{a.ordinalInRun}</TableCell>
                         <TableCell>
-                          <div className="flex items-center gap-1">
+                          <div className="flex min-w-0 items-center gap-1 sm:min-w-48">
                             <Button
-                              isIconOnly
+                              iconOnly
+                              aria-label={t<string>("aigc.records.openArtifact")}
+                              intent="ghost"
                               size="sm"
                               title={t<string>("aigc.records.openArtifact")}
-                              variant="light"
                               onPress={async () => {
                                 const rsp = await BApi.aigc.openAigcArtifact(a.id);
 
@@ -293,13 +312,15 @@ const AigcRecordsPage = () => {
                             <span className="font-mono text-xs break-all">{a.relativePath}</span>
                           </div>
                         </TableCell>
-                        <TableCell>{a.resourceId ? `#${a.resourceId}` : "-"}</TableCell>
+                        <TableCell>
+                          <span className="sm:hidden">{t<string>("aigc.records.resource")} </span>
+                          {a.resourceId ? `#${a.resourceId}` : "-"}
+                        </TableCell>
                         <TableCell>
                           <Button
-                            color="danger"
+                            intent="danger"
                             size="sm"
                             startContent={<AiOutlineDelete />}
-                            variant="flat"
                             onPress={() => handleDeleteArtifact(r.id, a.id)}
                           >
                             {t<string>("common.action.delete")}

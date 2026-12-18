@@ -100,6 +100,25 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("sync with another device", () => {
+  it("keeps the wizard in the dialog theme and preserves the peer when going back", async () => {
+    const onClose = open();
+
+    await pick("node-new");
+    const dialog = screen.getByRole("dialog");
+
+    expect(dialog).toHaveClass("bk-root", "bk-workspace");
+    expect(dialog).toHaveAttribute("data-bk-theme", "app");
+    expect(dialog).toHaveAttribute("data-bk-density", "standard");
+    fireEvent.click(screen.getByRole("button", { name: "dataSync.wizard.back" }));
+    expect(option("node-new")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByTestId("data-sync-wizard-by-address"));
+    expect(option("node-new")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("data-sync-wizard-next")).toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dataSyncApi.createLink).not.toHaveBeenCalled();
+    expect(dataSyncApi.setSharing).not.toHaveBeenCalled();
+  });
+
   it("asks inside the dialog, keeps the keyboard there, and tells the page what came of it", async () => {
     vi.mocked(dataSyncApi.createLink).mockResolvedValue({
       link: link(20, "node-new", "New PC", { state: DataSyncLinkState.AwaitingAccess }),

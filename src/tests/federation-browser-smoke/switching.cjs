@@ -391,7 +391,9 @@ module.exports = async function serverSwitching({ browser, config, artifacts }) 
     assert.equal(await row.count(), 1);
     // Controlled by what B answers: it turns on once the write has succeeded and been re-read.
     const pushMark = frameSequence;
-    await row.getByRole('switch', { checked: false }).click();
+    // React Aria keeps the native input visually hidden. Click the visible,
+    // associated label, while checking the actual switch state before and after.
+    await row.locator('label').filter({ has: win.getByRole('switch', { checked: false }) }).click();
     await row.getByRole('switch', { checked: true }).waitFor();
     await until(() => settingsOf(source), settings => settings.allowLiveTranscode === true, 'B to allow live transcoding');
     const write = forwardedSince(controlMark, pairedDevice)

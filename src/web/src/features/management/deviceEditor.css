@@ -1,0 +1,29 @@
+.bk-root .bk-device-editor {
+  overflow-wrap: anywhere;
+  color: var(--bk-text);
+}
+.bk-root .bk-btn.bk-device-edit {
+  max-width: 100%;
+  font-size: var(--bk-caption);
+  color: var(--bk-violet);
+}
+.bk-root :is(.bk-device-editor, .bk-device-colors) .bk-btn {
+  max-width: 100%;
+  min-height: var(--bk-size);
+  height: auto;
+  padding-block: var(--bk-step-1);
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bk-root .bk-device-colors .bk-device-swatch {
+  width: 48px;
+  height: var(--bk-height);
+  background: var(--bk-raised);
+  border: 1px solid var(--bk-field-border);
+  border-radius: var(--bk-radius);
+}
+.bk-root .bk-device-swatch:focus-visible {
+  outline: 2px solid var(--bk-focus);
+  outline-offset: 2px;
+}

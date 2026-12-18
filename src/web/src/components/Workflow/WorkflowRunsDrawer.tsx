@@ -4,7 +4,6 @@ import type { components } from "@/sdk/BApi2";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Drawer, DrawerBody, DrawerContent, DrawerFooter, DrawerHeader } from "@heroui/react";
 
 import { activityDisplayName } from "./displayNames";
 import RenamePlanPanel from "./RenamePlanPanel";
@@ -12,7 +11,10 @@ import ResumeRunModal from "./ResumeRunModal";
 import WorkflowStepCounts from "./WorkflowStepCounts";
 
 import BApi from "@/sdk/BApi";
-import { Button, Chip, Pagination, Spinner } from "@/components/bakaui";
+import { Chip, Pagination, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
+import { Drawer } from "@/components/bakaui-next/advanced/Drawer";
+import { BakaUIProvider } from "@/components/bakaui-next/provider";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { WorkflowRunStatus, WorkflowRunStatusLabel } from "@/sdk/constants";
 import WorkflowNodeMetadata from "./WorkflowNodeMetadata";
@@ -108,8 +110,8 @@ const ScopedWorkflowRunsDrawer: React.FC<Props> = ({
   onOpenRun,
   readOnly = false,
 }) => {
-  const { t } = useTranslation();
-  const { createPortal } = useBakabaseContext();
+  const { t, i18n } = useTranslation();
+  const { createPortal, isDarkMode } = useBakabaseContext();
   const [runs, setRuns] = useState<RunVm[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -194,7 +196,7 @@ const ScopedWorkflowRunsDrawer: React.FC<Props> = ({
         <div className="space-y-2 text-sm text-danger" role="alert">
           <p>{t<string>("workflow.runs.loadFailed")}</p>
           <p className="break-words">{loadError}</p>
-          <Button size="sm" variant="flat" isLoading={loading} onPress={() => void load()}>
+          <Button size="sm" isLoading={loading} onPress={() => void load()}>
             {t<string>("common.action.retry")}
           </Button>
         </div>
@@ -234,12 +236,9 @@ const ScopedWorkflowRunsDrawer: React.FC<Props> = ({
                   <ExecutionTiming startedAt={r.startedAt} completedAt={r.completedAt} />
                   {onOpenRun && (
                     <Button
-                      className="ml-auto"
+                      className="!ml-auto"
                       size="sm"
-                      variant="flat"
-                      color={
-                        !readOnly && status === WorkflowRunStatus.Waiting ? "secondary" : "default"
-                      }
+                      intent={!readOnly && status === WorkflowRunStatus.Waiting ? "primary" : "secondary"}
                       onPress={() =>
                         onOpenRun(r.id, !readOnly && status === WorkflowRunStatus.Waiting)
                       }
@@ -254,10 +253,9 @@ const ScopedWorkflowRunsDrawer: React.FC<Props> = ({
                   )}
                   {!onOpenRun && !readOnly && status === WorkflowRunStatus.Waiting && (
                     <Button
-                      className="ml-auto"
-                      color="secondary"
+                      className="!ml-auto"
+                      intent="primary"
                       size="sm"
-                      variant="flat"
                       onPress={() =>
                         createPortal(ResumeRunModal, {
                           runId: r.id,
@@ -277,9 +275,9 @@ const ScopedWorkflowRunsDrawer: React.FC<Props> = ({
                     triggerKind ?? "",
                   ) && (
                     <Button
-                      className="ml-auto"
+                      className="!ml-auto"
                       size="sm"
-                      variant="light"
+                      intent="ghost"
                       onPress={() =>
                         // A finished run's plan is the confirm surface (interactive);
                         // anything still moving — or already dead — is only a record.
@@ -370,7 +368,7 @@ const ScopedWorkflowRunsDrawer: React.FC<Props> = ({
       <section className="space-y-3" aria-label={workflowName}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-medium">{workflowName}</h3>
-          <Button variant="light" size="sm" onPress={onClose}>
+          <Button intent="ghost" size="sm" onPress={onClose}>
             {t("acquisition.plan.diagnostics.backToRun")}
           </Button>
         </div>
@@ -379,17 +377,25 @@ const ScopedWorkflowRunsDrawer: React.FC<Props> = ({
       </section>
     ) : null;
 
+  // Embedded workflow browsers can be mounted by a portal outside the page provider.
   return (
-    <Drawer isOpen={isOpen} placement="right" size="lg" onClose={onClose}>
-      <DrawerContent>
-        <DrawerHeader className="flex flex-col gap-1">
-          <span>{t<string>("workflow.runs.title")}</span>
-          <span className="text-xs text-default-500 font-normal">{workflowName}</span>
-        </DrawerHeader>
-        <DrawerBody>{content}</DrawerBody>
-        {pagination && <DrawerFooter className="justify-center">{pagination}</DrawerFooter>}
-      </DrawerContent>
-    </Drawer>
+    <BakaUIProvider
+      inheritHeroUI
+      className="bk-workspace contents"
+      locale={i18n?.language?.startsWith("en") ? "en" : "cn"}
+      theme={isDarkMode ? "dark" : "light"}
+    >
+      <Drawer
+        description={workflowName}
+        footer={pagination && <div className="flex w-full justify-center">{pagination}</div>}
+        isOpen={isOpen}
+        size="lg"
+        title={t<string>("workflow.runs.title")}
+        onClose={onClose}
+      >
+        {content}
+      </Drawer>
+    </BakaUIProvider>
   );
 };
 

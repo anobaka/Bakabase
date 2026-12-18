@@ -32,6 +32,7 @@ const AddMarkDropdown = ({ onSelect }: Props) => {
     >
       <DropdownTrigger>
         <Button
+          className="bk-mark-add"
           color="primary"
           size="sm"
           variant="flat"

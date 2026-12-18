@@ -1,3 +1,4 @@
+import type * as HeroUI from "@heroui/react";
 import type * as ReactI18next from "react-i18next";
 import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -45,10 +46,11 @@ vi.mock("../RenamePlanPanel", () => ({ default: () => null }));
 vi.mock("@/components/CloudDownload/artifactCleanupApi", () => ({
   restoreCleanupReceipt: api.restore,
 }));
-vi.mock("@heroui/react", () => {
+vi.mock("@heroui/react", async (importOriginal) => {
   const Frame = ({ children }: { children: React.ReactNode }) => <div>{children}</div>;
 
   return {
+    ...(await importOriginal<typeof HeroUI>()),
     Drawer: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) =>
       isOpen ? <div>{children}</div> : null,
     DrawerBody: Frame,

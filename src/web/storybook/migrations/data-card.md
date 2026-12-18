@@ -1,0 +1,18 @@
+# Data cards · [#1779](https://github.com/anobaka/Bakabase/issues/1779)
+
+Baseline `9e06310ca`. Open `#/data-card` using a disposable server with 20 cards, multiple types, distinct identity values and a header template. Compare the same results and open dialogs at 1920, 390 and 320 px. Test a second type without a template, a duplicate identity and an initial-data preview with both new and existing entries. Repeat the association actions from resource details.
+
+The existing modal still owns async confirmation, dismissal, refs, disabled actions and validation. Use `useNextActions` for standard footers. Preserve specialized fields and multi-step forms when the Next controls do not support their behavior.
+
+| Surface | Migrated behavior and retained components | Verification |
+| --- | --- | --- |
+| Main list | Separate keyboard button for type selection, editable type, template, tablet layout, card search and creation, initial data, card count, per-card actions and destructive controls | 20 sample cards, narrow layout, Enter search reduced to 4. Switching types displays both a defined template and the default list of fields. |
+| Type editor | Next Input, property token buttons, checkboxes, match mode radio group, preview chips and actions. Keep the common property selector and multiline editor with selection and insertion semantics. | New and existing type, nested picker, identity subset and write options. Submitted type payload captured locally. |
+| Display template | Next number inputs and actions. The grid uses its own rendered bounds to calculate pointer coordinates. Retains visibility flags during drag or resize, rejects overlap, and shows the selected property with all operations even on narrow cells. | 6 and 12 columns, drag and resize, remove and place, hidden labels, hidden empty values and overlap tests. |
+| New and existing card | Retain PropertyValueRenderer and template ordering. Stack editors on small screens. Next duplicate warning actions and footer, duplicate submission remains disabled. | New and changed value payloads intercepted. Duplicate branch switched to card 102 and re-enabled confirmation at 320 and 390. |
+| Initial data | Next checkboxes, resource-only warning, nullable fields, loading and estimate, zero-result blocking | Zero rows in populated service preview. Positive, changed and zero estimates in mocks, with no creation on the server. |
+| Confirmations | Standard legacy modal lifecycle with useNextActions. Single-card, all-cards-in-type and type deletion preserve separate confirmation text and callbacks. | Each action was inspected as a danger button with computed background rgb(187, 24, 61). No deletion performed. |
+| Association and resource search | Keep original multi-expand accordion, grouping, resource owner and search hooks. Separate type actions from the accordion trigger. Show card actions without hover. | Opened type editor, template and card editor from resource details. Expanded both groups. Opened search confirmation. Direct list search reached a new filtered resource tab with local simulation of saved search. |
+| Scope and layout | Tokenized styles below .bk-root. Native data card CSS has explicit class names. Portal actions opt in without a second provider. | All 29 dialogs and views in scope and no page or HTTP errors. At rest the 390 and 320 dialogs have four pixels of horizontal margin on each side. The 12-column scene no longer has internal horizontal overflow. |
+
+Pointer checks used Chromium. Saving and submission assertions used intercepted payloads. The live disposable server supplied card values and search results. No real collection deletion, physical touchscreen or long-running generation job was used.

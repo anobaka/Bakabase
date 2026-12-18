@@ -28,6 +28,7 @@ import TaskList from "./TaskList";
 import { getKnownMoveReasonCode, useMoveReasonText, useMoveText } from "./messages";
 import { clampGeometry, groupDestinations, parseMovePayload, reorderDestinations } from "./utils";
 
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Checkbox, Chip } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import {
@@ -227,13 +228,11 @@ function DestinationRow({
             normalizedMovePath(destination.path).split("/").at(-1) ||
             destination.path}
         </strong>
-        <Button
-          isIconOnly
+        <ActionButton intent="ghost" iconOnly
           aria-label={text("openFolder")}
           size="sm"
           title={text("openFolder")}
           type="button"
-          variant="light"
           onPress={() => {
             void BApi.tool
               .openFileOrDirectory({ path: destination.path })
@@ -241,18 +240,16 @@ function DestinationRow({
           }}
         >
           <FolderOpenOutlined />
-        </Button>
-        <Button
-          isIconOnly
+        </ActionButton>
+        <ActionButton intent="ghost" iconOnly
           aria-label={text("copyPath")}
           size="sm"
           title={text("copyPath")}
           type="button"
-          variant="light"
           onPress={copy}
         >
           <CopyOutlined />
-        </Button>
+        </ActionButton>
         <Button
           isIconOnly
           aria-label={text(destination.scope === "global" ? "unpinGlobal" : "pinGlobal")}
@@ -266,28 +263,24 @@ function DestinationRow({
         >
           {destination.scope === "global" ? <PushpinFilled /> : <PushpinOutlined />}
         </Button>
-        <Button
-          isIconOnly
+        <ActionButton intent="ghost" iconOnly
           aria-label={text("edit")}
           size="sm"
           title={text("edit")}
           type="button"
-          variant="light"
           onPress={onEdit}
         >
           <EditOutlined />
-        </Button>
-        <Button
-          isIconOnly
+        </ActionButton>
+        <ActionButton intent="ghost" iconOnly
           aria-label={text("remove")}
           size="sm"
           title={text("remove")}
           type="button"
-          variant="light"
           onPress={onDelete}
         >
           <CloseOutlined />
-        </Button>
+        </ActionButton>
       </div>
       <code className="move-panel-path" title={destination.path}>
         {relativeTo ? destination.path.slice(relativeTo.length + 1) : destination.path}
@@ -492,40 +485,34 @@ function PanelContent() {
       <header className="move-panel-titlebar">
         <h2>{text("title")}</h2>
         <div className="move-panel-title-actions">
-          <Button
-            isIconOnly
+          <ActionButton intent="ghost" iconOnly
             aria-label={text(s.mode === "docked" ? "float" : "dock")}
             isDisabled={!s.dockAvailable && s.mode === "floating"}
             size="sm"
             title={text(s.mode === "docked" ? "float" : "dock")}
             type="button"
-            variant="light"
             onPress={() => setMovePanelMode(s.mode === "docked" ? "floating" : "docked")}
           >
             <LayoutOutlined />
-          </Button>
-          <Button
-            isIconOnly
+          </ActionButton>
+          <ActionButton intent="ghost" iconOnly
             aria-label={text("minimize")}
             size="sm"
             title={text("minimize")}
             type="button"
-            variant="light"
             onPress={minimizeMovePanel}
           >
             <MinusOutlined />
-          </Button>
-          <Button
-            isIconOnly
+          </ActionButton>
+          <ActionButton intent="ghost" iconOnly
             aria-label={text("close")}
             size="sm"
             title={text("close")}
             type="button"
-            variant="light"
             onPress={closeMovePanel}
           >
             <CloseOutlined />
-          </Button>
+          </ActionButton>
         </div>
       </header>
       {payload.resources.length > 0 && (
@@ -545,29 +532,26 @@ function PanelContent() {
         </div>
       )}
       <div className="move-panel-toolbar">
-        <Button size="sm" type="button" variant="flat" onPress={() => setEditor("new")}>
+        <ActionButton size="sm" type="button" onPress={() => setEditor("new")}>
           <PlusOutlined /> {text("add")}
-        </Button>
-        <Button
-          isIconOnly
+        </ActionButton>
+        <ActionButton intent="ghost" iconOnly
           aria-label={text("refresh")}
           size="sm"
           title={text("refresh")}
           type="button"
-          variant="light"
           onPress={() => void refreshMovePanel()}
         >
           <ReloadOutlined />
-        </Button>
-        <Button
+        </ActionButton>
+        <ActionButton
           aria-pressed={grouped}
           size="sm"
           type="button"
-          variant="flat"
           onPress={() => setGrouped(!grouped)}
         >
           {text(grouped ? "flat" : "grouped")}
-        </Button>
+        </ActionButton>
       </div>
       <div className="move-panel-auto" title={text("autoHelp")}>
         <Checkbox
@@ -593,10 +577,9 @@ function PanelContent() {
         <p className="move-panel-notice">{reasonText("sourceContextRequired")}</p>
       )}
       {deleted && (
-        <Button
+        <ActionButton
           size="sm"
           type="button"
-          variant="flat"
           onPress={() =>
             void act(async () => {
               await updateMovePanelOptions((options) => ({
@@ -610,7 +593,7 @@ function PanelContent() {
           }
         >
           {text("undo")}
-        </Button>
+        </ActionButton>
       )}
       {s.pendingDrafts.map((draft) => (
         <Button

@@ -4,21 +4,11 @@ import type { CookieValidatorTarget } from "@/sdk/constants";
 
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-  Button,
-  Input,
-  Textarea,
-  Chip,
-  Divider,
-} from "@heroui/react";
+import { Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, Divider } from "@heroui/react";
 import { AiOutlinePlus, AiOutlineDelete } from "react-icons/ai";
 import { CheckCircleOutlined, CloseCircleOutlined } from "@ant-design/icons";
 
+import { Button, Input, Textarea, Chip } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 
 export interface AccountField {
@@ -115,7 +105,12 @@ export default function AccountsConfigModal({
 
   return (
     <Modal isOpen={isOpen} scrollBehavior="inside" size="2xl" onClose={onClose}>
-      <ModalContent>
+      <ModalContent
+        className="bk-root bk-workspace bk-dialog"
+        data-bk-density="standard"
+        data-bk-host=""
+        data-bk-theme="app"
+      >
         <ModalHeader>{t("resourceSource.accounts.title", { platform })}</ModalHeader>
         <ModalBody>
           {extraContent && <div className="mb-4">{extraContent}</div>}
@@ -132,24 +127,21 @@ export default function AccountsConfigModal({
           ) : (
             <div className="space-y-4">
               {accounts.map((account, index) => (
-                <div
-                  key={index}
-                  className="border-small border-default-200 rounded-lg p-3 space-y-3"
-                >
+                <div key={index} className="bk-page-surface min-w-0 p-3 space-y-3">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {index === 0 && (
-                        <Chip color="primary" size="sm" variant="flat">
-                          {t("resourceSource.accounts.default")}
-                        </Chip>
+                        <Chip tone="accent">{t("resourceSource.accounts.default")}</Chip>
                       )}
                       <span className="text-sm text-default-500">#{index + 1}</span>
                     </div>
                     <Button
-                      isIconOnly
-                      color="danger"
+                      iconOnly
+                      aria-label={
+                        t("common.action.delete") + " " + (account.name || String(index + 1))
+                      }
+                      intent="danger"
                       size="sm"
-                      variant="light"
                       onPress={() => removeAccount(index)}
                     >
                       <AiOutlineDelete className="text-lg" />
@@ -160,7 +152,6 @@ export default function AccountsConfigModal({
                     isRequired
                     label={t("resourceSource.accounts.name")}
                     placeholder={t("resourceSource.accounts.namePlaceholder")}
-                    size="sm"
                     value={account.name || ""}
                     onValueChange={(v) => updateAccount(index, "name", v)}
                   />
@@ -175,18 +166,16 @@ export default function AccountsConfigModal({
                           label={field.label}
                           maxRows={3}
                           placeholder={field.placeholder}
-                          size="sm"
                           value={account[field.key] || ""}
                           onValueChange={(v) => updateAccount(index, field.key, v)}
                         />
                         {field.cookieValidatorTarget != null && (
-                          <div className="flex items-center gap-2 mt-1">
+                          <div className="flex flex-wrap items-center gap-2 mt-2">
                             <Button
-                              color="primary"
+                              intent="primary"
                               isDisabled={!account[field.key]}
                               isLoading={vStatus === "loading"}
                               size="sm"
-                              variant="flat"
                               onPress={() => handleValidateCookie(index, field)}
                             >
                               {t("common.action.validate")}
@@ -205,7 +194,6 @@ export default function AccountsConfigModal({
                         <Input
                           label={field.label}
                           placeholder={field.placeholder}
-                          size="sm"
                           type={field.type === "password" ? "password" : "text"}
                           value={account[field.key] || ""}
                           onValueChange={(v) => updateAccount(index, field.key, v)}
@@ -223,15 +211,15 @@ export default function AccountsConfigModal({
             </div>
           )}
         </ModalBody>
-        <ModalFooter>
-          <Button size="sm" startContent={<AiOutlinePlus />} variant="flat" onPress={addAccount}>
+        <ModalFooter className="flex-wrap">
+          <Button size="sm" startContent={<AiOutlinePlus />} onPress={addAccount}>
             {t("resourceSource.accounts.add")}
           </Button>
           <div className="flex-1" />
-          <Button size="sm" variant="flat" onPress={onClose}>
+          <Button size="sm" onPress={onClose}>
             {t("common.action.cancel")}
           </Button>
-          <Button color="primary" isLoading={saving} size="sm" onPress={handleSave}>
+          <Button intent="primary" isLoading={saving} size="sm" onPress={handleSave}>
             {t("thirdPartyConfig.action.save")}
           </Button>
         </ModalFooter>

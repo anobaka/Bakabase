@@ -25,6 +25,7 @@ import { useResourceApi, useResourceOwner } from "@/features/management/resource
 import { buildLogger } from "@/components/utils";
 import { deserializeStandardValue } from "@/components/StandardValue/helpers";
 import { Divider, Masonry } from "@/components/bakaui";
+import "./properties.scss";
 
 type ColumnCount = 1 | 2 | 3;
 const COLUMN_GAP = 24;
@@ -358,16 +359,16 @@ const Properties = (props: Props) => {
           )}
           {collapseEmpty && collapsedEmptyProperties.length > 0 && (
             <div
-              className={`${filledVisibleProperties.length > 0 ? "mt-3" : ""} rounded-xl border border-dashed border-default-300/70 bg-default-50/30 p-3`}
+              className={`bk-empty-properties ${filledVisibleProperties.length > 0 ? "mt-3" : ""} rounded-xl border border-dashed border-default-300/70 bg-default-50/30 p-3`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-default-500">
+              <div className="bk-property-note flex flex-wrap items-center justify-between gap-2 text-xs text-default-500">
                 <span>
                   {t("resource.detail.emptyPropertiesSummary", {
                     count: collapsedEmptyProperties.length,
                   })}
                 </span>
                 <button
-                  className="cursor-pointer font-medium text-primary hover:underline"
+                  className="bk-property-toggle cursor-pointer font-medium text-primary hover:underline"
                   type="button"
                   onClick={() => setShowEmpty(!showEmpty)}
                 >
@@ -401,7 +402,7 @@ const Properties = (props: Props) => {
                     return (
                       <button
                         key={key}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-default-200/80 bg-default-50/70 px-2.5 py-1 text-xs text-default-600 transition-colors hover:border-primary/60 hover:bg-primary/10 hover:text-primary"
+                        className="bk-property-pin inline-flex cursor-pointer items-center gap-1 rounded-lg border border-default-200/80 bg-default-50/70 px-2.5 py-1 text-xs text-default-600 transition-colors hover:border-primary/60 hover:bg-primary/10 hover:text-primary"
                         type="button"
                         onClick={() =>
                           setPinnedEmptyKeys((prev) => {
@@ -428,7 +429,7 @@ const Properties = (props: Props) => {
                 {(filledVisibleProperties.length > 0 || collapsedEmptyProperties.length > 0) && (
                   <Divider className="flex-1" />
                 )}
-                <span className="min-w-0 text-xs leading-relaxed text-default-500">
+                <span className="bk-property-note min-w-0 text-xs leading-relaxed text-default-500">
                   {t("The following properties are not bound to resource profiles")}
                 </span>
                 {(filledVisibleProperties.length > 0 || collapsedEmptyProperties.length > 0) && (

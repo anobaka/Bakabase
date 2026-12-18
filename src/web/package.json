@@ -14,7 +14,11 @@
     "gen-sdk": "node ./tools/gen-sdk.js",
     "postinstall": "patch-package",
     "format": "prettier --cache --write . && eslint . --fix",
-    "format:check": "prettier --cache --check ."
+    "format:check": "prettier --cache --check .",
+    "storybook": "storybook dev -p 6006 --no-open --host 127.0.0.1",
+    "build-storybook": "yarn check:bakaui && storybook build",
+    "check:bakaui:browser": "node storybook/checks/browser.mjs",
+    "check:bakaui": "node storybook/inventory/audit.mjs && node storybook/inventory/check-next.mjs && node --test storybook/inventory/audit.test.mjs && tsc -p tsconfig.storybook.json --noEmit"
   },
   "dependencies": {
     "@ant-design/icons": "^5.3.5",
@@ -134,6 +138,9 @@
     "@eslint/eslintrc": "^3",
     "@eslint/js": "9.25.1",
     "@react-types/shared": "3.30.0",
+    "@storybook/addon-a11y": "10.4.6",
+    "@storybook/addon-docs": "10.4.6",
+    "@storybook/react-vite": "10.4.6",
     "@tailwindcss/postcss": "4.1.11",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
@@ -169,6 +176,7 @@
     "postcss": "8.5.6",
     "prettier": "3.5.3",
     "sass": "^1.89.2",
+    "storybook": "10.4.6",
     "stylelint": "^15.2.0",
     "swagger-typescript-api": "^12.0.2",
     "tailwind-variants": "1.0.0",
