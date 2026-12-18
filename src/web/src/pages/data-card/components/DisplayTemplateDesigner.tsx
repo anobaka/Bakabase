@@ -15,7 +15,10 @@ import {
 } from "@ant-design/icons";
 
 import { useResourceApi } from "@/features/management/resourceContext";
-import { Chip, Input, Modal } from "@/components/bakaui";
+import { Modal } from "@/components/bakaui";
+import { Button, Chip, Input } from "@/components/bakaui-next";
+import "./forms.css";
+import "./designer.css";
 
 interface LayoutItem {
   propertyId: number;
@@ -35,7 +38,7 @@ interface DisplayTemplateDesignerProps extends DestroyableProps {
   onSaved?: () => void;
 }
 
-const CELL_SIZE = 48; // px per grid cell for the editor UI
+const CELL_SIZE = 56; // Grid height per row and maximum cell width.
 const MIN_COLS = 1;
 const MAX_COLS = 12;
 const MIN_ROWS = 1;
@@ -84,6 +87,8 @@ const DisplayTemplateDesigner = ({
   } | null>(null);
   const [preview, setPreview] = useState<LayoutItem | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const [selectedId, setSelectedId] = useState<number>();
+  const selected = layout.find((item) => item.propertyId === selectedId) ?? layout[0];
 
   const getPropertyName = (pid: number) =>
     allProperties.find((p) => p.id === pid)?.name || `#${pid}`;
@@ -91,8 +96,8 @@ const DisplayTemplateDesigner = ({
   const cellToGrid = (clientX: number, clientY: number) => {
     if (!gridRef.current) return { gx: 0, gy: 0 };
     const rect = gridRef.current.getBoundingClientRect();
-    const gx = Math.floor((clientX - rect.left) / CELL_SIZE);
-    const gy = Math.floor((clientY - rect.top) / CELL_SIZE);
+    const gx = Math.floor(((clientX - rect.left) * cols) / rect.width);
+    const gy = Math.floor(((clientY - rect.top) * rows) / rect.height);
 
     return { gx: Math.max(0, Math.min(gx, cols - 1)), gy: Math.max(0, Math.min(gy, rows - 1)) };
   };
@@ -129,6 +134,8 @@ const DisplayTemplateDesigner = ({
 
     const { gx, gy } = cellToGrid(e.clientX, e.clientY);
 
+    setSelectedId(propertyId);
+    gridRef.current?.setPointerCapture(e.pointerId);
     setDragging({
       propertyId,
       mode,
@@ -141,18 +148,34 @@ const DisplayTemplateDesigner = ({
 
   const handlePalettePointerDown = (e: React.PointerEvent, propertyId: number) => {
     e.preventDefault();
+    gridRef.current?.setPointerCapture(e.pointerId);
     setDragging({
       propertyId,
       mode: "place",
       offsetX: 0,
       offsetY: 0,
     });
-    setPreview({ propertyId, x: 0, y: 0, w: 2, h: 1 });
+    setPreview(null);
   };
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent) => {
       if (!dragging) return;
+
+      // The grid captures touch and mouse drags, including drops from the palette.
+      const rect = gridRef.current?.getBoundingClientRect();
+
+      if (
+        !rect ||
+        e.clientX < rect.left ||
+        e.clientX > rect.right ||
+        e.clientY < rect.top ||
+        e.clientY > rect.bottom
+      ) {
+        setPreview(null);
+
+        return;
+      }
       const { gx, gy } = cellToGrid(e.clientX, e.clientY);
 
       if (dragging.mode === "move" || dragging.mode === "place") {
@@ -161,9 +184,10 @@ const DisplayTemplateDesigner = ({
 
         setPreview(
           clampItem({
+            ...dragging.startItem,
             propertyId: dragging.propertyId,
-            x: gx - dragging.offsetX,
-            y: gy - dragging.offsetY,
+            x: Math.max(0, Math.min(gx - dragging.offsetX, cols - w)),
+            y: Math.max(0, Math.min(gy - dragging.offsetY, rows - h)),
             w,
             h,
           }),
@@ -173,9 +197,7 @@ const DisplayTemplateDesigner = ({
 
         setPreview(
           clampItem({
-            propertyId: dragging.propertyId,
-            x: si.x,
-            y: si.y,
+            ...si,
             w: Math.max(1, gx - si.x + 1),
             h: Math.max(1, gy - si.y + 1),
           }),
@@ -196,6 +218,7 @@ const DisplayTemplateDesigner = ({
     const clamped = clampItem(preview);
 
     if (!hasOverlap(clamped, dragging.propertyId)) {
+      setSelectedId(clamped.propertyId);
       if (dragging.mode === "place") {
         setLayout((prev) => [...prev, clamped]);
       } else {
@@ -241,166 +264,133 @@ const DisplayTemplateDesigner = ({
     onSaved?.();
   };
 
+  const position = (item: LayoutItem) => ({
+    left: `calc(${(item.x / cols) * 100}% + 1px)`,
+    top: `calc(${(item.y / rows) * 100}% + 1px)`,
+    width: `calc(${(item.w / cols) * 100}% - 2px)`,
+    height: `calc(${(item.h / rows) * 100}% - 2px)`,
+  });
+
+  const actions = (item: LayoutItem) => {
+    const emptyTitle = t(
+      item.hideEmpty ? "dataCard.displayTemplate.showEmpty" : "dataCard.displayTemplate.hideEmpty",
+    );
+    const labelTitle = t(
+      item.hideLabel ? "dataCard.displayTemplate.showLabel" : "dataCard.displayTemplate.hideLabel",
+    );
+
+    return (
+      <div className="bk-card-layout-actions" onPointerDown={(event) => event.stopPropagation()}>
+        <Button
+          iconOnly
+          aria-label={emptyTitle}
+          intent="ghost"
+          size="sm"
+          title={emptyTitle}
+          onPress={() => toggleHideEmpty(item.propertyId)}
+        >
+          {item.hideEmpty ? <MinusCircleFilled /> : <MinusCircleOutlined />}
+        </Button>
+        <Button
+          iconOnly
+          aria-label={labelTitle}
+          intent="ghost"
+          size="sm"
+          title={labelTitle}
+          onPress={() => toggleHideLabel(item.propertyId)}
+        >
+          {item.hideLabel ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+        </Button>
+        <Button
+          iconOnly
+          aria-label={t("common.action.remove")}
+          className="!text-[var(--bk-danger)]"
+          intent="ghost"
+          size="sm"
+          title={t("common.action.remove")}
+          onPress={() => removeFromLayout(item.propertyId)}
+        >
+          <CloseOutlined />
+        </Button>
+      </div>
+    );
+  };
+
   return (
     <Modal
       defaultVisible
+      useNextActions
       size="3xl"
       title={t("dataCard.type.displayTemplate")}
       onDestroyed={onDestroyed}
       onOk={handleSave}
     >
-      <div className="flex flex-col gap-4">
-        <p className="text-xs text-default-400">{t("dataCard.displayTemplate.description")}</p>
-
-        {/* Grid size controls */}
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <span className="text-sm">{t("dataCard.displayTemplate.cols")}</span>
-            <Input
-              className="w-20"
-              size="sm"
-              type="number"
-              value={String(cols)}
-              onValueChange={(v) =>
-                setCols(Math.max(MIN_COLS, Math.min(MAX_COLS, Number(v) || MIN_COLS)))
-              }
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm">{t("dataCard.displayTemplate.rows")}</span>
-            <Input
-              className="w-20"
-              size="sm"
-              type="number"
-              value={String(rows)}
-              onValueChange={(v) =>
-                setRows(Math.max(MIN_ROWS, Math.min(MAX_ROWS, Number(v) || MIN_ROWS)))
-              }
-            />
-          </div>
+      <div className="bk-card-form flex min-w-0 flex-col gap-4">
+        <p className="text-sm text-[var(--bk-muted)]">
+          {t("dataCard.displayTemplate.description")}
+        </p>
+        <div className="grid grid-cols-2 gap-3 sm:max-w-72">
+          <Input
+            label={t("dataCard.displayTemplate.cols")}
+            max={MAX_COLS}
+            min={MIN_COLS}
+            type="number"
+            value={String(cols)}
+            onValueChange={(v) =>
+              setCols(Math.max(MIN_COLS, Math.min(MAX_COLS, Math.trunc(Number(v)) || MIN_COLS)))
+            }
+          />
+          <Input
+            label={t("dataCard.displayTemplate.rows")}
+            max={MAX_ROWS}
+            min={MIN_ROWS}
+            type="number"
+            value={String(rows)}
+            onValueChange={(v) =>
+              setRows(Math.max(MIN_ROWS, Math.min(MAX_ROWS, Math.trunc(Number(v)) || MIN_ROWS)))
+            }
+          />
         </div>
-
-        {/* Grid editor */}
-        <div
-          ref={gridRef}
-          className="relative border border-default-300 rounded-lg bg-default-50 select-none"
-          style={{ width: cols * CELL_SIZE, height: rows * CELL_SIZE }}
-          onPointerLeave={handlePointerUp}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-        >
-          {/* Grid lines */}
-          {Array.from({ length: cols - 1 }).map((_, i) => (
-            <div
-              key={`vc-${i}`}
-              className="absolute top-0 bottom-0 border-l border-default-200"
-              style={{ left: (i + 1) * CELL_SIZE }}
-            />
-          ))}
-          {Array.from({ length: rows - 1 }).map((_, i) => (
-            <div
-              key={`hr-${i}`}
-              className="absolute left-0 right-0 border-t border-default-200"
-              style={{ top: (i + 1) * CELL_SIZE }}
-            />
-          ))}
-
-          {/* Placed items */}
-          {layout.map((item) => {
-            const isBeingDragged = dragging?.propertyId === item.propertyId;
-
-            return (
+        <div className="bk-card-canvas">
+          <div
+            ref={gridRef}
+            className="bk-card-grid"
+            style={{
+              maxWidth: cols * CELL_SIZE,
+              height: rows * CELL_SIZE,
+              backgroundSize: `${100 / cols}% ${100 / rows}%`,
+            }}
+            onPointerCancel={() => {
+              setDragging(null);
+              setPreview(null);
+            }}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+          >
+            {layout.map((item) => (
               <div
                 key={item.propertyId}
-                className={`absolute rounded border-2 flex items-center justify-center px-1 gap-1 overflow-hidden cursor-move ${
-                  isBeingDragged
-                    ? "border-primary-300 bg-primary-50 opacity-40"
-                    : "border-primary-400 bg-primary-100"
-                }`}
-                style={{
-                  left: item.x * CELL_SIZE + 1,
-                  top: item.y * CELL_SIZE + 1,
-                  width: item.w * CELL_SIZE - 2,
-                  height: item.h * CELL_SIZE - 2,
-                }}
+                className="bk-card-cell"
+                data-active={item.propertyId === selected?.propertyId}
+                data-dragging={item.propertyId === dragging?.propertyId}
+                style={position(item)}
                 onPointerDown={(e) => handlePointerDown(e, item.propertyId, "move")}
               >
-                <span className="text-xs truncate leading-none">
+                <button
+                  aria-pressed={item.propertyId === selected?.propertyId}
+                  className="bk-card-cell-title"
+                  title={getPropertyName(item.propertyId)}
+                  type="button"
+                  onClick={() => setSelectedId(item.propertyId)}
+                >
                   {getPropertyName(item.propertyId)}
-                </span>
-                {/* Toggle hide-when-empty */}
-                <span
-                  className="absolute top-0.5 right-10 text-[10px] cursor-pointer opacity-60 hover:opacity-100"
-                  role="button"
-                  tabIndex={0}
-                  title={
-                    item.hideEmpty
-                      ? t("dataCard.displayTemplate.showEmpty")
-                      : t("dataCard.displayTemplate.hideEmpty")
-                  }
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleHideEmpty(item.propertyId);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      toggleHideEmpty(item.propertyId);
-                    }
-                  }}
-                  onPointerDown={(e) => e.stopPropagation()}
-                >
-                  {item.hideEmpty ? <MinusCircleFilled /> : <MinusCircleOutlined />}
-                </span>
-                {/* Toggle label visibility */}
-                <span
-                  className="absolute top-0.5 right-5 text-[10px] cursor-pointer opacity-60 hover:opacity-100"
-                  role="button"
-                  tabIndex={0}
-                  title={
-                    item.hideLabel
-                      ? t("dataCard.displayTemplate.showLabel")
-                      : t("dataCard.displayTemplate.hideLabel")
-                  }
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleHideLabel(item.propertyId);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      toggleHideLabel(item.propertyId);
-                    }
-                  }}
-                  onPointerDown={(e) => e.stopPropagation()}
-                >
-                  {item.hideLabel ? <EyeInvisibleOutlined /> : <EyeOutlined />}
-                </span>
-                {/* Remove */}
-                <CloseOutlined
-                  className="absolute top-0.5 right-0.5 text-[10px] text-danger-500 cursor-pointer opacity-60 hover:opacity-100"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removeFromLayout(item.propertyId);
-                  }}
-                  onPointerDown={(e) => e.stopPropagation()}
-                />
-                {/* Resize handle - bottom right corner */}
+                </button>
+                {actions(item)}
                 <div
-                  className="absolute bottom-0 right-0 w-3 h-3 cursor-se-resize flex items-center justify-center"
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    handlePointerDown(e, item.propertyId, "resize");
-                  }}
+                  className="bk-card-resize"
+                  onPointerDown={(e) => handlePointerDown(e, item.propertyId, "resize")}
                 >
-                  <svg
-                    className="text-primary-500 opacity-60 hover:opacity-100"
-                    height="8"
-                    viewBox="0 0 8 8"
-                    width="8"
-                  >
+                  <svg aria-hidden height="10" viewBox="0 0 8 8" width="10">
                     <path
                       d="M7 1L1 7M7 4L4 7M7 7L7 7"
                       stroke="currentColor"
@@ -410,28 +400,25 @@ const DisplayTemplateDesigner = ({
                   </svg>
                 </div>
               </div>
-            );
-          })}
-
-          {/* Drag preview */}
-          {preview && dragging && (
-            <div
-              className={`absolute rounded border-2 border-dashed pointer-events-none flex items-center justify-center overflow-hidden ${
-                hasOverlap(preview, dragging.propertyId)
-                  ? "border-danger-400 bg-danger-50"
-                  : "border-success-400 bg-success-50"
-              }`}
-              style={{
-                left: preview.x * CELL_SIZE + 1,
-                top: preview.y * CELL_SIZE + 1,
-                width: preview.w * CELL_SIZE - 2,
-                height: preview.h * CELL_SIZE - 2,
-              }}
-            >
-              <span className="text-xs px-1 truncate">{getPropertyName(preview.propertyId)}</span>
-            </div>
-          )}
+            ))}
+            {preview && dragging && (
+              <div
+                className="bk-card-placement"
+                data-overlap={hasOverlap(preview, dragging.propertyId)}
+                style={position(preview)}
+              >
+                <span className="truncate">{getPropertyName(preview.propertyId)}</span>
+              </div>
+            )}
+          </div>
         </div>
+        {/* Keep all actions and the full label reachable even on a single narrow cell. */}
+        {selected && (
+          <div className="bk-card-selected">
+            <span className="min-w-0 font-semibold">{getPropertyName(selected.propertyId)}</span>
+            {actions(selected)}
+          </div>
+        )}
 
         {/* Hidden-rule summary (placed properties that may be hidden) */}
         {(() => {
@@ -453,9 +440,7 @@ const DisplayTemplateDesigner = ({
 
                   return (
                     <div key={item.propertyId} className="flex items-center gap-2">
-                      <Chip color="primary" size="sm" variant="flat">
-                        {getPropertyName(item.propertyId)}
-                      </Chip>
+                      <Chip tone="violet">{getPropertyName(item.propertyId)}</Chip>
                       <span className="text-xs text-default-500">{reasons.join(" · ")}</span>
                     </div>
                   );
@@ -473,15 +458,13 @@ const DisplayTemplateDesigner = ({
             </label>
             <div className="flex flex-wrap gap-2">
               {unplacedProperties.map((pid) => (
-                <Chip
+                <span
                   key={pid}
-                  className="cursor-grab"
-                  size="sm"
-                  variant="bordered"
+                  className="cursor-grab touch-none select-none"
                   onPointerDown={(e) => handlePalettePointerDown(e, pid)}
                 >
-                  {getPropertyName(pid)}
-                </Chip>
+                  <Chip tone="violet">{getPropertyName(pid)}</Chip>
+                </span>
               ))}
             </div>
           </div>

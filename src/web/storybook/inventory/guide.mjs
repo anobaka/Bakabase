@@ -212,8 +212,8 @@ export const guide = [
     "Modal",
     "deep",
     "high",
-    "维护可见状态、尺寸映射、异步确认、焦点和说明关联。弹窗保留调用者指定的主题和密度，验证 Esc 与嵌套焦点。",
-    "Manages visibility, sizing, async confirmation, focus and descriptions. Preserve explicit portal density. Test errors, Escape and nested focus.",
+    "保留可见状态、尺寸、异步确认、焦点及说明关联。useNextActions 将标准页脚切换到 Next 按钮，特殊页脚沿用原实现。",
+    "Owns visibility, size, async confirmation, focus and descriptions. useNextActions selects Next buttons for standard footers. Custom actions retain their original behavior.",
     {
       symbols: [
         "Modal",
@@ -244,8 +244,8 @@ export const guide = [
     "Popover",
     "deep",
     "high",
-    "包装触发器和内容，独立控制 Esc 与外部点击关闭。内容区跟随应用主题，测试失焦与嵌套场景。",
-    "Wraps trigger and content with separate Escape and outside-click controls. Content follows the app theme. Test blur and nested behavior.",
+    "独立控制 Esc 与外部点击。主题、密度和样式根须同时放在浮层的 base 插槽上，核查实际背景色及嵌套焦点。",
+    "Controls Escape and outside clicks separately. Keep theme, density and root together on the base slot. Check the rendered background and nested focus.",
     { symbols: ["Popover", "PopoverContent", "PopoverTrigger"] },
   ),
   direct(

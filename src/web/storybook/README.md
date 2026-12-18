@@ -46,6 +46,8 @@ For a custom output directory pass `-o <directory>` to `build-storybook` and ser
 
 ## Page review
 
+Check the [shared overlay and Baka review](migrations/overlay-review.md) and [data card review](migrations/data-card.md) for examples of page interiors. Record an empty state, populated results, edit and validation states, menus, dialogs, drawers and nested selectors when applicable. Mark each as directly using Next, inheriting a theme through an adapter, outside the theme, or unverified. An entry-route screenshot and an import count cannot verify a portal.
+
 The [workspace and all application routes](migrations/workspace.md) review covers the shared navigation, mixed component styles and module checklists. Run `node storybook/inventory/audit.mjs --areas` to see distinct direct imports by area. The [resource browser](migrations/resource.md), [resource details](migrations/resource-detail.md), [library setup](migrations/library-setup.md) and [system settings](migrations/settings.md) checklists record application migrations. Keep one checklist for each page as it moves over. The application and Storybook share the SVG files in `src/assets/brand`. Check the full wordmark on both backgrounds and the compact mark with navigation collapsed.
 
 Start the comparison before changing the application. Record the route and revision, data fixture, device and permission state, viewport and zoom, language, theme, density and active controls. Replay those conditions after the visual change. Capture matching screenshots of the page and any important open menus or dialogs. Use safe sample data and check screenshots for sensitive paths and identifiers.

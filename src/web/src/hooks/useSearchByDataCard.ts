@@ -124,6 +124,7 @@ export function useSearchByDataCard() {
 
       if (opts?.confirm) {
         createPortal(Modal, {
+          useNextActions: true,
           defaultVisible: true,
           title: t("dataCard.search.confirm.title"),
           children: t("dataCard.search.confirm.content"),

@@ -93,8 +93,13 @@ const DataCardBody: React.FC<DataCardBodyProps> = ({
           if (!prop) return null;
 
           return (
-            <div key={pv.propertyId} className="flex items-center gap-2 min-w-0">
-              <span className="text-xs text-default-500 flex-shrink-0">{prop.name}</span>
+            <div
+              key={pv.propertyId}
+              className="grid min-w-0 grid-cols-[minmax(0,32%)_minmax(0,1fr)] items-center gap-2"
+            >
+              <span className="text-xs text-[var(--bk-muted)] [overflow-wrap:anywhere]">
+                {prop.name}
+              </span>
               <div className="min-w-0">
                 <PropertyValueRenderer
                   isReadonly
@@ -113,7 +118,7 @@ const DataCardBody: React.FC<DataCardBodyProps> = ({
   const gridStyle: React.CSSProperties =
     cellPx !== undefined
       ? {
-          gridTemplateColumns: `repeat(${cols}, ${cellPx}px)`,
+          gridTemplateColumns: `repeat(${cols}, minmax(0, ${cellPx}px))`,
           gridTemplateRows: `repeat(${rows}, ${cellPx}px)`,
         }
       : {
@@ -142,7 +147,9 @@ const DataCardBody: React.FC<DataCardBodyProps> = ({
             }}
           >
             {!item.hideLabel && (
-              <span className="text-xs text-default-500 truncate">{prop.name}</span>
+              <span className="truncate text-xs text-[var(--bk-muted)]" title={prop.name}>
+                {prop.name}
+              </span>
             )}
             <div className="min-w-0">
               <PropertyValueRenderer

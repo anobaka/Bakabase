@@ -8,7 +8,9 @@ import { useTranslation } from "react-i18next";
 import { PlusCircleOutlined } from "@ant-design/icons";
 
 import { useResourceApi } from "@/features/management/resourceContext";
-import { Button, Checkbox, Chip, Input, Modal, Select, Textarea } from "@/components/bakaui";
+import { Modal, Textarea } from "@/components/bakaui";
+import { Button, Checkbox, Chip, Input, RadioGroup } from "@/components/bakaui-next";
+import "./forms.css";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import PropertySelector from "@/components/PropertySelector";
 import { PropertyPool } from "@/sdk/constants";
@@ -193,21 +195,14 @@ const DataCardTypeEditor = ({
   const renderSelectedPropertyChips = () => (
     <div className="flex flex-wrap gap-1.5 items-center">
       {selectedProperties.map((p) => (
-        <Chip
-          key={p.id}
-          className="cursor-pointer"
-          color="primary"
-          size="sm"
-          variant="flat"
-          onClick={openPropertiesSelector}
-        >
+        <Button key={p.id} className="bk-card-token" size="sm" onPress={openPropertiesSelector}>
           {p.name}
-        </Chip>
+        </Button>
       ))}
       <Button
+        intent="ghost"
         size="sm"
-        startContent={<PlusCircleOutlined />}
-        variant="light"
+        startContent={<PlusCircleOutlined aria-hidden />}
         onPress={openPropertiesSelector}
       >
         {selectedProperties.length === 0
@@ -224,7 +219,7 @@ const DataCardTypeEditor = ({
   ) => {
     if (selectedProperties.length === 0) {
       return (
-        <span className="text-xs text-default-400">
+        <span className="text-xs text-default-500">
           {emptyHint || t("dataCard.type.properties.selectFirst")}
         </span>
       );
@@ -236,7 +231,6 @@ const DataCardTypeEditor = ({
           <Checkbox
             key={p.id}
             isSelected={list.includes(p.id!)}
-            size="sm"
             onValueChange={() => toggleId(p.id!, list, setter)}
           >
             <span className="text-sm">{p.name}</span>
@@ -249,200 +243,199 @@ const DataCardTypeEditor = ({
   return (
     <Modal
       defaultVisible
+      useNextActions
       okProps={{ isDisabled: !isValid }}
       size="5xl"
       title={isEditing ? t("dataCard.type.edit") : t("dataCard.type.create")}
       onDestroyed={onDestroyed}
       onOk={handleSave}
     >
-      <div className="flex flex-col gap-4">
-        {/* Name */}
-        <Input
-          isRequired
-          errorMessage={!isNameValid ? t("dataCard.validation.nameRequired") : undefined}
-          isInvalid={!isNameValid}
-          label={t("dataCard.type.name")}
-          value={name}
-          onValueChange={setName}
-        />
+      <div className="bk-card-form grid gap-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4">
+          {/* Name */}
+          <Input
+            isRequired
+            errorMessage={!isNameValid ? t("dataCard.validation.nameRequired") : undefined}
+            label={t("dataCard.type.name")}
+            value={name}
+            onValueChange={setName}
+          />
 
-        {/* Properties */}
-        <div>
-          <label className="text-sm font-medium block mb-1">
-            {t("dataCard.type.properties")}
-            <span className="text-danger ml-1">*</span>
-          </label>
-          {!isPropertiesValid && (
-            <p className="text-xs text-danger mb-1">
-              {t("dataCard.validation.propertiesRequired")}
-            </p>
-          )}
-          {renderSelectedPropertyChips()}
-        </div>
-
-        {/* Basic Config Section */}
-        <div className="border border-default-200 rounded-lg p-4 flex flex-col gap-4">
-          <div className="text-sm font-semibold">{t("dataCard.type.section.basic")}</div>
-
-          {/* Identity Properties (checkbox list) */}
+          {/* Properties */}
           <div>
             <label className="text-sm font-medium block mb-1">
-              {t("dataCard.matchRules.identityProperties")}
+              {t("dataCard.type.properties")}
               <span className="text-danger ml-1">*</span>
             </label>
-            <p className="text-xs text-default-400 mb-2">
-              {t("dataCard.matchRules.identityProperties.description")}
-            </p>
-            {!isIdentityValid && isPropertiesValid && (
+            {!isPropertiesValid && (
               <p className="text-xs text-danger mb-1">
-                {t("dataCard.validation.identityPropertiesRequired")}
+                {t("dataCard.validation.propertiesRequired")}
               </p>
             )}
-            {renderPropertyCheckboxes(identityPropertyIds, setIdentityPropertyIds)}
+            {renderSelectedPropertyChips()}
           </div>
 
-          {/* Name Template (inline) */}
-          <div>
-            <label className="text-sm font-medium block mb-1">
-              {t("dataCard.type.nameTemplate")}
-            </label>
-            <p className="text-xs text-default-400 mb-2">
-              {t("dataCard.type.nameTemplate.description")}
-            </p>
-            {selectedProperties.length > 0 && (
-              <div className="flex flex-wrap gap-1 mb-2">
-                {selectedProperties.map((p) => (
-                  <Chip
-                    key={p.id}
-                    className="cursor-pointer hover:opacity-80"
-                    color="primary"
-                    size="sm"
-                    variant="flat"
-                    onClick={() => insertTokenAtCursor(`{${p.name}}`)}
-                  >
-                    {p.name}
-                  </Chip>
-                ))}
-              </div>
-            )}
-            <Textarea
-              ref={templateTextareaRef}
-              classNames={{ input: "font-mono" }}
-              maxRows={4}
-              minRows={2}
-              placeholder={t("dataCard.type.nameTemplate.placeholder")}
-              value={nameTemplate}
-              onValueChange={setNameTemplate}
-            />
-            {nameTemplate && (
-              <div className="mt-2">
-                <div className="text-xs text-default-500 mb-1">
-                  {t("dataCard.type.nameTemplate.preview")}
+          {/* Basic Config Section */}
+          <div className="bk-card-section">
+            <h3>{t("dataCard.type.section.basic")}</h3>
+
+            {/* Identity Properties (checkbox list) */}
+            <div>
+              <label className="text-sm font-medium block mb-1">
+                {t("dataCard.matchRules.identityProperties")}
+                <span className="text-danger ml-1">*</span>
+              </label>
+              <p className="text-xs text-default-500 mb-2">
+                {t("dataCard.matchRules.identityProperties.description")}
+              </p>
+              {!isIdentityValid && isPropertiesValid && (
+                <p className="text-xs text-danger mb-1">
+                  {t("dataCard.validation.identityPropertiesRequired")}
+                </p>
+              )}
+              {renderPropertyCheckboxes(identityPropertyIds, setIdentityPropertyIds)}
+            </div>
+
+            {/* Name Template (inline) */}
+            <div>
+              <label className="text-sm font-medium block mb-1">
+                {t("dataCard.type.nameTemplate")}
+              </label>
+              <p className="text-xs text-default-500 mb-2">
+                {t("dataCard.type.nameTemplate.description")}
+              </p>
+              {selectedProperties.length > 0 && (
+                <div className="flex flex-wrap gap-1 mb-2">
+                  {selectedProperties.map((p) => (
+                    <Button
+                      key={p.id}
+                      className="bk-card-token"
+                      size="sm"
+                      onPress={() => insertTokenAtCursor(`{${p.name}}`)}
+                    >
+                      {p.name}
+                    </Button>
+                  ))}
                 </div>
-                <div className="p-2 bg-default-100 rounded text-sm flex flex-wrap items-center gap-0.5">
-                  {templatePreviewSegments.map((seg, idx) => {
-                    if (seg.type === "text") return <span key={idx}>{seg.content}</span>;
-                    if (seg.type === "property") {
+              )}
+              <Textarea
+                ref={templateTextareaRef}
+                aria-label={t("dataCard.type.nameTemplate")}
+                classNames={{ input: "font-mono", inputWrapper: "bk-card-template-input" }}
+                maxRows={4}
+                minRows={2}
+                placeholder={t("dataCard.type.nameTemplate.placeholder")}
+                value={nameTemplate}
+                onValueChange={setNameTemplate}
+              />
+              {nameTemplate && (
+                <div className="mt-2">
+                  <div className="text-xs text-default-500 mb-1">
+                    {t("dataCard.type.nameTemplate.preview")}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1 rounded-[var(--bk-radius)] bg-[var(--bk-raised)] p-2 text-sm">
+                    {templatePreviewSegments.map((seg, idx) => {
+                      if (seg.type === "text") return <span key={idx}>{seg.content}</span>;
+                      if (seg.type === "property") {
+                        return (
+                          <Chip key={idx} tone="violet">
+                            {seg.content}
+                          </Chip>
+                        );
+                      }
+
                       return (
-                        <Chip key={idx} className="h-5" color="primary" size="sm" variant="flat">
+                        <Chip key={idx} tone="danger">
                           {seg.content}
                         </Chip>
                       );
-                    }
-
-                    return (
-                      <Chip key={idx} className="h-5" color="danger" size="sm" variant="flat">
-                        {seg.content}
-                      </Chip>
-                    );
-                  })}
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          {/* Auto-associate Section */}
+          <div className="bk-card-section">
+            <h3>{t("dataCard.type.section.autoBind")}</h3>
+            <p className="text-xs text-default-500">
+              {t("dataCard.matchRules.autoBind.description")}
+            </p>
+
+            {!isIdentityValid ? (
+              <p className="text-xs text-[var(--bk-warning)]">
+                {t("dataCard.matchRules.autoBind.needsIdentity")}
+              </p>
+            ) : (
+              <>
+                <div>
+                  <label className="text-sm font-medium block mb-1">
+                    {t("dataCard.matchRules.matchProperties")}
+                  </label>
+                  <div className="flex flex-wrap gap-3">
+                    {identityProperties.map((p) => (
+                      <Checkbox
+                        key={p.id}
+                        isSelected={matchPropertyIds.includes(p.id!)}
+                        onValueChange={() => toggleId(p.id!, matchPropertyIds, setMatchPropertyIds)}
+                      >
+                        <span className="text-sm">{p.name}</span>
+                      </Checkbox>
+                    ))}
+                  </div>
+                  {effectiveMatchPropertyIds.length === 0 && (
+                    <p className="text-xs text-[var(--bk-warning)] mt-2">
+                      {t("dataCard.matchRules.autoBind.noMatchSelected")}
+                    </p>
+                  )}
+                </div>
+
+                {effectiveMatchPropertyIds.length > 0 && (
+                  <div>
+                    <RadioGroup
+                      label={t("dataCard.matchRules.matchMode")}
+                      options={[
+                        { value: "1", label: t("dataCard.matchRules.matchMode.any") },
+                        { value: "2", label: t("dataCard.matchRules.matchMode.all") },
+                      ]}
+                      orientation="horizontal"
+                      value={String(matchMode)}
+                      onValueChange={(value) => setMatchMode(Number(value))}
+                    />
+                    <p className="text-xs text-default-500">
+                      {matchMode === 1
+                        ? t("dataCard.matchRules.matchMode.any.description")
+                        : t("dataCard.matchRules.matchMode.all.description")}
+                    </p>
+                  </div>
+                )}
+              </>
             )}
           </div>
-        </div>
 
-        {/* Auto-associate Section */}
-        <div className="border border-default-200 rounded-lg p-4 flex flex-col gap-3">
-          <div className="text-sm font-semibold">{t("dataCard.type.section.autoBind")}</div>
-          <p className="text-xs text-default-400">
-            {t("dataCard.matchRules.autoBind.description")}
-          </p>
-
-          {!isIdentityValid ? (
-            <p className="text-xs text-warning-600">
-              {t("dataCard.matchRules.autoBind.needsIdentity")}
+          {/* Upsert Section (two checkboxes) */}
+          <div className="bk-card-section">
+            <h3>{t("dataCard.type.section.upsert")}</h3>
+            <p className="text-xs text-default-500 whitespace-pre-line">
+              {t("dataCard.matchRules.upsertRule.description")}
             </p>
-          ) : (
-            <>
-              <div>
-                <label className="text-sm font-medium block mb-1">
-                  {t("dataCard.matchRules.matchProperties")}
-                </label>
-                <div className="flex flex-wrap gap-3">
-                  {identityProperties.map((p) => (
-                    <Checkbox
-                      key={p.id}
-                      isSelected={matchPropertyIds.includes(p.id!)}
-                      size="sm"
-                      onValueChange={() => toggleId(p.id!, matchPropertyIds, setMatchPropertyIds)}
-                    >
-                      <span className="text-sm">{p.name}</span>
-                    </Checkbox>
-                  ))}
-                </div>
-                {effectiveMatchPropertyIds.length === 0 && (
-                  <p className="text-xs text-warning-600 mt-2">
-                    {t("dataCard.matchRules.autoBind.noMatchSelected")}
-                  </p>
-                )}
-              </div>
 
-              {effectiveMatchPropertyIds.length > 0 && (
-                <Select
-                  dataSource={[
-                    { value: "1", label: t("dataCard.matchRules.matchMode.any") },
-                    { value: "2", label: t("dataCard.matchRules.matchMode.all") },
-                  ]}
-                  description={
-                    matchMode === 1
-                      ? t("dataCard.matchRules.matchMode.any.description")
-                      : t("dataCard.matchRules.matchMode.all.description")
-                  }
-                  label={t("dataCard.matchRules.matchMode")}
-                  selectedKeys={[String(matchMode)]}
-                  size="sm"
-                  onSelectionChange={(keys) => {
-                    const key = Array.from(keys)[0];
-
-                    if (key) setMatchMode(Number(key));
-                  }}
-                />
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Upsert Section (two checkboxes) */}
-        <div className="border border-default-200 rounded-lg p-4 flex flex-col gap-3">
-          <div className="text-sm font-semibold">{t("dataCard.type.section.upsert")}</div>
-          <p className="text-xs text-default-400 whitespace-pre-line">
-            {t("dataCard.matchRules.upsertRule.description")}
-          </p>
-
-          <div className="flex flex-wrap gap-6">
-            <Checkbox isSelected={allowCreate} size="sm" onValueChange={setAllowCreate}>
-              <span className="text-sm">{t("dataCard.matchRules.allowCreate")}</span>
-            </Checkbox>
-            <Checkbox isSelected={allowUpdate} size="sm" onValueChange={setAllowUpdate}>
-              <span className="text-sm">{t("dataCard.matchRules.allowUpdate")}</span>
-            </Checkbox>
+            <div className="flex flex-wrap gap-6">
+              <Checkbox isSelected={allowCreate} onValueChange={setAllowCreate}>
+                <span className="text-sm">{t("dataCard.matchRules.allowCreate")}</span>
+              </Checkbox>
+              <Checkbox isSelected={allowUpdate} onValueChange={setAllowUpdate}>
+                <span className="text-sm">{t("dataCard.matchRules.allowUpdate")}</span>
+              </Checkbox>
+            </div>
+            {!allowCreate && !allowUpdate && (
+              <p className="text-xs text-[var(--bk-warning)]">
+                {t("dataCard.matchRules.upsertRule.neitherHint")}
+              </p>
+            )}
           </div>
-          {!allowCreate && !allowUpdate && (
-            <p className="text-xs text-warning-600">
-              {t("dataCard.matchRules.upsertRule.neitherHint")}
-            </p>
-          )}
         </div>
       </div>
     </Modal>

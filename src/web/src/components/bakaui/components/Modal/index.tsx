@@ -18,6 +18,53 @@ import { useTranslation } from "react-i18next";
 import _ from "lodash";
 
 import { Button, toast } from "@/components/bakaui";
+import { Button as NextButton } from "@/components/bakaui-next/base";
+
+// Only adapt standard actions. Specialized footers retain the full HeroUI
+// contract, including custom slots, button groups and event handlers.
+const standardProps = new Set([
+  "children",
+  "color",
+  "variant",
+  "onPress",
+  "isLoading",
+  "isDisabled",
+  "disabled",
+  "autoFocus",
+  "type",
+  "title",
+  "id",
+  "className",
+]);
+const FooterButton = forwardRef<HTMLButtonElement, ButtonProps & { useNext: boolean }>(
+  ({ useNext, ...props }, ref) => {
+    const { color, variant, children, isDisabled, disabled, ...rest } = props;
+    const intent =
+      variant === "light" && color === "danger"
+        ? "ghost"
+        : (!variant || variant === "solid") && (color === "primary" || color === "danger")
+          ? color
+          : undefined;
+
+    if (
+      !useNext ||
+      !intent ||
+      !Object.keys(props).every(
+        (key) => standardProps.has(key) || key.startsWith("aria-") || key.startsWith("data-"),
+      )
+    ) {
+      return <Button ref={ref} {...props} />;
+    }
+
+    return (
+      <NextButton {...rest} ref={ref} intent={intent} isDisabled={isDisabled ?? disabled} size="md">
+        {children}
+      </NextButton>
+    );
+  },
+);
+
+FooterButton.displayName = "ModalFooterButton";
 
 interface ISimpleFooter {
   startContent?: ReactNode;
@@ -32,6 +79,8 @@ export interface ModalProps extends DestroyableProps, Omit<NextUIModalProps, "ch
   title?: any;
   children?: any;
   defaultVisible?: boolean;
+  /** Opt standard footer buttons into BakaUI Next without replacing the dialog lifecycle. */
+  useNextActions?: boolean;
   visible?: boolean;
   footer?: any | boolean | ISimpleFooter;
   onClose?: () => void;
@@ -49,6 +98,7 @@ const DialogWithDescription = forwardRef<
   ComponentPropsWithoutRef<"section"> & { "data-description-id"?: string }
 >(function DialogWithDescription({ "data-description-id": descriptionId, ...props }, ref) {
   const { Component } = useModalContext();
+
   return <Component {...props} ref={ref} aria-describedby={descriptionId} />;
 });
 /**
@@ -61,6 +111,7 @@ const Modal = (props: ModalProps) => {
     title,
     children,
     defaultVisible,
+    useNextActions = false,
     visible: visibleProp,
     footer,
     onClose: onCloseProp,
@@ -177,16 +228,17 @@ const Modal = (props: ModalProps) => {
       const { children, ref, ...otherProps } = simpleFooter.cancelProps || {};
 
       elements.push(
-        <Button
+        <FooterButton
           key={"cancel"}
           ref={ref}
           color="danger"
+          useNext={useNextActions}
           variant="light"
           onPress={otherProps.onPress ?? onClose}
           {...otherProps}
         >
           {children ?? t<string>("Close")}
-        </Button>,
+        </FooterButton>,
       );
     }
     if (simpleFooter.actions.includes("ok")) {
@@ -196,7 +248,7 @@ const Modal = (props: ModalProps) => {
       };
 
       elements.push(
-        <Button
+        <FooterButton
           key={"ok"}
           ref={(r) => {
             if (typeof ref === "function") {
@@ -213,6 +265,7 @@ const Modal = (props: ModalProps) => {
           }}
           color="primary"
           isLoading={okLoading}
+          useNext={useNextActions}
           onPress={async (e) => {
             const r: unknown = onOk ? onOk() : otherProps.onPress?.(e);
 
@@ -220,6 +273,7 @@ const Modal = (props: ModalProps) => {
               setOkLoading(true);
               try {
                 const result = await r;
+
                 if (!keepOpenOnFalse || result !== false) onClose();
               } catch (e) {
                 toast.danger(t<string>("An error occurred:") + (e as Error)?.message);
@@ -234,13 +288,15 @@ const Modal = (props: ModalProps) => {
           {...otherProps}
         >
           {children ?? t<string>("Confirm")}
-        </Button>,
+        </FooterButton>,
       );
     }
 
     return (
       <ModalFooter>
-        {simpleFooter.startContent && <div className="mr-auto min-w-0">{simpleFooter.startContent}</div>}
+        {simpleFooter.startContent && (
+          <div className="mr-auto min-w-0">{simpleFooter.startContent}</div>
+        )}
         {elements}
       </ModalFooter>
     );
@@ -272,7 +328,7 @@ const Modal = (props: ModalProps) => {
       {...restProps}
       className={className}
       classNames={classNames}
-      scrollBehavior={'inside'}
+      scrollBehavior={"inside"}
       size={size}
       isOpen={isOpen}
       // onOpenChange={v => console.log('123456', v)}

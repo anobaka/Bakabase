@@ -18,15 +18,7 @@ import DataCardList from "./components/DataCardList";
 import DisplayTemplateDesigner from "./components/DisplayTemplateDesigner";
 
 import BApi from "@/sdk/BApi";
-import {
-  Button as LegacyButton,
-  Card,
-  CardBody,
-  CardHeader,
-  Divider,
-  Modal,
-  Tooltip,
-} from "@/components/bakaui";
+import { Card, CardBody, CardHeader, Divider, Modal, Tooltip } from "@/components/bakaui";
 import { Button, PageHeader } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { CustomPropertyAdditionalItem } from "@/sdk/constants";
@@ -79,6 +71,8 @@ const DataCardPage = () => {
   const handleDeleteType = (typeId: number) => {
     createPortal(Modal, {
       defaultVisible: true,
+      useNextActions: true,
+      okProps: { color: "danger", children: t("common.action.delete") },
       title: t("common.action.delete"),
       children: t("dataCard.type.delete.confirm"),
       onOk: async () => {
@@ -122,7 +116,7 @@ const DataCardPage = () => {
             <Divider />
             <CardBody className="p-0">
               {cardTypes.length === 0 ? (
-                <div className="p-4 text-center text-default-400 text-sm">
+                <div className="p-4 text-center text-[var(--bk-muted)] text-sm">
                   {t("dataCard.card.noCards")}
                 </div>
               ) : (
@@ -130,38 +124,30 @@ const DataCardPage = () => {
                   {cardTypes.map((ct) => (
                     <div
                       key={ct.id}
-                      aria-pressed={selectedTypeId === ct.id}
-                      className={`flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-default-100 transition-colors ${
-                        selectedTypeId === ct.id
-                          ? "bg-[var(--bk-selected)] text-[var(--bk-accent)]"
-                          : ""
-                      }`}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setSelectedTypeId(ct.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          setSelectedTypeId(ct.id);
-                        }
-                      }}
+                      className={`flex items-center justify-between gap-1 px-2 py-1.5 transition-colors hover:bg-default-100 ${selectedTypeId === ct.id ? "bg-[var(--bk-selected)] text-[var(--bk-accent)]" : ""}`}
                     >
-                      <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                        <span className="text-sm truncate">{ct.name}</span>
+                      <button
+                        aria-pressed={selectedTypeId === ct.id}
+                        className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-[var(--bk-radius)] pl-2 text-left focus-visible:outline focus-visible:outline-[var(--bk-focus)]"
+                        title={ct.name}
+                        type="button"
+                        onClick={() => setSelectedTypeId(ct.id)}
+                      >
+                        <span className="text-sm [overflow-wrap:anywhere]">{ct.name}</span>
                         {!ct.matchRules?.autoBindEnabled && (
                           <Tooltip
                             content={t<string>("dataCard.matchRules.autoBindDisabled.tooltip")}
                           >
                             <span
                               className="inline-flex items-center flex-shrink-0"
-                              style={{ color: "hsl(var(--heroui-warning))" }}
+                              style={{ color: "var(--bk-warning)" }}
                             >
                               <WarningOutlined className="text-base" />
                             </span>
                           </Tooltip>
                         )}
-                      </div>
-                      <div className="flex shrink-0 gap-1">
+                      </button>
+                      <div className="flex shrink-0">
                         <Button
                           iconOnly
                           aria-label={t<string>("dataCard.type.edit")}
@@ -194,16 +180,16 @@ const DataCardPage = () => {
                         >
                           <LayoutOutlined className="text-lg" />
                         </Button>
-                        <LegacyButton
-                          isIconOnly
+                        <Button
+                          iconOnly
                           aria-label={t<string>("common.action.delete")}
-                          color="danger"
+                          className="!text-[var(--bk-danger)]"
+                          intent="ghost"
                           size="sm"
-                          variant="light"
                           onPress={() => handleDeleteType(ct.id)}
                         >
                           <DeleteOutlined className="text-lg" />
-                        </LegacyButton>
+                        </Button>
                       </div>
                     </div>
                   ))}
@@ -220,7 +206,7 @@ const DataCardPage = () => {
           ) : (
             <Card className="bk-page-surface min-w-0" shadow="none">
               <CardBody>
-                <div className="text-center text-default-400 py-8">
+                <div className="text-center text-[var(--bk-muted)] py-8">
                   {t("dataCard.card.noCards")}
                 </div>
               </CardBody>

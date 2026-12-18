@@ -18,7 +18,6 @@ import CreateInitialDataModal from "./CreateInitialDataModal";
 
 import BApi from "@/sdk/BApi";
 import {
-  Button as LegacyButton,
   Card,
   CardBody,
   CardHeader,
@@ -27,7 +26,7 @@ import {
   Pagination,
   Tooltip,
 } from "@/components/bakaui";
-import { Button, Input } from "@/components/bakaui-next";
+import { Button, Chip, Input } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import DataCardBody from "@/components/DataCardBody";
 import { useSearchByDataCard } from "@/hooks/useSearchByDataCard";
@@ -102,6 +101,8 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
   const handleDelete = (cardId: number) => {
     createPortal(Modal, {
       defaultVisible: true,
+      useNextActions: true,
+      okProps: { color: "danger", children: t("common.action.delete") },
       title: t("common.action.delete"),
       children: t("dataCard.card.delete.confirm"),
       onOk: async () => {
@@ -120,13 +121,13 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
         <div className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 break-words font-semibold">
             {cardType.name} - {t("dataCard.card.title")}
-            <span className="text-default-400 text-sm ml-2">({totalCount})</span>
           </span>
+          <Chip tone="violet">{totalCount}</Chip>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Input
             aria-label={t("dataCard.card.search.placeholder")}
-            className="max-w-48 flex-1 basis-40"
+            className="flex-1 basis-48 sm:max-w-64"
             endContent={
               <Button
                 iconOnly
@@ -159,14 +160,12 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
               });
             }}
           >
-            <PlusCircleOutlined className="text-lg" />
+            <PlusCircleOutlined aria-hidden className="text-lg" />
             {t("dataCard.card.create")}
           </Button>
-          <LegacyButton
+          <Button
             className="whitespace-nowrap"
-            color="secondary"
             size="sm"
-            variant="flat"
             onPress={() => {
               createPortal(CreateInitialDataModal, {
                 typeId: cardType.id,
@@ -175,18 +174,19 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
               });
             }}
           >
-            <DatabaseOutlined className="text-lg" />
+            <DatabaseOutlined aria-hidden className="text-lg" />
             {t("dataCard.action.createInitialData")}
-          </LegacyButton>
-          <LegacyButton
-            className="whitespace-nowrap"
-            color="danger"
+          </Button>
+          <Button
+            className="!text-[var(--bk-danger)]"
+            intent="ghost"
             isDisabled={totalCount === 0}
             size="sm"
-            variant="light"
             onPress={() => {
               createPortal(Modal, {
                 defaultVisible: true,
+                useNextActions: true,
+                okProps: { color: "danger", children: t("common.action.delete") },
                 title: t("dataCard.action.deleteAll"),
                 children: t("dataCard.action.deleteAll.confirm"),
                 onOk: async () => {
@@ -198,20 +198,22 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
               });
             }}
           >
-            <DeleteOutlined className="text-lg" />
+            <DeleteOutlined aria-hidden className="text-lg" />
             {t("dataCard.action.deleteAll")}
-          </LegacyButton>
+          </Button>
         </div>
       </CardHeader>
       <Divider />
       <CardBody>
         {cards.length === 0 ? (
-          <div className="text-center text-default-400 py-8">{t("dataCard.card.noCards")}</div>
+          <div className="text-center text-[var(--bk-muted)] py-8">
+            {t("dataCard.card.noCards")}
+          </div>
         ) : (
           <>
             <div
               className="grid gap-3"
-              style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))" }}
+              style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))" }}
             >
               {cards.map((card) => {
                 const searchEnabled = canSearch(card, cardType, allProperties);
@@ -219,8 +221,13 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
                 return (
                   <Card key={card.id} className="bk-page-surface min-w-0" shadow="none">
                     <CardBody className="p-3">
-                      <div className="flex items-start justify-between mb-2">
-                        <span className="font-medium text-sm truncate">{card.name || "-"}</span>
+                      <div className="mb-2 flex min-w-0 items-center justify-between gap-2 border-b border-[var(--bk-line)] pb-2">
+                        <span
+                          className="min-w-0 truncate text-sm font-semibold text-[var(--bk-ink)]"
+                          title={card.name}
+                        >
+                          {card.name || "-"}
+                        </span>
                         <div className="flex gap-1 flex-shrink-0">
                           <Tooltip
                             content={
@@ -258,16 +265,16 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
                           >
                             <EditOutlined className="text-lg" />
                           </Button>
-                          <LegacyButton
-                            isIconOnly
+                          <Button
+                            iconOnly
                             aria-label={t<string>("common.action.delete")}
-                            color="danger"
+                            className="!text-[var(--bk-danger)]"
+                            intent="ghost"
                             size="sm"
-                            variant="light"
                             onPress={() => handleDelete(card.id)}
                           >
-                            <DeleteOutlined className="text-lg" />
-                          </LegacyButton>
+                            <DeleteOutlined aria-hidden className="text-lg" />
+                          </Button>
                         </div>
                       </div>
                       <DataCardBody allProperties={allProperties} card={card} cardType={cardType} />
@@ -278,7 +285,7 @@ const DataCardList = ({ cardType, allProperties }: DataCardListProps) => {
             </div>
 
             {totalPages > 1 && (
-              <div className="flex justify-center mt-4">
+              <div className="mt-4 flex overflow-x-auto sm:justify-center">
                 <Pagination
                   page={pageIndex}
                   total={totalPages}
