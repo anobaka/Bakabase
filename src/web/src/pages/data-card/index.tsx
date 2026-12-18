@@ -18,7 +18,16 @@ import DataCardList from "./components/DataCardList";
 import DisplayTemplateDesigner from "./components/DisplayTemplateDesigner";
 
 import BApi from "@/sdk/BApi";
-import { Button, Card, CardBody, CardHeader, Divider, Modal, Tooltip } from "@/components/bakaui";
+import {
+  Button as LegacyButton,
+  Card,
+  CardBody,
+  CardHeader,
+  Divider,
+  Modal,
+  Tooltip,
+} from "@/components/bakaui";
+import { Button, PageHeader } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { CustomPropertyAdditionalItem } from "@/sdk/constants";
 
@@ -86,22 +95,20 @@ const DataCardPage = () => {
   const selectedType = cardTypes.find((ct) => ct.id === selectedTypeId);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">{t("dataCard.title")}</h2>
-      </div>
+    <div className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-4 p-3 sm:p-5">
+      <PageHeader icon="data" title={t<string>("dataCard.title")} />
 
-      <div className="flex gap-4">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
         {/* Left: Card Type List */}
-        <div className="w-80 flex-shrink-0">
-          <Card>
+        <div className="min-w-0">
+          <Card className="bk-page-surface min-w-0" shadow="none">
             <CardHeader className="flex items-center justify-between">
               <span className="font-semibold">{t("dataCard.type.title")}</span>
               <Button
-                isIconOnly
-                color="primary"
+                iconOnly
+                aria-label={t<string>("dataCard.type.create")}
+                intent="ghost"
                 size="sm"
-                variant="light"
                 onPress={() => {
                   createPortal(DataCardTypeEditor, {
                     allProperties,
@@ -123,8 +130,11 @@ const DataCardPage = () => {
                   {cardTypes.map((ct) => (
                     <div
                       key={ct.id}
+                      aria-pressed={selectedTypeId === ct.id}
                       className={`flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-default-100 transition-colors ${
-                        selectedTypeId === ct.id ? "bg-primary-50" : ""
+                        selectedTypeId === ct.id
+                          ? "bg-[var(--bk-selected)] text-[var(--bk-accent)]"
+                          : ""
                       }`}
                       role="button"
                       tabIndex={0}
@@ -136,7 +146,7 @@ const DataCardPage = () => {
                         }
                       }}
                     >
-                      <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex min-w-0 flex-1 items-center gap-1.5">
                         <span className="text-sm truncate">{ct.name}</span>
                         {!ct.matchRules?.autoBindEnabled && (
                           <Tooltip
@@ -151,11 +161,12 @@ const DataCardPage = () => {
                           </Tooltip>
                         )}
                       </div>
-                      <div className="flex gap-1">
+                      <div className="flex shrink-0 gap-1">
                         <Button
-                          isIconOnly
+                          iconOnly
+                          aria-label={t<string>("dataCard.type.edit")}
+                          intent="ghost"
                           size="sm"
-                          variant="light"
                           onPress={() => {
                             createPortal(DataCardTypeEditor, {
                               cardType: ct,
@@ -167,9 +178,10 @@ const DataCardPage = () => {
                           <EditOutlined className="text-lg" />
                         </Button>
                         <Button
-                          isIconOnly
+                          iconOnly
+                          aria-label={t<string>("dataCard.type.displayTemplate")}
+                          intent="ghost"
                           size="sm"
-                          variant="light"
                           onPress={() => {
                             createPortal(DisplayTemplateDesigner, {
                               cardTypeId: ct.id,
@@ -182,15 +194,16 @@ const DataCardPage = () => {
                         >
                           <LayoutOutlined className="text-lg" />
                         </Button>
-                        <Button
+                        <LegacyButton
                           isIconOnly
+                          aria-label={t<string>("common.action.delete")}
                           color="danger"
                           size="sm"
                           variant="light"
                           onPress={() => handleDeleteType(ct.id)}
                         >
                           <DeleteOutlined className="text-lg" />
-                        </Button>
+                        </LegacyButton>
                       </div>
                     </div>
                   ))}
@@ -201,11 +214,11 @@ const DataCardPage = () => {
         </div>
 
         {/* Right: Card List for Selected Type */}
-        <div className="flex-1">
+        <div className="min-w-0">
           {selectedType ? (
             <DataCardList allProperties={allProperties} cardType={selectedType} />
           ) : (
-            <Card>
+            <Card className="bk-page-surface min-w-0" shadow="none">
               <CardBody>
                 <div className="text-center text-default-400 py-8">
                   {t("dataCard.card.noCards")}

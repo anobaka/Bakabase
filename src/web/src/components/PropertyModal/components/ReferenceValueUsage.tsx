@@ -7,7 +7,7 @@ import { SearchOutlined } from "@ant-design/icons";
 
 import ReferenceValueResourcesModal from "./ReferenceValueResourcesModal";
 
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { useReferenceValueResourceCounts } from "@/hooks/useReferenceValueResourceCounts";
 
@@ -60,7 +60,7 @@ export function ReferenceValueUsageProvider({
             )}
           </span>
           {usage.error && (
-            <Button size="sm" variant="light" onPress={usage.refresh}>
+            <Button intent="ghost" size="sm" onPress={usage.refresh}>
               {t("property.reference.retry")}
             </Button>
           )}
@@ -93,8 +93,7 @@ export default function ReferenceValueUsage({ value, label }: { value: string; l
           {count?.toLocaleString() ?? "—"}
         </span>
       )}
-      <Button
-        isIconOnly
+      <Button intent="ghost" iconOnly
         aria-label={t("property.reference.searchResources")}
         isDisabled={!exists || count === 0}
         size="sm"
@@ -105,7 +104,6 @@ export default function ReferenceValueUsage({ value, label }: { value: string; l
               ? "property.reference.noResources"
               : "property.reference.searchResources",
         )}
-        variant="light"
         onPress={() =>
           createPortal(ReferenceValueResourcesModal, {
             property: usage.property,

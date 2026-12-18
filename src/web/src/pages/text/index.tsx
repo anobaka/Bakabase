@@ -1,5 +1,7 @@
 "use client";
 
+import type { TextEntry, TextType } from "@/pages/text/models";
+
 import React, { useEffect, useMemo, useState } from "react";
 import DiffMatchPatch from "diff-match-patch";
 import "./index.scss";
@@ -9,8 +11,8 @@ import { ArrowRightOutlined } from "@ant-design/icons";
 import { TextTypeShape, WellKnownTextType } from "@/sdk/constants";
 import BApi from "@/sdk/BApi";
 import {
-  Button,
-  Chip,
+  Button as LegacyButton,
+  Chip as LegacyChip,
   Input,
   Modal,
   Select,
@@ -23,9 +25,7 @@ import {
   Textarea,
   Divider,
 } from "@/components/bakaui";
-
-import type { TextEntry, TextType } from "@/pages/text/models";
-
+import { Button, Chip, PageHeader } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import DetailPage from "@/pages/text/Detail";
 
@@ -199,12 +199,12 @@ const TextPage = () => {
             onValueChange={(v) => (name = v)}
           />
           <Select
-            defaultSelectedKeys={[String(TextTypeShape.Values)]}
             dataSource={Object.keys(shapeLabels).map((k) => ({
               label: t<string>(shapeLabels[parseInt(k, 10) as TextTypeShape]),
               description: t<string>(`${shapeLabels[parseInt(k, 10) as TextTypeShape]}.hint`),
               value: k,
             }))}
+            defaultSelectedKeys={[String(TextTypeShape.Values)]}
             label={t<string>("text.label.shape")}
             onSelectionChange={(keys) => {
               const key = Array.from(keys ?? [])[0];
@@ -261,8 +261,24 @@ const TextPage = () => {
   };
 
   return (
-    <div className="text-page" title="Text">
-      <Table isStriped removeWrapper>
+    <div
+      className="text-page mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-4 p-3 sm:p-5"
+      title="Text"
+    >
+      <PageHeader icon="data" title={t<string>("menu.text")} />
+      <Table
+        isStriped
+        removeWrapper
+        aria-label={t<string>("menu.text")}
+        classNames={{
+          base: "bk-page-surface min-w-0 overflow-x-auto",
+          table: "max-sm:block sm:min-w-[660px]",
+          thead: "max-sm:sr-only",
+          tbody: "max-sm:block",
+          tr: "max-sm:grid max-sm:grid-cols-1 max-sm:border-b max-sm:border-default-200 max-sm:py-2 max-sm:last:border-0",
+          td: "max-sm:h-auto max-sm:py-1 max-sm:[overflow-wrap:anywhere]",
+        }}
+      >
         <TableHeader>
           <TableColumn>{t<string>("common.label.type")}</TableColumn>
           <TableColumn>{t<string>("text.label.appliedTo")}</TableColumn>
@@ -288,12 +304,10 @@ const TextPage = () => {
                         ? type.name
                         : t<string>(`WellKnownTextType.${WellKnownTextType[type.wellKnown]}`)}
                       {type.wellKnown != undefined && (
-                        <Chip color={"default"} radius={"sm"} size={"sm"} variant={"flat"}>
-                          {t<string>("text.label.builtin")}
-                        </Chip>
+                        <Chip>{t<string>("text.label.builtin")}</Chip>
                       )}
                     </span>
-                    <span className={"text-xs text-default-400"}>
+                    <span className="text-xs text-default-500">
                       {description}
                       {type.wellKnown == undefined && (
                         <>
@@ -304,19 +318,27 @@ const TextPage = () => {
                     </span>
                   </div>
                 </TableCell>
-                <TableCell>
-                  <div className={"flex gap-1 flex-wrap"}>
+                <TableCell className={usedIn.length ? undefined : "max-sm:py-0"}>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {usedIn.length > 0 && (
+                      <span aria-hidden className="text-xs text-default-500 sm:hidden">
+                        {t<string>("text.label.appliedTo")}
+                      </span>
+                    )}
                     {usedIn.map((x, xi) => (
-                      <Chip key={xi} color={"default"} radius={"sm"} size={"sm"} variant={"flat"}>
-                        {t<string>(x)}
-                      </Chip>
+                      <Chip key={xi}>{t<string>(x)}</Chip>
                     ))}
                   </div>
                 </TableCell>
-                <TableCell>
-                  <div className={"flex flex-wrap gap-1"}>
+                <TableCell className={entries.length ? undefined : "max-sm:py-0"}>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {entries.length > 0 && (
+                      <span aria-hidden className="text-xs text-default-500 sm:hidden">
+                        {t<string>("text.label.texts")}
+                      </span>
+                    )}
                     {entries.map((c) => (
-                      <Chip
+                      <LegacyChip
                         key={c.id}
                         radius={"sm"}
                         variant={"bordered"}
@@ -333,17 +355,16 @@ const TextPage = () => {
                         }}
                       >
                         {render(c)}
-                      </Chip>
+                      </LegacyChip>
                     ))}
                   </div>
                 </TableCell>
                 <TableCell>
-                  <div className={"flex items-center gap-1"}>
+                  <div className="flex flex-wrap items-center gap-1">
                     <Button
-                      color={"primary"}
+                      intent="ghost"
                       size={"sm"}
-                      variant={"light"}
-                      onClick={() =>
+                      onPress={() =>
                         editEntry(type, { id: 0, typeId: type.id, value1: "", value2: "" })
                       }
                     >
@@ -351,17 +372,17 @@ const TextPage = () => {
                     </Button>
                     {type.wellKnown == undefined && (
                       <>
-                        <Button size={"sm"} variant={"light"} onClick={() => renameType(type)}>
+                        <Button intent="ghost" size={"sm"} onPress={() => renameType(type)}>
                           {t<string>("common.action.rename")}
                         </Button>
-                        <Button
+                        <LegacyButton
                           color={"danger"}
                           size={"sm"}
                           variant={"light"}
                           onClick={() => deleteType(type)}
                         >
                           {t<string>("common.action.delete")}
-                        </Button>
+                        </LegacyButton>
                       </>
                     )}
                   </div>
@@ -371,15 +392,14 @@ const TextPage = () => {
           })}
         </TableBody>
       </Table>
-      <div className={"opt flex items-center gap-2"}>
-        <Button color={"primary"} size={"sm"} variant={"light"} onClick={createType}>
+      <div className="bk-page-toolbar">
+        <Button intent="ghost" size={"sm"} onPress={createType}>
           {t<string>("text.action.addType")}
         </Button>
         <Button
-          color={"primary"}
+          intent="ghost"
           size={"sm"}
-          variant={"light"}
-          onClick={() => {
+          onPress={() => {
             BApi.text.addTextPrefabEntries().then((a) => {
               if (!a.code) {
                 loadData();
@@ -391,9 +411,10 @@ const TextPage = () => {
         </Button>
       </div>
       <Divider className="my-4" />
-      <div className="mt-2">
-        <div className="font-medium mb-2">{t<string>("text.label.pretreatmentTest")}</div>
+      <div className="bk-page-surface p-4">
+        <div className="font-semibold mb-2">{t<string>("text.label.pretreatmentTest")}</div>
         <Textarea
+          aria-label={t<string>("text.label.pretreatmentTest")}
           minRows={3}
           placeholder={t<string>("text.input.enterText")}
           value={testInput}
@@ -404,11 +425,11 @@ const TextPage = () => {
         />
         <div className="mt-2 flex items-center gap-2">
           <Button
-            color="primary"
+            intent="primary"
             isDisabled={!testInput.trim()}
             isLoading={isRunning}
             size="sm"
-            onClick={async () => {
+            onPress={async () => {
               setIsRunning(true);
               try {
                 const r = await BApi.text.cleanText({ text: testInput });

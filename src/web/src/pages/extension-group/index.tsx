@@ -6,9 +6,8 @@ import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import toast from "react-hot-toast";
 
 import {
-  Button,
-  Chip,
-  Input,
+  Button as LegacyButton,
+  Chip as LegacyChip,
   Modal,
   Table,
   TableBody,
@@ -18,6 +17,7 @@ import {
   TableRow,
   Textarea,
 } from "@/components/bakaui";
+import { Button, Chip, Input, PageHeader } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import {
   DataSyncHeaderLink,
@@ -79,7 +79,7 @@ const ExtensionGroupPage = () => {
   const dataSync = useDefinitionSync("extensionGroup", loadGroups);
 
   return (
-    <div>
+    <div className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-4 p-3 sm:p-5">
       <Modal
         footer={{ actions: ["ok", "cancel"], okProps: { isDisabled: !canSave } }}
         title={t<string>("extensionGroup.action.editGroup")}
@@ -131,35 +131,49 @@ const ExtensionGroupPage = () => {
           />
           <div className={"mt-2 flex flex-wrap gap-1"}>
             {editingGroup?.extensions?.map((ext, i) => {
-              return (
-                <Chip key={i} radius={"sm"} size={"sm"} variant={"flat"}>
-                  {ext}
-                </Chip>
-              );
+              return <Chip key={i}>{ext}</Chip>;
             })}
           </div>
         </div>
       </Modal>
       {dataSync.host}
       <CatalogSourceStatus {...catalog} />
-      <div className={"flex flex-wrap items-center gap-2"}>
-        <Button
-          color={"primary"}
-          size={"sm"}
-          onPress={() => {
-            setEditingExtensionsText("");
-            setEditingGroup({
-              id: 0,
-              name: "",
-              extensions: [],
-            });
-          }}
-        >
-          {t<string>("extensionGroup.action.addGroup")}
-        </Button>
-        <DataSyncHeaderLink />
-      </div>
-      <Table isStriped removeWrapper className={"mt-2"}>
+      <PageHeader
+        actions={
+          <>
+            <Button
+              intent="primary"
+              size={"sm"}
+              onPress={() => {
+                setEditingExtensionsText("");
+                setEditingGroup({
+                  id: 0,
+                  name: "",
+                  extensions: [],
+                });
+              }}
+            >
+              {t<string>("extensionGroup.action.addGroup")}
+            </Button>
+            <DataSyncHeaderLink />
+          </>
+        }
+        icon="data"
+        title={t<string>("menu.extensionGroup")}
+      />
+      <Table
+        isStriped
+        removeWrapper
+        aria-label={t<string>("menu.extensionGroup")}
+        classNames={{
+          base: "bk-page-surface min-w-0 overflow-x-auto",
+          table: "max-sm:block sm:min-w-[530px]",
+          thead: "max-sm:sr-only",
+          tbody: "max-sm:block",
+          tr: "max-sm:grid max-sm:grid-cols-1 max-sm:border-b max-sm:border-default-200 max-sm:py-2 max-sm:last:border-0",
+          td: "max-sm:h-auto max-sm:py-1 max-sm:[overflow-wrap:anywhere]",
+        }}
+      >
         <TableHeader>
           <TableColumn>{t<string>("common.label.name")}</TableColumn>
           <TableColumn>{t<string>("extensionGroup.label.extensions")}</TableColumn>
@@ -188,7 +202,7 @@ const ExtensionGroupPage = () => {
                   <div className="flex flex-wrap gap-1">
                     {eg.extensions?.map((ext, j) => {
                       return (
-                        <Chip
+                        <LegacyChip
                           key={j}
                           isCloseable={canEditCatalogItem(eg)}
                           size={"sm"}
@@ -203,7 +217,7 @@ const ExtensionGroupPage = () => {
                           }}
                         >
                           {ext}
-                        </Chip>
+                        </LegacyChip>
                       );
                     })}
                   </div>
@@ -211,11 +225,11 @@ const ExtensionGroupPage = () => {
                 <TableCell>
                   <div className={"flex items-center gap-1"}>
                     <Button
-                      isIconOnly
-                      color={"primary"}
+                      iconOnly
+                      aria-label={t<string>("common.action.edit")}
+                      intent="ghost"
                       isDisabled={!canEditCatalogItem(eg)}
                       size={"sm"}
-                      variant={"light"}
                       onPress={() => {
                         setEditingExtensionsText((eg.extensions ?? []).join(" "));
                         setEditingGroup(JSON.parse(JSON.stringify(eg)));
@@ -223,8 +237,9 @@ const ExtensionGroupPage = () => {
                     >
                       <EditOutlined className={"text-base"} />
                     </Button>
-                    <Button
+                    <LegacyButton
                       isIconOnly
+                      aria-label={t<string>("common.action.delete")}
                       color={"danger"}
                       isDisabled={!canEditCatalogItem(eg)}
                       size={"sm"}
@@ -243,7 +258,7 @@ const ExtensionGroupPage = () => {
                       }}
                     >
                       <DeleteOutlined className={"text-base"} />
-                    </Button>
+                    </LegacyButton>
                   </div>
                 </TableCell>
               </TableRow>

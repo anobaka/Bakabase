@@ -13,6 +13,7 @@ import {
 } from "@ant-design/icons";
 
 import { useResourceApi } from "@/features/management/resourceContext";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Modal, Spinner, Tooltip, toast } from "@/components/bakaui";
 
 type Props = {
@@ -213,17 +214,16 @@ const CollectionMultiSelector = ({ resourceIds, onSubmit, onDestroyed }: Props) 
           )}
 
           <div className="mt-6 flex justify-end gap-2">
-            <Button
+            <ActionButton
               isDisabled={!changed}
               startContent={<UndoOutlined />}
-              variant="flat"
               onPress={reset}
             >
               {t<string>("collection.selector.reset")}
-            </Button>
-            <Button color="primary" isDisabled={!changed} isLoading={submitting} onPress={submit}>
+            </ActionButton>
+            <ActionButton intent="primary" isDisabled={!changed} isLoading={submitting} onPress={submit}>
               {t<string>("collection.selector.submit")}
-            </Button>
+            </ActionButton>
           </div>
         </div>
       )}

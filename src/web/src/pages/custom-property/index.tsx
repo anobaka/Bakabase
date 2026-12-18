@@ -38,8 +38,7 @@ import {
 import BApi from "@/sdk/BApi";
 import { CustomPropertyAdditionalItem, PropertyType } from "@/sdk/constants";
 import {
-  Button,
-  Input,
+  Button as LegacyButton,
   Listbox,
   ListboxItem,
   Modal,
@@ -48,6 +47,7 @@ import {
   Spinner,
   Tooltip,
 } from "@/components/bakaui";
+import { Button, Input, NavigationIcon } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import CustomPropertySortModal from "@/components/CustomPropertySortModal";
 import PropertyTypeIcon from "@/components/Property/components/PropertyTypeIcon";
@@ -174,7 +174,7 @@ const CustomPropertyPage = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 pb-6">
+    <div className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-col gap-5 p-3 sm:p-5">
       {editing && (
         <ResourceOwnerProvider key={catalogItemKey(editing)} source={editingSource}>
           <PropertyModal
@@ -186,19 +186,20 @@ const CustomPropertyPage = () => {
           />
         </ResourceOwnerProvider>
       )}
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold text-default-900">
+      <header className="bk-page-header">
+        <div className="min-w-0 flex-1 basis-64">
+          <h1 className="bk-page-heading flex items-center gap-2">
+            <NavigationIcon name="data" />
             {t<string>("customProperty.title")}
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-default-500">
+          <p className="bk-page-description max-w-2xl leading-relaxed">
             {t<string>("customProperty.description")}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="bk-page-toolbar">
           <DataSyncHeaderLink />
           <Button
-            color="primary"
+            intent="primary"
             size="sm"
             startContent={<PlusOutlined />}
             onPress={() => openEditor()}
@@ -209,10 +210,10 @@ const CustomPropertyPage = () => {
             placement="bottom-end"
             trigger={
               <Button
-                isIconOnly
+                iconOnly
                 aria-label={t<string>("customProperty.action.more")}
+                intent="ghost"
                 size="sm"
-                variant="light"
               >
                 <MoreOutlined className="text-lg" />
               </Button>
@@ -244,14 +245,12 @@ const CustomPropertyPage = () => {
       </header>
       {dataSync.host}
       <CatalogSourceStatus {...catalog} />
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="bk-page-toolbar">
         <Input
           isClearable
           aria-label={t<string>("customProperty.search.label")}
           className="w-full sm:max-w-xs"
-          classNames={{ inputWrapper: "h-9 min-h-9" }}
           placeholder={t<string>("customProperty.search.placeholder")}
-          size="sm"
           startContent={<SearchOutlined className="text-base text-default-400" />}
           value={keyword}
           onValueChange={setKeyword}
@@ -280,12 +279,12 @@ const CustomPropertyPage = () => {
       ) : loadFailed && allProperties.length === 0 ? (
         <div className="flex min-h-52 flex-col items-center justify-center gap-3 text-default-500">
           <p>{t<string>("customProperty.error.load")}</p>
-          <Button size="sm" variant="flat" onPress={loadProperties}>
+          <Button size="sm" onPress={loadProperties}>
             {t<string>("common.action.retry")}
           </Button>
         </div>
       ) : filteredProperties.length === 0 ? (
-        <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl bg-default-50/50 p-6 text-center">
+        <div className="bk-page-surface flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
           <SearchOutlined className="text-2xl text-default-400" />
           <div>
             <h2 className="text-base font-medium">
@@ -300,9 +299,8 @@ const CustomPropertyPage = () => {
             </p>
           </div>
           <Button
-            color="primary"
+            intent="primary"
             size="sm"
-            variant="flat"
             onPress={() => {
               if (hasFilters) {
                 setKeyword("");
@@ -317,8 +315,8 @@ const CustomPropertyPage = () => {
           {!hasFilters && <DataSyncEmptyStateLine />}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl bg-content1">
-          <div className="hidden grid-cols-[minmax(200px,1.2fr)_minmax(160px,1.5fr)_4rem_4.5rem] items-center gap-x-5 border-b border-default-200/60 px-4 py-3 text-xs font-medium text-default-500 lg:grid">
+        <div className="bk-page-surface overflow-hidden">
+          <div className="hidden bg-[var(--bk-raised)] grid-cols-[minmax(200px,1.2fr)_minmax(160px,1.5fr)_4rem_4.5rem] items-center gap-x-5 border-b border-default-200/60 px-4 py-3 text-xs font-medium text-default-500 lg:grid">
             <span>{t<string>("customProperty.column.property")}</span>
             <span>{t<string>("customProperty.column.configuration")}</span>
             <Tooltip content={t<string>("customProperty.column.valuesHelp")}>
@@ -326,11 +324,11 @@ const CustomPropertyPage = () => {
             </Tooltip>
             <span className="text-right">{t<string>("customProperty.column.actions")}</span>
           </div>
-          <ul className="divide-y divide-default-100">
+          <ul className="divide-y divide-[var(--bk-line)]">
             {filteredProperties.map((property) => (
               <li
                 key={catalogItemKey(property)}
-                className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 px-4 py-4 transition-colors hover:bg-default-50/60 focus-within:bg-default-50/60 lg:grid-cols-[minmax(200px,1.2fr)_minmax(160px,1.5fr)_4rem_4.5rem]"
+                className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 px-4 py-4 transition-colors hover:bg-[var(--bk-raised)] focus-within:bg-[var(--bk-raised)] lg:grid-cols-[minmax(200px,1.2fr)_minmax(160px,1.5fr)_4rem_4.5rem]"
               >
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-center gap-2">
@@ -371,20 +369,20 @@ const CustomPropertyPage = () => {
                 <div className="col-start-2 row-start-1 flex items-center justify-end gap-1 lg:col-auto lg:row-auto">
                   <Tooltip content={t<string>("common.action.edit")}>
                     <Button
-                      isIconOnly
+                      iconOnly
                       aria-label={t<string>("customProperty.action.editNamed", {
                         name: property.name,
                       })}
+                      intent="ghost"
                       isDisabled={!canEditCatalogItem(property)}
                       size="sm"
-                      variant="light"
                       onPress={() => openEditor(property)}
                     >
                       <EditOutlined className="text-base" />
                     </Button>
                   </Tooltip>
                   <Tooltip content={t<string>("common.action.delete")}>
-                    <Button
+                    <LegacyButton
                       isIconOnly
                       aria-label={t<string>("customProperty.action.deleteNamed", {
                         name: property.name,
@@ -396,7 +394,7 @@ const CustomPropertyPage = () => {
                       onPress={() => deleteProperty(property)}
                     >
                       <DeleteOutlined className="text-base" />
-                    </Button>
+                    </LegacyButton>
                   </Tooltip>
                 </div>
               </li>

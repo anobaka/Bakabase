@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import ReferenceValueUsage from "../ReferenceValueUsage";
 import { ReferenceColor } from "../ChoiceList/ReferenceItemTools";
 
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Input, Modal, Tree } from "@/components/bakaui";
 import { buildUntitledLabel, uuidv4 } from "@/components/utils";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -109,12 +110,10 @@ const MultilevelData = ({ options: propOptions, onChange }: Props) => {
           )}
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
             <ReferenceValueUsage label={node.label} value={node.value} />
-            <Button
-              isIconOnly
+            <ActionButton intent="ghost" iconOnly
               aria-label={t("property.referenceEditor.tree.addChild")}
               size="sm"
               title={t("property.referenceEditor.tree.addChild")}
-              variant="light"
               onPress={() => {
                 const child = createNode(node.children ?? []);
 
@@ -125,7 +124,7 @@ const MultilevelData = ({ options: propOptions, onChange }: Props) => {
               }}
             >
               <PlusOutlined />
-            </Button>
+            </ActionButton>
             <Button
               isIconOnly
               aria-label={t("property.referenceEditor.delete")}
@@ -178,22 +177,20 @@ const MultilevelData = ({ options: propOptions, onChange }: Props) => {
           >
             {t("property.referenceEditor.tree.addRoot")}
           </Button>
-          <Button
+          <ActionButton intent="ghost"
             isDisabled={allKeys.length === 0}
             size="sm"
-            variant="light"
             onPress={() => setExpandedKeys(allKeys)}
           >
             {t("property.referenceEditor.tree.expandAll")}
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton intent="ghost"
             isDisabled={expandedKeys.length === 0}
             size="sm"
-            variant="light"
             onPress={() => setExpandedKeys([])}
           >
             {t("property.referenceEditor.tree.collapseAll")}
-          </Button>
+          </ActionButton>
         </div>
       </div>
       {allKeys.length === 0 ? (

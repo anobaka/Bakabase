@@ -23,6 +23,7 @@ import { EditOutlined, PlusOutlined, SortAscendingOutlined } from "@ant-design/i
 
 import { moveReferenceValue, sortReferenceValues } from "./helpers";
 
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Popover, Textarea } from "@/components/bakaui";
 
 type Item = { value: string };
@@ -108,9 +109,9 @@ export default function ReferenceListEditor<T extends Item>({
             classNames={{ content: "max-w-[calc(100vw-2rem)]" }}
             placement="bottom-end"
             trigger={
-              <Button size="sm" startContent={<EditOutlined />} variant="light">
+              <ActionButton intent="ghost" size="sm" startContent={<EditOutlined />}>
                 {t("property.referenceEditor.bulkEdit")}
-              </Button>
+              </ActionButton>
             }
             visible={bulkOpen}
             onVisibleChange={(open) => {
@@ -142,11 +143,10 @@ export default function ReferenceListEditor<T extends Item>({
                 </span>
               </div>
               <div className="flex justify-end gap-2">
-                <Button size="sm" variant="light" onPress={() => setBulkOpen(false)}>
+                <ActionButton intent="ghost" size="sm" onPress={() => setBulkOpen(false)}>
                   {t("common.action.cancel")}
-                </Button>
-                <Button
-                  color="primary"
+                </ActionButton>
+                <ActionButton intent="primary"
                   size="sm"
                   onPress={() => {
                     setItems(bulkItems);
@@ -154,19 +154,18 @@ export default function ReferenceListEditor<T extends Item>({
                   }}
                 >
                   {t("common.action.apply")}
-                </Button>
+                </ActionButton>
               </div>
             </div>
           </Popover>
-          <Button
+          <ActionButton intent="ghost"
             isDisabled={items.length < 2}
             size="sm"
             startContent={<SortAscendingOutlined />}
-            variant="light"
             onPress={() => setItems((previous) => sortReferenceValues(previous, itemText))}
           >
             {t("property.referenceEditor.sort")}
-          </Button>
+          </ActionButton>
         </div>
       </div>
       {items.length === 0 ? (

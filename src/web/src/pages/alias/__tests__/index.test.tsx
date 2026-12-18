@@ -184,7 +184,7 @@ describe("alias group management", () => {
       target: { value: "Alpha" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    fireEvent.click(screen.getByRole("button", { name: "Clear input" }));
+    fireEvent.click(screen.getByRole("button", { name: /^clear input$/i }));
     await screen.findByRole("heading", { name: "Beta" });
     await act(async () => finish(response([alpha])));
     expect(screen.queryByRole("heading", { name: "Alpha" })).toBeNull();
