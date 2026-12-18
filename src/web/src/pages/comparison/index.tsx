@@ -1,5 +1,7 @@
 "use client";
 
+import "@/pages/toolPages.css";
+
 import type { BakabaseServiceModelsViewComparisonPlanViewModel } from "@/sdk/Api";
 import type { RuleWithProperty } from "./components/RuleModal";
 import type { IProperty } from "@/components/Property/models";
@@ -19,13 +21,14 @@ import toast from "react-hot-toast";
 import { AiOutlineInbox } from "react-icons/ai";
 
 import { afterSave, dirtyFields, planPatch, validWeights, type PlanEdits } from "./planEdits";
-import { GroupCombinator, type SearchFilterGroup } from "@/components/ResourceFilter/models";
 import PreferenceWeights from "./components/PreferenceWeights";
 import ComparisonResults from "./components/ComparisonResults";
 import RuleModal from "./components/RuleModal";
 import RuleDemonstrator from "./components/RuleDemonstrator";
 import ScoringExplanation from "./components/ScoringExplanation";
 
+import { PageHeader } from "@/components/bakaui-next/workspace";
+import { GroupCombinator, type SearchFilterGroup } from "@/components/ResourceFilter/models";
 import {
   Accordion,
   AccordionItem,
@@ -41,6 +44,7 @@ import {
   CardBody,
   CardHeader,
 } from "@/components/bakaui";
+import { Button as ToolButton } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { useBTasksStore } from "@/stores/bTasks";
@@ -379,24 +383,24 @@ const ComparisonPage = () => {
   };
 
   const renderEmptyState = () => (
-    <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
+    <div className="bk-page-surface bk-tool-empty flex min-h-[400px] flex-col items-center justify-center gap-4 p-4">
       <AiOutlineInbox className="text-6xl text-default-300" />
       <div className="text-default-500 text-center">
         <p className="text-lg mb-2">{t("comparison.empty.noPlans")}</p>
         <p className="text-sm text-default-400">{t("comparison.empty.description")}</p>
       </div>
-      <Button color="primary" startContent={<PlusOutlined />} onPress={handleAdd}>
+      <ToolButton intent="primary" startContent={<PlusOutlined />} onPress={handleAdd}>
         {t("comparison.action.createPlan")}
-      </Button>
+      </ToolButton>
     </div>
   );
 
   const renderAccordionTitle = (plan: ComparisonPlan) => {
     return (
-      <div className="flex items-center justify-between w-full">
+      <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
         {/* Left section: Name & Stats */}
-        <div className="flex items-center gap-2">
-          <span className="font-medium">{plan.name}</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="break-all font-medium">{plan.name}</span>
           <Chip size="sm" variant="flat">
             {t("comparison.label.ruleCount", { count: plan.rules?.length || 0 })}
           </Chip>
@@ -404,28 +408,41 @@ const ComparisonPage = () => {
             {t("comparison.label.createdAt")}: {plan.createdAt}
           </Chip>
           <Tooltip content={t("comparison.action.edit")}>
-            <Button isIconOnly size="sm" variant="light" onPress={() => handleEditBasicInfo(plan)}>
+            <ToolButton
+              iconOnly
+              aria-label={t("comparison.action.edit")}
+              intent="ghost"
+              size="sm"
+              onPress={() => handleEditBasicInfo(plan)}
+            >
               <EditOutlined className="text-base" />
-            </Button>
+            </ToolButton>
           </Tooltip>
         </div>
 
         {/* Right section: Actions */}
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {plan.lastRunAt && (
             <Chip className="text-default-400" size="sm" variant="light">
               {t("comparison.label.lastRun")}: {plan.lastRunAt}
             </Chip>
           )}
           <Tooltip content={t("comparison.action.duplicate")}>
-            <Button isIconOnly size="sm" variant="light" onPress={() => handleDuplicate(plan)}>
+            <ToolButton
+              iconOnly
+              aria-label={t("comparison.action.duplicate")}
+              intent="ghost"
+              size="sm"
+              onPress={() => handleDuplicate(plan)}
+            >
               <CopyOutlined className="text-base" />
-            </Button>
+            </ToolButton>
           </Tooltip>
           {plan.resultGroupCount != null && plan.resultGroupCount > 0 && (
             <Tooltip content={t("comparison.action.clearResults")}>
               <Button
                 isIconOnly
+                aria-label={t("comparison.action.clearResults")}
                 color="warning"
                 size="sm"
                 variant="light"
@@ -438,6 +455,7 @@ const ComparisonPage = () => {
           <Tooltip content={t("comparison.action.delete")}>
             <Button
               isIconOnly
+              aria-label={t("comparison.action.delete")}
               color="danger"
               size="sm"
               variant="light"
@@ -452,20 +470,26 @@ const ComparisonPage = () => {
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="bk-tool-page flex flex-col gap-3">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Button color="primary" size="sm" startContent={<PlusOutlined />} onPress={handleAdd}>
-            {t("comparison.action.createPlan")}
-          </Button>
+      <div className="bk-page-header">
+        <div className="bk-page-toolbar">
+          <PageHeader icon="tools" title={t<string>("menu.comparison")} />
           <BetaChip />
           {plans && plans.length > 0 && (
-            <span className="text-sm text-default-400">
+            <span className="text-sm text-default-500">
               {t("comparison.label.planCount")}: {plans.length}
             </span>
           )}
         </div>
+        <ToolButton
+          intent={plans?.length ? "primary" : "secondary"}
+          size="sm"
+          startContent={<PlusOutlined />}
+          onPress={handleAdd}
+        >
+          {t("comparison.action.createPlan")}
+        </ToolButton>
       </div>
 
       {/* Content */}
@@ -519,7 +543,7 @@ const ComparisonPage = () => {
                   <div className="p-0 flex flex-col gap-4">
                     {/* Filters section */}
                     <Card className="bg-default-50">
-                      <CardHeader className="pb-2 flex items-center gap-4">
+                      <CardHeader className="flex flex-wrap items-center gap-4 pb-2">
                         <span className="text-sm font-medium">{t("comparison.label.filters")}</span>
                         <span className="text-xs text-default-400">
                           {t("comparison.description.filters")}
@@ -554,22 +578,20 @@ const ComparisonPage = () => {
 
                     {/* Rules section */}
                     <Card className="bg-default-50">
-                      <CardHeader className="pb-2 flex items-center gap-4">
+                      <CardHeader className="flex flex-wrap items-center gap-4 pb-2">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-medium">{t("comparison.label.rules")}</span>
                           <span className="text-xs text-default-400">
                             {t("comparison.description.rules")}
                           </span>
                         </div>
-                        <Button
-                          color="primary"
+                        <ToolButton
                           size="sm"
                           startContent={<PlusOutlined />}
-                          variant="flat"
                           onPress={() => handleAddRule(plan)}
                         >
                           {t("comparison.action.addRule")}
-                        </Button>
+                        </ToolButton>
                       </CardHeader>
                       <CardBody className="pt-0">
                         {(() => {
@@ -614,7 +636,7 @@ const ComparisonPage = () => {
 
                     {/* Execution section */}
                     <Card className="bg-default-50">
-                      <CardHeader className="pb-2 flex items-center gap-4">
+                      <CardHeader className="flex flex-wrap items-center gap-4 pb-2">
                         <span className="text-sm font-medium">
                           {t("comparison.action.execute")}
                         </span>
@@ -735,7 +757,7 @@ const ComparisonPage = () => {
       ) : (
         <div className="flex items-center justify-center min-h-[400px]">
           {loadFailed ? (
-            <Button onPress={() => void loadAllPlans()}>{t("common.action.retry")}</Button>
+            <ToolButton onPress={() => void loadAllPlans()}>{t("common.action.retry")}</ToolButton>
           ) : (
             <Spinner size="lg" />
           )}

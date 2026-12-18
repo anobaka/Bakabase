@@ -265,7 +265,7 @@ it("confirms a danger-colored disconnect and preserves state when the server ref
   fireEvent.click(screen.getByText("terabox.account.disconnect"));
   const dialog = await screen.findByRole("dialog");
   const confirm = within(dialog).getByRole("button", { name: "terabox.account.disconnect" });
-  expect(confirm).toHaveAttribute("data-color", "danger");
+  expect(confirm).toHaveAttribute("data-bk-intent", "danger");
   expect(api.logoutTeraBoxAccount).not.toHaveBeenCalled();
   fireEvent.click(confirm);
   await screen.findByRole("alert");

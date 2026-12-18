@@ -1,7 +1,8 @@
 import ManualSourceAction from "./ManualSourceAction";
 import PostImageSourceAction, { type ReviewedImageSource } from "./PostImageSourceAction";
 import { useTranslation } from "react-i18next";
-import { Button, Chip } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Chip } from "@/components/bakaui";
 import { downloadSourceProviderLabel } from "@/components/DownloadSource";
 import SourceProcessingPlanPanel from "@/components/ProcessingPlanRevisions/SourceProcessingPlanPanel";
 import type { SourceAvailabilityRow } from "@/components/SourceAvailability/models";
@@ -45,7 +46,7 @@ export default function TaskPlanSources({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium">{t("acquisition.plan.parts")}</h3>
         {onReview && (
-          <Button size="sm" variant="light" onPress={onReview}>
+          <Button intent="ghost" size="sm" onPress={onReview}>
             {t("sourceAvailability.review.one")}
           </Button>
         )}

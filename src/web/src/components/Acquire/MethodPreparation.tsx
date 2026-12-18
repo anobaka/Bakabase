@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Spinner } from "@/components/bakaui";
 import DependencyManager from "@/components/Dependency/DependencyManager";
 import { dependencyManagerPath } from "@/components/Dependency/routes";
 import AccountSelect from "@/components/CloudDownload/AccountSelect";
@@ -109,9 +110,8 @@ export default function MethodPreparation({
         providers.length > 0 ||
         sourceSettings.length > 0 ||
         needsResolverNetwork) && (
-        <Button
+        <Button intent="ghost"
           size="sm"
-          variant="light"
           isDisabled={isDisabled}
           onPress={() => setExpanded((value) => !value)}
         >
@@ -158,7 +158,7 @@ export default function MethodPreparation({
               />
             </div>
           ))}
-          <Button size="sm" variant="flat" isDisabled={isDisabled} onPress={onRefresh}>
+          <Button size="sm" isDisabled={isDisabled} onPress={onRefresh}>
             {t("acquire.preparation.refresh")}
           </Button>
         </div>

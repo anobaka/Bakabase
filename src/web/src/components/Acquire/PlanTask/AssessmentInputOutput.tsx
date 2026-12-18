@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Spinner } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import type { Attempt } from "./acquisitionAttempt";
 import { copyTextToClipboard } from "@/core/clipboard";
@@ -54,7 +55,7 @@ export default function AssessmentInputOutput({
       {error ? (
         <div role="alert" className="flex flex-wrap items-center gap-1 text-sm text-warning-700">
           {t("acquisition.records.ioError")}
-          <Button size="sm" variant="light" onPress={() => setReload((value) => value + 1)}>
+          <Button intent="ghost" size="sm" onPress={() => setReload((value) => value + 1)}>
             {t("common.action.retry")}
           </Button>
         </div>
@@ -192,10 +193,10 @@ function Preview({
         <h6 className="text-xs font-medium">{title}</h6>
         {availability && <span className="text-xs text-default-500">{t(`acquisition.records.text.${availability}`)}</span>}
         {redacted && <span className="text-xs text-default-500">{t("acquisition.records.text.redacted")}</span>}
-        {document && next != null && <Button size="sm" variant="light" isLoading={loading} onPress={load}>
+        {document && next != null && <Button intent="ghost" size="sm" isLoading={loading} onPress={load}>
           {t(full === undefined ? "acquisition.records.text.open" : "acquisition.records.text.more")}
         </Button>}
-        {shown && <Button size="sm" variant="light" onPress={() => copyTextToClipboard(shown)}>
+        {shown && <Button intent="ghost" size="sm" onPress={() => copyTextToClipboard(shown)}>
           {t("acquisition.records.text.copyVisible")}
         </Button>}
       </div>

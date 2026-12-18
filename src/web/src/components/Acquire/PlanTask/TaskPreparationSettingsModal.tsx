@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Button, Modal } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Modal } from "@/components/bakaui";
 import FileSystemSelectorButton from "@/components/FileSystemSelector/components/Button";
 import TaskStoragePolicySettings from "./TaskStoragePolicySettings";
 import TaskDeliverySettings from "./TaskDeliverySettings";
@@ -15,7 +16,7 @@ export default function TaskPreparationSettingsModal({ detail, busy, onAction, o
   const { t } = useTranslation();
   const task = detail.task;
   return <Modal visible size="4xl" scrollBehavior="inside" title={t("acquisition.preparation.settings")}
-    onClose={onClose} footer={<Button variant="light" onPress={onClose}>{t("common.action.close")}</Button>}>
+    onClose={onClose} footer={<Button intent="ghost" onPress={onClose}>{t("common.action.close")}</Button>}>
     <div className="space-y-4">
       <section className="space-y-2">
         <h3 className="text-sm font-medium">{t("acquisition.plan.outputDirectory")}</h3>

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Checkbox, NumberInput, Select, Textarea } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Checkbox, NumberInput, Select, Textarea } from "@/components/bakaui";
 import ResumeActions from "@/components/Workflow/ResumeActions";
 import ProcessingChoiceGroup from "@/components/Workflow/ProcessingChoiceGroup";
 import { ProcessingDirectoryFiles, ProcessingFileList } from "@/components/Workflow/CurrentProcessingFiles";
@@ -406,14 +407,13 @@ export default function CompletedProcessingRevisionForm({
         {t(deliveryOnly ? "acquisition.timeline.retry.delivery" : `${labels}.title`)}
       </h3>}
       {onBack && (
-        <Button size="sm" variant="light" isDisabled={saving} onPress={onBack}>
+        <Button intent="ghost" size="sm" isDisabled={saving} onPress={onBack}>
           {t("acquisition.plan.continueStopped.back")}
         </Button>
       )}
       {!retryStage && !stopped && canReviseDeliveryLayout(snapshot) && (
         <Button
           size="sm"
-          variant="flat"
           isDisabled={saving}
           onPress={() => setDeliveryLayoutOnly(true)}
         >
@@ -601,7 +601,7 @@ export default function CompletedProcessingRevisionForm({
         <section className="space-y-2 rounded-lg border border-default-200 p-3">
           <p className="text-sm">{t(recoveryHint)}</p>
           <p className="break-all text-xs text-default-500">{reviewedStageInput.rootDirectory}</p>
-          <Button size="sm" variant="flat" isDisabled={saving} onPress={() => {
+          <Button size="sm" isDisabled={saving} onPress={() => {
             update(reviewedStageInput.partId, { artifactId: reviewedStageInput.artifactId });
             setReadReviewedDirectory(true);
             setError(undefined);
@@ -611,11 +611,10 @@ export default function CompletedProcessingRevisionForm({
         </section>
       )}
       {reserve.control}
-      <ResumeActions busy={saving} cancel={<Button variant="light" isDisabled={saving} onPress={onCancel}>
+      <ResumeActions busy={saving} cancel={<Button intent="ghost" isDisabled={saving} onPress={onCancel}>
           {t("common.action.cancel")}
         </Button>}>
-        <Button
-          color="primary"
+        <Button intent="primary"
           isDisabled={!valid}
           isLoading={saving}
           onPress={() => {

@@ -9,7 +9,8 @@ import { useTranslation } from "react-i18next";
 import GroupLabel from "../GroupLabel";
 import { activityDisplayName } from "../displayNames";
 
-import { Chip, Input } from "@/components/bakaui";
+import { Chip } from "@/components/bakaui";
+import { Input } from "@/components/bakaui-next/base";
 import { WorkflowActivityCategory } from "@/sdk/constants";
 
 type ActivityDescriptorVm =
@@ -72,8 +73,8 @@ const NodePalette: React.FC<Props> = ({ entries, onAdd, onDragStart }) => {
   return (
     <div className="flex flex-col gap-2 h-full min-h-0">
       <Input
+        aria-label={t<string>("workflow.activity.picker.searchPlaceholder")}
         placeholder={t<string>("workflow.activity.picker.searchPlaceholder")}
-        size="sm"
         value={search}
         onValueChange={setSearch}
       />

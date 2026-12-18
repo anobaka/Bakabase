@@ -45,7 +45,8 @@ import InspectorPanel from "./InspectorPanel";
 import CanvasNode from "./CanvasNode";
 
 import BApi from "@/sdk/BApi";
-import { Button, Input, Spinner, Switch, Textarea, toast } from "@/components/bakaui";
+import { Input, Spinner, Textarea, toast } from "@/components/bakaui";
+import { Button, Switch } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { WorkflowActivityErrorBehavior } from "@/sdk/constants";
 
@@ -489,21 +490,22 @@ const WorkflowCanvasEditor: React.FC<Props> = ({
 
   return (
     <div
-      className={`flex min-h-0 flex-col gap-0 ${embedded ? "h-[75dvh] min-h-[32rem]" : "h-[calc(100vh-16px)]"}`}
+      className={`bk-workflow-editor flex min-h-0 min-w-0 flex-col gap-0 ${embedded ? "h-[75dvh] min-h-[32rem]" : "h-[calc(100vh-16px)]"}`}
     >
       {/* Top bar */}
-      <div className="flex items-center gap-2 px-1 pb-2">
+      <div className="flex flex-wrap items-center gap-2 px-1 pb-2">
         <Button
-          isIconOnly
+          iconOnly
           aria-label={t("workflow.browser.back")}
+          intent="ghost"
           size="sm"
-          variant="light"
           onPress={() => (onBack ? onBack() : navigate("/workflows"))}
         >
           <AiOutlineArrowLeft />
         </Button>
         <Input
-          className="w-56"
+          aria-label={t<string>("workflow.field.name")}
+          className="w-56 max-w-full"
           isInvalid={!isNameValid}
           isReadOnly={workflow?.isBuiltin}
           placeholder={t<string>("workflow.field.name")}
@@ -511,26 +513,20 @@ const WorkflowCanvasEditor: React.FC<Props> = ({
           value={displayName}
           onValueChange={setName}
         />
-        <Switch isSelected={enabled} size="sm" onValueChange={setEnabled}>
+        <Switch isSelected={enabled} onValueChange={setEnabled}>
           <span className="text-xs">{t<string>("workflow.field.enabled")}</span>
         </Switch>
         {lintMessage && <span className="text-xs text-warning">{lintMessage}</span>}
         <div className="flex-1" />
         {isEditing && (
           <>
-            <Button
-              size="sm"
-              startContent={<AiOutlineHistory />}
-              variant="flat"
-              onPress={() => setRunsOpen(true)}
-            >
+            <Button size="sm" startContent={<AiOutlineHistory />} onPress={() => setRunsOpen(true)}>
               {t<string>("workflow.runs.title")}
             </Button>
             <Button
               isDisabled={!runTrigger || (managedRun && !runEntry)}
               size="sm"
               startContent={<AiOutlinePlayCircle />}
-              variant="flat"
               onPress={handleRun}
             >
               {t<string>(
@@ -542,7 +538,7 @@ const WorkflowCanvasEditor: React.FC<Props> = ({
           </>
         )}
         <Button
-          color="primary"
+          intent="primary"
           isDisabled={!isValid}
           isLoading={saving}
           size="sm"
@@ -557,7 +553,7 @@ const WorkflowCanvasEditor: React.FC<Props> = ({
           {t<string>("workflow.editor.builtinCopyHint")}
         </p>
       )}
-      <details className="mb-2 rounded-lg bg-default-50 px-3 py-2">
+      <details className="bk-page-surface mb-2 rounded-lg bg-default-50 px-3 py-2">
         <summary className="w-fit cursor-pointer text-xs font-medium text-default-600">
           {t<string>("workflow.field.description")}
         </summary>
@@ -577,7 +573,7 @@ const WorkflowCanvasEditor: React.FC<Props> = ({
         onValidityChange={setParameterInputsValid}
       />
       {/* Three zones */}
-      <div className="flex-1 min-h-0 grid grid-cols-[230px_1fr_300px] max-md:grid-cols-1 gap-0 border border-default-200 rounded-xl overflow-hidden">
+      <div className="bk-page-surface bk-workflow-layout flex-1 min-h-0 grid grid-cols-[230px_minmax(0,1fr)_300px] max-md:grid-cols-1 gap-0 border border-default-200 rounded-xl overflow-hidden">
         {/* Palette */}
         <div className="border-r border-default-200 max-md:border-r-0 max-md:border-b p-2 min-h-0">
           <NodePalette
@@ -593,10 +589,10 @@ const WorkflowCanvasEditor: React.FC<Props> = ({
             dot grid follows the view, and dragging empty space pans. */}
         <div
           ref={drag.canvasRef}
-          className="relative min-h-0 overflow-hidden touch-none cursor-grab"
+          className="bk-workflow-canvas relative min-h-0 min-w-0 overflow-hidden touch-none cursor-grab"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 1px 1px, hsl(var(--heroui-default-300)) 1px, transparent 0)",
+              "radial-gradient(circle at 1px 1px, var(--bk-line, hsl(var(--heroui-default-300))) 1px, transparent 0)",
             backgroundSize: "22px 22px",
           }}
           onPointerDown={canvasView.onPanPointerDown}
@@ -678,39 +674,42 @@ const WorkflowCanvasEditor: React.FC<Props> = ({
           </div>
 
           {/* View toolbar — fixed to the canvas, outside the transformed world. */}
-          <div className="absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-lg border border-default-200 bg-content1/85 backdrop-blur px-1 py-0.5">
+          <div className="bk-page-surface absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-lg border border-default-200 bg-content1/85 backdrop-blur px-1 py-0.5">
             <Button
-              isIconOnly
+              iconOnly
+              aria-label={t<string>("workflow.editor.canvas.zoomOut")}
+              intent="ghost"
               size="sm"
               title={t<string>("workflow.editor.canvas.zoomOut")}
-              variant="light"
               onPress={canvasView.zoomOut}
             >
               <AiOutlineMinus />
             </Button>
             <Button
               className="min-w-12 px-1 text-xs text-default-500"
+              intent="ghost"
               size="sm"
               title={t<string>("workflow.editor.canvas.resetZoom")}
-              variant="light"
               onPress={canvasView.resetZoom}
             >
               {canvasView.zoomPct}%
             </Button>
             <Button
-              isIconOnly
+              iconOnly
+              aria-label={t<string>("workflow.editor.canvas.zoomIn")}
+              intent="ghost"
               size="sm"
               title={t<string>("workflow.editor.canvas.zoomIn")}
-              variant="light"
               onPress={canvasView.zoomIn}
             >
               <AiOutlinePlus />
             </Button>
             <Button
-              isIconOnly
+              iconOnly
+              aria-label={t<string>("workflow.editor.canvas.fit")}
+              intent="ghost"
               size="sm"
               title={t<string>("workflow.editor.canvas.fit")}
-              variant="light"
               onPress={canvasView.fit}
             >
               <AiOutlineExpand />

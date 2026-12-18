@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Accordion, AccordionItem, Button, Chip } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Accordion, AccordionItem, Chip } from "@/components/bakaui";
 import StoragePolicyFields, {
   defaultStoragePolicy,
   resolveStoragePolicy,
@@ -93,9 +94,8 @@ export default function TaskStoragePolicySettings({
             {t(local ? "acquisition.storage.overridden" : "acquisition.storage.inherited")}
           </Chip>
           {!!local && (
-            <Button
+            <Button intent="ghost"
               size="sm"
-              variant="light"
               isDisabled={busy || stale}
               onPress={() => changeOverride(partId, stepId, null)}
             >
@@ -175,7 +175,7 @@ export default function TaskStoragePolicySettings({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium">{t("acquisition.storage.taskTitle")}</h3>
         {editable && !editor && (
-          <Button size="sm" variant="flat" isDisabled={busy} onPress={start}>
+          <Button size="sm" isDisabled={busy} onPress={start}>
             {t("acquisition.storage.edit")}
           </Button>
         )}
@@ -188,7 +188,7 @@ export default function TaskStoragePolicySettings({
               className="flex flex-wrap items-center gap-2 text-sm text-warning-600"
             >
               <span>{t("acquisition.storage.stale")}</span>
-              <Button size="sm" variant="flat" isDisabled={busy || !editable} onPress={start}>
+              <Button size="sm" isDisabled={busy || !editable} onPress={start}>
                 {t("acquisition.storage.reload")}
               </Button>
             </div>
@@ -239,9 +239,8 @@ export default function TaskStoragePolicySettings({
           )}
           <p className="text-xs text-default-500">{t("acquisition.storage.dynamicHint")}</p>
           <div className="flex flex-wrap gap-2">
-            <Button
+            <Button intent="primary"
               size="sm"
-              color="primary"
               isLoading={busy}
               isDisabled={busy || stale || invalid}
               onPress={async () => {
@@ -251,9 +250,8 @@ export default function TaskStoragePolicySettings({
             >
               {t("acquisition.storage.save")}
             </Button>
-            <Button
+            <Button intent="ghost"
               size="sm"
-              variant="light"
               isDisabled={busy}
               onPress={() => setEditor(undefined)}
             >

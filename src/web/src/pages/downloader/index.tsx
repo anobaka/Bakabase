@@ -1,5 +1,6 @@
 "use client";
 
+import "@/pages/toolPages.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -34,6 +35,7 @@ import {
   Tooltip,
   toast,
 } from "@/components/bakaui";
+import { Button as ToolButton } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { useDownloadTasksStore } from "@/stores/downloadTasks";
 import { useUserSideActionsRunHere } from "@/stores/remoteAccess";
@@ -68,7 +70,6 @@ import {
   centerStatusColor,
   readCenterFilter,
   type CenterFilter,
-  type CenterTask,
   type TaskAction,
 } from "./downloadCenter";
 import { downloadTaskDirectly } from "./directDownload";
@@ -492,7 +493,7 @@ export default function DownloaderPage() {
   const batchIds = visibleSelected.length ? visibleSelected : allVisibleIds;
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-4 p-3 sm:p-5">
+    <div className="bk-tool-page flex h-full min-h-0 min-w-0 flex-col gap-4">
       <ControlledMenu
         {...menuProps}
         anchorPoint={contextAnchor.current}
@@ -526,25 +527,25 @@ export default function DownloaderPage() {
       </ControlledMenu>
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <AiOutlineDownload size={22} />
           </div>
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">{t("downloadCenter.title")}</h1>
+            <h1 className="bk-page-heading">{t("downloadCenter.title")}</h1>
             <p className="mt-0.5 text-xs text-default-500">{t("downloadCenter.description")}</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <DownloadSpeed history={speedHistory} />
           <WorkflowIntegrationHint surface="downloader" />
-          <Button size="sm" color="primary" onPress={createTask}>
+          <ToolButton intent="primary" size="sm" onPress={createTask}>
             <AiOutlinePlusCircle />
             {t("downloader.action.createTask")}
-          </Button>
-          <Button size="sm" variant="flat" onPress={() => createPortal(Configurations, {})}>
+          </ToolButton>
+          <ToolButton size="sm" onPress={() => createPortal(Configurations, {})}>
             <AiOutlineSetting />
             {t("downloader.label.configurations")}
-          </Button>
+          </ToolButton>
         </div>
       </header>
       <div className="max-h-[42%] shrink-0 overflow-y-auto overscroll-contain">
@@ -558,9 +559,9 @@ export default function DownloaderPage() {
       {loadFailed && (
         <div role="alert" className="flex items-center gap-2 text-sm text-danger">
           {t("downloadCenter.error.load")}
-          <Button size="sm" variant="light" onPress={() => void refresh()}>
+          <ToolButton intent="ghost" size="sm" onPress={() => void refresh()}>
             {t("common.action.refresh")}
-          </Button>
+          </ToolButton>
         </div>
       )}
       {actionErrors.length > 0 && (
@@ -590,10 +591,9 @@ export default function DownloaderPage() {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            <Button
+            <ToolButton
               isDisabled={busy || !actionTargetIds(tasks, batchIds, "start").length}
               size="sm"
-              variant="flat"
               onPress={() =>
                 void execute(
                   batchIds,
@@ -610,11 +610,11 @@ export default function DownloaderPage() {
                   ? "downloader.action.startSelected"
                   : "downloadCenter.action.startVisible",
               )}
-            </Button>
-            <Button
+            </ToolButton>
+            <ToolButton
+              intent="ghost"
               isDisabled={busy || !actionTargetIds(tasks, batchIds, "stop").length}
               size="sm"
-              variant="light"
               onPress={() => void execute(batchIds, "stop")}
             >
               <AiOutlineStop />
@@ -623,59 +623,59 @@ export default function DownloaderPage() {
                   ? "downloader.action.stopSelected"
                   : "downloadCenter.action.stopVisible",
               )}
-            </Button>
+            </ToolButton>
             {visibleSelected.length > 0 && (
               <>
-                <Button
+                <ToolButton
+                  intent="ghost"
                   isDisabled={busy || !actionTargetIds(tasks, batchIds, "retry").length}
                   size="sm"
-                  variant="light"
                   onPress={() => void execute(batchIds, "retry")}
                 >
                   <AiOutlineReload />
                   {t("downloadCenter.action.retrySelected")}
-                </Button>
+                </ToolButton>
                 {selectedSites.length > 1 && (
-                  <Button
+                  <ToolButton
+                    intent="ghost"
                     size="sm"
-                    variant="light"
                     onPress={() => createPortal(BatchEditModal, { tasks: selectedSites })}
                   >
                     <AiOutlineEdit />
                     {t("downloader.action.editSelected")}
-                  </Button>
+                  </ToolButton>
                 )}
-                <Button
-                  isIconOnly
+                <ToolButton
+                  iconOnly
                   aria-label={t("downloader.action.clearSelection")}
+                  intent="ghost"
                   size="sm"
-                  variant="light"
                   onPress={() => setSelectedIds([])}
                 >
                   <AiOutlineClose />
-                </Button>
+                </ToolButton>
               </>
             )}
             <Tooltip content={t("downloader.action.locateActive.tip")}>
-              <Button
-                isIconOnly
+              <ToolButton
+                iconOnly
                 aria-label={t("downloader.action.locateActive")}
+                intent="ghost"
                 size="sm"
-                variant="light"
                 onPress={locate}
               >
                 <AiOutlineAim />
-              </Button>
+              </ToolButton>
             </Tooltip>
-            <Button
-              isIconOnly
+            <ToolButton
+              iconOnly
               aria-label={t("common.action.refresh")}
+              intent="ghost"
               size="sm"
-              variant="light"
               onPress={() => void refresh()}
             >
               <AiOutlineReload />
-            </Button>
+            </ToolButton>
             <RequestStatistics compact />
             <Dropdown>
               <DropdownTrigger>
@@ -747,7 +747,7 @@ export default function DownloaderPage() {
               <Spinner />
             </div>
           ) : !model.rows.length ? (
-            <div className="flex h-full min-h-40 flex-col items-center justify-center gap-3 rounded-2xl bg-default-50/40 p-6 text-center">
+            <div className="bk-page-surface bk-tool-empty flex h-full min-h-40 flex-col items-center justify-center gap-3 p-6 text-center">
               <AiOutlineDownload className="text-default-400" size={28} />
               <h3 className="text-sm font-medium">
                 {t(hasFilters ? "downloader.empty.filteredTitle" : "downloader.empty.initialTitle")}
@@ -755,14 +755,12 @@ export default function DownloaderPage() {
               <p className="max-w-sm text-xs text-default-500">
                 {t(hasFilters ? "downloader.empty.filteredDescription" : "downloadCenter.empty")}
               </p>
-              <Button
+              <ToolButton
                 size="sm"
-                color="primary"
-                variant="flat"
                 onPress={() => (hasFilters ? changeFilter({ category: "all" }) : createTask())}
               >
                 {t(hasFilters ? "downloader.filter.reset" : "downloader.action.createTask")}
-              </Button>
+              </ToolButton>
             </div>
           ) : (
             height > 0 && (

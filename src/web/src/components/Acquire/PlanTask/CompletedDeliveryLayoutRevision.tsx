@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Select } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Select } from "@/components/bakaui";
 import ResumeActions from "@/components/Workflow/ResumeActions";
 import { defaultDeliveryContentLayout } from "@/components/FileArtifacts/DeliveryContentLayoutFields";
 import DeliveryLayoutPreview from "@/components/FileArtifacts/DeliveryLayoutPreview";
@@ -149,7 +150,7 @@ export default function CompletedDeliveryLayoutRevision({
           )}
         </h3>
         {onBack && (
-          <Button size="sm" variant="light" isDisabled={saving} onPress={onBack}>
+          <Button intent="ghost" size="sm" isDisabled={saving} onPress={onBack}>
             {t("artifact.deliveryLayout.backToProcessing")}
           </Button>
         )}
@@ -227,10 +228,10 @@ export default function CompletedDeliveryLayoutRevision({
         {t(retry ? "acquisition.timeline.reviewDelivery" : "artifact.deliveryLayout.reviewAll")}
       </p>
       {reserve.control}
-      <ResumeActions busy={saving} cancel={<Button variant="light" isDisabled={saving} onPress={onCancel}>
+      <ResumeActions busy={saving} cancel={<Button intent="ghost" isDisabled={saving} onPress={onCancel}>
           {t("common.action.cancel")}
         </Button>}>
-        <Button color="primary" isDisabled={!valid} isLoading={saving} onPress={() => void save()}>
+        <Button intent="primary" isDisabled={!valid} isLoading={saving} onPress={() => void save()}>
           {t(retry ? "acquisition.timeline.startAttempt" : "artifact.deliveryLayout.saveRevision")}
         </Button>
       </ResumeActions>

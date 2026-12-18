@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Spinner } from "@/components/bakaui";
 import type { DestroyableProps } from "@/components/bakaui/types";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -67,9 +68,9 @@ export default function SourceExecutionSummary({
         <div className="space-y-1 text-xs text-warning-600" role="status">
           <p>{t("acquire.history.loadFailed")}</p>
           {onRetry && (
-            <Button size="sm" variant="light" onPress={onRetry}>
+            <ActionButton intent="ghost" size="sm" onPress={onRetry}>
               {t("common.action.retry")}
-            </Button>
+            </ActionButton>
           )}
         </div>
       ) : !value ? (
@@ -77,9 +78,9 @@ export default function SourceExecutionSummary({
           {loading && <Spinner size="sm" />}
           {t(loading ? "acquire.history.loading" : "acquire.history.statusUnknown")}
           {!loading && onRetry && (
-            <Button size="sm" variant="light" onPress={onRetry}>
+            <ActionButton intent="ghost" size="sm" onPress={onRetry}>
               {t("common.action.retry")}
-            </Button>
+            </ActionButton>
           )}
         </p>
       ) : !latest ? (

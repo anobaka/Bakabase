@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 
 import { getKnownMoveReasonCode, useMoveReasonText, useMoveText } from "./messages";
 
-import { Button, Checkbox, Modal, Radio, RadioGroup, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Checkbox, Modal, Radio, RadioGroup, Spinner } from "@/components/bakaui";
 import {
   cancelMoveDraft,
   hideUnknownMoveDraft,
@@ -241,17 +242,16 @@ export default function MoveConfirmation() {
         </RadioGroup>
         <div className="move-panel-actions">
           {draft.phase === "unknown" && (
-            <Button size="sm" type="button" variant="flat" onPress={hideUnknownMoveDraft}>
+            <Button size="sm" type="button" onPress={hideUnknownMoveDraft}>
               {text("hideForNow")}
             </Button>
           )}
           {!irreversibleSubmit && (
-            <Button size="sm" type="button" variant="flat" onPress={cancelMoveDraft}>
+            <Button size="sm" type="button" onPress={cancelMoveDraft}>
               {text("cancel")}
             </Button>
           )}
-          <Button
-            color="primary"
+          <Button intent="primary"
             isDisabled={
               loading ||
               !ids.length ||

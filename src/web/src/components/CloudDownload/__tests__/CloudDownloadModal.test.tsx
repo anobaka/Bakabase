@@ -39,7 +39,8 @@ vi.mock("@/stores/options", () => ({
 vi.mock("@/components/ThirdPartyConfig/base/DownloadDirectoryField", () => ({
   default: () => null,
 }));
-vi.mock("@heroui/react", () => ({
+vi.mock("@heroui/react", async () => ({
+  Button: (await vi.importActual<typeof HeroUI>("@heroui/react")).Button,
   Select: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   SelectItem: () => null,
 }));

@@ -1,3 +1,4 @@
+import "@/pages/toolPages.css";
 import WorkflowIntegrationHint from "@/components/Workflow/WorkflowIntegrationHint";
 ("use client");
 
@@ -54,7 +55,9 @@ import DeviceDot from "@/features/management/DeviceDot";
 import { summaryMatches, summaryStage, type SyncedTask } from "./mixedAcquisitionList";
 import SyncedTaskRow from "./components/SyncedTaskRow";
 import { HelpCenterButton } from "@/components/HelpCenter";
-import { Button, Badge, Checkbox, Pagination, Select, Spinner, Tooltip } from "@/components/bakaui";
+import { Button, Badge, Pagination, Select, Spinner, Tooltip } from "@/components/bakaui";
+import { PageHeader } from "@/components/bakaui-next/workspace";
+import { Button as ToolButton, Checkbox } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import PlanTaskRow from "@/components/Acquire/PlanTask/PlanTaskRow";
 import PlanTaskDetailModal from "@/components/Acquire/PlanTask/PlanTaskDetailModal";
@@ -417,10 +420,10 @@ const AcquisitionPage: React.FC = () => {
   } = useRuntimeOverviews(visibleTasks);
 
   return (
-    <div className="@container/acquisition flex min-w-0 flex-col gap-3">
+    <div className="bk-tool-page @container/acquisition flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold">{t<string>("menu.acquisition")}</h1>
+          <PageHeader icon="tools" title={t<string>("menu.acquisition")} />
           <HelpCenterButton topic="acquisition" />
           {scope.canCreateLocally && <WorkflowIntegrationHint surface="acquisition" />}
         </div>
@@ -437,53 +440,49 @@ const AcquisitionPage: React.FC = () => {
               isInvisible={!queueTaskCount}
               showOutline={false}
             >
-              <Button
+              <ToolButton
                 size="sm"
-                variant="flat"
                 onPress={() => createPortal(AcquisitionContinueModal, { onChanged: load })}
               >
                 {t("acquisition.continueEntry.queue")}
-              </Button>
+              </ToolButton>
             </Badge>
           </Tooltip>
-          <Button
+          <ToolButton
             size="sm"
             startContent={<AiOutlineBranches aria-hidden className="text-base" />}
-            variant="flat"
             onPress={() => setRecipesOpen(true)}
           >
             {t<string>("acquisition.recipes.title")}
-          </Button>
+          </ToolButton>
           <Tooltip content={t<string>("acquisition.recipes.createDescription")}>
-            <Button
+            <ToolButton
               size="sm"
               startContent={<AiOutlinePlusCircle aria-hidden className="text-base" />}
-              variant="flat"
               onPress={() => navigate("/workflows/editor?template=acquisition")}
             >
               {t<string>("acquisition.recipes.create")}
-            </Button>
+            </ToolButton>
           </Tooltip>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Tooltip content={t<string>("acquisition.inbox.hint")}>
-              <Button
+              <ToolButton
                 size="sm"
                 startContent={<AiOutlineFolderOpen aria-hidden className="text-base" />}
-                variant="flat"
                 onPress={() => createPortal(InboxDrawer, { onClaimed: load })}
               >
                 {t<string>("acquisition.inbox.open")}
-              </Button>
+              </ToolButton>
             </Tooltip>
-            <Button size="sm" variant="light" startContent={<AiOutlineDelete aria-hidden className="text-base" />}
+            <ToolButton intent="ghost" size="sm" startContent={<AiOutlineDelete aria-hidden className="text-base" />}
               onPress={() => createPortal(DeletedAcquisitionTasksModal, { onOpenTask: openTaskById })}>
               {t<string>("acquisition.delete.history.title")}
-            </Button>
+            </ToolButton>
             <Tooltip content={t<string>("acquisition.settings.description")}>
-              <Button
+              <ToolButton
+                intent="ghost"
                 size="sm"
                 startContent={<AiOutlineSetting aria-hidden className="text-base" />}
-                variant="light"
                 onPress={() =>
                   createPortal(AcquisitionSettingsModal, {
                     onDone: () => {
@@ -494,14 +493,14 @@ const AcquisitionPage: React.FC = () => {
                 }
               >
                 {t<string>("acquisition.settings.title")}
-              </Button>
+              </ToolButton>
             </Tooltip>
           </div>
         </div>}
       </div>
       {scope.indicator}
       <CatalogSourceStatus {...summaries} sources={summaries.sources.filter(scope.matches)} />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="bk-page-surface bk-page-toolbar p-3">
         <AcquisitionTaskSearch
           allowLocalSuggestion={scope.canCreateLocally && !remote.some(({ task }) => keyword.trim() === `#${task.id}`)}
           value={keyword}
@@ -529,7 +528,7 @@ const AcquisitionPage: React.FC = () => {
             setPage(1);
           }}
         />
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
           <Select
             aria-label={t("acquisition.sort.label")}
             className="w-48"
@@ -553,8 +552,8 @@ const AcquisitionPage: React.FC = () => {
               }
             }}
           />
-          {scope.canCreateLocally && <Button
-            color="primary"
+          {scope.canCreateLocally && <ToolButton
+            intent="primary"
             size="sm"
             startContent={<AiOutlineDownload aria-hidden className="text-base" />}
             onPress={() =>
@@ -574,7 +573,7 @@ const AcquisitionPage: React.FC = () => {
             }
           >
             {t<string>("acquisition.start")}
-          </Button>}
+          </ToolButton>}
         </div>
       </div>
       <AcquisitionDownloadSourceFilter
@@ -621,22 +620,21 @@ const AcquisitionPage: React.FC = () => {
       {loadFailed && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
           <span>{t("acquisition.plan.loadFailed")}</span>
-          <Button size="sm" variant="light" onPress={() => void load()}>
+          <ToolButton intent="ghost" size="sm" onPress={() => void load()}>
             {t("common.action.retry")}
-          </Button>
+          </ToolButton>
         </div>
       )}
-      {scope.canCreateLocally && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
+      {scope.canCreateLocally && <div className="bk-page-surface flex flex-wrap items-center gap-x-3 gap-y-2 p-3 text-xs">
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <Checkbox
-            size="sm"
-            isSelected={!!visibleTaskIds.length && selectedOnPage === visibleTaskIds.length}
-            isIndeterminate={selectedOnPage > 0 && selectedOnPage < visibleTaskIds.length}
             isDisabled={
               selectionDisabled ||
               !visibleTaskIds.length ||
               (selectedOnPage < visibleTaskIds.length && pageSelectionExceedsLimit)
             }
+            isIndeterminate={selectedOnPage > 0 && selectedOnPage < visibleTaskIds.length}
+            isSelected={!!visibleTaskIds.length && selectedOnPage === visibleTaskIds.length}
             onValueChange={changePageSelection}
           >
             {t("acquisition.selection.page", { count: visibleTaskIds.length })}
@@ -661,12 +659,12 @@ const AcquisitionPage: React.FC = () => {
             </span>
           </Tooltip>
           {!!selectedTaskIds.size && (
-            <Button size="sm" variant="light" onPress={() => setSelectedTaskIds(new Set())}>
+            <ToolButton intent="ghost" size="sm" onPress={() => setSelectedTaskIds(new Set())}>
               {t("acquisition.selection.clear")}
-            </Button>
+            </ToolButton>
           )}
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-1">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center gap-1">
           {taskActions.map((action) => {
             const overLimit = action.ids.length > action.limit;
             const disabled = selectionDisabled || scopeLoading || !action.ids.length || overLimit;
@@ -694,11 +692,11 @@ const AcquisitionPage: React.FC = () => {
               <Tooltip key={action.key} content={hint} delay={1000} placement="bottom">
                 <span>
                   <Button
-                    size="sm"
-                    variant="flat"
                     color={action.color}
-                    startContent={action.icon}
                     isDisabled={disabled}
+                    size="sm"
+                    startContent={action.icon}
+                    variant="flat"
                     onPress={() => {
                       if (!disabled) action.open([...action.ids]);
                     }}
@@ -727,7 +725,7 @@ const AcquisitionPage: React.FC = () => {
           <Spinner size="lg" />
         </div>
       ) : !list?.rows.length && !loadFailed ? (
-        <div className="text-center text-default-500 py-10">
+        <div className="bk-page-surface bk-tool-empty text-center py-10">
           {t<string>("acquisition.tasks.empty")}
         </div>
       ) : (
@@ -742,7 +740,6 @@ const AcquisitionPage: React.FC = () => {
             return <div key={key} className="flex items-start gap-2">
               <Checkbox
                 className="mt-3 shrink-0"
-                size="sm"
                 aria-label={t("acquisition.selection.task", { id: task.id })}
                 isSelected={selectedTaskIds.has(task.id)}
                 isDisabled={

@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { acquisitionTaskTitle } from "@/components/Acquire/acquisitionTaskTitle";
 import { useTranslation } from "react-i18next";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Chip, Modal, Popover, Spinner, Tooltip } from "@/components/bakaui";
 import { LuFolderCog, LuInfo } from "react-icons/lu";
 import type { DestroyableProps } from "@/components/bakaui/types";
@@ -504,26 +505,24 @@ export default function PlanTaskDetailModal({
         </Button>
       )}
       {stopped && task?.status !== AcquisitionStatus.Cancelled && !canDiagnoseRecovery && !continueFiles && (
-        <Button
+        <ActionButton
           size="sm"
-          variant="flat"
           isDisabled={busy || replanOpen}
           onPress={diagnoseContinuation}
         >
           {t("acquisition.continue.open")}
-        </Button>
+        </ActionButton>
       )}
     </>
   );
   const sourceChange = !readOnly && !downloadActivity && sourceRevisionAvailable && (
-    <Button
+    <ActionButton
       size="sm"
-      variant="flat"
       isDisabled={busy || replanOpen}
       onPress={() => createPortal(SourceRevisionModal, { taskId, onChanged: refreshAfterAction })}
     >
       {t("acquisition.sourceRevision.title")}
-    </Button>
+    </ActionButton>
   );
   const reviewSources = () =>
     createPortal(SourceAvailabilityReviewModal, {
@@ -532,9 +531,9 @@ export default function PlanTaskDetailModal({
       onChanged: refreshAfterAction,
     });
   const reviewAction = (
-    <Button size="sm" variant="light" aria-haspopup="dialog" onPress={reviewSources}>
+    <ActionButton intent="ghost" size="sm" aria-haspopup="dialog" onPress={reviewSources}>
       {t("sourceAvailability.review.one")}
-    </Button>
+    </ActionButton>
   );
   const hasPreparationSources = detail?.plan
     ? detail.plan.parts.some(part => !!part.sources?.length)
@@ -570,16 +569,16 @@ export default function PlanTaskDetailModal({
         </Button>
       )}
       {stage === "delivery" && deliveryAvailable && (
-        <Button size="sm" variant="flat" isDisabled={busy || replanOpen}
+        <ActionButton size="sm" isDisabled={busy || replanOpen}
           onPress={() => setEditor({ stage: "delivery", snapshot: detail! })}>
           {t("acquisition.timeline.retry.delivery")}
-        </Button>
+        </ActionButton>
       )}
       {stage === "delivery" && stoppableRun && (
-        <Button size="sm" variant="light" aria-haspopup="dialog" isDisabled={busy || replanOpen}
+        <ActionButton intent="ghost" size="sm" aria-haspopup="dialog" isDisabled={busy || replanOpen}
           onPress={() => setWaitingStop(stoppableRun)}>
           {t("acquisition.runtime.stopWaiting.open")}
-        </Button>
+        </ActionButton>
       )}
     </>;
     stageActions[stage] = (
@@ -592,7 +591,7 @@ export default function PlanTaskDetailModal({
         {stage === "download" && (
           <>
             {overview?.sources?.length ? <RuntimeSources overview={overview} /> : detail?.plan?.parts.some(p => p.sources?.length) ? (
-              <Popover trigger={<Button size="sm" variant="light">{t("acquisition.plan.recordedSources")}</Button>}>
+              <Popover trigger={<ActionButton intent="ghost" size="sm">{t("acquisition.plan.recordedSources")}</ActionButton>}>
                 <div className="max-h-[60vh] w-[min(32rem,85vw)] overflow-auto p-2">
                   <TaskPlanSources detail={detail} corrections={corrections.data} sourceHealth={sourceHealth} sourcesOnly />
                 </div>
@@ -617,14 +616,13 @@ export default function PlanTaskDetailModal({
         {stage === "processing" && detail && processingOffered && (
           <>
             {stopped && !!detail.replanArtifacts?.length && (
-              <Button
+              <ActionButton intent="ghost"
                 size="sm"
-                variant="light"
                 isDisabled={busy || replanOpen}
                 onPress={() => setEditor({ stage: "plan", snapshot: detail })}
               >
                 {t("acquisition.plan.replan.title")}
-              </Button>
+              </ActionButton>
             )}
           </>
         )}
@@ -686,9 +684,9 @@ export default function PlanTaskDetailModal({
                 {t("acquisition.delete.single")}
               </Button>
             )}
-            <Button variant="light" onPress={() => setVisible(false)}>
+            <ActionButton intent="ghost" onPress={() => setVisible(false)}>
               {t("acquisition.plan.close")}
-            </Button>
+            </ActionButton>
 
           </div>
         }
@@ -697,9 +695,9 @@ export default function PlanTaskDetailModal({
         {failed && (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-danger">
             <span>{t("acquisition.plan.loadFailed")}</span>
-            <Button size="sm" variant="light" onPress={() => void load()}>
+            <ActionButton intent="ghost" size="sm" onPress={() => void load()}>
               {t("common.action.retry")}
-            </Button>
+            </ActionButton>
           </div>
         )}
         {!detail ? (
@@ -710,21 +708,21 @@ export default function PlanTaskDetailModal({
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-default-100 p-3">
                 <p role="status" className="text-sm text-default-600">{t("acquisition.delete.readOnly")}</p>
                 {task && (
-                  <Button size="sm" variant="flat" onPress={() => createPortal(DeleteAcquisitionTasksModal, {
+                  <ActionButton size="sm" onPress={() => createPortal(DeleteAcquisitionTasksModal, {
                     taskIds: [taskId], taskNames: { [taskId]: task.title?.trim() || task.resourceName?.trim() || "" },
                     retryRetainedFiles: true, reviewWaitingRuns: true, onChanged: refreshAfterAction,
                   })}>
                     {t("acquisition.delete.retained.title")}
-                  </Button>
+                  </ActionButton>
                 )}
               </div>
             )}
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">{originLinks}</div>
-              {!readOnly && <Button size="sm" variant="light" startContent={<LuFolderCog aria-hidden size={16} />}
+              {!readOnly && <ActionButton intent="ghost" size="sm" startContent={<LuFolderCog aria-hidden size={16} />}
                 isDisabled={busy || replanOpen} onPress={() => editable ? setPreparationSettingsOpen(true) : setDirectoriesOpen(true)}>
                 {t("acquisition.directories.open")}
-              </Button>}
+              </ActionButton>}
             </div>
             {confirmation && <RuntimeOverviewSummary overview={confirmation} showSources={false} />}
             {!currentStage && <div className="flex flex-wrap gap-2">{currentControls}</div>}
@@ -752,9 +750,9 @@ export default function PlanTaskDetailModal({
                 {editorStale && (
                   <div role="alert" className="flex items-center gap-2 text-sm text-warning-700">
                     {t("acquisition.plan.replan.error.PLAN_VERSION_CONFLICT")}
-                    <Button size="sm" variant="flat" onPress={closeEditor}>
+                    <ActionButton size="sm" onPress={closeEditor}>
                       {t("acquisition.plan.close")}
-                    </Button>
+                    </ActionButton>
                   </div>
                 )}
                 <fieldset disabled={editorStale} className="min-w-0">
@@ -830,16 +828,16 @@ export default function PlanTaskDetailModal({
       {editable && detail && runPlanOpen && <Modal visible size="3xl" title={t(planStartStage === "download"
         ? "acquisition.preparation.startTitle" : `acquisition.timeline.stage.${planStartStage}`)}
         onClose={() => setRunPlanOpen(false)} footer={<>
-          <Button variant="light" isDisabled={busy} onPress={() => setRunPlanOpen(false)}>{t("common.action.cancel")}</Button>
-          <Button variant="flat" isLoading={busy} onPress={() => void mutate(() => planTaskApi.preflight(taskId))}>{t("acquisition.plan.preflight")}</Button>
-          <Button color="primary" isLoading={busy} isDisabled={task.phase !== "ready" || detail.issues.some(issue => issue.blocking !== false) || !detail.steps.length}
+          <ActionButton intent="ghost" isDisabled={busy} onPress={() => setRunPlanOpen(false)}>{t("common.action.cancel")}</ActionButton>
+          <ActionButton isLoading={busy} onPress={() => void mutate(() => planTaskApi.preflight(taskId))}>{t("acquisition.plan.preflight")}</ActionButton>
+          <ActionButton intent="primary" isLoading={busy} isDisabled={task.phase !== "ready" || detail.issues.some(issue => issue.blocking !== false) || !detail.steps.length}
             onPress={() => void mutate(async () => {
               const next = attemptRunOverride?.revision === task.planRevision
                 ? await planTaskApi.run(taskId, task.planRevision, attemptRunOverride.options.useEmergencySpaceReserve)
                 : await planTaskApi.run(taskId, task.planRevision);
               if (next.task.workflowRunId) setRunPlanOpen(false);
               return next;
-            })}>{t("acquisition.plan.run")}</Button>
+            })}>{t("acquisition.plan.run")}</ActionButton>
         </>}>
         {planStartStage === "download" ? <>
           <p className="mb-3 text-sm text-default-500">{t("acquisition.preparation.startHint")}</p>
@@ -859,8 +857,8 @@ export default function PlanTaskDetailModal({
       {waitingStop && (
         <Modal visible title={t("acquisition.runtime.stopWaiting.title")} onClose={() => !busy && setWaitingStop(undefined)}
           footer={<>
-            <Button variant="light" isDisabled={busy} onPress={() => setWaitingStop(undefined)}>{t("common.action.cancel")}</Button>
-            <Button color="danger" isLoading={busy} isDisabled={busy || stopUnavailable} onPress={() => {
+            <ActionButton intent="ghost" isDisabled={busy} onPress={() => setWaitingStop(undefined)}>{t("common.action.cancel")}</ActionButton>
+            <ActionButton intent="danger" isLoading={busy} isDisabled={busy || stopUnavailable} onPress={() => {
               if (stopUnavailable) return;
               void mutate(async () => {
                 try {
@@ -874,7 +872,7 @@ export default function PlanTaskDetailModal({
                   setWaitingStop(undefined);
                 }
               });
-            }}>{t("acquisition.runtime.stopWaiting.confirm")}</Button>
+            }}>{t("acquisition.runtime.stopWaiting.confirm")}</ActionButton>
           </>}>
           <p className="text-sm">{t("acquisition.runtime.stopWaiting.description", { runId: waitingStop.runId })}</p>
           {stopUnavailable && <p role="alert" className="mt-2 text-sm text-warning-700">{t("acquisition.runtime.stopWaiting.changed")}</p>}
@@ -927,8 +925,8 @@ export default function PlanTaskDetailModal({
           taskTitle={acquisitionTaskTitle(taskId, continuation.snapshot.task)}
           origin={<div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">{originLinks}</div>
-            <Button size="sm" variant="light" startContent={<LuFolderCog aria-hidden size={16} />}
-              isDisabled={reserveSubmitting} onPress={() => editable ? setPreparationSettingsOpen(true) : setDirectoriesOpen(true)}>{t("acquisition.directories.open")}</Button>
+            <ActionButton intent="ghost" size="sm" startContent={<LuFolderCog aria-hidden size={16} />}
+              isDisabled={reserveSubmitting} onPress={() => editable ? setPreparationSettingsOpen(true) : setDirectoriesOpen(true)}>{t("acquisition.directories.open")}</ActionButton>
           </div>}
           busy={reserveSubmitting}
           processAgain={continuation.purpose === "reprocess"}
@@ -986,10 +984,10 @@ export default function PlanTaskDetailModal({
               overview?.currentNodeKind === "fs.assessDelivery" &&
               localProcessingPrompt?.deliveryReview === true && !!localProcessingPrompt.artifactId &&
               !localProcessingPrompt.adaptiveAssessment && localProcessingPrompt.reason !== "PasswordUnknown" && (
-                <Button size="sm" variant="flat" onPress={() => {
+                <ActionButton size="sm" onPress={() => {
                   setContinuation(undefined);
                   createPortal(AcquisitionAdaptiveProcessingModal, { taskIds: [taskId], onChanged: refreshAfterAction });
-                }}>{t("acquisition.adaptive.batchEntry")}</Button>
+                }}>{t("acquisition.adaptive.batchEntry")}</ActionButton>
               )}
             </>
           )}
@@ -1028,9 +1026,9 @@ export default function PlanTaskDetailModal({
           title={t("workflow.runDetail.title", { id: currentRunView })}
           onClose={() => setCurrentRunView(undefined)}
           footer={
-            <Button variant="light" onPress={() => setCurrentRunView(undefined)}>
+            <ActionButton intent="ghost" onPress={() => setCurrentRunView(undefined)}>
               {t("acquisition.plan.close")}
-            </Button>
+            </ActionButton>
           }
         >
           <WorkflowRunDetailContent

@@ -1,5 +1,6 @@
 "use client";
 
+import "@/pages/toolPages.css";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { DeleteOutlined, FolderOpenOutlined, PlusCircleOutlined } from "@ant-design/icons";
@@ -7,19 +8,10 @@ import { MdWarning, MdFolder } from "react-icons/md";
 import moment from "moment";
 import dayjs from "dayjs";
 
-import {
-  Button,
-  Checkbox,
-  Switch,
-  Tooltip,
-  Modal,
-  Icon,
-  Card,
-  CardBody,
-  TimeInput,
-  Chip,
-} from "@/components/bakaui";
+import { PageHeader } from "@/components/bakaui-next/workspace";
+import { Button, Tooltip, Modal, Icon, Card, CardBody, TimeInput, Chip } from "@/components/bakaui";
 import { toast } from "@/components/bakaui";
+import { Button as ToolButton, Checkbox, Switch } from "@/components/bakaui-next/base";
 import { FileSystemSelectorButton, FileSystemSelectorModal } from "@/components/FileSystemSelector";
 import BApi from "@/sdk/BApi";
 import { useFileMovingProgressesStore } from "@/stores/fileMovingProgresses";
@@ -124,10 +116,11 @@ const FileMoverPage = () => {
   const renderCommonOperations = (path: string) => {
     return (
       <>
-        <Button
-          isIconOnly
+        <ToolButton
+          iconOnly
+          aria-label={t<string>("filePath.openFolder")}
+          intent="ghost"
           size={"sm"}
-          variant={"light"}
           onPress={() => {
             BApi.tool.openFileOrDirectory({
               path,
@@ -135,7 +128,7 @@ const FileMoverPage = () => {
           }}
         >
           <FolderOpenOutlined className={"text-base"} />
-        </Button>
+        </ToolButton>
       </>
     );
   };
@@ -155,9 +148,11 @@ const FileMoverPage = () => {
     const progress = progresses[sourcePath];
 
     return (
-      <div key={sourcePath} className="flex-1 flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
+      <div key={sourcePath} className="flex min-w-0 flex-1 flex-wrap items-center justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <FileSystemSelectorButton
+            wrapPath
+            className="bk-naming-folder min-w-0 max-w-full"
             fileSystemSelectorProps={{
               targetType: "folder",
               onSelected: (e) => {
@@ -171,6 +166,7 @@ const FileMoverPage = () => {
               {progress.error && (
                 <Button
                   isIconOnly
+                  aria-label={t<string>("common.label.error")}
                   color="danger"
                   size="sm"
                   variant="light"
@@ -203,6 +199,7 @@ const FileMoverPage = () => {
           {renderCommonOperations(sourcePath)}
           <Button
             isIconOnly
+            aria-label={t<string>("common.action.delete")}
             color="danger"
             size="sm"
             variant="light"
@@ -224,18 +221,18 @@ const FileMoverPage = () => {
 
   const renderTargetCard = (target: { path: string; sources?: string[]; overwrite: boolean }) => {
     return (
-      <Card key={target.path}>
+      <Card key={target.path} className="bk-page-surface shadow-none">
         <CardBody className="flex flex-col gap-1.5 p-2 px-3">
-          <div className="flex items-center justify-between pb-1 border-b border-divider">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider pb-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-primary">
                 {t<string>("fileMover.label.targetPath")}
               </span>
-              <Button
-                color="primary"
+              <ToolButton
+                className="bk-target-path"
+                intent="ghost"
                 size="sm"
-                startContent={<MdFolder className="text-base" />}
-                variant="light"
+                startContent={<MdFolder className="shrink-0 text-base" />}
                 onPress={() => {
                   createPortal(FileSystemSelectorModal, {
                     targetType: "folder",
@@ -247,11 +244,10 @@ const FileMoverPage = () => {
                 }}
               >
                 {target.path}
-              </Button>
+              </ToolButton>
               <Tooltip content={t<string>("fileMover.tip.overwrite")}>
                 <Checkbox
                   isSelected={target.overwrite}
-                  size="sm"
                   onValueChange={(v) => setOverwrite(target.path, v)}
                 >
                   {t<string>("fileMover.label.overwrite")}
@@ -262,6 +258,7 @@ const FileMoverPage = () => {
               {renderCommonOperations(target.path)}
               <Button
                 isIconOnly
+                aria-label={t<string>("common.action.delete")}
                 color="danger"
                 size="sm"
                 variant="light"
@@ -275,7 +272,7 @@ const FileMoverPage = () => {
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1">
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center text-xs text-default-500">
                 {t<string>("fileMover.label.sourcesDescription")}
                 {(target.sources ?? []).length > 0 && (
@@ -284,11 +281,9 @@ const FileMoverPage = () => {
                   </Chip>
                 )}
               </span>
-              <Button
-                color="primary"
+              <ToolButton
                 size="sm"
                 startContent={<PlusCircleOutlined className="text-base" />}
-                variant="flat"
                 onPress={() => {
                   createPortal(FileSystemSelectorModal, {
                     targetType: "folder",
@@ -299,7 +294,7 @@ const FileMoverPage = () => {
                 }}
               >
                 {t<string>("fileMover.action.addSource")}
-              </Button>
+              </ToolButton>
             </div>
 
             {(target.sources ?? []).length > 0 ? (
@@ -329,12 +324,11 @@ const FileMoverPage = () => {
       <div className="flex flex-col gap-2">
         {(targets ?? []).map((target) => renderTargetCard(target))}
 
-        <Card className="border-2 border-dashed border-default-200 bg-transparent hover:border-primary transition-colors">
+        <Card className="border border-dashed border-default-200 bg-content1 shadow-none transition-colors hover:border-primary">
           <CardBody className="flex items-center justify-center p-3">
-            <Button
-              color="primary"
+            <ToolButton
+              intent="primary"
               startContent={<PlusCircleOutlined className="text-lg" />}
-              variant="flat"
               onPress={() => {
                 createPortal(FileSystemSelectorModal, {
                   targetType: "folder",
@@ -345,7 +339,7 @@ const FileMoverPage = () => {
               }}
             >
               {t<string>("fileMover.action.addTarget")}
-            </Button>
+            </ToolButton>
           </CardBody>
         </Card>
       </div>
@@ -353,13 +347,12 @@ const FileMoverPage = () => {
   };
 
   return (
-    <div className="file-mover">
-      <div className="flex items-center gap-3 p-2 px-3 mb-3 bg-default-50 rounded-lg">
+    <div className="file-mover bk-tool-page">
+      <PageHeader className="mb-3" icon="tools" title={t<string>("menu.fileMover")} />
+      <div className="bk-page-surface bk-page-toolbar mb-3 p-3">
         <div className="flex items-center">
           <Switch
-            color={enabled ? "success" : "default"}
             isSelected={enabled}
-            size="sm"
             onValueChange={(c) => {
               save({ enabled: c });
             }}
@@ -372,11 +365,11 @@ const FileMoverPage = () => {
           </Switch>
         </div>
 
-        <div className="w-px h-5 bg-default-200" />
+        <div className="hidden h-5 w-px bg-default-200 sm:block" />
 
         <div className="flex items-center">
           <Tooltip content={t<string>("fileMover.tip.delay")}>
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span className="text-sm text-default-600 whitespace-nowrap">
                 {t<string>("fileMover.label.delay")}
               </span>

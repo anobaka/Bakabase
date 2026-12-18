@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuFolderCog } from "react-icons/lu";
-import { Button, Checkbox, Modal } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Checkbox, Modal } from "@/components/bakaui";
 import type { PlanTaskDetail } from "./models";
 import RetryDeliveryRootField from "./RetryDeliveryRootField";
 import RevisionDeliveryRoots from "./RevisionDeliveryRoots";
@@ -17,15 +18,15 @@ export default function RevisionPlacementDialog({ detail, currentRoot, useCurren
   const [draft, setDraft] = useState<Placement>();
   return (
     <>
-      <Button size="sm" variant="light" startContent={<LuFolderCog aria-hidden size={16} />}
+      <Button intent="ghost" size="sm" startContent={<LuFolderCog aria-hidden size={16} />}
         aria-haspopup="dialog" isDisabled={disabled} onPress={() => setDraft({ useCurrent, override })}>
         {t("acquisition.placement.open")}
       </Button>
       {draft && <Modal visible size="2xl" scrollBehavior="inside" title={t("acquisition.placement.open")}
         onClose={() => setDraft(undefined)}
         footer={<div className="flex justify-end gap-2">
-          <Button variant="light" onPress={() => setDraft(undefined)}>{t("common.action.cancel")}</Button>
-          <Button color="primary" isDisabled={disabled || draft.override === ""}
+          <Button intent="ghost" onPress={() => setDraft(undefined)}>{t("common.action.cancel")}</Button>
+          <Button intent="primary" isDisabled={disabled || draft.override === ""}
             onPress={() => { onApply(draft); setDraft(undefined); }}>{t("common.action.apply")}</Button>
         </div>}>
         <Checkbox isSelected={forceCurrent || draft.useCurrent} isDisabled={disabled || forceCurrent}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
 import ProcessingPlanField from "@/components/Workflow/ProcessingPlanField";
 import type { PreparedCandidate } from "./models";
 
@@ -39,9 +39,8 @@ export default function ProcessingPlanPreparation({
             {t("acquire.processingPlan.stepCount", { count: plan.stepCount })}
           </span>
         )}
-        <Button
+        <Button intent="ghost"
           size="sm"
-          variant="light"
           isDisabled={isDisabled}
           onPress={() => setOpen((current) => !current)}
         >
@@ -61,7 +60,7 @@ export default function ProcessingPlanPreparation({
           <p className="text-xs text-default-500">{t("acquire.processingPlan.editHint")}</p>
           <ProcessingPlanField value={value} onChange={onChange} isDisabled={isDisabled} />
           {edited && (
-            <Button size="sm" variant="light" isDisabled={isDisabled} onPress={onReset}>
+            <Button intent="ghost" size="sm" isDisabled={isDisabled} onPress={onReset}>
               {t("acquire.processingPlan.reset")}
             </Button>
           )}

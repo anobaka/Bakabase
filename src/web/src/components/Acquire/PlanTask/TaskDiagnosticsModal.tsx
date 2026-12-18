@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Modal, Tab, Tabs } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Modal, Tab, Tabs } from "@/components/bakaui";
 import {
   WorkflowRunDetailContent,
   type CompletedDownloadWait,
@@ -76,7 +77,7 @@ export default function TaskDiagnosticsModal({
       }}
       onClose={onClose}
       footer={
-        <Button variant="light" onPress={onClose}>
+        <Button intent="ghost" onPress={onClose}>
           {t("acquisition.plan.close")}
         </Button>
       }

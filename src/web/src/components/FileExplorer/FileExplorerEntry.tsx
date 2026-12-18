@@ -43,6 +43,7 @@ import FileSystemEntryIcon from "@/components/FileSystemEntryIcon";
 import BApi from "@/sdk/BApi";
 import { localizeBTask } from "@/core/bTaskLocalization";
 import "./FileExplorerEntry.scss";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Modal, Popover, Spinner } from "@/components/bakaui";
 
 import TailingOperations from "./components/TailingOperations";
@@ -988,9 +989,9 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
           <div className="flex flex-col items-center gap-2 p-3 text-sm text-danger" role="alert">
             <p>{t("fileExplorer.directory.loadFailed")}</p>
             <p className="break-all text-xs">{loadError}</p>
-            <Button size="sm" variant="flat" onPress={() => void expand(true)}>
+            <ActionButton size="sm" onPress={() => void expand(true)}>
               {t("fileExplorer.storage.retry")}
-            </Button>
+            </ActionButton>
           </div>
         ) : (
           <div

@@ -1,7 +1,8 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import { Button, Modal, Tooltip, toast } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Modal, Tooltip, toast } from "@/components/bakaui";
 import MediaPlayer from "@/components/MediaPlayer";
 import { MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY } from "@/components/Window/persistence";
 import type { Entry } from "@/core/models/FileExplorer/Entry";

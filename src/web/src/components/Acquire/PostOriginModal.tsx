@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Modal, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Modal, Spinner } from "@/components/bakaui";
 import ExternalLink from "@/components/ExternalLink";
 import NavigateButton from "@/components/NavigateButton";
 import BApi from "@/sdk/BApi";
@@ -51,7 +52,7 @@ export default function PostOriginModal({ id, revision, href, onClose }: {
   const originalUrl = href ?? (post?.link ? browserExternalUrl(post.link) : undefined);
   return (
     <Modal visible size="4xl" title={t("acquisition.origin.postTask", { id })}
-      onClose={onClose} footer={<Button variant="light" onPress={onClose}>{t("common.action.close")}</Button>}>
+      onClose={onClose} footer={<Button intent="ghost" onPress={onClose}>{t("common.action.close")}</Button>}>
       <div className="flex flex-wrap items-center gap-2">
         {originalUrl && <ExternalLink href={originalUrl} className="text-sm">{t("acquisition.origin.openPost")}</ExternalLink>}
         <NavigateButton to={`/post-parser?taskId=${id}`}>{t("acquisition.origin.openPostTask")}</NavigateButton>
@@ -59,7 +60,7 @@ export default function PostOriginModal({ id, revision, href, onClose }: {
       {failed ? (
         <div role="alert" className="flex items-center gap-2 text-sm">
           {t("acquisition.origin.postUnavailable")}
-          <Button size="sm" variant="flat" onPress={() => setRetry(n => n + 1)}>{t("common.action.retry")}</Button>
+          <Button size="sm" onPress={() => setRetry(n => n + 1)}>{t("common.action.retry")}</Button>
         </div>
       ) : !post ? <Spinner size="sm" aria-label={t("common.state.loading")} /> : (
         <>

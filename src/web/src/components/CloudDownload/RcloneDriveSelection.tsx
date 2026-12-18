@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Accordion, AccordionItem, Button, Chip, Select, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Accordion, AccordionItem, Chip, Select, Spinner } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import type { BakabaseServiceComponentsCloudDownloadsRcloneRcloneConfigurationQuestionViewModel as Question } from "@/sdk/Api";
 import { presentRcloneAnswerOptions } from "./rcloneQuestionPresentation";
@@ -202,9 +203,8 @@ export default function RcloneDriveSelection({
       {(error || choices?.problem) && (
         <div className="space-y-1 text-xs text-warning-600" role="alert">
           <p>{problemLabel(error || choices?.problem || "RCLONE_DRIVE_CHOICES_FAILED")}</p>
-          <Button
+          <Button intent="ghost"
             size="sm"
-            variant="light"
             isDisabled={loading || isDisabled}
             onPress={() => setRetry((value) => value + 1)}
           >
@@ -270,7 +270,6 @@ export default function RcloneDriveSelection({
             </Chip>
             <Button
               size="sm"
-              variant="flat"
               isDisabled={isDisabled || currentlyPreviewing}
               isLoading={currentlyPreviewing}
               onPress={() => void previewRoot()}

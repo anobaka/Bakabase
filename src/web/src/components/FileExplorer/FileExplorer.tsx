@@ -58,6 +58,7 @@ import { buildLogger, getStandardParentPath, standardizePath } from "@/component
 import { useFileExplorerClipboardStore } from "@/stores/fileExplorerClipboard";
 import { useFileSystemOptionsStore } from "@/stores/options";
 import RootEntry from "@/core/models/FileExplorer/RootEntry";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Chip, Input, Tooltip, toast } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import FolderSelector from "@/components/FolderSelector";
@@ -750,9 +751,9 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
         <div className="space-y-2 p-3 text-sm" role={rootsError ? "alert" : "status"}>
           {t(rootsError ? "fileExplorer.storage.loadFailed" : "fileExplorer.storage.loading")}
           {rootsError && (
-            <Button size="sm" onPress={() => void initialize(rootPath)}>
+            <ActionButton size="sm" onPress={() => void initialize(rootPath)}>
               {t("fileExplorer.storage.retry")}
-            </Button>
+            </ActionButton>
           )}
         </div>
       );
@@ -1153,17 +1154,15 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
             <ArrowUpOutlined className={"text-base"} />
           </Button>
           {((!directoryPage && storage?.isRestricted && !rootPaths?.length) || !!directoryPage) && (
-            <Button
-              isIconOnly
+            <ActionButton intent="ghost" iconOnly
               aria-label={t(directoryPage ? "workflow.processing.inputFiles.root" : "fileExplorer.storage.locations")}
               isDisabled={!!directoryPage && !directoryPage.directory}
               size="sm"
               title={t(directoryPage ? "workflow.processing.inputFiles.root" : "fileExplorer.storage.locations")}
-              variant="light"
               onPress={() => directoryPage ? enterDirectory?.("") : void initialize()}
             >
               <HomeOutlined className="text-base" />
-            </Button>
+            </ActionButton>
           )}
           {!directoryPage && canRunNativeAction && (
             <Button

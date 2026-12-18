@@ -27,6 +27,7 @@ import _ from "lodash";
 
 import BetaChip from "../Chips/BetaChip";
 
+import { Button as ActionButton } from "@/components/bakaui-next";
 import {
   Button,
   Chip,
@@ -721,14 +722,13 @@ const DetectCompressedFilesModal = ({ paths = [], onDestroyed }: Props) => {
           </div>
           <div>
             {!detecting ? (
-              <Button
-                color="primary"
+              <ActionButton intent="primary"
                 onPress={() => {
                   startDetecting();
                 }}
               >
                 {t("bulkDecompression.action.detectCompressedFiles")}
-              </Button>
+              </ActionButton>
             ) : (
               <Button color="danger" variant="light" onPress={stopDetecting}>
                 <LoadingOutlined className="text-lg" />

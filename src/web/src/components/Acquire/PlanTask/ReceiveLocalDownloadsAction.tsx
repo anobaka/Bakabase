@@ -6,7 +6,8 @@ import { LuFolderInput } from "react-icons/lu";
 
 import { planTaskApi } from "./api";
 
-import { Button, Modal, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Modal, Spinner } from "@/components/bakaui";
 import FilePathValue from "@/components/FilePathValue";
 import { bytesToSize } from "@/components/utils";
 
@@ -97,21 +98,21 @@ function ReceiveLocalDownloadsModal({
       aria-label={title}
       footer={
         <>
-          <Button isDisabled={working} variant="light" onPress={onClose}>
+          <Button intent="ghost" isDisabled={working} onPress={onClose}>
             {t("common.action.close")}
           </Button>
           {(preview || error) && (
-            <Button isDisabled={working} variant="flat" onPress={reload}>
+            <Button isDisabled={working} onPress={reload}>
               {t("acquisition.receiveLocal.refresh")}
             </Button>
           )}
           {preview?.canPrepare && !error && !stale && (
-            <Button color="primary" isLoading={working} onPress={() => void act("prepare")}>
+            <Button intent="primary" isLoading={working} onPress={() => void act("prepare")}>
               {t("acquisition.receiveLocal.prepare")}
             </Button>
           )}
           {preview?.canApply && preview.token && !error && !stale && (
-            <Button color="primary" isLoading={working} onPress={() => void act("apply")}>
+            <Button intent="primary" isLoading={working} onPress={() => void act("apply")}>
               {t("acquisition.receiveLocal.confirm")}
             </Button>
           )}
@@ -217,7 +218,6 @@ export default function ReceiveLocalDownloadsAction(props: Props) {
         isDisabled={props.disabled}
         size="sm"
         startContent={<LuFolderInput />}
-        variant="flat"
         onPress={() => setOpen(true)}
       >
         {t("acquisition.receiveLocal.title")}

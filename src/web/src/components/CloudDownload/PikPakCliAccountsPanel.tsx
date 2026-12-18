@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Chip, Modal, Radio, RadioGroup, Spinner } from "@/components/bakaui";
 import PikPakAccountCapacity from "./PikPakAccountCapacity";
 import ExternalLink from "@/components/ExternalLink";
@@ -219,24 +220,22 @@ export default function PikPakCliAccountsPanel({ onChanged }: { onChanged?: () =
           {account.accountId && account.accountVersion ? (
             <div className="flex flex-wrap gap-2">
               {!account.canManageFiles && (
-                <Button
+                <ActionButton
                   size="sm"
-                  variant="flat"
                   isDisabled={busy || !ready}
                   onPress={() => authorizeCleanup(false)}
                 >
                   {t("pikpakCli.cleanup.authorize")}
-                </Button>
+                </ActionButton>
               )}
               {!account.canPermanentlyDeleteFiles && (
-                <Button
+                <ActionButton
                   size="sm"
-                  variant="flat"
                   isDisabled={busy || !ready}
                   onPress={() => authorizeCleanup(true)}
                 >
                   {t("pikpakCli.cleanup.authorizeDeletion")}
-                </Button>
+                </ActionButton>
               )}
             </div>
           ) : (
@@ -267,9 +266,8 @@ export default function PikPakCliAccountsPanel({ onChanged }: { onChanged?: () =
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button
+            <ActionButton intent="primary"
               size="sm"
-              color="primary"
               isDisabled={!session.verificationUri}
               onPress={() => {
                 // Opening remains synchronous with the user's click, including in remote browsers.
@@ -277,10 +275,9 @@ export default function PikPakCliAccountsPanel({ onChanged }: { onChanged?: () =
               }}
             >
               {t("pikpakCli.authorization.open")}
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton intent="ghost"
               size="sm"
-              variant="light"
               isDisabled={busy}
               onPress={() =>
                 void perform(async (current) => {
@@ -294,10 +291,9 @@ export default function PikPakCliAccountsPanel({ onChanged }: { onChanged?: () =
               }
             >
               {t("pikpakCli.authorization.refresh")}
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton intent="ghost"
               size="sm"
-              variant="light"
               isDisabled={busy}
               onPress={() =>
                 void perform(async (current) => {
@@ -309,7 +305,7 @@ export default function PikPakCliAccountsPanel({ onChanged }: { onChanged?: () =
               }
             >
               {t("pikpakCli.authorization.cancel")}
-            </Button>
+            </ActionButton>
           </div>
           <p role="status" className="text-xs text-default-500">
             {t(error ? "pikpakCli.authorization.pollingPaused" : "pikpakCli.authorization.waiting")}
@@ -323,9 +319,8 @@ export default function PikPakCliAccountsPanel({ onChanged }: { onChanged?: () =
       )}
       {!pending && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button
+          <ActionButton intent="primary"
             size="sm"
-            color="primary"
             isLoading={busy}
             isDisabled={!ready}
             onPress={() =>
@@ -343,10 +338,10 @@ export default function PikPakCliAccountsPanel({ onChanged }: { onChanged?: () =
                 ? "pikpakCli.account.reauthorize"
                 : "pikpakCli.account.authorize",
             )}
-          </Button>
-          <Button size="sm" variant="light" isDisabled={busy} onPress={() => void perform(restore)}>
+          </ActionButton>
+          <ActionButton intent="ghost" size="sm" isDisabled={busy} onPress={() => void perform(restore)}>
             {t("cloudDownload.account.refresh")}
-          </Button>
+          </ActionButton>
           {account?.isConfigured && (
             <Button
               size="sm"
@@ -372,11 +367,10 @@ export default function PikPakCliAccountsPanel({ onChanged }: { onChanged?: () =
           onClose={() => setDisconnectOpen(false)}
           footer={
             <div className="flex gap-2">
-              <Button variant="light" isDisabled={busy} onPress={() => setDisconnectOpen(false)}>
+              <ActionButton intent="ghost" isDisabled={busy} onPress={() => setDisconnectOpen(false)}>
                 {t("common.action.close")}
-              </Button>
-              <Button
-                color="danger"
+              </ActionButton>
+              <ActionButton intent="danger"
                 isLoading={busy}
                 onPress={() =>
                   void perform(async (current) => {
@@ -391,7 +385,7 @@ export default function PikPakCliAccountsPanel({ onChanged }: { onChanged?: () =
                 }
               >
                 {t("pikpakCli.account.disconnect")}
-              </Button>
+              </ActionButton>
             </div>
           }
         >

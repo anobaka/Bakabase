@@ -10,7 +10,8 @@ import { useTranslation } from "react-i18next";
 import { AiOutlineArrowRight, AiOutlineWarning } from "react-icons/ai";
 
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import { Button, Checkbox, Chip, Modal, Spinner, Tooltip, toast } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Checkbox, Chip, Modal, Spinner, Tooltip, toast } from "@/components/bakaui";
 import { FileExplorer } from "@/components/FileExplorer";
 import { standardizePath } from "@/components/utils";
 import { PathMarkType } from "@/sdk/constants";
@@ -271,11 +272,10 @@ const ResourceMoveModal = ({ resources, onMoved, onDestroyed }: Props) => {
             )}
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <Button variant="light" onPress={close}>
+            <Button intent="ghost" onPress={close}>
               {t<string>("common.action.cancel")}
             </Button>
-            <Button
-              color="primary"
+            <Button intent="primary"
               isDisabled={!selectedDest || previewing}
               onPress={openConfirmModal}
             >

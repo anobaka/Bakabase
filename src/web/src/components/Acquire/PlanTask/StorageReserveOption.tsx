@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Spinner } from "@/components/bakaui";
 import StorageReserveCheckbox, { emergencyReserveBytes } from "../StorageReserveCheckbox";
 import TaskReserveCapacity from "./TaskReserveCapacity";
 import { millisecondsUntil } from "@/core/serverTime";
@@ -195,7 +196,6 @@ export default function StorageReserveOption({
       {!result && (expired || error) && (
         <Button
           size="sm"
-          variant="flat"
           isDisabled={loading || submitting}
           onPress={() => void load()}
         >
@@ -215,7 +215,7 @@ export default function StorageReserveOption({
           </fieldset>}
           {override && scope !== "download" && (
             <ResumeActions busy={submitting}>
-              <Button color="primary" isLoading={submitting} isDisabled={locked} onPress={() => void submit()}>
+              <Button intent="primary" isLoading={submitting} isDisabled={locked} onPress={() => void submit()}>
                 {actionLabel}
               </Button>
             </ResumeActions>

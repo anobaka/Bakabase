@@ -22,6 +22,7 @@ import {
   AiOutlineDownload,
   AiOutlineHolder,
 } from "react-icons/ai";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Spinner } from "@/components/bakaui";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
 import { CloudDownloadSources, ThirdPartyId } from "@/sdk/constants";
@@ -86,26 +87,22 @@ function ProviderRow({
       <span className="min-w-0 flex-1 text-sm">{name}</span>
       <DownloadMethodStatusChip providerId={provider.id} />
       <div className="flex shrink-0 gap-0.5">
-        <Button
-          size="sm"
-          variant="light"
-          isIconOnly
+        <ActionButton intent="ghost"
+          size="sm" iconOnly
           isDisabled={disabled || index === 0}
           aria-label={t("sourceAvailability.priority.moveUp", { name })}
           onPress={() => move(index, index - 1)}
         >
           <AiOutlineArrowUp />
-        </Button>
-        <Button
-          size="sm"
-          variant="light"
-          isIconOnly
+        </ActionButton>
+        <ActionButton intent="ghost"
+          size="sm" iconOnly
           isDisabled={disabled || index === length - 1}
           aria-label={t("sourceAvailability.priority.moveDown", { name })}
           onPress={() => move(index, index + 1)}
         >
           <AiOutlineArrowDown />
-        </Button>
+        </ActionButton>
       </div>
     </li>
   );
@@ -232,18 +229,16 @@ export default function SourcePriorityConfiguration({
         {t("sourceAvailability.priority.scopeHint")}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
+        <ActionButton intent="primary"
           size="sm"
-          color="primary"
           isDisabled={!loaded || loading || !dirty}
           isLoading={saving}
           onPress={() => void save()}
         >
           {t("sourceAvailability.priority.save")}
-        </Button>
-        <Button
+        </ActionButton>
+        <ActionButton intent="ghost"
           size="sm"
-          variant="light"
           isDisabled={!loaded || loading || saving}
           onPress={() => {
             const baidu = providers.findIndex((provider) => provider.id === "baidu");
@@ -251,7 +246,7 @@ export default function SourcePriorityConfiguration({
           }}
         >
           {t("sourceAvailability.priority.baiduFirst")}
-        </Button>
+        </ActionButton>
         {saved && (
           <span role="status" className="text-xs text-success">
             {t("sourceAvailability.priority.saved")}
@@ -266,9 +261,9 @@ export default function SourcePriorityConfiguration({
               : t("sourceAvailability.loadFailed")}
           </span>
           {!loaded && (
-            <Button size="sm" variant="light" onPress={() => void load()}>
+            <ActionButton intent="ghost" size="sm" onPress={() => void load()}>
               {t("common.action.retry")}
-            </Button>
+            </ActionButton>
           )}
         </div>
       )}

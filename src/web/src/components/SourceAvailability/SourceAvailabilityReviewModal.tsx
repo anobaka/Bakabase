@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { millisecondsUntil, parseServerTime } from "@/core/serverTime";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import {
   Button,
   Checkbox,
@@ -175,14 +176,14 @@ export default function SourceAvailabilityReviewModal({
       title={t("sourceAvailability.review.title")}
       footer={
         <div className="flex w-full flex-wrap items-center justify-end gap-2">
-          <Button variant="light" onPress={() => setVisible(false)}>
+          <ActionButton intent="ghost" onPress={() => setVisible(false)}>
             {t("common.action.close")}
-          </Button>
+          </ActionButton>
           {confirmation ? (
             <>
-              <Button variant="flat" isDisabled={submitting} onPress={() => setConfirmation(false)}>
+              <ActionButton isDisabled={submitting} onPress={() => setConfirmation(false)}>
                 {t("sourceAvailability.review.back")}
-              </Button>
+              </ActionButton>
               <Button
                 color={action === "disable" ? "danger" : "primary"}
                 isDisabled={locked || !selectedRows.length}
@@ -254,30 +255,27 @@ export default function SourceAvailabilityReviewModal({
           })}
         </span>
         <div className="flex flex-wrap gap-1">
-          <Button
+          <ActionButton intent="ghost"
             size="sm"
-            variant="light"
             isDisabled={locked || confirmation || !eligible.length}
             onPress={() => setSelected(new Set(eligible.map((row) => row.key)))}
           >
             {t("sourceAvailability.review.selectEligible")}
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton intent="ghost"
             size="sm"
-            variant="light"
             isDisabled={locked || confirmation || !selected.size}
             onPress={() => setSelected(new Set())}
           >
             {t("sourceAvailability.review.selectNone")}
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton
             size="sm"
-            variant="flat"
             isDisabled={loading || submitting}
             onPress={() => void load(true)}
           >
             {t("sourceAvailability.review.refresh")}
-          </Button>
+          </ActionButton>
         </div>
       </div>
       {loading && (

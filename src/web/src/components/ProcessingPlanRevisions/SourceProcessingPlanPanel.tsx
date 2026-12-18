@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Accordion, AccordionItem, Button, Chip, Spinner } from "@/components/bakaui";
 import type { BakabaseModulesWorkflowArtifactsFileProcessingPlan as ProcessingPlan } from "@/sdk/Api";
 import type { SourceRef } from "@/components/Acquire/sourceHistory";
@@ -105,9 +106,8 @@ export default function SourceProcessingPlanPanel({
             {t("processingRevision.applied")}
           </Chip>
         )}
-        <Button
+        <ActionButton intent="ghost"
           size="sm"
-          variant="light"
           onPress={() => {
             setShouldLoad(true);
             setOpen((value) => !value);
@@ -115,7 +115,7 @@ export default function SourceProcessingPlanPanel({
           aria-expanded={open}
         >
           {t(open ? "processingRevision.hide" : "processingRevision.inspect")}
-        </Button>
+        </ActionButton>
         {shouldLoad && loading && (
           <Spinner size="sm" aria-label={t("processingRevision.loading")} />
         )}
@@ -123,9 +123,9 @@ export default function SourceProcessingPlanPanel({
       {failed && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-danger">
           <span>{t("processingRevision.loadFailed")}</span>
-          <Button size="sm" variant="light" onPress={() => void load()}>
+          <ActionButton intent="ghost" size="sm" onPress={() => void load()}>
             {t("common.action.retry")}
-          </Button>
+          </ActionButton>
         </div>
       )}
       {open && view && (
@@ -270,9 +270,9 @@ export default function SourceProcessingPlanPanel({
               )}
             </AccordionItem>
           </Accordion>
-          <Button size="sm" variant="light" isLoading={loading} onPress={() => void load()}>
+          <ActionButton intent="ghost" size="sm" isLoading={loading} onPress={() => void load()}>
             {t("processingRevision.refresh")}
-          </Button>
+          </ActionButton>
         </div>
       )}
     </section>

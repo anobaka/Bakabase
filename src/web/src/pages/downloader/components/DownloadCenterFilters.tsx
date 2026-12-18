@@ -1,12 +1,13 @@
 import { useTranslation } from "react-i18next";
-import { Button, Input } from "@/components/bakaui";
-import { DownloadSourceIcon, downloadSourceLabel } from "@/components/DownloadSource";
+
 import {
   buildCenterRows,
   centerStatuses,
   type CenterFilter,
   type CenterTask,
 } from "../downloadCenter";
+import { Button, Input } from "@/components/bakaui-next/base";
+import { DownloadSourceIcon, downloadSourceLabel } from "@/components/DownloadSource";
 
 export default function DownloadCenterFilters({
   value,
@@ -32,8 +33,16 @@ export default function DownloadCenterFilters({
     { value: undefined, label: t("downloader.filter.allSources"), icon: undefined },
     ...(value.category !== "site"
       ? [
-          { value: "bt", label: downloadSourceLabel("bt", t), icon: <DownloadSourceIcon source="bt" /> },
-          { value: "http", label: downloadSourceLabel("http", t), icon: <DownloadSourceIcon source="http" /> },
+          {
+            value: "bt",
+            label: downloadSourceLabel("bt", t),
+            icon: <DownloadSourceIcon source="bt" />,
+          },
+          {
+            value: "http",
+            label: downloadSourceLabel("http", t),
+            icon: <DownloadSourceIcon source="http" />,
+          },
         ]
       : []),
     ...(value.category !== "general"
@@ -53,7 +62,7 @@ export default function DownloadCenterFilters({
   for (const task of filteredScope)
     statusCounts.set(task.status, (statusCounts.get(task.status) ?? 0) + 1);
   return (
-    <div className="rounded-2xl bg-default-50/60 p-3 sm:p-4">
+    <div className="bk-page-surface bk-download-filters p-3 sm:p-4">
       <div
         role="group"
         aria-label={t("downloadCenter.category.label")}
@@ -63,8 +72,7 @@ export default function DownloadCenterFilters({
           <Button
             key={category}
             aria-pressed={value.category === category}
-            color={value.category === category ? "primary" : "default"}
-            variant={value.category === category ? "flat" : "light"}
+            intent="ghost"
             size="sm"
             onPress={() => onChange({ ...value, category, provider: undefined, id: undefined })}
           >
@@ -84,14 +92,13 @@ export default function DownloadCenterFilters({
           isClearable
           aria-label={t("downloader.filter.keyword")}
           className="min-w-40 flex-1"
-          size="sm"
           placeholder={t("downloadCenter.search")}
           value={value.keyword ?? ""}
-          onValueChange={(keyword) => onChange({ ...value, keyword })}
           onClear={() => onChange({ ...value, keyword: undefined })}
+          onValueChange={(keyword) => onChange({ ...value, keyword })}
         />
         {(value.status || value.keyword || value.provider || value.id) && (
-          <Button size="sm" variant="light" onPress={() => onChange({ category: value.category })}>
+          <Button intent="ghost" size="sm" onPress={() => onChange({ category: value.category })}>
             {t("downloader.filter.reset")}
           </Button>
         )}
@@ -105,10 +112,9 @@ export default function DownloadCenterFilters({
           <Button
             key={provider ?? "all"}
             aria-pressed={value.provider === provider}
-            color={value.provider === provider ? "primary" : "default"}
+            intent="ghost"
             size="sm"
             startContent={icon && <span aria-hidden="true">{icon}</span>}
-            variant="light"
             onPress={() => onChange({ ...value, provider, id: undefined })}
           >
             {label}
@@ -122,9 +128,8 @@ export default function DownloadCenterFilters({
       >
         <Button
           aria-pressed={!value.status}
-          color={!value.status ? "primary" : "default"}
+          intent="ghost"
           size="sm"
-          variant="light"
           onPress={() => onChange({ ...value, status: undefined })}
         >
           {t("downloader.filter.allStatuses")}
@@ -134,9 +139,8 @@ export default function DownloadCenterFilters({
           <Button
             key={status}
             aria-pressed={value.status === status}
-            color={value.status === status ? "primary" : "default"}
+            intent="ghost"
             size="sm"
-            variant="light"
             onPress={() => onChange({ ...value, status })}
           >
             {t(`downloadCenter.status.${status}`)}

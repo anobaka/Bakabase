@@ -18,7 +18,8 @@ import {
 import { sourceRevisionReasonCodes, sourceRevisionReasonKey } from "./sourceRevisionReasons";
 import SourceRevisionEvidence from "./SourceRevisionEvidence";
 
-import { Button, Chip, Modal, Select, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Chip, Modal, Select, Spinner } from "@/components/bakaui";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
 import { CloudDownloadSources, ThirdPartyId } from "@/sdk/constants";
 import { getEnumKey } from "@/i18n";
@@ -300,19 +301,17 @@ export default function SourceRevisionModal({
     <Modal
       footer={
         <div className="flex w-full flex-wrap items-center justify-end gap-2">
-          <Button isDisabled={applying} variant="light" onPress={close}>
+          <Button intent="ghost" isDisabled={applying} onPress={close}>
             {t("acquisition.plan.close")}
           </Button>
           <Button
             isDisabled={!canCheck}
             isLoading={checking}
-            variant="flat"
             onPress={() => void check()}
           >
             {t("acquisition.sourceRevision.preview")}
           </Button>
-          <Button
-            color="primary"
+          <Button intent="primary"
             isDisabled={!canApply}
             isLoading={applying}
             onPress={() => void apply()}
@@ -335,11 +334,10 @@ export default function SourceRevisionModal({
           <p className="min-w-0 flex-1 text-xs leading-relaxed text-default-500">
             {t("acquisition.sourceRevision.description")}
           </p>
-          <Button
+          <Button intent="ghost"
             isDisabled={applying}
             isLoading={loading}
             size="sm"
-            variant="light"
             onPress={() => void load()}
           >
             {t("acquisition.sourceRevision.refresh")}

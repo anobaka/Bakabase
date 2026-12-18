@@ -1,5 +1,6 @@
 "use client";
 
+import "@/pages/toolPages.css";
 import type { FileExplorerRef } from "@/components/FileExplorer";
 import type { Entry } from "@/core/models/FileExplorer/Entry";
 
@@ -13,10 +14,10 @@ import { RiRobot2Line } from "react-icons/ri";
 import { FileExplorer } from "@/components/FileExplorer";
 import { useFileSystemOptionsStore } from "@/stores/options";
 import BApi from "@/sdk/BApi";
-import { Checkbox } from "@/components/bakaui/components/Checkbox";
 import AfterFirstPlayOperationsModal from "@/pages/file-processor/components/AfterFirstPlayOperationsModal";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import { Button, Tooltip } from "@/components/bakaui";
+import { Tooltip } from "@/components/bakaui";
+import { Button, Checkbox } from "@/components/bakaui-next/base";
 import BulkDecompressionToolModal from "@/components/BulkDecompressionToolModal";
 import AiAnalysisModal from "@/pages/file-processor/components/AiAnalysisModal";
 import ToolExecutionNotice from "@/components/ToolExecutionNotice";
@@ -95,8 +96,8 @@ const FileProcessorPage = () => {
       {rootPath && (
         <>
           <Button
+            intent="ghost"
             size="sm"
-            variant="light"
             onPress={() => {
               openAiAnalysis(rootPath, getFirstLevelPaths());
             }}
@@ -105,8 +106,8 @@ const FileProcessorPage = () => {
             {t("fileProcessor.ai.title")}
           </Button>
           <Button
+            intent="ghost"
             size="sm"
-            variant="light"
             onPress={() => {
               createPortal(BulkDecompressionToolModal, { paths: [rootPath] });
             }}
@@ -120,7 +121,6 @@ const FileProcessorPage = () => {
         <Checkbox
           aria-label={t("fileProcessor.label.showOperationsAfterPlay")}
           isSelected={optionsStore.data?.fileProcessor?.showOperationsAfterPlayingFirstFile}
-          size="sm"
           onValueChange={(v) => {
             BApi.options.patchFileSystemOptions({
               ...optionsStore.data,
@@ -139,8 +139,8 @@ const FileProcessorPage = () => {
   );
 
   return (
-    <div className="file-explorer-page file-processor-page">
-      <div className={"file-explorer flex flex-col gap-0"}>
+    <div className="file-explorer-page file-processor-page bk-tool-page">
+      <div className={"file-explorer bk-page-surface flex flex-col gap-0"}>
         <div className="root relative overflow-hidden min-h-0 grow">
           <div className={"absolute top-0 left-0 w-full h-full flex flex-col"}>
             {rootPathInitialized && (

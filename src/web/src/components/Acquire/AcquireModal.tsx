@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { SelectItem } from "@heroui/react";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Checkbox, Input, Modal, Select, Spinner } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { useDownloaderGlobalOptionsStore } from "@/stores/options";
@@ -191,12 +192,11 @@ export default function AcquireModal({
       }
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="light" isDisabled={saving} onPress={() => setVisible(false)}>
+          <ActionButton intent="ghost" isDisabled={saving} onPress={() => setVisible(false)}>
             {t("common.action.close")}
-          </Button>
+          </ActionButton>
           {!submission && (
-            <Button
-              color="primary"
+            <ActionButton intent="primary"
               isLoading={saving}
               isDisabled={!checked?.canSubmit || !selected.length || saving}
               onPress={() => void submit()}
@@ -204,7 +204,7 @@ export default function AcquireModal({
               {purpose === "plan" && planLabels
                 ? planLabels.confirm
                 : t(purpose === "plan" ? "acquire.plan.create" : `acquire.confirm.${mode}`)}
-            </Button>
+            </ActionButton>
           )}
         </div>
       }
@@ -260,15 +260,14 @@ export default function AcquireModal({
             </Button>
           ))}
           {(submission.resourceIds.length > 0 || submission.acquisitionTaskIds.length > 0) && (
-            <Button
-              variant="flat"
+            <ActionButton
               onPress={() => {
                 setVisible(false);
                 navigate("/acquisitions");
               }}
             >
               {t("acquire.openAcquisitions")}
-            </Button>
+            </ActionButton>
           )}
         </div>
       ) : (
@@ -382,9 +381,9 @@ export default function AcquireModal({
             <p className="text-xs text-default-500">
               {t(mode === "lead" ? "acquire.leadHint" : "acquire.chooseHint")}
             </p>
-            <Button size="sm" variant="light" isLoading={refreshing} onPress={refresh}>
+            <ActionButton intent="ghost" size="sm" isLoading={refreshing} onPress={refresh}>
               {t("acquire.preparation.refresh")}
-            </Button>
+            </ActionButton>
           </div>
           <div className="max-h-[50vh] space-y-3 overflow-auto">
             {preparedCandidates.map((prepared) => {

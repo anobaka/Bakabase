@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Modal } from "@/components/bakaui";
 import { activityDisplayName } from "@/components/Workflow/displayNames";
 import { WorkflowOutputBlock } from "@/components/Workflow/WorkflowNodeMetadata";
@@ -109,9 +110,9 @@ export default function StageExecutionRecords({
       }}
       onClose={onClose}
       footer={
-        <Button variant="light" onPress={onClose}>
+        <ActionButton intent="ghost" onPress={onClose}>
           {t("acquisition.plan.close")}
-        </Button>
+        </ActionButton>
       }
     >
       <div className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-3 md:grid-cols-[14rem_minmax(0,1fr)] md:grid-rows-1">
@@ -161,9 +162,9 @@ export default function StageExecutionRecords({
                   {t(showIo ? "acquisition.records.closeIo" : "acquisition.records.viewIo")}
                 </Button>
               )}
-              <Button size="sm" variant="light" onPress={() => onOpenRun(attempt.runId)}>
+              <ActionButton intent="ghost" size="sm" onPress={() => onOpenRun(attempt.runId)}>
                 {t("acquisition.timeline.openRun", { id: attempt.runId })}
-              </Button>
+              </ActionButton>
             </div>
             {showIo && <AssessmentInputOutput taskId={taskId} attempt={attempt} />}
             {attempt.nodes.length > 0 && (

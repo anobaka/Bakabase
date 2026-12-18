@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Select } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Select } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import type { BakabaseServiceComponentsCloudDownloadsRcloneRcloneAccountViewModel as Account } from "@/sdk/Api";
 
@@ -54,9 +55,8 @@ export default function RcloneAccountSelect({
         }))}
         onSelectionChange={(keys) => onChange(Array.from(keys)[0] as string | undefined)}
       />
-      <Button
+      <Button intent="ghost"
         size="sm"
-        variant="light"
         isDisabled={isDisabled}
         onPress={() => setRevision((value) => value + 1)}
       >

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Modal, Textarea } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Modal, Textarea } from "@/components/bakaui";
 import { planTaskApi } from "./api";
 import type { PlanTaskDetail } from "./models";
 import useAttemptStorageReserve, { type AttemptRunOptions } from "./useAttemptStorageReserve";
@@ -68,8 +69,8 @@ export default function PreparedFilesModal({ detail, choice, stale, onClose, onS
   return <Modal visible size="xl" title={title} aria-label={title} onClose={onClose}
     isDismissable={!submitting} isKeyboardDismissDisabled={submitting} hideCloseButton={submitting}
     footer={<>
-      <Button variant="light" isDisabled={submitting} onPress={onClose}>{t("acquisition.plan.close")}</Button>
-      <Button color="primary" isLoading={submitting} isDisabled={stale || failure || !reserve.ready}
+      <Button intent="ghost" isDisabled={submitting} onPress={onClose}>{t("acquisition.plan.close")}</Button>
+      <Button intent="primary" isLoading={submitting} isDisabled={stale || failure || !reserve.ready}
         onPress={() => void submit()}>{t(`${labels}.confirm`)}</Button>
     </>}>
     <p className="text-sm">{t(`${labels}.hint`)}</p>

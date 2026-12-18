@@ -1,5 +1,6 @@
 "use client";
 
+import "@/pages/toolPages.css";
 import type {
   CollectionMemoCoverageResize,
   CollectionMemoRange,
@@ -18,6 +19,7 @@ import TargetEditor from "./components/TargetEditor";
 import MemoTargetCard, { type MemoActions } from "./components/MemoTargetCard";
 import { getTimelineDomain, getTimestampTicks, requireSuccess } from "./helpers";
 
+import { PageHeader } from "@/components/bakaui-next/workspace";
 import BApi from "@/sdk/BApi";
 import {
   ownerClient,
@@ -30,7 +32,8 @@ import { useCatalogDeviceScope } from "@/features/management/catalogDeviceScope"
 import { CatalogSourceStatus, catalogItemKey } from "@/features/management/ownedCatalog";
 import { useManagedSummaries } from "@/features/management/useManagedSummaries";
 import HelpCenterButton from "@/components/HelpCenter/HelpCenterButton";
-import { Button, Input, Modal, Spinner, toast } from "@/components/bakaui";
+import { Modal, Spinner, toast } from "@/components/bakaui";
+import { Button, Input } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 
 type TimelineSettings = { startAt?: string; reverse: boolean };
@@ -420,20 +423,23 @@ export default function CollectionMemoPage() {
       summaries.groups.some(({ owner }) => scope.matches(owner)));
 
   return (
-    <div className="flex flex-col gap-3 p-2">
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-1">
-          <h1 className="text-xl font-semibold">{t<string>("collectionMemo.title")}</h1>
-          <HelpCenterButton topic="collectionMemo" />
-        </div>
-        <p className="text-sm text-default-500">{t<string>("collectionMemo.description")}</p>
-      </div>
+    <div className="bk-tool-page flex flex-col gap-3">
+      <PageHeader
+        description={t<string>("collectionMemo.description")}
+        icon="tools"
+        title={
+          <span className="inline-flex items-center gap-1">
+            {t<string>("collectionMemo.title")}
+            <HelpCenterButton topic="collectionMemo" />
+          </span>
+        }
+      />
       {scope.indicator}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="bk-page-toolbar bk-page-surface p-3">
         {scope.canCreateLocally && (
           <>
             <Button
-              color="primary"
+              intent="primary"
               size="sm"
               startContent={<AiOutlinePlus />}
               onPress={() => editTarget()}
@@ -444,7 +450,6 @@ export default function CollectionMemoPage() {
               isDisabled={!settings || loading || timelineSavingCount > 0}
               size="sm"
               startContent={<AiOutlineSetting />}
-              variant="flat"
               onPress={editSettings}
             >
               {t<string>("collectionMemo.settings.title")}
@@ -455,15 +460,14 @@ export default function CollectionMemoPage() {
           aria-label={t<string>("collectionMemo.action.search")}
           className="max-w-xs"
           placeholder={t<string>("collectionMemo.action.search")}
-          size="sm"
           value={keyword}
           onValueChange={setKeyword}
         />
         <Button
+          intent="ghost"
           isLoading={localLoading || summaries.loading}
           size="sm"
           startContent={<AiOutlineReload />}
-          variant="light"
           onPress={() => {
             if (scope.canCreateLocally) void load();
             summaries.refresh();
@@ -471,7 +475,7 @@ export default function CollectionMemoPage() {
         >
           {t<string>("common.action.refresh")}
         </Button>
-        <div className="ml-auto flex items-center gap-3 text-xs text-default-500">
+        <div className="ml-auto flex flex-wrap items-center gap-3 text-xs text-default-500">
           <span className="flex items-center gap-1">
             <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
             {t<string>("collectionMemo.timeline.collected")}
@@ -493,9 +497,13 @@ export default function CollectionMemoPage() {
           <Spinner />
         </div>
       ) : rows.length === 0 && complete ? (
-        <p className="py-12 text-center text-default-500">{t<string>("collectionMemo.empty")}</p>
+        <p className="py-12 bk-page-surface bk-tool-empty text-center">
+          {t<string>("collectionMemo.empty")}
+        </p>
       ) : shown.length === 0 && complete ? (
-        <p className="py-8 text-center text-default-500">{t<string>("collectionMemo.noResults")}</p>
+        <p className="py-8 bk-page-surface bk-tool-empty text-center">
+          {t<string>("collectionMemo.noResults")}
+        </p>
       ) : (
         shown.map(({ target, owner, settings: rowSettings, domain, actions }) => (
           <MemoTargetCard

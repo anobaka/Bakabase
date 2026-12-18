@@ -1,3 +1,4 @@
+import "@/pages/toolPages.css";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineEdit } from "react-icons/ai";
@@ -10,10 +11,10 @@ const FileNameModifierPage: React.FC = () => {
   const { t } = useTranslation();
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-4">
+    <div className="bk-tool-page flex h-full min-h-0 min-w-0 flex-col gap-4">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-lg font-semibold">
+          <h1 className="bk-page-heading flex items-center gap-2">
             <AiOutlineEdit aria-hidden className="text-primary" />
             {t<string>("FileNameModifier.Title")}
           </h1>

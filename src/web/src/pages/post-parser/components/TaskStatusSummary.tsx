@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { taskStatusGroups } from "../taskStatus";
 
 import Tooltip from "./PostParserTooltip";
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 
 const colors: Record<TaskStatusGroup, string> = {
   running: "bg-primary",
@@ -36,17 +36,15 @@ export default function TaskStatusSummary({
   return (
     <div
       aria-label={t("postParser.summary.label")}
-      className="flex w-full flex-wrap items-center gap-1 text-xs text-default-500"
+      className="bk-parser-filters flex w-full flex-wrap items-center gap-1 text-xs text-default-500"
       role="group"
     >
       <Button
         aria-pressed={selected === "all"}
-        isDisabled={!summary}
-        className="h-7 min-w-0 px-2 text-xs"
-        color={selected === "all" ? "primary" : "default"}
-        size="sm"
-        variant={selected === "all" ? "flat" : "light"}
         data-status-group="all"
+        intent="ghost"
+        isDisabled={!summary}
+        size="sm"
         onPress={() => onSelect("all")}
       >
         {summary
@@ -57,12 +55,10 @@ export default function TaskStatusSummary({
         const item = (
           <Button
             aria-pressed={selected === group}
-            isDisabled={!summary}
-            className="h-7 min-w-0 gap-1.5 px-2 text-xs"
-            color={selected === group ? "primary" : "default"}
             data-status-group={group}
+            intent="ghost"
+            isDisabled={!summary}
             size="sm"
-            variant={selected === group ? "flat" : "light"}
             onPress={() => onSelect(group)}
           >
             <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${colors[group]}`} />
