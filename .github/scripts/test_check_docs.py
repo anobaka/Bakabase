@@ -10,8 +10,8 @@ from check_docs import check
 class CheckDocsTests(unittest.TestCase):
     def setUp(self):
         self.files = {
-            "README.md": "[首页](https://www.bakabase.com/) [备用官网](https://bakabase-compare.pages.dev/)",
-            "README-en.md": "[Home](https://www.bakabase.com/en/) [Mirror](https://bakabase-compare.pages.dev/en/)",
+            "README.md": "[首页](https://www.bakabase.com/) [镜像官网](https://mirror.bakabase.com/) [独立备用地址](https://bakabase-mirror.pages.dev/)",
+            "README-en.md": "[Home](https://www.bakabase.com/en/) [Mirror](https://mirror.bakabase.com/en/) [Independent mirror](https://bakabase-mirror.pages.dev/en/)",
         }
 
     def check(self):
@@ -27,7 +27,7 @@ class CheckDocsTests(unittest.TestCase):
         self.files["README-en.md"] = self.files["README.md"]
         errors = self.check()
         self.assertTrue(any("https://www.bakabase.com/en/" in e for e in errors))
-        self.assertTrue(any("https://bakabase-compare.pages.dev/en/" in e for e in errors))
+        self.assertTrue(any("https://mirror.bakabase.com/en/" in e for e in errors))
         self.files["README.md"] += "\n[guide](http://www.bakabase.com/guide/)"
         self.assertTrue(any("expected HTTPS" in e for e in self.check()))
 

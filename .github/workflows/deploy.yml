@@ -187,6 +187,42 @@ jobs:
       ref: ${{ needs.prepare.outputs.sha }}
     secrets: inherit
 
+  # Publish the site as soon as the release is public. The Docs workflow
+  # reads published releases itself and skips unchanged destinations.
+  notify-website:
+    name: Request website refresh
+    needs: release
+    if: >-
+      ${{ !cancelled() && needs.release.result == 'success' &&
+          github.repository == 'anobaka/Bakabase' &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v')) }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    environment: docs-dispatch
+    timeout-minutes: 2
+    continue-on-error: true
+    steps:
+      - name: Trigger Bakabase.Docs on main
+        env:
+          DOCS_DISPATCH_TOKEN: ${{ secrets.DOCS_DISPATCH_TOKEN }}
+        run: |
+          if [[ -z "$DOCS_DISPATCH_TOKEN" ]]; then
+            echo "::warning::DOCS_DISPATCH_TOKEN is missing. The scheduled website check will pick up this release."
+            exit 0
+          fi
+          if status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --retry 2 --retry-connrefused --retry-max-time 60 --connect-timeout 10 --max-time 20 \
+            --header @- --header 'Content-Type: application/json' \
+            --data '{"ref":"main","inputs":{"target":"changed"}}' \
+            https://api.github.com/repos/anobaka/Bakabase.Docs/actions/workflows/publish.yml/dispatches \
+            <<< "Authorization: Bearer $DOCS_DISPATCH_TOKEN") && [[ "$status" == 200 || "$status" == 204 ]]; then
+            echo "Website refresh requested."
+          else
+            echo "::warning::Website dispatch failed (HTTP $status). The scheduled website check will retry."
+            exit 1
+          fi
+
   # When this run built mobile packages, mirror them to OSS and refresh the
   # SideStore source + download manifest — after the release exists, since
   # both generators scan the releases API.
