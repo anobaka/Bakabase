@@ -11,10 +11,10 @@ import {
   AiOutlineSetting,
 } from "react-icons/ai";
 
+import { Button } from "@/components/bakaui-next";
 import {
   Accordion,
   AccordionItem,
-  Button,
   Chip,
   Input,
   Modal,
@@ -417,8 +417,7 @@ export const AvSourcesConfigPanel = () => {
             localStorage.setItem(TEST_NUMBER_STORAGE_KEY, v);
           }}
         />
-        <Button
-          color="primary"
+        <Button intent="primary"
           isDisabled={!number.trim() || sources.length === 0}
           isLoading={running}
           size="sm"
@@ -430,7 +429,6 @@ export const AvSourcesConfigPanel = () => {
         <Button
           size="sm"
           startContent={<AiOutlineReload />}
-          variant="flat"
           onPress={() => {
             void loadSources();
             void loadConfig();
@@ -439,10 +437,10 @@ export const AvSourcesConfigPanel = () => {
           {t("avSources.button.refresh", "Refresh")}
         </Button>
         <div className="mx-2 h-5 w-px bg-default-200" />
-        <Button size="sm" variant="flat" onPress={selectAllEverything}>
+        <Button size="sm" onPress={selectAllEverything}>
           {t("avSources.button.selectAll", "Select all")}
         </Button>
-        <Button size="sm" variant="flat" onPress={resetToDefault}>
+        <Button size="sm" onPress={resetToDefault}>
           {t("avSources.button.resetDefault", "Reset to default")}
         </Button>
         <div className="ml-auto text-xs text-default-500">
@@ -596,24 +594,20 @@ const SourceCell = ({ source, config, state, onTest, onConfigure, numberSet }: S
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-1.5 flex-wrap">
         <Tooltip content={t("avSources.button.configure", "Configure")}>
-          <Button
-            isIconOnly
+          <Button intent="ghost" iconOnly
             aria-label={t("avSources.button.configure", "Configure")}
             size="sm"
-            variant="light"
             onPress={onConfigure}
           >
             <AiOutlineSetting className="text-lg" />
           </Button>
         </Tooltip>
         <Tooltip content={t("avSources.button.test", "Test")}>
-          <Button
-            isIconOnly
+          <Button intent="ghost" iconOnly
             aria-label={t("avSources.button.test", "Test")}
             isDisabled={!numberSet}
             isLoading={state?.phase === "loading"}
             size="sm"
-            variant="light"
             onPress={onTest}
           >
             <AiOutlinePlayCircle className="text-lg" />
@@ -872,11 +866,9 @@ const InteractionItem = ({ index, i }: { index: number; i: AvSourceHttpInteracti
           </Chip>
         )}
         <span className="text-default-500">{i.durationMs}ms</span>
-        <Button
-          isIconOnly
+        <Button intent="ghost" iconOnly
           aria-label="curl"
           size="sm"
-          variant="light"
           onPress={() => copyToClipboard(buildCurl(i))}
         >
           <AiOutlineCopy />

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Drawer, DrawerBody, DrawerContent, DrawerFooter, DrawerHeader } from "@heroui/react";
-import { Button, Chip } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Chip } from "@/components/bakaui";
 import DependencyManager from "./DependencyManager";
 import {
   dependencyDisplayName,
@@ -68,7 +69,7 @@ export default function DependencyCard({
         <DependencyManager id={context.id} mode="summary" onDetails={() => setOpen(true)} />
       </article>
       <Drawer isOpen={open} placement="right" size="lg" onClose={() => setOpen(false)}>
-        <DrawerContent>
+        <DrawerContent className="bk-root bk-workspace bk-dialog" data-bk-density="standard" data-bk-theme="app" data-bk-host="">
           <DrawerHeader className="flex flex-col gap-1">
             <span>{name}</span>
             <span className="text-xs font-normal text-default-500">
@@ -112,7 +113,7 @@ export default function DependencyCard({
             ) : null}
           </DrawerBody>
           <DrawerFooter>
-            <Button variant="light" onPress={() => setOpen(false)}>
+            <Button intent="ghost" onPress={() => setOpen(false)}>
               {t("common.action.close")}
             </Button>
           </DrawerFooter>

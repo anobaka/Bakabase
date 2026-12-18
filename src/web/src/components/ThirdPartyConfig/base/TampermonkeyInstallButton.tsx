@@ -5,7 +5,8 @@ import type { FC, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { GrInstallOption } from "react-icons/gr";
 
-import { Alert, Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Alert } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import { ClientMode } from "@/sdk/constants";
 import { useRemoteAccessStore } from "@/stores/remoteAccess";
@@ -48,7 +49,7 @@ const TampermonkeyInstallButton: FC<TampermonkeyInstallButtonProps> = ({ descrip
               ))}
             </div>
           )}
-          <Button color="primary" size="sm" onPress={install}>
+          <Button intent="primary" size="sm" onPress={install}>
             <GrInstallOption className="text-base" />
             {t<string>("thirdPartyIntegration.action.oneClickInstall")}
           </Button>

@@ -11,7 +11,8 @@ import moment from "moment";
 import ScheduleModal from "./ScheduleModal";
 import "./index.scss";
 
-import { Button } from "@/components/bakaui";
+import { PageHeader } from "@/components/bakaui-next/workspace";
+import { Button } from "@/components/bakaui-next/base";
 import { formatDuration } from "@/components/bakaui/components/DurationInput";
 import { TaskTable } from "@/components/FloatingAssistant/components/TaskTable";
 import { useBTasksStore } from "@/stores/bTasks";
@@ -22,13 +23,12 @@ export default function BackgroundTaskPage() {
   const [editing, setEditing] = useState<BTask>();
 
   return (
-    <div className="background-task-page flex min-w-0 flex-col gap-3">
-      <header>
-        <h1 className="text-lg font-semibold">{t("backgroundTask.page.title")}</h1>
-        <p className="mt-1 text-xs leading-relaxed text-default-500">
-          {t("backgroundTask.page.description")}
-        </p>
-      </header>
+    <div className="background-task-page flex min-w-0 flex-col gap-4 p-4">
+      <PageHeader
+        description={t("backgroundTask.page.description")}
+        icon="settings"
+        title={t("backgroundTask.page.title")}
+      />
       <TaskTable
         presentation="page"
         renderSchedule={(task) => {
@@ -47,9 +47,9 @@ export default function BackgroundTaskPage() {
           return (
             <Button
               aria-label={t("backgroundTask.label.scheduleFor", { taskName: task.name })}
-              className="h-auto min-h-8 min-w-0 justify-start gap-2 px-1.5 py-1 text-left"
+              className="task-schedule"
+              intent="ghost"
               size="sm"
-              variant="light"
               onPress={() => setEditing(task)}
             >
               <span className="min-w-0 text-xs">

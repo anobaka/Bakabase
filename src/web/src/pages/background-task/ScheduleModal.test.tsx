@@ -19,21 +19,6 @@ vi.mock("@/components/bakaui", () => ({
       {footer}
     </div>
   ),
-  Button: ({
-    children,
-    onPress,
-    isLoading,
-    isDisabled,
-  }: {
-    children: ReactNode;
-    onPress: () => void;
-    isLoading?: boolean;
-    isDisabled?: boolean;
-  }) => (
-    <button disabled={isLoading || isDisabled} onClick={onPress}>
-      {children}
-    </button>
-  ),
   Input: ({
     label,
     value,

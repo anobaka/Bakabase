@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button, Chip, NumberInput, Switch } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Chip, NumberInput, Switch } from "@/components/bakaui";
 import type { BaiduAccount } from "./BaiduNetdiskConfig";
 
 type Settings = NonNullable<BaiduAccount["downloadOptions"]>;
@@ -63,7 +64,7 @@ export default function BaiduDownloadSettings({
             })}
           </span>
         )}
-        <Button size="sm" variant="light" isDisabled={disabled} onPress={onRefresh}>
+        <Button intent="ghost" size="sm" isDisabled={disabled} onPress={onRefresh}>
           {t("cloudDownload.baidu.membership.refresh")}
         </Button>
         {membership?.failureCode && (
@@ -103,9 +104,8 @@ export default function BaiduDownloadSettings({
         {t("cloudDownload.baidu.concurrency.membershipHint")}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
+        <Button intent="primary"
           size="sm"
-          color="primary"
           isDisabled={disabled || !valid || !dirty}
           onPress={() =>
             onSave({

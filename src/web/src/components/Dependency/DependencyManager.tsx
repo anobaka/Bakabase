@@ -11,6 +11,7 @@ import {
 
 import { useDependencyChecks } from "./dependencyChecks";
 
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Chip, Progress, Spinner } from "@/components/bakaui";
 import ErrorDetails from "@/components/Error/Details";
 import { useDependentComponentContextsStore } from "@/stores/dependentComponentContexts";
@@ -275,18 +276,16 @@ const Component = ({
         </div>
         {!unsupported && (
           <div className="flex shrink-0 items-center gap-2">
-            <Button
+            <ActionButton intent="ghost"
               isDisabled={busy}
               size="sm"
               startContent={<ReloadOutlined aria-hidden />}
-              variant="light"
               onPress={() => void checkDependency(id, true, true)}
             >
               {t("configuration.dependency.checkAgain")}
-            </Button>
+            </ActionButton>
             {canInstall && (
-              <Button
-                color="primary"
+              <ActionButton intent="primary"
                 isDisabled={busy}
                 isLoading={installRequested}
                 size="sm"
@@ -298,7 +297,7 @@ const Component = ({
                     ? "configuration.dependency.update"
                     : "configuration.dependency.install",
                 )}
-              </Button>
+              </ActionButton>
             )}
           </div>
         )}

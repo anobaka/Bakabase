@@ -31,7 +31,7 @@ export default function ThirdPartyConfigModal({
       size={size}
       onClose={onClose}
     >
-      <ModalContent>
+      <ModalContent className="bk-root bk-workspace bk-dialog" data-bk-density="standard" data-bk-theme="app" data-bk-host="">
         <ModalHeader>{title}</ModalHeader>
         <ModalBody className="pb-6">{children}</ModalBody>
         {footer != null ? <ModalFooter>{footer}</ModalFooter> : null}

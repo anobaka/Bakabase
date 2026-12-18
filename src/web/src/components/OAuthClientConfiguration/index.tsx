@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Checkbox, Input, Select, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Checkbox, Input, Select, Spinner } from "@/components/bakaui";
 import ExternalLink from "@/components/ExternalLink";
 import BApi from "@/sdk/BApi";
 
@@ -276,9 +277,8 @@ export default function OAuthClientConfiguration({
         </p>
       )}
       <div className="flex gap-2">
-        <Button
+        <Button intent="primary"
           size="sm"
-          color="primary"
           isLoading={busy}
           isDisabled={
             disabled ||
@@ -289,9 +289,8 @@ export default function OAuthClientConfiguration({
         >
           {t("oauth.configuration.save")}
         </Button>
-        <Button
+        <Button intent="ghost"
           size="sm"
-          variant="light"
           isDisabled={busy || isDisabled}
           onPress={() => void load()}
         >

@@ -115,7 +115,7 @@ export default function AccountsConfigModal({
 
   return (
     <Modal isOpen={isOpen} scrollBehavior="inside" size="2xl" onClose={onClose}>
-      <ModalContent>
+      <ModalContent className="bk-root bk-workspace bk-dialog" data-bk-density="standard" data-bk-theme="app" data-bk-host="">
         <ModalHeader>{t("resourceSource.accounts.title", { platform })}</ModalHeader>
         <ModalBody>
           {extraContent && <div className="mb-4">{extraContent}</div>}

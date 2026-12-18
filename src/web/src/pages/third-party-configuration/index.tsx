@@ -15,6 +15,7 @@ const verticalTabListProps: Pick<AriaTabListProps<object>, "orientation"> = {
   orientation: "vertical",
 };
 
+import { PageHeader } from "@/components/bakaui-next/workspace";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
 import { Select, Tab, Tabs } from "@/components/bakaui";
 import BaiduNetdiskConfig from "@/components/ThirdPartyConfig/platforms/BaiduNetdiskConfig";
@@ -112,7 +113,7 @@ function ThirdPartyTabTip({ tipKey }: { tipKey?: string }) {
   if (!text || text === tipKey) return null;
 
   return (
-    <div className="flex items-start gap-2 rounded-medium bg-default-100 p-3 text-default-600">
+    <div className="bk-page-surface flex items-start gap-2 p-3">
       <span className="text-sm leading-relaxed">{text}</span>
     </div>
   );
@@ -243,12 +244,13 @@ export default function ThirdPartyConfigurationPage() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-4 p-4">
+      <PageHeader icon="settings" title={t("menu.thirdParty")} />
       <Select
         disallowEmptySelection
         aria-label={t("thirdPartyConfig.navigation.source.label")}
         className="md:hidden"
-        classNames={{ trigger: "h-auto min-h-11 bg-default-100/60 py-2 shadow-none" }}
+        classNames={{ trigger: "bk-page-surface h-auto min-h-11 py-2 shadow-none" }}
         label={t("thirdPartyConfig.navigation.source.label")}
         labelPlacement="outside"
         renderValue={() => (
@@ -256,8 +258,8 @@ export default function ThirdPartyConfigurationPage() {
             <SourceIcon sourceKey={activeSetting.key} />
             <SourceName
               label={activeSetting.label}
-              secondaryLabel={activeSetting.secondaryLabel}
               providerId={activeSetting.key}
+              secondaryLabel={activeSetting.secondaryLabel}
             />
           </div>
         )}
@@ -272,8 +274,8 @@ export default function ThirdPartyConfigurationPage() {
           <SelectItem
             key={s.key}
             description={s.secondaryLabel}
-            startContent={<SourceIcon sourceKey={s.key} />}
             endContent={<DownloadMethodStatusChip providerId={s.key} />}
+            startContent={<SourceIcon sourceKey={s.key} />}
             textValue={sourceText(s)}
           >
             {s.label}
@@ -286,13 +288,13 @@ export default function ThirdPartyConfigurationPage() {
         isVertical
         aria-label={t("thirdPartyConfig.navigation.source.label")}
         classNames={{
-          base: "hidden min-h-0 w-40 shrink-0 md:flex",
+          base: "hidden min-h-0 w-44 shrink-0 md:flex",
           tabList:
-            "max-h-[calc(100dvh-2rem)] w-full gap-1 overflow-x-hidden overflow-y-auto overscroll-contain rounded-none bg-transparent p-0",
-          tab: "h-auto min-h-10 shrink-0 justify-start rounded-lg px-3 py-2 data-[selected=true]:bg-primary/10 dark:data-[selected=true]:bg-primary/20 data-[hover-unselected=true]:bg-default-100/60 data-[hover-unselected=true]:opacity-100",
+            "max-h-[calc(100dvh-6rem)] w-full gap-1 overflow-x-hidden overflow-y-auto overscroll-contain rounded-none bg-transparent p-0",
+          tab: "h-auto min-h-10 shrink-0 justify-start rounded-lg px-3 py-2 data-[selected=true]:bg-[var(--bk-selected)] data-[hover-unselected=true]:bg-[var(--bk-raised)] data-[hover-unselected=true]:opacity-100",
           tabContent:
-            "w-full text-left text-foreground group-data-[selected=true]:font-medium group-data-[selected=true]:text-primary",
-          tabWrapper: "w-full min-w-0 items-start gap-6",
+            "w-full text-left text-[var(--bk-text)] group-data-[selected=true]:font-semibold group-data-[selected=true]:text-[var(--bk-accent)]",
+          tabWrapper: "w-full min-w-0 items-start gap-4",
           panel: "min-w-0 flex-1 px-0 py-0",
         }}
         selectedKey={activeSetting.key}
@@ -307,11 +309,11 @@ export default function ThirdPartyConfigurationPage() {
             title={
               <div className="flex w-full items-center gap-2.5">
                 <SourceIcon sourceKey={s.key} />
-                <SourceName label={s.label} secondaryLabel={s.secondaryLabel} providerId={s.key} />
+                <SourceName label={s.label} providerId={s.key} secondaryLabel={s.secondaryLabel} />
               </div>
             }
           >
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               <ThirdPartyTabTip tipKey={s.tip} />
               {s.content}
             </div>

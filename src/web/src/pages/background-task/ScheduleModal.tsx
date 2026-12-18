@@ -12,7 +12,8 @@ import {
   type IntervalUnit,
 } from "./schedule";
 
-import { Button, Input, Modal, Select, toast } from "@/components/bakaui";
+import { Input, Modal, Select, toast } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 
 export default function ScheduleModal({ task, onClose }: { task: BTask; onClose: () => void }) {
@@ -81,10 +82,10 @@ export default function ScheduleModal({ task, onClose }: { task: BTask; onClose:
       visible
       footer={
         <>
-          <Button isDisabled={saving} variant="light" onPress={onClose}>
+          <Button intent="ghost" isDisabled={saving} onPress={onClose}>
             {t("common.action.cancel")}
           </Button>
-          <Button color="primary" isLoading={saving} onPress={() => void save()}>
+          <Button intent="primary" isLoading={saving} onPress={() => void save()}>
             {t("common.action.save")}
           </Button>
         </>
@@ -103,6 +104,7 @@ export default function ScheduleModal({ task, onClose }: { task: BTask; onClose:
         <Input
           isDisabled={saving}
           label={t("backgroundTask.column.interval")}
+          labelPlacement="outside-top"
           min={0}
           size="sm"
           type="number"
@@ -117,6 +119,7 @@ export default function ScheduleModal({ task, onClose }: { task: BTask; onClose:
           }))}
           isDisabled={saving}
           label={t("backgroundTask.schedule.unit")}
+          labelPlacement="outside-top"
           selectedKeys={[unit]}
           size="sm"
           onSelectionChange={(keys) => {
@@ -132,6 +135,7 @@ export default function ScheduleModal({ task, onClose }: { task: BTask; onClose:
         description={t("backgroundTask.schedule.serverTime")}
         isDisabled={saving}
         label={t("backgroundTask.schedule.enableAfter")}
+        labelPlacement="outside-top"
         size="sm"
         step="1"
         type="datetime-local"
