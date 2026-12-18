@@ -1,8 +1,10 @@
 # Bakabase 使用方案
 
+[在官网选择部署方式](https://www.bakabase.com/guide/deployment/) · [初次设置](https://www.bakabase.com/guide/setup/) · [连接 NAS](https://www.bakabase.com/guide/nas-playback/)
+
 如果你通常在同一台电脑上整理和播放，直接启动桌面一体版就够了，即使文件都在 NAS 上也是如此。需要在这台电脑关机后继续访问媒体库时，再选择一台常开的设备运行 Bakabase。
 
-选好运行设备后，看看[收藏管理最佳实践](best-practices.md)。你可以先用两部电影试收录，再比较[剧集按季和按集的效果](best-practices.md#剧集按整剧按季还是按集)，或把[几块盘上的目录归到同一个库](best-practices.md#多块硬盘和网络存储)。
+选好运行设备后，看看[收藏管理最佳实践](https://www.bakabase.com/best-practices/)。你可以先用两部电影试收录，再比较[剧集按季和按集的效果](https://www.bakabase.com/best-practices/seasons/)，或把[几块盘上的目录归到同一个库](https://www.bakabase.com/best-practices/drives/)。
 
 ## 直接启动桌面一体版
 

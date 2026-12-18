@@ -2,13 +2,15 @@
 
 # Bakabase 功能与升级指南
 
+[官网使用指南](https://www.bakabase.com/guide/) · [互动图解](https://www.bakabase.com/guide/walkthrough/) · [工作流](https://www.bakabase.com/guide/workflow/) · [属性来源](https://www.bakabase.com/guide/metadata/)
+
 ## 功能
 
-- **建媒体库。** 选一个目录，点选一个文件或文件夹作为示例，预览哪些作品会被收录。用路径标记从目录名提取作者、类型或季度。[用两部电影试收录](best-practices.md#先试两部电影)
+- **建媒体库。** 选一个目录，点选一个文件或文件夹作为示例，预览哪些作品会被收录。用路径标记从目录名提取作者、类型或季度。[用两部电影试收录](https://www.bakabase.com/best-practices/movies/)
 - **找作品。** 按作者、标签或评分筛选。打开一张作者数据卡片，就能找到库里匹配的作品。也可以拖动封面、简介和属性，调整资源详情页的布局。[资源浏览与筛选](https://github.com/anobaka/Bakabase.Docs/blob/main/cn/features/resource.md)
 - **补全并检查资料。** 从 Bangumi、TMDB、DLsite 等来源获取封面和标签。健康度规则能标出没找到外挂字幕或封面的目录，点开评分可查看原因。AI 可以提取或翻译属性，也能按相似度给文件分组。[增强器指南](https://github.com/anobaka/Bakabase.Docs/blob/main/cn/features/enhancer.md)
 - **播放和整理。** 在内置播放器里翻图、看视频。选中多部作品可以一起改标签，文件工具支持按规则批量改名或移动。[文件工具](https://github.com/anobaka/Bakabase.Docs/blob/main/cn/features/tools.md)
-- **连接平台。** [同步 Steam 游戏库](best-practices.md#steam-游戏库)，查看游戏时间和安装状态，通过 Steam 启动游戏。也可以浏览 DLsite 和 ExHentai，或用 Bilibili、Pixiv 等站点的下载器。在支持的网页上，Tampermonkey 脚本可以提取下载链接或直接创建任务。
+- **连接平台。** [同步 Steam 游戏库](https://www.bakabase.com/best-practices/steam/)，查看游戏时间和安装状态，通过 Steam 启动游戏。也可以浏览 DLsite 和 ExHentai，或用 Bilibili、Pixiv 等站点的下载器。在支持的网页上，Tampermonkey 脚本可以提取下载链接或直接创建任务。
 
 <details>
 <summary>查看演员数据卡片和资源详情布局</summary>
@@ -28,33 +30,15 @@
 
 ## 最佳实践
 
-同一部剧，你可以只留一张卡写总评，按季记录看到哪里，也可以把最喜欢的几集单独放进播放列表。先选想要的效果，再决定收录哪一层文件或目录。
-
-[![《雾港》的两季四集，按整剧、按季、按集分别收成 1、2、4 张卡。](best-practices/seasons.zh.svg)](best-practices.md#剧集按整剧按季还是按集)
-
-| 你的收藏 | 可以做成什么样 |
-| --- | --- |
-| 电影散放、带花絮或有多个剪辑版 | [只播放正片，或播放时选版本](best-practices.md#电影和不同剪辑版) · [挑一部两小时内看得完的科幻片](best-practices.md#今晚看什么) |
-| 剧集、连载动画和整季合辑 | [比较按剧、季、集收录的结果](best-practices.md#剧集按整剧按季还是按集) · [核对分季，跟踪续集和外传](best-practices.md#动画的季度分季和续作) |
-| 漫画、画集、音乐和音声 | [从作者找到不同库里的作品](best-practices.md#漫画和图集) · [整张专辑收录，跳过试听曲](best-practices.md#音乐和音声) |
-| 本地游戏、多个版本和 Steam 游戏库 | [选对启动程序，分开记录版本](best-practices.md#本地游戏和多个版本) · [同步 Steam，按开发商和游玩状态选游戏](best-practices.md#steam-游戏库) |
-| 小说、电子书和连载月刊 | [整本、分卷或按章节管理](best-practices.md#小说和电子书) · [先登记缺口，拿到文件后再关联](best-practices.md#还没拿到文件的收藏) |
-| 录像、照片、音效、配乐和工程素材包 | [按项目、画面和可用时长找镜头，跨项目复用素材](best-practices.md#影音素材和工程文件) |
-| 多块硬盘或 NAS 上的旧收藏 | [多个目录归到同一个库](best-practices.md#多块硬盘和网络存储) · [排查缺封面和外挂字幕](best-practices.md#找缺封面和缺字幕的目录) · [复核疑似副本](best-practices.md#同名作品和疑似副本) |
-
-[查看全部最佳实践和目录示例](best-practices.md)
+[先试两部电影](https://www.bakabase.com/best-practices/movies/) · [剧集按整剧、按季还是按集收录？](https://www.bakabase.com/best-practices/seasons/) · [保留自己的简介](https://www.bakabase.com/best-practices/synopsis/) · [全部最佳实践](https://www.bakabase.com/best-practices/)
 
 ## 使用方案
 
-| 你想怎么用 | 从这里开始 |
-| --- | --- |
-| 在自己的电脑上整理、播放，同一台电脑能打开媒体文件 | [直接启动桌面一体版](usage-scenarios.md#直接启动桌面一体版)。文件可以放在本机硬盘，也可以放在这台电脑已连接的 NAS 共享里。 |
-| 关掉日常使用的电脑后，仍能从其他设备访问媒体库 | [在 NAS 上运行 Docker](usage-scenarios.md#在-nas-上运行-docker)。NAS 直接把本地媒体目录挂进容器。 |
-| 用已有的常开服务器运行 Bakabase，文件继续放在 NAS | [在独立服务器上运行 Docker](usage-scenarios.md#在独立服务器上运行-docker)。先把 NAS 共享挂到服务器，再把挂载点挂进容器。 |
-
-两种 Docker 方案都支持通过网页浏览。如果想在观看电脑上用自己的播放器加载外挂字幕，或用阅读器打开压缩漫画，见 [Docker 媒体库的本机播放指南](docker-nas-playback.md)。
+[选桌面版还是服务器？](https://www.bakabase.com/guide/deployment/) · [在 NAS 上部署](https://www.bakabase.com/guide/docker/) · [用电脑播放 NAS 原文件](https://www.bakabase.com/guide/nas-playback/)
 
 ## 安装与更新
+
+[安装与导入](https://www.bakabase.com/guide/setup/) · [备份、更新和自建更新源](https://www.bakabase.com/guide/upgrade/)
 
 | 平台 | 安装方式 |
 | --- | --- |
@@ -212,4 +196,4 @@ PikPak 公开分享会先转存到授权账号。空间不足时任务会等待�
 
 ## 文档与贡献
 
-[中文使用手册](https://github.com/anobaka/Bakabase.Docs/tree/main/cn) · [反馈问题或建议](https://github.com/anobaka/Bakabase/issues) · [参与开发](https://github.com/anobaka/Bakabase.Docs/blob/main/cn/development.md) · [Star 历史](https://www.star-history.com/#anobaka/Bakabase&Date)
+[中文使用手册](https://www.bakabase.com/guide/) · [反馈问题或建议](https://github.com/anobaka/Bakabase/issues) · [参与开发](https://github.com/anobaka/Bakabase.Docs/blob/main/cn/development.md) · [Star 历史](https://www.star-history.com/#anobaka/Bakabase&Date)

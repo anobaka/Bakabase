@@ -2,36 +2,24 @@
 
 # Bakabase
 
-Bring movies, shows, comics, books, music, games and creative assets from your PC, external drives and NAS into one searchable personal library. Files can stay where they are.
+Browse movies, TV shows, comics, books, music, games and creative assets from your computer, external drives and NAS in one library. Your files can stay where they are.
 
-**[www.bakabase.com](https://www.bakabase.com/?lang=en)** · [Download the stable release](https://github.com/anobaka/Bakabase/releases/latest) · [Illustrated release notes](https://www.bakabase.com/changelog/?lang=en) · [User guide](https://www.bakabase.com/docs/#/en/)
+**[Home](https://www.bakabase.com/en/)** · **[Download](https://github.com/anobaka/Bakabase/releases/latest)** · [Guides](https://www.bakabase.com/en/guide/) · [Best practices](https://www.bakabase.com/en/best-practices/) · [Release notes](https://www.bakabase.com/en/changelog/)
 
 ## Features
 
-- **Build your library.** Pick a file or folder to preview what happens when you organize a show by episode, season or series.
-- **Find a title.** Fetch cover art and metadata, then combine filters for author, tags, runtime or subtitle language.
-- **Play and organize.** Search across paired devices, play your favorites and preview file moves before applying them.
+Choose a library and combine filters such as resolution, release year, genre and watch status. Open a cover to see the details or start playback.
 
-[Feature screenshots](https://www.bakabase.com/?lang=en#features) · [Use cases](https://www.bakabase.com/?lang=en#stories) · [Detailed feature guide](docs/feature-guide.en.md)
+[![Browse and filter resources](https://www.bakabase.com/imgs/guide/browser-en.png)](https://www.bakabase.com/en/guide/walkthrough/#browse)
+
+| Preview what a folder will add | Check details and start playback |
+| --- | --- |
+| [![Add a folder](https://www.bakabase.com/imgs/guide/library-en.png)](https://www.bakabase.com/en/guide/walkthrough/#library) | [![Resource details](https://www.bakabase.com/imgs/guide/details-en.png)](https://www.bakabase.com/en/guide/walkthrough/#details) |
 
 ## Installation and Updates
 
-| Platform | Get started |
-| --- | --- |
-| Windows x64 | Choose the `.exe` installer or the portable ZIP from [Releases](https://github.com/anobaka/Bakabase/releases/latest). The ZIP requires manual updates. |
-| macOS | Choose `osx-arm64` for Apple silicon or `osx-x64` for Intel from [Releases](https://github.com/anobaka/Bakabase/releases/latest). |
-| Linux / NAS | Follow the [Docker guide](docs/docker-installation.en.md) to mount your app data and media. Open the full link after `Server setup:` in the container logs on first launch. |
+- **Windows / macOS** — [Download](https://github.com/anobaka/Bakabase/releases/latest) the Windows x64 installer or portable ZIP, or choose Apple silicon or Intel for your Mac. The Windows ZIP requires manual updates.
+- **Linux / NAS** — Mount your app data and media using the [Docker guide](https://www.bakabase.com/en/guide/docker/). On first launch, open the full URL after `Server setup:` in the container log.
+- **[Upgrades and backups](https://www.bakabase.com/en/guide/upgrade/)** — Quit the app or stop the container, then back up the entire app data directory. You can also [import an existing library](https://www.bakabase.com/en/guide/setup/).
 
-Start with an empty library or [import existing data](docs/setup.md). Before upgrading, quit the app or stop the container and back up the entire app data directory. [Upgrade instructions and custom update sources](docs/feature-guide.en.md#installation-and-updates)
-
-## Best practices
-
-[Try two movies](docs/best-practices.en.md#start-with-two-movies) or [explore examples for different collections](docs/best-practices.en.md).
-
-## Usage scenarios
-
-[Choose a desktop or server setup](docs/usage-scenarios.en.md) · [Play NAS media on your computer](docs/docker-nas-playback.en.md)
-
-## Documentation and Contributing
-
-[Beta features](docs/feature-guide.en.md#in-development) · [What’s new in 2.4](docs/feature-guide.en.md#new-in-24) · [Report an issue](https://github.com/anobaka/Bakabase/issues) · [Contribute](https://www.bakabase.com/docs/#/en/development)
+[Visual guide](https://www.bakabase.com/en/guide/walkthrough/#library) · [Deployment options](https://www.bakabase.com/en/guide/deployment/) · [NAS playback](https://www.bakabase.com/en/guide/nas-playback/) · [Report an issue](https://github.com/anobaka/Bakabase/issues) · [Contribute](https://www.bakabase.com/docs/#/en/development)
