@@ -11,7 +11,8 @@ import { useValueScopePriority } from "@/components/Property/ScopePriority/useSc
 
 import { createScopePreferenceLookup, resolveScopedValue } from "@/core/models/Resource";
 import { PropertyPool, ReservedProperty } from "@/sdk/constants";
-import { Button, Card, CardBody, Textarea } from "@/components/bakaui";
+import { Card, CardBody } from "@/components/bakaui";
+import { Button, Textarea } from "@/components/bakaui-next/base";
 import { useResourceApi } from "@/features/management/resourceContext";
 import { serializeStandardValue } from "@/components/StandardValue";
 import { StandardValueType } from "@/sdk/constants";
@@ -128,7 +129,7 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
           setIsEditing(false);
         }}
       >
-        <DrawerContent>
+        <DrawerContent className="bk-root bk-workspace bk-dialog" data-bk-density="standard" data-bk-host="" data-bk-theme="app">
           <DrawerHeader>
             <div className="flex items-center gap-2">
               <FileTextOutlined />
@@ -149,7 +150,7 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
                 <div className="flex gap-2 justify-end">
                   <Button
                     size="sm"
-                    variant="light"
+                    intent="ghost"
                     onPress={() => {
                       setIsEditing(false);
                       setEditValue(introduction || "");
@@ -157,7 +158,7 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
                   >
                     {t("common.action.cancel")}
                   </Button>
-                  <Button color="primary" isLoading={isSaving} size="sm" onPress={handleSave}>
+                  <Button intent="primary" isLoading={isSaving} size="sm" onPress={handleSave}>
                     {t("common.action.save")}
                   </Button>
                 </div>
@@ -176,10 +177,9 @@ const IntroductionSummary = ({ resource, onReload }: Props) => {
                 )}
                 <div className="flex justify-end border-t border-default-200 pt-3">
                   <Button
-                    color="primary"
+                    intent="primary"
                     size="sm"
                     startContent={<EditOutlined />}
-                    variant="flat"
                     onPress={() => {
                       setEditValue(introduction || "");
                       setIsEditing(true);

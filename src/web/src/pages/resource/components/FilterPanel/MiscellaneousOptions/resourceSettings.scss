@@ -127,3 +127,44 @@
   .resource-settings-content { padding: 13px; }
   .resource-settings-page-heading { margin-bottom: 12px; h3 { font-size: 20px; } }
 }
+
+// The navigation buttons share Next's keyboard behavior and focus ring.
+.bk-root.resource-settings-modal {
+  .resource-settings-nav .bk-btn {
+    align-items: center;
+    justify-content: flex-start;
+    height: auto;
+    min-height: var(--bk-height);
+    padding: var(--bk-step-2);
+    font-weight: 500;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+    line-height: 1.4;
+  }
+  .resource-settings-nav .bk-btn[aria-current] {
+    background: var(--bk-selected);
+    color: var(--bk-accent);
+    font-weight: 600;
+  }
+  .bk-btn[data-destructive] {
+    color: var(--bk-danger);
+  }
+  .behavior-threshold.bk-field {
+    --bk-field-height: 28px;
+    --bk-inset: 4px;
+    width: 50px;
+  }
+  .behavior-threshold .bk-value {
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .card-setting-property .bk-btn {
+    --bk-size: 20px;
+  }
+  .card-setting-stepper .bk-btn,
+  .behavior-stepper .bk-btn,
+  .behavior-order-controls .bk-btn {
+    --bk-size: 28px;
+  }
+}

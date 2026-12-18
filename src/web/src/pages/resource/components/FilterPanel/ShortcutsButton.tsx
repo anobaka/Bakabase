@@ -4,7 +4,8 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { RiKeyboardLine } from "react-icons/ri";
 
-import { Button, Kbd, Modal, Tooltip } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
+import { Kbd, Modal, Tooltip } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { altModifierLabel, primaryModifierLabel, shiftModifierLabel } from "@/core/keyboard";
 
@@ -58,11 +59,12 @@ const ShortcutsButton = ({ className }: Props) => {
 
     createPortal(Modal, {
       defaultVisible: true,
+      useNextActions: true,
       size: "sm",
       title: t<string>("resource.shortcut.title"),
       footer: { actions: ["cancel"] },
       children: (
-        <div className="flex flex-col gap-3">
+        <div className="bk-shortcut-list">
           {shortcuts.map((s, idx) => (
             <div key={idx} className="flex items-center justify-between">
               <span>{t<string>(s.labelKey)}</span>
@@ -77,11 +79,11 @@ const ShortcutsButton = ({ className }: Props) => {
   return (
     <Tooltip content={t<string>("resource.shortcut.title")}>
       <Button
-        isIconOnly
+        iconOnly
         aria-label={t("resource.shortcut.title")}
         className={className}
         size={"sm"}
-        variant={"light"}
+        intent="ghost"
         onPress={openModal}
       >
         <RiKeyboardLine className={"text-lg"} />

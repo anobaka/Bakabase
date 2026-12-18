@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 
 import { resolveCoverOperations, updateCoverShortcut } from "./coverOperations";
 
-import { Checkbox, Switch } from "@/components/bakaui";
+import { Checkbox, Switch } from "@/components/bakaui-next";
 
 type Props = {
   options?: CoverOperationsOptions;
@@ -53,7 +53,6 @@ export default function CoverOperationsSettings({ options, onChange }: Props) {
         </div>
         <Switch
           isSelected={showAggregate}
-          size="sm"
           aria-label={t("resource.display.aggregateButton")}
           onValueChange={(checked) =>
             onChange({
@@ -73,8 +72,7 @@ export default function CoverOperationsSettings({ options, onChange }: Props) {
             key={key}
             className="m-0 rounded-md border border-divider px-2 py-1 data-[selected=true]:border-primary/40 data-[selected=true]:bg-primary/10"
             isSelected={directOperations.includes(key)}
-            size="sm"
-            onValueChange={(checked) => onChange(updateCoverShortcut(options, key, checked))}
+              onValueChange={(checked) => onChange(updateCoverShortcut(options, key, checked))}
           >
             <span className={`flex items-center gap-1 ${key === "delete" ? "text-danger" : ""}`}>
               <span aria-hidden className="text-base">

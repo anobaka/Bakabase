@@ -15,7 +15,8 @@ import {
   LuSlidersHorizontal,
 } from "react-icons/lu";
 
-import { Button, Modal } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
+import { Modal } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { ResourceOwnerScopeProvider } from "@/features/management/resourceContext";
 import ResourceCardSettings from "./ResourceCardSettings";
@@ -101,7 +102,7 @@ export function ResourceSettingsModal({ sources, initialTab, onDestroyed }: Moda
             <Button
               ref={mobileToggle}
               size="sm"
-              variant="light"
+              intent="ghost"
               className="resource-settings-nav-toggle"
               aria-label={t("resource.settings.chooseCategory")}
               aria-expanded={menuOpen}
@@ -120,7 +121,7 @@ export function ResourceSettingsModal({ sources, initialTab, onDestroyed }: Moda
                     key={key}
                     className="resource-settings-section"
                     size="sm"
-                    variant="light"
+                    intent="ghost"
                     aria-current={key === page ? "page" : undefined}
                     onPress={() => selectPage(key)}
                   >
@@ -158,12 +159,12 @@ export default function MiscellaneousOptions({ className, sources }: LauncherPro
   const { createPortal } = useBakabaseContext();
   return (
     <Button
-      isIconOnly
+      iconOnly
       aria-label={t("resource.settings.title")}
       className={className}
       title={t("resource.settings.title")}
       size="sm"
-      variant="light"
+      intent="ghost"
       onPress={() => createPortal(ResourceSettingsModal, { sources })}
     >
       <LuSettings2 className="text-xl" aria-hidden />
