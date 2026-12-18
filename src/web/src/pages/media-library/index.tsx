@@ -33,22 +33,21 @@ import {
 import { HiOutlineCollection } from "react-icons/hi";
 import { MdOutlineDelete } from "react-icons/md";
 
-import {quickImportPath} from "@/pages/path-mark-config/quickImport/routes";
-
 import MediaLibraryEditor from "./components/MediaLibraryEditor";
 import SortableLibraryCard from "./components/SortableLibraryCard";
 import styles from "./index.module.scss";
 
+import { quickImportPath } from "@/pages/path-mark-config/quickImport/routes";
 import {
-  Button,
-  Checkbox,
+  Button as LegacyButton,
+  Checkbox as LegacyCheckbox,
   Dropdown,
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
-  Input,
   Modal,
 } from "@/components/bakaui";
+import { Button, Checkbox, Input, NavigationIcon } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import {
@@ -206,7 +205,7 @@ const MediaLibraryPage = () => {
           )}
           <p className="text-sm text-default-500">{t("mediaLibrary.confirm.deleteDescription")}</p>
           <div className="rounded-xl border border-default-200 p-3">
-            <Checkbox
+            <LegacyCheckbox
               aria-describedby="media-library-delete-path-marks-description"
               defaultSelected={false}
               onValueChange={(value) => {
@@ -214,7 +213,7 @@ const MediaLibraryPage = () => {
               }}
             >
               {t("mediaLibrary.confirm.removeRelatedPathMarks.label")}
-            </Checkbox>
+            </LegacyCheckbox>
             <p
               className="mt-2 pl-7 text-xs leading-6 text-default-500"
               id="media-library-delete-path-marks-description"
@@ -367,24 +366,27 @@ const MediaLibraryPage = () => {
 
   return (
     <div className={styles.page}>
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="bk-page-header">
         <div className="min-w-0">
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">{t("mediaLibrary.title")}</h1>
+            <h1 className="bk-page-heading flex items-center gap-2">
+              <NavigationIcon name="media" />
+              {t("mediaLibrary.title")}
+            </h1>
             {!initialLoading && !loadError && (
               <span className="rounded-full bg-default-100 px-2.5 py-0.5 text-xs font-medium tabular-nums text-default-500">
                 {allLibraries.length}
               </span>
             )}
           </div>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-default-500">
+          <p className="bk-page-description max-w-2xl leading-relaxed">
             {t("mediaLibrary.description")}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="bk-page-toolbar">
           <HelpCenterButton concept="library" topic="localResourceHelp" />
           {(selectionMode || allLibraries.length > 0) && (
-            <Button
+            <LegacyButton
               aria-controls={selectionMode ? "media-library-selection-toolbar" : undefined}
               aria-expanded={selectionMode}
               color={selectionMode ? "primary" : "default"}
@@ -395,10 +397,10 @@ const MediaLibraryPage = () => {
               }}
             >
               {t(selectionMode ? "mediaLibrary.selection.exit" : "mediaLibrary.action.bulkManage")}
-            </Button>
+            </LegacyButton>
           )}
           <Button
-            color="primary"
+            intent="primary"
             isDisabled={!scope.canCreateLocally}
             startContent={<AiOutlinePlus aria-hidden className="text-lg" />}
             onPress={() => setEditor({})}
@@ -416,7 +418,7 @@ const MediaLibraryPage = () => {
           role="alert"
         >
           <p className="text-sm text-danger">{t("mediaLibrary.error.load")}</p>
-          <Button isLoading={loading} size="sm" variant="flat" onPress={loadMediaLibraries}>
+          <Button isLoading={loading} size="sm" onPress={loadMediaLibraries}>
             {t("mediaLibrary.action.retry")}
           </Button>
         </div>
@@ -429,7 +431,6 @@ const MediaLibraryPage = () => {
               isClearable
               aria-label={t("mediaLibrary.search.label")}
               className="min-w-0 flex-1 basis-52"
-              classNames={{ inputWrapper: "border border-default-200/70 bg-content1 shadow-none" }}
               placeholder={t("mediaLibrary.search.placeholder")}
               startContent={
                 <AiOutlineSearch aria-hidden className="shrink-0 text-lg text-default-400" />
@@ -439,10 +440,10 @@ const MediaLibraryPage = () => {
               onValueChange={setKeyword}
             />
             <Button
-              isIconOnly
+              iconOnly
               aria-label={t("mediaLibrary.action.refresh")}
+              intent="ghost"
               isLoading={loading || catalog.loading}
-              variant="light"
               onPress={() => {
                 void loadMediaLibraries();
                 catalog.refresh();
@@ -469,7 +470,7 @@ const MediaLibraryPage = () => {
             role="group"
           >
             {(["all", "withResources", "empty"] as const).map((value) => (
-              <Button
+              <LegacyButton
                 key={value}
                 aria-pressed={filter === value}
                 className="gap-2"
@@ -482,7 +483,7 @@ const MediaLibraryPage = () => {
                 <span aria-hidden className="text-xs tabular-nums opacity-70">
                   {counts[value]}
                 </span>
-              </Button>
+              </LegacyButton>
             ))}
           </div>
           {selectionMode && (
@@ -510,10 +511,10 @@ const MediaLibraryPage = () => {
                   <span aria-live="polite" className="text-sm text-default-500">
                     {t("mediaLibrary.selection.count", { count: selectedLibraries.length })}
                   </span>
-                  <Button size="sm" variant="light" onPress={() => setSelectedKeys(new Set())}>
+                  <Button intent="ghost" size="sm" onPress={() => setSelectedKeys(new Set())}>
                     {t("mediaLibrary.selection.clear")}
                   </Button>
-                  <Button
+                  <LegacyButton
                     color="danger"
                     isDisabled={selectedLibraries.some((library) => !canEditCatalogItem(library))}
                     size="sm"
@@ -522,7 +523,7 @@ const MediaLibraryPage = () => {
                     onPress={() => deleteLibraries(selectedLibraries)}
                   >
                     {t("mediaLibrary.action.deleteSelected")}
-                  </Button>
+                  </LegacyButton>
                 </>
               )}
             </div>
@@ -547,8 +548,8 @@ const MediaLibraryPage = () => {
               {t("mediaLibrary.emptyState.description")}
             </p>
             <Button
-              className="mt-6"
-              color="primary"
+              className={styles.firstAction}
+              intent="primary"
               isDisabled={!scope.canCreateLocally}
               startContent={<AiOutlinePlus aria-hidden />}
               onPress={() => setEditor({})}
@@ -564,7 +565,7 @@ const MediaLibraryPage = () => {
             <p className="mt-2 text-sm text-default-500">
               {t("mediaLibrary.search.empty.description")}
             </p>
-            <Button className="mt-5" variant="flat" onPress={clearSearch}>
+            <Button className={styles.firstAction} onPress={clearSearch}>
               {t("mediaLibrary.action.clearSearch")}
             </Button>
           </div>
@@ -606,7 +607,7 @@ const MediaLibraryPage = () => {
                           </div>
                           <Dropdown>
                             <DropdownTrigger>
-                              <Button
+                              <LegacyButton
                                 isIconOnly
                                 aria-label={t("mediaLibrary.action.manageNamed", {
                                   name: library.name,
@@ -617,7 +618,7 @@ const MediaLibraryPage = () => {
                                 variant="light"
                               >
                                 <AiOutlineMore aria-hidden className="text-xl" />
-                              </Button>
+                              </LegacyButton>
                             </DropdownTrigger>
                             <DropdownMenu
                               aria-label={t("mediaLibrary.action.manageNamed", {
@@ -665,20 +666,24 @@ const MediaLibraryPage = () => {
                           </div>
                         </div>
                         <div className={styles.cardFooter}>
-                          {(!library.owner || library.owner.isLocal) && <Button
-                            className="mb-2 w-full" color="primary" variant="flat"
-                            aria-label={t("quickImport.addTo", {name: library.name})}
-                            startContent={<AiOutlineFolderOpen/>}
-                            onPress={() => navigate(quickImportPath({libraryId:library.id}))}>{t("quickImport.entry")}</Button>}
+                          {(!library.owner || library.owner.isLocal) && (
+                            <Button
+                              aria-label={t("quickImport.addTo", { name: library.name })}
+                              className={styles.addToLibrary}
+                              startContent={<AiOutlineFolderOpen />}
+                              onPress={() => navigate(quickImportPath({ libraryId: library.id }))}
+                            >
+                              {t("quickImport.entry")}
+                            </Button>
+                          )}
                           <Button
                             aria-label={t("mediaLibrary.action.browseNamed", {
                               name: library.name,
                             })}
-                            className="w-full justify-between bg-default-100/70 text-default-700"
+                            className={styles.browse}
                             endContent={
                               <AiOutlineArrowRight aria-hidden className={styles.browseArrow} />
                             }
-                            variant="flat"
                             onPress={() => browse(library)}
                           >
                             {t("mediaLibrary.action.browse")}
@@ -707,9 +712,9 @@ const MediaLibraryPage = () => {
         <Button
           className="shrink-0"
           endContent={<AiOutlineArrowRight aria-hidden />}
-          size="sm"
-          variant="light"
+          intent="ghost"
           isDisabled={!scope.canCreateLocally}
+          size="sm"
           onPress={() => navigate(quickImportPath())}
         >
           {t("quickImport.entry")}

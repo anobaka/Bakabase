@@ -17,7 +17,8 @@ import {
 import { buildRecentResourceSearch } from "./recentResourcesData";
 import { useRecentResources } from "./useRecentResources";
 
-import { Button, Spinner, Tab, Tabs } from "@/components/bakaui";
+import { Spinner, Tab, Tabs } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
 import Resource from "@/components/Resource";
 import DeviceDot from "@/features/management/DeviceDot";
 import { resourceSelectionKey } from "@/features/management/resourceIdentity";
@@ -73,16 +74,16 @@ export default function RecentResources({
   return (
     <section
       aria-labelledby="dashboard-recent-resources"
-      className="min-w-0 rounded-2xl bg-content1 p-4 sm:p-5"
+      className="bk-page-surface min-w-0 p-4 sm:p-5"
     >
-      <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="bk-page-header mb-3">
         <h2 className="text-base font-semibold" id="dashboard-recent-resources">
           {t<string>("dashboard.resources.title")}
         </h2>
         <Button
           endContent={<AiOutlineArrowRight className="text-base" />}
+          intent="ghost"
           size="sm"
-          variant="light"
           onPress={viewAll}
         >
           {t<string>("dashboard.action.viewAll")}
@@ -91,7 +92,7 @@ export default function RecentResources({
       {failedSources.length > 0 && (
         <div className="mb-2 flex items-center gap-2 text-xs text-warning-700" role="status">
           {t<string>("dashboard.resources.partial", { devices: failedSources.join(", ") })}
-          <Button size="sm" variant="light" onPress={retry}>
+          <Button intent="ghost" size="sm" onPress={retry}>
             {t<string>("dashboard.action.retry")}
           </Button>
         </div>
@@ -134,7 +135,6 @@ export default function RecentResources({
                 <Button
                   size="sm"
                   startContent={<AiOutlineReload className="text-base" />}
-                  variant="flat"
                   onPress={retry}
                 >
                   {t<string>("dashboard.resources.retry")}
@@ -147,12 +147,7 @@ export default function RecentResources({
                   {t<string>(failedSources.length ? "dashboard.resources.noMatchesLoaded" : empty)}
                 </p>
                 {key === "added" && !failedSources.length && (!selected || selected.isLocal) && (
-                  <Button
-                    color="primary"
-                    size="sm"
-                    variant="flat"
-                    onPress={() => navigate("/path-mark-config")}
-                  >
+                  <Button intent="primary" size="sm" onPress={() => navigate("/path-mark-config")}>
                     {t<string>("dashboard.action.addResources")}
                   </Button>
                 )}
@@ -161,7 +156,7 @@ export default function RecentResources({
               <>
                 <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))]">
                   {resources.map((resource) => (
-                    <div className="relative min-w-0" key={resourceSelectionKey(resource)}>
+                    <div key={resourceSelectionKey(resource)} className="relative min-w-0">
                       <Resource
                         className="min-w-0 w-full"
                         resource={resource}

@@ -23,10 +23,11 @@ import { useDashboardOverview } from "./hooks/useDashboardOverview";
 import { dashboardResourceSearch } from "./dashboardSearch";
 import { dashboardCatalogPath, dashboardScope } from "./dashboardScope";
 import DashboardDevices from "./components/DashboardDevices";
+
 import { catalogItemKey, catalogOwnerSearch } from "@/features/management/ownedCatalog";
 import DeviceDot from "@/features/management/DeviceDot";
-
-import { Button, Card, CardBody, Input, Tooltip } from "@/components/bakaui";
+import { Card, CardBody, Tooltip } from "@/components/bakaui";
+import { Button, Input, PageHeader } from "@/components/bakaui-next";
 import {
   GETTING_STARTED_FIRST_RUN_KEY,
   HelpCenterModal,
@@ -54,11 +55,11 @@ function SummaryCard({
   return (
     <Card
       isPressable
-      isDisabled={disabled}
       aria-disabled={disabled}
-      tabIndex={disabled ? -1 : undefined}
-      className="w-full min-w-0 border border-default-200/50 bg-content1 text-left"
+      className="bk-page-surface w-full min-w-0 text-left hover:border-[var(--bk-violet)]"
+      isDisabled={disabled}
       shadow="none"
+      tabIndex={disabled ? -1 : undefined}
       onPress={disabled ? undefined : onPress}
     >
       <CardBody className="gap-3 p-4 sm:p-5">
@@ -68,7 +69,7 @@ function SummaryCard({
             {icon}
           </span>
         </div>
-        <div className="text-3xl font-semibold tabular-nums tracking-tight">
+        <div className="text-3xl font-semibold tabular-nums tracking-tight text-[var(--bk-ink)]">
           {value === undefined ? "—" : value.toLocaleString()}
         </div>
         <div className="flex items-center justify-between gap-2 text-xs text-default-500">
@@ -140,50 +141,48 @@ export default function DashboardPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5 p-4 sm:p-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t<string>("dashboard.title")}</h1>
-          <p className="mt-1 text-sm text-default-500">{t<string>("dashboard.description")}</p>
-        </div>
-        <form
-          className="flex w-full items-center gap-2 sm:w-auto"
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            browse({ keyword });
-          }}
-        >
-          <Input
-            aria-label={t<string>("dashboard.search.label")}
-            className="min-w-0 flex-1 sm:w-64"
-            classNames={{ inputWrapper: "bg-content1 shadow-none border border-default-200" }}
-            placeholder={t<string>("dashboard.search.placeholder")}
-            size="md"
-            value={keyword}
-            onValueChange={setKeyword}
-          />
-          <Button
-            isIconOnly
-            aria-label={t<string>("dashboard.action.search")}
-            isDisabled={unreadable}
-            color="primary"
-            type="submit"
+      <PageHeader
+        actions={
+          <form
+            className="flex min-w-0 max-w-full items-center gap-2 sm:w-[23rem]"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              browse({ keyword });
+            }}
           >
-            <AiOutlineSearch className="text-xl" />
-          </Button>
-          <Tooltip content={t<string>("dashboard.action.refresh")}>
+            <Input
+              aria-label={t<string>("dashboard.search.label")}
+              className="min-w-0 flex-1"
+              placeholder={t<string>("dashboard.search.placeholder")}
+              value={keyword}
+              onValueChange={setKeyword}
+            />
             <Button
-              isIconOnly
-              aria-label={t<string>("dashboard.action.refresh")}
-              isLoading={loading}
-              variant="flat"
-              onPress={refresh}
+              iconOnly
+              aria-label={t<string>("dashboard.action.search")}
+              intent="primary"
+              isDisabled={unreadable}
+              type="submit"
             >
-              <AiOutlineReload className="text-xl" />
+              <AiOutlineSearch className="text-xl" />
             </Button>
-          </Tooltip>
-        </form>
-      </header>
+            <Tooltip content={t<string>("dashboard.action.refresh")}>
+              <Button
+                iconOnly
+                aria-label={t<string>("dashboard.action.refresh")}
+                isLoading={loading}
+                onPress={refresh}
+              >
+                <AiOutlineReload className="text-xl" />
+              </Button>
+            </Tooltip>
+          </form>
+        }
+        description={t<string>("dashboard.description")}
+        icon="resource"
+        title={t<string>("dashboard.title")}
+      />
 
       <section
         aria-busy={loading}
@@ -220,7 +219,7 @@ export default function DashboardPage() {
             role="alert"
           >
             <span>{t<string>(data ? "dashboard.error.stale" : "dashboard.error.load")}</span>
-            <Button size="sm" variant="light" onPress={refresh}>
+            <Button intent="ghost" size="sm" onPress={refresh}>
               {t<string>("dashboard.action.retry")}
             </Button>
           </div>
@@ -237,36 +236,36 @@ export default function DashboardPage() {
                     .join(" · ")
                 : t<string>("dashboard.stat.totalDescription")
             }
+            disabled={unreadable}
             icon={<AiOutlineDatabase />}
             label={t<string>("dashboard.stat.totalResources")}
-            disabled={unreadable}
             value={metrics?.totalResourceCount}
             onPress={() => browse()}
           />
           <SummaryCard
             description={t<string>("dashboard.stat.localDescription")}
+            disabled={unreadable}
             icon={<AiOutlineFolderOpen />}
             label={t<string>("dashboard.stat.localResources")}
             tone="text-success bg-success/10"
-            disabled={unreadable}
             value={metrics?.localResourceCount}
             onPress={() => browse({ localOnly: true })}
           />
           <SummaryCard
             description={t<string>("dashboard.stat.pendingDescription")}
+            disabled={unreadable}
             icon={<AiOutlineCloudDownload />}
             label={t<string>("dashboard.stat.pendingResources")}
             tone="text-warning bg-warning/10"
-            disabled={unreadable}
             value={metrics?.pendingResourceCount}
             onPress={() => (hasPeers ? browse({ hasPath: false }) : navigate("/acquisitions"))}
           />
           <SummaryCard
             description={t<string>("dashboard.stat.collectionsDescription")}
+            disabled={unreadable}
             icon={<AiOutlineRead />}
             label={t<string>("dashboard.stat.collections")}
             tone="text-secondary bg-secondary/10"
-            disabled={unreadable}
             value={metrics?.collectionCount}
             onPress={() => navigate(dashboardCatalogPath("/collections", selected))}
           />
@@ -281,7 +280,7 @@ export default function DashboardPage() {
           <Card
             key={path}
             isPressable
-            className="w-full bg-content1 text-left"
+            className="bk-page-surface w-full text-left hover:border-[var(--bk-violet)]"
             shadow="none"
             onPress={() => navigate(path)}
           >
@@ -300,17 +299,14 @@ export default function DashboardPage() {
       {!unreadable && (
         <RecentResources
           refreshKey={refreshKey}
-          sources={hasPeers ? scope.sources : undefined}
           selected={selected}
+          sources={hasPeers ? scope.sources : undefined}
         />
       )}
-      {data && <ActivityOverview workflows={data.workflows} showLocalHeading={hasPeers} />}
+      {data && <ActivityOverview showLocalHeading={hasPeers} workflows={data.workflows} />}
 
       {metrics && (
-        <section
-          aria-labelledby="dashboard-libraries"
-          className="rounded-2xl bg-content1 p-4 sm:p-5"
-        >
+        <section aria-labelledby="dashboard-libraries" className="bk-page-surface p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-base font-semibold" id="dashboard-libraries">
@@ -322,8 +318,8 @@ export default function DashboardPage() {
             </div>
             <Button
               endContent={<AiOutlineArrowRight className="text-base" />}
+              intent="ghost"
               size="sm"
-              variant="light"
               onPress={() => navigate(dashboardCatalogPath("/media-library", selected))}
             >
               {t<string>("dashboard.libraries.manage")}
@@ -339,7 +335,7 @@ export default function DashboardPage() {
                   <Card
                     key={catalogItemKey(library)}
                     isPressable
-                    className="w-full bg-default-100/60 text-left"
+                    className="w-full rounded-[var(--bk-radius)] bg-[var(--bk-raised)] text-left"
                     shadow="none"
                     onPress={() => browse({ libraryId: library.id }, library.owner)}
                   >
@@ -385,10 +381,9 @@ export default function DashboardPage() {
               </p>
               {(!selected || selected.isLocal) && (
                 <Button
-                  color="primary"
+                  intent="primary"
                   size="sm"
                   startContent={<AiOutlineFolderOpen />}
-                  variant="flat"
                   onPress={() => navigate(dashboardCatalogPath("/media-library", selected))}
                 >
                   {t<string>("dashboard.libraries.create")}

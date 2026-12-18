@@ -17,6 +17,7 @@ import PathConfigModal from "./components/PathConfigModal";
 import DeleteMarksConfirmationModal from "./components/DeleteMarksConfirmationModal";
 
 import { FileExplorer } from "@/components/FileExplorer";
+import "@/components/FileExplorer/LibraryExplorer.scss";
 import usePathMarks from "@/pages/path-mark-config/hooks/usePathMarks";
 import PathCheckWarnings from "@/pages/path-mark-config/components/PathCheckWarnings";
 import PathMarkSettingsButton from "@/pages/path-mark-config/components/PathMarkSettingsButton";
@@ -24,7 +25,8 @@ import PendingSyncButton from "@/pages/path-mark-config/components/PendingSyncBu
 import { usePathMarkExplorer } from "@/pages/path-mark-config/hooks/usePathMarkExplorer";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import { Button, toast, Spinner, Switch } from "@/components/bakaui";
+import { toast, Spinner } from "@/components/bakaui";
+import { Button, NavigationIcon, Switch } from "@/components/bakaui-next";
 import BetaChip from "@/components/Chips/BetaChip";
 import BApi from "@/sdk/BApi";
 
@@ -157,6 +159,7 @@ const PathMarksPage = () => {
     [groupsByPath, canConfigurePath, handleConfigureSubPathMarks, handleDeletePathMarks, onChanged],
   );
   const explorer = usePathMarkExplorer({
+    librarySetup: true,
     allMarks,
     onChanged,
     canConfigurePath,
@@ -179,33 +182,39 @@ const PathMarksPage = () => {
   };
 
   return (
-    <div className="path-marks-page h-full flex flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
+    <div className="path-marks-page bk-library-setup flex h-full min-h-[460px] flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-5">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="bk-page-header">
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-semibold">{t("pathMarks.title")}</h2>
+            <h1 className="bk-page-heading flex items-center gap-2">
+              <NavigationIcon name="media" />
+              {t("pathMarks.title")}
+            </h1>
             <BetaChip />
             <HelpCenterButton topic="pathMark" />
           </div>
 
           {/* Actions */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="bk-page-toolbar">
             {/* Configure marks button */}
             <Button
               size="sm"
               startContent={<AiOutlineControl />}
-              variant="flat"
               onPress={() => navigate("/path-mark-config")}
             >
               {t("pathMarks.action.configureMarks")}
             </Button>
 
             {/* Pending sync button */}
-            <PendingSyncButton ref={pendingSyncButtonRef} onSyncComplete={loadAllMarks} />
+            <PendingSyncButton
+              ref={pendingSyncButtonRef}
+              librarySetup
+              onSyncComplete={loadAllMarks}
+            />
 
             {/* Settings button */}
-            <PathMarkSettingsButton />
+            <PathMarkSettingsButton librarySetup />
           </div>
         </div>
 
@@ -226,9 +235,9 @@ const PathMarksPage = () => {
 
         {/* Invalid paths warning */}
         {!checkingPaths && invalidPathsCount > 0 && (
-          <div className="flex items-center gap-3 p-3 bg-warning-50 border border-warning-200 rounded-lg">
+          <div className="bk-page-toolbar rounded-[var(--bk-radius)] border border-warning-200 bg-warning-50 p-3">
             <AiOutlineWarning className="text-warning text-xl flex-shrink-0" />
-            <div className="flex-1">
+            <div className="min-w-0 flex-1 basis-52">
               <span className="text-warning-700">
                 {t("pathMarks.warning.invalidPaths", { count: invalidPathsCount })}
               </span>
@@ -240,7 +249,6 @@ const PathMarksPage = () => {
               <Switch
                 aria-label={t("pathMarks.label.showOnlyInvalid")}
                 isSelected={showOnlyInvalid}
-                size="sm"
                 onValueChange={setShowOnlyInvalid}
               />
             </div>
@@ -253,13 +261,13 @@ const PathMarksPage = () => {
               <Spinner size="lg" />
             </div>
           ) : !groups.length ? (
-            <div className="flex flex-col items-center justify-center h-full text-default-500">
+            <div className="bk-page-surface flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
               <AiOutlineFolder className="text-4xl mb-2" />
               <p>{t("pathMarks.empty.noPathMarks")}</p>
               <p className="mt-1 text-sm">{t("pathMarks.empty.goToConfigPage")}</p>
               <Button
                 className="mt-3"
-                color="primary"
+                intent="primary"
                 size="sm"
                 onPress={() => navigate("/path-mark-config")}
               >
@@ -273,6 +281,11 @@ const PathMarksPage = () => {
               appearance="compact"
               getEntryBadges={getEntryBadges}
               getThumbnailUrl={catalog.getThumbnailUrl}
+              inspectorModalProps={{
+                className: "bk-root bk-library-setup bk-explorer-inspector",
+                "data-bk-theme": "app",
+                "data-bk-density": "compact",
+              }}
               selectable="multiple"
               virtualDirectory={catalog.source}
             />
