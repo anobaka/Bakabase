@@ -46,8 +46,15 @@ jobs:
           name: vpk-${{ matrix.artifact }}
           path: ./vpk-output
 
-      - name: Upload Velopack update files to OSS
+      - name: Upload Velopack packages before advertising the new version
         run: |
+          # Keep both modern and legacy feeds out of the parallel upload.
+          mkdir ./feed-indexes
+          for index in ./vpk-output/releases.*.json ./vpk-output/assets.*.json ./vpk-output/RELEASES*; do
+            if [[ -f "$index" ]]; then mv "$index" ./feed-indexes/; fi
+          done
+          test -n "$(find ./feed-indexes -name 'releases.*.json' -print -quit)"
+
           # Installers and the Windows portable are uploaded once by the next
           # step, then copied into this feed from their versioned archive.
           EXCLUDES=()
@@ -96,6 +103,9 @@ jobs:
               publish_installer "$f" "${NAME_BASE}-Portable.zip"
             done
           fi
+
+      - name: Publish Velopack feeds after the packages are available on both hosts
+        run: ./ossutil64 cp -rf ./feed-indexes/ "$RELEASES_BASE/"
 
   deploy-tampermonkey:
     runs-on: ubuntu-latest
