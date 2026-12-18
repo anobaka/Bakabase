@@ -3,12 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Input,
-  Chip,
-  Button,
+  Button as LegacyButton,
   Spinner,
   Progress,
-  Switch,
   Pagination,
   Select,
   SelectItem,
@@ -17,7 +14,6 @@ import {
   ModalHeader,
   ModalBody,
   ModalFooter,
-  Checkbox,
 } from "@heroui/react";
 import {
   AiOutlineSearch,
@@ -31,6 +27,7 @@ import ExHentaiTable from "./components/ExHentaiTable";
 
 import BApi from "@/sdk/BApi";
 import { toast } from "@/components/bakaui";
+import { Button, Checkbox, Chip, Input, NavigationIcon, Switch } from "@/components/bakaui-next";
 import { useExHentaiOptionsStore } from "@/stores/options";
 import { ExHentaiConfig } from "@/components/ThirdPartyConfig";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -187,22 +184,25 @@ export default function ExHentaiGalleriesPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">{t("resourceSource.exhentai.title")}</h1>
-          <p className="text-default-500 mt-1">{t("resourceSource.exhentai.description")}</p>
+    <div className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-4 p-3 sm:p-5">
+      <header className="bk-page-header">
+        <div className="bk-page-identity">
+          <h1 className="bk-page-heading">
+            <NavigationIcon name="world" />
+            {t("resourceSource.exhentai.title")}
+          </h1>
+          <p className="bk-page-description">{t("resourceSource.exhentai.description")}</p>
         </div>
-        <div className="flex gap-2 items-center">
+        <div className="bk-page-toolbar min-w-0 max-w-full">
           {isSyncing ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Progress
-                className="w-32"
+                className="w-28"
                 color="primary"
                 size="sm"
                 value={syncTask?.percentage ?? 0}
               />
-              <Button
+              <LegacyButton
                 color="danger"
                 size="sm"
                 startContent={<AiOutlineStop className="text-lg" />}
@@ -210,14 +210,13 @@ export default function ExHentaiGalleriesPage() {
                 onPress={handleStopSync}
               >
                 {t("resourceSource.action.stopSync")}
-              </Button>
+              </LegacyButton>
             </div>
           ) : (
             <Button
               isDisabled={!isConfigured}
               size="sm"
               startContent={<AiOutlineSync className="text-lg" />}
-              variant="flat"
               onPress={handleSync}
             >
               {t("resourceSource.action.sync")}
@@ -226,7 +225,6 @@ export default function ExHentaiGalleriesPage() {
           <Button
             size="sm"
             startContent={<AiOutlineReload className="text-lg" />}
-            variant="flat"
             onPress={() => loadGalleries(page, pageSize, searchKeyword)}
           >
             {t("resourceSource.action.refresh")}
@@ -234,19 +232,18 @@ export default function ExHentaiGalleriesPage() {
           <Button
             size="sm"
             startContent={<AiOutlineSetting className="text-lg" />}
-            variant="flat"
             onPress={() => createPortal(ExHentaiConfig, {})}
           >
             {t("resourceSource.action.configure")}
           </Button>
         </div>
-      </div>
+      </header>
 
       {!isConfigured && galleries.length === 0 && !loading && (
-        <div className="flex flex-col items-center justify-center py-16 gap-4 text-default-500">
+        <div className="bk-page-surface flex min-h-72 flex-col items-center justify-center gap-4 p-5 text-center">
           <p className="text-lg font-medium">{t("resourceSource.notConfigured.title")}</p>
           <p>{t("resourceSource.notConfigured.description", { platform: "ExHentai" })}</p>
-          <Button color="primary" size="sm" onPress={() => createPortal(ExHentaiConfig, {})}>
+          <Button intent="primary" size="sm" onPress={() => createPortal(ExHentaiConfig, {})}>
             {t("resourceSource.notConfigured.goToConfigure")}
           </Button>
         </div>
@@ -254,36 +251,31 @@ export default function ExHentaiGalleriesPage() {
 
       {(isConfigured || galleries.length > 0 || loading) && (
         <>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
+          <div className="bk-page-header min-w-0">
+            <div className="bk-page-toolbar min-w-0 max-w-full">
               <Input
-                className="max-w-sm"
+                aria-label={t("resourceSource.filter.keyword")}
+                className="min-w-0 max-w-sm flex-1 basis-48"
                 placeholder={t("resourceSource.filter.keyword")}
-                size="sm"
                 startContent={<AiOutlineSearch />}
                 value={keyword}
                 onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                 onValueChange={setKeyword}
               />
-              <Chip size="sm" variant="flat">
-                {t("resourceSource.pagination.total", { total: totalCount })}
-              </Chip>
+              <Chip>{t("resourceSource.pagination.total", { total: totalCount })}</Chip>
             </div>
-            <div className="flex items-center gap-4">
-              <Switch
-                isSelected={showCover}
-                size="sm"
-                onValueChange={(v) => patchOptions({ showCover: v })}
-              >
-                <span className="text-sm text-default-500 whitespace-nowrap">
+            <div className="bk-page-toolbar min-w-0 max-w-full">
+              <Switch isSelected={showCover} onValueChange={(v) => patchOptions({ showCover: v })}>
+                <span className="text-sm text-default-500">
                   {t("resourceSource.action.showCover")}
                 </span>
               </Switch>
               <div className="flex items-center gap-2">
-                <span className="text-sm text-default-500 whitespace-nowrap">
+                <span className="text-sm text-default-500">
                   {t("resourceSource.pagination.pageSize")}
                 </span>
                 <Select
+                  aria-label={t("resourceSource.pagination.pageSize")}
                   className="w-20"
                   selectedKeys={[String(pageSize)]}
                   size="sm"
@@ -320,13 +312,19 @@ export default function ExHentaiGalleriesPage() {
           )}
 
           {totalPages > 1 && (
-            <div className="flex justify-center">
+            <div className="flex max-w-full justify-start overflow-x-auto py-1 sm:justify-center">
               <Pagination page={page} total={totalPages} onChange={setPage} />
             </div>
           )}
         </>
       )}
-      <Modal isOpen={showSyncConfirm} onClose={() => setShowSyncConfirm(false)}>
+      <Modal
+        className="bk-root bk-workspace bk-dialog"
+        data-bk-density="standard"
+        data-bk-theme="app"
+        isOpen={showSyncConfirm}
+        onClose={() => setShowSyncConfirm(false)}
+      >
         <ModalContent>
           <ModalHeader>{t("resourceSource.confirm.sync.title")}</ModalHeader>
           <ModalBody>
@@ -341,10 +339,10 @@ export default function ExHentaiGalleriesPage() {
             </div>
           </ModalBody>
           <ModalFooter>
-            <Button variant="light" onPress={() => setShowSyncConfirm(false)}>
+            <Button intent="ghost" onPress={() => setShowSyncConfirm(false)}>
               {t("common.action.cancel")}
             </Button>
-            <Button color="primary" onPress={handleSyncConfirmed}>
+            <Button intent="primary" onPress={handleSyncConfirmed}>
               {t("resourceSource.action.sync")}
             </Button>
           </ModalFooter>
