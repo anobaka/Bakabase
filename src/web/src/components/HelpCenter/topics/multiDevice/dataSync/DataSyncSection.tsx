@@ -23,11 +23,11 @@ import { deviceNameKey, mdk } from "../devices";
 import { DevicePair, dsk, HERE, THERE } from "./shared";
 import WhatSyncsDiagram from "./WhatSyncsDiagram";
 
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
 import { DATA_SYNC_ROUTE } from "@/features/data-sync/routes";
 import { useCanAdministerShownServer } from "@/stores/remoteAccess";
 
-/** The three ways to sync with a device, drawn from this device's side (it sits on the left). */
+/** The two ways to sync with a device, drawn from this device's side (it sits on the left). */
 export const syncModes: {
   id: "follow" | "twoWay";
   toHere: LaneState;
@@ -36,8 +36,6 @@ export const syncModes: {
 }[] = [
   { id: "follow", toHere: "active", toThere: "none" },
   { id: "twoWay", toHere: "active", toThere: "active" },
-  // Copied a single time, then the link stays off. The mark is a sign, not prose: the same
-  // in every language.
 ];
 
 /** A link from its start to history, and a rename conflict: steps in words, numbered. */
@@ -70,11 +68,11 @@ const Statements = ({
 
   return (
     <section className="flex flex-col gap-2" data-testid={testId}>
-      <h4 className="text-sm font-medium">{t(titleKey)}</h4>
+      <h4 className="text-sm font-semibold text-[var(--bk-ink)]">{t(titleKey)}</h4>
       <ul className="flex flex-col gap-1.5">
         {keys.map((key) => (
-          <li key={key} className="flex items-start gap-2 text-xs text-default-600">
-            <span aria-hidden className="mt-0.5 shrink-0 text-default-400">
+          <li key={key} className="flex items-start gap-2 text-sm text-[var(--bk-text)]">
+            <span aria-hidden className="mt-0.5 shrink-0 text-[var(--bk-muted)]">
               {icon}
             </span>
             <span className="min-w-0">{t(key)}</span>
@@ -103,16 +101,18 @@ const DataSyncSection = ({ onNavigate }: { onNavigate?: (path: string) => void }
       <TopicHeadline introKey={dsk("intro")} titleKey={dsk("headline")} />
 
       <section className="flex flex-col gap-2" data-testid="data-sync-how">
-        <h4 className="text-sm font-medium">{t(dsk("how.title"))}</h4>
-        <ol className="flex flex-col gap-2">
+        <h4 className="text-sm font-semibold text-[var(--bk-ink)]">{t(dsk("how.title"))}</h4>
+        <ol className="flex flex-col gap-3 rounded-lg border border-[var(--bk-line)] p-3">
           {howStops.map((id, index) => (
             <li key={id} className="flex items-start gap-2" data-stop={id}>
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[var(--bk-selected)] text-xs font-semibold text-[var(--bk-accent)]">
                 {index + 1}
               </span>
               <div className="min-w-0">
-                <div className="text-sm font-medium">{t(dsk(`how.${id}.title`))}</div>
-                <p className="mt-0.5 text-xs text-default-600">
+                <div className="text-sm font-semibold text-[var(--bk-ink)]">
+                  {t(dsk(`how.${id}.title`))}
+                </div>
+                <p className="mt-0.5 text-sm text-[var(--bk-text)]">
                   {t(dsk(id === "link" && !hasMap ? "how.link.descNoMap" : `how.${id}.desc`))}
                 </p>
               </div>
@@ -122,7 +122,7 @@ const DataSyncSection = ({ onNavigate }: { onNavigate?: (path: string) => void }
       </section>
 
       <section className="@container flex flex-col gap-2" data-testid="data-sync-modes">
-        <h4 className="text-sm font-medium">{t(dsk("modes.title"))}</h4>
+        <h4 className="text-sm font-semibold text-[var(--bk-ink)]">{t(dsk("modes.title"))}</h4>
         <ul className="grid grid-cols-1 gap-2 @min-[30rem]:grid-cols-2">
           {syncModes.map((mode) => (
             <li
@@ -132,22 +132,26 @@ const DataSyncSection = ({ onNavigate }: { onNavigate?: (path: string) => void }
             >
               <DevicePair mark={mode.mark} toHere={mode.toHere} toThere={mode.toThere} />
               <div className="min-w-0">
-                <div className="text-sm font-medium">{t(dsk(`modes.${mode.id}.title`))}</div>
-                <p className="mt-0.5 text-xs text-default-600">{t(dsk(`modes.${mode.id}.desc`))}</p>
+                <div className="text-sm font-semibold text-[var(--bk-ink)]">
+                  {t(dsk(`modes.${mode.id}.title`))}
+                </div>
+                <p className="mt-0.5 text-sm text-[var(--bk-text)]">
+                  {t(dsk(`modes.${mode.id}.desc`))}
+                </p>
               </div>
             </li>
           ))}
         </ul>
-        <p className="text-xs text-default-500">{t(dsk("modes.loops"))}</p>
-        <p className="text-xs text-default-500">{t(dsk("modes.caption"))}</p>
+        <p className="text-sm text-[var(--bk-muted)]">{t(dsk("modes.loops"))}</p>
+        <p className="text-sm text-[var(--bk-muted)]">{t(dsk("modes.caption"))}</p>
       </section>
 
       <WhatSyncsDiagram />
 
       <div className="flex flex-col gap-3">
-        <h4 className="text-sm font-medium">{t(dsk("conflicts.title"))}</h4>
+        <h4 className="text-sm font-semibold text-[var(--bk-ink)]">{t(dsk("conflicts.title"))}</h4>
         <ol
-          className="flex list-decimal flex-col gap-1 pl-5 text-xs text-default-600"
+          className="flex list-decimal flex-col gap-2 rounded-lg bg-[var(--bk-raised)] py-3 pr-3 pl-8 text-sm text-[var(--bk-text)]"
           data-testid="data-sync-conflict"
         >
           {conflictSteps.map((step) => (
@@ -158,8 +162,8 @@ const DataSyncSection = ({ onNavigate }: { onNavigate?: (path: string) => void }
         </ol>
         <ul className="flex flex-col gap-1.5" data-testid="data-sync-conflicts">
           {conflictLines.map((id) => (
-            <li key={id} className="flex items-start gap-2 text-xs text-default-600">
-              <AiOutlineMergeCells aria-hidden className="mt-0.5 shrink-0 text-default-400" />
+            <li key={id} className="flex items-start gap-2 text-sm text-[var(--bk-text)]">
+              <AiOutlineMergeCells aria-hidden className="mt-0.5 shrink-0 text-[var(--bk-muted)]" />
               <span className="min-w-0">{t(dsk(`conflicts.${id}`))}</span>
             </li>
           ))}
@@ -174,7 +178,7 @@ const DataSyncSection = ({ onNavigate }: { onNavigate?: (path: string) => void }
       />
 
       <section className="@container flex flex-col gap-2" data-testid="data-sync-recover">
-        <h4 className="text-sm font-medium">{t(dsk("recover.title"))}</h4>
+        <h4 className="text-sm font-semibold text-[var(--bk-ink)]">{t(dsk("recover.title"))}</h4>
         <div className="grid grid-cols-1 gap-2 @min-[48rem]:grid-cols-3">
           {recoverCards.map((card) => (
             <div
@@ -189,8 +193,10 @@ const DataSyncSection = ({ onNavigate }: { onNavigate?: (path: string) => void }
                 {card.icon}
               </span>
               <div className="min-w-0">
-                <div className="text-sm font-medium">{t(dsk(`${card.id}.title`))}</div>
-                <p className="mt-0.5 text-xs text-default-600">{t(dsk(`${card.id}.desc`))}</p>
+                <div className="text-sm font-semibold text-[var(--bk-ink)]">
+                  {t(dsk(`${card.id}.title`))}
+                </div>
+                <p className="mt-0.5 text-sm text-[var(--bk-text)]">{t(dsk(`${card.id}.desc`))}</p>
               </div>
             </div>
           ))}
@@ -205,21 +211,20 @@ const DataSyncSection = ({ onNavigate }: { onNavigate?: (path: string) => void }
       />
 
       <section className="flex flex-col gap-2" data-testid="data-sync-where">
-        <h4 className="text-sm font-medium">{t(dsk("where.title"))}</h4>
+        <h4 className="text-sm font-semibold text-[var(--bk-ink)]">{t(dsk("where.title"))}</h4>
         {hasMap && (
           <div className="flex flex-col items-start gap-1.5" data-where="map">
-            <p className="text-xs text-default-600">{t(dsk("where.map"))}</p>
+            <p className="text-sm text-[var(--bk-text)]">{t(dsk("where.map"))}</p>
             <OpenPageButton labelKey={mdk("open.map")} route={MAP_ROUTE} onNavigate={onNavigate} />
           </div>
         )}
         <div className="flex flex-col items-start gap-1.5" data-where="page">
-          <p className="text-xs text-default-600">{t(dsk("where.page"))}</p>
+          <p className="text-sm text-[var(--bk-text)]">{t(dsk("where.page"))}</p>
           {canOpen && (
             <Button
-              color="primary"
               endContent={<AiOutlineArrowRight className="text-sm" />}
+              intent="secondary"
               size="sm"
-              variant="flat"
               onPress={() => onNavigate?.(DATA_SYNC_ROUTE)}
             >
               {t(dsk("open"))}
@@ -229,7 +234,7 @@ const DataSyncSection = ({ onNavigate }: { onNavigate?: (path: string) => void }
         {/* Not a TopicCallout: the environment variable is one long word, which has to
             break for the note to fit a narrow dialog. */}
         <div
-          className="flex items-start gap-2 rounded-lg border border-default-200 bg-default-100 p-3 text-xs text-default-600"
+          className="flex items-start gap-2 rounded-lg border border-[var(--bk-line)] bg-[var(--bk-raised)] p-3 text-sm text-[var(--bk-text)]"
           data-where="nas"
         >
           <AiOutlineCloudServer aria-hidden className="mt-0.5 shrink-0" />

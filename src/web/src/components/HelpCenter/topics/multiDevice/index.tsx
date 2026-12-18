@@ -12,7 +12,7 @@ import OverviewSection from "./OverviewSection";
 import SetupSection from "./SetupSection";
 import SwitchSection from "./SwitchSection";
 
-import { Tab, Tabs } from "@/components/bakaui";
+import { Tabs } from "@/components/bakaui-next/advanced/Navigation";
 
 export const multiDeviceSections: MultiDeviceHelpSectionId[] = [
   "whatIs",
@@ -40,28 +40,25 @@ const MultiDeviceTopic = ({ section, onNavigate }: HelpTopicContentProps) => {
     if (isSection(section)) setActiveSection(section);
   }, [section]);
 
-  return (
-    <div className="flex flex-col gap-3">
-      <Tabs
-        aria-label={t("helpCenter.topic.multiDevice")}
-        selectedKey={activeSection}
-        size="sm"
-        variant="underlined"
-        onSelectionChange={(key) => setActiveSection(key as MultiDeviceHelpSectionId)}
-      >
-        {multiDeviceSections.map((id) => (
-          <Tab key={id} title={t(mdk(`section.${id}`))} />
-        ))}
-      </Tabs>
+  const panels = {
+    whatIs: <OverviewSection onNavigate={onNavigate} onShowSection={setActiveSection} />,
+    browse: <BrowseSection onNavigate={onNavigate} />,
+    switch: <SwitchSection onNavigate={onNavigate} />,
+    setup: <SetupSection onNavigate={onNavigate} />,
+    dataSync: <DataSyncSection onNavigate={onNavigate} />,
+  };
 
-      {activeSection === "whatIs" && (
-        <OverviewSection onNavigate={onNavigate} onShowSection={setActiveSection} />
-      )}
-      {activeSection === "browse" && <BrowseSection onNavigate={onNavigate} />}
-      {activeSection === "switch" && <SwitchSection onNavigate={onNavigate} />}
-      {activeSection === "setup" && <SetupSection onNavigate={onNavigate} />}
-      {activeSection === "dataSync" && <DataSyncSection onNavigate={onNavigate} />}
-    </div>
+  return (
+    <Tabs
+      items={multiDeviceSections.map((id) => ({
+        key: id,
+        label: t(mdk(`section.${id}`)),
+        content: panels[id],
+      }))}
+      label={t("helpCenter.topic.multiDevice")}
+      value={activeSection}
+      onValueChange={(id) => setActiveSection(id as MultiDeviceHelpSectionId)}
+    />
   );
 };
 

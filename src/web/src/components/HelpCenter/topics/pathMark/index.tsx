@@ -9,7 +9,7 @@ import WhatIsSection from "./WhatIsSection";
 import ExamplesSection from "./ExamplesSection";
 import ComparisonSection from "./ComparisonSection";
 
-import { Tab, Tabs } from "@/components/bakaui";
+import { Tabs } from "@/components/bakaui-next/advanced/Navigation";
 
 const sectionIds: PathMarkHelpSectionId[] = ["whatIs", "examples", "comparison"];
 
@@ -29,24 +29,23 @@ const PathMarkTopic = ({ section, onNavigate }: HelpTopicContentProps) => {
     }
   }, [section]);
 
-  return (
-    <div className="flex flex-col gap-3">
-      <Tabs
-        aria-label={t("helpCenter.topic.pathMark")}
-        selectedKey={activeSection}
-        size="sm"
-        variant="underlined"
-        onSelectionChange={(key) => setActiveSection(key as PathMarkHelpSectionId)}
-      >
-        {sectionIds.map((id) => (
-          <Tab key={id} title={t(`helpCenter.pathMark.section.${id}`)} />
-        ))}
-      </Tabs>
+  const panels = {
+    whatIs: <WhatIsSection />,
+    examples: <ExamplesSection onNavigate={onNavigate} />,
+    comparison: <ComparisonSection />,
+  };
 
-      {activeSection === "whatIs" && <WhatIsSection />}
-      {activeSection === "examples" && <ExamplesSection onNavigate={onNavigate} />}
-      {activeSection === "comparison" && <ComparisonSection />}
-    </div>
+  return (
+    <Tabs
+      items={sectionIds.map((id) => ({
+        key: id,
+        label: t(`helpCenter.pathMark.section.${id}`),
+        content: panels[id],
+      }))}
+      label={t("helpCenter.topic.pathMark")}
+      value={activeSection}
+      onValueChange={(id) => setActiveSection(id as PathMarkHelpSectionId)}
+    />
   );
 };
 

@@ -102,14 +102,16 @@ const WhatSyncsDiagram = () => {
       className="@container flex flex-col gap-2"
       data-testid="data-sync-what"
     >
-      <h4 className="text-sm font-medium" id={titleId}>
+      <h4 className="text-sm font-semibold text-[var(--bk-ink)]" id={titleId}>
         {t(dsk("types.title"))}
       </h4>
 
       <div className="flex flex-col gap-3 rounded-xl border border-default-200 bg-default-50 p-3">
         <div className="flex flex-col items-center gap-1">
           <DevicePair toHere="active" toThere="active" />
-          <span className="text-center text-xs text-default-500">{t(dsk("types.travels"))}</span>
+          <span className="text-center text-sm text-[var(--bk-muted)]">
+            {t(dsk("types.travels"))}
+          </span>
         </div>
         <ul className="grid grid-cols-1 gap-2 @min-[34rem]:grid-cols-2">
           {syncedKinds.map((kind) => (
@@ -120,13 +122,17 @@ const WhatSyncsDiagram = () => {
             >
               {sketches[kind]}
               <div className="min-w-0">
-                <div className="text-sm font-medium">{t(dsk(`types.${kind}.title`))}</div>
-                <p className="mt-0.5 text-xs text-default-600">{t(dsk(`types.${kind}.desc`))}</p>
+                <div className="text-sm font-semibold text-[var(--bk-ink)]">
+                  {t(dsk(`types.${kind}.title`))}
+                </div>
+                <p className="mt-0.5 text-sm text-[var(--bk-text)]">
+                  {t(dsk(`types.${kind}.desc`))}
+                </p>
               </div>
             </li>
           ))}
         </ul>
-        <p className="text-xs text-default-500">{t(dsk("types.more"))}</p>
+        <p className="text-sm text-[var(--bk-muted)]">{t(dsk("types.more"))}</p>
       </div>
 
       <div
@@ -140,14 +146,16 @@ const WhatSyncsDiagram = () => {
           >
             <AiOutlineLock />
           </span>
-          <span className="text-sm font-medium">{t(dsk("never.title"))}</span>
+          <span className="text-sm font-semibold text-[var(--bk-ink)]">
+            {t(dsk("never.title"))}
+          </span>
         </div>
-        <p className="text-xs text-default-500">{t(dsk("never.desc"))}</p>
+        <p className="text-sm text-[var(--bk-muted)]">{t(dsk("never.desc"))}</p>
         <ul className="grid grid-cols-1 gap-1.5 @min-[30rem]:grid-cols-2 @min-[46rem]:grid-cols-3">
           {neverSynced.map((item) => (
             <li
               key={item.id}
-              className="flex items-start gap-2 rounded-md bg-default-100 px-2.5 py-2 text-xs text-default-700"
+              className="flex items-start gap-2 rounded-md bg-default-100 px-2.5 py-2 text-sm text-[var(--bk-text)]"
               data-never={item.id}
             >
               <span aria-hidden className="mt-0.5 shrink-0 text-default-500">

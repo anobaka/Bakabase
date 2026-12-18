@@ -1,9 +1,7 @@
 "use client";
 
-import type { HelpSectionId, HelpTopicContentProps } from "../../types";
+import type { HelpTopicContentProps } from "../../types";
 
-import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 import {
   AiOutlineApartment,
   AiOutlineBulb,
@@ -22,11 +20,9 @@ import {
   TopicHeadline,
   TopicSteps,
 } from "../../components/TopicBlocks";
-
-import { Tab, Tabs } from "@/components/bakaui";
+import { GuideTabs } from "../GuideSections";
 
 const k = (key: string) => `helpCenter.acquisition.${key}`;
-const sections: HelpSectionId[] = ["whatIs", "examples", "comparison"];
 
 const flow = ["lead", "workflow", "receive", "library"].map((id) => ({
   id,
@@ -44,6 +40,12 @@ const concepts = [
   icon,
   titleKey: k(`concept.${id}.name`),
   descKey: k(`concept.${id}.intro`),
+}));
+
+const taskSteps = ["save", "verify", "run", "deliver"].map((id) => ({
+  id,
+  titleKey: k(`task.${id}.title`),
+  descKey: k(`task.${id}.desc`),
 }));
 
 const exampleSteps = ["setup", "start", "download", "claim", "finish"].map((id) => ({
@@ -73,56 +75,39 @@ const uses = [
   descKey: k(`use.${id}.desc`),
 }));
 
-const AcquisitionTopic = ({ section }: HelpTopicContentProps) => {
-  const { t } = useTranslation();
-  const [activeSection, setActiveSection] = useState<HelpSectionId>(section ?? "whatIs");
-
-  useEffect(() => {
-    if (section && sections.includes(section)) setActiveSection(section);
-  }, [section]);
-
-  return (
-    <div className="flex flex-col gap-4">
-      <Tabs
-        aria-label={t("helpCenter.topic.acquisition")}
-        selectedKey={activeSection}
-        size="sm"
-        variant="underlined"
-        onSelectionChange={(key) => setActiveSection(key as HelpSectionId)}
-      >
-        {sections.map((id) => (
-          <Tab key={id} title={t(k(`section.${id}`))} />
-        ))}
-      </Tabs>
-
-      {activeSection === "whatIs" && (
-        <div className="flex flex-col gap-4">
+const AcquisitionTopic = ({ section }: HelpTopicContentProps) => (
+  <GuideTabs
+    panels={{
+      whatIs: (
+        <>
           <TopicHeadline introKey={k("intro")} titleKey={k("headline")} />
           <TopicFlow steps={flow} titleKey={k("flow.title")} />
           <TopicCards cards={concepts} columns={2} />
           <TopicCallout icon={<AiOutlineBulb />} textKey={k("boundary")} tone="primary" />
-        </div>
-      )}
-
-      {activeSection === "examples" && (
-        <div className="flex flex-col gap-4">
+        </>
+      ),
+      examples: (
+        <>
+          <TopicHeadline introKey={k("task.intro")} titleKey={k("task.title")} />
+          <TopicSteps steps={taskSteps} />
           <TopicHeadline introKey={k("example.intro")} titleKey={k("example.title")} />
           <TopicSteps steps={exampleSteps} />
           <TopicCallout textKey={k("example.defaultNote")} />
           <TopicCards cards={listCards} subtitleKey={k("list.intro")} titleKey={k("list.title")} />
-        </div>
-      )}
-
-      {activeSection === "comparison" && (
-        <div className="flex flex-col gap-4">
+        </>
+      ),
+      comparison: (
+        <>
           <TopicHeadline introKey={k("use.intro")} titleKey={k("use.title")} />
           <TopicCards cards={uses} columns={1} />
           <TopicCallout icon={<AiOutlineBulb />} textKey={k("use.saveNote")} tone="primary" />
-        </div>
-      )}
-    </div>
-  );
-};
+        </>
+      ),
+    }}
+    section={section}
+    topic="acquisition"
+  />
+);
 
 AcquisitionTopic.displayName = "AcquisitionTopic";
 

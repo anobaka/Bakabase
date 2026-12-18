@@ -35,12 +35,20 @@ const CollectionMemoTopic = () => {
       <TopicSteps steps={steps} titleKey={k("steps.title")} />
       <TopicCards cards={settings} titleKey={k("settings.title")} />
       <section className="flex flex-col gap-2">
-        <h4 className="text-sm font-medium">{t(k("timeline.title"))}</h4>
-        <ul className="list-disc space-y-2 pl-5 text-sm text-default-600">
+        <h4 className="font-semibold text-[var(--bk-ink)]">{t(k("timeline.title"))}</h4>
+        <dl className="divide-y divide-[var(--bk-line)]">
           {["inspect", "drag", "keyboard", "fill", "retry"].map((id) => (
-            <li key={id}>{t(k(`timeline.${id}`))}</li>
+            <div
+              key={id}
+              className="grid gap-1 py-[var(--bk-gap)] md:grid-cols-[9em_minmax(0,1fr)]"
+            >
+              <dt className="font-semibold text-[var(--bk-violet)]">
+                {t(k(`timeline.label.${id}`))}
+              </dt>
+              <dd>{t(k(`timeline.${id}`))}</dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       </section>
       <TopicCallout textKey={k("dates")} />
       <TopicCallout textKey={k("browsingIntegration")} />

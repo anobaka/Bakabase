@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineArrowRight } from "react-icons/ai";
 
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
 import { DEVICES_ROUTE, openLocalView } from "@/features/federation/switching";
 import { useIsConsole, useIsPureClient, useRemoteAccessStore } from "@/stores/remoteAccess";
 
@@ -69,10 +69,9 @@ const OpenPageButton = ({
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <Button
-        color="primary"
         endContent={<AiOutlineArrowRight className="text-sm" />}
+        intent="secondary"
         size="sm"
-        variant="flat"
         onPress={open}
       >
         {t(labelKey)}

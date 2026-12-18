@@ -1,5 +1,7 @@
 "use client";
 
+import type { TopicCard } from "../../components/TopicBlocks";
+
 import {
   AiOutlineBulb,
   AiOutlineFileSearch,
@@ -14,27 +16,26 @@ import { TopicCallout, TopicCards, TopicHeadline, TopicSteps } from "../../compo
 const k = (key: string) => `helpCenter.unmaterializedResource.${key}`;
 
 /** The three ways to say "I am missing this", mirroring POST resource/placeholder. */
-const ways = [
+const ways: TopicCard[] = [
   {
     id: "title",
     icon: <AiOutlineTag className="text-lg" />,
     titleKey: k("way.title.title"),
     descKey: k("way.title.desc"),
-    tone: "bg-primary/10 text-primary",
   },
   {
     id: "identity",
     icon: <AiOutlineNumber className="text-lg" />,
     titleKey: k("way.identity.title"),
     descKey: k("way.identity.desc"),
-    tone: "bg-success/10 text-success",
+    tone: "success",
   },
   {
     id: "sharedLink",
     icon: <AiOutlineLink className="text-lg" />,
     titleKey: k("way.sharedLink.title"),
     descKey: k("way.sharedLink.desc"),
-    tone: "bg-warning/10 text-warning",
+    tone: "warning",
   },
 ];
 

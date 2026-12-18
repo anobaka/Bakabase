@@ -19,7 +19,7 @@ const cards = [
   {
     id: "control",
     icon: <AiOutlineSafety className="text-lg" />,
-    tone: "bg-warning/15 text-warning-700 dark:text-warning",
+    tone: "warning" as const,
   },
   { id: "tray", icon: <AiOutlineMenu className="text-lg" /> },
   { id: "stop", icon: <AiOutlineDisconnect className="text-lg" /> },

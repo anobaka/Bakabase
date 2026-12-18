@@ -2,6 +2,8 @@
 
 import { useTranslation } from "react-i18next";
 
+import { TopicHeadline, TopicCallout } from "../../components/TopicBlocks";
+
 import { workflowConcepts } from "./concepts";
 
 /** Detail page of one workflow concept, selected from the left navigation. */
@@ -17,18 +19,13 @@ const ConceptDetail = ({ conceptId }: { conceptId: string }) => {
 
   return (
     <div className="flex flex-col gap-3">
-      <div>
-        <h3 className="text-lg font-semibold">{t(`${base}.name`)}</h3>
-        <p className="text-sm text-default-500">{t(`${base}.short`)}</p>
-      </div>
+      <TopicHeadline introKey={`${base}.short`} titleKey={`${base}.name`} />
 
-      <p className="text-sm text-default-700 whitespace-pre-line">{t(`${base}.long`)}</p>
+      <p className="whitespace-pre-line text-[var(--bk-text)] leading-relaxed">
+        {t(`${base}.long`)}
+      </p>
 
-      {concept.hasExample && (
-        <div className="text-sm text-default-600 bg-default-100 rounded-lg px-3 py-2 whitespace-pre-line">
-          {t(`${base}.example`)}
-        </div>
-      )}
+      {concept.hasExample && <TopicCallout textKey={`${base}.example`} tone="primary" />}
     </div>
   );
 };

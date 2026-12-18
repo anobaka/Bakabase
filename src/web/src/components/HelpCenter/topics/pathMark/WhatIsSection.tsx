@@ -6,7 +6,9 @@ import { useTranslation } from "react-i18next";
 import { AiOutlineArrowRight, AiOutlineFileAdd, AiOutlineTags } from "react-icons/ai";
 import { MdVideoLibrary } from "react-icons/md";
 
-import DirectoryTree from "./DirectoryTree";
+import { TopicCallout, TopicCards, TopicFlow, TopicHeadline } from "../../components/TopicBlocks";
+
+import DirectoryTree, { markTypeColors } from "./DirectoryTree";
 
 const k = (key: string) => `helpCenter.pathMark.whatIs.${key}`;
 
@@ -37,104 +39,66 @@ const diagramTree: TreeLine[] = [
   { depth: 2, kind: "dir", nameKey: "helpCenter.pathMark.node.shawshank", mark: "resource" },
 ];
 
-const markTypeCards = [
-  {
-    id: "resource",
-    icon: <AiOutlineFileAdd className="text-lg" />,
-    color: "success",
-    style: "bg-success/5 border-success/20 text-success",
-  },
-  {
-    id: "property",
-    icon: <AiOutlineTags className="text-lg" />,
-    color: "primary",
-    style: "bg-primary/5 border-primary/20 text-primary",
-  },
-  {
-    id: "mediaLibrary",
-    icon: <MdVideoLibrary className="text-lg" />,
-    color: "secondary",
-    style: "bg-secondary/5 border-secondary/20 text-secondary",
-  },
-] as const;
+const markTypeCards = (
+  [
+    { id: "resource", icon: <AiOutlineFileAdd />, tone: "success" },
+    { id: "property", icon: <AiOutlineTags />, tone: "warning" },
+    { id: "mediaLibrary", icon: <MdVideoLibrary />, tone: "violet" },
+  ] as const
+).map((card) => ({
+  ...card,
+  titleKey: k(`markTypes.${card.id}.name`),
+  descKey: k(`markTypes.${card.id}.desc`),
+}));
+
+const steps = ["step1", "step2", "step3"].map((id) => ({
+  id,
+  titleKey: k(`workflow.${id}.title`),
+  descKey: k(`workflow.${id}.desc`),
+}));
+
+const results = [
+  { key: "resultResources", dot: markTypeColors.resource },
+  { key: "resultProperties", dot: markTypeColors.property },
+  { key: "resultLibrary", dot: markTypeColors.mediaLibrary },
+];
 
 const WhatIsSection = () => {
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Mental model */}
-      <div>
-        <h3 className="text-lg font-semibold mb-1">{t(k("headline"))}</h3>
-        <p className="text-sm text-default-600">{t(k("intro"))}</p>
-      </div>
+    <div className="@container flex flex-col gap-4">
+      <TopicHeadline introKey={k("intro")} titleKey={k("headline")} />
 
-      {/* Tree -> result diagram */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
-        <div className="flex-1 min-w-0">
-          <div className="text-xs text-default-400 mb-1">{t(k("diagram.treeTitle"))}</div>
+      <div className="flex flex-col gap-2 @min-[40rem]:flex-row">
+        <section className="min-w-0 flex-1">
+          <h4 className="mb-2 text-sm font-semibold">{t(k("diagram.treeTitle"))}</h4>
           <DirectoryTree lines={diagramTree} />
-        </div>
-        <AiOutlineArrowRight className="hidden md:block text-2xl text-default-300 shrink-0" />
-        <div className="flex-1 min-w-0">
-          <div className="text-xs text-default-400 mb-1">{t(k("diagram.resultTitle"))}</div>
-          <div className="flex flex-col gap-1.5 rounded-lg bg-default-50 border border-default-200 p-3 text-sm">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-success shrink-0" />
-              <span className="text-default-700">{t(k("diagram.resultResources"))}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
-              <span className="text-default-700">{t(k("diagram.resultProperties"))}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-secondary shrink-0" />
-              <span className="text-default-700">{t(k("diagram.resultLibrary"))}</span>
-            </div>
-            <div className="text-xs text-default-400 mt-1">{t(k("diagram.resultNote"))}</div>
+        </section>
+        <AiOutlineArrowRight
+          aria-hidden
+          className="shrink-0 self-center rotate-90 text-xl text-[var(--bk-accent)] @min-[40rem]:rotate-0"
+        />
+        <section className="flex min-w-0 flex-1 flex-col">
+          <h4 className="mb-2 text-sm font-semibold">{t(k("diagram.resultTitle"))}</h4>
+          <div className="flex flex-1 flex-col justify-center gap-3 rounded-lg border border-[var(--bk-line)] bg-[var(--bk-bg)] p-3">
+            <ul className="flex flex-col gap-2">
+              {results.map(({ key, dot }) => (
+                <li key={key} className="flex items-start gap-2">
+                  <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${dot}`} />
+                  {t(k(`diagram.${key}`))}
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-[var(--bk-muted)]">{t(k("diagram.resultNote"))}</p>
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* Three mark types */}
-      <div>
-        <h4 className="text-sm font-semibold mb-2">{t(k("markTypes.title"))}</h4>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-          {markTypeCards.map((card) => (
-            <div key={card.id} className={`rounded-lg border p-3 ${card.style}`}>
-              <div className="flex items-center gap-2 font-medium text-sm mb-1">
-                {card.icon}
-                {t(k(`markTypes.${card.id}.name`))}
-              </div>
-              <p className="text-xs text-default-600">{t(k(`markTypes.${card.id}.desc`))}</p>
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 px-3 py-2 rounded-lg bg-warning/5 border border-warning/20 text-sm text-default-700">
-          {t(k("markTypes.resourceIsCore"))}
-        </div>
-      </div>
-
-      {/* Workflow */}
-      <div>
-        <h4 className="text-sm font-semibold mb-2">{t(k("workflow.title"))}</h4>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-          {[1, 2, 3].map((step) => (
-            <div key={step} className="flex items-start gap-2 rounded-lg bg-default-100 px-3 py-2">
-              <div className="shrink-0 w-6 h-6 flex items-center justify-center rounded-full bg-warning/15 text-warning font-bold text-xs">
-                {step}
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-medium text-default-700">
-                  {t(k(`workflow.step${step}.title`))}
-                </div>
-                <div className="text-xs text-default-500">{t(k(`workflow.step${step}.desc`))}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="text-xs text-default-400 mt-2">{t(k("workflow.syncNote"))}</p>
-      </div>
+      <TopicCards cards={markTypeCards} columns={3} titleKey={k("markTypes.title")} />
+      <TopicCallout textKey={k("markTypes.resourceIsCore")} tone="primary" />
+      <TopicFlow steps={steps} titleKey={k("workflow.title")} />
+      <TopicCallout textKey={k("workflow.syncNote")} tone="warning" />
     </div>
   );
 };

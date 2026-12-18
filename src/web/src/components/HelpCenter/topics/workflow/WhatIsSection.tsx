@@ -11,6 +11,8 @@ import {
 } from "react-icons/ai";
 import { MdOutlineSwapHoriz } from "react-icons/md";
 
+import { TopicCallout, TopicCards, TopicHeadline, TopicSteps } from "../../components/TopicBlocks";
+
 import ChainDiagram from "./ChainDiagram";
 
 const k = (key: string) => `helpCenter.workflow.whatIs.${key}`;
@@ -31,104 +33,57 @@ const diagramChain: ChainNode[] = [
   { category: "action", nameKey: "helpCenter.workflow.node.saveName" },
 ];
 
-const partCards = [
-  {
-    id: "trigger",
-    icon: <AiOutlineThunderbolt className="text-lg" />,
-    style: "bg-secondary/5 border-secondary/20 text-secondary",
-  },
-  {
-    id: "filter",
-    icon: <AiOutlineFilter className="text-lg" />,
-    style: "bg-warning/5 border-warning/20 text-warning",
-  },
-  {
-    id: "transform",
-    icon: <MdOutlineSwapHoriz className="text-lg" />,
-    style: "bg-success/5 border-success/20 text-success",
-  },
-  {
-    id: "action",
-    icon: <AiOutlineTool className="text-lg" />,
-    style: "bg-primary/5 border-primary/20 text-primary",
-  },
-] as const;
+const partCards = (
+  [
+    { id: "trigger", icon: <AiOutlineThunderbolt />, tone: "violet" },
+    { id: "filter", icon: <AiOutlineFilter />, tone: "warning" },
+    { id: "transform", icon: <MdOutlineSwapHoriz />, tone: "success" },
+    { id: "action", icon: <AiOutlineTool />, tone: "primary" },
+  ] as const
+).map((card) => ({
+  ...card,
+  titleKey: k(`parts.${card.id}.name`),
+  descKey: k(`parts.${card.id}.desc`),
+}));
+
+const steps = ["step1", "step2", "step3"].map((id) => ({
+  id,
+  titleKey: k(`steps.${id}.title`),
+  descKey: k(`steps.${id}.desc`),
+}));
 
 const WhatIsSection = () => {
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Mental model */}
-      <div>
-        <h3 className="text-lg font-semibold mb-1">{t(k("headline"))}</h3>
-        <p className="text-sm text-default-600">{t(k("intro"))}</p>
-      </div>
+    <div className="@container flex flex-col gap-4">
+      <TopicHeadline introKey={k("intro")} titleKey={k("headline")} />
 
-      {/* Chain -> result diagram */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
-        <div className="flex-1 min-w-0">
-          <div className="text-xs text-default-400 mb-1">{t(k("diagram.chainTitle"))}</div>
+      <div className="flex flex-col gap-2 @min-[40rem]:flex-row">
+        <section className="min-w-0 flex-1">
+          <h4 className="mb-2 text-sm font-semibold">{t(k("diagram.chainTitle"))}</h4>
           <ChainDiagram nodes={diagramChain} />
-        </div>
-        <AiOutlineArrowRight className="hidden md:block text-2xl text-default-300 shrink-0" />
-        <div className="flex-1 min-w-0">
-          <div className="text-xs text-default-400 mb-1">{t(k("diagram.resultTitle"))}</div>
-          <div className="flex flex-col gap-1.5 rounded-lg bg-default-50 border border-default-200 p-3 text-sm">
-            <div className="text-default-700 font-mono text-xs">
-              {t(k("diagram.resultDiffBefore"))}
-            </div>
-            <div className="text-default-700 font-mono text-xs">
+        </section>
+        <AiOutlineArrowRight
+          aria-hidden
+          className="shrink-0 self-center rotate-90 text-xl text-[var(--bk-accent)] @min-[40rem]:rotate-0"
+        />
+        <section className="flex min-w-0 flex-1 flex-col">
+          <h4 className="mb-2 text-sm font-semibold">{t(k("diagram.resultTitle"))}</h4>
+          <div className="flex flex-1 flex-col justify-center gap-2 rounded-lg border border-[var(--bk-line)] bg-[var(--bk-bg)] p-3">
+            <code className="break-words text-sm">{t(k("diagram.resultDiffBefore"))}</code>
+            <code className="break-words text-sm font-semibold text-[var(--bk-success)]">
               {t(k("diagram.resultDiffAfter"))}
-            </div>
-            <div className="text-xs text-default-500 mt-1">{t(k("diagram.resultNote"))}</div>
+            </code>
+            <p className="mt-1 text-sm text-[var(--bk-muted)]">{t(k("diagram.resultNote"))}</p>
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* The four kinds of parts */}
-      <div>
-        <h4 className="text-sm font-semibold mb-2">{t(k("parts.title"))}</h4>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2">
-          {partCards.map((card) => (
-            <div key={card.id} className={`rounded-lg border p-3 ${card.style}`}>
-              <div className="flex items-center gap-2 font-medium text-sm mb-1">
-                {card.icon}
-                {t(k(`parts.${card.id}.name`))}
-              </div>
-              <p className="text-xs text-default-600">{t(k(`parts.${card.id}.desc`))}</p>
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 px-3 py-2 rounded-lg bg-warning/5 border border-warning/20 text-sm text-default-700">
-          {t(k("parts.typingNote"))}
-        </div>
-      </div>
-
-      {/* How it works */}
-      <div>
-        <h4 className="text-sm font-semibold mb-2">{t(k("steps.title"))}</h4>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-          {[1, 2, 3].map((step) => (
-            <div key={step} className="flex items-start gap-2 rounded-lg bg-default-100 px-3 py-2">
-              <div className="shrink-0 w-6 h-6 flex items-center justify-center rounded-full bg-secondary/15 text-secondary font-bold text-xs">
-                {step}
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-medium text-default-700">
-                  {t(k(`steps.step${step}.title`))}
-                </div>
-                <div className="text-xs text-default-500">{t(k(`steps.step${step}.desc`))}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Two-phase safety */}
-      <div className="px-3 py-2 rounded-lg bg-success/5 border border-success/20 text-sm text-default-700">
-        {t(k("twoPhaseNote"))}
-      </div>
+      <TopicCards cards={partCards} columns={2} titleKey={k("parts.title")} />
+      <TopicCallout textKey={k("parts.typingNote")} />
+      <TopicSteps steps={steps} titleKey={k("steps.title")} />
+      <TopicCallout textKey={k("twoPhaseNote")} tone="primary" />
     </div>
   );
 };

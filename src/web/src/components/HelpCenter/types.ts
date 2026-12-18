@@ -63,6 +63,8 @@ export interface HelpConceptNavItem {
 
 export interface HelpTopicDefinition {
   id: HelpTopicId;
+  /** Starts a new section of the directory. */
+  group?: "start" | "manage" | "collect" | "system";
   /** i18n key of the topic name shown as its overview entry in the navigation. */
   titleKey: string;
   icon: ReactNode;

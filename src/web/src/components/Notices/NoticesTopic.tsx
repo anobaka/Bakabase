@@ -49,14 +49,19 @@ const NoticesTopic = ({ onNavigate, onOpenTopic }: HelpTopicContentProps) => {
   return (
     <div className="flex flex-col gap-4">
       <TopicHeadline introKey="notices.topic.intro" titleKey="notices.topic.headline" />
-      {viewer === null && <p className="text-xs text-default-500">{t("notices.topic.readOnly")}</p>}
+      {viewer === null && (
+        <p className="text-sm text-[var(--bk-muted)]">{t("notices.topic.readOnly")}</p>
+      )}
       <ul className="flex flex-col gap-3">
         {noticesByRecency(notices).map((notice) => {
           const forViewer = !!viewer && audienceOf(notice).includes(viewer);
           const isRead = forViewer && known ? read.has(notice.id) : undefined;
 
           return (
-            <li key={notice.id} className="rounded-xl border border-default-200 bg-content1 p-4">
+            <li
+              key={notice.id}
+              className="rounded-[var(--bk-radius)] border border-[var(--bk-line)] bg-[var(--bk-bg)] p-[var(--bk-inset)]"
+            >
               <NoticeContent
                 extra={
                   isRead === false ? (

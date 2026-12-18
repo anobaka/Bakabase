@@ -18,7 +18,7 @@ import { mdk } from "./devices";
 import NetworkDiagram from "./NetworkDiagram";
 import OpenPageButton, { MANAGEMENT_ROUTE, MAP_ROUTE, RESOURCE_ROUTE } from "./OpenPageButton";
 
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
 
 const pillars = [
   { id: "server", icon: <AiOutlineCloudServer className="text-lg" /> },
@@ -54,7 +54,7 @@ const comparisonRows = ["see", "do", "play", "access"];
 
 /**
  * A thumbnail of the device map: this device in the middle, lines out to the others in the
- * colours the map uses — data sync blue, management amber. Decoration beside the words.
+ * colours the map uses — data sync in the primary colour, management amber. Decoration beside the words.
  */
 const MiniMap = () => (
   <svg aria-hidden className="h-20 w-28 shrink-0 self-center" viewBox="0 0 112 80">
@@ -101,7 +101,7 @@ const OverviewSection = ({
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="@container flex flex-col gap-5">
       <TopicHeadline introKey={mdk("intro")} titleKey={mdk("headline")} />
 
       <NetworkDiagram />
@@ -110,7 +110,7 @@ const OverviewSection = ({
 
       <section className="flex flex-col gap-2">
         <h4 className="text-sm font-medium">{t(mdk("ways.title"))}</h4>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 @min-[40rem]:grid-cols-2">
           {ways.map((way) => (
             <div
               key={way.id}
@@ -125,10 +125,10 @@ const OverviewSection = ({
                 </span>
                 <span className="text-sm font-semibold">{t(mdk(`ways.${way.id}.title`))}</span>
               </div>
-              <p className="text-xs text-default-600">{t(mdk(`ways.${way.id}.desc`))}</p>
-              <p className="text-xs text-default-500">{t(mdk(`ways.${way.id}.where`))}</p>
+              <p className="text-sm text-[var(--bk-text)]">{t(mdk(`ways.${way.id}.desc`))}</p>
+              <p className="text-sm text-[var(--bk-muted)]">{t(mdk(`ways.${way.id}.where`))}</p>
               <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-                <Button size="sm" variant="light" onPress={() => onShowSection(way.id)}>
+                <Button intent="ghost" size="sm" onPress={() => onShowSection(way.id)}>
                   {t(mdk("ways.more"))}
                 </Button>
                 <OpenPageButton labelKey={way.openKey} route={way.route} onNavigate={onNavigate} />
@@ -139,13 +139,13 @@ const OverviewSection = ({
       </section>
 
       <section
-        className="flex flex-col gap-3 rounded-lg border border-default-200 p-3 sm:flex-row sm:items-center"
+        className="flex flex-col gap-3 rounded-lg border border-default-200 p-3 @min-[30rem]:flex-row @min-[30rem]:items-center"
         data-testid="multi-device-map-link"
       >
         <MiniMap />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h4 className="text-sm font-medium">{t(mdk("map.title"))}</h4>
-          <p className="text-xs text-default-600">{t(mdk("map.desc"))}</p>
+          <p className="text-sm text-[var(--bk-text)]">{t(mdk("map.desc"))}</p>
           <div className="pt-1">
             <OpenPageButton labelKey={mdk("open.map")} route={MAP_ROUTE} onNavigate={onNavigate} />
           </div>
@@ -154,9 +154,12 @@ const OverviewSection = ({
 
       <section className="flex flex-col gap-2">
         <h4 className="text-sm font-medium">{t(mdk("compare.title"))}</h4>
-        <div className="overflow-x-auto rounded-lg border border-default-200">
-          <table className="w-full min-w-[480px] text-left text-xs">
-            <thead className="bg-default-100">
+        <div className="@container overflow-hidden rounded-lg border border-[var(--bk-line)]">
+          <table
+            aria-label={t(mdk("compare.title"))}
+            className="w-full text-left text-sm @max-[32rem]:block"
+          >
+            <thead className="bg-[var(--bk-raised)] @max-[32rem]:sr-only">
               <tr>
                 <th className="p-2.5 font-medium" scope="col">
                   <span className="sr-only">{t(mdk("compare.column.aspect"))}</span>
@@ -168,14 +171,23 @@ const OverviewSection = ({
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="@max-[32rem]:block">
               {comparisonRows.map((row) => (
-                <tr key={row} className="border-t border-default-200 align-top">
-                  <th className="p-2.5 font-medium text-default-700" scope="row">
+                <tr
+                  key={row}
+                  className="border-t border-[var(--bk-line)] align-top @max-[32rem]:block @max-[32rem]:first:border-0"
+                >
+                  <th
+                    className="p-3 font-semibold text-[var(--bk-ink)] @max-[32rem]:block @max-[32rem]:bg-[var(--bk-raised)]"
+                    scope="row"
+                  >
                     {t(mdk(`compare.${row}.aspect`))}
                   </th>
                   {ways.map((way) => (
-                    <td key={way.id} className="p-2.5 text-default-600">
+                    <td key={way.id} className="p-3 text-[var(--bk-text)] @max-[32rem]:block">
+                      <span aria-hidden className="hidden font-semibold @max-[32rem]:block">
+                        {t(mdk(`ways.${way.id}.title`))}
+                      </span>
                       {t(mdk(`compare.${row}.${way.id}`))}
                     </td>
                   ))}

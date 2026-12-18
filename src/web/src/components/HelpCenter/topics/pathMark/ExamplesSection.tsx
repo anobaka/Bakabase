@@ -1,60 +1,62 @@
 "use client";
 
-import type { TreeMarkType } from "./DirectoryTree";
 import type { HelpTopicContentProps } from "../../types";
 
 import { useTranslation } from "react-i18next";
 
-import DirectoryTree from "./DirectoryTree";
+import DirectoryTree, { markTypeColors } from "./DirectoryTree";
 import { pathMarkExamples } from "./examples";
 
-import { Button, Chip } from "@/components/bakaui";
+import { Button, Chip } from "@/components/bakaui-next";
 import { quickImportPath } from "@/pages/path-mark-config/quickImport/routes";
-
-const markTypeColors: Record<TreeMarkType, string> = {
-  resource: "bg-success",
-  property: "bg-primary",
-  mediaLibrary: "bg-secondary",
-};
 
 const ExamplesSection = ({ onNavigate }: HelpTopicContentProps) => {
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-default-500">{t("helpCenter.pathMark.examples.intro")}</p>
+    <div className="@container flex flex-col gap-3">
+      <p className="text-sm text-[var(--bk-text)]">{t("helpCenter.pathMark.examples.intro")}</p>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-[var(--bk-muted)]">
+        {Object.entries(markTypeColors).map(([id, color]) => (
+          <li key={id} className="flex items-center gap-1.5">
+            <span aria-hidden className={`h-2 w-2 rounded-full ${color}`} />
+            {t(`helpCenter.pathMark.badge.${id}`)}
+          </li>
+        ))}
+      </ul>
+
+      <div className="grid grid-cols-1 @min-[42rem]:grid-cols-2 gap-3">
         {pathMarkExamples.map((example) => {
           const base = `helpCenter.pathMark.examples.${example.id}`;
 
           return (
             <div
               key={example.id}
-              className="flex flex-col gap-2 rounded-lg border border-default-200 p-3"
+              className="flex min-w-0 flex-col gap-3 rounded-lg border border-[var(--bk-line)] p-3"
             >
               {/* Title + ability tags */}
-              <div className="flex items-start justify-between gap-2">
-                <h4 className="text-sm font-semibold text-default-800">{t(`${base}.title`)}</h4>
-                <div className="flex flex-wrap justify-end gap-1 shrink-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-[var(--bk-ink)]">{t(`${base}.title`)}</h4>
+                <div className="flex min-w-0 flex-wrap gap-1">
                   {example.abilities.map((ability) => (
-                    <Chip key={ability} color="warning" size="sm" variant="flat">
+                    <Chip key={ability} tone="warning">
                       {t(`helpCenter.pathMark.ability.${ability}`)}
                     </Chip>
                   ))}
                 </div>
               </div>
 
-              <p className="text-xs text-default-500">{t(`${base}.desc`)}</p>
+              <p className="text-sm text-[var(--bk-muted)]">{t(`${base}.desc`)}</p>
 
               <DirectoryTree lines={example.tree} />
 
               {/* Marks to configure */}
               <div className="flex flex-col gap-1">
                 {example.markTypes.map((markType, index) => (
-                  <div key={index} className="flex items-start gap-2 text-xs text-default-600">
+                  <div key={index} className="flex items-start gap-2 text-sm text-[var(--bk-text)]">
                     <span
-                      className={`mt-1 w-2 h-2 rounded-full shrink-0 ${markTypeColors[markType]}`}
+                      className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${markTypeColors[markType]}`}
                     />
                     <span>{t(`${base}.mark${index + 1}`)}</span>
                   </div>
@@ -62,15 +64,14 @@ const ExamplesSection = ({ onNavigate }: HelpTopicContentProps) => {
               </div>
 
               {/* Result */}
-              <div className="text-xs text-default-700 bg-default-100 rounded px-2 py-1.5 mt-auto">
+              <div className="text-sm text-[var(--bk-text)] bg-[var(--bk-raised)] rounded-lg px-3 py-2 mt-auto">
                 {t(`${base}.result`)}
               </div>
               {example.id === "movieBasic" && onNavigate && (
                 <Button
                   className="self-start"
-                  color="primary"
+                  intent="primary"
                   size="sm"
-                  variant="flat"
                   onPress={() => onNavigate(quickImportPath())}
                 >
                   {t("pathMarkConfig.action.useSetupWizard")}

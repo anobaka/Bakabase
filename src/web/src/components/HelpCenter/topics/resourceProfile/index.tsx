@@ -1,5 +1,7 @@
 "use client";
 
+import type { TopicCard } from "../../components/TopicBlocks";
+
 import {
   AiOutlineBulb,
   AiOutlineEye,
@@ -12,34 +14,33 @@ import { TopicCallout, TopicCards, TopicHeadline } from "../../components/TopicB
 
 const k = (key: string) => `helpCenter.resourceProfile.${key}`;
 
-const areas = [
+const areas: TopicCard[] = [
   {
     id: "matching",
     icon: <AiOutlineThunderbolt className="text-lg" />,
     titleKey: k("area.matching.title"),
     descKey: k("area.matching.desc"),
-    tone: "bg-warning/10 text-warning",
+    tone: "warning",
   },
   {
     id: "display",
     icon: <AiOutlineEye className="text-lg" />,
     titleKey: k("area.display.title"),
     descKey: k("area.display.desc"),
-    tone: "bg-primary/10 text-primary",
   },
   {
     id: "playback",
     icon: <AiOutlinePlayCircle className="text-lg" />,
     titleKey: k("area.playback.title"),
     descKey: k("area.playback.desc"),
-    tone: "bg-success/10 text-success",
+    tone: "success",
   },
   {
     id: "binding",
     icon: <AiOutlineLink className="text-lg" />,
     titleKey: k("area.binding.title"),
     descKey: k("area.binding.desc"),
-    tone: "bg-secondary/10 text-secondary",
+    tone: "violet",
   },
 ];
 
