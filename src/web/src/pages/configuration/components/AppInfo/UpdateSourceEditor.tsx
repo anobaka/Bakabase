@@ -171,6 +171,7 @@ function UpdateSourceEditor({
             }}
           />
           <Button
+            className="bk-version-update"
             color="primary"
             isDisabled={!draft.trim() || saving || busy}
             isLoading={saving}

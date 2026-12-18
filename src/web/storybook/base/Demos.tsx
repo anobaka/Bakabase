@@ -178,7 +178,12 @@ export function Inputs() {
   return (
     <section className="bk-panel bk-stack bk-example">
       <div className="bk-grid2">
-        <Input label={t.search} placeholder={t.placeholder} startContent={<LuSearch />} />
+        <Input
+          isClearable
+          label={t.search}
+          placeholder={t.placeholder}
+          startContent={<LuSearch />}
+        />
         <Input isDisabled label={t.name} value={t.title} />
       </div>
       <div className="bk-grid2">

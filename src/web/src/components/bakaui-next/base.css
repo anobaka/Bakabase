@@ -198,6 +198,24 @@
   font: 400 var(--bk-body) / 1.4 var(--bk-font);
   user-select: text;
 }
+.bk-root .bk-field .bk-clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--bk-step-6);
+  height: var(--bk-step-6);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bk-muted);
+}
+.bk-root .bk-field .bk-clear:hover {
+  color: var(--bk-ink);
+}
+.bk-root .bk-field:not([data-filled="true"]) .bk-clear {
+  visibility: hidden;
+}
 .bk-root .bk-value::placeholder {
   color: var(--bk-muted);
   opacity: 1;

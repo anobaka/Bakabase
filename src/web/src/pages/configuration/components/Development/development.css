@@ -1,0 +1,25 @@
+.bk-settings-page .bk-dev-endpoint {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--bk-raised);
+  color: var(--bk-text);
+  border-radius: var(--bk-radius);
+}
+
+.bk-settings-page :is(.bk-dev-url, .bk-dev-link) {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bk-settings-page .bk-dev-link {
+  gap: var(--bk-step-1);
+  color: var(--bk-accent);
+}
+
+.bk-settings-page .bk-dev-port {
+  color: var(--bk-violet);
+  background: var(--bk-tint);
+  border-radius: var(--bk-radius-sm);
+}

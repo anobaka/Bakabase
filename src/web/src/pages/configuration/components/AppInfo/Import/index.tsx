@@ -205,6 +205,7 @@ export default function AppDataMaintenanceButton({
   return (
     <>
       <Button
+        className={(showingProgress && active) || phase === "failed" ? undefined : "bk-import-entry"}
         color={showingProgress && active ? "warning" : phase === "failed" ? "danger" : "primary"}
         isLoading={busy && !showingProgress}
         size="sm"

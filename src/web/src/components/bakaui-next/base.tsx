@@ -77,6 +77,7 @@ export interface InputProps extends AriaAttributes {
   isDisabled?: boolean;
   isRequired?: boolean;
   isReadOnly?: boolean;
+  isClearable?: boolean;
 }
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   { className, errorMessage, ...props },
@@ -94,6 +95,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         inputWrapper: "bk-control",
         innerWrapper: "bk-inside",
         input: "bk-value",
+        clearButton: "bk-clear",
         helperWrapper: "bk-help",
         description: "bk-description",
         errorMessage: "bk-error",

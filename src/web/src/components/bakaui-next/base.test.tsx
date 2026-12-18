@@ -78,6 +78,31 @@ it("keeps the external input label, ref and validation message associated while 
   expect(screen.queryByText("Enter a name")).toBeNull();
 });
 
+it("clears a controlled search by click and Escape without losing focus", async () => {
+  const user = userEvent.setup();
+
+  function Search() {
+    const [value, setValue] = useState("backup");
+
+    return <Input isClearable aria-label="Search" value={value} onValueChange={setValue} />;
+  }
+
+  render(
+    <BakaUIProvider>
+      <Search />
+    </BakaUIProvider>,
+  );
+  const field = screen.getByRole("textbox", { name: "Search" });
+
+  await user.click(screen.getByRole("button", { name: /clear/i }));
+  expect(field).toHaveValue("");
+  expect(field).toHaveFocus();
+  await user.type(field, "network");
+  await user.keyboard("{Escape}");
+  expect(field).toHaveValue("");
+  expect(field).toHaveFocus();
+});
+
 it("routes keyboard changes separately to a controlled checkbox and switch", async () => {
   const user = userEvent.setup();
 

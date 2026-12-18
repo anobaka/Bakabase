@@ -15,12 +15,20 @@ import BApi from "@/sdk/BApi";
 import AddressList from "@/features/federation/components/AddressList";
 import AdvertisedAddress from "@/features/federation/components/AdvertisedAddress";
 import { RemoteAccessMode } from "@/sdk/constants";
-import { Button, Input, Modal, Select, Snippet, Switch } from "@/components/bakaui";
+import { Input, Modal, Select, Snippet } from "@/components/bakaui";
+import { Button, Switch } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import SettingsSection from "@/pages/configuration/components/SettingsSection";
 import { millisecondsUntil, minutesUntil } from "@/core/serverTime";
 import { remoteDevicePlatformLabelKey } from "@/core/remoteDevicePlatform";
 import { useIsPureClient, useRemoteAccessStore } from "@/stores/remoteAccess";
+import "./remoteAccess.css";
+
+const dialogAppearance = {
+  classNames: { base: "bk-root bk-settings-dialog" },
+  "data-bk-theme": "app",
+  "data-bk-density": "standard",
+};
 
 interface RemoteAccessProps {
   query?: string;
@@ -136,6 +144,7 @@ const RemoteAccess: React.FC<RemoteAccessProps> = ({ query }) => {
 
   const revoke = (device: BakabaseServiceModelsViewRemoteAccessDeviceViewModel) => {
     createPortal(Modal, {
+      ...dialogAppearance,
       size: "md",
       title: t("configuration.remoteAccess.devices.revoke.title"),
       children: t("configuration.remoteAccess.devices.revoke.description", { name: device.name }),
@@ -152,6 +161,7 @@ const RemoteAccess: React.FC<RemoteAccessProps> = ({ query }) => {
     let name = device.name ?? "";
 
     createPortal(Modal, {
+      ...dialogAppearance,
       size: "md",
       title: t("configuration.remoteAccess.devices.rename.title"),
       children: (
@@ -182,7 +192,8 @@ const RemoteAccess: React.FC<RemoteAccessProps> = ({ query }) => {
       keywords: ["remote", "lan", "network", "phone", "远程", "局域网", "手机"],
       render: () => (
         <Select
-          className="w-[280px]"
+          aria-label={t("configuration.remoteAccess.mode.label")}
+          className="w-[280px] max-w-full"
           dataSource={[
             {
               label: t("configuration.remoteAccess.mode.disabled"),
@@ -220,7 +231,7 @@ const RemoteAccess: React.FC<RemoteAccessProps> = ({ query }) => {
       tip: t("configuration.remoteAccess.address.tip"),
       keywords: ["ip", "address", "url", "地址"],
       render: () => (
-        <div className="w-full max-w-2xl space-y-4">
+        <div className="bk-access-addresses w-full max-w-2xl space-y-4">
           <AddressList
             addresses={settings?.addresses}
             context="manage"
@@ -238,8 +249,8 @@ const RemoteAccess: React.FC<RemoteAccessProps> = ({ query }) => {
       keywords: ["transcode", "ffmpeg", "video", "转码"],
       render: () => (
         <Switch
+          aria-label={t("configuration.remoteAccess.liveTranscode.label")}
           isSelected={settings?.allowLiveTranscode ?? false}
-          size="sm"
           onValueChange={async (checked) => {
             const rsp = await BApi.remoteAccess.setRemoteAccessLiveTranscode({ allow: checked });
 
@@ -262,8 +273,8 @@ const RemoteAccess: React.FC<RemoteAccessProps> = ({ query }) => {
         keywords: ["pair", "pairing", "device", "配对", "设备"],
         render: () => (
           <Switch
+            aria-label={t("configuration.remoteAccess.requirePairing.label")}
             isSelected={settings?.requirePairing ?? false}
-            size="sm"
             onValueChange={async (checked) => {
               const rsp = await BApi.remoteAccess.setRemoteAccessRequirePairing({
                 require: checked,
@@ -290,27 +301,27 @@ const RemoteAccess: React.FC<RemoteAccessProps> = ({ query }) => {
             <>
               <Snippet
                 hideSymbol
-                classNames={{ pre: "text-xl font-mono tracking-[0.4em]" }}
+                classNames={{ base: "bk-pairing-code", pre: "text-xl font-mono tracking-[0.4em]" }}
                 size="lg"
                 variant="bordered"
               >
                 {issuedCode.code}
               </Snippet>
-              <span className="text-xs text-foreground-400">
+              <span className="bk-access-note block text-xs">
                 {t("configuration.remoteAccess.pairingCode.shownOnce", {
                   minutes: minutesLeft(issuedCode.expiresAt),
                 })}
               </span>
             </>
           ) : settings?.pairingCode ? (
-            <span className="text-xs text-foreground-400">
+            <span className="bk-access-note block text-xs">
               {t("configuration.remoteAccess.pairingCode.outstanding", {
                 minutes: minutesLeft(settings.pairingCode.expiresAt),
                 attempts: settings.pairingCode.remainingAttempts,
               })}
             </span>
           ) : null}
-          <Button size="sm" variant="flat" onPress={issueCode}>
+          <Button size="sm" onPress={issueCode}>
             {t(
               settings?.pairingCode || issuedCode
                 ? "configuration.remoteAccess.pairingCode.reissue"
@@ -328,12 +339,12 @@ const RemoteAccess: React.FC<RemoteAccessProps> = ({ query }) => {
         tip: t("configuration.remoteAccess.pending.tip"),
         keywords: ["pair", "request", "approve", "配对", "请求", "批准"],
         render: () => (
-          <div className="flex flex-col gap-2 items-start">
+          <div className="flex min-w-0 flex-col gap-2">
             {pendingRequests.map((r) => (
-              <div key={r.id} className="flex items-center gap-2">
-                <div className="flex flex-col items-start">
+              <div key={r.id} className="bk-access-device flex flex-wrap items-center gap-2">
+                <div className="min-w-0 flex-1 basis-48">
                   <span className="text-sm">{r.deviceName}</span>
-                  <span className="text-xs text-foreground-400">
+                  <span className="bk-access-note block text-xs">
                     {t(platformLabelKey(r.platform))}
                     {r.remoteAddress ? ` · ${r.remoteAddress}` : ""} ·{" "}
                     {t("configuration.remoteAccess.pending.expiresIn", {
@@ -341,10 +352,10 @@ const RemoteAccess: React.FC<RemoteAccessProps> = ({ query }) => {
                     })}
                   </span>
                 </div>
-                <Button color="primary" size="sm" onPress={() => approve(r)}>
+                <Button intent="primary" size="sm" onPress={() => approve(r)}>
                   {t("configuration.remoteAccess.pending.approve")}
                 </Button>
-                <Button size="sm" variant="light" onPress={() => reject(r)}>
+                <Button intent="ghost" size="sm" onPress={() => reject(r)}>
                   {t("configuration.remoteAccess.pending.reject")}
                 </Button>
               </div>
@@ -361,12 +372,12 @@ const RemoteAccess: React.FC<RemoteAccessProps> = ({ query }) => {
       keywords: ["device", "paired", "revoke", "设备", "配对", "撤销"],
       render: () =>
         devices.length ? (
-          <div className="flex flex-col gap-2 items-start">
+          <div className="flex min-w-0 flex-col gap-2">
             {devices.map((d) => (
-              <div key={d.id} className="flex items-center gap-2">
-                <div className="flex flex-col items-start">
+              <div key={d.id} className="bk-access-device flex flex-wrap items-center gap-2">
+                <div className="min-w-0 flex-1 basis-48">
                   <span className="text-sm">{d.name}</span>
-                  <span className="text-xs text-foreground-400">
+                  <span className="bk-access-note block text-xs">
                     {t(platformLabelKey(d.platform))} ·{" "}
                     {d.lastSeenAt
                       ? t("configuration.remoteAccess.devices.lastSeen", {
@@ -375,17 +386,17 @@ const RemoteAccess: React.FC<RemoteAccessProps> = ({ query }) => {
                       : t("configuration.remoteAccess.devices.neverSeen")}
                   </span>
                 </div>
-                <Button size="sm" variant="light" onPress={() => rename(d)}>
+                <Button intent="ghost" size="sm" onPress={() => rename(d)}>
                   {t("configuration.remoteAccess.devices.rename.action")}
                 </Button>
-                <Button color="danger" size="sm" variant="light" onPress={() => revoke(d)}>
+                <Button intent="danger" size="sm" onPress={() => revoke(d)}>
                   {t("configuration.remoteAccess.devices.revoke.action")}
                 </Button>
               </div>
             ))}
           </div>
         ) : (
-          <span className="text-sm text-foreground-400">
+          <span className="text-sm bk-access-note">
             {t("configuration.remoteAccess.devices.none")}
           </span>
         ),
@@ -397,7 +408,7 @@ const RemoteAccess: React.FC<RemoteAccessProps> = ({ query }) => {
         label: t("configuration.remoteAccess.unrestrictedWarning.label"),
         keywords: ["warning", "security", "安全"],
         render: () => (
-          <span className="text-sm text-warning">
+          <span className="bk-access-warning text-sm">
             {t("configuration.remoteAccess.unrestrictedWarning.description")}
           </span>
         ),

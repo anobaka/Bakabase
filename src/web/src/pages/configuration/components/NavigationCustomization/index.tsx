@@ -5,7 +5,7 @@ import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MdOutlineDashboardCustomize } from "react-icons/md";
 
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 import { useUiOptionsStore } from "@/stores/options";
 import { useIsPureClient, useRemoteAccessStore } from "@/stores/remoteAccess";
@@ -36,12 +36,8 @@ export default function NavigationCustomization() {
 
   return (
     <>
-      <Button
-        size="sm"
-        startContent={<MdOutlineDashboardCustomize className="text-base" />}
-        variant="flat"
-        onPress={() => setVisible(true)}
-      >
+      <Button intent="primary" onPress={() => setVisible(true)}>
+        <MdOutlineDashboardCustomize aria-hidden className="text-base" />
         {t<string>("navigationEditor.open.label")}
       </Button>
       {visible && (

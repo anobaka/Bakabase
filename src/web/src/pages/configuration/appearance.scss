@@ -1,0 +1,410 @@
+// This page owns its theme. Shared rows, dialogs and dependency cards also
+// appear outside the workspace, so all rules below require an explicit scope.
+.bk-root.bk-settings-page {
+  min-width: 0;
+  min-height: 100%;
+  container: settings / inline-size;
+  --settings-pad: var(--bk-step-5);
+
+  .configuration-page {
+    width: 100%;
+    max-width: 1480px;
+    margin-inline: auto;
+    padding: var(--bk-step-6) clamp(16px, 3cqw, 44px) var(--bk-step-8);
+    gap: var(--bk-step-5);
+    color: var(--bk-ink);
+  }
+
+  .bk-settings-header,
+  .bk-settings-result-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--bk-gap);
+  }
+
+  .bk-settings-header h1 {
+    font-size: 24px;
+    line-height: 1.3;
+    letter-spacing: -0.035em;
+    font-weight: 680;
+  }
+
+  .bk-settings-search {
+    width: min(100%, 360px);
+  }
+
+  .bk-settings-workspace {
+    display: grid;
+    grid-template-columns: clamp(180px, 14cqw, 212px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--bk-step-8);
+    min-width: 0;
+  }
+
+  .bk-settings-nav {
+    display: flex;
+    position: sticky;
+    top: var(--bk-step-4);
+    flex-direction: column;
+    min-width: 0;
+    gap: var(--bk-step-1);
+
+    .bk-btn {
+      width: 100%;
+      height: auto;
+      min-height: calc(var(--bk-height) + var(--bk-step-2));
+      justify-content: flex-start;
+      text-align: start;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      gap: var(--bk-step-3);
+      padding: var(--bk-step-2) var(--bk-inset);
+      font-weight: 540;
+      line-height: 1.45;
+    }
+    .bk-btn[aria-current="page"] {
+      background: var(--bk-selected);
+      color: var(--bk-accent);
+      font-weight: 650;
+      border-color: transparent;
+      box-shadow: inset 3px 0 currentColor;
+    }
+  }
+
+  .bk-settings-picker {
+    display: none;
+    min-width: 0;
+  }
+  .bk-settings-picker-trigger {
+    background: var(--bk-surface);
+    border: 1px solid var(--bk-field-border);
+    border-radius: var(--bk-radius);
+  }
+  .bk-settings-picker-label {
+    color: var(--bk-muted);
+  }
+  .bk-settings-picker-value {
+    color: var(--bk-ink);
+  }
+
+  .bk-settings-intro h2,
+  .bk-settings-result-heading h2 {
+    font-weight: 650;
+    font-size: var(--bk-title);
+    line-height: 1.45;
+    color: var(--bk-ink);
+  }
+  .bk-settings-intro p,
+  .bk-settings-note,
+  .bk-setting-tip,
+  .bk-access-state,
+  .bk-settings-main > [role="status"] {
+    color: var(--bk-muted);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  :is(.bk-version-action, .bk-import-entry) {
+    color: var(--bk-violet);
+    background: var(--bk-tint);
+    border-radius: var(--bk-radius-sm);
+  }
+
+  .bk-version-update {
+    background-color: var(--bk-action);
+    color: var(--bk-action-ink);
+    font-weight: 650;
+  }
+
+  .bk-setting-tip {
+    max-width: 44em;
+    text-wrap: pretty;
+  }
+
+  .bk-btn.bk-compact-help {
+    display: none;
+  }
+
+  .bk-settings-result-heading {
+    margin-bottom: var(--bk-step-3);
+    align-items: center;
+    .bk-btn {
+      color: var(--bk-accent);
+    }
+  }
+
+  .bk-settings-section {
+    min-width: 0;
+    background: var(--bk-surface);
+    border: 1px solid var(--bk-line);
+    border-radius: var(--bk-radius-lg);
+    color: var(--bk-text);
+    overflow-wrap: anywhere;
+    & + .bk-settings-section {
+      margin-top: var(--bk-step-5);
+    }
+  }
+  .bk-settings-title {
+    display: flex;
+    align-items: center;
+    gap: var(--bk-step-2);
+    padding: var(--bk-step-4) 0;
+    margin-inline: var(--settings-pad);
+    border-bottom: 1px solid var(--bk-line);
+    background: transparent;
+    color: var(--bk-ink);
+    font-size: 16px;
+    font-weight: 640;
+    line-height: 1.4;
+    svg {
+      color: var(--bk-violet);
+      width: 18px;
+      height: 18px;
+    }
+    &:not(:has(svg))::before {
+      content: "";
+      width: 12px;
+      height: 12px;
+      flex: none;
+      background: var(--bk-glow);
+      clip-path: polygon(
+        33% 0,
+        67% 0,
+        67% 33%,
+        100% 33%,
+        100% 67%,
+        67% 67%,
+        67% 100%,
+        33% 100%,
+        33% 67%,
+        0 67%,
+        0 33%,
+        33% 33%
+      );
+    }
+  }
+  .bk-settings-note {
+    padding-inline: var(--settings-pad);
+  }
+
+  .bk-setting-row:is(
+      [data-setting-id="appDataPath"],
+      [data-setting-id="downloadToolProxies"],
+      [data-setting-id="addresses"]
+    ) {
+    align-items: start;
+    .bk-setting-label {
+      padding-top: var(--bk-step-1);
+    }
+  }
+
+  .bk-setting-row {
+    min-width: 0;
+    align-items: center;
+    grid-template-columns: clamp(155px, 16cqw, 225px) minmax(0, 1fr);
+    gap: var(--bk-step-2) var(--bk-step-5);
+    margin-inline: var(--settings-pad);
+    border-color: var(--bk-line);
+    min-height: 64px;
+    padding: var(--bk-step-4) 0;
+    color: var(--bk-text);
+    &:hover {
+      background: transparent;
+    }
+  }
+
+  .bk-setting-label {
+    color: var(--bk-ink);
+    font-weight: 560;
+    font-size: var(--bk-body);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    svg {
+      color: var(--bk-muted);
+    }
+  }
+  .bk-setting-control {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    .bk-btn {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.4;
+      height: auto;
+      padding-block: var(--bk-step-1);
+      min-height: var(--bk-size);
+      max-width: 100%;
+    }
+    .bk-radio-group > .bk-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+    .bk-radio-list {
+      gap: 6px var(--bk-step-5);
+    }
+    .bk-radio[data-selected="true"] .bk-option-label {
+      color: var(--bk-accent);
+    }
+  }
+
+  [data-settings-group="general"] {
+    .bk-setting-row {
+      grid-template-columns: minmax(0, 1fr) fit-content(47%);
+      padding-block: var(--bk-step-5);
+    }
+    .bk-setting-label {
+      display: grid;
+      gap: var(--bk-step-1);
+    }
+    .bk-setting-control {
+      justify-self: end;
+    }
+    .bk-radio-list,
+    .bk-access-actions {
+      justify-content: flex-end;
+    }
+  }
+}
+
+// Keep the native validation, focus, composite labels and password autocomplete
+// of controls whose behavior is not covered by a general-purpose Next input.
+:is(.bk-settings-page .bk-setting-control, .bk-root.bk-settings-dialog) {
+  :is(
+    [data-slot="input-wrapper"]:not(.bk-control),
+    button[data-slot="trigger"]:not(.bk-select-trigger)
+  ) {
+    color: var(--bk-text);
+    background: var(--bk-bg);
+    border: 1px solid var(--bk-field-border);
+    border-radius: var(--bk-radius);
+    box-shadow: none;
+    &:focus-within {
+      outline: 2px solid var(--bk-focus);
+      outline-offset: 1px;
+    }
+  }
+  [data-slot="input"]:not(.bk-value) {
+    outline: 0 solid transparent;
+    color: var(--bk-ink);
+  }
+  [data-slot="label"] {
+    color: var(--bk-muted);
+  }
+  [data-slot="value"] {
+    color: var(--bk-ink);
+  }
+  [data-invalid="true"] [data-slot="input-wrapper"] {
+    border-color: var(--bk-danger);
+  }
+}
+
+.bk-root.bk-settings-dialog {
+  color: var(--bk-ink);
+  background: var(--bk-surface);
+  border-radius: var(--bk-radius-lg);
+  border: 1px solid var(--bk-line);
+  box-shadow: var(--bk-shadow);
+}
+
+@container settings (max-width: 975px) {
+  .bk-root.bk-settings-page .bk-settings-workspace {
+    gap: var(--bk-step-4);
+    grid-template-columns: 168px minmax(0, 1fr);
+  }
+  .bk-root.bk-settings-page .bk-setting-row {
+    grid-template-columns: 150px minmax(0, 1fr);
+    column-gap: var(--bk-step-3);
+  }
+}
+@container settings (max-width: 760px) {
+  .bk-root.bk-settings-page {
+    .configuration-page {
+      --settings-pad: var(--bk-inset);
+      padding: var(--bk-inset);
+      gap: var(--bk-step-4);
+    }
+    .bk-settings-header h1 {
+      font-size: var(--bk-title);
+    }
+    .bk-settings-search {
+      width: min(100%, 300px);
+    }
+    .bk-setting-row,
+    [data-settings-group="general"] .bk-setting-row {
+      grid-template-columns: minmax(0, 1fr);
+      padding-block: var(--bk-inset);
+    }
+    [data-settings-group="general"] .bk-setting-control {
+      justify-self: start;
+    }
+    [data-settings-group="general"] :is(.bk-radio-list, .bk-access-actions) {
+      justify-content: flex-start;
+    }
+  }
+}
+
+@media (max-width: 767px) {
+  .bk-root.bk-settings-page {
+    .bk-settings-workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bk-settings-nav {
+      display: none;
+    }
+    .bk-settings-picker {
+      display: flex;
+    }
+  }
+}
+
+@container settings (max-width: 530px) {
+  .bk-root.bk-settings-page {
+    .configuration-page {
+      --settings-pad: var(--bk-step-3);
+      padding: var(--bk-step-2);
+      gap: var(--bk-step-3);
+    }
+    .bk-settings-header,
+    .bk-settings-workspace {
+      gap: var(--bk-step-2);
+    }
+    .bk-settings-search {
+      width: 100%;
+    }
+    .bk-settings-title {
+      padding-block: var(--bk-step-3);
+    }
+    .bk-settings-intro h2 {
+      font-size: 17px;
+    }
+    .bk-setting-tip[data-expanded="false"] {
+      display: none;
+    }
+    .bk-btn.bk-compact-help {
+      display: inline-flex;
+    }
+    [data-settings-group="general"] {
+      .bk-setting-label {
+        display: flex;
+        flex-wrap: wrap;
+      }
+      .bk-setting-row {
+        min-height: 52px;
+        gap: var(--bk-step-1);
+        padding-block: var(--bk-step-3);
+      }
+      .bk-setting-row[data-setting-id="showResourceUsage"] {
+        grid-template-columns: 1fr auto;
+      }
+      .bk-radio-list {
+        gap: var(--bk-step-1) var(--bk-gap);
+      }
+    }
+  }
+}

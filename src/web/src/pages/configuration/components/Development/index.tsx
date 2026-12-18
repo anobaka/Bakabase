@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 import { AiOutlineNumber } from "react-icons/ai";
 
 import { Chip, Input, NumberInput, Snippet } from "@/components/bakaui";
+import { Chip as PortChip } from "@/components/bakaui-next/base";
 import SettingsSection from "@/pages/configuration/components/SettingsSection";
 import { useAppContextStore } from "@/stores/appContext";
 import { useAppOptionsStore } from "@/stores/options";
@@ -16,6 +17,7 @@ import { RuntimeMode } from "@/sdk/constants";
 import ExternalLink from "@/components/ExternalLink";
 import { EditableValue } from "@/components/EditableValue";
 import BApi from "@/sdk/BApi";
+import "./development.css";
 
 interface DevelopmentProps {
   query?: string;
@@ -58,6 +60,7 @@ const Development: React.FC<DevelopmentProps> = ({ query }) => {
         Editor={(props) => (
           <NumberInput
             isClearable
+            aria-label={t("configuration.development.listeningPortCount")}
             className="max-w-[320px]"
             description={
               <div>
@@ -84,6 +87,7 @@ const Development: React.FC<DevelopmentProps> = ({ query }) => {
         Viewer={({ value, ...props }) =>
           value !== undefined ? (
             <Chip
+              className="bk-dev-port"
               radius="sm"
               startContent={<AiOutlineNumber className="text-base" />}
               variant="flat"
@@ -111,6 +115,7 @@ const Development: React.FC<DevelopmentProps> = ({ query }) => {
         Editor={(props) => (
           <Input
             isClearable
+            aria-label={t("configuration.development.listeningPorts")}
             className="max-w-[420px]"
             description={
               <div>
@@ -130,14 +135,10 @@ const Development: React.FC<DevelopmentProps> = ({ query }) => {
             return (
               <div className="flex flex-wrap gap-2">
                 {ports.map((p) => (
-                  <Chip
-                    key={p}
-                    radius="sm"
-                    startContent={<AiOutlineNumber className="text-base" />}
-                    variant="flat"
-                  >
+                  <PortChip key={p} tone="violet">
+                    <AiOutlineNumber aria-hidden />
                     {p}
-                  </Chip>
+                  </PortChip>
                 ))}
               </div>
             );
@@ -169,7 +170,13 @@ const Development: React.FC<DevelopmentProps> = ({ query }) => {
         appContext.apiEndpoints && (
           <div className="flex flex-wrap gap-1 items-center">
             {appContext.apiEndpoints?.map((x, idx) => (
-              <Snippet key={idx} size="sm" symbol={<>&nbsp;</>} variant="flat">
+              <Snippet
+                key={idx}
+                classNames={{ base: "bk-dev-endpoint", pre: "bk-dev-url" }}
+                size="sm"
+                symbol={<>&nbsp;</>}
+                variant="flat"
+              >
                 {x}
               </Snippet>
             ))}
@@ -181,7 +188,11 @@ const Development: React.FC<DevelopmentProps> = ({ query }) => {
       label: t("configuration.development.apiDocument"),
       keywords: ["swagger", "openapi", "docs", "文档"],
       render: () =>
-        apiDocumentUrl && <ExternalLink href={apiDocumentUrl}>{apiDocumentUrl}</ExternalLink>,
+        apiDocumentUrl && (
+          <ExternalLink className="bk-dev-link" href={apiDocumentUrl}>
+            {apiDocumentUrl}
+          </ExternalLink>
+        ),
     },
   ];
 

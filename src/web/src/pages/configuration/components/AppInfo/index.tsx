@@ -5,12 +5,13 @@ import type { SettingItem } from "@/pages/configuration/components/SettingsSecti
 
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { LuInfo } from "react-icons/lu";
 
 import AppVersionPanel from "./AppVersionPanel";
 import { useUpdateSourceSetting } from "./UpdateSourceEditor";
 
 import { useAppVersionCheck } from "@/stores/appVersionChecks";
-import { Switch } from "@/components/bakaui";
+import { Switch } from "@/components/bakaui-next/base";
 import { startAppUpdate, useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 import { useIsPureClient, useIsRemoteClient, useRemoteAccessStore } from "@/stores/remoteAccess";
 import { useAppOptionsStore } from "@/stores/options";
@@ -125,7 +126,6 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
           aria-label={betaLabel}
           isDisabled={updateBusy || appUpdaterState.changingSource}
           isSelected={appOptions.enablePreReleaseChannel}
-          size="sm"
           onValueChange={(checked) =>
             applyPatches(
               BApi.options.patchAppOptions,
@@ -142,6 +142,7 @@ const AppInfo: React.FC<AppInfoProps> = ({ appInfo, applyPatches, query }) => {
 
   return (
     <SettingsSection
+      icon={<LuInfo aria-hidden />}
       items={items}
       keywords={["about", "关于"]}
       query={query}

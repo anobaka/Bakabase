@@ -16,6 +16,7 @@ import {
 } from "@/components/Dependency/presentation";
 import { useDependencyChecks } from "@/components/Dependency/DependencyManager";
 import { dependencyManagerPath } from "@/components/Dependency/routes";
+import "./appearance.scss";
 
 /** A passive snapshot: opening settings never mounts installation controls or checks versions. */
 export default function Dependency({
@@ -42,7 +43,7 @@ export default function Dependency({
         <div className="space-y-1">
           <span>{t("dependencies.summary")}</span>
           {matches.length > 0 && (
-            <p className="text-xs text-default-400">
+            <p className="dependency-hint text-xs text-default-400">
               {matches.map((context) => dependencyDisplayName(context, t)).join(" · ")}
             </p>
           )}
@@ -50,12 +51,15 @@ export default function Dependency({
       ),
       keywords: contexts.map((context) => dependencySearchText(context, t)),
       render: () => (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <div className="dependency-counts flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           {contexts.length ? (
             <>
               <span>{t("dependencies.count.installed", { count: counts.installed })}</span>
               <span>{t("dependencies.count.installing", { count: counts.installing })}</span>
-              <span className={counts.attention ? "text-warning-600" : "text-default-500"}>
+              <span
+                data-attention={!!counts.attention}
+                className={counts.attention ? "text-warning-600" : "text-default-500"}
+              >
                 {t("dependencies.count.attention", { count: counts.attention })}
               </span>
             </>
@@ -83,7 +87,7 @@ export default function Dependency({
       keywords={["dependency", "components", "依赖", "组件"]}
       items={items}
       header={
-        <div className="space-y-1 text-xs text-default-500">
+        <div className="dependency-hint space-y-1 text-xs text-default-500">
           <p>{t("dependencies.server", { name: serverName || t("dependencies.currentServer") })}</p>
           <p>{t("dependencies.optionalHint")}</p>
           {isPureClient && contexts.some((context) => context.id === LocaleEmulatorId) && (

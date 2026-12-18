@@ -1,0 +1,143 @@
+// The search summary and the embedded catalogue use the same counts.
+// Standalone dependency pages and drawers keep their own presentation.
+.bk-settings-page {
+  .dependency-hint,
+  .dependency-counts [data-attention="false"] {
+    color: var(--bk-muted);
+    overflow-wrap: anywhere;
+  }
+  .dependency-counts {
+    color: var(--bk-text);
+    font-variant-numeric: tabular-nums;
+    [data-attention="true"] {
+      color: var(--bk-warning);
+    }
+    a {
+      color: var(--bk-accent);
+    }
+  }
+}
+
+.bk-settings-page [data-embedded-dependencies] {
+  gap: var(--bk-step-4);
+  color: var(--bk-ink);
+
+  .dependency-description,
+  .dependency-purpose,
+  .dependency-versions dt {
+    color: var(--bk-muted);
+  }
+
+  .dependency-server,
+  .dependency-empty,
+  [data-component-id] {
+    color: var(--bk-text);
+    background: var(--bk-surface);
+    border: 1px solid var(--bk-line);
+    border-radius: var(--bk-radius-lg);
+    overflow-wrap: anywhere;
+  }
+
+  .dependency-empty {
+    padding: var(--bk-step-6);
+    justify-content: center;
+  }
+
+  .dependency-toolbar {
+    gap: var(--bk-gap);
+    [data-slot="base"] {
+      min-width: min(12rem, 100%);
+      max-width: 100%;
+    }
+    [data-slot="label"] {
+      color: var(--bk-text);
+    }
+    [data-slot="input-wrapper"],
+    [data-slot="trigger"] {
+      height: var(--bk-field-height);
+      min-height: var(--bk-field-height);
+      border: 1px solid var(--bk-field-border);
+      border-radius: var(--bk-radius);
+      background: var(--bk-surface);
+      box-shadow: none;
+      &:is(:hover, [aria-expanded="true"]) {
+        border-color: var(--bk-violet);
+      }
+    }
+    [data-slot="input"],
+    [data-slot="value"] {
+      color: var(--bk-ink);
+      font-size: var(--bk-body);
+    }
+    [data-slot="input"] {
+      outline: 0 solid transparent;
+    }
+    .dependency-check-all {
+      height: var(--bk-height);
+      margin-bottom: 0;
+      color: var(--bk-violet);
+      background: var(--bk-tint);
+      border-radius: var(--bk-button-radius);
+    }
+  }
+
+  [data-component-id] {
+    padding: var(--bk-step-4);
+    box-shadow: none;
+    &:is([data-focused], :focus-visible) {
+      border-color: var(--bk-accent);
+      box-shadow: 0 0 0 2px var(--bk-selected);
+    }
+    h3 {
+      color: var(--bk-ink);
+      font-size: var(--bk-body);
+    }
+  }
+
+  .dependency-icon,
+  .dependency-focus {
+    background: var(--bk-tint);
+    color: var(--bk-violet);
+    border-radius: var(--bk-radius);
+  }
+
+  .dependency-capabilities {
+    gap: var(--bk-step-1);
+    [data-slot="base"] {
+      border-radius: var(--bk-radius-sm);
+    }
+  }
+
+  .dependency-versions {
+    border-block: 1px solid var(--bk-line);
+    padding-block: var(--bk-step-2);
+    dd {
+      font-family: var(--bk-mono);
+      color: var(--bk-ink);
+    }
+  }
+
+  .dependency-actions {
+    button {
+      border-radius: var(--bk-button-radius);
+    }
+    .dependency-check {
+      color: var(--bk-text);
+      background: var(--bk-raised);
+    }
+    .dependency-install {
+      color: var(--bk-action-ink);
+      background: var(--bk-action);
+      font-weight: 600;
+    }
+    [aria-haspopup="dialog"] {
+      color: var(--bk-accent);
+    }
+  }
+
+  button:focus-visible,
+  [data-slot="input-wrapper"]:focus-within {
+    outline: 2px solid var(--bk-focus);
+    outline-offset: 2px;
+  }
+}

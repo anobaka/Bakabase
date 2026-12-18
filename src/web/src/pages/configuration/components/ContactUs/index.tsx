@@ -5,10 +5,11 @@ import type { SettingItem } from "@/pages/configuration/components/SettingsSecti
 import React from "react";
 import { GithubOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
+import { LuMessagesSquare } from "react-icons/lu";
 
 import Urls from "@/cons/Urls";
 import qqGroupImg from "@/assets/qq-group.png";
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import SettingsSection from "@/pages/configuration/components/SettingsSection";
 
@@ -19,9 +20,8 @@ const contacts: SettingItem[] = [
     keywords: ["source", "issue", "repository", "仓库", "源码"],
     render: () => (
       <Button
-        color={"default"}
         size={"sm"}
-        onClick={() => {
+        onPress={() => {
           openExternalUrl(Urls.Github);
         }}
       >
@@ -47,6 +47,7 @@ const ContactUs: React.FC<ContactUsProps> = ({ query }) => {
 
   return (
     <SettingsSection
+      icon={<LuMessagesSquare aria-hidden />}
       items={contacts}
       keywords={["contact", "support", "community", "联系", "反馈"]}
       query={query}

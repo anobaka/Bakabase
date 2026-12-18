@@ -33,12 +33,13 @@ export default function DependencyCard({
         tabIndex={-1}
         aria-label={name}
         data-component-id={context.id}
+        data-focused={focused || undefined}
         className={`flex h-full min-w-0 flex-col gap-2 rounded-xl border bg-content1 p-3 shadow-sm outline-none ${focused ? "border-primary ring-2 ring-primary/25" : "border-default-200"}`}
       >
         <header className="flex h-9 min-w-0 items-center gap-2.5">
           <span
             aria-hidden
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-default-100 text-lg text-default-600"
+            className="dependency-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-default-100 text-lg text-default-600"
           >
             <Icon />
           </span>
@@ -46,11 +47,14 @@ export default function DependencyCard({
             {name}
           </h3>
         </header>
-        <p className="line-clamp-2 h-8 text-xs leading-4 text-default-500" title={purpose}>
+        <p
+          className="dependency-purpose line-clamp-2 h-8 text-xs leading-4 text-default-500"
+          title={purpose}
+        >
           {purpose}
         </p>
         <div
-          className="flex min-h-12 flex-wrap content-start items-start gap-1"
+          className="dependency-capabilities flex min-h-12 flex-wrap content-start items-start gap-1"
           aria-label={t("dependencies.capabilities")}
         >
           <Chip size="sm" variant="flat" color={context.isRequired ? "primary" : "default"}>

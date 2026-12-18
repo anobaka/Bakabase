@@ -7,9 +7,11 @@ import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineCheckCircle, AiOutlineCloseCircle, AiOutlineDelete } from "react-icons/ai";
 
-import { Button, Chip, Input, Modal, Spinner } from "@/components/bakaui";
+import { Chip, Input, Modal, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import { DefaultProxyTestSiteIds, ProxyTestSites } from "@/sdk/constants";
 import BApi from "@/sdk/BApi";
+import "./proxyTest.css";
 
 type Result = BakabaseServiceModelsViewProxyTestResultViewModel;
 
@@ -82,6 +84,9 @@ const ProxyTestModal = ({
   return (
     <Modal
       defaultVisible
+      classNames={{ base: "bk-root bk-settings-dialog bk-proxy-test" }}
+      data-bk-density="standard"
+      data-bk-theme="app"
       footer={{ actions: ["cancel"] }}
       size="2xl"
       title={t<string>("configuration.others.proxy.test.title", { name: proxyLabel })}
@@ -94,15 +99,14 @@ const ProxyTestModal = ({
           </span>
           <div className="flex flex-wrap gap-1">
             {ProxyTestSites.map((s) => (
-              <Chip
+              <Button
                 key={s.id}
-                className="cursor-pointer"
-                color={presetIds.includes(s.id) ? "primary" : "default"}
-                variant={presetIds.includes(s.id) ? "solid" : "flat"}
-                onClick={() => togglePreset(s.id)}
+                aria-pressed={presetIds.includes(s.id)}
+                size="sm"
+                onPress={() => togglePreset(s.id)}
               >
                 {s.name}
-              </Chip>
+              </Button>
             ))}
           </div>
         </div>
@@ -113,6 +117,7 @@ const ProxyTestModal = ({
           </span>
           <div className="flex items-center gap-2">
             <Input
+              aria-label={t<string>("configuration.others.proxy.test.customSites")}
               className="flex-1"
               placeholder={t<string>("configuration.others.proxy.test.customSitePlaceholder")}
               size="sm"
@@ -125,7 +130,7 @@ const ProxyTestModal = ({
               }}
               onValueChange={setNewSite}
             />
-            <Button size="sm" variant="flat" onPress={addCustomSite}>
+            <Button size="sm" onPress={addCustomSite}>
               {t<string>("common.action.add")}
             </Button>
           </div>
@@ -150,7 +155,7 @@ const ProxyTestModal = ({
         </div>
 
         <div className="flex items-center gap-3">
-          <Button color="primary" isDisabled={total === 0 || testing} size="sm" onPress={runTest}>
+          <Button intent="primary" isDisabled={total === 0 || testing} size="sm" onPress={runTest}>
             {testing && <Spinner size="sm" />}
             {t<string>("configuration.others.proxy.test.run", { count: total })}
           </Button>

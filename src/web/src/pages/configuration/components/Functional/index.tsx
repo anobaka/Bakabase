@@ -3,14 +3,14 @@
 import type { SettingItem } from "@/pages/configuration/components/SettingsSection";
 
 import { useTranslation } from "react-i18next";
-import { Radio, RadioGroup } from "@heroui/react";
+import { LuSlidersHorizontal } from "react-icons/lu";
 
 import NavigationCustomization from "../NavigationCustomization";
 
 import { CloseBehavior, startupPages } from "@/sdk/constants";
 import { useAppOptionsStore, useUiOptionsStore } from "@/stores/options";
 import BApi from "@/sdk/BApi";
-import { Switch } from "@/components/bakaui";
+import { RadioGroup, Switch } from "@/components/bakaui-next/base";
 import SettingsSection from "@/pages/configuration/components/SettingsSection";
 
 interface FunctionalProps {
@@ -41,7 +41,6 @@ const Functional: React.FC<FunctionalProps> = ({ applyPatches, query }) => {
         <Switch
           aria-label={t<string>("configuration.functional.showResourceUsage")}
           isSelected={uiOptions.showResourceUsage ?? true}
-          size="sm"
           onValueChange={(showResourceUsage) =>
             applyPatches(BApi.options.patchUiOptions, { showResourceUsage })
           }
@@ -55,23 +54,21 @@ const Functional: React.FC<FunctionalProps> = ({ applyPatches, query }) => {
       render: () => {
         return (
           <RadioGroup
-            orientation={"horizontal"}
-            size={"sm"}
+            label={t<string>("configuration.functional.startupPage")}
+            options={startupPages.map((option) => ({
+              value: String(option.value),
+              label: t<string>(
+                `configuration.functional.startupPage.${option.label.toLowerCase()}`,
+              ),
+            }))}
+            orientation="horizontal"
             value={String(uiOptions.startupPage)}
             onValueChange={(v) => {
               applyPatches(BApi.options.patchUiOptions, {
                 startupPage: Number(v),
               });
             }}
-          >
-            {startupPages.map((s) => {
-              return (
-                <Radio key={s.value} value={String(s.value)}>
-                  {t<string>(`configuration.functional.startupPage.${s.label.toLowerCase()}`)}
-                </Radio>
-              );
-            })}
-          </RadioGroup>
+          />
         );
       },
     },
@@ -83,23 +80,23 @@ const Functional: React.FC<FunctionalProps> = ({ applyPatches, query }) => {
       render: () => {
         return (
           <RadioGroup
-            orientation={"horizontal"}
-            size={"sm"}
+            label={t<string>("configuration.functional.exitBehavior")}
+            options={[CloseBehavior.Minimize, CloseBehavior.Exit, CloseBehavior.Prompt].map(
+              (behavior) => ({
+                value: String(behavior),
+                label: t<string>(
+                  `configuration.functional.exitBehavior.${CloseBehavior[behavior].toLowerCase()}`,
+                ),
+              }),
+            )}
+            orientation="horizontal"
             value={String(appOptions.closeBehavior)}
             onValueChange={(v) => {
               applyPatches(BApi.options.patchAppOptions, {
                 closeBehavior: Number(v),
               });
             }}
-          >
-            {[CloseBehavior.Minimize, CloseBehavior.Exit, CloseBehavior.Prompt].map((c) => (
-              <Radio key={c} value={String(c)}>
-                {t<string>(
-                  `configuration.functional.exitBehavior.${CloseBehavior[c].toLowerCase()}`,
-                )}
-              </Radio>
-            ))}
-          </RadioGroup>
+          />
         );
       },
     },
@@ -107,6 +104,8 @@ const Functional: React.FC<FunctionalProps> = ({ applyPatches, query }) => {
 
   return (
     <SettingsSection
+      inlineTips
+      icon={<LuSlidersHorizontal aria-hidden />}
       items={functionSettings}
       keywords={["functional", "behaviour", "behavior"]}
       query={query}
