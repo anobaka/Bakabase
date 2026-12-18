@@ -4,7 +4,7 @@
 
 Browse movies, TV shows, comics, books, music, games and creative assets from your computer, external drives and NAS in one library. Your files can stay where they are.
 
-**[Home](https://www.bakabase.com/en/)** · [Mirror](https://bakabase-compare.pages.dev/en/) · **[Download](https://github.com/anobaka/Bakabase/releases/latest)** · [Guides](https://www.bakabase.com/en/guide/) · [Best practices](https://www.bakabase.com/en/best-practices/) · [Release notes](https://www.bakabase.com/en/changelog/)
+**[Home](https://www.bakabase.com/en/)** · [Mirror](https://mirror.bakabase.com/en/) · **[Download](https://github.com/anobaka/Bakabase/releases/latest)** · [Guides](https://www.bakabase.com/en/guide/) · [Best practices](https://www.bakabase.com/en/best-practices/) · [Release notes](https://www.bakabase.com/en/changelog/)
 
 ## Features
 
@@ -23,3 +23,5 @@ Choose a library and combine filters such as resolution, release year, genre and
 - **[Upgrades and backups](https://www.bakabase.com/en/guide/upgrade/)** — Quit the app or stop the container, then back up the entire app data directory. You can also [import an existing library](https://www.bakabase.com/en/guide/setup/).
 
 [Visual guide](https://www.bakabase.com/en/guide/walkthrough/#library) · [Deployment options](https://www.bakabase.com/en/guide/deployment/) · [NAS playback](https://www.bakabase.com/en/guide/nas-playback/) · [Report an issue](https://github.com/anobaka/Bakabase/issues) · [Contribute](https://www.bakabase.com/docs/#/en/development)
+
+If the bakabase.com domain is unavailable, use the [independent mirror](https://bakabase-mirror.pages.dev/en/).

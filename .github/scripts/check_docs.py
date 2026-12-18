@@ -13,7 +13,7 @@ from urllib.parse import unquote, urlsplit
 from xml.etree import ElementTree
 
 READMES = {"README.md": "/", "README-en.md": "/en/"}
-SITES = ("www.bakabase.com", "bakabase-compare.pages.dev")
+SITES = ("www.bakabase.com", "mirror.bakabase.com", "bakabase-mirror.pages.dev")
 # Markdown links/images and reference definitions, including one level of
 # nested parentheses. Match the destination separately from its optional title.
 DESTINATION = re.compile(

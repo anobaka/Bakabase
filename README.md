@@ -4,7 +4,7 @@
 
 把电脑、移动硬盘和 NAS 上的电影、剧集、漫画、小说、音乐、游戏和素材整理成可搜索的个人媒体库。文件可以留在原处。
 
-**[首页](https://www.bakabase.com/)** · [备用官网](https://bakabase-compare.pages.dev/) · **[下载正式版](https://github.com/anobaka/Bakabase/releases/latest)** · [使用指南](https://www.bakabase.com/guide/) · [最佳实践](https://www.bakabase.com/best-practices/) · [更新日志](https://www.bakabase.com/changelog/)
+**[首页](https://www.bakabase.com/)** · [镜像官网](https://mirror.bakabase.com/) · **[下载正式版](https://github.com/anobaka/Bakabase/releases/latest)** · [使用指南](https://www.bakabase.com/guide/) · [最佳实践](https://www.bakabase.com/best-practices/) · [更新日志](https://www.bakabase.com/changelog/)
 
 ## 功能
 
@@ -23,3 +23,5 @@
 - **[升级与备份](https://www.bakabase.com/guide/upgrade/)**　退出应用或停止容器，备份完整的应用数据目录。需要迁移时可[导入已有数据](https://www.bakabase.com/guide/setup/)。
 
 [图解入门](https://www.bakabase.com/guide/walkthrough/#library) · [部署方案](https://www.bakabase.com/guide/deployment/) · [NAS 播放](https://www.bakabase.com/guide/nas-playback/) · [反馈问题](https://github.com/anobaka/Bakabase/issues) · [参与开发](https://www.bakabase.com/docs/#/cn/development)
+
+如果 bakabase.com 域名无法访问，可以使用 [独立备用地址](https://bakabase-mirror.pages.dev/)。
