@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import AiAuditLogPage from ".";
 
+import { BakaUIProvider } from "@/components/bakaui-next/provider";
+
 const search = vi.hoisted(() => vi.fn().mockResolvedValue({ code: 0, data: [] }));
 
 vi.mock("@/sdk/BApi", () => ({
@@ -20,11 +22,17 @@ afterEach(cleanup);
 it("keeps the model filter pending until Enter or the search button submits it", async () => {
   const user = userEvent.setup();
 
-  render(<AiAuditLogPage />);
+  render(
+    <BakaUIProvider>
+      <AiAuditLogPage />
+    </BakaUIProvider>,
+  );
   const field = screen.getByRole("searchbox", { name: "configuration.ai.auditLog.model" });
 
   expect(
-    screen.getByRole("button", { name: /configuration.ai.auditLog.filterProvider/ }),
+    screen.getByRole("button", {
+      name: /configuration.ai.auditLog.allProviders.*configuration.ai.auditLog.filterProvider/,
+    }),
   ).toBeVisible();
   await user.type(field, "alpha");
   expect(search).toHaveBeenCalledTimes(1);

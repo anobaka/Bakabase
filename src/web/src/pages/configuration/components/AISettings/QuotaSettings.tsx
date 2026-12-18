@@ -4,8 +4,8 @@ import type { BakabaseInsideWorldBusinessComponentsConfigurationsModelsDomainAiO
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Input, Switch } from "@heroui/react";
 
+import { Input, Switch } from "@/components/bakaui-next/base";
 import { toast } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 
@@ -40,24 +40,21 @@ const QuotaSettings = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Switch
           isSelected={options.auditLogRequestContent}
-          size="sm"
           onValueChange={(v) => patch({ auditLogRequestContent: v })}
-        />
-        <div className="flex flex-col">
-          <span className="text-sm">{t("configuration.ai.quota.enableAuditContent")}</span>
-          <span className="text-xs text-default-400">
-            {t("configuration.ai.quota.enableAuditContentTip")}
-          </span>
-        </div>
+        >
+          {t("configuration.ai.quota.enableAuditContent")}
+        </Switch>
+        <span className="text-xs text-[var(--bk-muted)]">
+          {t("configuration.ai.quota.enableAuditContentTip")}
+        </span>
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
           label={t<string>("configuration.ai.quota.dailyLimit")}
           placeholder={t<string>("configuration.ai.quota.noLimit")}
-          size="sm"
           type="number"
           value={options.quota?.dailyTokenLimit?.toString() ?? ""}
           onValueChange={(v) => {
@@ -69,7 +66,6 @@ const QuotaSettings = () => {
         <Input
           label={t<string>("configuration.ai.quota.monthlyLimit")}
           placeholder={t<string>("configuration.ai.quota.noLimit")}
-          size="sm"
           type="number"
           value={options.quota?.monthlyTokenLimit?.toString() ?? ""}
           onValueChange={(v) => {

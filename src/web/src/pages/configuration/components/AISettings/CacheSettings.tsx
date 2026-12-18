@@ -4,8 +4,8 @@ import type { BakabaseInsideWorldBusinessComponentsConfigurationsModelsDomainAiO
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Input, Switch } from "@heroui/react";
 
+import { Input, Switch } from "@/components/bakaui-next/base";
 import { toast } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 
@@ -41,17 +41,13 @@ const CacheSettings = () => {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <Switch
-          isSelected={options.enableCache}
-          size="sm"
-          onValueChange={(v) => patch({ enableCache: v })}
-        />
-        <span className="text-sm">{t("configuration.ai.cache.enableCache")}</span>
+        <Switch isSelected={options.enableCache} onValueChange={(v) => patch({ enableCache: v })}>
+          {t("configuration.ai.cache.enableCache")}
+        </Switch>
       </div>
       <Input
         className="max-w-[180px]"
         label={t<string>("configuration.ai.cache.ttl")}
-        size="sm"
         type="number"
         value={String(options.defaultCacheTtlDays)}
         onValueChange={(v) => {

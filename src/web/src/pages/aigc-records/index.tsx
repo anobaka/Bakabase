@@ -23,7 +23,8 @@ import { AiOutlineDelete, AiOutlineFolderOpen, AiOutlineStop } from "react-icons
 
 import { PageHeader } from "@/components/bakaui-next/workspace";
 import { Button, Chip } from "@/components/bakaui-next/base";
-import { Select, toast } from "@/components/bakaui";
+import { toast } from "@/components/bakaui";
+import { Select } from "@/components/bakaui-next/advanced/Select";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import ConfirmModal from "@/components/ConfirmModal";
 import { selectTasks, useBTasksStore } from "@/stores/bTasks";
@@ -165,22 +166,21 @@ const AigcRecordsPage = () => {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 p-4">
+    <div className="bk-page flex min-w-0 flex-col gap-4">
       <PageHeader
         actions={
-          <div className="w-64 max-w-full">
+          <div className="w-64 max-w-full min-w-0">
             <Select
-              dataSource={[
-                { label: t<string>("aigc.records.allConfigs"), value: "" },
+              clearable
+              label={t<string>("aigc.records.filterByConfig")}
+              options={[
+                { label: t<string>("aigc.records.allConfigs"), value: "all" },
                 ...generators.map((g) => ({ label: g.name, value: String(g.id) })),
               ]}
-              label={t<string>("aigc.records.filterByConfig")}
-              selectedKeys={filterGeneratorId ? [String(filterGeneratorId)] : []}
-              size="sm"
-              onSelectionChange={(keys) => {
-                const v = Array.from(keys)[0];
-
-                setFilterGeneratorId(v ? Number(v) : null);
+              placeholder={t<string>("aigc.records.allConfigs")}
+              value={filterGeneratorId != null ? String(filterGeneratorId) : ""}
+              onValueChange={(v) => {
+                setFilterGeneratorId(v && v !== "all" ? Number(v) : null);
               }}
             />
           </div>
@@ -190,6 +190,12 @@ const AigcRecordsPage = () => {
       />
 
       <Accordion
+        className="px-0"
+        itemClasses={{
+          base: "bk-page-surface min-w-0 shadow-none",
+          titleWrapper: "min-w-0",
+          content: "min-w-0",
+        }}
         variant="splitted"
         onSelectionChange={(keys) => {
           if (keys === "all") return;
@@ -270,7 +276,12 @@ const AigcRecordsPage = () => {
                 <Table
                   removeWrapper
                   aria-label={`artifacts for run ${r.id}`}
-                  classNames={{ base: "min-w-0 overflow-x-auto" }}
+                  classNames={{
+                    base: "min-w-0 overflow-x-auto",
+                    thead: "max-sm:sr-only",
+                    tr: "max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:items-center",
+                    td: "max-sm:px-1",
+                  }}
                 >
                   <TableHeader>
                     <TableColumn>#</TableColumn>
@@ -283,7 +294,7 @@ const AigcRecordsPage = () => {
                       <TableRow key={a.id}>
                         <TableCell>{a.ordinalInRun}</TableCell>
                         <TableCell>
-                          <div className="flex min-w-48 items-center gap-1">
+                          <div className="flex min-w-0 items-center gap-1 sm:min-w-48">
                             <Button
                               iconOnly
                               aria-label={t<string>("aigc.records.openArtifact")}
@@ -301,7 +312,10 @@ const AigcRecordsPage = () => {
                             <span className="font-mono text-xs break-all">{a.relativePath}</span>
                           </div>
                         </TableCell>
-                        <TableCell>{a.resourceId ? `#${a.resourceId}` : "-"}</TableCell>
+                        <TableCell>
+                          <span className="sm:hidden">{t<string>("aigc.records.resource")} </span>
+                          {a.resourceId ? `#${a.resourceId}` : "-"}
+                        </TableCell>
                         <TableCell>
                           <Button
                             intent="danger"

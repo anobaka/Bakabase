@@ -5,10 +5,6 @@ import type { BakabaseModulesAIModelsDbLlmUsageLogDbModel } from "@/sdk/Api";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Modal as NextUiModal,
-  ModalBody,
-  ModalContent,
-  ModalHeader,
   Pagination,
   Table,
   TableBody,
@@ -21,6 +17,7 @@ import { AiOutlineEye } from "react-icons/ai";
 
 import { PageHeader } from "@/components/bakaui-next/workspace";
 import { Button, Chip, Input } from "@/components/bakaui-next/base";
+import { Modal } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import Tooltip from "@/components/bakaui/components/Tooltip";
 import { LlmCallStatus } from "@/sdk/constants";
@@ -97,18 +94,18 @@ const AiAuditLogPage = () => {
   const totalPages = hasMore ? page + 1 : page;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 p-4">
+    <div className="bk-page flex min-w-0 flex-col gap-4">
       <PageHeader icon="ai" title={t("configuration.ai.auditLog.title")} />
       <div className="bk-page-toolbar">
         <form
-          className="flex min-w-0 flex-[2_1_18rem] items-center gap-2"
+          className="flex min-w-0 flex-[2_1_18rem] items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             handleSearch();
           }}
         >
           <Input
-            aria-label={t<string>("configuration.ai.auditLog.model")}
+            label={t<string>("configuration.ai.auditLog.model")}
             placeholder={t<string>("configuration.ai.auditLog.searchPlaceholder")}
             type="search"
             value={keyword}
@@ -134,7 +131,10 @@ const AiAuditLogPage = () => {
         aria-label="audit log"
         classNames={{
           base: "bk-page-surface min-w-0 overflow-x-auto",
-          thead: logs.length ? undefined : "max-sm:sr-only",
+          table: "max-sm:table-fixed",
+          thead: "max-sm:sr-only",
+          tr: "max-sm:grid max-sm:grid-cols-2 max-sm:items-center max-sm:border-b max-sm:border-[var(--bk-line)] max-sm:p-2",
+          td: "max-sm:min-w-0 max-sm:break-words max-sm:px-1 max-sm:py-1",
         }}
       >
         <TableHeader>
@@ -172,6 +172,7 @@ const AiAuditLogPage = () => {
                   }
                 >
                   <span className="cursor-default">
+                    <span className="sm:hidden">{t("configuration.ai.auditLog.tokens")} </span>
                     {t("configuration.ai.auditLog.inputOutput", {
                       input: log.inputTokens.toLocaleString(),
                       output: log.outputTokens.toLocaleString(),
@@ -181,7 +182,7 @@ const AiAuditLogPage = () => {
               </TableCell>
               <TableCell>{formatDuration(log.durationMs)}</TableCell>
               <TableCell>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   <StatusChip status={log.status} />
                   {log.cacheHit && (
                     <Chip tone="accent">{t("configuration.ai.auditLog.cacheHit")}</Chip>
@@ -189,14 +190,14 @@ const AiAuditLogPage = () => {
                 </div>
                 {log.errorMessage && (
                   <Tooltip content={log.errorMessage}>
-                    <span className="text-xs text-danger cursor-default truncate max-w-[200px] block">
+                    <span className="text-xs text-danger cursor-default truncate max-w-full sm:max-w-[200px] block">
                       {log.errorMessage}
                     </span>
                   </Tooltip>
                 )}
               </TableCell>
               <TableCell>
-                <span className="text-default-400">{formatTime(log.createdAt)}</span>
+                <span className="text-[var(--bk-muted)]">{formatTime(log.createdAt)}</span>
               </TableCell>
               <TableCell>
                 <Button
@@ -221,103 +222,97 @@ const AiAuditLogPage = () => {
       )}
 
       {/* Detail Modal */}
-      <NextUiModal
-        isOpen={!!detailLog}
-        scrollBehavior="inside"
-        size="2xl"
+      <Modal
+        footer={<Button onPress={() => setDetailLog(null)}>{t("common.action.close")}</Button>}
+        size="lg"
+        title={t("configuration.ai.auditLog.detail")}
+        visible={!!detailLog}
         onClose={() => setDetailLog(null)}
       >
-        <ModalContent
-          data-bk-host
-          className="bk-root bk-workspace bk-dialog"
-          data-bk-density="standard"
-          data-bk-theme="app"
-        >
-          {detailLog && (
-            <>
-              <ModalHeader>{t("configuration.ai.auditLog.detail")}</ModalHeader>
-              <ModalBody className="pb-6">
-                <div className="flex flex-col gap-4">
-                  {/* Basic info */}
-                  <div className="grid grid-cols-1 gap-2 break-words text-sm sm:grid-cols-2">
-                    <div>
-                      <span className="text-default-400">
-                        {t("configuration.ai.auditLog.provider")}:{" "}
-                      </span>
-                      {getProviderLabel(detailLog.providerConfigId)}
-                    </div>
-                    <div>
-                      <span className="text-default-400">
-                        {t("configuration.ai.auditLog.model")}:{" "}
-                      </span>
-                      <span className="font-mono">{detailLog.modelId}</span>
-                    </div>
-                    <div>
-                      <span className="text-default-400">
-                        {t("configuration.ai.auditLog.feature")}:{" "}
-                      </span>
-                      {detailLog.feature
-                        ? t(`configuration.ai.feature.${detailLog.feature}`, detailLog.feature)
-                        : "-"}
-                    </div>
-                    <div>
-                      <span className="text-default-400">
-                        {t("configuration.ai.auditLog.duration")}:{" "}
-                      </span>
-                      {formatDuration(detailLog.durationMs)}
-                    </div>
-                    <div>
-                      <span className="text-default-400">
-                        {t("configuration.ai.auditLog.tokens")}:{" "}
-                      </span>
-                      {`${detailLog.inputTokens} / ${detailLog.outputTokens} (${detailLog.totalTokens})`}
-                    </div>
-                    <div>
-                      <span className="text-default-400">
-                        {t("configuration.ai.auditLog.time")}:{" "}
-                      </span>
-                      {formatTime(detailLog.createdAt)}
-                    </div>
-                  </div>
+        {detailLog && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusChip status={detailLog.status} />
+              {detailLog.cacheHit && (
+                <Chip tone="accent">{t("configuration.ai.auditLog.cacheHit")}</Chip>
+              )}
+            </div>
+            {/* Basic info */}
+            <div className="grid grid-cols-1 gap-2 break-words text-sm sm:grid-cols-2">
+              <div>
+                <span className="text-[var(--bk-muted)]">
+                  {t("configuration.ai.auditLog.provider")}:{" "}
+                </span>
+                {getProviderLabel(detailLog.providerConfigId)}
+              </div>
+              <div>
+                <span className="text-[var(--bk-muted)]">
+                  {t("configuration.ai.auditLog.model")}:{" "}
+                </span>
+                <span className="font-mono">{detailLog.modelId}</span>
+              </div>
+              <div>
+                <span className="text-[var(--bk-muted)]">
+                  {t("configuration.ai.auditLog.feature")}:{" "}
+                </span>
+                {detailLog.feature
+                  ? t(`configuration.ai.feature.${detailLog.feature}`, detailLog.feature)
+                  : "-"}
+              </div>
+              <div>
+                <span className="text-[var(--bk-muted)]">
+                  {t("configuration.ai.auditLog.duration")}:{" "}
+                </span>
+                {formatDuration(detailLog.durationMs)}
+              </div>
+              <div>
+                <span className="text-[var(--bk-muted)]">
+                  {t("configuration.ai.auditLog.tokens")}:{" "}
+                </span>
+                {`${detailLog.inputTokens} / ${detailLog.outputTokens} (${detailLog.totalTokens})`}
+              </div>
+              <div>
+                <span className="text-[var(--bk-muted)]">
+                  {t("configuration.ai.auditLog.time")}:{" "}
+                </span>
+                {formatTime(detailLog.createdAt)}
+              </div>
+            </div>
 
-                  {/* Request */}
-                  <div>
-                    <div className="text-sm font-medium mb-1">
-                      {t("configuration.ai.auditLog.request")}
-                    </div>
-                    <pre className="whitespace-pre-wrap break-all text-sm bg-default-100 rounded-lg p-3 max-h-[300px] overflow-auto">
-                      {detailLog.requestSummary || t<string>("configuration.ai.auditLog.noContent")}
-                    </pre>
-                  </div>
+            {/* Request */}
+            <div>
+              <div className="text-sm font-medium mb-1">
+                {t("configuration.ai.auditLog.request")}
+              </div>
+              <pre className="whitespace-pre-wrap break-all text-sm bg-[var(--bk-raised)] text-[var(--bk-ink)] rounded-lg p-3 max-h-[300px] overflow-auto">
+                {detailLog.requestSummary || t<string>("configuration.ai.auditLog.noContent")}
+              </pre>
+            </div>
 
-                  {/* Response */}
-                  <div>
-                    <div className="text-sm font-medium mb-1">
-                      {t("configuration.ai.auditLog.response")}
-                    </div>
-                    <pre className="whitespace-pre-wrap break-all text-sm bg-default-100 rounded-lg p-3 max-h-[300px] overflow-auto">
-                      {detailLog.responseSummary ||
-                        t<string>("configuration.ai.auditLog.noContent")}
-                    </pre>
-                  </div>
+            {/* Response */}
+            <div>
+              <div className="text-sm font-medium mb-1">
+                {t("configuration.ai.auditLog.response")}
+              </div>
+              <pre className="whitespace-pre-wrap break-all text-sm bg-[var(--bk-raised)] text-[var(--bk-ink)] rounded-lg p-3 max-h-[300px] overflow-auto">
+                {detailLog.responseSummary || t<string>("configuration.ai.auditLog.noContent")}
+              </pre>
+            </div>
 
-                  {/* Error */}
-                  {detailLog.errorMessage && (
-                    <div>
-                      <div className="text-sm font-medium mb-1 text-danger">
-                        {t("configuration.ai.auditLog.error")}
-                      </div>
-                      <pre className="whitespace-pre-wrap break-all text-sm bg-danger-50 rounded-lg p-3 max-h-[200px] overflow-auto">
-                        {detailLog.errorMessage}
-                      </pre>
-                    </div>
-                  )}
+            {/* Error */}
+            {detailLog.errorMessage && (
+              <div>
+                <div className="text-sm font-medium mb-1 text-danger">
+                  {t("configuration.ai.auditLog.error")}
                 </div>
-              </ModalBody>
-            </>
-          )}
-        </ModalContent>
-      </NextUiModal>
+                <pre className="whitespace-pre-wrap break-all text-sm bg-danger-50 rounded-lg p-3 max-h-[200px] overflow-auto">
+                  {detailLog.errorMessage}
+                </pre>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

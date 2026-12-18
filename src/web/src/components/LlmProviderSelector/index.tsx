@@ -3,8 +3,8 @@
 import type { BakabaseModulesAIModelsDbAiProviderDbModel } from "@/sdk/Api";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Select, SelectItem } from "@heroui/react";
 
+import { Select } from "@/components/bakaui-next/advanced/Select";
 import BApi from "@/sdk/BApi";
 import { AiProviderKindLabel } from "@/sdk/constants";
 
@@ -71,28 +71,19 @@ const LlmProviderSelector = ({
   size = "sm",
   className,
 }: LlmProviderSelectorProps) => {
-  const { providers } = useLlmProviders();
+  const { providers, getProviderLabel } = useLlmProviders();
 
   return (
-    <Select
-      isClearable
-      aria-label={ariaLabel}
-      className={className}
-      placeholder={placeholder}
-      selectedKeys={value !== undefined ? new Set([String(value)]) : new Set<string>()}
-      size={size}
-      onSelectionChange={(keys) => {
-        const key = Array.from(keys)[0];
-
-        onChange?.(key !== undefined ? Number(key) : undefined);
-      }}
-    >
-      {providers.map((p) => (
-        <SelectItem key={String(p.id)}>
-          {`${p.name} (${AiProviderKindLabel[p.kind] ?? ""})`}
-        </SelectItem>
-      ))}
-    </Select>
+    <div className={className} data-size={size}>
+      <Select
+        clearable
+        label={ariaLabel}
+        options={providers.map((p) => ({ value: String(p.id), label: getProviderLabel(p.id) }))}
+        placeholder={placeholder}
+        value={value !== undefined ? String(value) : ""}
+        onValueChange={(key) => onChange?.(key ? Number(key) : undefined)}
+      />
+    </div>
   );
 };
 

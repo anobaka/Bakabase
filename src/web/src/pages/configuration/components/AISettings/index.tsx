@@ -12,6 +12,12 @@ import AiProviderPanel from "@/components/AiProviderPanel";
 import AiFeaturePanel from "@/components/AiFeaturePanel";
 import ToolConfigPanel from "@/components/FloatingAssistantV2/components/ChatView/ToolConfigPanel";
 
+const sectionSlots = {
+  table: "max-sm:table-fixed",
+  tr: "max-sm:grid max-sm:grid-cols-1",
+  td: "max-sm:px-1",
+};
+
 const aiSettingsFeatures = [
   AiFeature.Default,
   AiFeature.Enhancer,
@@ -36,14 +42,16 @@ const AISettings = () => {
           <McpSettings />
         </div>
 
-        <Table removeWrapper className="mt-4">
+        <Table removeWrapper className="mt-4" classNames={sectionSlots}>
           <TableHeader>
-            <TableColumn width={200}>{t<string>("configuration.ai.tools.header")}</TableColumn>
-            <TableColumn>&nbsp;</TableColumn>
+            <TableColumn className="sm:w-[200px]">
+              {t<string>("configuration.ai.tools.header")}
+            </TableColumn>
+            <TableColumn className="max-sm:sr-only">&nbsp;</TableColumn>
           </TableHeader>
           <TableBody>
             <TableRow>
-              <TableCell>&nbsp;</TableCell>
+              <TableCell className="max-sm:sr-only">&nbsp;</TableCell>
               <TableCell>
                 <ToolConfigPanel hideTitle />
               </TableCell>
@@ -51,10 +59,12 @@ const AISettings = () => {
           </TableBody>
         </Table>
 
-        <Table removeWrapper className="mt-4">
+        <Table removeWrapper className="mt-4" classNames={sectionSlots}>
           <TableHeader>
-            <TableColumn width={200}>{t<string>("configuration.ai.cache.title")}</TableColumn>
-            <TableColumn>&nbsp;</TableColumn>
+            <TableColumn className="sm:w-[200px]">
+              {t<string>("configuration.ai.cache.title")}
+            </TableColumn>
+            <TableColumn className="max-sm:sr-only">&nbsp;</TableColumn>
           </TableHeader>
           <TableBody>
             <TableRow>
@@ -68,10 +78,12 @@ const AISettings = () => {
           </TableBody>
         </Table>
 
-        <Table removeWrapper className="mt-4">
+        <Table removeWrapper className="mt-4" classNames={sectionSlots}>
           <TableHeader>
-            <TableColumn width={200}>{t<string>("configuration.ai.quota.title")}</TableColumn>
-            <TableColumn>&nbsp;</TableColumn>
+            <TableColumn className="sm:w-[200px]">
+              {t<string>("configuration.ai.quota.title")}
+            </TableColumn>
+            <TableColumn className="max-sm:sr-only">&nbsp;</TableColumn>
           </TableHeader>
           <TableBody>
             <TableRow>

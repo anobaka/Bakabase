@@ -66,7 +66,7 @@ const AiUsagePage = () => {
 
   if (!summary || summary.totalCalls === 0) {
     return (
-      <div className="flex flex-col gap-4 p-4">
+      <div className="bk-page flex flex-col gap-4">
         {title}
         <p className="bk-page-surface px-4 py-12 text-center">
           {t("configuration.ai.usage.noData")}
@@ -85,7 +85,7 @@ const AiUsagePage = () => {
   ];
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 p-4">
+    <div className="bk-page flex min-w-0 flex-col gap-4">
       {title}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {metrics.map(([label, value]) => (
