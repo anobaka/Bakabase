@@ -17,7 +17,8 @@ import ToolConfigPanel from "./ToolConfigPanel";
 import { ChatStreamEventType } from "./types";
 import { sendChatMessageSSE } from "./sseHelper";
 
-import { Button, Divider, Popover, Tooltip } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Divider, Popover, Tooltip } from "@/components/bakaui";
 import { AiFeature, ResourceAdditionalItem } from "@/sdk/constants";
 import AiFeatureConfigShortcut from "@/components/AiFeatureConfigShortcut";
 import BApi from "@/sdk/BApi";
@@ -377,11 +378,9 @@ const ChatView: React.FC<Props> = ({ mode, onClose }) => {
         <div className="baka-chat-sidebar">
           <div className="baka-chat-sidebar-header">
             <span className="baka-chat-sidebar-title">{t("bakaChat.conversations.label")}</span>
-            <Button
-              isIconOnly
+            <Button intent="ghost" iconOnly
               aria-label={t("bakaChat.newConversation.label")}
               size="sm"
-              variant="light"
               onPress={handleNewConversation}
             >
               <AiOutlinePlusCircle style={{ fontSize: 22 }} />

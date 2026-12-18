@@ -1,12 +1,72 @@
-.chat-page {
-  height: calc(100vh - 16px);
+// Only the full-page chat adopts these tokens. The shared popover keeps its own dimensions.
+.bk-root .chat-page {
+  height: calc(100dvh - var(--bk-step-4));
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
   overflow: hidden;
-  background: var(--theme-block-background, #fff);
+  container: chat-page / inline-size;
+  --theme-text-subtle: var(--bk-muted);
+  --theme-color-warning: var(--bk-warning);
 
-  .dark & {
-    background: var(--theme-block-background, #1a1a2e);
+  .baka-chat-sidebar {
+    border-color: var(--bk-line);
+  }
+  .baka-chat-sidebar-header,
+  .baka-chat-header,
+  .baka-chat-input-area {
+    border-color: var(--bk-line);
+    padding: var(--bk-gap);
+  }
+  .baka-chat-sidebar-item {
+    border-radius: var(--bk-radius);
+
+    &:hover {
+      background: var(--bk-raised);
+    }
+    &.active {
+      background: var(--bk-selected);
+      color: var(--bk-accent);
+    }
+  }
+  .baka-chat-input {
+    min-width: 0;
+    border-radius: var(--bk-radius);
+    border-color: var(--bk-field-border);
+    color: var(--bk-ink);
+
+    &:focus {
+      border-color: var(--bk-focus);
+    }
+  }
+  .baka-chat-icon-btn {
+    color: var(--bk-text);
+  }
+  .baka-chat-send {
+    background: var(--bk-action);
+    color: var(--bk-action-ink);
+    border-radius: var(--bk-button-radius);
+  }
+  .baka-chat-msg-user .baka-chat-bubble {
+    background: var(--bk-selected);
+    color: var(--bk-ink);
+  }
+  .baka-chat-msg-assistant .baka-chat-bubble {
+    background: var(--bk-raised);
+    color: var(--bk-ink);
+  }
+
+  @container chat-page (max-width: 600px) {
+    .baka-chat-view-page {
+      flex-direction: column;
+    }
+    .baka-chat-sidebar {
+      width: 100%;
+      max-height: 30%;
+      border-right: none;
+      border-bottom: 1px solid var(--bk-line);
+    }
+    .baka-chat-main {
+      min-height: 0;
+    }
   }
 }

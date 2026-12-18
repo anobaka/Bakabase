@@ -11,6 +11,7 @@ import { AiProviderKindLabel } from "@/sdk/constants";
 type Provider = BakabaseModulesAIModelsDbAiProviderDbModel;
 
 interface LlmProviderSelectorProps {
+  "aria-label": string;
   value?: number;
   onChange?: (providerId: number | undefined) => void;
   placeholder?: string;
@@ -63,6 +64,7 @@ export function useLlmProviders() {
 }
 
 const LlmProviderSelector = ({
+  "aria-label": ariaLabel,
   value,
   onChange,
   placeholder,
@@ -74,6 +76,7 @@ const LlmProviderSelector = ({
   return (
     <Select
       isClearable
+      aria-label={ariaLabel}
       className={className}
       placeholder={placeholder}
       selectedKeys={value !== undefined ? new Set([String(value)]) : new Set<string>()}

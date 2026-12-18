@@ -13,15 +13,11 @@ import type {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Button,
-  Chip,
-  Input,
   Modal,
   ModalBody,
   ModalContent,
   ModalFooter,
   ModalHeader,
-  Switch,
   Table,
   TableBody,
   TableCell,
@@ -39,6 +35,8 @@ import {
   AiOutlinePlus,
 } from "react-icons/ai";
 
+import { PageHeader } from "@/components/bakaui-next/workspace";
+import { Button, Chip, Input, Switch } from "@/components/bakaui-next/base";
 import { Select, toast } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { FileSystemSelectorModal } from "@/components/FileSystemSelector";
@@ -435,21 +433,31 @@ const AigcConfigsPage = () => {
     : undefined;
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">{t<string>("aigc.configs.title")}</h1>
-        <div className="flex gap-2">
-          <Button startContent={<AiOutlineCloudUpload />} variant="flat" onPress={handleOpenImport}>
-            {t<string>("aigc.configs.import.button")}
-          </Button>
-          <Button color="primary" startContent={<AiOutlinePlus />} onPress={handleAdd}>
-            {t<string>("common.action.add")}
-          </Button>
-        </div>
-      </div>
-      <p className="text-sm text-default-500 leading-relaxed">{t<string>("aigc.configs.intro")}</p>
+    <div className="flex min-w-0 flex-col gap-4 p-4">
+      <PageHeader
+        actions={
+          <>
+            <Button startContent={<AiOutlineCloudUpload />} onPress={handleOpenImport}>
+              {t<string>("aigc.configs.import.button")}
+            </Button>
+            <Button intent="primary" startContent={<AiOutlinePlus />} onPress={handleAdd}>
+              {t<string>("common.action.add")}
+            </Button>
+          </>
+        }
+        description={t<string>("aigc.configs.intro")}
+        icon="ai"
+        title={t<string>("aigc.configs.title")}
+      />
 
-      <Table removeWrapper>
+      <Table
+        removeWrapper
+        aria-label={t<string>("aigc.configs.title")}
+        classNames={{
+          base: "bk-page-surface min-w-0 overflow-x-auto",
+          thead: views.length ? undefined : "max-sm:sr-only",
+        }}
+      >
         <TableHeader>
           <TableColumn>{t<string>("aigc.configs.name")}</TableColumn>
           <TableColumn>{t<string>("aigc.configs.provider")}</TableColumn>
@@ -464,28 +472,20 @@ const AigcConfigsPage = () => {
               <TableCell>{v.generator.name}</TableCell>
               <TableCell>{providerName(v.generator.providerId)}</TableCell>
               <TableCell>
-                <Chip size="sm" variant="flat">
-                  {tMediaType(v.generator.mediaType)}
-                </Chip>
+                <Chip>{tMediaType(v.generator.mediaType)}</Chip>
               </TableCell>
               <TableCell>
-                <Chip size="sm" variant="flat">
-                  {tResourceMode(v.generator.resourceMode)}
-                </Chip>
+                <Chip>{tResourceMode(v.generator.resourceMode)}</Chip>
               </TableCell>
               <TableCell>
                 <div className="flex items-center gap-2">
-                  <Chip
-                    color={v.generator.isEnabled ? "success" : "default"}
-                    size="sm"
-                    variant="dot"
-                  >
+                  <Chip tone={v.generator.isEnabled ? "success" : "neutral"}>
                     {v.generator.isEnabled
                       ? t<string>("common.enabled")
                       : t<string>("common.disabled")}
                   </Chip>
                   {v.propertyPresets.length > 0 && (
-                    <Chip size="sm" variant="flat">
+                    <Chip>
                       {t<string>("aigc.configs.presetCount", { count: v.propertyPresets.length })}
                     </Chip>
                   )}
@@ -494,22 +494,19 @@ const AigcConfigsPage = () => {
               <TableCell>
                 <div className="flex gap-2 flex-wrap">
                   <Button
-                    color="primary"
                     size="sm"
                     startContent={<AiOutlinePlayCircle />}
-                    variant="flat"
                     onPress={() => handleTrigger(v.generator)}
                   >
                     {t<string>("aigc.configs.run")}
                   </Button>
-                  <Button size="sm" variant="flat" onPress={() => handleEdit(v)}>
+                  <Button size="sm" onPress={() => handleEdit(v)}>
                     {t<string>("common.action.edit")}
                   </Button>
                   <Button
-                    color="danger"
+                    intent="danger"
                     size="sm"
                     startContent={<AiOutlineDelete />}
-                    variant="flat"
                     onPress={() => handleDelete(v.generator.id)}
                   >
                     {t<string>("common.action.delete")}
@@ -522,7 +519,12 @@ const AigcConfigsPage = () => {
       </Table>
 
       <Modal isOpen={isOpen} scrollBehavior="inside" size="3xl" onClose={onClose}>
-        <ModalContent>
+        <ModalContent
+          data-bk-host
+          className="bk-root bk-workspace bk-dialog"
+          data-bk-density="standard"
+          data-bk-theme="app"
+        >
           <ModalHeader>
             {isEditMode ? t<string>("aigc.configs.edit") : t<string>("aigc.configs.add")}
           </ModalHeader>
@@ -530,11 +532,10 @@ const AigcConfigsPage = () => {
             {editing && (
               <div className="flex flex-col gap-3">
                 {/* Row 1: Name + Provider */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Input
                     isRequired
                     label={t<string>("aigc.configs.name")}
-                    size="sm"
                     value={editing.name ?? ""}
                     onValueChange={(v) => setEditing({ ...editing, name: v })}
                   />
@@ -542,6 +543,7 @@ const AigcConfigsPage = () => {
                     isRequired
                     dataSource={providers.map((p) => ({ label: p.name, value: String(p.id) }))}
                     label={t<string>("aigc.configs.provider")}
+                    labelPlacement="outside-top"
                     selectedKeys={editing.providerId ? [String(editing.providerId)] : []}
                     size="sm"
                     onSelectionChange={(keys) => {
@@ -553,13 +555,14 @@ const AigcConfigsPage = () => {
                 </div>
 
                 {/* Row 2: Media Type + Resource Mode */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Select
                     dataSource={MEDIA_TYPES.map((k) => ({
                       label: tMediaType(k),
                       value: String(k),
                     }))}
                     label={t<string>("aigc.configs.mediaType")}
+                    labelPlacement="outside-top"
                     selectedKeys={editing.mediaType ? [String(editing.mediaType)] : []}
                     size="sm"
                     onSelectionChange={(keys) => {
@@ -575,6 +578,7 @@ const AigcConfigsPage = () => {
                     }))}
                     description={t<string>("aigc.configs.resourceModeHelp")}
                     label={t<string>("aigc.configs.resourceMode")}
+                    labelPlacement="outside-top"
                     selectedKeys={editing.resourceMode ? [String(editing.resourceMode)] : []}
                     size="sm"
                     onSelectionChange={(keys) => {
@@ -586,31 +590,26 @@ const AigcConfigsPage = () => {
                 </div>
 
                 {/* Row 3: Filename + flags */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Input
                     description={t<string>("aigc.configs.filenameTemplateHelp")}
                     label={t<string>("aigc.configs.filenameTemplate")}
-                    size="sm"
                     value={editing.filenameTemplate ?? ""}
                     onValueChange={(v) => setEditing({ ...editing, filenameTemplate: v })}
                   />
-                  <div className="flex items-center gap-6 pt-2">
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        isSelected={editing.isEnabled ?? true}
-                        size="sm"
-                        onValueChange={(v) => setEditing({ ...editing, isEnabled: v })}
-                      />
-                      <span className="text-sm">{t<string>("common.enabled")}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Switch
-                        isSelected={editing.allowDeletion ?? true}
-                        size="sm"
-                        onValueChange={(v) => setEditing({ ...editing, allowDeletion: v })}
-                      />
-                      <span className="text-sm">{t<string>("aigc.configs.allowDeletion")}</span>
-                    </div>
+                  <div className="bk-page-toolbar pt-2">
+                    <Switch
+                      isSelected={editing.isEnabled ?? true}
+                      onValueChange={(v) => setEditing({ ...editing, isEnabled: v })}
+                    >
+                      {t<string>("common.enabled")}
+                    </Switch>
+                    <Switch
+                      isSelected={editing.allowDeletion ?? true}
+                      onValueChange={(v) => setEditing({ ...editing, allowDeletion: v })}
+                    >
+                      {t<string>("aigc.configs.allowDeletion")}
+                    </Switch>
                   </div>
                 </div>
 
@@ -634,6 +633,7 @@ const AigcConfigsPage = () => {
                   <>
                     <Textarea
                       label={t<string>("aigc.configs.promptTemplate")}
+                      labelPlacement="outside-top"
                       minRows={2}
                       size="sm"
                       value={editing.promptTemplate ?? ""}
@@ -641,6 +641,7 @@ const AigcConfigsPage = () => {
                     />
                     <Textarea
                       label={t<string>("aigc.configs.negativePromptTemplate")}
+                      labelPlacement="outside-top"
                       minRows={2}
                       size="sm"
                       value={editing.negativePromptTemplate ?? ""}
@@ -681,10 +682,8 @@ const AigcConfigsPage = () => {
             )}
           </ModalBody>
           <ModalFooter>
-            <Button variant="flat" onPress={onClose}>
-              {t<string>("common.action.cancel")}
-            </Button>
-            <Button color="primary" onPress={handleSave}>
+            <Button onPress={onClose}>{t<string>("common.action.cancel")}</Button>
+            <Button intent="primary" onPress={handleSave}>
               {t<string>("common.action.save")}
             </Button>
           </ModalFooter>
@@ -693,7 +692,12 @@ const AigcConfigsPage = () => {
 
       {/* Import */}
       <Modal isOpen={isImportOpen} scrollBehavior="inside" size="2xl" onClose={onImportClose}>
-        <ModalContent>
+        <ModalContent
+          data-bk-host
+          className="bk-root bk-workspace bk-dialog"
+          data-bk-density="standard"
+          data-bk-theme="app"
+        >
           <ModalHeader>
             {t<string>(`aigc.configs.import.kind.${AiProviderKindLabel[importKind]}.title`)}
           </ModalHeader>
@@ -706,6 +710,7 @@ const AigcConfigsPage = () => {
                   value: String(k),
                 }))}
                 label={t<string>("aigc.configs.import.sourceLabel")}
+                labelPlacement="outside-top"
                 selectedKeys={[String(importKind)]}
                 size="sm"
                 onSelectionChange={(keys) => {
@@ -728,6 +733,7 @@ const AigcConfigsPage = () => {
                 label={t<string>(
                   `aigc.configs.import.kind.${AiProviderKindLabel[importKind]}.providerLabel`,
                 )}
+                labelPlacement="outside-top"
                 selectedKeys={importProviderId ? [String(importProviderId)] : []}
                 size="sm"
                 onSelectionChange={(keys) => {
@@ -737,14 +743,13 @@ const AigcConfigsPage = () => {
                 }}
               />
               <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
+                <div className="bk-page-toolbar justify-between">
                   <span className="text-xs text-default-500">
                     {t<string>("aigc.configs.import.pathsLabel")}
                   </span>
                   <Button
                     size="sm"
                     startContent={<AiOutlineFolderOpen />}
-                    variant="flat"
                     onPress={handlePickImportPaths}
                   >
                     {t<string>("aigc.configs.import.pickPaths")}
@@ -765,10 +770,10 @@ const AigcConfigsPage = () => {
                           {p}
                         </span>
                         <Button
-                          isIconOnly
-                          color="danger"
+                          iconOnly
+                          aria-label={t<string>("common.action.delete") + " " + p}
+                          intent="danger"
                           size="sm"
-                          variant="light"
                           onPress={() => handleRemoveImportPath(p)}
                         >
                           <AiOutlineDelete />
@@ -781,11 +786,9 @@ const AigcConfigsPage = () => {
             </div>
           </ModalBody>
           <ModalFooter>
-            <Button variant="flat" onPress={onImportClose}>
-              {t<string>("common.action.cancel")}
-            </Button>
+            <Button onPress={onImportClose}>{t<string>("common.action.cancel")}</Button>
             <Button
-              color="primary"
+              intent="primary"
               isDisabled={!importProviderId || importPaths.length === 0}
               isLoading={importInFlight}
               onPress={handleSubmitImport}
@@ -803,27 +806,36 @@ const AigcConfigsPage = () => {
         size="2xl"
         onClose={onImportResultClose}
       >
-        <ModalContent>
+        <ModalContent
+          data-bk-host
+          className="bk-root bk-workspace bk-dialog"
+          data-bk-density="standard"
+          data-bk-theme="app"
+        >
           <ModalHeader>{t<string>("aigc.configs.import.resultTitle")}</ModalHeader>
           <ModalBody>
             {importResult && (
               <div className="flex flex-col gap-3">
                 <div className="flex gap-3 flex-wrap">
-                  <Chip color="success" variant="flat">
+                  <Chip tone="success">
                     {t<string>("aigc.configs.import.imported", {
                       count: importResult.importedCount,
                     })}
                   </Chip>
-                  <Chip color="warning" variant="flat">
+                  <Chip tone="warning">
                     {t<string>("aigc.configs.import.skipped", { count: importResult.skippedCount })}
                   </Chip>
                   {importResult.failedCount > 0 && (
-                    <Chip color="danger" variant="flat">
+                    <Chip tone="danger">
                       {t<string>("aigc.configs.import.failed", { count: importResult.failedCount })}
                     </Chip>
                   )}
                 </div>
-                <Table removeWrapper aria-label="import-result">
+                <Table
+                  removeWrapper
+                  aria-label="import-result"
+                  classNames={{ base: "min-w-0 overflow-x-auto" }}
+                >
                   <TableHeader>
                     <TableColumn>{t<string>("aigc.configs.import.status")}</TableColumn>
                     <TableColumn>{t<string>("aigc.configs.import.path")}</TableColumn>
@@ -835,7 +847,7 @@ const AigcConfigsPage = () => {
                     ).map((it, idx) => (
                       <TableRow key={idx}>
                         <TableCell>
-                          <Chip color={importStatusColor(it.status)} size="sm" variant="flat">
+                          <Chip tone={importStatusColor(it.status)}>
                             {t<string>(
                               it.status === 4 && importResultKind != null
                                 ? `aigc.configs.import.kind.${AiProviderKindLabel[importResultKind]}.status.4`
@@ -859,7 +871,7 @@ const AigcConfigsPage = () => {
             )}
           </ModalBody>
           <ModalFooter>
-            <Button color="primary" onPress={onImportResultClose}>
+            <Button intent="primary" onPress={onImportResultClose}>
               {t<string>("common.action.close")}
             </Button>
           </ModalFooter>
@@ -871,7 +883,7 @@ const AigcConfigsPage = () => {
 
 const importStatusColor = (
   status: BakabaseModulesAIModelsInputAigcGeneratorComfyUIImportItemResult["status"],
-): "success" | "warning" | "danger" | "default" => {
+): "success" | "warning" | "danger" | "neutral" => {
   switch (status) {
     case 1:
       return "success"; // Imported
@@ -883,7 +895,7 @@ const importStatusColor = (
     case 5:
       return "danger"; // Failed
     default:
-      return "default";
+      return "neutral";
   }
 };
 

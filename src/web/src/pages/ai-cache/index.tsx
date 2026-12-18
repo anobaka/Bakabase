@@ -5,9 +5,6 @@ import type { BakabaseModulesAIModelsDbLlmCallCacheEntryDbModel } from "@/sdk/Ap
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Button,
-  Chip,
-  Input,
   Modal as NextUiModal,
   ModalBody,
   ModalContent,
@@ -22,8 +19,10 @@ import {
 } from "@heroui/react";
 import { AiOutlineDelete, AiOutlineEye } from "react-icons/ai";
 
+import { PageHeader } from "@/components/bakaui-next/workspace";
 import { Modal, toast } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
+import { Button, Chip, Input } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 import LlmProviderSelector, { useLlmProviders } from "@/components/LlmProviderSelector";
 import { millisecondsUntil, parseServerTime } from "@/core/serverTime";
@@ -132,39 +131,47 @@ const AiCachePage = () => {
   };
 
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="flex min-w-0 flex-col gap-4 p-4">
+      <PageHeader icon="ai" title={t("configuration.ai.cache.title")} />
       {/* Search & actions */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Input
-            className="min-w-[200px]"
-            placeholder={t<string>("configuration.ai.cache.searchPlaceholder")}
-            size="sm"
-            value={keyword}
-            onValueChange={setKeyword}
-          />
-          <LlmProviderSelector
-            placeholder={t<string>("configuration.ai.cache.allProviders")}
-            value={selectedProviderId}
-            onChange={setSelectedProviderId}
-          />
-          <span className="text-sm text-default-400 whitespace-nowrap">
-            {t("configuration.ai.cache.totalEntries", { count: filteredEntries.length })}
-          </span>
-        </div>
+      <div className="bk-page-toolbar">
+        <Input
+          aria-label={t<string>("configuration.ai.cache.searchPlaceholder")}
+          className="flex-[2_1_16rem]"
+          placeholder={t<string>("configuration.ai.cache.searchPlaceholder")}
+          type="search"
+          value={keyword}
+          onValueChange={setKeyword}
+        />
+        <LlmProviderSelector
+          aria-label={t<string>("configuration.ai.cache.filterProvider")}
+          className="min-w-0 flex-[1_1_14rem]"
+          placeholder={t<string>("configuration.ai.cache.allProviders")}
+          value={selectedProviderId}
+          onChange={setSelectedProviderId}
+        />
+        <Chip>{t("configuration.ai.cache.totalEntries", { count: filteredEntries.length })}</Chip>
         {allEntries.length > 0 && (
-          <Button color="danger" size="sm" variant="flat" onPress={handleClearAll}>
+          <Button intent="danger" size="sm" onPress={handleClearAll}>
             {t("configuration.ai.cache.clearAll")}
           </Button>
         )}
       </div>
 
       {/* Cache entries table */}
-      <Table removeWrapper aria-label="cache entries" size="sm">
+      <Table
+        removeWrapper
+        aria-busy={loading}
+        aria-label="cache entries"
+        classNames={{
+          base: "bk-page-surface min-w-0 overflow-x-auto",
+          thead: pagedEntries.length ? undefined : "max-sm:sr-only",
+        }}
+      >
         <TableHeader>
           <TableColumn>{t("configuration.ai.auditLog.provider")}</TableColumn>
           <TableColumn>{t("configuration.ai.auditLog.model")}</TableColumn>
-          <TableColumn>{t("configuration.ai.cache.hitCount", { count: "" })}</TableColumn>
+          <TableColumn>{t("configuration.ai.usage.cacheHits")}</TableColumn>
           <TableColumn>{t("common.label.createdAt")}</TableColumn>
           <TableColumn>{t("configuration.ai.cache.expiresAt")}</TableColumn>
           <TableColumn width={80}> </TableColumn>
@@ -186,27 +193,26 @@ const AiCachePage = () => {
                 <div className="flex items-center gap-1">
                   <span className="text-default-400">{formatTime(entry.expiresAt)}</span>
                   {isExpired(entry) && (
-                    <Chip color="warning" size="sm" variant="flat">
-                      {t("configuration.ai.cache.expired")}
-                    </Chip>
+                    <Chip tone="warning">{t("configuration.ai.cache.expired")}</Chip>
                   )}
                 </div>
               </TableCell>
               <TableCell>
                 <div className="flex items-center gap-0.5">
                   <Button
-                    isIconOnly
+                    iconOnly
+                    aria-label={t<string>("configuration.ai.cache.detail")}
+                    intent="ghost"
                     size="sm"
-                    variant="light"
                     onPress={() => setDetailEntry(entry)}
                   >
                     <AiOutlineEye className="text-lg" />
                   </Button>
                   <Button
-                    isIconOnly
-                    color="danger"
+                    iconOnly
+                    aria-label={t<string>("common.action.delete")}
+                    intent="danger"
                     size="sm"
-                    variant="light"
                     onPress={() => handleDelete(entry.id)}
                   >
                     <AiOutlineDelete className="text-lg" />
@@ -231,14 +237,19 @@ const AiCachePage = () => {
         size="2xl"
         onClose={() => setDetailEntry(null)}
       >
-        <ModalContent>
+        <ModalContent
+          data-bk-host
+          className="bk-root bk-workspace bk-dialog"
+          data-bk-density="standard"
+          data-bk-theme="app"
+        >
           {detailEntry && (
             <>
               <ModalHeader>{t("configuration.ai.cache.detail")}</ModalHeader>
               <ModalBody className="pb-6">
                 <div className="flex flex-col gap-4">
                   {/* Basic info */}
-                  <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="grid grid-cols-1 gap-2 break-words text-sm sm:grid-cols-2">
                     <div>
                       <span className="text-default-400">
                         {t("configuration.ai.auditLog.provider")}:{" "}
@@ -261,14 +272,14 @@ const AiCachePage = () => {
                       </span>
                       {formatTime(detailEntry.expiresAt)}
                       {isExpired(detailEntry) && (
-                        <Chip className="ml-1" color="warning" size="sm" variant="flat">
+                        <Chip className="ml-1" tone="warning">
                           {t("configuration.ai.cache.expired")}
                         </Chip>
                       )}
                     </div>
                     <div>
                       <span className="text-default-400">
-                        {t("configuration.ai.cache.hitCount", { count: "" })}:{" "}
+                        {t("configuration.ai.usage.cacheHits")}:{" "}
                       </span>
                       {detailEntry.hitCount}
                     </div>

@@ -5,7 +5,7 @@ import "./index.scss";
 
 const ChatPage: React.FC = () => {
   return (
-    <div className="chat-page">
+    <div className="chat-page bk-page-surface">
       <ChatView mode="page" />
     </div>
   );
