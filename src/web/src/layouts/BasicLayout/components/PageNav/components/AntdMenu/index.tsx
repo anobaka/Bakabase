@@ -1,26 +1,13 @@
 "use client";
 
 import type { KeyboardEvent } from "react";
-import type { IconType } from "react-icons";
 import type { NavigationMenuItem } from "./navigationLayout";
 import type { NavigationPage } from "./MenuSearch";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
-import {
-  LuBot,
-  LuChevronRight,
-  LuDatabase,
-  LuFolder,
-  LuGlobe2,
-  LuImage,
-  LuLibrary,
-  LuNetwork,
-  LuPanelLeft,
-  LuSettings2,
-  LuWrench,
-} from "react-icons/lu";
+import { LuChevronRight, LuFolder, LuPanelLeft } from "react-icons/lu";
 import clsx from "clsx";
 
 import { asideMenuConfig } from "./menuConfig";
@@ -28,21 +15,13 @@ import { buildVisibleNavigationMenu, mergeNavigationLayout } from "./navigationL
 import MenuSearch from "./MenuSearch";
 import styles from "./index.module.scss";
 
-import { Button, Popover, Tooltip } from "@/components/bakaui";
+import { Button, NavigationIcon } from "@/components/bakaui-next";
+import { Popover, Tooltip } from "@/components/bakaui";
 import DeprecatedChip from "@/components/Chips/DeprecatedChip";
 import { useIsPureClient, useRemoteAccessStore } from "@/stores/remoteAccess";
 import { useUiOptionsStore } from "@/stores/options";
 
-const navigationIcons: Record<string, IconType | undefined> = {
-  "menu.resource": LuImage,
-  "menu.mediaLibrary": LuLibrary,
-  "menu.data": LuDatabase,
-  "menu.otherPlatforms": LuGlobe2,
-  "federation.mode": LuNetwork,
-  "menu.tools": LuWrench,
-  "menu.ai": LuBot,
-  "menu.system": LuSettings2,
-};
+import { navigationIcons } from "./navigationIcons";
 
 function RowContent({
   item,
@@ -54,12 +33,13 @@ function RowContent({
   compact?: boolean;
 }) {
   const { t } = useTranslation();
-  const Icon =
-    navigationIcons[item.name] ?? item.icon ?? (item.kind === "directory" ? LuFolder : LuPanelLeft);
+  const icon = navigationIcons[item.name];
+  const Icon = item.icon ?? (item.kind === "directory" ? LuFolder : LuPanelLeft);
 
   return (
     <>
-      {root && <Icon aria-hidden className={styles.icon} />}
+      {root &&
+        (icon ? <NavigationIcon name={icon} /> : <Icon aria-hidden className={styles.icon} />)}
       {!compact && (
         <>
           <span className={clsx(styles.name, item.isDeprecated && "line-through")}>
@@ -219,14 +199,13 @@ export default function MainMenu({ collapsed = false }: { collapsed?: boolean })
     const isOpen = collapsed ? flyout === item.id : expanded.includes(item.id);
     const trigger = (
       <Button
-        disableRipple
         aria-expanded={isOpen}
         aria-label={item.label}
         className={clsx(styles.row, currentGroup === item.id && styles.ancestor)}
         data-nav-row=""
         size="sm"
         title={item.label}
-        variant="light"
+        intent="ghost"
         onKeyDown={keyNav}
         onPress={
           collapsed
@@ -247,6 +226,7 @@ export default function MainMenu({ collapsed = false }: { collapsed?: boolean })
       <div key={item.id} data-nav-group="">
         {collapsed ? (
           <Popover
+            classNames={{ content: styles.popover }}
             disableAnimation
             shouldCloseOnBlur
             placement="right-start"
@@ -262,7 +242,9 @@ export default function MainMenu({ collapsed = false }: { collapsed?: boolean })
                 }
               }}
               aria-label={item.label}
-              className={styles.flyout}
+              className={clsx("bk-root bk-workspace", styles.flyout)}
+              data-bk-theme="app"
+              data-bk-density="standard"
               data-nav-list=""
             >
               <div className={styles.flyoutTitle}>{item.label}</div>

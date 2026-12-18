@@ -64,6 +64,68 @@ test("count distinct consumers including aliases and direct paths, without type 
   assert.equal(r.overlap, 1);
 });
 
+test("track overlapping production imports by area and by original Next export", (t) => {
+  const { put, run } = fixture(t);
+  put(
+    "pages/media/main.tsx",
+    `
+    import { Button as Add, type InputProps } from "@/components/bakaui-next";
+    import { Button as Save, Chip } from "../../components/bakaui-next/base.tsx";
+    import { Example } from "@/components/bakaui";
+    import { Button } from "@heroui/button";
+  `,
+  );
+  put(
+    "pages/media/panel/index.tsx",
+    'import { Button } from "../../../components/bakaui-next/base";',
+  );
+  put(
+    "pages/other/index.tsx",
+    'import { BakaUIProvider as Root, useBakaUI } from "@/components/bakaui-next/provider";',
+  );
+  put("pages/other/child.tsx", 'import { Example } from "@/components/bakaui";');
+  put("components/Dialog.tsx", 'import * as UI from "./bakaui-next/advanced/index";');
+  put(
+    "pages/ignored.ts",
+    `
+    import type { BakaUIProviderProps } from "@/components/bakaui-next/provider";
+    import { type InputProps } from "@/components/bakaui-next/base";
+    import "@/components/bakaui-next/tokens.css";
+    import css from "@/components/bakaui-next/test.module.css";
+    import { Button } from "@/components/bakaui-next-fork";
+  `,
+  );
+  for (const path of [
+    "components/bakaui/helper.ts",
+    "components/bakaui-next/base.tsx",
+    "sdk/generated.ts",
+    "qa/mock.tsx",
+    "stories/Card.tsx",
+    "examples/Card.tsx",
+    "pages/Card.test.tsx",
+    "pages/Card.stories.tsx",
+    "pages/tests/Card.tsx",
+  ])
+    put(path, 'import { Button } from "@/components/bakaui-next/base";');
+  const result = run();
+  assert.equal(result.nextFiles, 4);
+  assert.equal(result.nextComponentFiles, 2);
+  assert.equal(result.nextContextOnly, 1);
+  assert.equal(result.distinctFiles, 5);
+  assert.equal(result.overlap, 1);
+  assert.deepEqual(result.nextExports, [
+    { name: "Button", files: 2 },
+    { name: "BakaUIProvider", files: 1 },
+    { name: "Chip", files: 1 },
+    { name: "useBakaUI", files: 1 },
+  ]);
+  assert.deepEqual(result.areas, [
+    { path: "pages/media", files: 2, legacy: 1, next: 2, hero: 1 },
+    { path: "pages/other", files: 2, legacy: 1, next: 1, hero: 0 },
+    { path: "components", files: 1, legacy: 0, next: 1, hero: 0 },
+  ]);
+});
+
 test("reject new modules and exports without implementation notes", (t) => {
   const { put, run, barrel } = fixture(t);
   put(barrel, 'export { Example } from "./components/Example"; export const Fresh = () => null;');

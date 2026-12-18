@@ -6,10 +6,13 @@ import { LuActivity, LuCpu, LuEyeOff, LuHardDrive, LuMemoryStick } from "react-i
 
 import { formatUsageBytes, formatUsageUpdatedAt } from "./formatUsage";
 
-import { Button, Modal, Popover } from "@/components/bakaui";
+import { Modal, Popover } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import BApi from "@/sdk/BApi";
 import { useUiOptionsStore } from "@/stores/options";
+
+import "./usage.css";
 
 export default function ResourceUsage({ collapsed }: { collapsed?: boolean }) {
   const { t } = useTranslation();
@@ -131,26 +134,23 @@ export default function ResourceUsage({ collapsed }: { collapsed?: boolean }) {
   return (
     <section aria-label={t("resourceUsage.title")} className="shrink-0">
       <Popover
+        classNames={{ content: "bk-nav-usage-float" }}
         placement={collapsed ? "right-end" : "top"}
         trigger={
           <Button
             aria-label={title}
-            className={
-              collapsed
-                ? "mx-auto flex h-8 w-8 min-w-8 text-default-600"
-                : "flex h-7 w-full min-w-0 justify-between gap-1 px-1 text-[10px] font-normal tabular-nums text-default-600"
-            }
-            isIconOnly={collapsed}
+            className="bk-nav-usage-trigger"
+            iconOnly={collapsed}
+            intent="ghost"
             size="sm"
             title={title}
-            variant="light"
           >
             {collapsed ? (
               <LuActivity aria-hidden size={16} />
             ) : unavailable ? (
               <>
                 <LuActivity aria-hidden size={13} />
-                <span className="mr-auto">{title}</span>
+                <span className="mr-auto truncate">{title}</span>
               </>
             ) : (
               metrics.map(({ label, value, Icon }) => (
@@ -163,25 +163,28 @@ export default function ResourceUsage({ collapsed }: { collapsed?: boolean }) {
           </Button>
         }
       >
-        <div className="w-60 max-w-full space-y-2 p-1.5 text-xs">
+        <div
+          className="bk-root bk-nav-usage w-60 max-w-full space-y-2 text-xs"
+          data-bk-density="compact"
+          data-bk-theme="app"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="font-medium">{title}</span>
             <Button
-              isIconOnly
+              iconOnly
               aria-label={t("resourceUsage.hide.label")}
-              className="h-6 w-6 min-w-6"
+              intent="ghost"
               isDisabled={hiding}
               isLoading={hiding}
               size="sm"
               title={t("resourceUsage.hide.label")}
-              variant="light"
               onPress={() => void hide()}
             >
               <LuEyeOff aria-hidden size={14} />
             </Button>
           </div>
           {metrics.map(({ label, value, hint, Icon }) => (
-            <div key={label}>
+            <div key={label} className="bk-nav-metric">
               <div className="flex items-center justify-between gap-3">
                 <span className="flex items-center gap-1.5">
                   <Icon aria-hidden size={13} />
@@ -189,7 +192,7 @@ export default function ResourceUsage({ collapsed }: { collapsed?: boolean }) {
                 </span>
                 <span className="tabular-nums">{value}</span>
               </div>
-              <div className="mt-0.5 text-default-500">{hint}</div>
+              <div className="bk-nav-metric-hint mt-0.5">{hint}</div>
             </div>
           ))}
         </div>

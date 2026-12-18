@@ -5,7 +5,15 @@ import { LuCheck, LuChevronRight, LuFolder, LuMonitor, LuRefreshCw } from "react
 
 import { artwork } from "./catalog";
 
-import { Button, Checkbox, Chip, Input, Switch, useBakaUI } from "@/components/bakaui-next";
+import {
+  Button,
+  NavigationIcon,
+  Checkbox,
+  Chip,
+  Input,
+  Switch,
+  useBakaUI,
+} from "@/components/bakaui-next";
 import { PathMark } from "@/components/bakaui-next/media";
 
 const copy = {
@@ -207,7 +215,7 @@ export function Ingest() {
               {saved[selected.id] !== marks[selected.id] && <Chip tone="warning">{t.pending}</Chip>}
             </div>
             <div className="bk-media-directory">
-              <img alt="" height={36} src={artwork("pixel/media.svg")} width={36} />
+              <NavigationIcon name="media" size={36} />
               <div>
                 <strong>{selected.name}</strong>
                 <small>

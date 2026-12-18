@@ -73,3 +73,11 @@ import { BakaUIProvider, Button } from "@/components/bakaui-next";
 主题和浮层容器由同一个 Provider 提供。组件内部用 `useBakaUI()` 读取当前实例。每个业务页面只需要一个根容器，多个主题的对比可以分别挂载。
 
 Keep one provider per themed area. Overlays follow that area's portal.
+
+## 应用中的复用 / Reuse in the application
+
+- 普通页面由 BasicLayout 提供主题和密度。一级标题优先复用 `PageHeader`，操作区支持自动换行。复杂页面可将 `bk-page-heading`、`bk-page-toolbar` 和 `bk-page-surface` 应用到已有节点，保留滚动容器和焦点引用。
+- 使用 `NavigationIcon` 时由菜单或按钮提供可访问名称。图标本身不朗读。搜索框和操作按钮支持键盘事件及前后内容插槽。
+- 跨组件库的样式映射仅在 `bk-workspace` 内生效。需要独立密度的弹层由调用方指定。组件盘点里的直接引用数按文件去重，仅继承主题的旧控件单独维护。
+
+BasicLayout supplies the page theme and density. Prefer `PageHeader` where an h1 and a wrapping action row fit. Keep existing scroll and focus anchors on complex pages. Label the control around decorative navigation icons. Keep the HeroUI color mapping inside the mixed workspace and honor explicit dialog density. The inventory counts direct imports by source file. Inheriting the palette does not count as adopting a component.

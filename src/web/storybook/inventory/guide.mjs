@@ -51,7 +51,7 @@ export const guide = [
     "Button",
     "light",
     "medium",
-    "转换两套尺寸名称，兼容 disabled 与 isDisabled，转发 ref。迁移时核对待处理状态、焦点和切角。",
+    "转换两套尺寸名称，兼容 disabled 与 isDisabled，转发 ref。工作区内显式主操作复用 Next 颜色，核对待处理状态与焦点。",
     "Maps two size vocabularies, forwards refs and handles disabled and isDisabled. Verify busy states, focus and clipped corners.",
   ),
   direct(
@@ -212,8 +212,8 @@ export const guide = [
     "Modal",
     "deep",
     "high",
-    "维护可见状态、尺寸映射、异步确认、焦点和说明关联。迁移前验证多步提交、报错、Esc 与嵌套弹层。",
-    "Manages visibility, sizing, async confirmation, focus and descriptions. Test multi-step submission, errors, Escape and nested overlays.",
+    "维护可见状态、尺寸映射、异步确认、焦点和说明关联。弹窗保留调用者指定的主题和密度，验证 Esc 与嵌套焦点。",
+    "Manages visibility, sizing, async confirmation, focus and descriptions. Preserve explicit portal density. Test errors, Escape and nested focus.",
     {
       symbols: [
         "Modal",
@@ -244,8 +244,8 @@ export const guide = [
     "Popover",
     "deep",
     "high",
-    "包装触发器和内容，独立控制 Esc 与外部点击关闭。测试挂载容器、失焦和嵌套场景。",
-    "Wraps trigger and content with separate Escape and outside-click controls. Test portal host, blur and nested behavior.",
+    "包装触发器和内容，独立控制 Esc 与外部点击关闭。内容区跟随应用主题，测试失焦与嵌套场景。",
+    "Wraps trigger and content with separate Escape and outside-click controls. Content follows the app theme. Test blur and nested behavior.",
     { symbols: ["Popover", "PopoverContent", "PopoverTrigger"] },
   ),
   direct(

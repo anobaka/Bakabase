@@ -1,0 +1,182 @@
+// The dialog is a body portal, separate from both the sidebar and the settings page.
+.bk-root.bk-nav-editor {
+  color: var(--bk-ink);
+  background: var(--bk-bg);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius-lg);
+  box-shadow: var(--bk-shadow);
+
+  .nav-editor-header,
+  .nav-editor-footer {
+    background: var(--bk-surface);
+    padding: var(--bk-step-4) var(--bk-step-5);
+  }
+
+  .nav-editor-header {
+    border-radius: var(--bk-radius-lg) var(--bk-radius-lg) 0 0;
+    border-bottom: 1px solid var(--bk-line);
+    font-size: var(--bk-title);
+    padding-inline-end: var(--bk-step-8);
+  }
+
+  .nav-editor-footer {
+    border-radius: 0 0 var(--bk-radius-lg) var(--bk-radius-lg);
+    border-top: 1px solid var(--bk-line);
+  }
+
+  .nav-editor-close,
+  .nav-editor-hint {
+    color: var(--bk-muted);
+  }
+
+  .nav-editor-body {
+    container: nav-editor / inline-size;
+    padding: var(--bk-step-4) var(--bk-step-5);
+  }
+
+  .nav-editor-intro .bk-btn {
+    color: var(--bk-violet);
+    background: var(--bk-tint);
+  }
+
+  .nav-editor-error {
+    background: color-mix(in srgb, var(--bk-danger) 12%, transparent);
+    color: var(--bk-danger);
+  }
+
+  .nav-editor-list {
+    padding: var(--bk-step-2);
+    border: 1px solid var(--bk-line);
+    border-radius: var(--bk-radius-lg);
+    background: var(--bk-surface);
+    scrollbar-color: var(--bk-track) transparent;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+
+  .nav-editor-directory {
+    border: 1px solid var(--bk-line);
+    background: var(--bk-bg);
+    border-radius: var(--bk-radius);
+    padding-block: var(--bk-step-1);
+
+    > .nav-editor-row .nav-editor-icon {
+      color: var(--bk-violet);
+    }
+  }
+
+  .nav-editor-children {
+    margin-inline-start: var(--bk-step-5);
+    padding-inline-start: var(--bk-step-1);
+    border-inline-start: 1px solid var(--bk-line);
+  }
+
+  .nav-editor-row {
+    display: flex;
+    align-items: center;
+    gap: var(--bk-step-2);
+    padding: var(--bk-step-1) var(--bk-step-2);
+    border-radius: var(--bk-radius);
+    color: var(--bk-text);
+
+    &:hover,
+    &:focus-within {
+      background: var(--bk-raised);
+    }
+  }
+
+  .nav-editor-grip,
+  .nav-editor-icon,
+  .nav-editor-actions .bk-btn {
+    color: var(--bk-muted);
+  }
+
+  .nav-editor-grip {
+    cursor: grab;
+    &:active {
+      cursor: grabbing;
+    }
+    &:disabled {
+      cursor: not-allowed;
+    }
+  }
+
+  .nav-editor-grip:hover:not(:disabled),
+  .nav-editor-actions .bk-btn:hover:not(:disabled) {
+    background: var(--bk-tint);
+    color: var(--bk-violet);
+  }
+
+  .nav-editor-grip:focus-visible,
+  .nav-editor-trigger:focus-visible,
+  .nav-editor-input:focus-within {
+    outline: 2px solid var(--bk-focus);
+    outline-offset: 1px;
+  }
+
+  .nav-editor-unavailable {
+    color: var(--bk-muted);
+    background: var(--bk-raised);
+    border-radius: var(--bk-radius-sm);
+  }
+
+  // Keep the capped native input and the required location selector.
+  .nav-editor-input,
+  .nav-editor-trigger {
+    background: var(--bk-surface);
+    color: var(--bk-ink);
+    border: 1px solid var(--bk-line);
+    border-radius: var(--bk-radius-sm);
+    box-shadow: none;
+
+    &:hover {
+      border-color: var(--bk-violet);
+    }
+  }
+
+  .nav-editor-input input {
+    color: var(--bk-ink);
+    outline: 0 solid transparent;
+  }
+
+  [data-invalid="true"] .nav-editor-input {
+    border-color: var(--bk-danger);
+  }
+
+  .nav-editor-row[data-hidden] {
+    color: var(--bk-muted);
+    .nav-editor-input input {
+      color: var(--bk-muted);
+    }
+    .nav-editor-actions .bk-btn:first-child {
+      color: var(--bk-violet);
+    }
+  }
+
+  @container nav-editor (max-width: 510px) {
+    .nav-editor-intro {
+      flex-wrap: wrap;
+    }
+    .nav-editor-children {
+      margin-inline-start: var(--bk-step-2);
+    }
+
+    // On small screens keep all controls reachable without sacrificing the name.
+    .nav-editor-row {
+      display: grid;
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+      gap: var(--bk-step-1);
+    }
+    .nav-editor-name {
+      grid-column: 3 / -1;
+    }
+    .nav-editor-actions {
+      grid-column: 4;
+    }
+    .nav-editor-location {
+      grid-column: 1 / 4;
+      min-width: 0;
+      width: 100%;
+    }
+  }
+}

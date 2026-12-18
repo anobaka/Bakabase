@@ -8,6 +8,7 @@ import { guide } from "./guide.mjs";
 
 const web = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const legacy = "components/bakaui";
+const next = "components/bakaui-next";
 const moduleId = "virtual:bakaui-inventory";
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -21,9 +22,11 @@ function codeFiles(root) {
     .filter(
       (file) =>
         /\.[jt]sx?$/.test(file) &&
-        !/(^|\/)(__tests__|sdk|tests?|__mocks__|bakaui-next)\/|\.(test|stories|spec|d)\./.test(
+        !file.startsWith(next + "/") &&
+        !/(^|\/)(__tests__|sdk|tests?|__mocks__|__fixtures__|qa|storybook|stories|examples?|demos?|fixtures?)\//.test(
           file,
-        ),
+        ) &&
+        !/\.(test|stories|story|example|demo|spec|d)\./.test(file),
     );
 }
 
@@ -173,8 +176,23 @@ function review(files, notes) {
   return data;
 }
 
-// Count distinct production TS/JS files per runtime import. A consumer can
-// import both APIs. These sets must not be treated as disjoint populations.
+// Partition by source directory, never by inferred route or provider ancestry.
+// Each file contributes at most once per library, even when it mixes APIs.
+function byDirectory(legacyFiles, nextFiles, heroFiles) {
+  const groups = new Map();
+  for (const file of new Set([...legacyFiles, ...nextFiles, ...heroFiles])) {
+    const [folder, child, leaf] = file.split("/");
+    const path = folder === "pages" && leaf ? "pages/" + child : child ? folder : ".";
+    if (!groups.has(path)) groups.set(path, { path, files: 0, legacy: 0, next: 0, hero: 0 });
+    const row = groups.get(path);
+    row.files++;
+    if (legacyFiles.has(file)) row.legacy++;
+    if (nextFiles.has(file)) row.next++;
+    if (heroFiles.has(file)) row.hero++;
+  }
+  return [...groups.values()].sort((a, b) => b.files - a.files || compare(a.path, b.path));
+}
+
 export function inventory(root = web, notes = guide) {
   const source = resolve(root, "src");
   const directories = readdirSync(resolve(source, legacy, "components"), { withFileTypes: true })
@@ -189,6 +207,10 @@ export function inventory(root = web, notes = guide) {
   }
   const components = review(files, notes);
   const consumers = new Set(),
+    nextConsumers = new Set(),
+    nextComponents = new Set(),
+    nextUnspecified = new Set(),
+    nextUsage = new Map(),
     directHero = new Set(),
     directAnt = new Set();
   const usage = new Map(components.map((r) => [r.name, new Set()]));
@@ -204,6 +226,20 @@ export function inventory(root = web, notes = guide) {
       }
       if (spec === "antd" || spec.startsWith("antd/")) directAnt.add(file);
       const origin = spec.replace(/\.[jt]sx?$/, "").replace(/\/index$/, "");
+      if (origin === next || origin.startsWith(next + "/")) {
+        if (/\.(css|less|sass|scss|svg|json)(\?|$)/.test(origin)) continue;
+        nextConsumers.add(file);
+        // Keep namespace imports in the file totals without guessing which
+        // components they use. The breakdown only includes named bindings.
+        if (symbol === "*" || symbol === "default") {
+          nextUnspecified.add(file);
+          continue;
+        }
+        if (!nextUsage.has(symbol)) nextUsage.set(symbol, new Set());
+        nextUsage.get(symbol).add(file);
+        if (symbol !== "BakaUIProvider" && symbol !== "useBakaUI") nextComponents.add(file);
+        continue;
+      }
       if (origin !== legacy && !origin.startsWith(legacy + "/")) continue;
       consumers.add(file);
       if (origin === legacy) usage.get(symbol)?.add(file);
@@ -222,10 +258,21 @@ export function inventory(root = web, notes = guide) {
     row.consumers = usage.get(row.name).size;
     row.heroConsumers = heroUsage.get(row.name)?.size ?? 0;
   }
+  const areas = byDirectory(consumers, nextConsumers, directHero);
   return {
     components: components.sort((a, b) => b.consumers - a.consumers || compare(a.name, b.name)),
     modules: directories.length,
     bakauiFiles: consumers.size,
+    nextFiles: nextConsumers.size,
+    nextComponentFiles: nextComponents.size,
+    nextContextOnly: [...nextConsumers].filter(
+      (file) => !nextComponents.has(file) && !nextUnspecified.has(file),
+    ).length,
+    nextExports: [...nextUsage]
+      .map(([name, set]) => ({ name, files: set.size }))
+      .sort((a, b) => b.files - a.files || compare(a.name, b.name)),
+    areas,
+    distinctFiles: areas.reduce((total, row) => total + row.files, 0),
     heroFiles: directHero.size,
     antFiles: directAnt.size,
     overlap: [...consumers].filter((file) => directHero.has(file)).length,
@@ -246,6 +293,12 @@ export function inventoryPlugin() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { components, ...summary } = inventory();
-  process.stdout.write(JSON.stringify({ ...summary, exports: components.length }) + "\n");
+  const { components, areas, ...summary } = inventory();
+  process.stdout.write(
+    JSON.stringify({
+      ...summary,
+      exports: components.length,
+      ...(process.argv.includes("--areas") && { areas }),
+    }) + "\n",
+  );
 }

@@ -13,6 +13,24 @@ type Implementation = {
 const base = "base.tsx";
 
 export const implementations = {
+  NavigationIcon: {
+    source: "workspace.tsx",
+    strategy: "custom",
+    uses: "SVG · img",
+    note: [
+      "导航、搜索和页头共用品牌图标。图标仅作装饰，紧凑模式由外层控件提供名称。",
+      "Local decorative artwork for navigation, search and headers. Label the parent control in compact mode.",
+    ],
+  },
+  PageHeader: {
+    source: "workspace.tsx",
+    strategy: "compound",
+    uses: "NavigationIcon · header · h1",
+    note: [
+      "标题与操作区可自然换行。用于有一级标题的页面，现有复杂工具栏可以只复用布局样式。",
+      "Wraps the title and actions independently. Use for a page with an h1. Existing complex toolbars can reuse just the layout styles.",
+    ],
+  },
   BakaUIProvider: {
     source: "provider.tsx",
     strategy: "adapter",

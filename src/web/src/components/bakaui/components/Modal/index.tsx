@@ -85,7 +85,9 @@ const Modal = (props: ModalProps) => {
 
   const autoFocused = useRef(false);
 
-  let classNameParts: string[] = [];
+  // An explicit scope (for example the compact file inspector) owns its theme and density.
+  const hasScope = classNameProp?.split(/\s+/).includes("bk-root");
+  const classNameParts: string[] = hasScope ? [] : ["bk-root", "bk-workspace", "bk-dialog"];
 
   switch (sizeProp) {
     case "5xl":
@@ -264,6 +266,9 @@ const Modal = (props: ModalProps) => {
         }
         domRef.current = r;
       }}
+      data-bk-density="standard"
+      data-bk-host=""
+      data-bk-theme="app"
       {...restProps}
       className={className}
       classNames={classNames}

@@ -8,7 +8,8 @@ import { AiOutlineQuestionCircle } from "react-icons/ai";
 
 import HelpCenterModal from "./HelpCenterModal";
 
-import { Button, Tooltip } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Tooltip } from "@/components/bakaui";
 
 export interface HelpCenterButtonProps extends HelpTarget {
   /** When set, renders a labelled button instead of the icon-only "?" button. */
@@ -37,7 +38,7 @@ const HelpCenterButton = ({
       className={className}
       size={size}
       startContent={<AiOutlineQuestionCircle className="text-base" />}
-      variant="light"
+      intent="ghost"
       onPress={() => setVisible(true)}
     >
       {label}
@@ -45,11 +46,11 @@ const HelpCenterButton = ({
   ) : (
     <Tooltip content={t("helpCenter.button.tooltip")}>
       <Button
-        isIconOnly
+        iconOnly
         aria-label={t("helpCenter.button.tooltip")}
         className={className}
         size={size}
-        variant="light"
+        intent="ghost"
         onPress={() => setVisible(true)}
       >
         <AiOutlineQuestionCircle className="text-lg text-default-500" />

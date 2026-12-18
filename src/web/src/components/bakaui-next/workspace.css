@@ -1,0 +1,100 @@
+/* Shared layout primitives can also be applied to existing structural nodes
+   without replacing their refs, scroll boundaries or heading levels. */
+.bk-root .bk-page-heading {
+  font-size: var(--bk-title);
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--bk-ink);
+}
+.bk-root .bk-page-toolbar,
+.bk-root .bk-page-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--bk-gap);
+}
+.bk-root .bk-page-header {
+  justify-content: space-between;
+}
+.bk-root .bk-page-identity {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bk-root .bk-page-identity .bk-page-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--bk-step-2);
+  margin: 0;
+}
+.bk-root .bk-page-eyebrow {
+  font-size: var(--bk-caption);
+  color: var(--bk-violet);
+  font-weight: 600;
+  margin-bottom: var(--bk-step-1);
+}
+.bk-root .bk-page-description {
+  margin-top: var(--bk-step-1);
+  font-size: var(--bk-body);
+  color: var(--bk-muted);
+}
+.bk-root .bk-page-surface {
+  background: var(--bk-surface);
+  color: var(--bk-text);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius-lg);
+}
+.bk-root .bk-nav-icon {
+  flex: none;
+  display: inline-block;
+  image-rendering: pixelated;
+}
+
+/* Only the mixed workspace and opted-in dialogs. HeroUI requires HSL
+   channels for alpha modifiers. Keep its status and public slot behavior. */
+.bk-root.bk-workspace {
+  --heroui-background: var(--bk-bg-hsl);
+  --heroui-foreground: var(--bk-ink-hsl);
+  --heroui-content1: var(--bk-surface-hsl);
+  --heroui-content2: var(--bk-raised-hsl);
+  --heroui-content3: var(--bk-line-hsl);
+  --heroui-content4: var(--bk-track-hsl);
+  --heroui-default: var(--bk-line-hsl);
+  --heroui-default-50: var(--bk-surface-hsl);
+  --heroui-default-100: var(--bk-raised-hsl);
+  --heroui-default-200: var(--bk-line-hsl);
+  --heroui-default-300: var(--bk-track-hsl);
+  --heroui-default-500: var(--bk-muted-hsl);
+  --heroui-default-600: var(--bk-text-hsl);
+  --heroui-default-700: var(--bk-text-hsl);
+  --heroui-default-800: var(--bk-ink-hsl);
+  --heroui-default-900: var(--bk-ink-hsl);
+  --heroui-divider: var(--bk-line-hsl);
+  --heroui-focus: var(--bk-focus-hsl);
+  --heroui-primary: var(--bk-violet-hsl);
+  --heroui-primary-50: var(--bk-tint-hsl);
+  --heroui-primary-100: var(--bk-tint-hsl);
+  --heroui-primary-500: var(--bk-violet-hsl);
+  --heroui-primary-600: var(--bk-violet-hsl);
+  --heroui-primary-700: var(--bk-violet-hsl);
+  --heroui-primary-foreground: var(--bk-bg-hsl);
+}
+.bk-root.bk-workspace.bk-float {
+  background-color: var(--bk-overlay);
+  color: var(--bk-ink);
+}
+.bk-root.bk-workspace.bk-dialog {
+  color: var(--bk-ink);
+  background-color: var(--bk-overlay);
+  border: 1px solid var(--bk-line);
+  box-shadow: var(--bk-shadow);
+}
+.bk-workspace :where([data-bk-action="primary"]) {
+  background-color: var(--bk-action);
+  color: var(--bk-action-ink);
+  font-weight: 600;
+  border-radius: var(--bk-button-radius);
+}
+.bk-workspace :where([data-bk-action="primary"][data-hover="true"]) {
+  background-color: var(--bk-action-hover);
+}

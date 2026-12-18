@@ -30,6 +30,8 @@ import { ClientMode, ManagedServerState, ManagedServerStateLabel } from "@/sdk/c
 import { useRemoteAccessStore } from "@/stores/remoteAccess";
 import { Dropdown, DropdownItem, DropdownMenu, DropdownTrigger } from "@/components/bakaui";
 
+import "./switcher.css";
+
 export interface SwitcherEntry {
   id: string;
   name: string;
@@ -87,7 +89,7 @@ const ServerSwitcher: React.FC<BrandProps> = ({ collapsed, isDarkMode }) => {
 const BrandLink: React.FC<BrandProps> = ({ collapsed, isDarkMode }) => (
   <Link
     aria-label="Bakabase"
-    className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+    className="bk-nav-brand block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
     to="/"
   >
     <BakabaseLogo
@@ -361,6 +363,7 @@ export const SwitcherView: React.FC<{
     >
       <Dropdown
         disableAnimation
+        classNames={{ content: "bk-nav-switcher-float" }}
         closeOnSelect={false}
         isOpen={open}
         placement={collapsed ? "right-start" : "bottom-start"}
@@ -376,9 +379,10 @@ export const SwitcherView: React.FC<{
         <DropdownTrigger>
           <button
             aria-label={t("federation.switcher.label", { name: label })}
-            className={`flex min-w-0 items-center rounded-lg text-left outline-none transition hover:bg-default-100 focus-visible:ring-2 focus-visible:ring-primary/50 ${
+            className={`bk-device-switch flex min-w-0 items-center rounded-lg text-left outline-none transition hover:bg-default-100 focus-visible:ring-2 focus-visible:ring-primary/50 ${
               collapsed ? "h-9 w-9 justify-center" : "flex-1 gap-2 px-2 py-1"
             } ${managing ? "bg-warning/10 text-warning-700 ring-1 ring-warning/50 dark:text-warning" : ""}`}
+            data-managing={managing || undefined}
             title={label}
             type="button"
           >
@@ -420,15 +424,21 @@ export const SwitcherView: React.FC<{
               )}
             </>
           }
-          className="w-64 font-sans text-left"
+          className="bk-root bk-nav-servers w-64 font-sans text-left"
+          data-bk-density="standard"
+          data-bk-theme="app"
           disabledKeys={
             busy
               ? [...entries.map((entry) => entry.id), "retry", "manage", "mapping", "configuration"]
               : []
           }
-          itemClasses={{ base: "px-2 py-2", title: "w-full min-w-0" }}
+          itemClasses={{
+            base: "bk-switcher-item px-2 py-2",
+            title: "w-full min-w-0",
+            description: "bk-switcher-hint",
+          }}
           topContent={
-            <div className="px-2 pt-1.5 pb-1 text-xs text-default-500">
+            <div className="bk-switcher-hint px-2 pt-1.5 pb-1 text-xs text-default-500">
               {collapsed && <p className="truncate pb-1 font-medium">{label}</p>}
               {t("federation.switcher.switchTo")}
             </div>
@@ -462,14 +472,14 @@ export const SwitcherView: React.FC<{
                       <AiOutlineDesktop className="h-4 w-4" />
                     ) : (
                       <span
-                        className={`h-2 w-2 rounded-full ${stateDotClass[dotState(entry.state)]}`}
+                        className={`bk-device-state h-2 w-2 rounded-full ${stateDotClass[dotState(entry.state)]}`}
                         data-state={ManagedServerStateLabel[dotState(entry.state)]}
                         data-testid="server-state-dot"
                       />
                     )}
                   </span>
                   <span className="min-w-0 truncate">{entry.name}</span>
-                  <span className="text-xs text-default-400">
+                  <span className="bk-switcher-hint text-xs text-default-400">
                     {busyId === entry.id
                       ? t("federation.switcher.opening")
                       : entry.isLocal
@@ -479,20 +489,22 @@ export const SwitcherView: React.FC<{
                           : null}
                   </span>
                   <span aria-hidden className="flex h-4 w-4 items-center justify-center">
-                    {entry.isCurrent && <AiOutlineCheck className="h-4 w-4 text-primary" />}
+                    {entry.isCurrent && (
+                      <AiOutlineCheck className="bk-switcher-check h-4 w-4 text-primary" />
+                    )}
                   </span>
                 </span>
               </DropdownItem>
             )),
             listError ? (
-              <DropdownItem key="retry" className="text-primary">
+              <DropdownItem key="retry" className="bk-switcher-retry text-primary">
                 {t("federation.retry")}
               </DropdownItem>
             ) : null,
             onPathMapping ? (
               <DropdownItem
                 key="mapping"
-                className="mt-1 border-t border-default-200 rounded-t-none"
+                className="bk-switcher-separator mt-1 border-t border-default-200 rounded-t-none"
                 description={t("federation.switcher.pathMappingDescription", { name: currentName })}
               >
                 {t("menu.client.pathMapping")}
@@ -505,7 +517,7 @@ export const SwitcherView: React.FC<{
             ) : null,
             <DropdownItem
               key="manage"
-              className="mt-1 border-t border-default-200 rounded-t-none"
+              className="bk-switcher-separator mt-1 border-t border-default-200 rounded-t-none"
               textValue={t("federation.switcher.manageDevices")}
             >
               <span className="grid grid-cols-[1rem_minmax(0,1fr)] items-center gap-2">

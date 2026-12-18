@@ -10,13 +10,16 @@ import {
 } from "@ant-design/icons";
 
 import { describeUpdateError } from "@/utils/describeUpdateError";
-import { Button, Progress, Spinner, Tooltip } from "@/components/bakaui";
+import { Progress, Spinner, Tooltip } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 import { useChangelogModal } from "@/components/Changelog";
 import { useAppVersionCheck } from "@/stores/appVersionChecks";
 import { UpdaterStatus } from "@/sdk/constants";
 import { startAppUpdate, useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 import { useIsPureClient, useIsRemoteClient, useRemoteAccessStore } from "@/stores/remoteAccess";
 import { useRemoteServerUpdateRestart, useUpdateRestart } from "@/components/UpdateRestart";
+
+import "./updates.css";
 
 export type AppUpdateBannerViewState =
   | { kind: "checking" }
@@ -38,10 +41,9 @@ interface ViewProps {
   onShowChangelog?: () => void;
 }
 
-// Mirrors HeroUI `Button size="sm" variant="bordered"` so the checking and
-// downloading states sit at the same visual weight as the action buttons.
+// Keep progress and action rows aligned in both sidebar widths.
 const buttonLikeBase =
-  "min-h-8 px-3 py-1 rounded-lg border border-default-200 dark:border-default-100 bg-transparent text-xs text-foreground-500 flex items-center box-border";
+  "bk-update-status min-h-8 px-3 py-1 rounded-lg border border-default-200 dark:border-default-100 bg-transparent text-xs text-foreground-500 flex items-center box-border";
 
 export const AppUpdateBannerView: React.FC<ViewProps> = ({
   collapsed,
@@ -58,8 +60,8 @@ export const AppUpdateBannerView: React.FC<ViewProps> = ({
 
   if (state.kind === "hidden") return null;
 
-  const wrapperClass = `flex flex-col gap-1.5 ${collapsed ? "px-2 py-1.5 items-center" : "px-3 py-1.5"}`;
-  const labelClass = "text-xs text-foreground-500 truncate whitespace-nowrap";
+  const wrapperClass = `bk-nav-updates flex flex-col gap-1.5 ${collapsed ? "px-2 py-1.5 items-center" : "px-3 py-1.5"}`;
+  const labelClass = "bk-update-label text-xs truncate whitespace-nowrap";
 
   // One shape for every state: the primary action fills the row beside a single
   // trailing icon button. Collapsed, the pair stacks instead.
@@ -81,10 +83,10 @@ export const AppUpdateBannerView: React.FC<ViewProps> = ({
       primary,
       <Tooltip content={changelogLabel} placement="right">
         <Button
-          isIconOnly
+          iconOnly
           aria-label={changelogLabel}
+          intent="ghost"
           size="sm"
-          variant="light"
           onPress={onShowChangelog}
         >
           <FileTextOutlined />
@@ -121,12 +123,11 @@ export const AppUpdateBannerView: React.FC<ViewProps> = ({
           <Tooltip content={restartLabel} isDisabled={!collapsed} placement="right">
             <Button
               aria-label={restartLabel}
-              color="primary"
-              fullWidth={!collapsed}
+              className="bk-update-action"
+              iconOnly={collapsed}
+              intent="primary"
               isDisabled={restarting}
-              isIconOnly={collapsed}
               size="sm"
-              variant="flat"
               onPress={onRestart}
             >
               {remoteRestarting ? <Spinner size="sm" /> : <PoweroffOutlined />}
@@ -135,7 +136,7 @@ export const AppUpdateBannerView: React.FC<ViewProps> = ({
           </Tooltip>,
         )}
         {restartUnconfirmed && !collapsed && (
-          <span className="text-xs text-warning-500">
+          <span className="bk-update-delayed text-xs text-warning-500">
             {t<string>("appUpdate.serverRestartUnconfirmed")}
           </span>
         )}
@@ -158,11 +159,10 @@ export const AppUpdateBannerView: React.FC<ViewProps> = ({
           <Tooltip className="max-w-[320px]" content={tooltipContent} placement="right">
             <Button
               aria-label={t<string>("appUpdate.clickToRetry")}
-              color="danger"
-              fullWidth={!collapsed}
-              isIconOnly={collapsed}
+              className="bk-update-action"
+              iconOnly={collapsed}
+              intent="danger"
               size="sm"
-              variant="flat"
               onPress={onRetry}
             >
               <WarningOutlined />
@@ -173,10 +173,10 @@ export const AppUpdateBannerView: React.FC<ViewProps> = ({
           </Tooltip>,
           <Tooltip content={t<string>("appUpdate.dismiss")} placement="right">
             <Button
-              isIconOnly
+              iconOnly
               aria-label={t<string>("appUpdate.dismiss")}
+              intent="ghost"
               size="sm"
-              variant="light"
               onPress={onDismiss}
             >
               <CloseOutlined />
@@ -186,7 +186,7 @@ export const AppUpdateBannerView: React.FC<ViewProps> = ({
         {/* Expanded sidebar previously showed nothing at all — the cause was only
             reachable by hovering while collapsed. */}
         {!collapsed && explanation && (
-          <div className="text-[11px] leading-snug text-foreground-500 break-words">
+          <div className="bk-update-explanation text-[11px] leading-snug text-foreground-500 break-words">
             {explanation}
           </div>
         )}
@@ -214,7 +214,8 @@ export const AppUpdateBannerView: React.FC<ViewProps> = ({
             )}
             <Progress
               aria-label="downloading"
-              className={collapsed ? "w-11" : "w-full"}
+              className={collapsed ? "w-7" : "w-full"}
+              classNames={{ track: "bk-update-track", indicator: "bk-update-fill" }}
               isIndeterminate={state.percentage === undefined}
               size="sm"
               value={state.percentage}

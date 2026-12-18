@@ -16,53 +16,56 @@
   scrollbar-width: thin;
 }
 
-.row.row,
-.result.result,
-.searchTrigger.searchTrigger {
+:global(.bk-root) [data-nav-list] .row,
+.flyout[data-nav-list] .row,
+.palette .results .result,
+:global(.bk-root) .container .searchTrigger {
   display: flex;
   justify-content: flex-start;
   align-items: center;
   min-width: 0;
+  border: 0;
   text-align: start;
   text-decoration: none;
   box-shadow: none;
-  color: hsl(var(--heroui-default-700));
+  color: var(--bk-text);
   font-weight: 400;
 
   &:focus-visible,
   &[data-focus-visible="true"] {
-    outline: 2px solid hsl(var(--heroui-focus));
+    outline: 2px solid var(--bk-focus);
     outline-offset: -2px;
   }
 
   &:hover,
   &[data-hover="true"] {
     opacity: 1;
-    background: hsl(var(--heroui-default-200) / 0.65);
+    background: var(--bk-raised);
   }
 }
 
-.row.row {
+:global(.bk-root) [data-nav-list] .row,
+.flyout[data-nav-list] .row {
   position: relative;
   width: 100%;
   min-height: 0;
-  height: 36px;
+  height: 40px;
   gap: 10px;
   padding: 0 9px;
   margin-bottom: 2px;
-  border-radius: 6px;
-  font-size: 13px;
+  border-radius: var(--bk-radius);
+  font-size: var(--bk-body);
   line-height: 1.35;
 
   &.ancestor,
   &[aria-expanded="true"] {
-    color: hsl(var(--heroui-foreground));
+    color: var(--bk-ink);
     font-weight: 600;
   }
 
   &[aria-current="page"] {
-    background: hsl(var(--heroui-primary) / 0.105);
-    color: color-mix(in srgb, hsl(var(--heroui-primary)) 53%, hsl(var(--heroui-foreground)));
+    background: var(--bk-selected);
+    color: var(--bk-accent);
     font-weight: 600;
 
     &::before {
@@ -72,22 +75,22 @@
       left: 0;
       width: 3px;
       border-radius: 0 2px 2px 0;
-      background: hsl(var(--heroui-primary));
+      background: var(--bk-accent);
       content: "";
     }
   }
 }
 
 .icon {
-  width: 17px;
-  height: 17px;
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
 }
 .chevron {
   width: 13px;
   height: 13px;
   flex-shrink: 0;
-  color: hsl(var(--heroui-default-500));
+  color: var(--bk-muted);
 }
 .row[aria-expanded="true"] .chevron {
   transform: rotate(90deg);
@@ -106,32 +109,32 @@
 }
 .beta {
   flex-shrink: 0;
-  color: hsl(var(--heroui-default-600));
+  color: var(--bk-muted);
   font-size: 10px;
   font-weight: 500;
 }
 
-.children {
-  margin: 0 0 4px 17px;
-  border-left: 1px solid hsl(var(--heroui-default-200));
+.list[data-nav-list] .children {
+  margin: 0 0 4px 21px;
+  border-left: 1px solid var(--bk-line);
   padding-left: 9px;
 
-  .row {
+  .row[data-nav-row] {
     height: 34px;
     padding-left: 11px;
   }
 }
 
-.searchTrigger.searchTrigger {
+:global(.bk-root) .container .searchTrigger {
   flex-shrink: 0;
   gap: 8px;
-  height: 31px;
-  margin: 0 12px 12px;
+  height: var(--bk-height);
+  margin: 4px 12px 14px;
   padding: 0 8px;
-  border: 1px solid hsl(var(--heroui-default-200));
-  border-radius: 6px;
-  background: hsl(var(--heroui-content1));
-  color: hsl(var(--heroui-default-600));
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius);
+  background: var(--bk-bg);
+  color: var(--bk-muted);
   font-size: 12px;
 
   svg {
@@ -143,27 +146,25 @@
   kbd {
     margin-left: auto;
     padding: 0 3px;
-    border: 1px solid hsl(var(--heroui-default-200));
+    border: 1px solid var(--bk-line);
     border-radius: 3px;
-    font:
-      10px/15px ui-monospace,
-      monospace;
+    font: 10px / 15px var(--bk-mono);
   }
 }
 
-.compact {
+:global(.bk-root) .container.compact {
   .list {
     padding: 0 8px 6px;
   }
-  .row {
+  .row[data-nav-row] {
     justify-content: center;
     padding: 0;
   }
-  .row.ancestor {
-    background: hsl(var(--heroui-primary) / 0.105);
-    color: color-mix(in srgb, hsl(var(--heroui-primary)) 53%, hsl(var(--heroui-foreground)));
+  .row[data-nav-row].ancestor {
+    background: var(--bk-selected);
+    color: var(--bk-accent);
   }
-  .searchTrigger {
+  .searchTrigger[aria-keyshortcuts] {
     width: 35px;
     align-self: center;
     justify-content: center;
@@ -171,19 +172,22 @@
   }
 }
 
-.flyout,
-.palette {
+.flyout[data-nav-list],
+.palette:global(.bk-root) {
+  padding: var(--bk-step-2);
+  background: var(--bk-overlay);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius-lg);
   min-width: 0;
-  color: hsl(var(--heroui-foreground));
+  color: var(--bk-ink);
 }
 
-.flyout {
+.flyout[data-nav-list] {
   width: min(195px, 70vw);
   max-height: min(24rem, 80dvh);
   overflow-y: auto;
-  padding-block: 4px;
 
-  .row {
+  .row[data-nav-row] {
     height: 34px;
   }
 }
@@ -191,20 +195,20 @@
   margin: 0 0 5px;
   padding: 3px 8px 6px;
   overflow-wrap: anywhere;
-  border-bottom: 1px solid hsl(var(--heroui-default-200));
+  border-bottom: 1px solid var(--bk-line);
   font-size: 12px;
   font-weight: 600;
 }
 
 .palette {
-  width: min(282px, calc(100vw - 48px));
-  padding-block: 3px;
+  width: min(320px, calc(100vw - 48px));
 }
 .searchBar {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid hsl(var(--heroui-default-200));
-  padding-bottom: 4px;
+  border-bottom: 1px solid var(--bk-line);
+  gap: var(--bk-step-1);
+  padding-bottom: var(--bk-step-2);
 }
 .searchBar svg {
   width: 15px;
@@ -217,36 +221,41 @@
   overscroll-behavior: contain;
 }
 
-.result.result {
+.palette .results .result {
   width: 100%;
   min-height: 34px;
   height: auto;
   gap: 8px;
   padding: 4px 7px;
-  border-radius: 5px;
-  font-size: 13px;
+  border-radius: var(--bk-radius-sm);
+  font-size: var(--bk-body);
 
   &[aria-selected="true"] {
-    color: color-mix(in srgb, hsl(var(--heroui-primary)) 45%, hsl(var(--heroui-foreground)));
-    background: hsl(var(--heroui-primary) / 0.1);
+    color: var(--bk-accent);
+    background: var(--bk-selected);
   }
   span {
     flex: 1;
   }
   small {
     max-width: 45%;
-    color: hsl(var(--heroui-default-500));
+    color: var(--bk-muted);
     font-size: 11px;
   }
 }
 .empty {
   margin: 14px 7px;
-  color: hsl(var(--heroui-default-500));
+  color: var(--bk-muted);
   font-size: 12px;
 }
 .hint {
   padding: 5px 4px 2px;
-  border-top: 1px solid hsl(var(--heroui-default-200));
-  color: hsl(var(--heroui-default-500));
+  border-top: 1px solid var(--bk-line);
+  color: var(--bk-muted);
   font-size: 11px;
+}
+
+.popover.popover {
+  padding: 0;
+  background: transparent;
 }

@@ -124,7 +124,7 @@ function Overview() {
                 <img
                   alt=""
                   height="32"
-                  src={new URL("art/pixel/" + icons[k] + ".svg", document.baseURI).href}
+                  src={new URL("brand/pixel/" + icons[k] + ".svg", document.baseURI).href}
                   width="32"
                 />
                 <LuArrowUpRight />

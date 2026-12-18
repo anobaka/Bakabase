@@ -8,6 +8,7 @@ import { AiOutlineLeft, AiOutlineNotification, AiOutlineRight } from "react-icon
 
 import NoticeContent from "./NoticeContent";
 
+import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Modal } from "@/components/bakaui";
 
 export interface NoticesDialogProps {
@@ -53,40 +54,36 @@ const NoticesDialog = ({ notices, onRead, onReadAll, onAct, onDismiss }: Notices
           <div className="flex items-center gap-1">
             {total > 1 && (
               <>
-                <Button
-                  isIconOnly
+                <ActionButton intent="ghost" iconOnly
                   aria-label={t("notices.dialog.previous")}
                   isDisabled={index == 0}
                   size="sm"
-                  variant="light"
                   onPress={() => turnTo(index - 1)}
                 >
                   <AiOutlineLeft />
-                </Button>
+                </ActionButton>
                 <span
                   aria-live="polite"
                   className="min-w-12 text-center text-xs tabular-nums text-default-500"
                 >
                   {t("notices.dialog.position", { current: index + 1, total })}
                 </span>
-                <Button
-                  isIconOnly
+                <ActionButton intent="ghost" iconOnly
                   aria-label={t("notices.dialog.next")}
                   isDisabled={index == total - 1}
                   size="sm"
-                  variant="light"
                   onPress={() => turnTo(index + 1)}
                 >
                   <AiOutlineRight />
-                </Button>
+                </ActionButton>
               </>
             )}
           </div>
           <div className="flex items-center gap-2">
             {total > 1 && (
-              <Button variant="light" onPress={onReadAll}>
+              <ActionButton intent="ghost" onPress={onReadAll}>
                 {t("notices.action.markAllRead")}
-              </Button>
+              </ActionButton>
             )}
             <Button ref={gotIt} color="primary" onPress={() => onRead(current.id)}>
               {t("notices.action.gotIt")}

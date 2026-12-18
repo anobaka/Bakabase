@@ -208,7 +208,7 @@ function Identity() {
             {["resource", "media", "data", "world", "devices", "tools", "ai", "settings"].map(
               (name) => (
                 <div key={name}>
-                  <img alt="" height="32" src={"./art/pixel/" + name + ".svg"} width="32" />
+                  <img alt="" height="32" src={"./brand/pixel/" + name + ".svg"} width="32" />
                   <code>{name}</code>
                 </div>
               ),

@@ -4,7 +4,7 @@ import { artwork } from "./catalog";
 import { Ingest } from "./Ingest";
 import { Titles } from "./Titles";
 
-import { Button, useBakaUI } from "@/components/bakaui-next";
+import { Button, NavigationIcon, useBakaUI } from "@/components/bakaui-next";
 import "./screens.css";
 
 const items = [
@@ -42,7 +42,7 @@ export function Workspace({ initial }: { initial: Page }) {
               title={locale === "cn" ? cn : en}
               onPress={() => setPage(key)}
             >
-              <img alt="" height={22} src={artwork(`pixel/${icon}.svg`)} width={22} />
+              <NavigationIcon name={icon} size={22} />
               {locale === "cn" ? cn : en}
             </Button>
           ))}

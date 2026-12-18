@@ -1,11 +1,15 @@
-/* Design primitives live only on a BakaUI Next root. */
+/* Single source for native CSS colors and the HSL channels required by HeroUI. */
 .bk-root {
   --bk-lime: #baf600;
   --bk-glow: #a84cf7;
-  --bk-night-950: #0e0d19;
-  --bk-night-900: #161521;
-  --bk-night-800: #211f30;
-  --bk-snow: #f8f7ff;
+  --bk-night-950-hsl: 245 31.58% 7.45%;
+  --bk-night-950: hsl(var(--bk-night-950-hsl));
+  --bk-night-900-hsl: 245 22.22% 10.59%;
+  --bk-night-900: hsl(var(--bk-night-900-hsl));
+  --bk-night-800-hsl: 247.06 21.52% 15.49%;
+  --bk-night-800: hsl(var(--bk-night-800-hsl));
+  --bk-snow-hsl: 247.5 100% 98.43%;
+  --bk-snow: hsl(var(--bk-snow-hsl));
   --bk-mono: "SFMono-Regular", Menlo, Consolas, monospace;
   --bk-font:
     -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -56,43 +60,67 @@
 html.dark .bk-root[data-bk-theme="app"],
 .bk-root[data-bk-theme="dark"] {
   color-scheme: dark;
-  --bk-bg: var(--bk-night-950);
-  --bk-surface: var(--bk-night-900);
-  --bk-raised: var(--bk-night-800);
-  --bk-ink: var(--bk-snow);
-  --bk-text: #cdcbdd;
-  --bk-muted: #aaa7c0;
-  --bk-line: #38354e;
-  --bk-tint: #332647;
-  --bk-violet: #c49aff;
+  --bk-bg-hsl: var(--bk-night-950-hsl);
+  --bk-bg: hsl(var(--bk-bg-hsl));
+  --bk-surface-hsl: var(--bk-night-900-hsl);
+  --bk-surface: hsl(var(--bk-surface-hsl));
+  --bk-raised-hsl: var(--bk-night-800-hsl);
+  --bk-raised: hsl(var(--bk-raised-hsl));
+  --bk-ink-hsl: var(--bk-snow-hsl);
+  --bk-ink: hsl(var(--bk-ink-hsl));
+  --bk-text-hsl: 246.67 20.93% 83.14%;
+  --bk-text: hsl(var(--bk-text-hsl));
+  --bk-muted-hsl: 247.2 16.56% 70.39%;
+  --bk-muted: hsl(var(--bk-muted-hsl));
+  --bk-line-hsl: 247.2 19.08% 25.69%;
+  --bk-line: hsl(var(--bk-line-hsl));
+  --bk-tint-hsl: 263.64 30.28% 21.37%;
+  --bk-tint: hsl(var(--bk-tint-hsl));
+  --bk-violet-hsl: 264.95 100% 80.2%;
+  --bk-violet: hsl(var(--bk-violet-hsl));
   --bk-accent: var(--bk-lime);
-  --bk-selected: #29351c;
+  --bk-selected-hsl: 88.8 30.86% 15.88%;
+  --bk-selected: hsl(var(--bk-selected-hsl));
   --bk-danger: #ff8fa6;
   --bk-success: #58e4bd;
   --bk-warning: #ffcf66;
-  --bk-focus: #ceacff;
-  --bk-track: #55516b;
+  --bk-focus-hsl: 264.58 100% 83.73%;
+  --bk-focus: hsl(var(--bk-focus-hsl));
+  --bk-track-hsl: 249.23 13.83% 36.86%;
+  --bk-track: hsl(var(--bk-track-hsl));
   --bk-shadow: 0 18px 64px #02010a66;
 }
 html.light .bk-root[data-bk-theme="app"],
 .bk-root[data-bk-theme="light"] {
   color-scheme: light;
-  --bk-bg: #f3f3fa;
-  --bk-surface: #fff;
-  --bk-raised: #eeecfa;
-  --bk-ink: #1c1932;
-  --bk-text: #433e5a;
-  --bk-muted: #68637f;
-  --bk-line: #d9d6e8;
-  --bk-tint: #eee4ff;
-  --bk-violet: #7225be;
+  --bk-bg-hsl: 240 41.18% 96.67%;
+  --bk-bg: hsl(var(--bk-bg-hsl));
+  --bk-surface-hsl: 0 0% 100%;
+  --bk-surface: hsl(var(--bk-surface-hsl));
+  --bk-raised-hsl: 248.57 58.33% 95.29%;
+  --bk-raised: hsl(var(--bk-raised-hsl));
+  --bk-ink-hsl: 247.2 33.33% 14.71%;
+  --bk-ink: hsl(var(--bk-ink-hsl));
+  --bk-text-hsl: 250.71 18.42% 29.8%;
+  --bk-text: hsl(var(--bk-text-hsl));
+  --bk-muted-hsl: 250.71 12.39% 44.31%;
+  --bk-muted: hsl(var(--bk-muted-hsl));
+  --bk-line-hsl: 250 28.12% 87.45%;
+  --bk-line: hsl(var(--bk-line-hsl));
+  --bk-tint-hsl: 262.22 100% 94.71%;
+  --bk-tint: hsl(var(--bk-tint-hsl));
+  --bk-violet-hsl: 270.2 67.4% 44.51%;
+  --bk-violet: hsl(var(--bk-violet-hsl));
   --bk-accent: #631db2;
-  --bk-selected: #ede2ff;
+  --bk-selected-hsl: 262.76 100% 94.31%;
+  --bk-selected: hsl(var(--bk-selected-hsl));
   --bk-danger: #b11844;
   --bk-success: #006347;
   --bk-warning: #905600;
-  --bk-focus: #7121cb;
-  --bk-track: #827e99;
+  --bk-focus-hsl: 268.24 72.03% 46.27%;
+  --bk-focus: hsl(var(--bk-focus-hsl));
+  --bk-track-hsl: 248.89 11.69% 54.71%;
+  --bk-track: hsl(var(--bk-track-hsl));
   --bk-shadow: 0 18px 60px #24134121;
 }
 .bk-root[data-bk-density="compact"] {

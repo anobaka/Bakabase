@@ -1,4 +1,4 @@
-import type { AriaAttributes, ReactNode } from "react";
+import type { AriaAttributes, AriaRole, KeyboardEventHandler, ReactNode } from "react";
 
 import { forwardRef } from "react";
 import {
@@ -17,6 +17,11 @@ export interface ButtonProps extends AriaAttributes {
   intent?: "primary" | "secondary" | "ghost" | "danger";
   size?: "sm" | "md" | "lg";
   iconOnly?: boolean;
+  startContent?: ReactNode;
+  endContent?: ReactNode;
+  role?: AriaRole;
+  tabIndex?: number;
+  onKeyDown?: KeyboardEventHandler<HTMLButtonElement>;
   children: ReactNode;
   isDisabled?: boolean;
   isLoading?: boolean;
@@ -48,7 +53,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disableAnimation
       disableRipple
-      aria-busy={isLoading || undefined}
+      aria-busy={isLoading || other["aria-busy"]}
       className={clsx("bk-btn", className)}
       data-bk-icon={iconOnly || undefined}
       data-bk-intent={intent}
@@ -78,6 +83,11 @@ export interface InputProps extends AriaAttributes {
   isRequired?: boolean;
   isReadOnly?: boolean;
   isClearable?: boolean;
+  onClear?: () => void;
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
+  endContent?: ReactNode;
+  role?: AriaRole;
+  autoComplete?: string;
 }
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   { className, errorMessage, ...props },

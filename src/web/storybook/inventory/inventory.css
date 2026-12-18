@@ -18,7 +18,7 @@
 
 .bk-root .inv-metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   margin: 24px 0 10px;
   border: 1px solid var(--bk-line);
   border-radius: var(--bk-radius-lg);
@@ -51,6 +51,58 @@
   color: var(--bk-muted);
   font-size: var(--bk-caption);
   line-height: 1.65;
+}
+.bk-root .inv-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--bk-gap);
+}
+.bk-root .inv-summary p {
+  flex: 1 1 420px;
+}
+.bk-root .inv-screen .inv-areas {
+  margin-top: var(--bk-gap);
+  padding: var(--bk-inset);
+}
+.bk-root .inv-areas .inv-tags {
+  margin-block: var(--bk-step-3);
+}
+.bk-root .inv-table {
+  max-height: 42dvh;
+  margin-top: var(--bk-step-2);
+  overflow: auto;
+}
+.bk-root .inv-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font: 500 var(--bk-caption) / 1.5 var(--bk-mono);
+}
+.bk-root .inv-table thead {
+  position: sticky;
+  top: 0;
+  background: var(--bk-raised);
+}
+.bk-root .inv-table th:first-child {
+  text-align: left;
+  font-weight: 500;
+  min-width: 8em;
+}
+.bk-root .inv-table th:not(:first-child) {
+  width: 16%;
+}
+.bk-root .inv-table :is(th, td) {
+  padding: var(--bk-step-2);
+  border-bottom: 1px solid var(--bk-line);
+}
+.bk-root .inv-table td {
+  padding-inline-end: var(--bk-inset);
+}
+.bk-root .inv-table th[aria-sort],
+.bk-root .inv-table tr:hover td {
+  color: var(--bk-accent);
 }
 
 .bk-root .inv-controls {
@@ -239,6 +291,15 @@
   overflow-wrap: anywhere;
 }
 @container inventory (max-width: 860px) {
+  .bk-root .inv-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .bk-root .inv-metrics div:nth-child(n + 4) {
+    border-top: 1px solid var(--bk-line);
+  }
+  .bk-root .inv-metrics div:nth-child(4) {
+    border-left: none;
+  }
   .bk-root .inv-grid {
     grid-template-columns: 1fr;
   }
@@ -253,6 +314,22 @@
   }
 }
 @container inventory (max-width: 560px) {
+  .bk-root .inv-screen .inv-areas {
+    padding: var(--bk-step-2);
+  }
+  .bk-root .inv-table :is(th, td) {
+    padding-inline: 2px;
+    text-align: center;
+  }
+  .bk-root .inv-table th:first-child {
+    text-align: left;
+    min-width: 6em;
+  }
+  .bk-root .inv-table .bk-btn[data-bk-size="sm"] {
+    padding-inline: 1px;
+    font-size: var(--bk-caption);
+    gap: 0;
+  }
   .bk-root .inv-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -266,7 +343,10 @@
     padding: 12px;
     gap: 5px;
   }
-  .bk-root .inv-metrics div:nth-child(3) {
+  .bk-root .inv-metrics div:nth-child(4) {
+    border-left: 1px solid var(--bk-line);
+  }
+  .bk-root .inv-metrics div:nth-child(odd) {
     border-left: none;
   }
   .bk-root .inv-metrics div:nth-child(n + 3) {

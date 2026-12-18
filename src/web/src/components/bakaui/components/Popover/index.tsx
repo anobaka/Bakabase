@@ -40,11 +40,16 @@ const PopoverComponent = forwardRef<HTMLDivElement, PopoverProps>(
           onOpenChange?.(isOpen);
           onVisibleChange?.(isOpen);
         }}
+        data-bk-density="standard"
+        data-bk-host=""
+        data-bk-theme="app"
         {...otherProps}
         ref={ref}
       >
         <HeroPopoverTrigger>{trigger}</HeroPopoverTrigger>
-        <HeroPopoverContent>{children}</HeroPopoverContent>
+        <HeroPopoverContent className="bk-root bk-workspace bk-float">
+          {children}
+        </HeroPopoverContent>
       </HeroPopover>
     );
   },

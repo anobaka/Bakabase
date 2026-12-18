@@ -9,7 +9,8 @@ import { Drawer, DrawerBody, DrawerContent, DrawerFooter, DrawerHeader } from "@
 import NotificationItem from "./NotificationItem";
 import { groupByDate } from "./groupByDate";
 
-import { Badge, Button, Spinner } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next";
+import { Badge, Spinner } from "@/components/bakaui";
 import { useNotificationsStore } from "@/stores/notifications";
 
 const NotificationCenter: React.FC = () => {
@@ -70,12 +71,11 @@ const NotificationCenter: React.FC = () => {
     <>
       <Badge color="danger" content={unreadCount} isInvisible={unreadCount === 0} size="sm">
         <Button
-          isIconOnly
+          iconOnly
           aria-label={t("notificationCenter.openTooltip")}
-          className="h-8 w-8 min-w-8"
-          color="default"
+          size="sm"
           title={t<string>("notificationCenter.openTooltip")}
-          variant="light"
+          intent="ghost"
           onPress={handleOpen}
         >
           <LuBell aria-hidden size={16} />
@@ -83,7 +83,7 @@ const NotificationCenter: React.FC = () => {
       </Badge>
 
       <Drawer isOpen={isOpen} placement="right" size="md" onClose={() => setIsOpen(false)}>
-        <DrawerContent>
+        <DrawerContent className="bk-root bk-workspace bk-dialog" data-bk-density="standard" data-bk-theme="app" data-bk-host="">
           <DrawerHeader className="flex flex-col gap-1">
             {t("notificationCenter.title")}
           </DrawerHeader>
@@ -119,7 +119,7 @@ const NotificationCenter: React.FC = () => {
           </DrawerBody>
           {items.length > 0 && (
             <DrawerFooter className="flex gap-2 justify-end">
-              <Button size="sm" variant="light" onPress={() => void clearRead()}>
+              <Button size="sm" intent="ghost" onPress={() => void clearRead()}>
                 {t("notificationCenter.clearRead")}
               </Button>
             </DrawerFooter>
