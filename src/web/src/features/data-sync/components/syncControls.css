@@ -1,0 +1,76 @@
+.bk-root.bk-sync-dialog {
+  max-width: min(42rem, calc(100dvw - 16px));
+  overflow-wrap: anywhere;
+}
+.bk-root.bk-sync-dialog.bk-sync-wide {
+  max-width: min(56rem, calc(100dvw - 16px));
+}
+.bk-root .bk-sync-body {
+  overscroll-behavior: contain;
+  padding-block: var(--bk-step-3);
+}
+.bk-sync-dialog .bk-btn:not([data-bk-icon]),
+.bk-sync-rule .bk-btn:not([data-bk-icon]) {
+  height: auto;
+  min-height: var(--bk-size);
+  max-width: 100%;
+  padding-block: var(--bk-step-1);
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bk-sync-dialog .bk-btn.bk-sync-candidate {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: start;
+  width: 100%;
+  padding: var(--bk-step-3);
+  gap: var(--bk-step-1);
+  color: var(--bk-ink);
+  background: var(--bk-bg);
+}
+.bk-sync-candidate .bk-sync-caption {
+  color: var(--bk-muted);
+  font-weight: 400;
+  font-size: var(--bk-caption);
+}
+.bk-root .bk-sync-address,
+.bk-root .bk-sync-modes {
+  background-color: var(--bk-bg);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius);
+}
+.bk-root .bk-sync-rule :is(.bk-sync-mode,.bk-sync-kind) {
+  padding-inline: var(--bk-step-2);
+}
+.bk-root .bk-sync-rule .bk-btn.bk-sync-kind {
+  font-size: var(--bk-caption);
+  border: 1px solid var(--bk-line);
+}
+.bk-root .bk-btn:is(.bk-sync-candidate,.bk-sync-mode,.bk-sync-kind)[aria-pressed="true"] {
+  color: var(--bk-accent);
+  border-color: color-mix(in srgb, var(--bk-accent) 34%, transparent);
+  background: var(--bk-selected);
+}
+.bk-root .bk-btn:is(.bk-sync-candidate,.bk-sync-kind)[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.bk-root .bk-btn.bk-sync-candidate[aria-disabled="true"] {
+  color: var(--bk-muted);
+  border-color: var(--bk-line);
+  border-style: dashed;
+  background: var(--bk-surface);
+}
+.bk-root .bk-sync-status {
+  background: var(--bk-raised);
+}
+.bk-root .bk-sync-confirm {
+  background-color: color-mix(in srgb, var(--bk-warning) 9%, var(--bk-surface));
+  border-color: color-mix(in srgb, var(--bk-warning) 44%, var(--bk-line));
+}
+@media (max-width: 480px) {
+  .bk-root .bk-sync-body {
+    padding-inline: var(--bk-step-4);
+  }
+}

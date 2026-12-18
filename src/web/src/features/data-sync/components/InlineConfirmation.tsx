@@ -3,9 +3,9 @@ import type { DataSyncConfirmation } from "../hooks/useDataSyncActions";
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { buttonClass, DataSyncErrorNotice, primaryClass } from "./common";
+import { DataSyncErrorNotice } from "./common";
 
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 
 /**
  * A question asked inside a data sync dialog (the first sync, the wizard) rather than in a dialog
@@ -56,7 +56,7 @@ export default function InlineConfirmation({
     <section
       ref={root}
       aria-labelledby={titleId}
-      className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
+      className="bk-sync-confirm space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
       data-testid="data-sync-review-confirm"
       role="group"
     >
@@ -71,24 +71,16 @@ export default function InlineConfirmation({
       )}
       <DataSyncErrorNotice error={error} />
       <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          className={buttonClass}
-          disabled={busy}
-          size="sm"
-          type="button"
-          variant="bordered"
-          onClick={onCancel}
-        >
+        <Button intent="secondary" isDisabled={busy} size="sm" type="button" onPress={onCancel}>
           {t("dataSync.cancel")}
         </Button>
         <Button
-          className={primaryClass}
           data-testid="data-sync-review-confirm-yes"
-          disabled={busy}
+          intent="primary"
+          isDisabled={busy}
           size="sm"
           type="button"
-          variant="bordered"
-          onClick={onConfirm}
+          onPress={onConfirm}
         >
           {t("federation.confirm")}
         </Button>

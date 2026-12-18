@@ -103,7 +103,7 @@ const ClientPathMappingPage = () => {
   };
 
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="bk-page flex flex-col gap-4">
       <PageHeader
         icon="devices"
         title={t("clientPathMapping.title", { name: active.serverName ?? active.serverId })}

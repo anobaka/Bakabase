@@ -43,6 +43,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("device information editor", () => {
+  it("preserves the name limit and blocks a whitespace-only edit without disabling color", async () => {
+    const input = await open();
+
+    expect(input).toHaveAttribute("maxlength", "64");
+    fireEvent.change(input, { target: { value: "   " } });
+    expect(screen.getByRole("button", { name: "deviceAppearance.saveName" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "deviceAppearance.saveColor" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "deviceAppearance.close" }));
+    expect(managedServerApi.setDeviceName).not.toHaveBeenCalled();
+    expect(BApi.options.setDeviceColor).not.toHaveBeenCalled();
+  });
+
   it("reads the live owner name, sends that name and epoch as the precondition, and reports the committed name", async () => {
     const input = await open();
 

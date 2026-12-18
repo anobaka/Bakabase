@@ -275,7 +275,7 @@ function Devices() {
   return (
     <div
       ref={pageRef}
-      className="@container mx-auto flex max-w-[1200px] flex-col gap-5 p-4 sm:p-6"
+      className="@container bk-page flex max-w-[1200px] flex-col gap-5"
       data-testid="devices-page"
     >
       <PageHeader

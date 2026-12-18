@@ -66,7 +66,7 @@ const OtherDevicesPage = () => {
   const mobile = downloads?.mobile;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 md:p-6">
+    <div className="bk-page flex max-w-6xl flex-col gap-5">
       <PageHeader
         icon="devices"
         title={t<string>("otherDevices.title")}

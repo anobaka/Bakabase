@@ -322,19 +322,14 @@ function DataSync() {
   return (
     <div
       ref={page}
-      className="mx-auto flex max-w-[1500px] flex-col gap-4 p-4 sm:p-6"
+      className="bk-page flex max-w-[1500px] flex-col gap-4"
       data-testid="data-sync-page"
     >
       <PageHeader
         icon="devices"
         eyebrow={t("federation.mode")}
-        title={
-          <>
-            {" "}
-            {t("dataSync.title")}
-            <HelpCenterButton section="dataSync" topic="multiDevice" />
-          </>
-        }
+        title={t("dataSync.title")}
+        titleEnd={<HelpCenterButton section="dataSync" topic="multiDevice" />}
         description={
           <>
             <p className="max-w-3xl text-sm text-default-500">{t("dataSync.description")}</p>

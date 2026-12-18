@@ -7,6 +7,9 @@ import { AiOutlineClose } from "react-icons/ai";
 
 import DataSyncHelp from "./DataSyncHelp";
 
+import "./syncControls.css";
+import { Button } from "@/components/bakaui-next/base";
+
 /** Focus that is nowhere — on the page's body, or on an element gone from the page — goes here. */
 const keepFocusIn = (heading: HTMLElement | null) => {
   const active = document.activeElement;
@@ -97,7 +100,12 @@ export default function DataSyncDialog({
       size={wide ? "4xl" : "xl"}
       onClose={onClose}
     >
-      <ModalContent>
+      <ModalContent
+        className={`bk-root bk-workspace bk-dialog bk-sync-dialog${wide ? " bk-sync-wide" : ""}`}
+        data-bk-density="standard"
+        data-bk-host=""
+        data-bk-theme="app"
+      >
         <div className="flex items-start justify-between gap-3 px-6 pt-4">
           <ModalHeader
             ref={heading}
@@ -109,18 +117,22 @@ export default function DataSyncDialog({
           </ModalHeader>
           <div className="-m-1 flex shrink-0 items-center gap-1">
             <DataSyncHelp />
-            <button
+            <Button
+              iconOnly
               aria-label={t("dataSync.close")}
-              className="rounded p-1 text-default-500 hover:bg-default-100 disabled:opacity-50"
-              disabled={busy}
+              intent="ghost"
+              isDisabled={busy}
+              size="sm"
               type="button"
-              onClick={onClose}
+              onPress={onClose}
             >
               <AiOutlineClose aria-hidden />
-            </button>
+            </Button>
           </div>
         </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-2">{children}</div>
+        <div className="bk-sync-body min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-2">
+          {children}
+        </div>
         {footer && <ModalFooter className="flex-wrap">{footer}</ModalFooter>}
       </ModalContent>
     </Modal>

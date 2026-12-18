@@ -45,7 +45,8 @@ import {
   DataSyncPauseReason,
   DataSyncResumeAction,
 } from "@/sdk/constants";
-import { Button } from "@/components/bakaui";
+import "./syncControls.css";
+import { Button } from "@/components/bakaui-next/base";
 
 /*
  * The rule editor: the other device above this one, the arrow along which the other may read
@@ -209,7 +210,7 @@ export default function SyncRuleDrawing({
   const manageNote = !canManage && (["follow", "twoWay"] as const).some((mode) => !allowed(mode));
 
   return (
-    <div className="space-y-3" data-testid="data-sync-rule-drawing">
+    <div className="bk-sync-rule space-y-3" data-testid="data-sync-rule-drawing">
       <div className="flex flex-col items-stretch gap-2">
         <DeviceBox subtitle={t("dataSync.otherDevice")} title={name} />
         <DirectionArrow
@@ -233,24 +234,22 @@ export default function SyncRuleDrawing({
             const locked = on && kinds.length === 1;
 
             return (
-              <button
+              <Button
                 key={kind}
                 aria-disabled={locked ? "true" : undefined}
                 aria-pressed={on}
-                className={`rounded-full border px-2 py-0.5 text-[11px] transition ${
-                  on
-                    ? `border-secondary bg-secondary/10 ${syncText}`
-                    : "border-default-300 text-default-500 hover:bg-default-100"
-                } ${locked ? "cursor-not-allowed" : ""}`}
+                className="bk-sync-kind"
                 data-kind={kind}
                 data-testid="data-sync-kind-chip"
-                disabled={actions.busy}
+                intent="ghost"
+                isDisabled={actions.busy}
+                size="sm"
                 title={locked ? t("dataSync.kind.lastOne") : undefined}
                 type="button"
-                onClick={() => !locked && setKinds(kind)}
+                onPress={() => !locked && setKinds(kind)}
               >
                 {t(`dataSync.kind.${kind}`, { defaultValue: kind })}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -259,13 +258,12 @@ export default function SyncRuleDrawing({
 
       {editor.read === "active" ? (
         <Button
-          className={smallButtonClass}
           data-testid="data-sync-stop-reading"
-          disabled={actions.busy}
+          intent="secondary"
+          isDisabled={actions.busy}
           size="sm"
           type="button"
-          variant="bordered"
-          onClick={stopReading}
+          onPress={stopReading}
         >
           {t("dataSync.arrow.read.stop", { name })}
         </Button>
@@ -286,7 +284,7 @@ export default function SyncRuleDrawing({
            */}
           <div
             aria-labelledby={modeLegendId}
-            className="inline-flex flex-wrap rounded-lg border border-default-300 p-0.5"
+            className="bk-sync-modes inline-flex flex-wrap gap-1 p-1"
             data-testid="data-sync-modes"
             role="group"
           >
@@ -294,22 +292,20 @@ export default function SyncRuleDrawing({
               {t("dataSync.mode.legend", { name })}
             </span>
             {(["off", "follow", "twoWay"] as const).map((mode) => (
-              <button
+              <Button
                 key={mode}
                 aria-pressed={editor.mode === mode}
-                className={`rounded-md px-2.5 py-1 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed ${
-                  editor.mode === mode
-                    ? `bg-secondary/15 font-medium ${syncText}`
-                    : "hover:bg-default-100 disabled:opacity-60"
-                }`}
+                className="bk-sync-mode"
                 data-mode={mode}
                 data-testid={`data-sync-mode-${mode}`}
-                disabled={actions.busy || !allowed(mode)}
+                intent="ghost"
+                isDisabled={actions.busy || !allowed(mode)}
+                size="sm"
                 type="button"
-                onClick={() => setMode(mode)}
+                onPress={() => setMode(mode)}
               >
                 {t(`dataSync.mode.${mode}`)}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -491,13 +487,12 @@ function StatusBlock({
   const button = (label: string, onClick: () => void, testId?: string) => (
     <Button
       key={label}
-      className={smallButtonClass}
       data-testid={testId}
-      disabled={actions.busy}
+      intent="secondary"
+      isDisabled={actions.busy}
       size="sm"
       type="button"
-      variant="bordered"
-      onClick={onClick}
+      onPress={onClick}
     >
       {label}
     </Button>
@@ -644,7 +639,10 @@ function StatusBlock({
             : undefined;
 
   return (
-    <div className="space-y-2 rounded-lg bg-default-50 p-2.5" data-testid="data-sync-status">
+    <div
+      className="bk-sync-status space-y-2 rounded-lg bg-default-50 p-3"
+      data-testid="data-sync-status"
+    >
       <div className="flex items-start gap-2 text-sm">
         <StatusDot tone={status.tone} />
         <p className={`min-w-0 flex-1 ${toneText[status.tone]}`} data-status-code={status.code}>

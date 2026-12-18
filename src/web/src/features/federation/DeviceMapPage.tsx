@@ -106,8 +106,8 @@ export default function DeviceMapPage() {
 
 /**
  * Below this width the details are shown on demand: with nothing selected the map has the
- * page's whole width; while they are open they stand beside it, and the map is laid out again
- * for the width that is left — never drawn under them.
+ * page's whole width. Open details sit beside the map, or above it when both columns
+ * would no longer fit. The two regions never overlap.
  */
 export const ON_DEMAND_QUERY = "(max-width: 1535.98px)";
 
@@ -311,7 +311,7 @@ function DeviceMap() {
   return (
     <div
       ref={page}
-      className="mx-auto flex max-w-[1500px] flex-col gap-4 p-4 sm:p-6"
+      className="bk-page flex max-w-[1500px] flex-col gap-4"
       data-testid="device-map-page"
     >
       <PageHeader
@@ -421,7 +421,7 @@ function DeviceMap() {
               ? // The details take their width from the map, which is laid out again for the
                 // rest: nothing of it is ever under them. Narrower in a narrower window, to
                 // leave the map what they can.
-                "grid grid-cols-[minmax(0,1fr)_clamp(300px,31%,360px)] items-start gap-3"
+                "grid grid-cols-[minmax(0,1fr)_clamp(300px,31%,360px)] items-start gap-3 max-md:grid-cols-1"
               : "grid grid-cols-[minmax(0,1fr)_minmax(340px,400px)] items-start gap-4"
         }
         data-details={detailsOpen ? "open" : "closed"}
@@ -466,7 +466,7 @@ function DeviceMap() {
             ref={panel}
             animate={{ x: 0, opacity: 1 }}
             aria-labelledby="device-map-panel-title"
-            className={`${panelClass} sticky top-4 max-h-[calc(100vh-2rem)] min-w-0 overflow-y-auto`}
+            className={`${panelClass} sticky top-4 max-h-[calc(100vh-2rem)] min-w-0 overflow-y-auto max-md:static max-md:row-start-1 max-md:max-h-none`}
             data-on-demand={onDemand || undefined}
             data-testid="device-map-details"
             initial={onDemand && !reducedMotion ? { x: 16, opacity: 0 } : false}

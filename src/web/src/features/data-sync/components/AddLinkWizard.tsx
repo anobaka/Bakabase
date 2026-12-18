@@ -10,13 +10,13 @@ import { dataSyncApi } from "../api";
 import { useDataSyncActions } from "../hooks/useDataSyncActions";
 import { candidateStatus, isPickable, newSyncPeer } from "../viewModels";
 
-import { buttonClass, DataSyncErrorNotice, primaryClass } from "./common";
+import { DataSyncErrorNotice } from "./common";
 import DataSyncDialog from "./DataSyncDialog";
 import InlineConfirmation from "./InlineConfirmation";
 import SyncRuleDrawing from "./SyncRuleDrawing";
 
 import { DataSyncLinkState } from "@/sdk/constants";
-import { Button, Input, Checkbox } from "@/components/bakaui";
+import { Button, Input, Checkbox } from "@/components/bakaui-next/base";
 
 /*
  * "Sync with another device" (spec §11.2): choose the device, then the rule editor for it — the
@@ -138,59 +138,49 @@ export default function AddLinkWizard({
 
           return (
             <li key={item.nodeId}>
-              <button
+              <Button
                 aria-disabled={pickable ? undefined : "true"}
                 aria-pressed={selected}
-                className={`w-full rounded-lg border p-2.5 text-left text-sm transition ${
-                  selected ? "border-primary bg-primary/5" : "border-default-200"
-                } ${pickable ? "hover:bg-default-100" : "cursor-not-allowed opacity-70"}`}
+                className="bk-sync-candidate"
                 data-candidate={item.nodeId}
                 data-status={status}
+                size="sm"
                 type="button"
-                onClick={() => {
+                onPress={() => {
                   if (!pickable) return;
                   setByAddress(false);
                   setChosen(item);
                 }}
               >
-                <span className="block font-medium">{item.name}</span>
-                <span className="block text-xs text-default-500">
+                <span className="bk-sync-name">{item.name}</span>
+                <span className="bk-sync-caption">
                   {[item.address, statusText(status, item)].filter(Boolean).join(" · ")}
                 </span>
-              </button>
+              </Button>
             </li>
           );
         })}
       </ul>
       {canManage && (
-        <div className="space-y-2 rounded-lg border border-default-200 p-2.5">
+        <div className="bk-sync-address space-y-2 p-3">
           <Checkbox
-            classNames={{ base: "m-0 max-w-full p-0", label: "text-xs" }}
-            color="secondary"
             data-testid="data-sync-wizard-by-address"
             isSelected={byAddress}
-            size="sm"
-            onChange={(event) => {
-              setByAddress(event.target.checked);
+            onValueChange={(value) => {
+              setByAddress(value);
               setChosen(undefined);
             }}
           >
             {t("dataSync.wizard.byAddress")}
           </Checkbox>
           {byAddress && (
-            <div className="space-y-2">
-              <label className="space-y-1 text-xs" htmlFor={`${id}-address`}>
-                <span>{t("dataSync.wizard.address")}</span>
-                <Input
-                  id={`${id}-address`}
-                  placeholder="192.168.1.10:34567"
-                  size="sm"
-                  value={address}
-                  variant="bordered"
-                  onChange={(event) => setAddress(event.target.value)}
-                />
-              </label>
-            </div>
+            <Input
+              id={`${id}-address`}
+              label={t("dataSync.wizard.address")}
+              placeholder="192.168.1.10:34567"
+              value={address}
+              onValueChange={setAddress}
+            />
           )}
         </div>
       )}
@@ -201,12 +191,11 @@ export default function AddLinkWizard({
 
   const footer = peer ? (
     <Button
-      className={buttonClass}
-      disabled={actions.busy}
+      intent="secondary"
+      isDisabled={actions.busy}
       size="sm"
       type="button"
-      variant="bordered"
-      onClick={() => {
+      onPress={() => {
         actions.reset();
         actions.cancelConfirmation();
         setPeer(undefined);
@@ -216,23 +205,16 @@ export default function AddLinkWizard({
     </Button>
   ) : (
     <>
-      <Button
-        className={buttonClass}
-        size="sm"
-        type="button"
-        variant="bordered"
-        onClick={() => onClose()}
-      >
+      <Button intent="ghost" size="sm" type="button" onPress={() => onClose()}>
         {t("dataSync.cancel")}
       </Button>
       <Button
-        className={primaryClass}
         data-testid="data-sync-wizard-next"
-        disabled={byAddress ? !addressReady : !chosen}
+        intent="primary"
+        isDisabled={byAddress ? !addressReady : !chosen}
         size="sm"
         type="button"
-        variant="bordered"
-        onClick={() =>
+        onPress={() =>
           setPeer(
             byAddress ? newSyncPeer("", address.trim(), address.trim()) : peerOfCandidate(chosen!),
           )
