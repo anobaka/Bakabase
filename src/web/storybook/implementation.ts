@@ -54,8 +54,8 @@ export const implementations = {
     strategy: "adapter",
     uses: "HeroUI Input",
     note: [
-      "通过公开插槽控制标签、输入框、清空操作与错误提示。检查清空后焦点和浏览器自动填充。",
-      "Public slots for label, field, clear action and validation. Check focus after clearing and browser autofill.",
+      "通过公开插槽控制标签、输入框、清空操作与错误提示。数字输入透传范围和步长，值仍为字符串。",
+      "Public slots for labels, clear actions and validation. Number fields forward bounds and step, keeping string values while editing.",
     ],
   },
   Checkbox: {

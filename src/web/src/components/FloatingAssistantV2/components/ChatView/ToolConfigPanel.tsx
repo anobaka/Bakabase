@@ -1,9 +1,10 @@
 import type { ChatToolInfo } from "./types";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useId, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Switch, Chip } from "@/components/bakaui";
+import { Switch, Chip } from "@/components/bakaui-next/base";
+import "./tools.scss";
 import BApi from "@/sdk/BApi";
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
 
 const ToolConfigPanel: React.FC<Props> = ({ compact = false, hideTitle = false }) => {
   const { t } = useTranslation();
+  const id = useId();
   const [tools, setTools] = useState<ChatToolInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -65,31 +67,28 @@ const ToolConfigPanel: React.FC<Props> = ({ compact = false, hideTitle = false }
           {t("bakaChat.tools.label")}
         </div>
       )}
-      <div className={compact ? "grid grid-cols-1 gap-1" : "grid grid-cols-2 gap-2"}>
+      <div className={compact ? "baka-chat-tools compact" : "baka-chat-tools"}>
         {tools.map((tool) => (
-          <div
-            key={tool.name}
-            className="flex items-center justify-between gap-2 py-2 px-3 rounded-lg bg-default-50"
-          >
+          <div key={tool.name} className="baka-chat-tool-option">
             <div className="flex flex-col gap-0.5 min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-medium truncate">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-sm font-medium" id={`${id}-${tool.name}`}>
                   {t(`bakaChat.tools.registry.${tool.name}.name`, { defaultValue: tool.name })}
                 </span>
-                <Chip color={tool.isReadOnly ? "success" : "warning"} size="sm" variant="flat">
+                <Chip tone={tool.isReadOnly ? "success" : "warning"}>
                   {tool.isReadOnly ? t("bakaChat.tools.readOnly") : t("bakaChat.tools.canModify")}
                 </Chip>
               </div>
-              <span className="text-xs text-default-500 font-mono truncate" title={tool.name}>
+              <span className="text-xs text-[var(--bk-muted)] font-mono" title={tool.name}>
                 {tool.name}
               </span>
-              <span className="text-xs text-default-400 truncate">
+              <span className="text-xs text-[var(--bk-muted)]">
                 {t(`bakaChat.tools.registry.${tool.name}.desc`, { defaultValue: tool.description })}
               </span>
             </div>
             <Switch
+              aria-labelledby={`${id}-${tool.name}`}
               isSelected={tool.isEnabled}
-              size="sm"
               onValueChange={(v) => handleToggle(tool.name, v)}
             />
           </div>

@@ -1,4 +1,5 @@
 import type { AriaAttributes, AriaRole, KeyboardEventHandler, ReactNode } from "react";
+import type { ButtonProps as HeroButtonProps } from "@heroui/react";
 
 import { forwardRef } from "react";
 import {
@@ -25,7 +26,7 @@ export interface ButtonProps extends AriaAttributes {
   children: ReactNode;
   isDisabled?: boolean;
   isLoading?: boolean;
-  onPress?: () => void;
+  onPress?: HeroButtonProps["onPress"];
   type?: "button" | "submit" | "reset";
   id?: string;
   className?: string;
@@ -72,7 +73,10 @@ export interface InputProps extends AriaAttributes {
   defaultValue?: string;
   onValueChange?: (text: string) => void;
   placeholder?: string;
-  type?: "text" | "search" | "password" | "email" | "url";
+  type?: "text" | "search" | "password" | "email" | "url" | "number";
+  min?: number;
+  max?: number;
+  step?: number;
   name?: string;
   id?: string;
   className?: string;

@@ -5,19 +5,21 @@ import React, { useState, useRef, useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import Markdown from "react-markdown";
 import {
-  SettingOutlined,
-  WarningOutlined,
-  CloseOutlined,
-  ExpandAltOutlined,
-  DeleteOutlined,
-} from "@ant-design/icons";
-import { AiOutlinePlusCircle } from "react-icons/ai";
+  LuArrowUp,
+  LuMaximize2,
+  LuMessageSquare,
+  LuPlus,
+  LuSettings2,
+  LuTrash2,
+  LuAlertTriangle,
+  LuX,
+} from "react-icons/lu";
 
 import ToolConfigPanel from "./ToolConfigPanel";
 import { ChatStreamEventType } from "./types";
 import { sendChatMessageSSE } from "./sseHelper";
 
-import { Button } from "@/components/bakaui-next";
+import { Button, Input, NavigationIcon } from "@/components/bakaui-next";
 import { Divider, Popover, Tooltip } from "@/components/bakaui";
 import { AiFeature, ResourceAdditionalItem } from "@/sdk/constants";
 import AiFeatureConfigShortcut from "@/components/AiFeatureConfigShortcut";
@@ -101,9 +103,11 @@ const ToolResourceCards: React.FC<{ toolName: string; result: string }> = ({
 
 const ChatView: React.FC<Props> = ({ mode, onClose }) => {
   const { t } = useTranslation();
-  const { isConfigured: modelConfigured, isLoading: modelLoading } = useAiFeatureConfigured(
-    AiFeature.Chat,
-  );
+  const {
+    isConfigured: modelConfigured,
+    isLoading: modelLoading,
+    recheck,
+  } = useAiFeatureConfigured(AiFeature.Chat);
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<number | null>(null);
   const [messages, setMessages] = useState<UiMessage[]>([]);
@@ -325,7 +329,7 @@ const ChatView: React.FC<Props> = ({ mode, onClose }) => {
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" && !e.shiftKey) {
+      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
         e.preventDefault();
         handleSend();
       }
@@ -339,8 +343,7 @@ const ChatView: React.FC<Props> = ({ mode, onClose }) => {
   }, []);
 
   const handleDeleteConversation = useCallback(
-    (e: React.MouseEvent, convId: number) => {
-      e.stopPropagation();
+    (convId: number) => {
       BApi.chat
         .deleteChatConversation(convId)
         .then(() => {
@@ -378,12 +381,14 @@ const ChatView: React.FC<Props> = ({ mode, onClose }) => {
         <div className="baka-chat-sidebar">
           <div className="baka-chat-sidebar-header">
             <span className="baka-chat-sidebar-title">{t("bakaChat.conversations.label")}</span>
-            <Button intent="ghost" iconOnly
+            <Button
+              iconOnly
               aria-label={t("bakaChat.newConversation.label")}
+              intent="ghost"
               size="sm"
               onPress={handleNewConversation}
             >
-              <AiOutlinePlusCircle style={{ fontSize: 22 }} />
+              <LuPlus aria-hidden size={18} />
             </Button>
           </div>
           <div className="baka-chat-sidebar-list">
@@ -391,26 +396,32 @@ const ChatView: React.FC<Props> = ({ mode, onClose }) => {
               <div
                 key={conv.id}
                 className={`baka-chat-sidebar-item ${conv.id === activeConversationId ? "active" : ""}`}
-                role="button"
-                tabIndex={0}
-                onClick={() => setActiveConversationId(conv.id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setActiveConversationId(conv.id);
-                  }
-                }}
               >
-                <span className="baka-chat-sidebar-item-title">
-                  {conv.title || t("bakaChat.newConversation.label")}
-                </span>
+                <Button
+                  aria-pressed={conv.id === activeConversationId}
+                  className="baka-chat-choose"
+                  intent="ghost"
+                  onPress={() => setActiveConversationId(conv.id)}
+                >
+                  <span className="baka-chat-sidebar-item-title">
+                    {conv.title || t("bakaChat.newConversation.label")}
+                  </span>
+                </Button>
                 <Tooltip content={t("bakaChat.deleteConversation.tooltip")}>
-                  <button
+                  <Button
+                    iconOnly
+                    aria-label={
+                      t("bakaChat.deleteConversation.tooltip") +
+                      " " +
+                      (conv.title || t("bakaChat.newConversation.label"))
+                    }
                     className="baka-chat-sidebar-item-delete"
-                    onClick={(e) => handleDeleteConversation(e, conv.id)}
+                    intent="ghost"
+                    size="sm"
+                    onPress={() => handleDeleteConversation(conv.id)}
                   >
-                    <DeleteOutlined />
-                  </button>
+                    <LuTrash2 aria-hidden size={15} />
+                  </Button>
                 </Tooltip>
               </div>
             ))}
@@ -421,32 +432,30 @@ const ChatView: React.FC<Props> = ({ mode, onClose }) => {
       {/* Main chat area */}
       <div className="baka-chat-main">
         <div className="baka-chat-header">
-          <span className="baka-chat-title">{t("bakaChat.title")}</span>
+          <span className="baka-chat-title">
+            <NavigationIcon name="ai" size={20} />
+            {t("bakaChat.title")}
+          </span>
           <div className="baka-chat-header-actions">
             <Popover
               trigger={
-                <button className="baka-chat-icon-btn" title={t("bakaChat.config.tooltip")}>
-                  <SettingOutlined />
-                </button>
+                <Button
+                  iconOnly
+                  aria-label={t("bakaChat.config.tooltip")}
+                  intent="ghost"
+                  size="sm"
+                  title={t("bakaChat.config.tooltip")}
+                >
+                  <LuSettings2 aria-hidden size={17} />
+                </Button>
               }
               visible={configOpen}
               onOpenChange={setConfigOpen}
             >
-              <div
-                className="baka-chat-config-panel"
-                role="button"
-                tabIndex={0}
-                onClick={(e) => e.stopPropagation()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    e.stopPropagation();
-                  }
-                }}
-              >
+              <div className="baka-chat-config-panel">
                 <div className="flex flex-col gap-2 p-3">
                   <span className="text-sm font-semibold">{t("bakaChat.config.model.label")}</span>
-                  <AiFeatureConfigShortcut feature={AiFeature.Chat} />
+                  <AiFeatureConfigShortcut feature={AiFeature.Chat} onChange={recheck} />
                 </div>
                 <Divider orientation="horizontal" />
                 <div className="p-3">
@@ -457,13 +466,25 @@ const ChatView: React.FC<Props> = ({ mode, onClose }) => {
             {!isPage && (
               <>
                 <Tooltip content={t("bakaChat.openFullPage.tooltip")}>
-                  <button className="baka-chat-icon-btn" onClick={handleNavigateToPage}>
-                    <ExpandAltOutlined />
-                  </button>
+                  <Button
+                    iconOnly
+                    aria-label={t("bakaChat.openFullPage.tooltip")}
+                    intent="ghost"
+                    size="sm"
+                    onPress={handleNavigateToPage}
+                  >
+                    <LuMaximize2 aria-hidden size={16} />
+                  </Button>
                 </Tooltip>
-                <button className="baka-chat-icon-btn" onClick={onClose}>
-                  <CloseOutlined />
-                </button>
+                <Button
+                  iconOnly
+                  aria-label={t("common.action.close")}
+                  intent="ghost"
+                  size="sm"
+                  onPress={onClose}
+                >
+                  <LuX aria-hidden size={18} />
+                </Button>
               </>
             )}
           </div>
@@ -472,20 +493,27 @@ const ChatView: React.FC<Props> = ({ mode, onClose }) => {
         {/* AI safety warning – dismissible */}
         {modelConfigured && !warningDismissed && (
           <div className="baka-chat-warning">
-            <WarningOutlined className="baka-chat-warning-icon" />
+            <LuAlertTriangle aria-hidden className="baka-chat-warning-icon" size={15} />
             <span>{t("bakaChat.warning.aiMayMakeErrors")}</span>
-            <button className="baka-chat-warning-close" onClick={handleDismissWarning}>
-              <CloseOutlined />
-            </button>
+            <Button
+              iconOnly
+              aria-label={t("common.action.close") + " " + t("bakaChat.warning.aiMayMakeErrors")}
+              className="baka-chat-warning-close"
+              intent="ghost"
+              size="sm"
+              onPress={handleDismissWarning}
+            >
+              <LuX aria-hidden size={14} />
+            </Button>
           </div>
         )}
 
         {!modelLoading && !modelConfigured ? (
           <div className="baka-chat-messages">
             <div className="baka-chat-empty baka-chat-not-configured">
-              <WarningOutlined style={{ fontSize: 24, marginBottom: 8 }} />
+              <LuAlertTriangle aria-hidden className="baka-chat-warning-icon" size={26} />
               <span>{t("bakaChat.notConfigured.label")}</span>
-              <AiFeatureConfigShortcut feature={AiFeature.Chat} />
+              <AiFeatureConfigShortcut feature={AiFeature.Chat} onChange={recheck} />
             </div>
           </div>
         ) : (
@@ -493,6 +521,7 @@ const ChatView: React.FC<Props> = ({ mode, onClose }) => {
             <div ref={listRef} className="baka-chat-messages">
               {messages.length === 0 && (
                 <div className="baka-chat-empty">
+                  <LuMessageSquare aria-hidden size={28} />
                   <span>{t("bakaChat.empty.label")}</span>
                 </div>
               )}
@@ -548,22 +577,23 @@ const ChatView: React.FC<Props> = ({ mode, onClose }) => {
             </div>
 
             <div className="baka-chat-input-area">
-              <input
-                className="baka-chat-input"
-                disabled={isSending}
+              <Input
+                aria-label={t("bakaChat.input.placeholder")}
+                isDisabled={isSending}
                 placeholder={t("bakaChat.input.placeholder")}
-                type="text"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
+                onValueChange={setInput}
               />
-              <button
-                className="baka-chat-send"
-                disabled={isSending || !input.trim()}
-                onClick={handleSend}
+              <Button
+                iconOnly
+                aria-label={t("bakaChat.send.label")}
+                intent="primary"
+                isDisabled={isSending || !input.trim()}
+                onPress={handleSend}
               >
-                &#10148;
-              </button>
+                <LuArrowUp aria-hidden size={19} />
+              </Button>
             </div>
           </>
         )}

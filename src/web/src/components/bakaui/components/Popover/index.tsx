@@ -1,6 +1,7 @@
 "use client";
 
 import type { PopoverProps as NextUIPopoverProps } from "@heroui/react";
+import type { BakaDensity, BakaTheme } from "@/components/bakaui-next/provider";
 
 import { forwardRef } from "react";
 import {
@@ -15,6 +16,8 @@ interface PopoverProps extends Omit<NextUIPopoverProps, "ref"> {
   visible?: boolean;
   onVisibleChange?: (visible: boolean) => void;
   closeMode?: ("mask" | "esc")[];
+  "data-bk-theme"?: BakaTheme | "app";
+  "data-bk-density"?: BakaDensity;
 }
 
 const PopoverComponent = forwardRef<HTMLDivElement, PopoverProps>(
@@ -26,6 +29,9 @@ const PopoverComponent = forwardRef<HTMLDivElement, PopoverProps>(
       closeMode = ["esc", "mask"],
       onVisibleChange,
       onOpenChange,
+      classNames,
+      "data-bk-theme": theme = "app",
+      "data-bk-density": density = "standard",
       ...otherProps
     },
     ref,
@@ -36,18 +42,26 @@ const PopoverComponent = forwardRef<HTMLDivElement, PopoverProps>(
         isOpen={visible}
         shouldCloseOnBlur={false}
         {...(!closeMode?.includes("mask") ? { shouldCloseOnInteractOutside: () => false } : {})}
+        classNames={{
+          ...classNames,
+          base: ["bk-root bk-workspace bk-popover", classNames?.base],
+        }}
         onOpenChange={(isOpen) => {
           onOpenChange?.(isOpen);
           onVisibleChange?.(isOpen);
         }}
-        data-bk-density="standard"
-        data-bk-host=""
-        data-bk-theme="app"
         {...otherProps}
         ref={ref}
       >
         <HeroPopoverTrigger>{trigger}</HeroPopoverTrigger>
-        <HeroPopoverContent className="bk-root bk-workspace bk-float">
+        {/* HeroUI forwards data attributes to the dialog base, but className
+            to its content slot. Keep the token root on the base as well. */}
+        <HeroPopoverContent
+          className="bk-float"
+          data-bk-density={density}
+          data-bk-host=""
+          data-bk-theme={theme}
+        >
           {children}
         </HeroPopoverContent>
       </HeroPopover>

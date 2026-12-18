@@ -224,3 +224,21 @@ it("isolates sibling density and language settings and releases portal hosts on 
   unmount();
   for (const host of hosts) expect(host).not.toBeInTheDocument();
 });
+
+it("passes numeric bounds and decimal steps through without coercing the edited string", async () => {
+  const user = userEvent.setup();
+  const update = vi.fn();
+
+  render(
+    <BakaUIProvider>
+      <Input label="Temperature" max={2} min={0} step={0.1} type="number" onValueChange={update} />
+    </BakaUIProvider>,
+  );
+  const input = screen.getByRole("spinbutton", { name: "Temperature" });
+
+  expect(input).toHaveAttribute("min", "0");
+  expect(input).toHaveAttribute("max", "2");
+  expect(input).toHaveAttribute("step", "0.1");
+  await user.type(input, "1.5");
+  expect(update).toHaveBeenLastCalledWith("1.5");
+});

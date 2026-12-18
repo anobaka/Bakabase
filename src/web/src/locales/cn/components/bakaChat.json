@@ -11,6 +11,7 @@
   "bakaChat.notConfigured.label": "尚未配置 AI 模型，请先完成配置",
   "bakaChat.empty.label": "说点什么开始聊天吧...",
   "bakaChat.input.placeholder": "输入消息...",
+  "bakaChat.send.label": "发送消息",
   "bakaChat.toolResult.label": "工具结果",
   "bakaChat.tools.label": "工具",
   "bakaChat.tools.enabled": "已启用",

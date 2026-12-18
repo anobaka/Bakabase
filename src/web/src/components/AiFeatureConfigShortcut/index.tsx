@@ -8,17 +8,11 @@ import type {
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Popover, PopoverTrigger, PopoverContent, Button, Input } from "@heroui/react";
 import { AiOutlineSetting, AiOutlineWarning } from "react-icons/ai";
 
-import {
-  toast,
-  Select,
-  RadioGroup,
-  Radio,
-  Autocomplete,
-  AutocompleteItem,
-} from "@/components/bakaui";
+import { toast, Select, Popover, Autocomplete, AutocompleteItem } from "@/components/bakaui";
+import { Button, Input, RadioGroup } from "@/components/bakaui-next/base";
+import "./shortcut.scss";
 import BApi from "@/sdk/BApi";
 import { AiFeature, AiFeatureLabel } from "@/sdk/constants";
 
@@ -31,6 +25,7 @@ type ConfigMode = "default" | "custom";
 type Props = {
   feature: AiFeature;
   label?: string | boolean;
+  onChange?: () => void;
 };
 
 const configToEditing = (cfg: FeatureConfig | null): Partial<FeatureConfig> =>
@@ -44,7 +39,7 @@ const configToEditing = (cfg: FeatureConfig | null): Partial<FeatureConfig> =>
       }
     : {};
 
-const AiFeatureConfigShortcut = ({ feature, label }: Props) => {
+const AiFeatureConfigShortcut = ({ feature, label, onChange }: Props) => {
   const { t } = useTranslation();
   const resolvedLabel = label === false ? null : label || t<string>("resource.ai.modelConfig");
   const isDefault = feature === AiFeature.Default;
@@ -164,6 +159,7 @@ const AiFeatureConfigShortcut = ({ feature, label }: Props) => {
         setFeatureConfig(fr.data ?? null);
         toast.success(t<string>("common.success.saved"));
         setIsOpen(false);
+        onChange?.();
       }
     } else {
       // Default feature or custom mode: save directly
@@ -181,6 +177,7 @@ const AiFeatureConfigShortcut = ({ feature, label }: Props) => {
         if (isDefault) setDefaultConfig(r.data ?? null);
         toast.success(t<string>("common.success.saved"));
         setIsOpen(false);
+        onChange?.();
       }
     }
   };
@@ -197,6 +194,7 @@ const AiFeatureConfigShortcut = ({ feature, label }: Props) => {
         setMode("default");
       }
       setIsOpen(false);
+      onChange?.();
     }
   };
 
@@ -223,6 +221,7 @@ const AiFeatureConfigShortcut = ({ feature, label }: Props) => {
           value: String(p.id),
         }))}
         label={t<string>("configuration.ai.feature.provider")}
+        labelPlacement="outside-top"
         selectedKeys={editing.providerConfigId ? [String(editing.providerConfigId)] : undefined}
         size="sm"
         onSelectionChange={(keys) => {
@@ -245,6 +244,7 @@ const AiFeatureConfigShortcut = ({ feature, label }: Props) => {
         }))}
         isLoading={loadingModels}
         label={t<string>("configuration.ai.feature.model")}
+        labelPlacement="outside-top"
         selectedKey={editing.modelId ?? null}
         size="sm"
         onSelectionChange={(key) => {
@@ -256,88 +256,91 @@ const AiFeatureConfigShortcut = ({ feature, label }: Props) => {
         {(item) => <AutocompleteItem key={item.value}>{item.label}</AutocompleteItem>}
       </Autocomplete>
 
-      <Input
-        label={t<string>("configuration.ai.feature.temperature")}
-        max={2}
-        min={0}
-        size="sm"
-        step={0.1}
-        type="number"
-        value={editing.temperature != null ? String(editing.temperature) : ""}
-        onValueChange={(v) => setEditing({ ...editing, temperature: v ? Number(v) : undefined })}
-      />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <Input
+          label={t<string>("configuration.ai.feature.temperature")}
+          max={2}
+          min={0}
+          step={0.1}
+          type="number"
+          value={editing.temperature != null ? String(editing.temperature) : ""}
+          onValueChange={(v) => setEditing({ ...editing, temperature: v ? Number(v) : undefined })}
+        />
 
-      <Input
-        label={t<string>("configuration.ai.feature.maxTokens")}
-        min={1}
-        size="sm"
-        step={1}
-        type="number"
-        value={editing.maxTokens != null ? String(editing.maxTokens) : ""}
-        onValueChange={(v) => setEditing({ ...editing, maxTokens: v ? Number(v) : undefined })}
-      />
+        <Input
+          label={t<string>("configuration.ai.feature.maxTokens")}
+          min={1}
+          step={1}
+          type="number"
+          value={editing.maxTokens != null ? String(editing.maxTokens) : ""}
+          onValueChange={(v) => setEditing({ ...editing, maxTokens: v ? Number(v) : undefined })}
+        />
+      </div>
     </>
   );
 
   return (
-    <div className="flex items-center gap-2">
-      {resolvedLabel && <span className="text-sm text-default-500">{resolvedLabel}</span>}
-      <Popover isOpen={isOpen} placement="bottom" onOpenChange={setIsOpen}>
-        <PopoverTrigger>
+    <div className="ai-model-shortcut">
+      {resolvedLabel && <span className="text-sm text-[var(--bk-muted)]">{resolvedLabel}</span>}
+      <Popover
+        placement="bottom"
+        trigger={
           <Button
-            color={isUnconfigured ? "warning" : "default"}
+            className="ai-model-trigger"
             size="sm"
             startContent={
               isUnconfigured ? (
-                <AiOutlineWarning className="text-lg" />
+                <AiOutlineWarning aria-hidden className="text-lg text-[var(--bk-warning)]" />
               ) : (
-                <AiOutlineSetting className="text-lg" />
+                <AiOutlineSetting aria-hidden className="text-lg" />
               )
             }
-            variant="flat"
+            title={statusLabel}
           >
-            <span className="text-xs">{statusLabel}</span>
+            <span className="truncate text-xs">{statusLabel}</span>
           </Button>
-        </PopoverTrigger>
-        <PopoverContent>
-          <div className="flex flex-col gap-3 p-3 w-[320px]">
+        }
+        visible={isOpen}
+        onOpenChange={setIsOpen}
+      >
+        <div className="ai-model-settings">
+          {isDefault ? (
             <div className="text-sm font-medium">
               {t<string>(`configuration.ai.feature.${AiFeatureLabel[feature]}`)}
             </div>
+          ) : (
+            <RadioGroup
+              label={t<string>(`configuration.ai.feature.${AiFeatureLabel[feature]}`)}
+              options={[
+                { label: t<string>("configuration.ai.feature.useDefault"), value: "default" },
+                { label: t<string>("configuration.ai.feature.useCustom"), value: "custom" },
+              ]}
+              orientation="horizontal"
+              value={mode}
+              onValueChange={(v) => setMode(v as ConfigMode)}
+            />
+          )}
 
-            {!isDefault && (
-              <RadioGroup
-                orientation="horizontal"
-                size="sm"
-                value={mode}
-                onValueChange={(v) => setMode(v as ConfigMode)}
-              >
-                <Radio value="default">{t<string>("configuration.ai.feature.useDefault")}</Radio>
-                <Radio value="custom">{t<string>("configuration.ai.feature.useCustom")}</Radio>
-              </RadioGroup>
-            )}
-
-            {!isDefault && mode === "default" && (
-              <div className="flex items-start gap-1.5 bg-warning-50 text-warning-700 rounded p-2 text-xs">
-                <AiOutlineWarning className="text-sm mt-0.5 shrink-0" />
-                <span>{t<string>("configuration.ai.feature.defaultConfigWarning")}</span>
-              </div>
-            )}
-
-            {renderConfigForm()}
-
-            <div className="flex gap-2 justify-end">
-              {(isDefault || mode === "custom") && (
-                <Button size="sm" variant="flat" onPress={handleClear}>
-                  {t<string>("common.action.clear")}
-                </Button>
-              )}
-              <Button color="primary" size="sm" onPress={handleSave}>
-                {t<string>("common.action.save")}
-              </Button>
+          {!isDefault && mode === "default" && (
+            <div className="flex items-start gap-1.5 bg-[var(--bk-raised)] text-[var(--bk-warning)] rounded p-2 text-xs">
+              <AiOutlineWarning className="text-sm mt-0.5 shrink-0" />
+              <span>{t<string>("configuration.ai.feature.defaultConfigWarning")}</span>
             </div>
+          )}
+
+          {renderConfigForm()}
+
+          <div className="flex gap-2 justify-end">
+            {(isDefault || mode === "custom") && (
+              <Button size="sm" onPress={handleClear}>
+                {t<string>("common.action.clear")}
+              </Button>
+            )}
+            <Button intent="primary" size="sm" onPress={handleSave}>
+              {t<string>("common.action.save")}
+            </Button>
           </div>
-        </PopoverContent>
+        </div>
       </Popover>
     </div>
   );

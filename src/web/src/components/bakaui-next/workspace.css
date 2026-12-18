@@ -79,8 +79,11 @@
   --heroui-primary-700: var(--bk-violet-hsl);
   --heroui-primary-foreground: var(--bk-bg-hsl);
 }
-.bk-root.bk-workspace.bk-float {
-  background-color: var(--bk-overlay);
+.bk-root.bk-workspace.bk-popover {
+  background: transparent;
+}
+:where(.bk-root.bk-popover) .bk-float {
+  background-color: var(--bk-overlay, hsl(var(--heroui-content1)));
   color: var(--bk-ink);
 }
 .bk-root.bk-workspace.bk-dialog {

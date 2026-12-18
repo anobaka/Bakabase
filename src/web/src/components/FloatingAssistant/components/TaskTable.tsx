@@ -1,6 +1,6 @@
 import type { BTask } from "@/core/models/BTask";
 
-import { useState, useMemo } from "react";
+import { forwardRef, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
@@ -21,6 +21,8 @@ import {
   CloseOutlined,
 } from "@ant-design/icons";
 
+import "./TaskTable.css";
+
 import { TaskAction, ActionsFilter } from "../constants";
 import { useTaskTimingSimulation } from "../hooks/useTaskTimingSimulation";
 
@@ -38,6 +40,11 @@ import {
   Tooltip,
   toast,
 } from "@/components/bakaui";
+import {
+  Button as CompactButton,
+  Chip as CompactChip,
+  Progress as CompactProgress,
+} from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 import { BTaskStatus, BTaskType } from "@/sdk/constants";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -53,88 +60,186 @@ interface TaskTableProps {
 
 type TaskFilter = "all" | "running" | "pending" | "completed" | "failed";
 
-const TaskStatusIcon = ({ task, onShowError }: { task: BTask; onShowError: () => void }) => {
+const statusLabels = {
+  [BTaskStatus.NotStarted]: "backgroundTask.status.notStarted",
+  [BTaskStatus.Running]: "backgroundTask.status.running",
+  [BTaskStatus.Paused]: "backgroundTask.status.paused",
+  [BTaskStatus.Error]: "backgroundTask.status.error",
+  [BTaskStatus.Completed]: "backgroundTask.status.completed",
+  [BTaskStatus.Cancelled]: "backgroundTask.status.cancelled",
+  [BTaskStatus.Cancelling]: "backgroundTask.status.cancelling",
+  [BTaskStatus.Pausing]: "backgroundTask.status.pausing",
+  [BTaskStatus.Resuming]: "backgroundTask.status.resuming",
+  [BTaskStatus.WaitingForInput]: "resourceMove.panel.waitingForInput",
+};
+
+interface TaskIconButtonProps {
+  page: boolean;
+  "aria-label": string;
+  color?: "secondary" | "warning" | "danger";
+  children: React.ReactNode;
+  isLoading?: boolean;
+  onPress: () => void;
+}
+
+// Keep Tooltip's cloned trigger handlers and ref attached to the actual button.
+const TaskIconButton = forwardRef<HTMLButtonElement, TaskIconButtonProps>(
+  ({ page, color, ...props }, ref) =>
+    page ? (
+      <Button ref={ref} isIconOnly color={color} size="sm" variant="light" {...props} />
+    ) : (
+      <CompactButton
+        ref={ref}
+        iconOnly
+        data-task-color={color}
+        intent="ghost"
+        size="sm"
+        {...props}
+      />
+    ),
+);
+
+TaskIconButton.displayName = "TaskIconButton";
+
+const TaskStatusIcon = ({
+  page,
+  task,
+  onShowError,
+}: {
+  page: boolean;
+  task: BTask;
+  onShowError: () => void;
+}) => {
   const { t } = useTranslation();
 
+  const status = (icon: React.ReactNode, color?: "secondary" | "success" | "warning") =>
+    page ? (
+      <Chip color={color} size="sm" variant="light">
+        {icon}
+      </Chip>
+    ) : (
+      <span>
+        <CompactChip tone={color === "secondary" ? "violet" : (color ?? "accent")}>
+          <span aria-hidden>{icon}</span>
+          {t(statusLabels[task.status])}
+        </CompactChip>
+      </span>
+    );
+
   switch (task.status) {
-    case BTaskStatus.WaitingForInput:
-      return (
+    case BTaskStatus.WaitingForInput: {
+      const label = t<string>("resourceMove.panel.waitingForInput", "Needs attention");
+
+      return page ? (
         <Chip color="warning" size="sm" variant="flat">
-          {t<string>("resourceMove.panel.waitingForInput", "Needs attention")}
+          {label}
         </Chip>
+      ) : (
+        <CompactChip tone="warning">{label}</CompactChip>
       );
+    }
     case BTaskStatus.NotStarted:
       return (
         <Tooltip content={t("floatingAssistant.tip.willRunAutomatically")} placement="top">
-          <Chip color="warning" size="sm" variant="light">
-            <ClockCircleOutlined className="text-base" />
-          </Chip>
+          {status(<ClockCircleOutlined className="text-base" />, "warning")}
         </Tooltip>
       );
     case BTaskStatus.Cancelled:
-      return (
-        <Chip color="warning" size="sm" variant="light">
-          <CloseOutlined className="text-base" />
-        </Chip>
-      );
+      return status(<CloseOutlined className="text-base" />, "warning");
     case BTaskStatus.Paused:
-      return (
-        <Chip color="warning" size="sm" variant="light">
-          <PauseCircleOutlined className="text-base" />
-        </Chip>
-      );
-    case BTaskStatus.Error:
+      return status(<PauseCircleOutlined className="text-base" />, "warning");
+    case BTaskStatus.Error: {
+      const error = <ExclamationCircleOutlined className="text-base" />;
+
       return (
         <Tooltip
           color="danger"
           content={task.briefError || task.error?.substring(0, 100) || t("common.label.error")}
           placement="top"
         >
-          <Button isIconOnly color="danger" size="sm" variant="light" onPress={onShowError}>
-            <ExclamationCircleOutlined className="text-base" />
-          </Button>
+          {page ? (
+            <Button isIconOnly color="danger" size="sm" variant="light" onPress={onShowError}>
+              {error}
+            </Button>
+          ) : (
+            <CompactButton
+              aria-label={t(statusLabels[task.status])}
+              className="bk-task-error"
+              intent="ghost"
+              size="sm"
+              onPress={onShowError}
+            >
+              {error}
+              {t(statusLabels[task.status])}
+            </CompactButton>
+          )}
         </Tooltip>
       );
+    }
     case BTaskStatus.Running:
-      return (
-        <Chip size="sm" variant="light">
-          <LoadingOutlined className="text-base" />
-        </Chip>
-      );
+      return status(<LoadingOutlined className="text-base" />);
     case BTaskStatus.Cancelling:
       return (
         <Tooltip content={t("floatingAssistant.status.cancelling")} placement="top">
-          <Chip color="warning" size="sm" variant="light">
-            <LoadingOutlined className="text-base" />
-          </Chip>
+          {status(<LoadingOutlined className="text-base" />, "warning")}
         </Tooltip>
       );
     case BTaskStatus.Pausing:
       return (
         <Tooltip content={t("floatingAssistant.status.pausing")} placement="top">
-          <Chip color="warning" size="sm" variant="light">
-            <LoadingOutlined className="text-base" />
-          </Chip>
+          {status(<LoadingOutlined className="text-base" />, "warning")}
         </Tooltip>
       );
     case BTaskStatus.Resuming:
       return (
         <Tooltip content={t("floatingAssistant.status.resuming")} placement="top">
-          <Chip color="secondary" size="sm" variant="light">
-            <LoadingOutlined className="text-base" />
-          </Chip>
+          {status(<LoadingOutlined className="text-base" />, "secondary")}
         </Tooltip>
       );
     case BTaskStatus.Completed:
-      return (
-        <Chip color="success" size="sm" variant="light">
-          <CheckCircleOutlined className="text-base" />
-        </Chip>
-      );
+      return status(<CheckCircleOutlined className="text-base" />, "success");
     default:
       return null;
   }
 };
+
+function TaskFilterButton({
+  active,
+  children,
+  color,
+  page,
+  onPress,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+  color?: "default" | "primary" | "success" | "danger" | "warning";
+  page: boolean;
+  onPress: () => void;
+}) {
+  return page ? (
+    <Chip
+      aria-pressed={active}
+      as="button"
+      className="cursor-pointer focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
+      color={active ? (color ?? "default") : "default"}
+      size="sm"
+      variant={active ? "solid" : "flat"}
+      onClick={onPress}
+    >
+      {children}
+    </Chip>
+  ) : (
+    <CompactButton
+      aria-pressed={active}
+      data-task-color={color}
+      intent="ghost"
+      size="sm"
+      onPress={onPress}
+    >
+      {children}
+    </CompactButton>
+  );
+}
 
 export function TaskTable({ tasks, renderSchedule, presentation = "default" }: TaskTableProps) {
   const page = presentation === "page";
@@ -273,6 +378,10 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
     );
   }, [tasks, filter, typeFilter, page]);
 
+  // React Aria uses cell keys across the grid when moving focus between actions.
+  // A repeated column key can redirect the first row's actions to the last task.
+  const cellKey = (task: BTask, column: string) => (page ? column : `${task.id}:${column}`);
+
   const columns = useMemo(
     () => [
       {
@@ -308,17 +417,32 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
         children: (
           <div className="relative">
             <Tooltip content={t("common.action.copy")} placement="top">
-              <Button
-                isIconOnly
-                className="absolute top-1 right-1 z-10"
-                size="sm"
-                variant="light"
-                onPress={() => handleCopyError(task.error!)}
-              >
-                <CopyOutlined className="text-base" />
-              </Button>
+              {page ? (
+                <Button
+                  isIconOnly
+                  className="absolute top-1 right-1 z-10"
+                  size="sm"
+                  variant="light"
+                  onPress={() => handleCopyError(task.error!)}
+                >
+                  <CopyOutlined className="text-base" />
+                </Button>
+              ) : (
+                <CompactButton
+                  iconOnly
+                  aria-label={t("common.action.copy")}
+                  className="bk-task-copy-error"
+                  intent="ghost"
+                  size="sm"
+                  onPress={() => handleCopyError(task.error!)}
+                >
+                  <CopyOutlined className="text-base" />
+                </CompactButton>
+              )}
             </Tooltip>
-            <pre className="pr-8">{task.error}</pre>
+            <pre className={page ? "pr-8" : "whitespace-pre-wrap break-all pr-10 text-xs"}>
+              {task.error}
+            </pre>
           </div>
         ),
         footer: { actions: ["cancel"] },
@@ -400,65 +524,59 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
 
       switch (action) {
         case TaskAction.Start:
-        case TaskAction.Resume:
+        case TaskAction.Resume: {
+          const label =
+            action === TaskAction.Start ? t("common.action.start") : t("common.action.resume");
+
           actions.push(
-            <Tooltip
-              key={`${action}-${task.id}`}
-              content={
-                action === TaskAction.Start ? t("common.action.start") : t("common.action.resume")
-              }
-              placement="top"
-            >
-              <Button
-                isIconOnly
+            <Tooltip key={`${action}-${task.id}`} content={label} placement="top">
+              <TaskIconButton
+                aria-label={label}
                 color="secondary"
                 isLoading={isLoading}
-                size="sm"
-                variant="light"
+                page={page}
                 onPress={() => handleTaskAction(task, action)}
               >
                 <CaretRightOutlined className="text-base" />
-              </Button>
+              </TaskIconButton>
             </Tooltip>,
           );
           break;
-        case TaskAction.Pause:
+        }
+        case TaskAction.Pause: {
+          const label = t("common.action.pause");
+
           actions.push(
-            <Tooltip key={`pause-${task.id}`} content={t("common.action.pause")} placement="top">
-              <Button
-                isIconOnly
+            <Tooltip key={`pause-${task.id}`} content={label} placement="top">
+              <TaskIconButton
+                aria-label={label}
                 color="warning"
                 isLoading={isLoading}
-                size="sm"
-                variant="light"
+                page={page}
                 onPress={() => handleTaskAction(task, action)}
               >
                 <PauseOutlined className="text-base" />
-              </Button>
+              </TaskIconButton>
             </Tooltip>,
           );
           break;
-        case TaskAction.Stop:
+        }
+        case TaskAction.Stop: {
+          const label =
+            task.type === BTaskType.MoveResources
+              ? t<string>(
+                  "resourceMove.panel.stopAtBoundary",
+                  "Finish the current resource, then stop",
+                )
+              : t("common.action.stop");
+
           actions.push(
-            <Tooltip
-              key={`stop-${task.id}`}
-              color="danger"
-              content={
-                task.type === BTaskType.MoveResources
-                  ? t<string>(
-                      "resourceMove.panel.stopAtBoundary",
-                      "Finish the current resource, then stop",
-                    )
-                  : t("common.action.stop")
-              }
-              placement="top"
-            >
-              <Button
-                isIconOnly
+            <Tooltip key={`stop-${task.id}`} color="danger" content={label} placement="top">
+              <TaskIconButton
+                aria-label={label}
                 color="danger"
                 isLoading={isLoading}
-                size="sm"
-                variant="light"
+                page={page}
                 onPress={() => {
                   if (task.type === BTaskType.MoveResources) {
                     void handleTaskAction(task, TaskAction.Stop);
@@ -475,40 +593,36 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
                 }}
               >
                 <StopOutlined className="text-base" />
-              </Button>
+              </TaskIconButton>
             </Tooltip>,
           );
           break;
-        case TaskAction.Clean:
+        }
+        case TaskAction.Clean: {
+          const label = t("floatingAssistant.tip.removeFromList");
+
           actions.push(
-            <Tooltip
-              key={`clean-${task.id}`}
-              content={t("floatingAssistant.tip.removeFromList")}
-              placement="top"
-            >
-              <Button
-                isIconOnly
-                size="sm"
-                variant="light"
+            <Tooltip key={`clean-${task.id}`} content={label} placement="top">
+              <TaskIconButton
+                aria-label={label}
+                page={page}
                 onPress={() => setCleaningTaskId(task.id)}
               >
                 <ClearOutlined className="text-base" />
-              </Button>
+              </TaskIconButton>
             </Tooltip>,
           );
           break;
-        case TaskAction.Config:
+        }
+        case TaskAction.Config: {
           if (renderSchedule) break;
+          const label = t("common.action.configure");
+
           actions.push(
-            <Tooltip
-              key={`config-${task.id}`}
-              content={t("common.action.configure")}
-              placement="top"
-            >
-              <Button
-                isIconOnly
-                size="sm"
-                variant="light"
+            <Tooltip key={`config-${task.id}`} content={label} placement="top">
+              <TaskIconButton
+                aria-label={label}
+                page={page}
                 onPress={() => {
                   createPortal(Modal, {
                     defaultVisible: true,
@@ -520,18 +634,30 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
                 }}
               >
                 <SettingOutlined className="text-base" />
-              </Button>
+              </TaskIconButton>
             </Tooltip>,
           );
           break;
+        }
       }
     });
 
     if (task.type === BTaskType.MoveResources && task.status === BTaskStatus.WaitingForInput) {
       actions.push(
-        <Button key={`resolve-${task.id}`} size="sm" variant="flat" onPress={() => openMovePanel()}>
-          {t<string>("resourceMove.panel.open", "Move panel")}
-        </Button>,
+        page ? (
+          <Button
+            key={`resolve-${task.id}`}
+            size="sm"
+            variant="flat"
+            onPress={() => openMovePanel()}
+          >
+            {t<string>("resourceMove.panel.open", "Move panel")}
+          </Button>
+        ) : (
+          <CompactButton key={`resolve-${task.id}`} size="sm" onPress={() => openMovePanel()}>
+            {t<string>("resourceMove.panel.open", "Move panel")}
+          </CompactButton>
+        ),
       );
     }
 
@@ -552,74 +678,65 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
 
   if (tasks.length === 0) {
     return (
-      <div className="h-[80px] flex items-center justify-center">
+      <div className={page ? "h-[80px] flex items-center justify-center" : "bk-task-empty"}>
         {t("floatingAssistant.empty.noBackgroundTask")}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* Type filter chips */}
+    <div className={page ? "flex flex-col gap-2" : "bk-task-table"}>
       {typesWithTasks.length > 1 && (
-        <div className="flex flex-wrap gap-1">
-          <Chip
-            aria-pressed={typeFilter == null}
-            as="button"
-            className="cursor-pointer focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
-            color={typeFilter == null ? "primary" : "default"}
-            size="sm"
-            variant={typeFilter == null ? "solid" : "flat"}
-            onClick={() => setTypeFilter(null)}
+        <div
+          aria-label={t("common.label.type")}
+          className={page ? "flex flex-wrap gap-1" : "bk-task-filters"}
+          role="group"
+        >
+          <TaskFilterButton
+            active={typeFilter == null}
+            color="primary"
+            page={page}
+            onPress={() => setTypeFilter(null)}
           >
             {t("floatingAssistant.taskType.all")}
-          </Chip>
+          </TaskFilterButton>
           {typesWithTasks.map((type) => (
-            <Chip
+            <TaskFilterButton
               key={type}
-              aria-pressed={typeFilter === type}
-              as="button"
-              className="cursor-pointer focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
-              color={typeFilter === type ? "primary" : "default"}
-              size="sm"
-              variant={typeFilter === type ? "solid" : "flat"}
-              onClick={() => setTypeFilter(type)}
+              active={typeFilter === type}
+              color="primary"
+              page={page}
+              onPress={() => setTypeFilter(type)}
             >
               {typeLabel(type)}
-            </Chip>
+            </TaskFilterButton>
           ))}
         </div>
       )}
-
-      {/* Status filter chips */}
-      <div className="flex flex-wrap gap-1">
-        {filterOptions.map((option) => {
-          const count = taskCounts[option.key];
-          const isActive = filter === option.key;
-
-          return (
-            <Chip
-              key={option.key}
-              aria-pressed={isActive}
-              as="button"
-              className="cursor-pointer focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-2"
-              color={isActive ? (option.color ?? "default") : "default"}
-              size="sm"
-              variant={isActive ? "solid" : "flat"}
-              onClick={() => setFilter(option.key)}
-            >
-              {option.label} ({count})
-            </Chip>
-          );
-        })}
+      <div
+        aria-label={t("common.label.status")}
+        className={page ? "flex flex-wrap gap-1" : "bk-task-filters"}
+        role="group"
+      >
+        {filterOptions.map((option) => (
+          <TaskFilterButton
+            key={option.key}
+            active={filter === option.key}
+            color={option.color}
+            page={page}
+            onPress={() => setFilter(option.key)}
+          >
+            {option.label} ({taskCounts[option.key]})
+          </TaskFilterButton>
+        ))}
       </div>
 
-      <div className={page ? "background-task-table-scroll" : undefined}>
+      <div className={page ? "background-task-table-scroll" : "bk-task-grid"}>
         <Table
           isCompact
           removeWrapper
           aria-label={t("backgroundTask.page.title")}
-          isStriped={!page}
+          layout={page ? undefined : "fixed"}
         >
           <TableHeader columns={columns}>
             {(column) => <TableColumn key={column.key}>{column.label}</TableColumn>}
@@ -628,7 +745,7 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
             {filteredTasks.map((task) => (
               <TableRow
                 key={task.id}
-                className={`transition-opacity ${task.id === cleaningTaskId ? "opacity-0" : ""} ${task.status === BTaskStatus.Error ? "task-row-error" : ""}`}
+                className={`transition-opacity ${task.id === cleaningTaskId ? "opacity-0" : ""} ${task.status === BTaskStatus.Error ? (page ? "task-row-error" : "bk-task-failed") : ""}`}
                 onTransitionEnd={(evt) => {
                   if (evt.propertyName === "opacity" && task.id === cleaningTaskId) {
                     BApi.backgroundTask.cleanBackgroundTask(task.id);
@@ -636,12 +753,10 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
                 }}
               >
                 {[
-                  <TableCell key="name">
+                  <TableCell key={cellKey(task, "name")} data-task-cell={page ? undefined : "name"}>
                     <div className="flex items-center gap-1">
                       <span
-                        className={
-                          page ? "max-w-[260px] truncate text-sm" : "truncate max-w-[200px]"
-                        }
+                        className={page ? "max-w-[260px] truncate text-sm" : "bk-task-name"}
                         title={task.name}
                       >
                         {task.name}
@@ -659,12 +774,12 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
                           <QuestionCircleOutlined className="text-base opacity-60" />
                         </Tooltip>
                       )}
-                      {task.process && !page && (
-                        <Chip color="success" size="sm" variant="light">
-                          {task.process}
-                        </Chip>
-                      )}
                     </div>
+                    {task.process && !page && (
+                      <div className="bk-task-operation" title={task.process}>
+                        {task.process}
+                      </div>
+                    )}
                     {page && task.process && (
                       <p
                         className="mt-0.5 max-w-[290px] truncate text-xs text-default-500"
@@ -682,33 +797,28 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
                       </p>
                     )}
                   </TableCell>,
-                  <TableCell key="status">
-                    <div className="flex items-center gap-1">
-                      <TaskStatusIcon task={task} onShowError={() => handleShowError(task)} />
+                  <TableCell
+                    key={cellKey(task, "status")}
+                    data-task-cell={page ? undefined : "status"}
+                  >
+                    <div className={page ? "flex items-center gap-1" : "bk-task-state"}>
+                      <TaskStatusIcon
+                        page={page}
+                        task={task}
+                        onShowError={() => handleShowError(task)}
+                      />
                       {page && task.status !== BTaskStatus.WaitingForInput && (
                         <span
                           className={`whitespace-nowrap text-xs ${task.status === BTaskStatus.Error ? "text-danger" : "text-default-600"}`}
                         >
-                          {t(
-                            `backgroundTask.status.${
-                              {
-                                [BTaskStatus.NotStarted]: "notStarted",
-                                [BTaskStatus.Running]: "running",
-                                [BTaskStatus.Paused]: "paused",
-                                [BTaskStatus.Error]: "error",
-                                [BTaskStatus.Completed]: "completed",
-                                [BTaskStatus.Cancelled]: "cancelled",
-                                [BTaskStatus.Cancelling]: "cancelling",
-                                [BTaskStatus.Pausing]: "pausing",
-                                [BTaskStatus.Resuming]: "resuming",
-                              }[task.status]
-                            }`,
-                          )}
+                          {t(statusLabels[task.status])}
                         </span>
                       )}
                       {task.status === BTaskStatus.Error && task.briefError && (
                         <span
-                          className="text-xs text-danger truncate max-w-[100px]"
+                          className={
+                            page ? "text-xs text-danger truncate max-w-[100px]" : "bk-task-brief"
+                          }
                           title={task.briefError}
                         >
                           {task.briefError}
@@ -716,15 +826,29 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
                       )}
                     </div>
                   </TableCell>,
-                  <TableCell key="progress">
-                    {page &&
-                    [BTaskStatus.Completed, BTaskStatus.Cancelled, BTaskStatus.Error].includes(
-                      task.status,
-                    ) ? (
+                  <TableCell
+                    key={cellKey(task, "progress")}
+                    data-task-cell={page ? undefined : "progress"}
+                  >
+                    {!page ? (
+                      <div className="bk-task-meter">
+                        <span>{task.percentage ?? 0}%</span>
+                        <CompactProgress
+                          aria-label={`${task.name} ${t("common.label.progress")}`}
+                          className={
+                            task.status === BTaskStatus.Running ? "bk-task-running" : undefined
+                          }
+                          value={task.percentage ?? 0}
+                        />
+                      </div>
+                    ) : [BTaskStatus.Completed, BTaskStatus.Cancelled, BTaskStatus.Error].includes(
+                        task.status,
+                      ) ? (
                       <span className="text-default-300">—</span>
                     ) : (
                       <div className="relative min-w-[60px]">
                         <Progress
+                          aria-label={`${task.name} ${t("common.label.progress")}`}
                           className={
                             task.status === BTaskStatus.Running ? "task-progress-animated" : ""
                           }
@@ -742,12 +866,23 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
                       </div>
                     )}
                   </TableCell>,
-                  <TableCell key="time">
+                  <TableCell key={cellKey(task, "time")} data-task-cell={page ? undefined : "time"}>
+                    {!page && (
+                      <span aria-hidden className="bk-task-inline-label">
+                        {t("common.label.time")}
+                      </span>
+                    )}
                     <div className="flex flex-col text-xs whitespace-nowrap h-[2lh]">
-                      <span className="text-default-500">
+                      <span
+                        className="text-default-500"
+                        title={page ? undefined : t("backgroundTask.column.startedAt")}
+                      >
                         {task.startedAt ? dayjs(task.startedAt).format("HH:mm:ss") : "--:--:--"}
                       </span>
-                      <span className="font-medium">
+                      <span
+                        className="font-medium"
+                        title={page ? undefined : t("backgroundTask.column.elapsed")}
+                      >
                         {(() => {
                           const ms = computeDisplayElapsedMs(task);
 
@@ -756,7 +891,10 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
                       </span>
                     </div>
                   </TableCell>,
-                  <TableCell key="remaining">
+                  <TableCell
+                    key={cellKey(task, "remaining")}
+                    data-task-cell={page ? undefined : "remaining"}
+                  >
                     {(() => {
                       // Show nothing for completed/cancelled tasks
                       if (
@@ -774,6 +912,11 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
                           return (
                             <Tooltip content={t("floatingAssistant.label.nextRun")} placement="top">
                               <span className="text-xs text-default-500">
+                                {!page && (
+                                  <span aria-hidden className="bk-task-inline-label">
+                                    {t("floatingAssistant.label.nextRun")}
+                                  </span>
+                                )}
                                 {dayjs(task.nextTimeStartAt).format("HH:mm")}
                               </span>
                             </Tooltip>
@@ -802,16 +945,35 @@ export function TaskTable({ tasks, renderSchedule, presentation = "default" }: T
                           content={`${t("floatingAssistant.tip.estimatedCompletion")}: ${estimatedEndTime}`}
                           placement="top"
                         >
-                          <span className="cursor-help text-xs">{remaining}</span>
+                          <span className="cursor-help text-xs">
+                            {!page && (
+                              <span aria-hidden className="bk-task-inline-label">
+                                {t("common.label.remaining")}
+                              </span>
+                            )}
+                            {remaining}
+                          </span>
                         </Tooltip>
                       );
                     })()}
                   </TableCell>,
                   ...(renderSchedule
-                    ? [<TableCell key="schedule">{renderSchedule(task)}</TableCell>]
+                    ? [
+                        <TableCell
+                          key={cellKey(task, "schedule")}
+                          data-task-cell={page ? undefined : "schedule"}
+                        >
+                          {renderSchedule(task)}
+                        </TableCell>,
+                      ]
                     : []),
-                  <TableCell key="operations">
-                    <div className="flex items-center gap-1">{renderTaskActions(task)}</div>
+                  <TableCell
+                    key={cellKey(task, "operations")}
+                    data-task-cell={page ? undefined : "operations"}
+                  >
+                    <div className={page ? "flex items-center gap-1" : "bk-task-row-actions"}>
+                      {renderTaskActions(task)}
+                    </div>
                   </TableCell>,
                 ]}
               </TableRow>

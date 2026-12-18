@@ -10,7 +10,6 @@ import { useAutonomousBehavior } from "./hooks/useAutonomousBehavior";
 import BakaCharacter from "./components/BakaCharacter";
 import ChatPanel from "./components/ChatPanel";
 import TaskPopover from "./components/TaskPopover";
-
 import { BAKA_SIZE, REDOCK_DELAY, WAVING_BYE_DURATION } from "./constants";
 
 import { Popover } from "@/components/bakaui";
@@ -192,6 +191,8 @@ const FloatingAssistantV2: React.FC = () => {
       )}
       <Popover
         disableAnimation
+        classNames={{ content: "bk-task-surface" }}
+        data-bk-density="compact"
         placement={TASK_PANEL_PLACEMENT[machine.dockedEdge]}
         trigger={
           <div

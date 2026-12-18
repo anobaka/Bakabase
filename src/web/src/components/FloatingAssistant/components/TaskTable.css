@@ -1,0 +1,213 @@
+/* Compact task view. The settings page keeps its own table and schedule column. */
+.bk-root .bk-task-empty {
+  display: grid;
+  place-items: center;
+  min-height: 80px;
+  color: var(--bk-muted);
+  font-size: var(--bk-body);
+}
+.bk-root .bk-task-table {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--bk-step-2);
+  font-variant-numeric: tabular-nums;
+}
+.bk-task-popover .bk-task-table {
+  container: bk-tasks / inline-size;
+}
+.bk-task-table .bk-task-filters,
+.bk-task-table .bk-task-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bk-step-1);
+}
+.bk-task-table .bk-task-filters .bk-btn {
+  color: var(--bk-muted);
+  font-size: var(--bk-caption);
+  padding-inline: var(--bk-step-2);
+  height: 28px;
+}
+.bk-task-table .bk-task-filters .bk-btn[aria-pressed="true"] {
+  background-color: var(--bk-selected);
+  color: var(--bk-accent);
+}
+.bk-task-table .bk-btn[data-task-color="warning"] {
+  --bk-task-tone: var(--bk-warning);
+}
+.bk-task-table .bk-btn[data-task-color="danger"],
+.bk-task-table .bk-btn.bk-task-error {
+  --bk-task-tone: var(--bk-danger);
+}
+.bk-task-table .bk-btn[data-task-color="success"] {
+  --bk-task-tone: var(--bk-success);
+}
+.bk-task-table .bk-btn.bk-task-error,
+.bk-task-table
+  .bk-task-filters
+  .bk-btn:is(
+    [data-task-color="warning"],
+    [data-task-color="danger"],
+    [data-task-color="success"]
+  )[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--bk-task-tone) 12%, transparent);
+  color: var(--bk-task-tone);
+}
+.bk-task-table .bk-task-row-actions .bk-btn[data-task-color] {
+  color: var(--bk-task-tone, var(--bk-violet));
+}
+.bk-task-table .bk-btn.bk-task-error {
+  padding: 3px var(--bk-step-2);
+  font-size: var(--bk-caption);
+  height: auto;
+}
+.bk-task-table .bk-task-grid {
+  overflow-x: auto;
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius);
+  background: var(--bk-surface);
+}
+.bk-task-table table {
+  width: 100%;
+  min-width: 680px;
+  border-spacing: 0;
+}
+.bk-task-table th,
+.bk-task-table td {
+  padding: var(--bk-step-2);
+  font-size: var(--bk-caption);
+  color: var(--bk-text);
+}
+.bk-task-table th {
+  font-weight: 550;
+  color: var(--bk-muted);
+  background: var(--bk-raised);
+}
+.bk-task-table th:first-child {
+  width: 26%;
+}
+.bk-task-table th:nth-child(2) {
+  width: 17%;
+}
+.bk-task-table th:nth-child(3) {
+  width: 15%;
+}
+.bk-task-table th:nth-child(4),
+.bk-task-table th:nth-child(5) {
+  width: 12%;
+}
+.bk-task-table tbody tr:nth-child(even) {
+  background-color: color-mix(in srgb, var(--bk-raised) 34%, var(--bk-surface));
+}
+.bk-task-table tbody tr.bk-task-failed {
+  background-color: color-mix(in srgb, var(--bk-danger) 7%, var(--bk-surface));
+}
+.bk-task-table .bk-task-name,
+.bk-task-table .bk-task-operation,
+.bk-task-table .bk-task-brief {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bk-task-name {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--bk-ink);
+}
+.bk-task-operation {
+  margin-top: 2px;
+  color: var(--bk-success);
+}
+.bk-task-state,
+.bk-task-meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--bk-step-1);
+}
+.bk-task-state {
+  align-items: flex-start;
+}
+.bk-task-brief {
+  color: var(--bk-danger);
+  max-width: 100%;
+}
+.bk-task-meter {
+  color: var(--bk-ink);
+}
+.bk-task-table .bk-task-running .bk-progress-fill {
+  background-image: repeating-linear-gradient(
+    120deg,
+    transparent 0 5px,
+    var(--bk-bg) 5px 6px,
+    transparent 6px 10px
+  );
+  background-size: 23px 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bk-task-table .bk-task-running .bk-progress-fill {
+    animation: bk-task-progress 1.5s linear infinite;
+  }
+}
+@keyframes bk-task-progress {
+  to {
+    background-position-x: 23px;
+  }
+}
+.bk-root .bk-btn.bk-task-copy-error {
+  position: absolute;
+  z-index: 1;
+  top: var(--bk-step-1);
+  right: var(--bk-step-1);
+}
+
+.bk-task-table .bk-task-inline-label {
+  display: none;
+}
+
+/* Preserve the same grid cells, order, keyboard navigation and action refs
+   while bringing each row's controls into view on a narrow popover. */
+@container bk-tasks (max-width: 679px) {
+  .bk-task-table table,
+  .bk-task-table tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .bk-task-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .bk-task-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--bk-step-2);
+    padding: var(--bk-step-2) var(--bk-step-3);
+  }
+  .bk-task-table tbody tr + tr {
+    border-top: 1px solid var(--bk-line);
+  }
+  .bk-task-table tbody td {
+    padding: 0;
+    display: block;
+    min-width: 0;
+  }
+  .bk-task-table [data-task-cell="name"],
+  .bk-task-table [data-task-cell="schedule"],
+  .bk-task-table [data-task-cell="operations"],
+  .bk-task-table td[colspan]:not([data-task-cell]) {
+    grid-column: 1 / -1;
+  }
+  .bk-task-table .bk-task-inline-label {
+    color: var(--bk-muted);
+    display: block;
+    margin-bottom: 2px;
+  }
+  .bk-task-table .bk-task-row-actions {
+    justify-content: flex-end;
+  }
+}
