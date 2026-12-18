@@ -1,9 +1,12 @@
 import type { DestroyableProps } from "@/components/bakaui/types";
+import type { DownloadFormHandle, DownloadFormState } from "./downloadForm";
+
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Modal, Tab, Tabs } from "@/components/bakaui";
+
 import { GeneralDownloadForm, type GeneralDownloadKind } from "./GeneralDownloadForm";
-import type { DownloadFormHandle, DownloadFormState } from "./downloadForm";
+
+import { Modal, Tab, Tabs } from "@/components/bakaui";
 
 export default function AddGeneralDownloadModal({
   onDestroyed,
@@ -14,22 +17,25 @@ export default function AddGeneralDownloadModal({
   const [state, setState] = useState<DownloadFormState>({ canSubmit: false, busy: false });
   const form = useRef<DownloadFormHandle>(null);
   const formId = useId();
+
   return (
     <Modal
       defaultVisible
-      size="2xl"
-      title={t("downloadCenter.add.general")}
-      onDestroyed={onDestroyed}
-      isDismissable={!state.busy}
+      useNextActions
+      className="bk-tool-dialog"
       footer={{
         actions: ["ok", "cancel"],
         okProps: { isDisabled: !state.canSubmit || state.busy },
       }}
+      isDismissable={!state.busy}
+      size="lg"
+      title={t("downloadCenter.add.general")}
+      onDestroyed={onDestroyed}
       onOk={() => form.current?.submit()}
     >
       <Tabs
-        selectedKey={kind}
         isDisabled={state.busy}
+        selectedKey={kind}
         onSelectionChange={(key) => {
           setState({ canSubmit: false, busy: false });
           setKind(String(key) as GeneralDownloadKind);
@@ -44,8 +50,8 @@ export default function AddGeneralDownloadModal({
         ref={form}
         formId={formId}
         kind={kind}
-        onStateChange={setState}
         onCreated={onCreated}
+        onStateChange={setState}
       />
     </Modal>
   );

@@ -347,7 +347,7 @@ const FileMoverPage = () => {
   };
 
   return (
-    <div className="file-mover bk-tool-page">
+    <div className="file-mover bk-page bk-tool-page">
       <PageHeader className="mb-3" icon="tools" title={t<string>("menu.fileMover")} />
       <div className="bk-page-surface bk-page-toolbar mb-3 p-3">
         <div className="flex items-center">

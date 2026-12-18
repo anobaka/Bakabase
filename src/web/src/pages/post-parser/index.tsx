@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type { PostParserTask } from "@/core/models/PostParserTask";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { NavigationIcon } from "@/components/bakaui-next/workspace";
 import { useTranslation } from "react-i18next";
 import {
   AiOutlineAim,
@@ -1248,13 +1249,13 @@ const PostParserPage = () => {
 
   return (
     <div
-      className="bk-tool-page flex h-full min-h-0 min-w-0 flex-col gap-2 overflow-hidden"
+      className="bk-page bk-tool-page flex h-full min-h-0 min-w-0 flex-col gap-2 overflow-hidden"
       data-post-parser-page
     >
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0">
           <h1 className="bk-page-heading flex items-center gap-2">
-            <AiOutlineFileText aria-hidden className="text-primary" />
+            <NavigationIcon name="tools" />
             {t<string>("postParser.page.title")}
           </h1>
         </div>
@@ -1636,7 +1637,7 @@ const PostParserPage = () => {
         </div>
       </div>
       {!!taskPage.data?.globalTotal && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex shrink-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
           <span className="text-xs tabular-nums text-default-500" aria-live="polite">
             {t<string>("postParser.pagination.range", {
               start: tasks.length ? pageStart + 1 : 0,

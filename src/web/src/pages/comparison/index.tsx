@@ -470,7 +470,7 @@ const ComparisonPage = () => {
   };
 
   return (
-    <div className="bk-tool-page flex flex-col gap-3">
+    <div className="bk-page bk-tool-page flex flex-col gap-3">
       {/* Header */}
       <div className="bk-page-header">
         <div className="bk-page-toolbar">

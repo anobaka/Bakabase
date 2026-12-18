@@ -4,7 +4,8 @@ import type { SoulPlusSearchTarget } from "./types";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
-import { Input, NumberInput } from "@/components/bakaui";
+import { NumberInput } from "@/components/bakaui";
+import { Input } from "@/components/bakaui-next/base";
 
 const SoulPlusSearchForm: React.FC<SubscriptionProviderFormProps<SoulPlusSearchTarget>> = ({
   value,

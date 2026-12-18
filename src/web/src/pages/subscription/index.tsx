@@ -141,7 +141,7 @@ const SubscriptionPage: React.FC = () => {
   };
 
   return (
-    <div className="bk-tool-page flex flex-col gap-3">
+    <div className="bk-page bk-tool-page flex flex-col gap-3">
       <div className="bk-page-toolbar">
         <PageHeader icon="tools" title={t<string>("subscription.title")} />
         <HelpCenterButton topic="subscription" />

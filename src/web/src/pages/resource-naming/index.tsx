@@ -108,7 +108,7 @@ export default function ResourceNamingPage() {
 
   const busy = scanning || applying;
   return (
-    <main className="bk-tool-page flex min-w-0 max-w-6xl flex-col gap-4">
+    <main className="bk-page bk-tool-page flex min-w-0 max-w-6xl flex-col gap-4">
       <div className="bk-page-toolbar">
         <PageHeader icon="tools" title={t<string>("resourceNaming.title")} />
         <HelpCenterButton topic="resourceNaming" />

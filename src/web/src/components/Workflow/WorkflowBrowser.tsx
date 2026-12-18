@@ -290,7 +290,7 @@ const WorkflowBrowser: React.FC<WorkflowBrowserProps> = ({
 
   return (
     <div
-      className={`flex min-w-0 flex-col gap-3 ${embedded ? "p-1" : "bk-tool-page"}`}
+      className={`flex min-w-0 flex-col gap-3 ${embedded ? "p-1" : "bk-page bk-tool-page"}`}
       data-workflow-browser
     >
       <div className="flex flex-wrap items-center gap-2">

@@ -3,7 +3,7 @@
 import { useTranslation } from "react-i18next";
 import { CheckboxGroup } from "@heroui/react";
 
-import { Checkbox } from "@/components/bakaui";
+import { Checkbox } from "@/components/bakaui-next/base";
 
 type Props = {
   autoRetry?: boolean;

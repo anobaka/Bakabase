@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { Switch } from "@/components/bakaui";
+
 import ParameterValueField from "./ParameterValueField";
 import { emptyParameterValue, type WorkflowParameter } from "./model";
+
+import { Switch } from "@/components/bakaui-next/base";
 
 export default function InvocationParameterFields({
   parameters,
@@ -15,25 +17,28 @@ export default function InvocationParameterFields({
   onValidityChange: (key: string, valid: boolean) => void;
 }) {
   const { t } = useTranslation();
+
   if (!parameters.length) return null;
+
   return (
     <section className="space-y-3 border-t border-default-200 pt-3">
       <h3 className="text-sm font-medium">{t("workflow.parameters.invocationTitle")}</h3>
       <p className="text-xs text-default-500">{t("workflow.parameters.invocationHint")}</p>
       {parameters.map((parameter) => {
         const overriding = Object.prototype.hasOwnProperty.call(values, parameter.key);
+
         return (
-          <div className="space-y-2 rounded-lg border border-default-200 p-3" key={parameter.key}>
+          <div key={parameter.key} className="space-y-2 rounded-lg border border-default-200 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-medium">
                 {parameter.label || parameter.key}
                 {parameter.required ? " *" : ""}
               </span>
               <Switch
-                size="sm"
                 isSelected={overriding}
                 onValueChange={(enabled) => {
                   const next = { ...values };
+
                   if (enabled)
                     next[parameter.key] =
                       parameter.defaultValue ?? emptyParameterValue(parameter.type);

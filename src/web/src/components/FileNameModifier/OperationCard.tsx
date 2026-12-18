@@ -13,7 +13,7 @@ import {
 } from "react-icons/ai";
 import { useTranslation } from "react-i18next";
 
-import { Select, Button, Tooltip } from "../bakaui";
+import { Select, Tooltip } from "../bakaui";
 
 import InsertOperationFields from "./OperationFields/InsertOperationFields";
 import ReplaceOperationFields from "./OperationFields/ReplaceOperationFields";
@@ -29,6 +29,7 @@ import {
   fileNameModifierFileNameTargets,
   FileNameModifierCaseType,
 } from "@/sdk/constants";
+import { Button } from "@/components/bakaui-next/base";
 
 export interface OperationCardProps {
   operation: Operation;
@@ -78,7 +79,7 @@ const OperationCard = forwardRef<HTMLDivElement, OperationCardProps>(
     return (
       <div
         ref={ref}
-        className={`operation-card rounded-xl p-3 ${errors ? "bg-danger/5" : "bg-default-50"}`}
+        className={`operation-card bk-operation-card rounded-xl p-3 ${errors ? "bg-danger/5" : "bg-default-50"}`}
         style={style}
       >
         <div className="flex min-w-0 items-start gap-1">
@@ -99,9 +100,9 @@ const OperationCard = forwardRef<HTMLDivElement, OperationCardProps>(
               expanded ? "fileNameModifier.rules.collapse" : "fileNameModifier.rules.expand",
               { number: index + 1 },
             )}
-            className="h-auto min-w-0 flex-1 justify-start px-1 py-1.5 text-left"
+            className="bk-operation-summary min-w-0 flex-1"
+            intent="ghost"
             isDisabled={isDisabled}
-            variant="light"
             onPress={() => setExpanded((previous) => !previous)}
           >
             <span className="flex min-w-0 flex-1 items-start gap-2">
@@ -128,12 +129,12 @@ const OperationCard = forwardRef<HTMLDivElement, OperationCardProps>(
             {onCopy && (
               <Tooltip content={t<string>("fileNameModifier.rules.copy")}>
                 <Button
-                  isIconOnly
+                  iconOnly
                   aria-label={t<string>("fileNameModifier.rules.copy")}
-                  className="h-7 min-w-7 w-7"
+                  className="bk-operation-action"
+                  intent="ghost"
                   isDisabled={isDisabled}
                   size="sm"
-                  variant="light"
                   onPress={onCopy}
                 >
                   <AiOutlineCopy aria-hidden />
@@ -142,13 +143,13 @@ const OperationCard = forwardRef<HTMLDivElement, OperationCardProps>(
             )}
             <Tooltip content={t<string>("fileNameModifier.rules.delete")}>
               <Button
-                isIconOnly
+                iconOnly
                 aria-label={t<string>("fileNameModifier.rules.delete")}
-                className="h-7 min-w-7 w-7"
-                color="danger"
+                className="bk-operation-action"
+                data-tool-danger=""
+                intent="ghost"
                 isDisabled={isDisabled}
                 size="sm"
-                variant="light"
                 onPress={onDelete}
               >
                 <AiOutlineDelete aria-hidden />
@@ -163,16 +164,18 @@ const OperationCard = forwardRef<HTMLDivElement, OperationCardProps>(
         )}
         {expanded && (
           <fieldset className="mt-3 min-w-0 space-y-3" disabled={isDisabled}>
-            <div className="grid min-w-0 grid-cols-2 gap-2">
+            <div className="bk-operation-grid grid min-w-0 grid-cols-2 items-end gap-2">
               <Select
                 disallowEmptySelection
                 className="min-w-0"
+                classNames={{ trigger: "bk-tool-trigger", label: "bk-tool-picker-label" }}
                 dataSource={fileNameModifierFileNameTargets.map((item) => ({
                   label: t<string>(`FileNameModifier.Target.${item.label}`),
                   value: String(item.value),
                 }))}
                 isDisabled={isDisabled}
                 label={t<string>("fileNameModifier.rules.target")}
+                labelPlacement="outside-top"
                 selectedKeys={[String(operation.target)]}
                 size="sm"
                 onSelectionChange={(keys) => {
@@ -184,12 +187,14 @@ const OperationCard = forwardRef<HTMLDivElement, OperationCardProps>(
               <Select
                 disallowEmptySelection
                 className="min-w-0"
+                classNames={{ trigger: "bk-tool-trigger", label: "bk-tool-picker-label" }}
                 dataSource={fileNameModifierOperationTypes.map((item) => ({
                   label: t<string>(`FileNameModifier.OperationType.${item.label}`),
                   value: String(item.value),
                 }))}
                 isDisabled={isDisabled}
                 label={t<string>("fileNameModifier.rules.operation")}
+                labelPlacement="outside-top"
                 selectedKeys={[String(operation.operation)]}
                 size="sm"
                 onSelectionChange={(keys) => {
@@ -199,7 +204,7 @@ const OperationCard = forwardRef<HTMLDivElement, OperationCardProps>(
                 }}
               />
             </div>
-            <div className="grid min-w-0 grid-cols-2 items-start gap-2 [&>*]:min-w-0 [&>*]:max-w-full">
+            <div className="bk-operation-grid grid min-w-0 grid-cols-2 items-end gap-2 [&>*]:min-w-0 [&>*]:max-w-full">
               {operation.operation === OperationType.Insert && (
                 <InsertOperationFields operation={operation} t={t} onChange={change} />
               )}

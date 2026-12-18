@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Select, Switch, Textarea } from "@/components/bakaui";
-import FileSystemSelectorButton from "@/components/FileSystemSelector/components/Button";
+
 import { parameterValueIsValid, type WorkflowParameter } from "./model";
+
+import { Select } from "@/components/bakaui";
+import FileSystemSelectorButton from "@/components/FileSystemSelector/components/Button";
+import { Button, Input, Switch, Textarea } from "@/components/bakaui-next/base";
 
 export default function ParameterValueField({
   parameter,
@@ -26,6 +29,7 @@ export default function ParameterValueField({
     : String(value ?? "");
   const [raw, setRaw] = useState(serialized);
   const [invalid, setInvalid] = useState(false);
+
   useEffect(() => {
     setRaw(serialized);
     setInvalid(false);
@@ -38,9 +42,13 @@ export default function ParameterValueField({
   if (parameter.allowedValues?.length)
     return (
       <Select
-        label={fieldLabel}
-        size="sm"
+        disallowEmptySelection
+        dataSource={parameter.allowedValues.map((allowed, index) => ({
+          value: String(index),
+          label: String(allowed),
+        }))}
         isDisabled={disabled}
+        label={fieldLabel}
         selectedKeys={
           value == null
             ? []
@@ -52,20 +60,17 @@ export default function ParameterValueField({
                 ),
               ]
         }
-        disallowEmptySelection
-        dataSource={parameter.allowedValues.map((allowed, index) => ({
-          value: String(index),
-          label: String(allowed),
-        }))}
+        size="sm"
         onSelectionChange={(keys) => {
           const index = Number(Array.from(keys)[0]);
+
           if (Number.isInteger(index)) onChange(parameter.allowedValues![index]);
         }}
       />
     );
   if (parameter.type === "boolean")
     return (
-      <Switch size="sm" isDisabled={disabled} isSelected={value === true} onValueChange={onChange}>
+      <Switch isDisabled={disabled} isSelected={value === true} onValueChange={onChange}>
         {fieldLabel}
       </Switch>
     );
@@ -76,9 +81,8 @@ export default function ParameterValueField({
         <div className="flex items-center gap-1">
           <FileSystemSelectorButton
             key={String(value ?? "")}
-            className="h-auto min-h-8 max-w-full whitespace-normal break-all text-left"
-            isDisabled={disabled}
             aria-label={fieldLabel}
+            className="h-auto min-h-8 max-w-full whitespace-normal break-all text-left"
             fileSystemSelectorProps={{
               targetType: "folder",
               multiple: false,
@@ -86,11 +90,12 @@ export default function ParameterValueField({
               defaultSelectedPath: String(value || "") || undefined,
               onSelected: (entry) => entry.path && onChange(entry.path),
             }}
+            isDisabled={disabled}
           >
             {t("workflow.parameters.chooseDirectory")}
           </FileSystemSelectorButton>
           {!!value && (
-            <Button size="sm" variant="light" isDisabled={disabled} onPress={() => onChange("")}>
+            <Button intent="ghost" isDisabled={disabled} size="sm" onPress={() => onChange("")}>
               {t("workflow.parameters.clear")}
             </Button>
           )}
@@ -108,6 +113,7 @@ export default function ParameterValueField({
             : undefined
           : text;
       const valid = parameterValueIsValid({ ...parameter, required: true }, next);
+
       setInvalid(!valid);
       if (valid) onChange(next);
     } catch {
@@ -116,7 +122,6 @@ export default function ParameterValueField({
   };
   const shared = {
     label: fieldLabel,
-    size: "sm" as const,
     isDisabled: disabled,
     isInvalid: invalid,
     errorMessage: t("workflow.parameters.valueInvalid", {
@@ -125,11 +130,13 @@ export default function ParameterValueField({
     value: raw,
     onValueChange: change,
   };
+
   return structured ? (
-    <Textarea {...shared} className="font-mono" minRows={2} maxRows={6} />
+    <Textarea {...shared} className="font-mono" maxRows={6} minRows={2} />
   ) : (
     <Input
       {...shared}
+      autoComplete="off"
       type={
         parameter.sensitive
           ? "password"
@@ -137,7 +144,6 @@ export default function ParameterValueField({
             ? "number"
             : "text"
       }
-      autoComplete="off"
     />
   );
 }

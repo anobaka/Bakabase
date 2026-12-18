@@ -3,8 +3,8 @@ import type { SubscriptionProviderUI } from "../types";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
-import { Input } from "@/components/bakaui";
 import { ThirdPartyId } from "@/sdk/constants";
+import { Input } from "@/components/bakaui-next/base";
 
 export interface VndbDeveloperTarget {
   /** A producer id (p17), or the page URL it was copied from. */

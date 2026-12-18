@@ -19,8 +19,9 @@ import { preserveConfigFields, type WorkflowParameter } from "../Parameters/mode
 import { CategoryTone } from "./CanvasNode";
 
 import { HelpCenterButton } from "@/components/HelpCenter";
-import { Select, Switch, Textarea } from "@/components/bakaui";
+import { Select } from "@/components/bakaui";
 import { WorkflowActivityErrorBehavior } from "@/sdk/constants";
+import { Switch, Textarea } from "@/components/bakaui-next/base";
 
 type TriggerDescriptorVm =
   components["schemas"]["Bakabase.Modules.Workflow.Abstractions.Models.View.WorkflowTriggerDescriptorViewModel"];
@@ -81,6 +82,7 @@ const InspectorPanel: React.FC<Props> = ({
         </div>
         <TriggerUsageSummary compact trigger={trigger} triggerKind={triggerKind} />
         <Select
+          classNames={{ trigger: "bk-tool-trigger", label: "bk-tool-picker-label" }}
           dataSource={triggers
             .filter((tr) => !!getWorkflowTriggerUI(tr.kind))
             .map((tr) => ({
@@ -89,6 +91,7 @@ const InspectorPanel: React.FC<Props> = ({
             }))}
           isDisabled={triggerLocked}
           label={t<string>("workflow.field.trigger")}
+          labelPlacement="outside-top"
           selectedKeys={triggerKind ? [triggerKind] : []}
           size="sm"
           onSelectionChange={(keys) => {
@@ -121,7 +124,7 @@ const InspectorPanel: React.FC<Props> = ({
     ui?.category != null ? CategoryTone[ui.category as WorkflowActivityCategory] : undefined;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="bk-node-inspector flex min-w-0 flex-col gap-3">
       <div>
         <div className={`text-[10px] tracking-wide ${tone?.text ?? "text-default-400"}`}>
           {tone ? t<string>(tone.labelKey) : draft.kind}
@@ -158,16 +161,15 @@ const InspectorPanel: React.FC<Props> = ({
       )}
 
       <ParameterBindingsEditor
+        bindings={draft.parameterBindings ?? []}
         configJson={draft.configJson}
         parameters={parameters}
-        bindings={draft.parameterBindings ?? []}
         onChange={(parameterBindings) => onDraftChange(selection, { ...draft, parameterBindings })}
       />
 
-      <div className="border-t border-default-200 pt-2 flex flex-col gap-2">
+      <div className="bk-node-actions flex flex-col gap-2 border-t border-default-200 pt-2">
         <Switch
           isSelected={draft.onItemError === WorkflowActivityErrorBehavior.Skip}
-          size="sm"
           onValueChange={(skip) =>
             onDraftChange(selection, {
               ...draft,

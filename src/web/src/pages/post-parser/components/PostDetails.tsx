@@ -6,7 +6,8 @@ import { AiOutlineQuestionCircle } from "react-icons/ai";
 
 import { translateKnownMessage } from "../knownMessages";
 
-import { Button } from "@/components/bakaui";
+import { menuSlots } from "@/components/bakaui/menuSlots";
+import { Button } from "@/components/bakaui-next/base";
 
 export const contentText = (html?: string) => {
   if (!html) return "";
@@ -34,14 +35,14 @@ export function EvidencePopover({
   if (!reason && !details.length) return null;
 
   return (
-    <Popover placement="bottom-start">
+    <Popover classNames={menuSlots()} placement="bottom-start">
       <PopoverTrigger>
         <Button
-          isIconOnly
+          iconOnly
           aria-label={label ?? t("postParser.label.evidence")}
           className="h-6 min-w-6 w-6 shrink-0 text-default-500"
           size="sm"
-          variant="light"
+          intent="ghost"
         >
           <AiOutlineQuestionCircle aria-hidden className="text-sm" />
         </Button>

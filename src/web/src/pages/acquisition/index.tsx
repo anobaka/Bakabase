@@ -420,7 +420,7 @@ const AcquisitionPage: React.FC = () => {
   } = useRuntimeOverviews(visibleTasks);
 
   return (
-    <div className="bk-tool-page @container/acquisition flex min-w-0 flex-col gap-3">
+    <div className="bk-page bk-tool-page @container/acquisition flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <PageHeader icon="tools" title={t<string>("menu.acquisition")} />
@@ -819,8 +819,15 @@ const AcquisitionPage: React.FC = () => {
       )}
 
       <Drawer isOpen={recipesOpen} placement="right" size="3xl" onOpenChange={setRecipesOpen}>
-        <DrawerContent>
-          <DrawerHeader>{t<string>("acquisition.recipes.title")}</DrawerHeader>
+        <DrawerContent
+          className="bk-root bk-workspace bk-dialog bk-tool-recipes"
+          data-bk-density="standard"
+          data-bk-host=""
+          data-bk-theme="app"
+        >
+          <DrawerHeader className="bk-tool-recipes-heading">
+            {t<string>("acquisition.recipes.title")}
+          </DrawerHeader>
           <DrawerBody>
             {loading ? (
               <div className="flex justify-center py-10">

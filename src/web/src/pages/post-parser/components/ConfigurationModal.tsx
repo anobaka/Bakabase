@@ -5,7 +5,9 @@ import type { DestroyableProps } from "@/components/bakaui/types";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button, Checkbox, Input, Modal, Tab, Tabs } from "@/components/bakaui";
+import AutoAcquisitionConfiguration from "./AutoAcquisitionConfiguration";
+
+import { Modal, Tab, Tabs } from "@/components/bakaui";
 import { AiFeature } from "@/sdk/constants";
 import {
   SoulPlusConfigPanel,
@@ -15,7 +17,7 @@ import AiProviderPanel from "@/components/AiProviderPanel";
 import AiFeaturePanel from "@/components/AiFeaturePanel";
 import BApi from "@/sdk/BApi";
 import { useThirdPartyOptionsStore } from "@/stores/options";
-import AutoAcquisitionConfiguration from "./AutoAcquisitionConfiguration";
+import { Button, Checkbox, Input } from "@/components/bakaui-next/base";
 
 type Props = DestroyableProps;
 type ParserOptionsPatch = Pick<
@@ -70,6 +72,8 @@ const ConfigurationModal = (props: Props) => {
   return (
     <Modal
       defaultVisible
+      useNextActions
+      className="bk-tool-dialog"
       footer={{
         actions: ["cancel"],
       }}
@@ -112,7 +116,7 @@ const ConfigurationModal = (props: Props) => {
             />
             <p className="text-sm text-default-500">{t("postParser.config.siteConcurrencyHint")}</p>
             <Button
-              color="primary"
+              intent="primary"
               isDisabled={saving || !validLimits}
               isLoading={saving}
               size="sm"

@@ -11,7 +11,7 @@ import {
 
 import { activityDisplayName, triggerDisplayName } from "./displayNames";
 
-import { Button } from "@/components/bakaui";
+import { Button } from "@/components/bakaui-next/base";
 
 type Props = {
   result?: WorkflowValidation | null;
@@ -83,8 +83,8 @@ const WorkflowDiagnostics = ({ result, loading, failed, onCheck, onSelectNode }:
                     (onSelectNode ? (
                       <Button
                         className="h-auto min-w-0 px-1 py-0.5 text-xs"
+                        intent="ghost"
                         size="sm"
-                        variant="light"
                         onPress={() => onSelectNode(diagnostic.nodeIndex!)}
                       >
                         {t<string>("workflow.diagnostics.node", {
@@ -125,12 +125,7 @@ const WorkflowDiagnostics = ({ result, loading, failed, onCheck, onSelectNode }:
         >
           {statusLine}
           {failed && onCheck && (
-            <Button
-              className="h-6 min-w-0 px-2 text-xs"
-              size="sm"
-              variant="light"
-              onPress={onCheck}
-            >
+            <Button className="h-6 min-w-0 px-2 text-xs" intent="ghost" size="sm" onPress={onCheck}>
               {t<string>("workflow.diagnostics.retry")}
             </Button>
           )}

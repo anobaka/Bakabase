@@ -3,6 +3,7 @@
 import "@/pages/toolPages.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { NavigationIcon } from "@/components/bakaui-next/workspace";
 import { useTranslation } from "react-i18next";
 import { ControlledMenu, MenuItem, useMenuState } from "@szhsin/react-menu";
 import {
@@ -493,7 +494,7 @@ export default function DownloaderPage() {
   const batchIds = visibleSelected.length ? visibleSelected : allVisibleIds;
 
   return (
-    <div className="bk-tool-page flex h-full min-h-0 min-w-0 flex-col gap-4">
+    <div className="bk-page bk-tool-page flex h-full min-h-0 min-w-0 flex-col gap-4">
       <ControlledMenu
         {...menuProps}
         anchorPoint={contextAnchor.current}
@@ -525,13 +526,10 @@ export default function DownloaderPage() {
           {t("common.action.delete")}
         </MenuItem>
       </ControlledMenu>
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+      <header className="flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <AiOutlineDownload size={22} />
-          </div>
           <div>
-            <h1 className="bk-page-heading">{t("downloadCenter.title")}</h1>
+            <h1 className="bk-page-heading"><NavigationIcon name="tools" />{t("downloadCenter.title")}</h1>
             <p className="mt-0.5 text-xs text-default-500">{t("downloadCenter.description")}</p>
           </div>
         </div>

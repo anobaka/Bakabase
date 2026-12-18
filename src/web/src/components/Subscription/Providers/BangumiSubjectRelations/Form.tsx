@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 
 import { BANGUMI_RELATIONS } from "./types";
 
-import { Input, Select, Switch } from "@/components/bakaui";
+import { Select } from "@/components/bakaui";
+import { Input, Switch } from "@/components/bakaui-next/base";
 
 const BangumiSubjectRelationsForm: React.FC<
   SubscriptionProviderFormProps<BangumiSubjectRelationsTarget>
@@ -39,7 +40,6 @@ const BangumiSubjectRelationsForm: React.FC<
       />
       <Switch
         isSelected={value.includeSelf}
-        size="sm"
         onValueChange={(includeSelf) => onChange({ ...value, includeSelf })}
       >
         <span className="text-sm">

@@ -423,7 +423,7 @@ export default function CollectionMemoPage() {
       summaries.groups.some(({ owner }) => scope.matches(owner)));
 
   return (
-    <div className="bk-tool-page flex flex-col gap-3">
+    <div className="bk-page bk-tool-page flex flex-col gap-3">
       <PageHeader
         description={t<string>("collectionMemo.description")}
         icon="tools"

@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { Textarea } from "@heroui/react";
+
+import { Textarea } from "@/components/bakaui-next/base";
 
 type Props = {
   checkpoint?: string;
@@ -20,7 +21,6 @@ const CheckpointField = ({ checkpoint, onChange }: Props) => {
         </div>
       }
       label={t("common.label.checkpoint")}
-      size={"sm"}
       value={checkpoint}
       onValueChange={onChange}
     />

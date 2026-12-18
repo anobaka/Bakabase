@@ -6,8 +6,9 @@ import { useTranslation } from "react-i18next";
 
 import { getTimestampTicks, resolveRangeBoundary } from "../helpers";
 
-import { Input, Modal, Radio, RadioGroup } from "@/components/bakaui";
+import { Modal } from "@/components/bakaui";
 import { formatDateTimeInput } from "@/components/bakaui/components/Date/dateTimeInput";
+import { Input, RadioGroup } from "@/components/bakaui-next/base";
 
 interface Props extends DestroyableProps {
   settings: CollectionMemoSettings;
@@ -80,6 +81,8 @@ const SettingsEditor = ({ settings, latestInheritedEndAt, onSave, onDestroyed }:
   return (
     <Modal
       defaultVisible
+      useNextActions
+      className="bk-tool-dialog"
       footer={{
         actions: ["ok", "cancel"],
         okProps: { children: t<string>("common.action.save") },
@@ -154,15 +157,16 @@ const SettingsEditor = ({ settings, latestInheritedEndAt, onSave, onDestroyed }:
         </div>
         <RadioGroup
           label={t<string>("collectionMemo.settings.direction")}
+          options={[
+            { value: "reverse", label: t<string>("collectionMemo.settings.reverse") },
+            { value: "forward", label: t<string>("collectionMemo.settings.forward") },
+          ]}
           value={reverse ? "reverse" : "forward"}
           onValueChange={(value) => {
             setReverse(value === "reverse");
             setError(undefined);
           }}
-        >
-          <Radio value="reverse">{t<string>("collectionMemo.settings.reverse")}</Radio>
-          <Radio value="forward">{t<string>("collectionMemo.settings.forward")}</Radio>
-        </RadioGroup>
+        />
         <p className="text-xs text-default-500">
           {t<string>("collectionMemo.settings.inheritHint")}
         </p>

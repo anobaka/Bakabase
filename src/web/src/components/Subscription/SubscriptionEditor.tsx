@@ -10,9 +10,10 @@ import { useTranslation } from "react-i18next";
 import { getProviderUI } from "./Providers";
 
 import { useResourceApi } from "@/features/management/resourceContext";
-import { Input, Modal, Select, Switch, toast } from "@/components/bakaui";
+import { Modal, Select, toast } from "@/components/bakaui";
 import ThirdPartyLabel from "@/components/ThirdPartyLabel";
 import { ThirdPartyId } from "@/sdk/constants";
+import { Input, Switch } from "@/components/bakaui-next/base";
 
 type SubscriptionVm =
   components["schemas"]["Bakabase.Modules.Subscription.Abstractions.Models.View.SubscriptionViewModel"];
@@ -173,6 +174,8 @@ const SubscriptionEditor = ({
   return (
     <Modal
       defaultVisible
+      useNextActions
+      className="bk-tool-dialog bk-subscription-form"
       okProps={{ isDisabled: !isValid }}
       size="xl"
       title={
@@ -194,12 +197,11 @@ const SubscriptionEditor = ({
           onValueChange={setDisplayName}
         />
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* Match the selected source icon with the one in the menu. */}
           <Select
             isRequired
-            // Each item embeds the ThirdParty icon next to its localized name, and
-            // renderValue mirrors that in the trigger so the picked source is
-            // visually identifiable at a glance.
+            classNames={{ trigger: "bk-tool-trigger", label: "bk-tool-picker-label" }}
             dataSource={availableThirdParties.map((tpId) => ({
               value: tpId,
               label: <ThirdPartyLabel thirdPartyId={tpId} />,
@@ -207,6 +209,7 @@ const SubscriptionEditor = ({
             }))}
             isDisabled={isEditing}
             label={t<string>("subscription.field.thirdParty")}
+            labelPlacement="outside-top"
             renderValue={(items) => {
               const v = (items[0]?.data as { value?: ThirdPartyId } | undefined)?.value;
 
@@ -227,11 +230,11 @@ const SubscriptionEditor = ({
 
           <Select
             isRequired
+            classNames={{ trigger: "bk-tool-trigger", label: "bk-tool-picker-label" }}
             dataSource={kindOptions}
-            // Hide / disable the kind picker when the ThirdParty only ships one kind —
-            // there's nothing to choose, but we keep the slot for layout stability.
             isDisabled={isEditing || kindOptions.length <= 1}
             label={t<string>("subscription.field.kind")}
+            labelPlacement="outside-top"
             selectedKeys={kind ? [kind] : []}
             onSelectionChange={(keys) => {
               const next = Array.from(keys)[0] as string | undefined;
@@ -250,6 +253,7 @@ const SubscriptionEditor = ({
         )}
 
         <Select
+          classNames={{ trigger: "bk-tool-trigger", label: "bk-tool-picker-label" }}
           dataSource={collections.map((c) => ({
             value: String(c.id),
             label: c.name,
@@ -257,6 +261,7 @@ const SubscriptionEditor = ({
           }))}
           description={t<string>("subscription.field.collection.description")}
           label={t<string>("subscription.field.collection")}
+          labelPlacement="outside-top"
           selectedKeys={collectionId ? [String(collectionId)] : []}
           onSelectionChange={(keys) => {
             const raw = Array.from(keys)[0];

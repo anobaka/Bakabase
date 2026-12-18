@@ -4,10 +4,11 @@ import type { OperationFieldsProps } from "./types";
 
 import React from "react";
 
-import { Input, NumberInput } from "../../bakaui";
+import { NumberInput } from "../../bakaui";
 import { getFieldRequirements } from "../validation";
 
 import { FileNameModifierPosition } from "@/sdk/constants";
+import { Input } from "@/components/bakaui-next/base";
 
 const PositionType = FileNameModifierPosition;
 
@@ -26,7 +27,6 @@ const AddAlphabetSequenceOperationFields: React.FC<OperationFieldsProps> = ({
         label={t<string>("FileNameModifier.Label.StartChar")}
         maxLength={1}
         placeholder={t<string>("FileNameModifier.Placeholder.StartChar")}
-        size="sm"
         value={operation.alphabetStartChar}
         onValueChange={(e) => onChange({ ...operation, alphabetStartChar: e })}
       />

@@ -6,8 +6,8 @@ import { useTranslation } from "react-i18next";
 import { recipeLabel } from "../../recipeLabels";
 
 import WorkflowSummary from "@/components/Workflow/WorkflowSummary";
-import { Button, Chip } from "@/components/bakaui";
 import { AcquisitionLeadKind } from "@/sdk/constants";
+import { Button, Chip } from "@/components/bakaui-next/base";
 
 const inputKeys: Record<number, string> = {
   [AcquisitionLeadKind.PlatformHolding]: "acquisition.input.platform",
@@ -35,20 +35,20 @@ const RecipeCatalog = ({ recipes, onOpen }: Props) => {
           {t<string>("acquisition.recipes.empty")}
         </div>
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="bk-recipe-cards grid gap-3">
           {recipes.map((recipe) => (
-            <section key={recipe.definitionId} className="rounded-xl border border-default-200 p-4">
+            <section key={recipe.definitionId} className="bk-recipe-card p-4">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-medium">{recipeLabel(recipe, t)}</h3>
-                <Chip size="sm" variant="flat">
+                <h3 className="min-w-0 break-words font-semibold">{recipeLabel(recipe, t)}</h3>
+                <Chip tone={recipe.isBuiltin ? "violet" : "neutral"}>
                   {t<string>(
                     recipe.isBuiltin ? "acquisition.recipes.builtin" : "acquisition.recipes.custom",
                   )}
                 </Chip>
                 <Button
-                  className="ml-auto"
+                  className="bk-recipe-open"
+                  intent="ghost"
                   size="sm"
-                  variant="light"
                   onPress={() => onOpen(recipe.definitionId)}
                 >
                   {t<string>("acquisition.recipes.open")}

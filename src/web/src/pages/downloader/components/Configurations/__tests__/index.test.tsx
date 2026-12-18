@@ -1,3 +1,4 @@
+import type * as HeroUI from "@heroui/react";
 import type { ReactElement, ReactNode } from "react";
 
 import { Children, useState } from "react";
@@ -64,7 +65,8 @@ vi.mock("@/components/FileSystemSelector", () => ({
 vi.mock("@/components/ThirdPartyIcon", () => ({ default: () => <span /> }));
 vi.mock("@/components/Chips/DevelopingChip", () => ({ default: () => null }));
 vi.mock("@/pages/downloader/models", () => ({ isThirdPartyDeveloping: () => false }));
-vi.mock("@heroui/react", () => ({
+vi.mock("@heroui/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof HeroUI>()),
   Switch: ({
     children,
     isSelected,
@@ -282,7 +284,9 @@ describe("downloader settings navigation", () => {
     await act(async () => checkbox.click());
     expect(patchOptions).toHaveBeenCalledWith({ autoStartAfterCreation: true });
     expect(successToast).not.toHaveBeenCalled();
-    await act(async () => vi.advanceTimersByTime(600));
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
     expect(successToast).toHaveBeenCalledWith("thirdPartyConfig.success.saved");
   });
 

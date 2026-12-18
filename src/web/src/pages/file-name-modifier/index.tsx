@@ -1,7 +1,7 @@
 import "@/pages/toolPages.css";
 import React from "react";
+import { NavigationIcon } from "@/components/bakaui-next/workspace";
 import { useTranslation } from "react-i18next";
-import { AiOutlineEdit } from "react-icons/ai";
 
 import WorkflowIntegrationHint from "@/components/Workflow/WorkflowIntegrationHint";
 import FileNameModifier from "@/components/FileNameModifier";
@@ -11,11 +11,11 @@ const FileNameModifierPage: React.FC = () => {
   const { t } = useTranslation();
 
   return (
-    <div className="bk-tool-page flex h-full min-h-0 min-w-0 flex-col gap-4">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+    <div className="bk-page bk-tool-page flex h-full min-h-0 min-w-0 flex-col gap-4">
+      <header className="flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="bk-page-heading flex items-center gap-2">
-            <AiOutlineEdit aria-hidden className="text-primary" />
+            <NavigationIcon name="tools" />
             {t<string>("FileNameModifier.Title")}
           </h1>
           <p className="mt-1 text-sm leading-relaxed text-default-500">

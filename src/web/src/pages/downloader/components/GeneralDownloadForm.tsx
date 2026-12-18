@@ -1,10 +1,13 @@
+import type { DownloadFormHandle, DownloadFormState } from "./downloadForm";
+
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Input } from "@/components/bakaui";
+
+import { Input as FileInput } from "@/components/bakaui";
 import DownloadDirectoryField from "@/components/ThirdPartyConfig/base/DownloadDirectoryField";
 import { useDownloaderGlobalOptionsStore } from "@/stores/options";
 import BApi from "@/sdk/BApi";
-import type { DownloadFormHandle, DownloadFormState } from "./downloadForm";
+import { Input } from "@/components/bakaui-next/base";
 
 export type GeneralDownloadKind = "http" | "bt" | "file";
 
@@ -58,6 +61,7 @@ export const GeneralDownloadForm = forwardRef<
               },
               { outputDirectory: outputDirectory.trim() },
             );
+
       if (response.code) throw new Error(response.message || t("downloadCenter.error.action"));
       onCreated();
     } catch (e) {
@@ -68,6 +72,7 @@ export const GeneralDownloadForm = forwardRef<
       setBusy(false);
     }
   };
+
   useImperativeHandle(ref, () => ({ submit }));
 
   return (
@@ -78,7 +83,7 @@ export const GeneralDownloadForm = forwardRef<
         void submit().catch(() => undefined);
       }}
     >
-      <fieldset disabled={busy} className="space-y-3">
+      <fieldset className="space-y-3" disabled={busy}>
         {kind === "bt" && (
           <Input
             label={t("bt.add.source")}
@@ -96,30 +101,30 @@ export const GeneralDownloadForm = forwardRef<
               onValueChange={setSource}
             />
             <Input
-              label={t("downloadCenter.add.fileName")}
               description={t("downloadCenter.add.fileNameDescription")}
+              label={t("downloadCenter.add.fileName")}
               value={fileName}
               onValueChange={setFileName}
             />
           </>
         )}
         {kind === "file" && (
-          <Input
+          <FileInput
+            accept=".torrent,application/x-bittorrent"
             label={t("bt.add.file")}
             type="file"
-            accept=".torrent,application/x-bittorrent"
             onChange={(event) => setFile(event.target.files?.[0])}
           />
         )}
         <Input label={t("bt.add.name")} value={name} onValueChange={setName} />
         <DownloadDirectoryField
-          label={t("bt.outputDirectory")}
-          value={outputDirectory}
           description={t(
             kind === "http"
               ? "downloadCenter.add.httpDirectoryDescription"
               : "bt.add.directoryDescription",
           )}
+          label={t("bt.outputDirectory")}
+          value={outputDirectory}
           onChange={setOutputDirectory}
         />
         {error && (
