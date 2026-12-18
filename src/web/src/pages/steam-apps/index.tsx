@@ -25,6 +25,7 @@ import {
 
 import SteamTable from "./components/SteamTable";
 
+import { menuPopover } from "@/components/bakaui/menuSlots";
 import { Button, Checkbox, Chip, Input, NavigationIcon, Switch } from "@/components/bakaui-next";
 import BApi from "@/sdk/BApi";
 import { useSteamOptionsStore } from "@/stores/options";
@@ -152,7 +153,7 @@ export default function SteamAppsPage() {
   };
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1600px] flex-col gap-4 p-3 sm:p-5">
+    <div className="bk-page flex max-w-[1600px] flex-col gap-4">
       <header className="bk-page-header">
         <div className="bk-page-identity">
           <h1 className="bk-page-heading">
@@ -252,6 +253,7 @@ export default function SteamAppsPage() {
                   {t("resourceSource.pagination.pageSize")}
                 </span>
                 <Select
+                  popoverProps={menuPopover()}
                   aria-label={t("resourceSource.pagination.pageSize")}
                   className="w-20"
                   selectedKeys={[String(pageSize)]}

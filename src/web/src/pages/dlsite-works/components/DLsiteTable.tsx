@@ -31,6 +31,7 @@ import { DrmKeyCell } from "./DrmKeyCell";
 import { DownloadButton } from "./DownloadButton";
 import { LaunchButton } from "./LaunchButton";
 
+import { menuSlots } from "@/components/bakaui/menuSlots";
 import Tooltip from "@/components/bakaui/components/Tooltip";
 
 interface DLsiteTableColumn {
@@ -187,7 +188,7 @@ export function DLsiteTable({
               </Button>
             </Tooltip>
             {work.isDownloaded && work.localPath && (
-              <Dropdown>
+              <Dropdown classNames={menuSlots()}>
                 <DropdownTrigger>
                   <Button isIconOnly size="sm" variant="light">
                     <AiOutlineMore className="text-lg" />
