@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 using Avalonia.Controls;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Bakabase.Shell.Controls;
@@ -29,6 +30,7 @@ public sealed class SetupWindow : Window
     public SetupWindow()
     {
         Title = "Bakabase";
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Bakabase.Shell/Assets/favicon.png")));
         Width = 1000;
         Height = 800;
         MinWidth = 760;
