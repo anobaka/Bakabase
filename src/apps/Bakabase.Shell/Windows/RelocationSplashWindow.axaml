@@ -5,40 +5,87 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     Title="Bakabase"
+    Icon="/Assets/favicon.png"
     Width="560"
-    Height="220"
+    Height="248"
     CanResize="False"
     SystemDecorations="BorderOnly"
     WindowStartupLocation="CenterScreen"
-    Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+    Background="{DynamicResource SplashSurfaceBrush}"
     mc:Ignorable="d">
-    <StackPanel
-        Margin="32"
-        VerticalAlignment="Center"
-        Spacing="14">
-        <TextBlock
-            x:Name="TitleText"
-            FontSize="22"
-            FontWeight="SemiBold"
-            TextTrimming="CharacterEllipsis" />
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <ImageBrush x:Key="BrandBrush" Source="/Assets/bakabase-light.png" Stretch="Uniform" />
+                    <LinearGradientBrush x:Key="SplashSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                        <GradientStop Offset="0" Color="#FFFFFFFF" />
+                        <GradientStop Offset="1" Color="#FFF3F3FA" />
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="SplashBorderBrush" Color="#FFDBD7EA" />
+                    <SolidColorBrush x:Key="SplashInkBrush" Color="#FF1B1932" />
+                    <SolidColorBrush x:Key="SplashMutedBrush" Color="#FF68637F" />
+                    <SolidColorBrush x:Key="SplashTrackBrush" Color="#FFDBD7EA" />
+                    <SolidColorBrush x:Key="SplashAccentBrush" Color="#FF631DB2" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <ImageBrush x:Key="BrandBrush" Source="/Assets/bakabase-dark.png" Stretch="Uniform" />
+                    <LinearGradientBrush x:Key="SplashSurfaceBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+                        <GradientStop Offset="0" Color="#FF171521" />
+                        <GradientStop Offset="1" Color="#FF0E0D1B" />
+                    </LinearGradientBrush>
+                    <SolidColorBrush x:Key="SplashBorderBrush" Color="#FF37354E" />
+                    <SolidColorBrush x:Key="SplashInkBrush" Color="#FFF8F7FF" />
+                    <SolidColorBrush x:Key="SplashMutedBrush" Color="#FFABA8C0" />
+                    <SolidColorBrush x:Key="SplashTrackBrush" Color="#FF37354E" />
+                    <SolidColorBrush x:Key="SplashAccentBrush" Color="#FFBAF600" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <Border
+        BorderBrush="{DynamicResource SplashBorderBrush}"
+        BorderThickness="1"
+        Padding="32">
+        <StackPanel
+            VerticalAlignment="Center"
+            Spacing="12">
+            <Border
+                Width="172"
+                Height="28"
+                HorizontalAlignment="Left"
+                AutomationProperties.Name="Bakabase"
+                Background="{DynamicResource BrandBrush}" />
 
-        <TextBlock
-            x:Name="PhaseText"
-            FontSize="16"
-            Opacity="0.85"
-            TextTrimming="CharacterEllipsis" />
+            <TextBlock
+                x:Name="TitleText"
+                FontSize="18"
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource SplashInkBrush}"
+                TextTrimming="CharacterEllipsis" />
 
-        <ProgressBar
-            x:Name="Progress"
-            Height="8"
-            Minimum="0"
-            Maximum="100"
-            Value="0" />
+            <TextBlock
+                x:Name="PhaseText"
+                FontSize="14"
+                Foreground="{DynamicResource SplashInkBrush}"
+                Opacity="0.88"
+                TextTrimming="CharacterEllipsis" />
 
-        <TextBlock
-            x:Name="CurrentFileText"
-            FontSize="12"
-            Opacity="0.6"
-            TextTrimming="CharacterEllipsis" />
-    </StackPanel>
+            <ProgressBar
+                x:Name="Progress"
+                Height="6"
+                CornerRadius="3"
+                Background="{DynamicResource SplashTrackBrush}"
+                Foreground="{DynamicResource SplashAccentBrush}"
+                Minimum="0"
+                Maximum="100"
+                Value="0" />
+
+            <TextBlock
+                x:Name="CurrentFileText"
+                FontSize="12"
+                Foreground="{DynamicResource SplashMutedBrush}"
+                TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+    </Border>
 </Window>

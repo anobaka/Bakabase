@@ -409,6 +409,7 @@ public partial class AvaloniaGuiAdapter : GuiAdapter, ITrayIconController, IUpda
         var dialog = new Window
         {
             Title = caption,
+            Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Bakabase.Shell/Assets/favicon.png"))),
             Width = 420,
             SizeToContent = SizeToContent.Height,
             WindowStartupLocation = _mainWindow is {IsVisible: true}

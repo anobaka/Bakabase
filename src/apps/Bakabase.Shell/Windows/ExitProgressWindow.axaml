@@ -20,10 +20,11 @@
         <StyleInclude Source="avares://Bakabase.Shell/Styles/ExitStyles.axaml" />
     </Window.Styles>
 
-    <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto">
+    <Border BorderBrush="{DynamicResource ExitBorderBrush}" BorderThickness="1">
+        <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto">
 
         <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
-            <!-- Rounded tile: favicon.png is opaque, see ExitConfirmationDialog.axaml. -->
+            <!-- Rounded badge: favicon.png is transparent, see ExitConfirmationDialog.axaml. -->
             <Border
                 Grid.Column="0"
                 Width="40"
@@ -31,7 +32,7 @@
                 Margin="0,0,14,0"
                 Classes="exit-tile"
                 VerticalAlignment="Top">
-                <Image Source="/Assets/favicon.png" Stretch="UniformToFill" />
+                <Image Source="/Assets/favicon.png" Stretch="Uniform" />
             </Border>
             <StackPanel Grid.Column="1" Spacing="4">
                 <TextBlock
@@ -100,5 +101,6 @@
                 HorizontalContentAlignment="Center"
                 Content="Quit now" />
         </StackPanel>
-    </Grid>
+        </Grid>
+    </Border>
 </Window>

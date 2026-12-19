@@ -1,4 +1,4 @@
-# App icon = the desktop app's logo (src/web/src/assets/logo/bakabase.png).
+# App icon = the 021A Bakabase mark (src/web/src/assets/brand/stack.svg) on dark night surface.
 flutter_launcher_icons:
   android: true
   ios: true

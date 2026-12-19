@@ -61,7 +61,7 @@
 
             <!-- Header: app mark + heading + one line of explanation. -->
             <Grid Grid.Row="0" ColumnDefinitions="Auto,*">
-                <!-- Clip the opaque app icon to the same rounded tile in both themes. -->
+                <!-- Frame the transparent 021A mark inside a dark rounded badge in both themes. -->
                 <Border
                     Grid.Column="0"
                     Width="44"
@@ -69,7 +69,7 @@
                     Margin="0,2,14,0"
                     Classes="exit-tile"
                     VerticalAlignment="Top">
-                    <Image Source="/Assets/favicon.png" Stretch="UniformToFill" />
+                    <Image Source="/Assets/favicon.png" Stretch="Uniform" />
                 </Border>
                 <StackPanel Grid.Column="1" Spacing="5">
                     <TextBlock
