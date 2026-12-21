@@ -49,6 +49,7 @@ import ResizablePanelDivider from "@/components/ResizablePanelDivider";
 import ResourceCard from "@/components/Resource";
 import { getSelectionMoveBlockReasons } from "@/components/Resource/resourceMoveEligibility";
 import { useResourceOptionsStore, useUiOptionsStore } from "@/stores/options";
+import { useCanAdministerShownServer } from "@/stores/remoteAccess";
 import {
   getResourceEntity,
   useResourceEntitySignalRSync,
@@ -203,8 +204,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const displayResourceKeysRef = useRef(displayResourceKeys);
   displayResourceKeysRef.current = displayResourceKeys;
 
-  // Narrow option selectors paired with structuralShare in stores/options.ts so unrelated
-  // option writes (e.g. saving searchCriteria on scroll) never re-render tabs or cards.
+  // Narrow option selectors keep unrelated option writes from re-rendering tabs or cards.
   const uiOptionsInitialized = useUiOptionsStore((s) => s.initialized);
   const configuredColCount = useUiOptionsStore((s) => s.data?.resource?.colCount);
   const inlineDisplayName = useUiOptionsStore((s) => s.data?.resource?.inlineDisplayName);
@@ -216,6 +216,8 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const [columnCount, setColumnCount] = useState<number>(0);
   const [searchForm, setSearchForm] = useState<SearchForm>();
   const searchFormRef = useRef(searchForm);
+  const canSaveSearch = useCanAdministerShownServer();
+  const pageSaveQueue = useRef(Promise.resolve());
   const listSession = useRef<string>();
   const activatedRef = useRef(props.activated);
   activatedRef.current = props.activated;
@@ -1173,7 +1175,14 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
           scrollRafIdRef.current = 0;
           const ev = lastScrollEventRef.current;
 
-          if (!ev) return;
+          // A jump can leave the previous grid visible until the new rows commit.
+          if (
+            !ev ||
+            !activatedRef.current ||
+            pendingReplacePageRef.current ||
+            displayResourceKeysRef.current !== resourceKeysRef.current
+          )
+            return;
 
           const items = pageContainerRef.current?.querySelectorAll("div[data-id]");
 
@@ -1222,19 +1231,24 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
               ...pageableRef.current,
               page: currentPage,
             });
-            if (searchFormRef.current) {
-              BApi.options.patchResourceOptions({
-                searchCriteria: {
-                  ...searchFormRef.current,
-                  page: currentPage,
-                },
-              });
+            if (searchFormRef.current && canSaveSearch) {
+              // Restore reads the saved tab. Persist only the visible page, never
+              // a prefetched page or unsent filter edits.
+              const form = { ...searchFormRef.current, page: currentPage };
+
+              searchFormRef.current = form;
+              pageSaveQueue.current = pageSaveQueue.current
+                .then(async () => {
+                  if (searchFormRef.current === form)
+                    await BApi.resource.putSavedSearchCriteria(form, { id: props.searchId });
+                })
+                .catch(() => {});
             }
           }
         });
       }
     },
-    [search],
+    [search, canSaveSearch, props.searchId],
   );
 
   const handleScrollToTop = useCallback(() => {

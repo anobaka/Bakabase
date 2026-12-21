@@ -144,7 +144,7 @@ const FullPathMarkConfig = () => {
           onRetry={retryPathChecks}
         />
 
-        <div className="flex min-h-60 flex-1 overflow-hidden">
+        <div className="flex min-h-60 flex-1 overflow-hidden max-sm:min-h-84">
           <div className="flex-1 min-w-0 overflow-hidden h-full">
             {rootPathInitialized && (
               <PathMarkTreeView

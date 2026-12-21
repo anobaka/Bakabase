@@ -9,7 +9,7 @@ import { adjacentTreeEntry } from "../utils";
 
 import { pageChildren } from "@/core/models/FileExplorer/DirectoryPage";
 import RootEntry from "@/core/models/FileExplorer/RootEntry";
-import { Entry, EntryProperty } from "@/core/models/FileExplorer/Entry";
+import { Entry, EntryProperty, MainLineHeight } from "@/core/models/FileExplorer/Entry";
 import { IwFsType } from "@/sdk/constants";
 import { useUserStorageStore } from "@/stores/userStorage";
 
@@ -336,6 +336,52 @@ describe("directory listing initialization", () => {
 });
 
 describe("directory expansion dimensions", () => {
+  it("uses the available height for long expanded branches and tracks vertical resizes", async () => {
+    let height = 840;
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => height);
+    const root = new RootEntry("", false, false);
+    root.children = pageChildren(root, [
+      {
+        relativePath: "Media",
+        isDirectory: true,
+        expanded: true,
+        children: [
+          {
+            relativePath: "Media/Albums",
+            isDirectory: true,
+            expanded: true,
+            children: Array.from({ length: 40 }, (_, index) => ({
+              relativePath: `Media/Albums/${index}`,
+              isDirectory: false,
+            })),
+          },
+        ],
+      },
+    ]);
+    render(<FileExplorerEntry fitExpandedFolders entry={root} />);
+    const checkHeights = () => {
+      const lists = screen.getAllByTestId("directory-list");
+      expect(lists.map((list) => Number(list.dataset.height))).toEqual([
+        height,
+        height - MainLineHeight,
+        height - 2 * MainLineHeight,
+      ]);
+      expect(JSON.parse(lists[0].dataset.rowHeights!)).toEqual([height]);
+      expect(JSON.parse(lists[1].dataset.rowHeights!)).toEqual([height - MainLineHeight]);
+    };
+    await waitFor(checkHeights);
+    for (const nextHeight of [1050, 320]) {
+      height = nextHeight;
+      act(() => {
+        for (const observer of mocks.resizeObservers) {
+          if (observer.targets.has(root.dom!)) observer.notify();
+        }
+      });
+      await waitFor(checkHeights);
+    }
+    expect(mocks.children).not.toHaveBeenCalled();
+  });
+
   it("grows every ancestor row for nested contents and reclaims the space after collapse", async () => {
     const listings = {
       "/downloads": [directory("/downloads/outer", "Outer folder")],
