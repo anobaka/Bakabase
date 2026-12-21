@@ -454,6 +454,14 @@ export class Entry {
 
   childrenWidth: number;
 
+  private get childrenHeightLimit(): number {
+    if (!this.root.ref?.fitExpandedFolders) return DefaultMaxChildrenHeight;
+    if (!this.parent) return this.childrenHeight;
+
+    // Each expanded directory needs its own row above its virtualized children.
+    return Math.max(MainLineHeight, this.parent.childrenHeightLimit - MainLineHeight);
+  }
+
   get childrenHeight(): number {
     const { ref } = this;
 
@@ -474,9 +482,10 @@ export class Entry {
     let height = 0;
 
     if (this.expanded) {
+      const limit = this.childrenHeightLimit;
       for (const te of this.filteredChildren) {
         height += te.totalHeight;
-        if (height >= DefaultMaxChildrenHeight) return DefaultMaxChildrenHeight;
+        if (height >= limit) return limit;
       }
     }
 
@@ -501,6 +510,7 @@ export class Entry {
 }
 
 export interface IEntryRef {
+  fitExpandedFolders?: boolean;
   select: (select) => void;
 
   get dom(): HTMLElement | undefined | null;

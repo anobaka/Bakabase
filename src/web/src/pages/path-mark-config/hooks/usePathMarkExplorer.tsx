@@ -273,6 +273,7 @@ export function usePathMarkExplorer({
   }
 
   return {
+    fitExpandedFolders: true,
     getEntryBadges,
     renderInspector,
     inspectorLabel: t("pathMarkConfig.inspector.title"),

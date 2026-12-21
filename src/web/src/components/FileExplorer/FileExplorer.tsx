@@ -145,6 +145,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
       rootPath,
       defaultView = "list",
       appearance = "default",
+      fitExpandedFolders,
       maxContentHeight,
       directoryPage: suppliedPage,
       viewContext = "filesystem",
@@ -1427,6 +1428,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
         >
           <FileExplorerEntry
             key={root.id}
+            fitExpandedFolders={fitExpandedFolders}
             externalChildren={grid}
             style={grid && root.children ? { display: "none" } : undefined}
             getEntryBadges={getEntryBadges} getEntryDropProps={getEntryDropProps}

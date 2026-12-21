@@ -36,6 +36,8 @@ export type ExplorerEntryDropProps = {
 };
 
 export interface ExplorerPresentation {
+  /** Size expanded directories to the available tree viewport instead of a fixed limit. */
+  fitExpandedFolders?: boolean;
   getEntryBadges?: (entry: ExplorerEntry) => readonly ExplorerBadge[];
   /** Return the localized status for a temporary preview match. */
   getEntryHighlight?: (entry: ExplorerEntry) => string | undefined;

@@ -479,7 +479,7 @@ export const ResourceDetailPlaybackButton = (props: PlayControlPortalProps) => {
     );
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center justify-center gap-1.5">
       <Tooltip content={tooltipContent}>
         <Button
           aria-label={primaryLabel}
@@ -494,7 +494,7 @@ export const ResourceDetailPlaybackButton = (props: PlayControlPortalProps) => {
           startContent={mainIcon}
           onPress={() => (mainSource ? onPlaySource(mainSource.source) : onNotFound())}
         >
-          <span className="truncate max-w-[140px]">{primaryLabel}</span>
+          <span className="min-w-0 text-balance">{primaryLabel}</span>
         </Button>
       </Tooltip>
       {discoveryFailed && mainSource && (

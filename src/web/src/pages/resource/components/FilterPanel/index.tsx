@@ -75,6 +75,11 @@ const FilterPanel = (props: IProps) => {
   const [searchForm, setSearchForm] = useState<SearchForm>(
     normalizeQueryOwner(propsSearchForm || defaultSearchForm()),
   );
+  // Show empty library/source pickers across page jumps without triggering a new search.
+  const initialGroup = useRef(searchForm.group);
+  const [defaultGroup, setDefaultGroup] = useState<SearchForm["group"]>();
+  const visibleGroup =
+    searchForm.group === initialGroup.current ? (defaultGroup ?? searchForm.group) : searchForm.group;
   const [searching, setSearching] = useState(false);
   const [selectingAll, setSelectingAll] = useState(false);
   const total = totalFilteredResourceCount ?? 0;
@@ -129,6 +134,7 @@ const FilterPanel = (props: IProps) => {
   useEffect(() => cancelPendingAutoSearch, []);
 
   const changeGroup = (group: NonNullable<SearchForm["group"]>) => {
+    setDefaultGroup(undefined);
     setSearchForm((current) => ({ ...current, group }));
     scheduleAutoSearch();
   };
@@ -266,11 +272,10 @@ const FilterPanel = (props: IProps) => {
                   <Checkbox
                     key={option.label}
                     isSelected={
-                      searchForm.group?.filters?.some((filter) => matchesStatus(filter, option)) ??
-                      false
+                      visibleGroup?.filters?.some((filter) => matchesStatus(filter, option)) ?? false
                     }
                     onValueChange={(enabled) =>
-                      changeGroup(setRootStatus(searchForm.group, option, enabled))
+                      changeGroup(setRootStatus(visibleGroup, option, enabled))
                     }
                   >
                     {t(option.label)}
@@ -295,11 +300,12 @@ const FilterPanel = (props: IProps) => {
               ) : undefined
             }
             filterLayout="vertical"
-            group={searchForm.group}
+            group={visibleGroup}
             keyword={searchForm.keyword}
             keywordPlaceholder={t<string>("resource.search.placeholder")}
             tags={searchForm.tags}
             onGroupChange={changeGroup}
+            onInitializeGroup={setDefaultGroup}
             onKeywordChange={(keyword) => {
               setSearchForm({
                 ...searchForm,

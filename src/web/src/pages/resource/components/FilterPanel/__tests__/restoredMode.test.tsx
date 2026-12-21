@@ -124,6 +124,37 @@ async function render(
 }
 
 describe("restored resource filter mode", () => {
+  it("keeps the saved page when default pickers load and resets it on a real edit", async () => {
+    vi.useFakeTimers();
+    try {
+      const onSearch = vi.fn().mockResolvedValue(undefined);
+      const restored = form();
+      const defaults = { ...plainGroup, filters: [{ disabled: false }] };
+
+      await render(restored, { onSearch });
+      await act(async () => state.controller!.onInitializeGroup!(defaults));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1500);
+      });
+      expect(onSearch).not.toHaveBeenCalled();
+      expect(state.controller!.group).toBe(defaults);
+
+      await render({ ...restored, page: 4 }, { onSearch });
+      expect(state.controller!.group).toBe(defaults);
+      await act(async () => state.controller!.onGroupChange(plainGroup));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1500);
+      });
+      expect(onSearch).toHaveBeenCalledExactlyOnceWith(
+        { ...restored, page: 1, group: plainGroup },
+        false,
+      );
+      expect(state.controller!.group).toBe(plainGroup);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("places device scope in the controller condition region and searches only with deviceIds", async () => {
     state.sources = ["local", "remote"].map((serverId) => ({
       serverId,

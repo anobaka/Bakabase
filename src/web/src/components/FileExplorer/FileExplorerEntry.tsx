@@ -60,6 +60,7 @@ const RESIZE_DEBOUNCE_MS = 100;
 
 export type FileExplorerEntryProps = ExplorerRowPresentation & {
   entry: Entry;
+  fitExpandedFolders?: boolean;
   onDoubleClick?: (event: React.MouseEvent, entry: Entry) => void;
   /*
    * Return false will block the selection of the entry
@@ -95,6 +96,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
   const {
     style: propsStyle,
     entry: propsEntry,
+    fitExpandedFolders,
     filter,
     switchSelective,
     onDoubleClick,
@@ -184,6 +186,7 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
     entryRef.current = e;
 
     entryRef.current.ref = {
+      fitExpandedFolders,
       select: (selected) => {
         if (entryRef.current?.selected != selected) {
           entryRef.current.selected = selected;
@@ -277,6 +280,9 @@ const FileExplorerEntry = (props: FileExplorerEntryProps) => {
           log("Size changed", domRef.current, domRef.current?.clientWidth);
           entryRef.current.childrenWidth =
             domRef.current!.clientWidth - (entryRef.current.isRoot ? 0 : ChildrenIndent);
+          // Expanded rows depend on the viewport height. Invalidate cached offsets on resize.
+          if (entryRef.current.root.ref?.fitExpandedFolders)
+            virtualListRef.current?.recomputeRowHeights(0);
           forceUpdate();
         }
       }, RESIZE_DEBOUNCE_MS);

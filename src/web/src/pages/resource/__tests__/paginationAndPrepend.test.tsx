@@ -24,6 +24,7 @@ const pageResources = (page: number) =>
 
 const harness = vi.hoisted(() => ({
   savedInitialPage: 1,
+  saveCriteria: vi.fn(),
   searchCalls: [] as { page: number; mode: string }[],
   pendingResolver: null as (() => void) | null,
   holdNextSearch: false,
@@ -39,12 +40,17 @@ vi.mock("react-i18next", () => ({
 vi.mock("@/sdk/BApi", () => ({
   default: {
     resource: {
+      putSavedSearchCriteria: harness.saveCriteria,
       getSavedSearch: async () => ({
         data: { search: { page: harness.savedInitialPage, pageSize: PageSize } },
       }),
     },
     options: { patchResourceOptions: vi.fn(), patchUiOptions: vi.fn() },
   },
+}));
+
+vi.mock("@/stores/remoteAccess", () => ({
+  useCanAdministerShownServer: () => true,
 }));
 
 vi.mock("@/components/ContextProvider/BakabaseContextProvider", () => ({
@@ -227,17 +233,24 @@ vi.mock("../components/Resources", async () => {
 
 vi.mock("@/components/Resource", () => ({
   default: (props: any) => (
-    <button
-      data-testid={`card-${props.resourceKey}`}
-      onClick={(event) => props.onSelectKey?.(props.resourceKey, event.shiftKey)}
-    >
-      {props.resourceKey}:{String(props.selected)}
-    </button>
+    <div data-id={props.resourceKey}>
+      <button
+        data-testid={`card-${props.resourceKey}`}
+        onClick={(event) => props.onSelectKey?.(props.resourceKey, event.shiftKey)}
+      >
+        {props.resourceKey}:{String(props.selected)}
+      </button>
+    </div>
   ),
 }));
 
 beforeEach(() => {
   harness.savedInitialPage = 1;
+  harness.saveCriteria.mockReset().mockImplementation(async ({ page }) => {
+    harness.savedInitialPage = page;
+
+    return { code: 0 };
+  });
   harness.searchCalls = [];
   harness.pendingResolver = null;
   harness.holdNextSearch = false;
@@ -247,6 +260,42 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("ResourceTabContent quick jump and upward previous-page loading", () => {
+  it("restores the visible page of this tab after scrolling, without saving a prefetch", async () => {
+    const tab = <ResourceTabContent activated searchId="scroll-tab" />;
+    const view = render(tab);
+    const scroll = (scrollTop: number) =>
+      harness.latestGridProps.onScroll({
+        clientHeight: 200,
+        clientWidth: 300,
+        scrollHeight: 600,
+        scrollLeft: 0,
+        scrollTop,
+        scrollWidth: 300,
+      });
+
+    await screen.findByTestId("card-1");
+    await act(async () => scroll(300));
+    const nextPageCard = await screen.findByTestId("card-7");
+
+    expect(harness.saveCriteria).not.toHaveBeenCalled();
+    // jsdom has no layout. Put the first row of page 2 in the viewport center.
+    Object.defineProperty(nextPageCard.closest("[data-resource-selection-key]")!, "offsetTop", {
+      value: 200,
+    });
+    act(() => scroll(100));
+    await waitFor(() =>
+      expect(harness.saveCriteria).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ page: 2 }),
+        { id: "scroll-tab" },
+      ),
+    );
+    view.unmount();
+    render(tab);
+    await screen.findByTestId("card-7");
+    expect(harness.searchCalls.at(-1)).toEqual({ page: 2, mode: "replace" });
+    expect(screen.queryByTestId("card-1")).toBeNull();
+  });
+
   it("jumps directly to a target page via the pagination quick jumper and resets scroll", async () => {
     render(<ResourceTabContent activated searchId="tab-1" />);
 

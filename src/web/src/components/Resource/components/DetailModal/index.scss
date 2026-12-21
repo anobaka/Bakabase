@@ -121,7 +121,8 @@
   .bk-detail-actions {
     gap: var(--bk-step-2);
     min-width: 0;
-    .bk-btn {
+    .bk-btn,
+    .bk-detail-play {
       --bk-size: var(--bk-height);
       max-width: 100%;
       min-height: var(--bk-size);
@@ -146,9 +147,7 @@
     background: transparent;
     box-shadow: none;
     color: var(--bk-action-ink);
-    height: var(--bk-height);
-    max-width: 100%;
-    padding-inline: var(--bk-step-4);
+    padding: var(--bk-step-1) var(--bk-step-4);
     font-weight: 650;
     font-size: var(--bk-body);
 
