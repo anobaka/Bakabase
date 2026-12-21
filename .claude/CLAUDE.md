@@ -90,6 +90,38 @@ endpoint, see `.claude/rules/api-conventions.md`.
 - Keep the conventional-commit prefixes already used in `git log`
   (`feat`, `fix`, `chore`, `ci`, `docs`, `refactor`, …).
 
+## Desktop and server release versions
+
+The root `version.json` and Git history determine the version for a branch
+build. Keep `versionHeightOffset` at `-1` so the first stable commit has patch
+number zero. The two branches use the height in different places.
+
+| Branch | `version` in `version.json` | Published version |
+| --- | --- | --- |
+| `main` | `X.Y.0-beta.{height}` | The height supplies the beta suffix. The first published 2.5 beta was `2.5.0-beta.3`. |
+| `release/vX.Y` | `X.Y` | The height supplies the patch number, starting at `X.Y.0`. Keep the two-component version for subsequent fixes on this branch. |
+
+The suffix counts Git version height, so skipped builds can leave gaps in
+published numbers. For a computed `-beta.0`, `deploy.yml` publishes `-beta`.
+GitHub release tags add a leading `v`, as in `v2.4.0`.
+
+### Cutting a stable line
+
+1. On a local preparation branch from the intended `main` commit, commit the
+   release inputs and change `X.Y.0-beta.{height}` to `X.Y-beta.{height}`.
+   The two-component base makes `release.branchName` expand to `release/vX.Y`,
+   matching `publicReleaseRefSpec`. Keep `release.firstUnstableTag` set to `beta`.
+2. Preview the split with `nbgv prepare-release --nextVersion A.B.0 --what-if`,
+   substituting the next development version for `A.B.0`. Check both the stable
+   branch name and the next beta template. Run the same command without
+   `--what-if` to create the stable branch and advance the preparation branch.
+3. Before pushing, check out each branch and run
+   `nbgv get-version -v CloudBuildNumber` from the repository root with full Git
+   history. On the stable tip expect `X.Y.0` and
+   `nbgv get-version -v PublicRelease` to print `True`. On the preparation
+   branch expect `A.B.0-beta.N`. Push the stable tip when ready to publish and
+   merge the next beta configuration into `main` through a PR.
+
 ## Workflow: Development Completion
 
 After implementing an application change and passing the relevant checks,
@@ -105,6 +137,9 @@ revision when its application contents or version differ. Honor the user's
 requested order, including local testing before opening a PR. Changes with no
 effect on the running server do not require a restart; documentation-only and
 rule-only changes also use the skip-CI convention below.
+
+Before opening a PR or handing off a change, check each linked issue for
+[illustrated release notes](#maintaining-illustrated-release-notes-by-issue).
 
 ## Workflow: GitHub Issue Management
 
@@ -156,6 +191,46 @@ Fixes #123       # bug fixes
 Auto-close only fires when the commit reaches the **default branch** (directly
 or via a merged PR). After `gh issue create` prints the new issue number, add
 its `Closes #N` line to the commit for the change.
+
+### Maintaining illustrated release notes by issue
+
+For each user-facing feature, workflow change or notable fix, create or
+update its story alongside the implementation. Skip internal maintenance,
+tests, rule-only changes and work without a linked issue. Respect a decision
+to skip issue creation. Existing Markdown notes remain available without a story.
+
+1. **Link the change.** Put the closing line in the application commit that
+   ships the change. The website and local publisher select issues from
+   their own release ranges. A PR number alone cannot identify the issue.
+   If a link exists only in a PR description, record the public commit SHA
+   and issue numbers in `Bakabase.Docs/_automation/links.json`. Keep private
+   associations and private-only copy in the publisher's local overrides.
+2. **Write for users.** In the sibling `Bakabase.Docs` checkout, maintain
+   one entry per issue number in `_automation/stories.json`. Explain what
+   changed and how to use it in Chinese and English. Keep each entry usable
+   on its own, without hard-coded release numbers. Use
+   `_automation/editions.json` for optional version-specific copy. Leave
+   `assets/releases.json` as the historical fallback. Follow the
+   [story format and examples](https://github.com/anobaka/Bakabase.Docs/blob/main/_automation/README.md).
+3. **Show the change.** For visible UI changes, capture the tested interface
+   with safe sample data or reuse a supported demo. Store screenshots in
+   `imgs/v25/` with bilingual captions. Check for private paths, identities
+   and credentials. Use text alone when an image adds little.
+4. **Verify and deliver.** Run `node --test _tests/*.test.cjs` from
+   `Bakabase.Docs` using the [local scratch wrapper](rules/local-artifacts.md)
+   on this Mac. Check both languages and any images at desktop and phone
+   widths. When publication is authorized, commit the materials to Docs
+   `main` and push directly before merging the application PR or publishing
+   a local build. The local publisher reads committed materials from its
+   local Docs checkout. Keep the closing keyword in Bakabase and
+   use `Refs anobaka/Bakabase#N` in Docs. Report the story, any missing
+   materials and any unpublished work in the handoff.
+
+After publication, verify the issue appears in the appropriate website and
+local release entries. For late corrections, refresh the
+[local highlights](../scripts/changelog/README.md) from the updated Docs
+commit. Preserve the [original Markdown archive](rules/changelog-archive.md)
+and existing packages.
 
 ### Skip CI for docs / `.claude` changes
 

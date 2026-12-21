@@ -10,6 +10,15 @@ capped at 60/hour *per IP* (shared by everyone behind one NAT), and a large
 part of the user base cannot reach github.com reliably at all. The app reads a
 static mirror on the same CDN the updater already uses.
 
+## Preparing release notes
+
+For highlights specific to one release, add a bilingual Markdown file named
+with its bare published version, e.g. `.github/release-notes/2.4.0.md`, to the
+commit that will be built. Keep upgrade instructions that apply across releases
+in `.github/UPGRADE_NOTICE.md`. The release workflow prepends the matching
+highlights and then the shared upgrade notice to the generated changelog.
+GitHub and the in-app archive receive the same assembled body.
+
 ## The mirror is not hand-maintained content
 
 Consistency with GitHub is structural, not a convention someone has to keep:
