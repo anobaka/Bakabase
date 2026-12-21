@@ -495,7 +495,12 @@ def execute(args, results, report):
     proxy_thread = threading.Thread(target=proxy.serve_forever, daemon=True)
     proxy_thread.start()
     proxy_url = f"http://127.0.0.1:{proxy.server_port}"
-    isolated_environment = {"BAKABASE_UPDATE_URL": proxy_url, "Analytics__Sentry__BackendDsn": "",
+    isolated_environment = {"BAKABASE_UPDATE_URL": proxy_url,
+                            "Analytics__PostHog__ApiKey": "",
+                            "Analytics__Sentry__BackendDsn": "",
+                            "Analytics__Sentry__FrontendDsn": "",
+                            "Analytics__Ga4__MeasurementId": "",
+                            "Analytics__Clarity__ProjectId": "",
                             "HTTP_PROXY": proxy_url, "HTTPS_PROXY": proxy_url, "ALL_PROXY": proxy_url,
                             "http_proxy": proxy_url, "https_proxy": proxy_url, "all_proxy": proxy_url,
                             "NO_PROXY": "localhost,127.0.0.1,::1", "no_proxy": "localhost,127.0.0.1,::1"}

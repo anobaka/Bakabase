@@ -266,12 +266,12 @@
         {
           "key": "server_versions",
           "name": "服务端版本与部署类型 · 近 30 天最新",
-          "description": "每 deployment_id 最近一次心跳对应的 server_version / deployment_type / release_channel；统计近 30 天被观察到的部署，不是所有安装量。",
+          "description": "每 deployment_id 最近一次心跳对应的 server_version / deployment_type / release_channel 及国家分布；统计近 30 天真实部署（排除存活不足 5 分钟、无客户端且 0 资源的 Docker 冒烟容器）。",
           "query": {
             "kind": "DataVisualizationNode",
             "source": {
               "kind": "HogQLQuery",
-              "query": "SELECT server_version, deployment_type, release_channel, count() AS deployments FROM (SELECT properties.deployment_id AS deployment_id, argMax(properties.server_version, timestamp) AS server_version, argMax(properties.deployment_type, timestamp) AS deployment_type, argMax(properties.release_channel, timestamp) AS release_channel FROM events WHERE timestamp >= now() - INTERVAL 30 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND event = 'runtime_heartbeat' GROUP BY deployment_id) GROUP BY server_version, deployment_type, release_channel ORDER BY deployments DESC LIMIT 100"
+              "query": "SELECT server_version, deployment_type, release_channel, arrayStringConcat(arraySlice(arraySort(groupUniqArray(country)), 1, 5), ', ') AS countries, count() AS deployments FROM (SELECT properties.deployment_id AS deployment_id, argMax(properties.server_version, timestamp) AS server_version, argMax(properties.deployment_type, timestamp) AS deployment_type, argMax(properties.release_channel, timestamp) AS release_channel, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_country_name`, timestamp, properties.`$geoip_country_name` IS NOT NULL)), ''), nullIf(toString(argMaxIf(properties.`$geoip_country_code`, timestamp, properties.`$geoip_country_code` IS NOT NULL)), ''), 'Unknown') AS country, dateDiff('second', min(timestamp), max(timestamp)) AS lifespan_sec, countIf(properties.actor_type = 'client') AS client_events, maxIf(toFloat(properties.resource_count), event = 'deployment_snapshot') AS max_res FROM events WHERE timestamp >= now() - INTERVAL 30 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.deployment_id IS NOT NULL AND properties.server_version IS NOT NULL GROUP BY deployment_id HAVING NOT (deployment_type = 'docker_server' AND lifespan_sec < 300 AND client_events = 0 AND (max_res IS NULL OR max_res = 0))) GROUP BY server_version, deployment_type, release_channel ORDER BY deployments DESC LIMIT 100"
             },
             "display": "ActionsTable"
           },
@@ -285,12 +285,12 @@
         {
           "key": "client_versions",
           "name": "客户端版本与界面 · 近 30 天最新",
-          "description": "每客户端最后一次前端观察的 client_version 和 client_surface。排除后端关联事件缺少 client_version 的记录；Web 资产版本不应被当作远端 server_version。",
+          "description": "每客户端最后一次前端观察的 client_version、client_surface 及国家分布。排除后端关联事件缺少 client_version 的记录；Web 资产版本不应被当作远端 server_version。",
           "query": {
             "kind": "DataVisualizationNode",
             "source": {
               "kind": "HogQLQuery",
-              "query": "SELECT client_version, client_surface, count() AS clients FROM (SELECT distinct_id, argMax(properties.client_version, timestamp) AS client_version, argMax(properties.client_surface, timestamp) AS client_surface FROM events WHERE timestamp >= now() - INTERVAL 30 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.actor_type = 'client' AND properties.client_version IS NOT NULL GROUP BY distinct_id) GROUP BY client_version, client_surface ORDER BY clients DESC LIMIT 100"
+              "query": "SELECT client_version, client_surface, arrayStringConcat(arraySlice(arraySort(groupUniqArray(country)), 1, 5), ', ') AS countries, count() AS clients FROM (SELECT distinct_id, argMax(properties.client_version, timestamp) AS client_version, argMax(properties.client_surface, timestamp) AS client_surface, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_country_name`, timestamp, properties.`$geoip_country_name` IS NOT NULL)), ''), nullIf(toString(argMaxIf(properties.`$geoip_country_code`, timestamp, properties.`$geoip_country_code` IS NOT NULL)), ''), 'Unknown') AS country FROM events WHERE timestamp >= now() - INTERVAL 30 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.actor_type = 'client' AND properties.client_version IS NOT NULL GROUP BY distinct_id) GROUP BY client_version, client_surface ORDER BY clients DESC LIMIT 100"
             },
             "display": "ActionsTable"
           },
@@ -304,12 +304,12 @@
         {
           "key": "server_platform",
           "name": "服务端 OS / 架构 · 近 30 天最新",
-          "description": "每 deployment_id 最新心跳的平台，不能与客户端 OS 混用。只统计近 30 天有观察的实例。",
+          "description": "每 deployment_id 最新心跳的平台，不能与客户端 OS 混用。只统计近 30 天真实部署（排除短命 0 客户端 Docker 冒烟容器）。",
           "query": {
             "kind": "DataVisualizationNode",
             "source": {
               "kind": "HogQLQuery",
-              "query": "SELECT server_os, server_arch, count() AS deployments FROM (SELECT properties.deployment_id AS deployment_id, argMax(properties.server_os, timestamp) AS server_os, argMax(properties.server_arch, timestamp) AS server_arch FROM events WHERE timestamp >= now() - INTERVAL 30 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND event = 'runtime_heartbeat' GROUP BY deployment_id) GROUP BY server_os, server_arch ORDER BY deployments DESC LIMIT 100"
+              "query": "SELECT server_os, server_arch, count() AS deployments FROM (SELECT properties.deployment_id AS deployment_id, argMax(properties.server_os, timestamp) AS server_os, argMax(properties.server_arch, timestamp) AS server_arch, argMax(properties.deployment_type, timestamp) AS deployment_type, dateDiff('second', min(timestamp), max(timestamp)) AS lifespan_sec, countIf(properties.actor_type = 'client') AS client_events, maxIf(toFloat(properties.resource_count), event = 'deployment_snapshot') AS max_res FROM events WHERE timestamp >= now() - INTERVAL 30 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.deployment_id IS NOT NULL AND properties.server_os IS NOT NULL GROUP BY deployment_id HAVING NOT (deployment_type = 'docker_server' AND lifespan_sec < 300 AND client_events = 0 AND (max_res IS NULL OR max_res = 0))) GROUP BY server_os, server_arch ORDER BY deployments DESC LIMIT 100"
             },
             "display": "ActionsTable"
           },
@@ -345,6 +345,44 @@
           "layout": {
             "x": 6,
             "y": 5,
+            "w": 6,
+            "h": 5
+          }
+        },
+        {
+          "key": "server_geo",
+          "name": "服务端国家与地区 · 近 30 天最新",
+          "description": "每 deployment_id 近 30 天最新 PostHog GeoIP 国家/地区（不存原始 IP），排除短命 0 客户端 Docker 冒烟容器；旧版本记为 Unknown。",
+          "query": {
+            "kind": "DataVisualizationNode",
+            "source": {
+              "kind": "HogQLQuery",
+              "query": "SELECT country, region, count() AS deployments FROM (SELECT properties.deployment_id AS deployment_id, argMax(properties.deployment_type, timestamp) AS deployment_type, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_country_name`, timestamp, properties.`$geoip_country_name` IS NOT NULL)), ''), nullIf(toString(argMaxIf(properties.`$geoip_country_code`, timestamp, properties.`$geoip_country_code` IS NOT NULL)), ''), 'Unknown') AS country, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_subdivision_1_name`, timestamp, properties.`$geoip_subdivision_1_name` IS NOT NULL)), ''), '-') AS region, dateDiff('second', min(timestamp), max(timestamp)) AS lifespan_sec, countIf(properties.actor_type = 'client') AS client_events, maxIf(toFloat(properties.resource_count), event = 'deployment_snapshot') AS max_res FROM events WHERE timestamp >= now() - INTERVAL 30 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.deployment_id IS NOT NULL GROUP BY deployment_id HAVING NOT (deployment_type = 'docker_server' AND lifespan_sec < 300 AND client_events = 0 AND (max_res IS NULL OR max_res = 0))) GROUP BY country, region ORDER BY deployments DESC LIMIT 100"
+            },
+            "display": "ActionsTable"
+          },
+          "layout": {
+            "x": 0,
+            "y": 10,
+            "w": 6,
+            "h": 5
+          }
+        },
+        {
+          "key": "client_geo",
+          "name": "客户端国家与地区 · 近 30 天最新",
+          "description": "每匿名客户端近 30 天最新 PostHog GeoIP 国家/地区（不存原始 IP）；旧版本或未解析记为 Unknown。",
+          "query": {
+            "kind": "DataVisualizationNode",
+            "source": {
+              "kind": "HogQLQuery",
+              "query": "SELECT country, region, count() AS clients FROM (SELECT distinct_id, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_country_name`, timestamp, properties.`$geoip_country_name` IS NOT NULL)), ''), nullIf(toString(argMaxIf(properties.`$geoip_country_code`, timestamp, properties.`$geoip_country_code` IS NOT NULL)), ''), 'Unknown') AS country, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_subdivision_1_name`, timestamp, properties.`$geoip_subdivision_1_name` IS NOT NULL)), ''), '-') AS region FROM events WHERE timestamp >= now() - INTERVAL 30 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.actor_type = 'client' GROUP BY distinct_id) GROUP BY country, region ORDER BY clients DESC LIMIT 100"
+            },
+            "display": "ActionsTable"
+          },
+          "layout": {
+            "x": 6,
+            "y": 10,
             "w": 6,
             "h": 5
           }
@@ -1275,6 +1313,176 @@
         }
       ],
       "live_dashboard_url": "https://eu.posthog.com/project/175495/dashboard/1042022"
+    },
+    {
+      "key": "versions_7d",
+      "name": "Bakabase v2 · 近 7 天版本追踪",
+      "description": "近 7 天各版本真实使用与升级动态（UTC+8 日期）。已排除存活不足 5 分钟、0 客户端且 0 资源的 CI Docker 冒烟容器；仅 schema_version=2、production。",
+      "insights": [
+        {
+          "key": "version_share_7d",
+          "name": "近 7 天各版本真实部署数",
+          "description": "按每个 deployment_id 近 7 天最新上报 server_version 汇总的真实部署数，已排除短命 0 客户端 Docker 冒烟容器。",
+          "query": {
+            "kind": "DataVisualizationNode",
+            "source": {
+              "kind": "HogQLQuery",
+              "query": "SELECT server_version, count() AS deployments FROM (SELECT properties.deployment_id AS deployment_id, argMax(properties.server_version, timestamp) AS server_version, argMax(properties.deployment_type, timestamp) AS deployment_type, dateDiff('second', min(timestamp), max(timestamp)) AS lifespan_sec, countIf(properties.actor_type = 'client') AS client_events, maxIf(toFloat(properties.resource_count), event = 'deployment_snapshot') AS max_res FROM events WHERE timestamp >= now() - INTERVAL 7 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.deployment_id IS NOT NULL AND properties.server_version IS NOT NULL GROUP BY deployment_id HAVING NOT (deployment_type = 'docker_server' AND lifespan_sec < 300 AND client_events = 0 AND (max_res IS NULL OR max_res = 0))) GROUP BY server_version ORDER BY deployments DESC LIMIT 50"
+            },
+            "display": "ActionsBarValue",
+            "chartSettings": {
+              "xAxis": {
+                "column": "server_version"
+              },
+              "yAxis": [
+                {
+                  "column": "deployments"
+                }
+              ]
+            }
+          },
+          "layout": {
+            "x": 0,
+            "y": 0,
+            "w": 6,
+            "h": 5
+          }
+        },
+        {
+          "key": "daily_clients_by_line_7d",
+          "name": "近 7 天每日活跃客户端（按版本线）",
+          "description": "按 UTC+8 日期与版本线统计活跃匿名客户端、核心活跃客户端与客户端事件数。",
+          "query": {
+            "kind": "DataVisualizationNode",
+            "source": {
+              "kind": "HogQLQuery",
+              "query": "SELECT toString(toDate(timestamp + INTERVAL 8 HOUR)) AS day_cst, if(startsWith(toString(coalesce(properties.server_version, properties.client_version, '')), '2.4.0-beta'), '2.4-beta', if(toString(coalesce(properties.server_version, properties.client_version, '')) = '2.4.0', '2.4.0 (stable)', if(startsWith(toString(coalesce(properties.server_version, properties.client_version, '')), '2.5.0-beta'), '2.5.0-beta', 'other'))) AS version_line, uniq(distinct_id) AS active_clients, uniqIf(distinct_id, event IN ('resource_opened','playback_started','reader_opened','feature_invoked','client_action_completed') OR (event = 'resource_query_presented' AND properties.search_kind = 'manual' AND properties.load_mode = 'replace')) AS core_active_clients, count() AS client_events FROM events WHERE timestamp >= now() - INTERVAL 7 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.actor_type = 'client' GROUP BY day_cst, version_line ORDER BY day_cst DESC, version_line ASC LIMIT 100"
+            },
+            "display": "ActionsTable"
+          },
+          "layout": {
+            "x": 6,
+            "y": 0,
+            "w": 6,
+            "h": 5
+          }
+        },
+        {
+          "key": "server_versions_7d",
+          "name": "近 7 天各版本真实部署明细",
+          "description": "每部署取近 7 天最新 server_version 与国家分布，汇总部署数、核心活跃部署、客户端事件、均活跃天数与最大资源库规模（排除 CI 冒烟容器）。",
+          "query": {
+            "kind": "DataVisualizationNode",
+            "source": {
+              "kind": "HogQLQuery",
+              "query": "SELECT server_version, deployment_type, release_channel, server_os, server_arch, arrayStringConcat(arraySlice(arraySort(groupUniqArray(country)), 1, 5), ', ') AS countries, count() AS deployments, countIf(core_active > 0) AS core_active_deployments, sum(client_events) AS total_client_events, round(avg(active_days), 1) AS avg_active_days, max(max_res) AS max_resources FROM (SELECT properties.deployment_id AS deployment_id, argMax(properties.server_version, timestamp) AS server_version, argMax(properties.deployment_type, timestamp) AS deployment_type, argMax(properties.release_channel, timestamp) AS release_channel, argMax(properties.server_os, timestamp) AS server_os, argMax(properties.server_arch, timestamp) AS server_arch, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_country_name`, timestamp, properties.`$geoip_country_name` IS NOT NULL)), ''), nullIf(toString(argMaxIf(properties.`$geoip_country_code`, timestamp, properties.`$geoip_country_code` IS NOT NULL)), ''), 'Unknown') AS country, dateDiff('second', min(timestamp), max(timestamp)) AS lifespan_sec, uniq(toDate(timestamp + INTERVAL 8 HOUR)) AS active_days, countIf(properties.actor_type = 'client') AS client_events, countIf(event IN ('resource_opened','playback_started','reader_opened','feature_invoked','client_action_completed') OR (event = 'resource_query_presented' AND properties.search_kind = 'manual' AND properties.load_mode = 'replace')) AS core_active, maxIf(toFloat(properties.resource_count), event = 'deployment_snapshot') AS max_res FROM events WHERE timestamp >= now() - INTERVAL 7 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.deployment_id IS NOT NULL AND properties.server_version IS NOT NULL GROUP BY deployment_id HAVING NOT (deployment_type = 'docker_server' AND lifespan_sec < 300 AND client_events = 0 AND (max_res IS NULL OR max_res = 0))) GROUP BY server_version, deployment_type, release_channel, server_os, server_arch ORDER BY deployments DESC, total_client_events DESC LIMIT 100"
+            },
+            "display": "ActionsTable"
+          },
+          "layout": {
+            "x": 0,
+            "y": 5,
+            "w": 12,
+            "h": 6
+          }
+        },
+        {
+          "key": "client_versions_7d",
+          "name": "近 7 天客户端版本与界面",
+          "description": "每匿名客户端取近 7 天最新前端 client_version、client_surface 与国家分布，含核心活跃数与事件量。",
+          "query": {
+            "kind": "DataVisualizationNode",
+            "source": {
+              "kind": "HogQLQuery",
+              "query": "SELECT client_version, client_surface, arrayStringConcat(arraySlice(arraySort(groupUniqArray(country)), 1, 5), ', ') AS countries, count() AS clients, countIf(core_active > 0) AS core_active_clients, sum(ev_count) AS total_events FROM (SELECT distinct_id, argMax(properties.client_version, timestamp) AS client_version, argMax(properties.client_surface, timestamp) AS client_surface, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_country_name`, timestamp, properties.`$geoip_country_name` IS NOT NULL)), ''), nullIf(toString(argMaxIf(properties.`$geoip_country_code`, timestamp, properties.`$geoip_country_code` IS NOT NULL)), ''), 'Unknown') AS country, count() AS ev_count, countIf(event IN ('resource_opened','playback_started','reader_opened','feature_invoked','client_action_completed') OR (event = 'resource_query_presented' AND properties.search_kind = 'manual' AND properties.load_mode = 'replace')) AS core_active FROM events WHERE timestamp >= now() - INTERVAL 7 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.actor_type = 'client' AND properties.client_version IS NOT NULL GROUP BY distinct_id) GROUP BY client_version, client_surface ORDER BY clients DESC, total_events DESC LIMIT 100"
+            },
+            "display": "ActionsTable"
+          },
+          "layout": {
+            "x": 0,
+            "y": 11,
+            "w": 6,
+            "h": 5
+          }
+        },
+        {
+          "key": "upgrades_7d",
+          "name": "近 7 天跨版本升级轨迹",
+          "description": "近 7 天内上报过 2 个及以上 server_version 的部署，展示国家/地区、起止版本、跨版本数、客户端事件与最大资源库规模。",
+          "query": {
+            "kind": "DataVisualizationNode",
+            "source": {
+              "kind": "HogQLQuery",
+              "query": "SELECT deployment_type, server_os, country, region, from_version, to_version, versions_seen, client_events, max_res FROM (SELECT properties.deployment_id AS deployment_id, argMax(properties.deployment_type, timestamp) AS deployment_type, argMax(properties.server_os, timestamp) AS server_os, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_country_name`, timestamp, properties.`$geoip_country_name` IS NOT NULL)), ''), nullIf(toString(argMaxIf(properties.`$geoip_country_code`, timestamp, properties.`$geoip_country_code` IS NOT NULL)), ''), 'Unknown') AS country, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_subdivision_1_name`, timestamp, properties.`$geoip_subdivision_1_name` IS NOT NULL)), ''), '-') AS region, argMin(properties.server_version, timestamp) AS from_version, argMax(properties.server_version, timestamp) AS to_version, uniqExact(properties.server_version) AS versions_seen, countIf(properties.actor_type = 'client') AS client_events, maxIf(toFloat(properties.resource_count), event = 'deployment_snapshot') AS max_res FROM events WHERE timestamp >= now() - INTERVAL 7 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.deployment_id IS NOT NULL AND properties.server_version IS NOT NULL GROUP BY deployment_id HAVING versions_seen > 1) ORDER BY versions_seen DESC, client_events DESC LIMIT 50"
+            },
+            "display": "ActionsTable"
+          },
+          "layout": {
+            "x": 6,
+            "y": 11,
+            "w": 6,
+            "h": 5
+          }
+        },
+        {
+          "key": "daily_deployments_by_line_7d",
+          "name": "近 7 天每日真实活跃部署（按版本线）",
+          "description": "按 UTC+8 日期与版本线统计每日真实部署数及含界面交互的部署数（已排除短命 0 客户端 Docker 冒烟容器）。",
+          "query": {
+            "kind": "DataVisualizationNode",
+            "source": {
+              "kind": "HogQLQuery",
+              "query": "SELECT toString(toDate(e.timestamp + INTERVAL 8 HOUR)) AS day_cst, if(e.properties.server_version = '2.4.0', '2.4.0 (stable)', if(startsWith(toString(e.properties.server_version), '2.5.0-beta'), '2.5.0-beta', if(startsWith(toString(e.properties.server_version), '2.4.0-beta'), '2.4.0-beta', 'other'))) AS version_line, uniq(e.properties.deployment_id) AS real_deployments, uniqIf(e.properties.deployment_id, e.properties.actor_type = 'client') AS ui_deployments FROM events AS e WHERE e.timestamp >= now() - INTERVAL 7 DAY AND toFloat(e.properties.schema_version) = 2 AND e.properties.environment = 'production' AND e.properties.deployment_id IS NOT NULL AND e.properties.server_version IS NOT NULL AND e.properties.deployment_id NOT IN (SELECT properties.deployment_id FROM events WHERE timestamp >= now() - INTERVAL 7 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.deployment_id IS NOT NULL GROUP BY properties.deployment_id HAVING argMax(properties.deployment_type, timestamp) = 'docker_server' AND dateDiff('second', min(timestamp), max(timestamp)) < 300 AND countIf(properties.actor_type = 'client') = 0 AND (maxIf(toFloat(properties.resource_count), event = 'deployment_snapshot') IS NULL OR maxIf(toFloat(properties.resource_count), event = 'deployment_snapshot') = 0)) GROUP BY day_cst, version_line ORDER BY day_cst DESC, version_line ASC LIMIT 100"
+            },
+            "display": "ActionsTable"
+          },
+          "layout": {
+            "x": 0,
+            "y": 16,
+            "w": 12,
+            "h": 5
+          }
+        },
+        {
+          "key": "deployments_geo_7d",
+          "name": "近 7 天真实部署 · 国家与地区",
+          "description": "按每个 deployment_id 近 7 天最新 PostHog GeoIP 国家/地区汇总真实部署数与活跃度（排除 CI 冒烟容器；旧版本记为 Unknown）。",
+          "query": {
+            "kind": "DataVisualizationNode",
+            "source": {
+              "kind": "HogQLQuery",
+              "query": "SELECT country, region, count() AS deployments, countIf(core_active > 0) AS core_active_deployments, sum(client_events) AS total_client_events FROM (SELECT properties.deployment_id AS deployment_id, argMax(properties.deployment_type, timestamp) AS deployment_type, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_country_name`, timestamp, properties.`$geoip_country_name` IS NOT NULL)), ''), nullIf(toString(argMaxIf(properties.`$geoip_country_code`, timestamp, properties.`$geoip_country_code` IS NOT NULL)), ''), 'Unknown') AS country, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_subdivision_1_name`, timestamp, properties.`$geoip_subdivision_1_name` IS NOT NULL)), ''), '-') AS region, dateDiff('second', min(timestamp), max(timestamp)) AS lifespan_sec, countIf(properties.actor_type = 'client') AS client_events, countIf(event IN ('resource_opened','playback_started','reader_opened','feature_invoked','client_action_completed') OR (event = 'resource_query_presented' AND properties.search_kind = 'manual' AND properties.load_mode = 'replace')) AS core_active, maxIf(toFloat(properties.resource_count), event = 'deployment_snapshot') AS max_res FROM events WHERE timestamp >= now() - INTERVAL 7 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.deployment_id IS NOT NULL GROUP BY deployment_id HAVING NOT (deployment_type = 'docker_server' AND lifespan_sec < 300 AND client_events = 0 AND (max_res IS NULL OR max_res = 0))) GROUP BY country, region ORDER BY deployments DESC, total_client_events DESC LIMIT 100"
+            },
+            "display": "ActionsTable"
+          },
+          "layout": {
+            "x": 0,
+            "y": 21,
+            "w": 6,
+            "h": 5
+          }
+        },
+        {
+          "key": "clients_geo_7d",
+          "name": "近 7 天活跃客户端 · 国家与地区",
+          "description": "按每个匿名客户端近 7 天最新 PostHog GeoIP 国家/地区汇总客户端数、核心活跃数与事件量（旧版本记为 Unknown）。",
+          "query": {
+            "kind": "DataVisualizationNode",
+            "source": {
+              "kind": "HogQLQuery",
+              "query": "SELECT country, region, count() AS clients, countIf(core_active > 0) AS core_active_clients, sum(ev_count) AS total_events FROM (SELECT distinct_id, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_country_name`, timestamp, properties.`$geoip_country_name` IS NOT NULL)), ''), nullIf(toString(argMaxIf(properties.`$geoip_country_code`, timestamp, properties.`$geoip_country_code` IS NOT NULL)), ''), 'Unknown') AS country, coalesce(nullIf(toString(argMaxIf(properties.`$geoip_subdivision_1_name`, timestamp, properties.`$geoip_subdivision_1_name` IS NOT NULL)), ''), '-') AS region, count() AS ev_count, countIf(event IN ('resource_opened','playback_started','reader_opened','feature_invoked','client_action_completed') OR (event = 'resource_query_presented' AND properties.search_kind = 'manual' AND properties.load_mode = 'replace')) AS core_active FROM events WHERE timestamp >= now() - INTERVAL 7 DAY AND toFloat(properties.schema_version) = 2 AND properties.environment = 'production' AND properties.actor_type = 'client' GROUP BY distinct_id) GROUP BY country, region ORDER BY clients DESC, total_events DESC LIMIT 100"
+            },
+            "display": "ActionsTable"
+          },
+          "layout": {
+            "x": 6,
+            "y": 21,
+            "w": 6,
+            "h": 5
+          }
+        }
+      ],
+      "live_dashboard_url": "https://eu.posthog.com/project/175495/dashboard/1232360"
     }
   ]
 }

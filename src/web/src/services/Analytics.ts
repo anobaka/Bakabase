@@ -558,7 +558,6 @@ export function trackAnalyticsEvent(
           distinct_id: `v2:client:${context.clientId}`,
           $session_id: analyticsSessionId(),
           $process_person_profile: false,
-          $geoip_disable: true,
         },
       }),
     });

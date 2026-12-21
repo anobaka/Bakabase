@@ -355,7 +355,6 @@ class MobileAnalytics extends ChangeNotifier {
       'properties': {
         ...safe,
         r'$process_person_profile': false,
-        r'$geoip_disable': true,
         'schema_version': 2,
         'identity_version': 2,
         'actor_type': 'client',

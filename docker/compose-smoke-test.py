@@ -37,9 +37,18 @@ def main():
         env_file = root / ".env"
         env_file.write_text(f'BAKABASE_DATA_DIR="{data}"\nBAKABASE_PORT=0\nBAKABASE_BIND_ADDRESS=127.0.0.1\n')
         env["BAKABASE_ENV_FILE"] = str(env_file)
-        # Apply a UID only to the fixture so Linux CI can inspect/remove its data.
+        # Apply a UID only to the fixture so Linux CI can inspect/remove its data,
+        # and blank analytics keys so disposable smoke containers never send production telemetry.
         override = root / "fixture.yaml"
-        override.write_text(f'services:\n  server:\n    user: "{os.getuid()}:{os.getgid()}"\n    environment:\n      HOME: /tmp\n')
+        override.write_text(
+            f'services:\n  server:\n    user: "{os.getuid()}:{os.getgid()}"\n    environment:\n'
+            '      HOME: /tmp\n'
+            '      Analytics__PostHog__ApiKey: ""\n'
+            '      Analytics__Sentry__BackendDsn: ""\n'
+            '      Analytics__Sentry__FrontendDsn: ""\n'
+            '      Analytics__Ga4__MeasurementId: ""\n'
+            '      Analytics__Clarity__ProjectId: ""\n'
+        )
         env["BAKABASE_COMPOSE_OVERRIDE"] = str(override)
         base = [ROOT / "docker/image.sh"]
         device_id, name, previous_id = None, None, None

@@ -114,7 +114,7 @@ Native 身份端点只对带原生窗口标记的 loopback、同源请求开放�
 
 主开关仍是 `AppOptions.EnableAnonymousDataTracking`。客户端和目标 Server 均需允许；移动端还有本机开关，桌面访问远端还读取本机同意状态。关闭时清空 PostHog 待发队列、取消可取消的在途请求，后端在捕获与发送前检查。不能撤回已送达网络或 PostHog 的事件。移动端会在恢复前台和定期刷新时检查 Server 设置，有最长约 5 分钟的配置有效期。
 
-PostHog：无 autocapture、session replay、console capture、全量 request URL 或 referrer；设 `$geoip_disable=true`。Web/移动端使用专用 HTTP emitter，后端使用 bounded channel。只保存随机身份和运行状态，不建立磁盘离线事件箱；队列满/超时/离线可丢数据。Web 短时重试复用原事件 UUID 和时间，切换上下文不重放旧目标的数据。
+PostHog：无 autocapture、session replay、console capture、全量 request URL 或 referrer；允许 PostHog 侧 GeoIP 粗粒度国家/地区解析（项目侧开启 `anonymize_ips`，不保存原始 IP）。Web/移动端使用专用 HTTP emitter，后端使用 bounded channel。只保存随机身份和运行状态，不建立磁盘离线事件箱；队列满/超时/离线可丢数据。Web 短时重试复用原事件 UUID 和时间，切换上下文不重放旧目标的数据。
 
 GA4 保留现有兼容用途，使用固定虚拟 page URL；PostHog 是 v2 主分析源。Clarity 需同时满足主开关与 `Analytics:Clarity:EnableSessionReplay=true`，默认不启动录像。
 

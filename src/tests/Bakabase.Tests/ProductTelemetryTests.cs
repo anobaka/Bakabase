@@ -52,9 +52,11 @@ public sealed class ProductTelemetryTests
         Assert.AreEqual("v2:deployment:" + DeploymentId, system.GetProperty("distinct_id").GetString());
         Assert.AreEqual("system", system.GetProperty("actor_type").GetString());
         Assert.IsFalse(system.GetProperty("$process_person_profile").GetBoolean());
+        Assert.IsFalse(system.TryGetProperty("$geoip_disable", out _));
         var client = batch[1].GetProperty("properties");
         Assert.AreEqual("v2:client:" + ClientId, client.GetProperty("distinct_id").GetString());
         Assert.AreEqual("client", client.GetProperty("actor_type").GetString());
+        Assert.IsFalse(client.TryGetProperty("$geoip_disable", out _));
         Assert.AreEqual(SessionId, client.GetProperty("$session_id").GetString());
         Assert.AreEqual("mobile_app", client.GetProperty("client_surface").GetString());
         Assert.AreEqual(12, client.GetProperty("result_count").GetInt32());

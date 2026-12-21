@@ -134,6 +134,7 @@ describe("analytics v2 lifecycle", () => {
       client_surface: "browser",
       server_version: "2.4.0-beta.1",
     });
+    expect(events[1].properties.$geoip_disable).toBeUndefined();
     expect(JSON.stringify(events)).not.toMatch(/private-name|secret|legacy-server-id/);
     expect(mocks.snapshot).not.toHaveBeenCalled();
     expect(transport.mock.calls[0][1]).toMatchObject({

@@ -74,7 +74,6 @@ public sealed class ProductTelemetry : BackgroundService, IProductTelemetry
             values["distinct_id"] = actor == null ? $"v2:deployment:{_environment.DeploymentId}" : $"v2:client:{actor.ClientId}";
             // Neither background tasks nor anonymous clients create person profiles or merge identities.
             values["$process_person_profile"] = false;
-            values["$geoip_disable"] = true;
             if (actor != null) values["client_install_id"] = actor.ClientId;
             if (actor?.SessionId != null)
             {

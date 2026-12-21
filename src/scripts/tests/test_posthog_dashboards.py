@@ -61,10 +61,10 @@ class DashboardTests(unittest.TestCase):
     def setUp(self):
         self.catalog = json.loads(module.CATALOG.read_text())
 
-    def test_catalog_has_six_production_dashboards_and_24_valid_insights(self):
+    def test_catalog_has_seven_production_dashboards_and_34_valid_insights(self):
         module.validate_catalog(self.catalog)
-        self.assertEqual(6, len(self.catalog["dashboards"]))
-        self.assertEqual(24, sum(len(d["insights"]) for d in self.catalog["dashboards"]))
+        self.assertEqual(7, len(self.catalog["dashboards"]))
+        self.assertEqual(34, sum(len(d["insights"]) for d in self.catalog["dashboards"]))
         serialized = json.dumps(self.catalog)
         self.assertNotIn("phc_", serialized)
         self.assertNotIn("phx_", serialized)
@@ -90,6 +90,8 @@ class DashboardTests(unittest.TestCase):
         # contracts. Semantics and provider-specific availability still need review.
         declared = set(re.findall(r'[\"\']([a-z_$][a-z_0-9$]*)[\"\']', contracts))
         declared.update(re.findall(r'^\s+([a-z_][a-z_0-9]*):', contracts, re.M))
+        # PostHog built-in GeoIP enrichment fields (populated at ingestion while anonymize_ips drops raw IP).
+        declared.update({'$geoip_country_name', '$geoip_country_code', '$geoip_subdivision_1_name'})
         referenced = set()
 
         def visit(value):
@@ -104,7 +106,7 @@ class DashboardTests(unittest.TestCase):
                 for child in value:
                     visit(child)
             elif isinstance(value, str):
-                referenced.update(re.findall(r'properties\.([a-z_$][a-z_0-9$]*)', value))
+                referenced.update(re.findall(r'properties\.`?([a-z_$][a-z_0-9$]*)`?', value))
 
         for dashboard in self.catalog['dashboards']:
             for insight in dashboard['insights']:
@@ -116,8 +118,8 @@ class DashboardTests(unittest.TestCase):
         first = module.apply(client, self.catalog)
         second = module.apply(client, self.catalog)
         self.assertEqual(first, second)
-        self.assertEqual(7, len(client.dashboards))
-        self.assertEqual(25, len(client.insights))
+        self.assertEqual(8, len(client.dashboards))
+        self.assertEqual(35, len(client.insights))
         self.assertEqual("Legacy", client.dashboards[0]["name"])
         self.assertFalse(any(path in ("dashboards/1/", "insights/2/") for _, path, _ in client.writes))
 

@@ -319,7 +319,7 @@ void main() {
       expect(props['client_surface'], 'mobile_app');
       expect(props['client_version'], '0.1.0+1');
       expect(props[r'$process_person_profile'], false);
-      expect(props[r'$geoip_disable'], true);
+      expect(props.containsKey(r'$geoip_disable'), isFalse);
       expect(props['has_keyword'], true);
       expect(props['result_count_bucket'], '2-10');
       expect(query['timestamp'], isNotNull);

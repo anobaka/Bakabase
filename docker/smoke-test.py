@@ -19,6 +19,14 @@ import uuid
 PROGRESS_PATH = "/app/data-path/import/progress"
 PROGRESS_HEADER = "X-Bakabase-Import-Token"
 SETUP_HEADER = "X-Bakabase-Setup-Token"
+# Keep disposable CI smoke containers from reporting synthetic production telemetry.
+SMOKE_TELEMETRY_ENV = (
+    "-e", "Analytics__PostHog__ApiKey=",
+    "-e", "Analytics__Sentry__BackendDsn=",
+    "-e", "Analytics__Sentry__FrontendDsn=",
+    "-e", "Analytics__Ga4__MeasurementId=",
+    "-e", "Analytics__Clarity__ProjectId=",
+)
 
 
 def docker(*args, check=True):
@@ -354,6 +362,7 @@ def verify_import(image, source, timeout):
             try:
                 docker("run", "-d", "--name", container,
                        "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
+                       *SMOKE_TELEMETRY_ENV,
                        "--mount", f"type=bind,source={directory},target=/data",
                        "--mount", f"type=bind,source={source},target=/import,readonly",
                        "--mount", f"type=bind,source={media},target=/media,readonly",
@@ -493,6 +502,7 @@ def verify_worker_failure(image, source, timeout):
             try:
                 docker("run", "-d", "--name", container,
                        "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
+                       *SMOKE_TELEMETRY_ENV,
                        "--mount", f"type=bind,source={directory},target=/data",
                        "--mount", f"type=bind,source={source},target=/import,readonly",
                        "-p", "127.0.0.1::34567", image)
@@ -584,6 +594,7 @@ def main():
                 # its own fixture on Linux, as well as on Docker for macOS.
                 docker("run", "-d", "--name", container,
                        "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
+                       *SMOKE_TELEMETRY_ENV,
                        "--mount", f"type=bind,source={data},target=/data",
                        "--mount", f"type=bind,source={data},target=/same-data,readonly",
                        "--mount", f"type=bind,source={media},target=/media-smoke",
