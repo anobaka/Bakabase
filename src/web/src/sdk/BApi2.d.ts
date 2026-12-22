@@ -7482,6 +7482,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/management/library/path-marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOwnedPathMarks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/management/library/path-marks/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOwnedPathMarkStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/management/library/resources/{id}/covers": {
         parameters: {
             query?: never;
@@ -22969,6 +23001,19 @@ export interface components {
             libraryEpoch: string;
             paused: boolean;
         };
+        "Bakabase.Service.Controllers.ManagedPathMarkPage": {
+            libraryEpoch: string;
+            marks: components["schemas"]["Bakabase.Abstractions.Models.Domain.PathMark"][];
+            /** Format: int32 */
+            nextAfterId?: number;
+        };
+        "Bakabase.Service.Controllers.ManagedPathMarkStatus": {
+            libraryEpoch: string;
+            /** Format: int32 */
+            id: number;
+            path: string;
+            exists?: boolean;
+        };
         "Bakabase.Service.Controllers.ManagedResourceDisplayOptions": {
             uiResource: components["schemas"]["Bakabase.InsideWorld.Models.Configs.UIOptions+UIResourceOptions"];
             propertyValueScopePriority: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PropertyValueScope"][];
@@ -26556,6 +26601,18 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Service.Controllers.CollectionRulePreview"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ManagedPathMarkPage]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Service.Controllers.ManagedPathMarkPage"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ManagedPathMarkStatus]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Service.Controllers.ManagedPathMarkStatus"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ManagedResourceDisplayOptions]": {
             /** Format: int32 */
@@ -41511,6 +41568,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetOwnedPathMarks: {
+        parameters: {
+            query?: {
+                managedLibraryEpoch?: string;
+                afterId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ManagedPathMarkPage]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ManagedPathMarkPage]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ManagedPathMarkPage]"];
+                };
+            };
+        };
+    };
+    GetOwnedPathMarkStatus: {
+        parameters: {
+            query?: {
+                managedLibraryEpoch?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ManagedPathMarkStatus]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ManagedPathMarkStatus]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ManagedPathMarkStatus]"];
+                };
             };
         };
     };

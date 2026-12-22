@@ -18,7 +18,9 @@ internal static class ManagedSummaryEdits
         "renameAcquisitionDraft" or "renameMemoTarget" or "addMemoRange" or "editMemoRange";
 
     internal static bool IsSignedManagementPath(HttpRequest request) =>
-        (request.Path.Equals(new PathString("/management/library/info")) || request.Path.StartsWithSegments(OwnerPath)) &&
+        (request.Path.Equals(new PathString("/management/library/info")) ||
+         request.Path.StartsWithSegments(ManagedLibraryOperations.PathMarksPath) ||
+         request.Path.StartsWithSegments(OwnerPath)) &&
         RemoteRequestSignature.TryParseHeader(request.Headers.Authorization.ToString()) != null;
 
     internal static bool IsPairedManager(HttpContext context) =>

@@ -99,6 +99,10 @@ public sealed class ManagedLibraryService(IManagedServerService managed, INodeId
         await using var write = replicas != null && mutation
             ? await replicas.BeginWriteAsync(serverId, request.LibraryEpoch, ct, ManagedSummaryEdits.IsEdit(request.Operation)) : null;
         var response = await SendAsync(serverId, operation.Method, operation.Path, operation.Json, ct);
+        if (request.Operation is "pathMarks" or "pathMarkStatus" &&
+            (response.StatusCode == 404 || response.StatusCode == 200 && response.ContentType != "application/json"))
+            throw new FederationAccessException("ManagementUpdateRequired", 409,
+                "Update the managed device to view its saved rules.");
         if (write != null && response.StatusCode is >= 200 and < 300)
         {
             // Preserve the owner's outcome. Only the next metadata read retries synchronization,

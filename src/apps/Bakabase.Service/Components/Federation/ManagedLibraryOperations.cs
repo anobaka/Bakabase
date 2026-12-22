@@ -44,6 +44,7 @@ public static class ManagedLibraryOperations
     public const int MaximumUploadFileBytes = Bakabase.Modules.RemoteAccess.Abstractions.Models.ManagedResourceUploadLimits.MaximumFileBytes;
     public const int MaximumUploadEnvelopeBytes = Bakabase.Modules.RemoteAccess.Abstractions.Models.ManagedResourceUploadLimits.MaximumEnvelopeBytes;
     public const int MaximumPageSize = 100;
+    internal const string PathMarksPath = "/management/library/path-marks";
     // A library page must not serialize every file in every displayed album.
     // Playable candidates are discovered only when a user opens playback.
     public const ResourceAdditionalItem MetadataItems = ResourceAdditionalItem.Properties |
@@ -53,6 +54,9 @@ public static class ManagedLibraryOperations
     public static ManagedLibraryOperation Build(ManagedLibraryRequest request)
     {
         if (!NodeRequestSignature.IsIdentifier(request.LibraryEpoch)) throw Invalid("A library identity is required.");
+        if (request.Operation is "pathMarks" or "pathMarkStatus" &&
+            (request.Body != null || request.Ids != null || request.Operation == "pathMarks" && request.Id != null))
+            throw Invalid("Path mark reads only accept paging parameters or a single saved mark ID.");
         var query = request.Query ?? new Dictionary<string, string[]>();
         var allowedQuery = request.Operation switch
         {
@@ -84,6 +88,7 @@ public static class ManagedLibraryOperations
             "getChildrenIwFsInfo" => new[] {"root", "showHiddenFiles", "cursor", "pageSize"},
             "searchResourcePaths" => new[] {"keyword"},
             "resourcePathMappingTree" => new[] {"parent", "cursor", "limit"},
+            "pathMarks" => new[] {"afterId", "limit"},
             "previewCustomPropertyTypeConversion" => new[] {"targetType"},
             "changeCustomPropertyType" => new[] {"type"},
             _ => Array.Empty<string>()
@@ -146,6 +151,8 @@ public static class ManagedLibraryOperations
             "addMemoRange" => (HttpMethod.Post, $"{ManagedSummaryEdits.OwnerPath}/memos/{Id()}/ranges"),
             "editMemoRange" => (HttpMethod.Put, $"{ManagedSummaryEdits.OwnerPath}/memos/{Id()}/ranges"),
             "deviceNameGet" => (HttpMethod.Get, "/management/device-name"),
+            "pathMarks" => (HttpMethod.Get, $"{PathMarksPath}?afterId={BoundedNumber("afterId", 0, 0, int.MaxValue)}&limit={BoundedNumber("limit", MaximumPageSize, 1, MaximumPageSize)}"),
+            "pathMarkStatus" => (HttpMethod.Get, $"{PathMarksPath}/{Id()}/status"),
             "deviceNameSet" => (HttpMethod.Put, "/management/device-name"),
             "resourceDisplayOptions" => (HttpMethod.Get, "/federation/local/management/resource-display-options"),
             "resourceDisplayOptionsPatch" => (HttpMethod.Patch, "/federation/local/management/resource-display-options"),

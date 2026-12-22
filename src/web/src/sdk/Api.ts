@@ -11182,6 +11182,21 @@ export interface BakabaseServiceControllersManagedMetadataControlInput {
   paused: boolean;
 }
 
+export interface BakabaseServiceControllersManagedPathMarkPage {
+  libraryEpoch: string;
+  marks: BakabaseAbstractionsModelsDomainPathMark[];
+  /** @format int32 */
+  nextAfterId?: number;
+}
+
+export interface BakabaseServiceControllersManagedPathMarkStatus {
+  libraryEpoch: string;
+  /** @format int32 */
+  id: number;
+  path: string;
+  exists?: boolean;
+}
+
 export interface BakabaseServiceControllersManagedResourceDisplayOptions {
   uiResource: BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions;
   propertyValueScopePriority: BakabaseAbstractionsModelsDomainConstantsPropertyValueScope[];
@@ -15381,6 +15396,20 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceC
   code: number;
   message?: string;
   data?: BakabaseServiceControllersCollectionRulePreview;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceControllersManagedPathMarkPage {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseServiceControllersManagedPathMarkPage;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceControllersManagedPathMarkStatus {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseServiceControllersManagedPathMarkStatus;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceControllersManagedResourceDisplayOptions {
@@ -35894,6 +35923,100 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 
       return baseUrl + path;
     },
+
+    /**
+     * No description
+     *
+     * @tags ManagedPathMark
+     * @name GetOwnedPathMarks
+     * @request GET:/management/library/path-marks
+     */
+    getOwnedPathMarks: (
+      query?: {
+        managedLibraryEpoch?: string;
+        /**
+         * @format int32
+         * @default 0
+         */
+        afterId?: number;
+        /**
+         * @format int32
+         * @default 100
+         */
+        limit?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceControllersManagedPathMarkPage,
+        any
+      >({
+        path: `/management/library/path-marks`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getOwnedPathMarks
+     * @name getOwnedPathMarksUrl
+     */
+    getOwnedPathMarksUrl: (query?: {
+        managedLibraryEpoch?: string;
+        /**
+         * @format int32
+         * @default 0
+         */
+        afterId?: number;
+        /**
+         * @format int32
+         * @default 100
+         */
+        limit?: number;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/management/library/path-marks`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags ManagedPathMark
+     * @name GetOwnedPathMarkStatus
+     * @request GET:/management/library/path-marks/{id}/status
+     */
+    getOwnedPathMarkStatus: (
+      id: number,
+      query?: {
+        managedLibraryEpoch?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceControllersManagedPathMarkStatus,
+        any
+      >({
+        path: `/management/library/path-marks/${id}/status`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
 
     /**
      * No description
