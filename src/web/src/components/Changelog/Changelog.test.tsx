@@ -211,7 +211,8 @@ it("rechecks a deployment-only archive and shows the matching story when it beco
 
   expect(source.closest("details")).not.toHaveAttribute("open");
   fireEvent.click(source);
-  expect(screen.getByText("0123456789ab")).toBeVisible();
+  expect(source.closest("details")).toHaveAttribute("open");
+  await waitFor(() => expect(screen.getByText("0123456789ab")).toBeVisible());
   expect(api.highlights).toHaveBeenCalledTimes(2);
 });
 
