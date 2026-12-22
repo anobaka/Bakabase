@@ -1,5 +1,14 @@
 "use client";
 
+import type {
+  BakaState,
+  ClickPose,
+  HoverPose,
+  IdlePose,
+  PeekPose,
+  TaskActivity,
+} from "@/components/FloatingAssistantV2/types";
+
 import React, { useState } from "react";
 
 import BakaCharacter from "@/components/FloatingAssistantV2/components/BakaCharacter";
@@ -9,13 +18,6 @@ import {
   IDLE_POSES,
   PEEK_POSES,
 } from "@/components/FloatingAssistantV2/constants";
-import type {
-  BakaState,
-  ClickPose,
-  HoverPose,
-  IdlePose,
-  PeekPose,
-} from "@/components/FloatingAssistantV2/types";
 import "@/components/FloatingAssistantV2/index.scss";
 
 interface CellProps {
@@ -25,7 +27,7 @@ interface CellProps {
   hoverPose?: HoverPose;
   clickPose?: ClickPose;
   peekPose?: PeekPose;
-  isWorking?: boolean;
+  taskActivity?: TaskActivity;
   replayKey: number;
 }
 
@@ -36,7 +38,7 @@ const Cell: React.FC<CellProps> = ({
   hoverPose = "notice",
   clickPose = "jump",
   peekPose = "peek-wave",
-  isWorking = false,
+  taskActivity,
   replayKey,
 }) => {
   return (
@@ -48,9 +50,9 @@ const Cell: React.FC<CellProps> = ({
           dockedEdge="left"
           hoverPose={hoverPose}
           idlePose={idlePose}
-          isWorking={isWorking}
           peekPose={peekPose}
           state={state}
+          taskActivity={taskActivity}
         />
       </div>
       <div className="text-xs text-center break-all leading-tight">{label}</div>
@@ -143,20 +145,31 @@ const BakaCharacterTest: React.FC = () => {
       </Section>
 
       <Section title="working overlay (btasks running)">
-        <Cell isWorking label="docked + working" replayKey={replayKey} state="docked" />
         <Cell
-          isWorking
+          label="docked + working"
+          replayKey={replayKey}
+          state="docked"
+          taskActivity="working"
+        />
+        <Cell
           idlePose="breathe"
           label="floating-idle + working"
           replayKey={replayKey}
           state="floating-idle"
+          taskActivity="working"
         />
         <Cell
-          isWorking
           hoverPose="smile"
           label="hovered + working (no overlay)"
           replayKey={replayKey}
           state="hovered"
+          taskActivity="working"
+        />
+        <Cell
+          label="completed"
+          replayKey={replayKey}
+          state="floating-idle"
+          taskActivity="completed"
         />
       </Section>
     </div>

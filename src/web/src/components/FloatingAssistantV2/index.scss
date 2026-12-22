@@ -1,555 +1,196 @@
-@use "sass:color";
-
-// ============================================================
-// 小baka (Lil' Baka) - Floating Assistant V2 Styles
-// ============================================================
-
-// -- Variables --
-$baka-body-light: #8ec8f0;       // bright sky blue
-$baka-body-dark: #6bb3e8;        // lighter blue for dark mode
-$baka-eye: #2d2d2d;
-$baka-pupil: #ffffff;
-$baka-blush: rgba(130, 200, 255, 0.35);
-$baka-mouth: #555;
-$baka-arm: #a0d4f5;
-$baka-arm-dark: #7cc0ee;
-$baka-hand: #b8e0fa;
-$baka-hand-dark: #6bb3e8;
-$baka-antenna: rgba(100, 185, 245, 0.85);
-$baka-antenna-dark: #90ccf5;
-$baka-highlight: rgba(255, 255, 255, 0.8);
-
-// ============================================================
-// Dock hitbox (invisible hover target near edge)
-// ============================================================
 .baka-dock-hitbox {
-  // The collapsed navigation buttons start 18px from the left edge.
-  // Leave the character interactive without covering the controls next to it.
+  // Leave the collapsed navigation controls next to the left edge interactive.
   @media (max-width: 639px) {
-    &[data-edge="left"] { max-width: 16px; }
+    &[data-edge="left"] {
+      max-width: 16px;
+    }
   }
 }
 
-// ============================================================
-// Main container
-// ============================================================
 .baka-assistant-v2 {
   position: fixed;
   z-index: 49;
   user-select: none;
-  transition: left 0.35s cubic-bezier(0.34, 1.2, 0.64, 1),
-              top 0.35s cubic-bezier(0.34, 1.2, 0.64, 1);
+  transition:
+    left var(--bk-motion, 140ms) ease,
+    top var(--bk-motion, 140ms) ease;
 
   &.baka-state-dragging {
     transition: none;
   }
 }
 
-// ============================================================
-// Character SVG styling
-// ============================================================
 .baka-character {
-  width: 100%;
-  height: 100%;
-  position: relative;
+  display: block;
+  pointer-events: none;
+  overflow: visible;
+}
 
-  svg {
-    overflow: visible;
-    filter: drop-shadow(1px 2px 3px rgba(0, 0, 0, 0.15));
+@media (prefers-reduced-motion: no-preference) {
+  .baka-character {
+    // Motion inside the SVG uses whole cells on the 26 × 26 grid.
+    &[data-pose="breathe"],
+    &[data-pose="idle"],
+    &[data-pose="look-around"],
+    &[data-pose="peek-look"] {
+      .baka-face {
+        animation: baka-scan 6s steps(1) infinite;
+      }
+    }
+
+    &:is([data-pose="idle"], [data-pose="breathe"], [data-pose="sway"], [data-pose="look-around"])
+      .baka-eyes {
+      animation: baka-blink 4.7s steps(1) infinite;
+    }
+
+    &[data-pose="blink"] .baka-eyes {
+      animation: baka-blink 4.7s steps(1) -2.4s;
+    }
+    &[data-pose="sway"] {
+      animation: baka-shift 2.5s steps(1) infinite;
+    }
+    &[data-pose="dragging"] {
+      animation: baka-shift 800ms steps(1) infinite;
+    }
+    &[data-pose="completed"] {
+      animation: baka-nod 800ms steps(1);
+    }
+    &[data-pose="jump"] {
+      animation: baka-jump 600ms steps(3);
+    }
+    &[data-pose="spin"] {
+      animation: baka-spin 700ms steps(8);
+    }
+    &[data-pose="heart"] {
+      animation: baka-nod 600ms steps(1);
+    }
+    &:is([data-pose="wave"], [data-pose="smile"]) {
+      animation: baka-nod 1.2s steps(1) infinite;
+    }
+
+    .baka-wave {
+      animation: baka-wave 480ms steps(1) infinite;
+    }
+    .baka-typing > g {
+      // Translate the contents without replacing the hand's placement transform.
+      > g {
+        animation: baka-tap 560ms steps(1) infinite;
+      }
+      &:last-child > g {
+        animation-delay: -280ms;
+      }
+    }
+    .baka-lights > path {
+      animation: baka-lamp 1.2s steps(1) infinite;
+      &:nth-child(2) {
+        animation-delay: -800ms;
+      }
+      &:last-child {
+        animation-delay: -400ms;
+      }
+    }
+    .baka-speech {
+      animation: baka-speak 900ms steps(1) infinite;
+    }
   }
 }
 
-// -- Body --
-.baka-body {
-  fill: $baka-body-light;
-  stroke: color.adjust($baka-body-light, $lightness: -15%);
-  stroke-width: 0.8;
-  transition: fill 0.3s;
-
-  .dark & {
-    fill: $baka-body-dark;
-    stroke: color.adjust($baka-body-dark, $lightness: -15%);
+@keyframes baka-scan {
+  0%,
+  85% {
+    transform: none;
+  }
+  59% {
+    transform: translateX(-1px);
   }
 }
 
-// -- Eyes --
-.baka-eye {
-  fill: $baka-eye;
-}
-
-.baka-pupil {
-  fill: $baka-pupil;
-}
-
-.baka-eye-highlight {
-  fill: $baka-highlight;
-}
-
-.baka-eye-closed {
-  stroke: $baka-eye;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-
-.baka-eye-arc {
-  fill: none;
-  stroke: $baka-eye;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-
-.baka-heart-eye {
-  fill: #50a0dc;
-  font-family: sans-serif;
-}
-
-// -- Mouth --
-.baka-mouth-smile {
-  fill: none;
-  stroke: $baka-mouth;
-  stroke-width: 1.2;
-  stroke-linecap: round;
-}
-
-.baka-mouth-smile-big {
-  fill: none;
-  stroke: $baka-mouth;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-
-.baka-mouth-open {
-  fill: $baka-mouth;
-  opacity: 0.6;
-}
-
-.baka-mouth-o {
-  fill: $baka-mouth;
-  opacity: 0.5;
-}
-
-.baka-mouth-yawn {
-  fill: $baka-mouth;
-  opacity: 0.4;
-}
-
-.baka-mouth-focus {
-  stroke: $baka-mouth;
-  stroke-width: 1.2;
-  stroke-linecap: round;
-}
-
-// -- Blush --
-.baka-blush-mark {
-  fill: $baka-blush;
-  opacity: 0;
-  animation: baka-blush-in 0.4s ease forwards;
-}
-
-@keyframes baka-blush-in {
-  from { opacity: 0; }
-  to { opacity: 0.6; }
-}
-
-// -- Arms --
-.baka-arm {
-  fill: none;
-  stroke: $baka-arm;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-
-  .dark & {
-    stroke: $baka-arm-dark;
+@keyframes baka-blink {
+  0%,
+  56% {
+    transform: none;
+  }
+  53% {
+    transform: translateY(5px) scaleY(0.5);
   }
 }
 
-.baka-hand {
-  fill: $baka-hand;
-  stroke: color.adjust($baka-hand, $lightness: -10%);
-  stroke-width: 0.5;
-
-  .dark & {
-    fill: $baka-hand-dark;
-    stroke: color.adjust($baka-hand-dark, $lightness: -10%);
+@keyframes baka-shift {
+  0%,
+  60% {
+    transform: none;
+  }
+  40% {
+    transform: translateX(2px);
   }
 }
 
-// -- Antenna --
-.baka-antenna-line {
-  fill: none;
-  stroke: $baka-antenna;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-
-  .dark & {
-    stroke: $baka-antenna-dark;
+@keyframes baka-nod {
+  0%,
+  88% {
+    transform: none;
   }
-}
-
-.baka-antenna-tip {
-  fill: $baka-antenna;
-
-  .dark & {
-    fill: $baka-antenna-dark;
+  26% {
+    transform: translateY(-2px);
   }
-}
-
-// ============================================================
-// Idle animations
-// ============================================================
-
-// -- Breathe --
-.idle-breathe {
-  animation: baka-breathe 3s ease-in-out infinite;
-}
-
-@keyframes baka-breathe {
-  0%, 100% { transform: scale(1) translateY(0); }
-  50% { transform: scale(1.03) translateY(-1px); }
-}
-
-// -- Blink --
-.idle-blink .baka-blink {
-  animation: baka-blink-anim 0.25s ease-in-out;
-}
-
-@keyframes baka-blink-anim {
-  0% { opacity: 0; }
-  20% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-// -- Sway --
-.idle-sway {
-  animation: baka-sway 2.5s ease-in-out infinite;
-}
-
-@keyframes baka-sway {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(4deg); }
-  75% { transform: rotate(-4deg); }
-}
-
-// -- Yawn --
-.idle-yawn {
-  animation: baka-yawn 3s ease-in-out;
-}
-
-@keyframes baka-yawn {
-  0% { transform: scale(1); }
-  30% { transform: scale(1.06) translateY(-2px); }
-  60% { transform: scale(1.02); }
-  100% { transform: scale(1); }
-}
-
-// -- Look around --
-.idle-look-around svg {
-  animation: baka-look 3s ease-in-out;
-}
-
-@keyframes baka-look {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(3px); }
-  50% { transform: translateX(0); }
-  75% { transform: translateX(-3px); }
-}
-
-// ============================================================
-// Hover animations
-// ============================================================
-
-.hover-notice {
-  animation: baka-notice 0.4s ease;
-}
-
-@keyframes baka-notice {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.12); }
-  100% { transform: scale(1.06); }
-}
-
-.hover-smile {
-  animation: baka-hover-bounce 0.5s ease;
-  transform: scale(1.05);
-}
-
-@keyframes baka-hover-bounce {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.1) translateY(-3px); }
-  100% { transform: scale(1.05); }
-}
-
-.hover-curious {
-  animation: baka-tilt 0.4s ease forwards;
-}
-
-@keyframes baka-tilt {
-  0% { transform: rotate(0); }
-  100% { transform: rotate(8deg); }
-}
-
-// ============================================================
-// Click animations
-// ============================================================
-
-.click-jump {
-  animation: baka-jump 0.6s ease;
 }
 
 @keyframes baka-jump {
-  0% { transform: translateY(0) scale(1); }
-  20% { transform: translateY(0) scale(0.9, 1.1); }
-  40% { transform: translateY(-20px) scale(1.05, 0.95); }
-  60% { transform: translateY(-20px) scale(1); }
-  80% { transform: translateY(0) scale(0.95, 1.05); }
-  100% { transform: translateY(0) scale(1); }
-}
-
-.click-spin {
-  animation: baka-spin 0.7s ease;
+  50% {
+    transform: translateY(-8px);
+  }
 }
 
 @keyframes baka-spin {
-  0% { transform: rotate(0deg) scale(1); }
-  50% { transform: rotate(180deg) scale(0.9); }
-  100% { transform: rotate(360deg) scale(1); }
-}
-
-.click-heart {
-  animation: baka-heart-pop 0.7s ease;
-}
-
-@keyframes baka-heart-pop {
-  0% { transform: scale(1); }
-  30% { transform: scale(1.2); }
-  60% { transform: scale(0.95); }
-  100% { transform: scale(1.05); }
-}
-
-.click-wave {
-  animation: baka-click-wave 0.7s ease;
-}
-
-@keyframes baka-click-wave {
-  0%, 100% { transform: rotate(0); }
-  20% { transform: rotate(-10deg); }
-  40% { transform: rotate(10deg); }
-  60% { transform: rotate(-8deg); }
-  80% { transform: rotate(5deg); }
-}
-
-// -- Wave arm animation --
-.baka-arm-wave {
-  transform-origin: 6px 28px;
-  animation: baka-wave-arm 0.6s ease-in-out infinite;
-}
-
-.baka-hand-wave {
-  animation: baka-wave-hand 0.6s ease-in-out infinite;
-}
-
-@keyframes baka-wave-arm {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-20deg); }
-}
-
-@keyframes baka-wave-hand {
-  0%, 100% { transform: translate(0, 0); }
-  50% { transform: translate(-3px, -4px); }
-}
-
-.baka-arm-wave-r {
-  transform-origin: 42px 28px;
-  animation: baka-wave-arm-r 0.6s ease-in-out infinite;
-}
-
-.baka-hand-wave-r {
-  animation: baka-wave-hand-r 0.6s ease-in-out infinite;
-}
-
-@keyframes baka-wave-arm-r {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(20deg); }
-}
-
-@keyframes baka-wave-hand-r {
-  0%, 100% { transform: translate(0, 0); }
-  50% { transform: translate(3px, -4px); }
-}
-
-// ============================================================
-// Peek animations (from docked)
-// ============================================================
-
-.baka-state-peeking {
-  // Override transition for peek slide
-  transition: left 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),
-              top 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-}
-
-.peek-peek-wave,
-.peek-peek-look {
-  animation: baka-peek-bounce 0.5s ease;
-}
-
-@keyframes baka-peek-bounce {
-  0% { transform: scale(0.8); }
-  50% { transform: scale(1.1); }
-  100% { transform: scale(1); }
-}
-
-// ============================================================
-// Dragging
-// ============================================================
-
-.dragging {
-  animation: baka-wobble 0.3s ease infinite;
-}
-
-@keyframes baka-wobble {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(3deg); }
-  75% { transform: rotate(-3deg); }
-}
-
-// ============================================================
-// Waving bye (before auto-redock)
-// ============================================================
-
-.waving-bye {
-  animation: baka-wave-bye 0.6s ease-in-out infinite;
-}
-
-@keyframes baka-wave-bye {
-  0%, 100% { transform: rotate(0deg) translateY(0); }
-  25% { transform: rotate(-5deg) translateY(-2px); }
-  75% { transform: rotate(5deg) translateY(-2px); }
-}
-
-// ============================================================
-// Docked state
-// ============================================================
-
-.docked {
-  transition: transform 0.3s ease;
-}
-
-// ============================================================
-// Working state (overlay — btasks running)
-// ============================================================
-
-// In working pose, hands hammer in front of the body, so they share the
-// background color and movement gets lost. Give them a much darker stroke/fill
-// with thicker arms so the pumping motion reads clearly.
-.baka-arms-working {
-  .baka-arm {
-    stroke: color.adjust($baka-body-light, $lightness: -38%);
-    stroke-width: 3.2;
-
-    .dark & {
-      stroke: color.adjust($baka-body-dark, $lightness: -32%);
-    }
-  }
-
-  .baka-hand {
-    fill: color.adjust($baka-body-light, $lightness: -32%);
-    stroke: color.adjust($baka-body-light, $lightness: -45%);
-    stroke-width: 0.6;
-
-    .dark & {
-      fill: color.adjust($baka-body-dark, $lightness: -28%);
-      stroke: color.adjust($baka-body-dark, $lightness: -40%);
-    }
+  to {
+    transform: rotate(360deg);
   }
 }
 
-// Hands at chest level, fluttering rapidly along multiple axes.
-// Two design choices keep this from looking rhythmic:
-//   1. Left and right use different durations (0.34s vs 0.41s) — they slide
-//      in and out of phase instead of pumping in lockstep.
-//   2. Each keyframe mixes rotation + X + Y in non-symmetric amounts, so no
-//      single axis dominates the motion.
-.baka-work-hand-l {
-  transform-origin: 9px 28px;
-  animation: baka-work-l 0.34s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-.baka-work-hand-r {
-  transform-origin: 39px 28px;
-  animation: baka-work-r 0.41s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-@keyframes baka-work-l {
-  0%   { transform: rotate(-4deg) translate(0, 0); }
-  18%  { transform: rotate(9deg) translate(2px, -1px); }
-  36%  { transform: rotate(3deg) translate(3px, 1px); }
-  54%  { transform: rotate(-7deg) translate(1px, -2px); }
-  72%  { transform: rotate(6deg) translate(2px, 1px); }
-  100% { transform: rotate(-4deg) translate(0, 0); }
-}
-
-@keyframes baka-work-r {
-  0%   { transform: rotate(4deg) translate(0, 0); }
-  22%  { transform: rotate(-9deg) translate(-2px, -1px); }
-  44%  { transform: rotate(-3deg) translate(-3px, 1px); }
-  66%  { transform: rotate(7deg) translate(-1px, -2px); }
-  88%  { transform: rotate(-6deg) translate(-2px, 1px); }
-  100% { transform: rotate(4deg) translate(0, 0); }
-}
-
-.baka-smoke-puff {
-  fill: rgba(70, 70, 70, 0.9);
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-
-  .dark & {
-    fill: rgba(235, 235, 235, 0.85);
+@keyframes baka-wave {
+  0%,
+  60% {
+    transform: none;
+  }
+  45% {
+    transform: translate(-1px, -1px);
   }
 }
 
-// 10 puffs staggered across 1.6s — a fresh burst rises every ~160ms,
-// forming a continuous billowing column.
-.baka-smoke-1  { animation: baka-smoke-rise 1.6s ease-out infinite; }
-.baka-smoke-2  { animation: baka-smoke-rise 1.6s ease-out infinite -0.16s; }
-.baka-smoke-3  { animation: baka-smoke-rise 1.6s ease-out infinite -0.32s; }
-.baka-smoke-4  { animation: baka-smoke-rise 1.6s ease-out infinite -0.48s; }
-.baka-smoke-5  { animation: baka-smoke-rise 1.6s ease-out infinite -0.64s; }
-.baka-smoke-6  { animation: baka-smoke-rise 1.6s ease-out infinite -0.80s; }
-.baka-smoke-7  { animation: baka-smoke-rise 1.6s ease-out infinite -0.96s; }
-.baka-smoke-8  { animation: baka-smoke-rise 1.6s ease-out infinite -1.12s; }
-.baka-smoke-9  { animation: baka-smoke-rise 1.6s ease-out infinite -1.28s; }
-.baka-smoke-10 { animation: baka-smoke-rise 1.6s ease-out infinite -1.44s; }
-
-// Rise far, end roughly 3x larger — column billows from chest up past the head.
-@keyframes baka-smoke-rise {
-  0%   { opacity: 0; transform: translateY(0) scale(0.3); }
-  10%  { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-36px) scale(3); }
+@keyframes baka-tap {
+  0% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-1px);
+  }
 }
 
-// ============================================================
-// Chatting state
-// ============================================================
-
-.chatting {
-  animation: baka-chat-idle 2s ease-in-out infinite;
+@keyframes baka-lamp {
+  0% {
+    opacity: 1;
+  }
+  34% {
+    opacity: 0.37;
+  }
 }
 
-@keyframes baka-chat-idle {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
+@keyframes baka-speak {
+  0%,
+  60% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(6px) scaleY(0.5);
+  }
 }
-
-// ============================================================
-// Chat Panel (floating container around ChatView)
-// ============================================================
 
 .baka-chat-panel {
   background: var(--theme-block-background, #fff);
   border-radius: 16px;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  box-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.15),
+    0 0 0 1px rgba(0, 0, 0, 0.05);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -557,12 +198,28 @@ $baka-highlight: rgba(255, 255, 255, 0.8);
 
   .dark & {
     background: var(--theme-block-background, #1a1a2e);
-    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    box-shadow:
+      0 4px 24px rgba(0, 0, 0, 0.4),
+      0 0 0 1px rgba(255, 255, 255, 0.08);
   }
 }
 
 @keyframes baka-chat-open {
-  0% { opacity: 0; transform: scale(0.8) translateY(10px); }
-  100% { opacity: 1; transform: scale(1) translateY(0); }
+  0% {
+    opacity: 0;
+    transform: scale(0.8) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .baka-assistant-v2 {
+    transition: none;
+  }
+  .baka-chat-panel {
+    animation: none;
+  }
+}

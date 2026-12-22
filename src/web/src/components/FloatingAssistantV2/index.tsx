@@ -1,4 +1,4 @@
-import type { DockedEdge } from "./types";
+import type { DockedEdge, TaskActivity } from "./types";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,6 +24,37 @@ const TASK_PANEL_PLACEMENT = {
   bottom: "top",
 } as const;
 
+function useTaskActivity(): TaskActivity {
+  // Subscribe to the ID, not every progress tick. Only wink when the last
+  // running task actually completes (a pause, removal or reset also stops it).
+  const runningId = useBTasksStore(
+    (s) => s.tasks.find((t) => t.status === BTaskStatus.Running)?.id,
+  );
+  const previous = useRef(runningId);
+  const [completed, setCompleted] = useState(false);
+
+  useEffect(() => {
+    const last = previous.current;
+
+    previous.current = runningId;
+    if (runningId !== undefined) {
+      setCompleted(false);
+
+      return;
+    }
+    if (last === undefined) return;
+    const task = useBTasksStore.getState().tasks.find((t) => t.id === last);
+
+    if (task?.status !== BTaskStatus.Completed) return;
+    setCompleted(true);
+    const timer = setTimeout(() => setCompleted(false), 1600);
+
+    return () => clearTimeout(timer);
+  }, [runningId]);
+
+  return runningId !== undefined ? "working" : completed ? "completed" : "idle";
+}
+
 const FloatingAssistantV2: React.FC = () => {
   const { t } = useTranslation();
   const { machine, send } = useStateMachine();
@@ -31,7 +62,8 @@ const FloatingAssistantV2: React.FC = () => {
   const redockTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const wavingTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const [popoverVisible, setPopoverVisible] = useState(false);
-  const isWorking = useBTasksStore((s) => s.tasks.some((t) => t.status === BTaskStatus.Running));
+  const taskActivity = useTaskActivity();
+  const isDocked = machine.state === "docked" || machine.state === "peeking";
 
   const machineRef = useRef(machine);
 
@@ -49,7 +81,7 @@ const FloatingAssistantV2: React.FC = () => {
   );
 
   const { position, handleMouseDown, isDragging, isDraggingState, undockFromEdge, redockToEdge } =
-    useBakaDraggable(onDragStart, onDragEnd);
+    useBakaDraggable(onDragStart, onDragEnd, isDocked ? machine.dockedEdge : null);
 
   useAutonomousBehavior(machine.state, machine.idlePose, send);
 
@@ -177,7 +209,6 @@ const FloatingAssistantV2: React.FC = () => {
   }, [send]);
 
   const cursorClass = isDraggingState ? "cursor-grabbing" : "cursor-grab";
-  const isDocked = machine.state === "docked" || machine.state === "peeking";
 
   return (
     <>
@@ -216,9 +247,9 @@ const FloatingAssistantV2: React.FC = () => {
               dockedEdge={machine.dockedEdge}
               hoverPose={machine.hoverPose}
               idlePose={machine.idlePose}
-              isWorking={isWorking}
               peekPose={machine.peekPose}
               state={machine.state}
+              taskActivity={taskActivity}
             />
           </div>
         }
