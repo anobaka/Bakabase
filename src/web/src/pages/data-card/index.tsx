@@ -2,7 +2,7 @@
 
 import type { IProperty } from "@/components/Property/models";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DeleteOutlined,
@@ -22,6 +22,7 @@ import { Card, CardBody, CardHeader, Divider, Modal, Tooltip } from "@/component
 import { Button, PageHeader } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { CustomPropertyAdditionalItem } from "@/sdk/constants";
+import { usePageLoad } from "@/hooks/usePageLoad";
 
 interface DataCardType {
   id: number;
@@ -45,6 +46,8 @@ const DataCardPage = () => {
 
   const loadCardTypes = async () => {
     const rsp = await BApi.dataCardType.getAllDataCardTypes();
+
+    if (rsp.code) return false;
     const types = (rsp.data || []) as DataCardType[];
 
     setCardTypes(types);
@@ -59,14 +62,18 @@ const DataCardPage = () => {
       additionalItems: CustomPropertyAdditionalItem.None,
     });
 
+    if (rsp.code) return false;
     // @ts-ignore
     setAllProperties((rsp.data || []) as IProperty[]);
   };
 
-  useEffect(() => {
-    loadCardTypes();
-    loadProperties();
-  }, []);
+  const initialLoad = usePageLoad(async () => {
+    const results = await Promise.all([loadCardTypes(), loadProperties()]);
+
+    return !results.includes(false);
+  });
+
+  if (initialLoad) return initialLoad;
 
   const handleDeleteType = (typeId: number) => {
     createPortal(Modal, {

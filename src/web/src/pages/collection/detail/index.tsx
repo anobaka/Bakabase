@@ -26,7 +26,8 @@ import { canReadSourceMetadata } from "@/features/management/metadata";
 import { CatalogOwnerMark, catalogOwnerSearch } from "@/features/management/ownedCatalog";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import CollectionRuleEditor from "@/components/CollectionRuleEditor";
-import { Spinner, Tab, Tabs, Tooltip, toast } from "@/components/bakaui";
+import { Tab, Tabs, Tooltip, toast } from "@/components/bakaui";
+import PageLoading from "@/components/PageLoading";
 import { Button } from "@/components/bakaui-next";
 import { usePendingSearchStore } from "@/stores/pendingSearch";
 
@@ -78,13 +79,7 @@ const CollectionDetailContent = () => {
     void load();
   }, [load]);
 
-  if (loading) {
-    return (
-      <div className="flex justify-center py-16">
-        <Spinner />
-      </div>
-    );
-  }
+  if (loading) return <PageLoading />;
 
   if (!collection) {
     return (
@@ -281,7 +276,7 @@ const OwnedCollectionDetail = ({
     (s) => s.serverId === serverId && s.libraryEpoch === libraryEpoch && !s.metadata?.denied,
   );
 
-  if (loading) return <Spinner />;
+  if (loading) return <PageLoading />;
   if (!source || !canReadSourceMetadata(source))
     return (
       <p className="text-warning" role="alert">

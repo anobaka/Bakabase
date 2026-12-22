@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import toast from "react-hot-toast";
 
@@ -33,6 +33,7 @@ import {
 } from "@/features/management/ownedCatalog";
 import { extensionGroupName } from "@/components/ExtensionGroupSelect/displayName";
 import BApi from "@/sdk/BApi";
+import { usePageLoad } from "@/hooks/usePageLoad";
 
 export type ExtensionGroup = {
   id: number;
@@ -65,16 +66,17 @@ const ExtensionGroupPage = () => {
   const canSave = canEditCatalogItem({ owner: editingOwner });
   const [editingExtensionsText, setEditingExtensionsText] = useState<string>("");
 
-  const loadGroups = useCallback(() => {
-    BApi.extensionGroup.getAllExtensionGroups().then((r) => {
-      setGroups(r.data || []);
-    });
+  const loadGroups = useCallback(async () => {
+    const r = await BApi.extensionGroup.getAllExtensionGroups();
+
+    if (r.code) return false;
+    setGroups(r.data || []);
   }, []);
 
-  useEffect(() => {
-    loadGroups();
-  }, [loadGroups]);
+  const initialLoad = usePageLoad(loadGroups);
   const dataSync = useDefinitionSync("extensionGroup", loadGroups);
+
+  if (initialLoad && !allGroups.length) return initialLoad;
 
   return (
     <div className="bk-page flex max-w-[1600px] flex-col gap-4">

@@ -57,6 +57,8 @@ import {
 import BusinessConstants from "@/components/BusinessConstants";
 import { Button, Card, CardBody, Link, Pagination, Spinner } from "@/components/bakaui";
 import { useResourceSearch } from "@/hooks/useResourceSearch";
+import PageLoading from "@/components/PageLoading";
+import { PageLoadError } from "@/hooks/usePageLoad";
 import { selectResourceMovingTask, useBTasksStore } from "@/stores/bTasks";
 import { BTaskStatus, BTaskType, InternalProperty, PropertyPool } from "@/sdk/constants";
 import {
@@ -178,6 +180,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const pendingReplacePageRef = useRef(false);
   const [scrollResetToken, setScrollResetToken] = useState(0);
   const [searchingMode, setSearchingMode] = useState<"replace" | "append" | "prepend" | null>(null);
+  const [searchFailed, setSearchFailed] = useState(false);
 
   // Deferred keys keep heavy grid transitions low-priority so filter edits stay responsive.
   // Defer the exposure session, start page, and scroll reset token with the rows so the
@@ -362,12 +365,13 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   );
 
   const initializedSourcesRef = useRef<string>();
+  const [restoreFailed, setRestoreFailed] = useState(false);
   const previousSourceIdentities = useRef<string>();
   const sourcesSignature = JSON.stringify(sourcesContext?.sources.map(sourceSearchRevision) ?? []);
   const sourceIdentities = JSON.stringify(sourcesContext?.sources.map(sourceSearchIdentity) ?? []);
 
   useEffect(() => {
-    if (sourcesContext?.loading) return;
+    if (sourcesContext?.loading || restoreFailed) return;
     if (resourceOptionsInitializedRef.current) {
       if (initializedSourcesRef.current !== sourcesSignature) {
         initializedSourcesRef.current = sourcesSignature;
@@ -389,24 +393,33 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
 
       return;
     }
-    let cancelled = false;
-    if (resourceOptionsInitialized) {
-      BApi.resource.getSavedSearch({ id: props.searchId }).then((r) => {
-        if (cancelled) return;
-        const sf = r.data!;
+    if (!resourceOptionsInitialized) return;
+    const controller = new AbortController();
 
+    void BApi.resource
+      .getSavedSearch({ id: props.searchId }, { signal: controller.signal })
+      .then((r) => {
+        if (controller.signal.aborted) return;
+        if (r.code || !r.data) throw r;
         resourceOptionsInitializedRef.current = true;
         initializedSourcesRef.current = sourcesSignature;
         previousSourceIdentities.current = sourceIdentities;
-        setSearchForm(sf.search);
-        search(sf.search, "replace", false, true, "restored");
+        setSearchForm(r.data.search);
+        // Query errors are reported by onResult, independently of restoring this tab's criteria.
+        void search(r.data.search, "replace", false, true, "restored").catch(() => {});
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRestoreFailed(true);
       });
-    }
 
-    return () => {
-      cancelled = true;
-    };
-  }, [resourceOptionsInitialized, sourcesContext?.loading, sourcesSignature, sourceIdentities]);
+    return () => controller.abort();
+  }, [
+    resourceOptionsInitialized,
+    sourcesContext?.loading,
+    sourcesSignature,
+    sourceIdentities,
+    restoreFailed,
+  ]);
 
   const selectionKey = primaryModifierKey();
 
@@ -793,6 +806,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
           },
           onResult: (totalCount, outcome) => {
             if (attempt !== searchAttemptRef.current) return;
+            if (renderMode === "replace") setSearchFailed(outcome === "failed");
             trackAnalyticsEvent("resource_query_presented", {
               search_kind: analyticsKind,
               load_mode: renderMode,
@@ -1372,7 +1386,11 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   }));
 
   if (!resourceOptionsInitializedRef.current) {
-    return null;
+    return restoreFailed ? (
+      <PageLoadError onRetry={() => setRestoreFailed(false)} />
+    ) : (
+      <PageLoading />
+    );
   }
 
   const leftPanelContent = (
@@ -1392,7 +1410,18 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     </div>
   );
 
-  const rightPanelContent = (
+  const firstSearch = searching && !searchResponse && !resourceKeys.length;
+  const failedSearch =
+    !searching &&
+    searchFailed &&
+    !resourceKeys.length &&
+    !sourceErrors?.length &&
+    !sourcesContext?.error;
+  const rightPanelContent = firstSearch ? (
+    <PageLoading />
+  ) : failedSearch ? (
+    <PageLoadError onRetry={() => void search({}, "replace").catch(() => {})} />
+  ) : (
     <div className="flex flex-col h-full overflow-hidden">
       {(sourcesContext?.error || !!sourceErrors?.length) && (
         <div

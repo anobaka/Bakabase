@@ -2,7 +2,7 @@
 
 import type { CollectionModel } from "@/stores/collections";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AiOutlinePlusCircle, AiOutlineSearch } from "react-icons/ai";
@@ -33,7 +33,6 @@ import {
   Chip,
   ColorPicker,
   Modal,
-  Spinner,
   Tooltip,
   toast,
 } from "@/components/bakaui";
@@ -43,6 +42,7 @@ import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContext
 import { selectCollectionList, useCollectionsStore } from "@/stores/collections";
 import { useCatalogDeviceScope } from "@/features/management/catalogDeviceScope";
 import { usePendingSearchStore } from "@/stores/pendingSearch";
+import { usePageLoad } from "@/hooks/usePageLoad";
 
 const CollectionPage = () => {
   const { t } = useTranslation();
@@ -68,22 +68,16 @@ const CollectionPage = () => {
     );
   const detailUrl = (collection: OwnedCatalogItem<CollectionModel>) =>
     `/collections/detail?id=${collection.id}${collection.owner && !collection.owner.isLocal ? `&serverId=${encodeURIComponent(collection.owner.serverId)}&libraryEpoch=${encodeURIComponent(collection.owner.libraryEpoch)}` : ""}`;
-  const [loading, setLoading] = useState(true);
   const [keyword, setKeyword] = useState("");
 
   const load = useCallback(async () => {
-    try {
-      const rsp = await BApi.collection.getAllCollections({ withProgress: true });
+    const rsp = await BApi.collection.getAllCollections({ withProgress: true });
 
-      setCollections((rsp.data ?? []) as CollectionModel[]);
-    } finally {
-      setLoading(false);
-    }
+    if (rsp.code) return false;
+    setCollections((rsp.data ?? []) as CollectionModel[]);
   }, [setCollections]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const initialLoad = usePageLoad(load, [load]);
 
   const add = async () => {
     const name = `${t<string>("collection.defaultName")} ${collections.length + 1}`;
@@ -252,13 +246,7 @@ const CollectionPage = () => {
     </div>
   );
 
-  if (loading) {
-    return (
-      <div className="flex justify-center py-16">
-        <Spinner />
-      </div>
-    );
-  }
+  if (initialLoad) return initialLoad;
 
   return (
     <div className="bk-page flex max-w-[1600px] flex-col gap-4">

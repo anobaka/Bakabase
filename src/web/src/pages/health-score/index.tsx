@@ -1,7 +1,7 @@
 import type { SearchFilterGroup } from "@/components/ResourceFilter/models";
 import type { HealthScoreProfile } from "@/pages/health-score/types";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import { AiOutlineRadarChart } from "react-icons/ai";
@@ -17,12 +17,13 @@ import { HealthScoreProfileEditor } from "./components/HealthScoreProfileEditor"
 import { ScoreNowButton } from "./components/ScoreNowButton";
 
 import ConfirmModal from "@/components/ConfirmModal";
-import { Button as LegacyButton, Chip as LegacyChip, Spinner, Tooltip } from "@/components/bakaui";
+import { Button as LegacyButton, Chip as LegacyChip, Tooltip } from "@/components/bakaui";
 import { Button, Chip, PageHeader, Switch } from "@/components/bakaui-next";
 import { ResourceFilterController } from "@/components/ResourceFilter";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import BApi from "@/sdk/BApi";
 import { apiFilterGroupToInternal } from "@/pages/health-score/types";
+import { usePageLoad } from "@/hooks/usePageLoad";
 
 const isEmptyFilter = (g: SearchFilterGroup | null | undefined): boolean => {
   if (!g) return true;
@@ -35,18 +36,19 @@ const isEmptyFilter = (g: SearchFilterGroup | null | undefined): boolean => {
 const HealthScorePage = () => {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
-  const [profiles, setProfiles] = useState<HealthScoreProfile[]>();
+  const [profiles, setProfiles] = useState<HealthScoreProfile[]>([]);
   const [editing, setEditing] = useState<HealthScoreProfile | null>(null);
 
   const load = async () => {
     const r = await BApi.healthScore.getAllHealthScoreProfiles();
 
+    if (r.code) return false;
     setProfiles(r.data ?? []);
   };
 
-  useEffect(() => {
-    load();
-  }, []);
+  const initialLoad = usePageLoad(load);
+
+  if (initialLoad) return initialLoad;
 
   const handleAdd = async () => {
     const r = await BApi.healthScore.addHealthScoreProfile();
@@ -95,8 +97,6 @@ const HealthScorePage = () => {
       },
     });
   };
-
-  if (!profiles) return <Spinner />;
 
   return (
     <div className="bk-page flex max-w-[1600px] flex-col gap-4">

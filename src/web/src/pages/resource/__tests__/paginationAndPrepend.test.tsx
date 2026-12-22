@@ -23,6 +23,8 @@ const pageResources = (page: number) =>
   });
 
 const harness = vi.hoisted(() => ({
+  restore: vi.fn(),
+  failNextSearch: false,
   savedInitialPage: 1,
   saveCriteria: vi.fn(),
   searchCalls: [] as { page: number; mode: string }[],
@@ -41,9 +43,7 @@ vi.mock("@/sdk/BApi", () => ({
   default: {
     resource: {
       putSavedSearchCriteria: harness.saveCriteria,
-      getSavedSearch: async () => ({
-        data: { search: { page: harness.savedInitialPage, pageSize: PageSize } },
-      }),
+      getSavedSearch: harness.restore,
     },
     options: { patchResourceOptions: vi.fn(), patchUiOptions: vi.fn() },
   },
@@ -90,6 +90,12 @@ vi.mock("@/hooks/useResourceSearch", () => ({
 
       harness.searchCalls.push({ page, mode });
       setLoading(true);
+      if (harness.failNextSearch) {
+        harness.failNextSearch = false;
+        options?.onResult?.(0, "failed");
+        setLoading(false);
+        throw new Error("Search failed");
+      }
 
       if (harness.holdNextSearch) {
         harness.holdNextSearch = false;
@@ -130,6 +136,7 @@ vi.mock("@/hooks/useResourceSearch", () => ({
         pageSize: PageSize,
         totalCount: TotalCount,
       });
+      options?.onResult?.(TotalCount, "success");
       setLoading(false);
 
       return items;
@@ -245,6 +252,10 @@ vi.mock("@/components/Resource", () => ({
 }));
 
 beforeEach(() => {
+  harness.restore.mockReset().mockImplementation(async () => ({
+    data: { search: { page: harness.savedInitialPage, pageSize: PageSize } },
+  }));
+  harness.failNextSearch = false;
   harness.savedInitialPage = 1;
   harness.saveCriteria.mockReset().mockImplementation(async ({ page }) => {
     harness.savedInitialPage = page;
@@ -260,6 +271,38 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("ResourceTabContent quick jump and upward previous-page loading", () => {
+  it("lets the user retry criteria and query failures on the restored page", async () => {
+    harness.savedInitialPage = 2;
+    harness.restore.mockRejectedValueOnce(new Error("Read failed"));
+    harness.failNextSearch = true;
+    render(<ResourceTabContent activated searchId="retry" />);
+    const retry = async () => {
+      expect(await screen.findByRole("alert")).toBeVisible();
+      expect(screen.queryByText("resource.empty.title")).toBeNull();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "common.action.retry" }));
+      });
+    };
+
+    await retry();
+    await retry();
+    expect(await screen.findByTestId("card-7")).toBeVisible();
+    expect(harness.restore).toHaveBeenCalledTimes(2);
+    expect(harness.searchCalls.map((request) => request.page)).toEqual([2, 2]);
+  });
+
+  it("shows one page loader until the first search returns and then reveals the grid", async () => {
+    harness.holdNextSearch = true;
+    render(<ResourceTabContent activated searchId="slow" />);
+
+    expect(await screen.findByText("common.state.loading")).toBeVisible();
+    expect(screen.queryByText("resource.empty.title")).toBeNull();
+    expect(screen.queryByText("resource.search.searching")).toBeNull();
+    await act(async () => harness.pendingResolver?.());
+    expect(await screen.findByTestId("card-1")).toBeVisible();
+    expect(screen.queryByText("common.state.loading")).toBeNull();
+  });
+
   it("restores the visible page of this tab after scrolling, without saving a prefetch", async () => {
     const tab = <ResourceTabContent activated searchId="scroll-tab" />;
     const view = render(tab);

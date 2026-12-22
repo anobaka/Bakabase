@@ -23,6 +23,8 @@ import { buildAutoTabName } from "@/pages/resource/utils/buildAutoTabName";
 import { ResourceMovePanelDock } from "@/components/ResourceMovePanel";
 import { BakaUIProvider } from "@/components/bakaui-next/provider";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
+import PageLoading from "@/components/PageLoading";
+import { PageLoadError } from "@/hooks/usePageLoad";
 import "./appearance.css";
 
 type SearchForm = components["schemas"]["Bakabase.Service.Models.Input.ResourceSearchInputModel"];
@@ -131,6 +133,7 @@ const LocalResourcePage = () => {
 
   const creatingTabRef = useRef(false);
   const [isCreatingTab, setIsCreatingTab] = useState(false);
+  const [failedInitialSearch, setFailedInitialSearch] = useState<SearchForm>();
 
   const changeTab = useCallback((searchId: string) => {
     // LRU of mounted tabs: bounds memory while still caching recently used tabs.
@@ -151,15 +154,22 @@ const LocalResourcePage = () => {
       setIsCreatingTab(true);
 
       try {
-        const newSearch = (
-          await BApi.resource.saveNewResourceSearch({
+        const result = await BApi.resource
+          .saveNewResourceSearch({
             search: f,
             displayMode: FilterDisplayMode.Simple,
             color: initialColor,
           })
-        ).data;
+          .catch(() => undefined);
+        const newSearch = result?.data;
 
-        if (!newSearch) return;
+        if (!newSearch) {
+          // The SDK reports the error. Without a tab yet, preserve the query for a retry.
+          if (!savedSearchesRef.current.length) setFailedInitialSearch(f);
+
+          return;
+        }
+        setFailedInitialSearch(undefined);
 
         const current = savedSearchesRef.current;
         const insertIdx = insertAfterId ? current.findIndex((s) => s.id === insertAfterId) : -1;
@@ -545,8 +555,12 @@ const LocalResourcePage = () => {
     [savedSearches, liveSearchForms, fetchedSearchForms, getDisplayName],
   );
 
-  if (!resourceOptionsInitialized) {
-    return null;
+  if (!resourceOptionsInitialized || !tabItems.length) {
+    return failedInitialSearch && !isCreatingTab ? (
+      <PageLoadError onRetry={() => void searchInNewTab(failedInitialSearch)} />
+    ) : (
+      <PageLoading />
+    );
   }
 
   return (

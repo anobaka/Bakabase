@@ -6,6 +6,7 @@ import { useRoutes, Navigate, useLocation } from "react-router-dom";
 import { useEffect, Suspense, lazy } from "react";
 
 import BakabaseContextProvider from "./components/ContextProvider/BakabaseContextProvider";
+import PageLoading from "./components/PageLoading";
 
 import { routesMenuConfig } from "@/components/routesMenuConfig";
 import BasicLayout from "@/layouts/BasicLayout";
@@ -28,11 +29,6 @@ function getLayout(layout: string, children: ReactNode): ReactNode {
   }
 }
 
-function isLazyComponent(component: React.ComponentType<any>): boolean {
-  // Check if component is a lazy component by checking its $$typeof
-  return (component as any).$$typeof === Symbol.for("react.lazy");
-}
-
 function flattenRoutes(config: RouteMenuItem[]): RouteObject[] {
   const result: RouteObject[] = [];
 
@@ -41,21 +37,13 @@ function flattenRoutes(config: RouteMenuItem[]): RouteObject[] {
       result.push(...flattenRoutes(r.children));
     }
     if (r.path && r.component) {
-      const componentElement = <r.component />;
-
       result.push({
         path: r.path,
         element: getLayout(
           r.layout || "basic",
-          isLazyComponent(r.component) ? (
-            <Suspense
-              fallback={<div className="flex items-center justify-center h-32">Loading...</div>}
-            >
-              {componentElement}
-            </Suspense>
-          ) : (
-            componentElement
-          ),
+          <Suspense key={r.path} fallback={<PageLoading />}>
+            <r.component />
+          </Suspense>,
         ),
       });
     }
@@ -77,7 +65,7 @@ export default function AppRouter() {
   routes.push({
     path: DEVICE_SWITCH_ROUTE,
     element: (
-      <Suspense fallback={null}>
+      <Suspense fallback={<PageLoading fullScreen />}>
         <DeviceSwitchPage />
       </Suspense>
     ),

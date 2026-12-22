@@ -10,7 +10,7 @@ import type {
   BakabaseModulesAIModelsInputAigcGeneratorUpdateInputModel,
 } from "@/sdk/Api";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Table,
@@ -36,6 +36,7 @@ import { Select, Textarea } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { FileSystemSelectorModal } from "@/components/FileSystemSelector";
 import BApi from "@/sdk/BApi";
+import { usePageLoad } from "@/hooks/usePageLoad";
 import { AiProviderKind, AiProviderKindLabel } from "@/sdk/constants";
 import JsonEditor, { stripJsonComments } from "@/components/JsonEditor";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -144,13 +145,14 @@ const AigcConfigsPage = () => {
       BApi.aigc.getEnabledAigcProviders(),
     ]);
 
-    if (!gr.code && gr.data) setViews(gr.data);
-    if (!pr.code && pr.data) setProviders(pr.data);
+    if (gr.code || pr.code) return false;
+    if (gr.data) setViews(gr.data);
+    if (pr.data) setProviders(pr.data);
   }, []);
 
-  useEffect(() => {
-    load();
-  }, []);
+  const initialLoad = usePageLoad(load);
+
+  if (initialLoad) return initialLoad;
 
   const providerName = (id: number) => providers.find((p) => p.id === id)?.name ?? `#${id}`;
   const providerKind = (id: number) => providers.find((p) => p.id === id)?.kind;

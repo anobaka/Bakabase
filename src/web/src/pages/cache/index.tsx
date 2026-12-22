@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DeleteOutlined } from "@ant-design/icons";
 
@@ -8,6 +8,7 @@ import BApi from "@/sdk/BApi";
 import { Button, Card, CardBody, CardHeader, Divider } from "@/components/bakaui";
 import { Chip, PageHeader } from "@/components/bakaui-next";
 import { ResourceCacheType } from "@/sdk/constants";
+import { usePageLoad } from "@/hooks/usePageLoad";
 
 type MediaLibraryCacheOverview = {
   mediaLibraryId: number;
@@ -32,6 +33,7 @@ const CachePage = () => {
   const reload = async () => {
     const r = await BApi.cache.getCacheOverview();
 
+    if (r.code) return false;
     setCacheOverview(
       r.data ?? {
         mediaLibraryCaches: [],
@@ -39,9 +41,9 @@ const CachePage = () => {
     );
   };
 
-  useEffect(() => {
-    reload();
-  }, []);
+  const initialLoad = usePageLoad(reload);
+
+  if (initialLoad) return initialLoad;
 
   return (
     <div className="bk-page flex max-w-[1600px] flex-col gap-4">

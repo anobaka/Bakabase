@@ -87,7 +87,6 @@ vi.mock("@/components/bakaui", () => ({
     />
   ),
   Modal: () => null,
-  Spinner: () => <div role="status">Loading collections</div>,
   Tooltip: ({ children }: { children?: ReactNode }) => <>{children}</>,
   toast: { success: vi.fn(), danger: vi.fn() },
 }));
@@ -131,11 +130,22 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  vi.useRealTimers();
   container.remove();
 });
 
 describe("CollectionPage", () => {
+  it("does not treat a failed SDK response as a successful empty list", async () => {
+    getAllCollections.mockResolvedValueOnce({ code: 500, data: [] });
+    await renderPage();
+    expect(container.querySelector('[role="alert"]')).toHaveTextContent(
+      "common.error.failedToLoadData",
+    );
+    expect(useCollectionsStore.getState().loaded).toBe(false);
+  });
+
   it("finishes loading an empty list without entering a store snapshot render loop", async () => {
+    vi.useFakeTimers();
     let completeLoad!: (response: { data: CollectionModel[] }) => void;
 
     getAllCollections.mockReturnValueOnce(
@@ -146,7 +156,11 @@ describe("CollectionPage", () => {
 
     await renderPage();
 
-    expect(container.querySelector('[role="status"]')).toHaveTextContent("Loading collections");
+    expect(container.querySelector('[role="status"]')).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(container.querySelector('[role="status"]')).toHaveTextContent("common.state.loading");
     await act(async () => completeLoad({ data: [] }));
 
     expect(container.querySelector('[role="status"]')).not.toBeInTheDocument();
@@ -252,7 +266,9 @@ describe("CollectionPage", () => {
       navigate.mockClear();
       const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
 
-      await act(async () => card.dispatchEvent(event));
+      await act(async () => {
+        card.dispatchEvent(event);
+      });
       expect(event.defaultPrevented).toBe(true);
       expect(navigate).toHaveBeenCalledExactlyOnceWith("/collections/detail?id=7");
     }

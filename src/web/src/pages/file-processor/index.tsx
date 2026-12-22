@@ -12,6 +12,7 @@ import { MdUnarchive } from "react-icons/md";
 import { RiRobot2Line } from "react-icons/ri";
 
 import { FileExplorer } from "@/components/FileExplorer";
+import PageLoading from "@/components/PageLoading";
 import { useFileSystemOptionsStore } from "@/stores/options";
 import BApi from "@/sdk/BApi";
 import AfterFirstPlayOperationsModal from "@/pages/file-processor/components/AfterFirstPlayOperationsModal";
@@ -143,7 +144,7 @@ const FileProcessorPage = () => {
       <div className={"file-explorer bk-page-surface flex flex-col gap-0"}>
         <div className="root relative overflow-hidden min-h-0 grow">
           <div className={"absolute top-0 left-0 w-full h-full flex flex-col"}>
-            {rootPathInitialized && (
+            {rootPathInitialized ? (
               <FileExplorer
                 ref={fileExplorerRef}
                 expandable
@@ -196,6 +197,8 @@ const FileProcessorPage = () => {
                   setRootPath(v);
                 }}
               />
+            ) : (
+              <PageLoading />
             )}
           </div>
         </div>
