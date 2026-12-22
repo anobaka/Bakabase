@@ -35,7 +35,7 @@ export class ResourceDiscoveryChannel {
   private subscribers = new Map<SubscriberKey, Set<Subscriber>>();
   private pendingRequests = new Map<string, PendingSubscription>(); // already sent and awaiting SSE
   private pendingSubscriptions = new Map<string, PendingSubscription>(); // to be sent in batch
-  private visibleOrder = new Map<number, { index: number }>();
+  private priorityRequests = new Set<{ resourceId: number }>();
   private connectionPromise: Promise<void> | null = null;
   private batchTimeout: ReturnType<typeof setTimeout> | null = null;
   private connectionTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -184,17 +184,18 @@ export class ResourceDiscoveryChannel {
     }
   }
 
-  /** A card can re-enter the viewport with its original subscription still alive. */
-  trackVisible(resourceId: number, index: number) {
-    const card = { index };
+  /** Re-entering the viewport and explicitly requesting an already queued resource
+   * have the same effect. Each caller can withdraw its hint before the batch leaves. */
+  requestPriority(resourceId: number) {
+    if (!this.pendingRequests.size) return;
 
-    this.visibleOrder.set(resourceId, card);
-    if ([...this.pendingRequests.values()].some((item) => item.resourceId === resourceId)) {
-      this.scheduleBatchSend();
-    }
+    const demand = { resourceId };
+
+    this.priorityRequests.add(demand);
+    this.scheduleBatchSend();
 
     return () => {
-      if (this.visibleOrder.get(resourceId) === card) this.visibleOrder.delete(resourceId);
+      this.priorityRequests.delete(demand);
     };
   }
 
@@ -212,15 +213,16 @@ export class ResourceDiscoveryChannel {
   private async sendBatch() {
     const fresh = [...this.pendingSubscriptions];
     const requests = fresh.map(([, request]) => request);
-    // Card mount order can differ from the displayed search order. Merge pending cards
-    // into the same batch without starting a second job if the result is already on its way.
+    // New subscriptions already enter at the front of the server queue. Send one
+    // promotion per pending key only for renewed demand, independent of list position.
+    const promoted = new Set(Array.from(this.priorityRequests, (item) => item.resourceId));
+
+    this.priorityRequests.clear();
     for (const request of this.pendingRequests.values()) {
-      if (this.visibleOrder.has(request.resourceId)) requests.push({ ...request, promoteOnly: true });
+      if (promoted.has(request.resourceId)) requests.push({ ...request, promoteOnly: true });
     }
     if (requests.length === 0) return;
-    const rank = (item: PendingSubscription) => this.visibleOrder.get(item.resourceId)?.index ?? Infinity;
 
-    requests.sort((a, b) => rank(a) - rank(b) || a.dataType - b.dataType);
     this.pendingSubscriptions.clear();
     for (const [key, request] of fresh) this.pendingRequests.set(key, request);
 
@@ -292,18 +294,19 @@ export class ResourceDiscoveryChannel {
 
     const requestKey = `${resourceId}-${origin}-${dataType}`;
 
-    // Add to batch if not already pending or sent
-    if (
-      connected &&
-      !this.pendingRequests.has(requestKey) &&
-      !this.pendingSubscriptions.has(requestKey)
-    ) {
+    // A detail view or an explicit retry may join a grid subscription still waiting for SSE.
+    let withdraw: (() => void) | undefined;
+
+    if (connected && this.pendingRequests.has(requestKey)) {
+      withdraw = this.requestPriority(resourceId);
+    } else if (connected && !this.pendingSubscriptions.has(requestKey)) {
       this.pendingSubscriptions.set(requestKey, { resourceId, origin, dataType });
       this.scheduleBatchSend();
     }
 
     // Return unsubscribe function
     return () => {
+      withdraw?.();
       const subs = this.subscribers.get(key);
 
       if (subs) {
@@ -341,6 +344,7 @@ export class ResourceDiscoveryChannel {
     this.clearConnectionTimeout();
     this.pendingRequests.clear();
     this.pendingSubscriptions.clear();
+    this.priorityRequests.clear();
   }
 
   // Get connection status for debugging

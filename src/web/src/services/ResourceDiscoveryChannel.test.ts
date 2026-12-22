@@ -67,50 +67,93 @@ afterEach(() => {
 });
 
 describe("discovery connection and retries", () => {
-  it("keeps the first visible covers ahead of a later details batch in display order", async () => {
-    const order = [72, 101, 42];
-    const covers = order.slice().reverse().map((id) =>
+  it("treats visible cards and direct loads equally, regardless of display order", async () => {
+    const ids = [72, 101, 42];
+    const covers = ids.map((id) =>
       channel.subscribe(id, DataOrigin.FileSystem, ResourceDataType.Cover, vi.fn()),
     );
 
-    order.forEach((id, index) => channel.trackVisible(id, index));
+    // 72 was opened directly. The other two cards became visible in reverse order.
+    channel.requestPriority(42);
+    channel.requestPriority(101);
     source().open();
     await Promise.all(covers);
     await vi.advanceTimersByTimeAsync(50);
     const batch = (index: number) => JSON.parse(request.mock.calls[index]![1].body);
 
-    expect(batch(0).map((r: any) => r.resourceId)).toEqual(order);
-    await Promise.all(order.slice().reverse().map((id) =>
-      channel.subscribe(id, DataOrigin.FileSystem, ResourceDataType.PlayableItem, vi.fn()),
-    ));
+    expect(batch(0).map((r: any) => r.resourceId)).toEqual(ids);
+    // Later details for unrelated resources must not re-promote the entire viewport.
+    await channel.subscribe(80, DataOrigin.FileSystem, ResourceDataType.PlayableItem, vi.fn());
     await vi.advanceTimersByTimeAsync(50);
-    expect(batch(1)).toEqual(order.flatMap((resourceId) => [
-      { resourceId, origin: DataOrigin.FileSystem, dataType: ResourceDataType.Cover, promoteOnly: true },
-      { resourceId, origin: DataOrigin.FileSystem, dataType: ResourceDataType.PlayableItem },
-    ]));
+    expect(batch(1)).toEqual([
+      { resourceId: 80, origin: DataOrigin.FileSystem, dataType: ResourceDataType.PlayableItem },
+    ]);
+  });
+
+  it("promotes a direct request that joins queued work, including when the card is off screen", async () => {
+    const card = vi.fn();
+    const detail = vi.fn();
+    const first = subscribe(card);
+
+    source().open();
+    await first;
+    await vi.advanceTimersByTimeAsync(50);
+    await subscribe(detail);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(request.mock.calls[1]![1].body)).toEqual([
+      {
+        resourceId: 42,
+        origin: DataOrigin.FileSystem,
+        dataType: ResourceDataType.PlayableItem,
+        promoteOnly: true,
+      },
+    ]);
+    source().result();
+    expect(card).toHaveBeenCalledOnce();
+    expect(detail).toHaveBeenCalledOnce();
+  });
+
+  it("withdraws a brief viewport entry and ignores completed requests before promotion", async () => {
+    const pending = subscribe(vi.fn());
+
+    source().open();
+    await pending;
+    await vi.advanceTimersByTimeAsync(50);
+    channel.requestPriority(42)?.();
+    await vi.advanceTimersByTimeAsync(50);
+    channel.requestPriority(42);
+    source().result();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(request).toHaveBeenCalledOnce();
   });
 
   it("promotes a pending card once on re-entry without failing or repeating its original request", async () => {
     const complete = vi.fn();
     const subscription = subscribe(complete);
-    const leave = channel.trackVisible(42, 2);
 
     source().open();
     await subscription;
     await vi.advanceTimersByTimeAsync(50);
-    leave();
     request.mockResolvedValueOnce({ ok: false, status: 500 });
-    channel.trackVisible(42, 0);
-    channel.trackVisible(42, 1);
+    const leave = channel.requestPriority(42);
+
+    channel.requestPriority(42);
+    leave?.();
     await vi.advanceTimersByTimeAsync(50);
     expect(request).toHaveBeenCalledTimes(2);
     expect(JSON.parse(request.mock.calls[1]![1].body)).toEqual([
-      { resourceId: 42, origin: DataOrigin.FileSystem, dataType: ResourceDataType.PlayableItem, promoteOnly: true },
+      {
+        resourceId: 42,
+        origin: DataOrigin.FileSystem,
+        dataType: ResourceDataType.PlayableItem,
+        promoteOnly: true,
+      },
     ]);
     expect(complete).not.toHaveBeenCalled();
     source().result();
     expect(complete).toHaveBeenCalledOnce();
-    channel.trackVisible(42, 0);
+    channel.requestPriority(42);
     await vi.advanceTimersByTimeAsync(500);
     expect(request).toHaveBeenCalledTimes(2);
   });

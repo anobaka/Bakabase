@@ -81,10 +81,10 @@ vi.mock("@/components/Resource/components/PlayControl", async () => {
   const { forwardRef } = await import("react");
 
   return {
-    default: forwardRef(({ resource }: any, _ref) => {
+    default: forwardRef(({ resource, mediaToken }: any, _ref) => {
       mocks.playRenders.set(resource.id, (mocks.playRenders.get(resource.id) ?? 0) + 1);
 
-      return <div data-testid={`play-${resource.id}`} />;
+      return <div data-testid={`play-${resource.id}`} data-token={mediaToken ?? 0} />;
     }),
   };
 });
@@ -192,6 +192,23 @@ afterEach(() => {
 });
 
 describe("Resource card render isolation with normalized entity store", () => {
+  it("keeps late media changes out of overscan until the card becomes visible again", () => {
+    const store = useResourceEntitiesStore.getState();
+
+    store.upsertMany([makeResource(42)]);
+    const view = render(<Resource deferMedia={false} resourceKey={42} />);
+
+    view.rerender(<Resource deferMedia resourceKey={42} />);
+    act(() => store.bumpMediaToken([42]));
+    for (const key of ["cover-42", "play-42"]) {
+      expect(screen.getByTestId(key)).toHaveAttribute("data-token", "0");
+    }
+    view.rerender(<Resource deferMedia={false} resourceKey={42} />);
+    for (const key of ["cover-42", "play-42"]) {
+      expect(screen.getByTestId(key)).toHaveAttribute("data-token", "1");
+    }
+  });
+
   it("only starts media on entering the viewport and keeps pending work during overscan", () => {
     const rows = Array.from({ length: 100 }, (_, index) => makeResource(index + 1));
     useResourceEntitiesStore.getState().upsertMany(rows);

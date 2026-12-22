@@ -68,7 +68,6 @@ type Props = {
   resource?: ResourceModel;
   /** Grid overscan can measure a card before its media enters the active viewport. */
   deferMedia?: boolean;
-  mediaOrder?: number;
   observeListCard?: (node: Element, resource: ResourceModel) => () => void;
   onCardResize?: () => void;
   sourceTabId?: string;
@@ -209,9 +208,10 @@ const Resource = React.forwardRef<IResourceHandler, Props>((props, ref) => {
   }, [props.deferMedia]);
 
   useEffect(() => {
-    if (isRemoteOwner || resourceId == null || props.deferMedia || props.mediaOrder == null) return;
-    return resourceDiscoveryChannel.trackVisible(resourceId, props.mediaOrder);
-  }, [resourceId, isRemoteOwner, props.deferMedia, props.mediaOrder]);
+    if (isRemoteOwner || resourceId == null || props.deferMedia !== false) return;
+
+    return resourceDiscoveryChannel.requestPriority(resourceId);
+  }, [resourceId, isRemoteOwner, props.deferMedia]);
 
   useEffect(() => {
     if (!cardRef.current || !onCardResize || typeof ResizeObserver === "undefined") return;
@@ -363,6 +363,7 @@ const Resource = React.forwardRef<IResourceHandler, Props>((props, ref) => {
           <ResourceCoverLayer
             ref={coverRef}
             biggerCoverPlacement={biggerCoverPlacement}
+            deferMedia={props.deferMedia}
             disableCoverClick={disableCoverClick}
             fallbackResource={fallbackResource}
             resourceKey={resourceKey}
@@ -407,6 +408,7 @@ const Resource = React.forwardRef<IResourceHandler, Props>((props, ref) => {
             {showMedia && (
               <ResourcePlayControlSlot
                 ref={playControlRef}
+                deferMedia={props.deferMedia}
                 fallbackResource={fallbackResource}
                 resourceKey={resourceKey}
               />

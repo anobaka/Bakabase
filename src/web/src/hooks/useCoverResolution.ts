@@ -136,14 +136,14 @@ export function useCoverResolution(
       unsubscribes.forEach((fn) => fn());
       subscribedRef.current = new Set();
     };
-  }, [resource.id, originsToDiscover.join(","), remote]);
+  }, [resource.id, originsToDiscover.join(","), remote, refreshKey]);
 
   // Reset SSE covers when resource changes
   useEffect(() => {
     setSseCovers(new Map());
     setFinishedOrigins(new Set());
     subscribedRef.current = new Set();
-  }, [resource.id]);
+  }, [resource.id, refreshKey]);
 
   // Compute best covers: backend covers take precedence, then SSE results by priority
   const result = useMemo((): CoverResolutionState => {
