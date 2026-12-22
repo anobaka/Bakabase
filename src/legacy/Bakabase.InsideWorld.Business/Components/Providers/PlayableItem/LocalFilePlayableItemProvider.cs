@@ -10,6 +10,7 @@ using Bakabase.Abstractions.Extensions;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
+using Bakabase.InsideWorld.Business.Extensions;
 using Bakabase.InsideWorld.Business.Models.Db;
 using Bakabase.InsideWorld.Models.Configs;
 using Bakabase.Modules.Property.Components;
@@ -201,26 +202,9 @@ public class LocalFilePlayableItemProvider : IPlayableItemProvider
             return;
         }
 
-        var cache = await _resourceCacheOrm.GetByKey(resourceId, true);
-        var isNewCache = cache == null;
-        cache ??= new ResourceCacheDbModel { ResourceId = resourceId };
-
         var serializedPlayableFiles = new ListStringValueBuilder(playableFiles.Length == 0 ? null : playableFiles.ToList()).Value
             ?.SerializeAsStandardValue(StandardValueType.ListString);
 
-        if (cache.PlayableFilePaths != serializedPlayableFiles ||
-            !cache.CachedTypes.HasFlag(ResourceCacheType.PlayableFiles))
-        {
-            cache.PlayableFilePaths = serializedPlayableFiles;
-            cache.CachedTypes |= ResourceCacheType.PlayableFiles;
-            if (isNewCache)
-            {
-                await _resourceCacheOrm.Add(cache);
-            }
-            else
-            {
-                await _resourceCacheOrm.Update(cache);
-            }
-        }
+        await _resourceCacheOrm.SaveDiscoveryAsync(resourceId, ResourceCacheType.PlayableFiles, serializedPlayableFiles);
     }
 }

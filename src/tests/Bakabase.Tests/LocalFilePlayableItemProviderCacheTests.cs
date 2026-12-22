@@ -98,6 +98,37 @@ public sealed class LocalFilePlayableItemProviderCacheTests
             .GetByKey(resourceId, true);
 
     [TestMethod]
+    public async Task ConcurrentCoverAndPlaybackDiscoveryPreserveBothCacheFields()
+    {
+        var resource = await SeedResource("Movie", "one.mp4");
+        await AddPlayableProfile(".mp4");
+        await using var warmup = _sp.CreateAsyncScope();
+        await using var visible = _sp.CreateAsyncScope();
+        var covers = warmup.ServiceProvider.GetServices<ICoverProvider>()
+            .Single(p => p.Origin == DataOrigin.FileSystem);
+        var files = visible.ServiceProvider.GetServices<IPlayableItemProvider>()
+            .Single(p => p.Origin == DataOrigin.FileSystem);
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var background = Task.Run(async () =>
+        {
+            await start.Task;
+            await covers.GetCoversAsync(resource, CancellationToken.None);
+        });
+        var foreground = Task.Run(async () =>
+        {
+            await start.Task;
+            await files.GetPlayableItemsAsync(resource, CancellationToken.None);
+        });
+        start.SetResult();
+        await Task.WhenAll(background, foreground);
+
+        var row = await GetCacheRow(resource.Id);
+        Assert.IsNotNull(row);
+        Assert.IsTrue(row.CachedTypes.HasFlag(ResourceCacheType.Covers | ResourceCacheType.PlayableFiles));
+        StringAssert.Contains(row.PlayableFilePaths, "one.mp4");
+    }
+
+    [TestMethod]
     public async Task CacheHit_ReturnsCachedPathsInNaturalOrder_WithoutRescanning()
     {
         // Directory is empty; a rescan would find nothing. The cached path proves the

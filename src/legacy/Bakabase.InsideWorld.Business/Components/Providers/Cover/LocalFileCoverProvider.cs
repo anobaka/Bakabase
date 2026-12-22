@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -33,13 +32,6 @@ public class LocalFileCoverProvider : ICoverProvider
     private readonly IFileManager _fileManager;
     private readonly FullMemoryCacheResourceService<BakabaseDbContext, ResourceCacheDbModel, int> _resourceCacheOrm;
     private readonly ILogger<LocalFileCoverProvider> _logger;
-
-    // ResourceCaches has a UNIQUE constraint on ResourceId; two concurrent
-    // discoveries of the same resource both seeing cache==null would race on
-    // Add and SQLite would reject the second with a constraint violation.
-    // Serialize per-resource. Leaks one entry per touched resource id, which
-    // is bounded by the total resource count.
-    private static readonly ConcurrentDictionary<int, SemaphoreSlim> _markCacheReadyLocks = new();
 
     public LocalFileCoverProvider(
         ICoverDiscoverer coverDiscoverer,
@@ -140,37 +132,7 @@ public class LocalFileCoverProvider : ICoverProvider
         });
     }
 
-    private async Task MarkCacheReady(int resourceId, string? coverPath)
-    {
-        var sem = _markCacheReadyLocks.GetOrAdd(resourceId, _ => new SemaphoreSlim(1, 1));
-        await sem.WaitAsync();
-        try
-        {
-            var cache = await _resourceCacheOrm.GetByKey(resourceId, true);
-            var isNewCache = cache == null;
-            cache ??= new ResourceCacheDbModel { ResourceId = resourceId };
-
-            var serializedCoverPaths = ResourceCacheExtensions.SerializeCoverPathsForDb(
-                coverPath.IsNullOrEmpty() ? null : [coverPath]);
-
-            if (cache.CoverPaths != serializedCoverPaths ||
-                !cache.CachedTypes.HasFlag(ResourceCacheType.Covers))
-            {
-                cache.CoverPaths = serializedCoverPaths;
-                cache.CachedTypes |= ResourceCacheType.Covers;
-                if (isNewCache)
-                {
-                    await _resourceCacheOrm.Add(cache);
-                }
-                else
-                {
-                    await _resourceCacheOrm.Update(cache);
-                }
-            }
-        }
-        finally
-        {
-            sem.Release();
-        }
-    }
+    private Task MarkCacheReady(int resourceId, string? coverPath) =>
+        _resourceCacheOrm.SaveDiscoveryAsync(resourceId, ResourceCacheType.Covers,
+            ResourceCacheExtensions.SerializeCoverPathsForDb(coverPath.IsNullOrEmpty() ? null : [coverPath]));
 }

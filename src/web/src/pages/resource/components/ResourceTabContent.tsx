@@ -1272,6 +1272,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
 
   type GridCellRenderArgs = {
     columnIndex: number;
+    isVisible: boolean;
     key: string;
     parent: any;
     rowIndex: number;
@@ -1282,7 +1283,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   // Every prop passed to `<ResourceCard>` is primitive or referentially stable so
   // `React.memo(ResourceCard)` skips all unchanged cards when selection toggles.
   const renderCell = useCallback(
-    ({ columnIndex, rowIndex, style }: GridCellRenderArgs) => {
+    ({ columnIndex, rowIndex, style, isVisible }: GridCellRenderArgs) => {
       const index = rowIndex * columnCount + columnIndex;
 
       if (index >= displayResourceKeys.length) {
@@ -1324,6 +1325,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
           <ResourceCard
             biggerCoverPlacement={index % columnCount < columnCount / 2 ? "right" : "left"}
             className="resource-grid-card"
+            deferMedia={!props.activated || !isVisible}
             observeListCard={observeListCard}
             resource={fallbackEntity}
             resourceKey={hasKeysMode ? selectionKey : undefined}
@@ -1359,6 +1361,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       allSelectedMovesKnownBlocked,
       startResourceDrag,
       endResourceDrag,
+      props.activated,
       props.searchId,
       props.searchName,
     ],

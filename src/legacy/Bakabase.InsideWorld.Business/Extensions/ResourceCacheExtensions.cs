@@ -1,16 +1,51 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Bakabase.Abstractions.Components.FileSystem;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.InsideWorld.Business.Models.Db;
 using Bakabase.Modules.StandardValue.Extensions;
 using Bootstrap.Extensions;
+using Bootstrap.Components.Orm;
 
 namespace Bakabase.InsideWorld.Business.Extensions;
 
 public static class ResourceCacheExtensions
 {
+    // Background preparation and live discovery can finish different fields of the same
+    // cache row concurrently. Only serialize the read/merge/write, never a directory scan.
+    private static readonly SemaphoreSlim[] WriteLocks =
+        Enumerable.Range(0, 128).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+
+    internal static async Task SaveDiscoveryAsync(
+        this FullMemoryCacheResourceService<BakabaseDbContext, ResourceCacheDbModel, int> orm,
+        int resourceId, ResourceCacheType type, string? serializedPaths)
+    {
+        var gate = WriteLocks[(uint)resourceId % WriteLocks.Length];
+        await gate.WaitAsync();
+        try
+        {
+            var existing = await orm.GetByKey(resourceId);
+            var cache = existing ?? new ResourceCacheDbModel {ResourceId = resourceId};
+            var updated = type switch
+            {
+                ResourceCacheType.Covers => cache with {CoverPaths = serializedPaths},
+                ResourceCacheType.PlayableFiles => cache with {PlayableFilePaths = serializedPaths},
+                _ => throw new ArgumentOutOfRangeException(nameof(type))
+            };
+            updated.CachedTypes |= type;
+            if (existing == null) await orm.Add(updated);
+            else if (existing != updated) await orm.Update(updated);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
     public static ResourceFileSystemCache ToDomainModel(this ResourceCacheDbModel model)
     {
         var rc = new ResourceFileSystemCache

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Service.Services;
@@ -82,10 +83,8 @@ public class ResourceDiscoveryController(ResourceDiscoveryService discoveryServi
     [RemoteAccessible]
     public async Task<BaseResponse> SubscribeBatch([FromBody] DiscoverySubscribeRequest[] requests)
     {
-        foreach (var request in requests)
-        {
-            await discoveryService.EnqueueRequest(request.ResourceId, request.Origin, request.DataType);
-        }
+        await discoveryService.EnqueueRequests(requests.Select(request =>
+            new DiscoveryRequest(request.ResourceId, request.Origin, request.DataType)));
         return new BaseResponse();
     }
 }

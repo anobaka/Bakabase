@@ -192,6 +192,25 @@ afterEach(() => {
 });
 
 describe("Resource card render isolation with normalized entity store", () => {
+  it("only starts media on entering the viewport and keeps pending work during overscan", () => {
+    const rows = Array.from({ length: 100 }, (_, index) => makeResource(index + 1));
+    useResourceEntitiesStore.getState().upsertMany(rows);
+    const cards = (visible: number) =>
+      rows.map(({ id }) => <Resource key={id} deferMedia={id !== visible} resourceKey={id} />);
+
+    const view = render(<>{cards(70)}</>);
+    expect([...mocks.coverRenders.keys()]).toEqual([70]);
+    expect([...mocks.playRenders.keys()]).toEqual([70]);
+    const pendingCover = screen.getByTestId("cover-70");
+    const pendingPlayback = screen.getByTestId("play-70");
+    view.rerender(<>{cards(71)}</>);
+    view.rerender(<>{cards(70)}</>);
+    expect([...mocks.coverRenders.keys()]).toEqual([70, 71]);
+    expect([...mocks.playRenders.keys()]).toEqual([70, 71]);
+    expect(screen.getByTestId("cover-70")).toBe(pendingCover);
+    expect(screen.getByTestId("play-70")).toBe(pendingPlayback);
+  });
+
   it("isolates likes, seenInList, unrelated options, and selection toggles from covers, play controls, operations, and sibling cards", async () => {
     useResourceEntitiesStore.getState().upsertMany([makeResource(1), makeResource(2)]);
     mocks.incrementLike.mockResolvedValueOnce({ code: 0, data: 4 });

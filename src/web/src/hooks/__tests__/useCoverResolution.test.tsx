@@ -64,6 +64,24 @@ async function discoverNothing(origin: DataOrigin, error?: string) {
 }
 
 describe("external work identity covers", () => {
+  it("releases a subscription that connects after the card has left the grid", async () => {
+    const unsubscribe = vi.fn();
+    let connected!: (stop: () => void) => void;
+    subscribe.mockImplementationOnce(() => new Promise((resolve) => { connected = resolve; }));
+    const old = resourceWithOrigins(DataOrigin.FileSystem);
+    await act(async () => root.render(<Probe resource={old} />));
+    const stale = subscribe.mock.calls[0][3];
+    await act(async () => root.render(<Probe resource={{ ...old, id: 42 }} />));
+    await act(async () => {
+      connected(unsubscribe);
+      stale({ coverPaths: ["/old.jpg"] });
+    });
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(latest.status).toBe("loading");
+    await discover(DataOrigin.FileSystem, "/current.jpg");
+    expect(latest.covers).toEqual(["/current.jpg"]);
+  });
+
   it("displays a catalog cover delivered by discovery without a content source", async () => {
     await act(async () =>
       root.render(<Probe resource={resourceWithOrigins(DataOrigin.ExternalIdentity)} />),
