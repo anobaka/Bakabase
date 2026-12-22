@@ -355,6 +355,7 @@ export function MasonryCanvas({
     const span = clampSpan(colSpan, config.gridCols);
     const colStart = Math.max(0, Math.min(config.gridCols - span, cell.col));
     const candidate: BlockPlacement = {
+      ...remembered,
       id,
       colStart,
       colSpan: span,

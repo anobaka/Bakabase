@@ -225,6 +225,8 @@ namespace Bakabase.InsideWorld.Models.Configs
             public int ColSpan { get; set; }
             public int RowStart { get; set; }
             public int RowSpan { get; set; }
+            /// <summary>Show the full introduction when opening details, regardless of the grid height.</summary>
+            public bool? AutoExpand { get; set; }
         }
     }
 }

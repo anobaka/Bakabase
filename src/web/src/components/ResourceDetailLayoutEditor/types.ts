@@ -20,15 +20,16 @@ export type DetailLayoutBreakpoint = "wide" | "compact";
 
 // A single section placed on the grid. Width (colSpan) and column position
 // (colStart) are stable — they are honored exactly at runtime. Row position
-// (rowStart) and height (rowSpan) are only a stacking-priority hint: at
-// runtime the waterfall packer re-derives actual Y based on content-driven
-// heights of blocks above this one whose columns overlap.
+// (rowStart) sets stacking priority. The runtime packer measures each block
+// at its natural height. The introduction also uses rowSpan as a preview limit.
 export type BlockPlacement = {
   id: SectionId;
   colStart: number;
   colSpan: number;
   rowStart: number;
   rowSpan: number;
+  /** Show the full introduction on open. Older layouts default to the grid height. */
+  autoExpand?: boolean;
 };
 
 export type CompactLayoutOverride = {

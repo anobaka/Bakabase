@@ -39,7 +39,7 @@ const LayoutConfigModal = ({ onDestroyed }: Props) => {
     setSaving(true);
     try {
       const rsp = await BApi.options.patchUiOptions({
-        resourceDetailLayout: config as any,
+        resourceDetailLayout: config,
       });
 
       if (!rsp.code) {

@@ -16671,6 +16671,7 @@ export interface components {
             rowStart: number;
             /** Format: int32 */
             rowSpan: number;
+            autoExpand?: boolean;
         };
         "Bakabase.InsideWorld.Models.Configs.UIOptions+ResourceDetailCompactLayoutConfig": {
             /** Format: int32 */

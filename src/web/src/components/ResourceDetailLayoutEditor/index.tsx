@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { ConfigPanel } from "./ConfigPanel";
 import { DEFAULT_LAYOUT } from "./defaultLayout";
 import { MasonryCanvas } from "./MasonryCanvas";
+import { IntroductionSettings } from "./IntroductionSettings";
+import { settleLayout } from "./masonry";
 import { ModalSizePreviewOverlay } from "./ModalSizePreviewOverlay";
 import {
   COMPACT_BREAKPOINT_PX,
@@ -54,6 +56,23 @@ export function ResourceDetailLayoutEditor({
   const compactResolved = useMemo(() => resolveCompactLayout(config), [config]);
   const overriddenIds = useMemo(() => getOverriddenCompactSections(config), [config]);
   const compactCustomized = hasCompactCustomization(config);
+  const current = breakpoint === "compact" ? compactResolved : config;
+  const intro = current.blocks.find((item) => item.id === "introduction");
+  const introSettings = intro && (
+    <IntroductionSettings
+      key={breakpoint}
+      block={intro}
+      onChange={(next) => {
+        const blocks = current.blocks.map((item) => (item.id === intro.id ? next : item));
+        const edited = {
+          ...current,
+          blocks: next.rowSpan === intro.rowSpan ? blocks : settleLayout(blocks),
+        };
+
+        setConfig(breakpoint === "compact" ? applyCompactEdit(config, edited, [intro.id]) : edited);
+      }}
+    />
+  );
 
   const frameStyle: React.CSSProperties =
     breakpoint === "compact"
@@ -69,15 +88,15 @@ export function ResourceDetailLayoutEditor({
         : { width: "100%", minHeight: 400 };
 
   return (
-    <div className="flex gap-3 items-start">
+    <div className="flex min-w-0 gap-3 items-start max-lg:flex-col">
       <div
-        className={`border-1 rounded-medium border-default-200 dark:border-default-100 bg-background overflow-hidden flex flex-col ${
-          breakpoint === "compact" ? "flex-1 min-w-[460px]" : ""
+        className={`min-w-0 max-w-full border-1 rounded-medium border-default-200 dark:border-default-100 bg-background overflow-hidden flex flex-col max-lg:!w-full max-lg:shrink-0 ${
+          breakpoint === "compact" ? "lg:flex-1" : ""
         }`}
         style={frameStyle}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b-1 border-default-200 dark:border-default-100 shrink-0">
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className="font-semibold text-sm">{t<string>("resource.detailLayout.title")}</span>
             <div
               aria-label={t<string>("resource.detailLayout.breakpointSwitcher")}
@@ -145,12 +164,11 @@ export function ResourceDetailLayoutEditor({
           </div>
         </div>
 
-        {breakpoint === "wide" ? (
-          <div className="flex-1 overflow-auto p-3">
+        <div className="flex-1 overflow-auto p-3">
+          {introSettings}
+          {breakpoint === "wide" ? (
             <MasonryCanvas config={config} renderSection={renderSection} onConfigChange={setConfig} />
-          </div>
-        ) : (
-          <div className="flex-1 overflow-auto bg-default-50/50 p-3">
+          ) : (
             <div className="mx-auto flex w-full max-w-[440px] flex-col gap-2.5">
               <div
                 className={`flex items-center justify-between gap-2 rounded-medium border px-3 py-2 text-xs ${
@@ -193,8 +211,8 @@ export function ResourceDetailLayoutEditor({
                 />
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <ConfigPanel

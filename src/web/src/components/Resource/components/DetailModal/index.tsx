@@ -298,7 +298,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
       if (!target) return;
       setPresetMenuOpen(false);
       await BApi.options.patchUiOptions({
-        resourceDetailLayout: cloneDetailLayoutConfig(target.config) as any,
+        resourceDetailLayout: cloneDetailLayoutConfig(target.config),
       });
     },
     [BApi],
@@ -397,7 +397,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
   const hideTimeInfo = !!uiOptions.resource?.hideResourceTimeInfo;
 
   const renderSection = useCallback(
-    (sectionId: SectionId, placement: BlockPlacement): React.ReactNode => {
+    (sectionId: SectionId, placement: BlockPlacement, gridHeight: number): React.ReactNode => {
       if (!resource) return null;
       const gridCols = Math.max(1, effectiveLayout.gridCols);
       const widthRatio = placement.colSpan / gridCols;
@@ -602,7 +602,14 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
         case "hierarchy":
           return <ResourceHierarchy resource={resource} onReload={loadResource} />;
         case "introduction":
-          return <IntroductionSummary resource={resource} onReload={loadResource} />;
+          return (
+            <IntroductionSummary
+              autoExpand={placement.autoExpand}
+              gridHeight={gridHeight}
+              resource={resource}
+              onReload={loadResource}
+            />
+          );
         case "playedAt": {
           if (!resource.playedAt) return null;
           const clearBtn = (

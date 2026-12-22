@@ -2,11 +2,11 @@ import type { BlockPlacement, ComputedPosition, DetailLayoutConfig, SectionId } 
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { packRuntime } from "./masonry";
+import { colUnitFor, gridSpanSize, packRuntime } from "./masonry";
 
 type Props = {
   config: DetailLayoutConfig;
-  renderSection: (id: SectionId, placement: BlockPlacement) => React.ReactNode;
+  renderSection: (id: SectionId, placement: BlockPlacement, gridHeight: number) => React.ReactNode;
 };
 
 // Runtime viewer: column-aware waterfall. Ignores the designer's rowStart
@@ -72,6 +72,8 @@ export function MasonryViewer({ config, renderSection }: Props) {
     return packRuntime({ config, containerWidth, heights });
   }, [config, containerWidth, heights]);
 
+  const rowUnit = colUnitFor(containerWidth, config.gridCols, config.gap);
+
   return (
     <div ref={containerRef} className="relative w-full" style={{ height: containerHeight }}>
       {config.blocks.map((b) => {
@@ -91,7 +93,7 @@ export function MasonryViewer({ config, renderSection }: Props) {
               opacity: placed ? 1 : 0,
             }}
           >
-            {renderSection(b.id, b)}
+            {renderSection(b.id, b, gridSpanSize(b.rowSpan, rowUnit, config.gap))}
           </div>
         );
       })}

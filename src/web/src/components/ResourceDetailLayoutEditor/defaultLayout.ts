@@ -173,7 +173,7 @@ export function cloneDetailLayoutConfig(config: DetailLayoutConfig): DetailLayou
 function samePlacements(a: BlockPlacement[], b: BlockPlacement[]): boolean {
   if (a.length !== b.length) return false;
   const sortKey = (x: BlockPlacement) =>
-    `${x.id}:${x.colStart}:${x.colSpan}:${x.rowStart}:${x.rowSpan}`;
+    `${x.id}:${x.colStart}:${x.colSpan}:${x.rowStart}:${x.rowSpan}:${!!x.autoExpand}`;
   const sa = a.map(sortKey).sort();
   const sb = b.map(sortKey).sort();
 
@@ -217,6 +217,7 @@ function normalizeCompactOverride(raw: unknown): CompactLayoutOverride | undefin
       colSpan,
       rowStart: Math.max(0, b.rowStart ?? 0),
       rowSpan: Math.max(1, b.rowSpan ?? 1),
+      ...(b.id === "introduction" && b.autoExpand === true ? { autoExpand: true } : {}),
     };
   };
 
@@ -280,6 +281,7 @@ export function normalizeLayoutConfig(raw: unknown): DetailLayoutConfig {
           colSpan: Math.max(1, Math.min(gridCols, b.colSpan ?? 1)),
           rowStart: Math.max(0, b.rowStart ?? 0),
           rowSpan: Math.max(1, b.rowSpan ?? 1),
+          ...(b.id === "introduction" && b.autoExpand === true ? { autoExpand: true } : {}),
         }))
     : [];
 
@@ -292,6 +294,7 @@ export function normalizeLayoutConfig(raw: unknown): DetailLayoutConfig {
           colSpan: h.colSpan ?? 4,
           rowStart: h.rowStart ?? 0,
           rowSpan: h.rowSpan ?? 2,
+          ...(h.id === "introduction" && h.autoExpand === true ? { autoExpand: true } : {}),
         }))
     : [];
 

@@ -3736,6 +3736,7 @@ export interface BakabaseInsideWorldModelsConfigsUIOptionsResourceDetailBlock {
   rowStart: number;
   /** @format int32 */
   rowSpan: number;
+  autoExpand?: boolean;
 }
 
 export interface BakabaseInsideWorldModelsConfigsUIOptionsResourceDetailCompactLayoutConfig {
