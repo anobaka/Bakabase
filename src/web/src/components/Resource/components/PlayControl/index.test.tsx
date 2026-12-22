@@ -883,7 +883,7 @@ describe("compact playback alternatives", () => {
 
     vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280);
     vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function () {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       if (this.getAttribute("role") === "group") return rect(x, y, 40, 40);
       if (this.getAttribute("role") === "menu") return rect(0, 0, 220, 180);
 

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Resource from "..";
 
 import { PropertyPool, PropertyType, ResourceProperty, StandardValueType } from "@/sdk/constants";
+import { resourceDiscoveryChannel } from "@/services/ResourceDiscoveryChannel";
 import { useResourceOptionsStore, useUiOptionsStore } from "@/stores/options";
 import {
   applyLocalResourceChangeSignal,
@@ -192,6 +193,27 @@ afterEach(() => {
 });
 
 describe("Resource card render isolation with normalized entity store", () => {
+  it("promotes a card on entry, never just because visible cards swap positions", () => {
+    const promote = vi.spyOn(resourceDiscoveryChannel, "requestPriority");
+    const cards = (ids: number[], hidden?: number) =>
+      ids.map((id) => <Resource key={id} deferMedia={id === hidden} resourceKey={id} />);
+
+    try {
+      useResourceEntitiesStore.getState().upsertMany([makeResource(15), makeResource(820)]);
+      const view = render(<>{cards([15, 820])}</>);
+
+      expect(promote.mock.calls).toEqual([[15], [820]]);
+      promote.mockClear();
+      view.rerender(<>{cards([820, 15])}</>);
+      view.rerender(<>{cards([820, 15], 15)}</>);
+      expect(promote).not.toHaveBeenCalled();
+      view.rerender(<>{cards([820, 15])}</>);
+      expect(promote.mock.calls).toEqual([[15]]);
+    } finally {
+      promote.mockRestore();
+    }
+  });
+
   it("keeps late media changes out of overscan until the card becomes visible again", () => {
     const store = useResourceEntitiesStore.getState();
 
