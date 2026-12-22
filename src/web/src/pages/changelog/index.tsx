@@ -24,7 +24,7 @@ import { useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 function History({ requested }: { requested?: string }) {
   const { t } = useTranslation();
   const { tx } = useCopy();
-  const highlights = useHighlights();
+  const { highlights, onRecovered } = useHighlights();
   const [index, setIndex] = useState<BakabaseServiceModelsViewChangelogIndexViewModel | null>();
   const [current, setCurrent] = useState<string>();
   const [selected, select] = useState(requested);
@@ -134,6 +134,7 @@ function History({ requested }: { requested?: string }) {
           highlights={highlights}
           releases={releases}
           selected={shown}
+          onRecovered={onRecovered}
           onSelect={(v) => select(v ?? undefined)}
         />
       ) : (

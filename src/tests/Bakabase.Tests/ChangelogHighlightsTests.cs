@@ -105,6 +105,37 @@ public sealed class ChangelogHighlightsTests
     }
 
     [TestMethod]
+    public async Task PrivateMirrorCanRevalidateLateHighlightsAndCoalescesRepeatedRetries()
+    {
+        var calls = 0;
+        using var http = new HttpClient(new Handler(request =>
+        {
+            calls++;
+            if (calls == 2)
+            {
+                Assert.IsTrue(request.Headers.CacheControl?.NoCache == true);
+                Assert.AreEqual("\"prior\"", request.Headers.IfNoneMatch.Single().Tag);
+                return Task.FromResult(Json(Manifest.Replace("beta.71", "beta.72")));
+            }
+            var response = Json();
+            response.Headers.ETag = new EntityTagHeaderValue("\"prior\"");
+            return Task.FromResult(response);
+        }));
+        _override = "https://mirror.example/";
+        var service = Create(http);
+        Assert.AreEqual("2.5.0-beta.71", (await service.GetAsync(default))?.Releases.Single().Version);
+        var fresh = await service.GetAsync(default, revalidate: true);
+        Assert.AreEqual("2.5.0-beta.72", fresh?.Releases.Single().Version);
+        Assert.AreSame(fresh, await service.GetAsync(default, revalidate: true));
+        Assert.AreSame(fresh, await service.GetAsync(default));
+        Assert.AreEqual(2, calls);
+        _override = null;
+        var official = await service.GetAsync(default);
+        Assert.AreSame(official, await service.GetAsync(default, revalidate: true));
+        Assert.AreEqual(3, calls);
+    }
+
+    [TestMethod]
     public async Task NoPublicFallbackOrCacheReuseOnFeedChangeEvenForAnExplicitDefaultUrl()
     {
         var urls = new List<string>();

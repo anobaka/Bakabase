@@ -61,6 +61,8 @@
   "releaseUI.focus": "版本亮点",
   "releaseUI.full": "完整日志",
   "releaseUI.fallback": "此版本暂无图文，以下为原始更新日志。",
+  "releaseUI.noDetails": "当前更新源暂未提供此版本的详细更新说明。",
+  "releaseUI.archivedText": "查看更新源原文",
   "releaseUI.overview": "本次概览",
   "releaseUI.plain": "原始更新日志",
   "releaseUI.installed": "已更新，看看新功能",
