@@ -4,6 +4,8 @@ import type { ResourceSliceProps } from "./types";
 
 import React, { useMemo } from "react";
 
+import { useCaptionExpansion } from "./useCaptionExpansion";
+
 import { createScopePreferenceLookup, resolveScopedValue } from "@/core/models/Resource";
 import { Link } from "@/components/bakaui";
 import { useResourceOwner } from "@/features/management/resourceContext";
@@ -89,40 +91,47 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
     return { firstTagsValue: tagsResult, firstTagsValuePropertyId: propIdResult };
   }, [slice.customProperties, slice.scopePreferences, priorityFor, displayPropertyKeys]);
 
-  // inline 模式下 (highContrastBackground=true) 父元素是 w-fit，不能用 container queries
-  // 非 inline 模式下可以用 container queries 实现字体随容器缩放
+  const { anchorProps, panelRef, fieldProps } = useCaptionExpansion(highContrastBackground);
+  const rowClass = highContrastBackground
+    ? "bg-default/70 backdrop-blur-sm text-default-700 px-1.5 py-0.5 rounded-md text-xs"
+    : "text-[clamp(11px,5cqw,22px)]";
+
   return (
-    <div
-      className={`rounded text-right ${highContrastBackground ? "" : "[container-type:inline-size]"}`}
-    >
+    <div {...anchorProps} className="resource-caption">
       <div
-        className={`${highContrastBackground ? "bg-default/70 backdrop-blur-sm text-default-700 px-1.5 py-0.5 rounded-md text-xs" : "mt-1 text-[clamp(11px,5cqw,22px)]"}`}
+        ref={panelRef}
+        className={`resource-caption-panel rounded text-right ${highContrastBackground ? "" : "[container-type:inline-size]"}`}
       >
-        <div className="select-text resource-limited-content">{slice.displayName}</div>
-      </div>
-      {firstTagsValue && firstTagsValue.length > 0 && (
-        <div
-          className={`${highContrastBackground ? "bg-default/70 backdrop-blur-sm text-default-700 px-1.5 py-0.5 rounded-md mt-1 text-xs" : "mt-1 text-[clamp(11px,5cqw,22px)]"}`}
-        >
-          <div className="select-text resource-limited-content flex flex-wrap opacity-70 leading-3 gap-px">
-            {firstTagsValue.map((v) => (
-              <Link
-                key={`${v.group}:${v.name}`}
-                className={"text-xs cursor-pointer"}
-                color={"foreground"}
-                size={"sm"}
-                underline={"none"}
-                onPress={() => {
-                  onTagClick?.(firstTagsValuePropertyId!, v);
-                }}
-              >
-                #{v.group == undefined ? "" : `${v.group}:`}
-                {v.name}
-              </Link>
-            ))}
+        <div className={`${rowClass} ${highContrastBackground ? "" : "mt-1"}`}>
+          <div className="select-text resource-limited-content" {...fieldProps("name")}>
+            {slice.displayName}
           </div>
         </div>
-      )}
+        {firstTagsValue && firstTagsValue.length > 0 && (
+          <div className={`${rowClass} mt-1`}>
+            <div
+              className="select-text resource-limited-content opacity-70 leading-4"
+              {...fieldProps("tags")}
+            >
+              {firstTagsValue.map((v, index) => (
+                <React.Fragment key={`${v.group}:${v.name}`}>
+                  {index > 0 && " "}
+                  <Link
+                    className="text-xs cursor-pointer"
+                    color="foreground"
+                    size="sm"
+                    underline="none"
+                    onPress={() => onTagClick?.(firstTagsValuePropertyId!, v)}
+                  >
+                    #{v.group == undefined ? "" : `${v.group}:`}
+                    {v.name}
+                  </Link>
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 });
