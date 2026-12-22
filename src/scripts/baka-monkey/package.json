@@ -1,12 +1,13 @@
 {
   "name": "baka-monkey",
   "private": true,
-  "version": "2.1.7",
+  "version": "2.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "pnpm build && node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
+    "test:browser": "pnpm build && node --test tests/browser/*.test.mjs",
     "preview": "vite preview"
   },
   "devDependencies": {
@@ -29,6 +30,7 @@
     "@heroui/theme": "^2.4.26",
     "@heroui/toast": "^2.0.22",
     "@heroui/tooltip": "^2.2.29",
+    "@react-stately/flags": "3.1.2",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-icons": "^5.6.0"

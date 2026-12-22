@@ -1,0 +1,27 @@
+/* The only rules that need to participate in the site's document. */
+#bk-app, .bk-marker, .bk-cover-overlay-host {
+  margin: 0;
+  border: 0;
+  background: transparent !important;
+  line-height: 0;
+}
+#bk-app {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: none;
+}
+.bk-marker { pointer-events: none; }
+.bk-cover-overlay-host {
+  position: absolute;
+  inset: 0;
+  z-index: 99;
+  pointer-events: none;
+}
+.bk-visited {
+  outline: 2px solid #36b799 !important;
+  outline-offset: -2px;
+}
+.bk-visited.bk-has-update { outline-color: #eba334 !important; }
+body.bk-hide-markers :is(.bk-marker, .bk-cover-overlay-host) { display: none !important; }
+body.bk-hide-markers .bk-visited { outline: none !important; }

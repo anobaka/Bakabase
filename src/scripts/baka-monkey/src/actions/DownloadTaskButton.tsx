@@ -1,13 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Button } from '@heroui/button';
-import { Tooltip } from '@heroui/tooltip';
+import { useState } from 'react';
+import { usePreferences } from '../components/Appearance';
+import { MarkerButton } from './MarkerButton';
 import { MdOutlineFileDownload, MdOutlinePlaylistRemove } from 'react-icons/md';
 import type { DownloadTaskAdapter, DownloadTaskState } from '../types';
 import { getApiBaseUrl, httpRequest } from '../api';
 import { showToast } from '../components/Toast';
-import { getOverlayRoot } from '../overlay';
 import { CoverActionOverlay } from './CoverActionOverlay';
-import { t, onLocaleChange, describeRequestError } from '../i18n';
+import { t, describeRequestError } from '../i18n';
 
 /** `DownloadTaskDbModelStatus.Complete` — the task finished, nothing is queued anymore. */
 const STATUS_COMPLETE = 300;
@@ -49,10 +48,7 @@ export function DownloadTaskButton({
   overlay?: boolean;
 }) {
   const [loading, setLoading] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [, forceUpdate] = useState(0);
-
-  useEffect(() => onLocaleChange(() => forceUpdate((n) => n + 1)), []);
+  usePreferences();
 
   const url = adapter.extractUrl(element);
   const taskIds = state?.taskIds ?? [];
@@ -64,7 +60,7 @@ export function DownloadTaskButton({
 
   const handleAdd = async () => {
     if (!url) {
-      alert(t('downloadLinkNotFound'));
+      showToast(t('downloadLinkNotFound'), true);
       return;
     }
     setLoading(true);
@@ -74,7 +70,7 @@ export function DownloadTaskButton({
       onChanged?.();
     } catch (error) {
       console.error('[Bakabase] Download task failed', error);
-      alert(`${t('downloadFailed')}\n${describeRequestError(error)}`);
+      showToast(`${t('downloadFailed')}\n${describeRequestError(error)}`, true);
     } finally {
       setLoading(false);
     }
@@ -87,7 +83,7 @@ export function DownloadTaskButton({
       showToast(t('removedFromDownloadList'));
       onChanged?.();
     } catch (error) {
-      alert(`${t('requestFailed')}\n${describeRequestError(error)}`);
+      showToast(`${t('requestFailed')}\n${describeRequestError(error)}`, true);
     } finally {
       setLoading(false);
     }
@@ -99,9 +95,9 @@ export function DownloadTaskButton({
     ? (state?.status === STATUS_COMPLETE ? t('removeFromDownloadList') : t('cancelDownloadTask'))
     : t('download');
   const Icon = isQueued ? MdOutlinePlaylistRemove : MdOutlineFileDownload;
-  // Amber while it sits in the list, muted once it was downloaded but is no longer
+  // Red while it sits in the list, muted once it was downloaded but is no longer
   // queued, plain primary for an item the backend has never seen.
-  const color = isQueued ? 'warning' : (downloadedAt ? 'default' : 'primary');
+  const color = isQueued ? 'danger' : (downloadedAt ? 'default' : 'primary');
 
   if (overlay) {
     return (
@@ -118,24 +114,5 @@ export function DownloadTaskButton({
 
   const tooltipLines = [label];
   if (downloadedAt) tooltipLines.push(t('alreadyDownloadedAt', { time: formatTime(downloadedAt) }));
-  const tooltipContent = tooltipLines.length > 1
-    ? <div style={{ whiteSpace: 'pre-line', textAlign: 'center' }}>{tooltipLines.join('\n')}</div>
-    : label;
-
-  return (
-    <Tooltip content={tooltipContent} placement="top" size="sm" color="foreground" portalContainer={getOverlayRoot()}>
-      <Button
-        size="sm"
-        color={color}
-        variant={!loading && hovered ? 'solid' : 'flat'}
-        isIconOnly
-        isDisabled={loading}
-        onPress={handleClick}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-      >
-        <Icon size="1.2em" />
-      </Button>
-    </Tooltip>
-  );
+  return <MarkerButton label={tooltipLines.join('\n')} icon={Icon} tone={color} busy={loading} onPress={handleClick} />;
 }

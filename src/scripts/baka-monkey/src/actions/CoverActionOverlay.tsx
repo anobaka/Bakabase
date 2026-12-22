@@ -62,24 +62,25 @@ export function CoverActionOverlay({
   };
 
   return (
-    <div
+    <button type="button"
       className="bk-cover-overlay"
       data-tone={tone}
       data-disabled={disabled ? 'true' : undefined}
-      role="button"
+      aria-disabled={busy || disabled || undefined}
+      aria-busy={busy}
       aria-label={label}
       onClick={handleClick}
       onAuxClick={handleAuxClick}
       // Stops the host page from starting a text/image drag on the cover.
       onMouseDown={(e) => e.preventDefault()}
     >
-      <div className="bk-cover-overlay-body">
+      <span className="bk-cover-overlay-body">
         {busy
-          ? <MdOutlineAutorenew className="bk-cover-overlay-icon bk-spin" />
+          ? <MdOutlineAutorenew className="bk-cover-overlay-icon bm-spin" />
           : <Icon className="bk-cover-overlay-icon" />}
         <span className="bk-cover-overlay-label">{label}</span>
         {href && <span className="bk-cover-overlay-hint">{t('coverOverlayOpenHint')}</span>}
-      </div>
-    </div>
+      </span>
+    </button>
   );
 }

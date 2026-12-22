@@ -3,6 +3,7 @@ import { normalizeApiBaseUrl, RequestError } from './requests';
 
 export interface ConnectionState {
   connected: boolean;
+  checking?: boolean;
   baseUrl: string;
   error: RequestError | null;
 }
@@ -16,7 +17,7 @@ const listeners = new Set<Listener>();
 
 const INTERVAL = 10_000; // 10s
 
-function ping() {
+function ping(manual = false) {
   const base = getApiBaseUrl();
   const attempt = ++generation;
   // An in-flight answer from a previous address must not restore its connection.
@@ -34,6 +35,7 @@ function ping() {
     update(false, new RequestError('invalid-url'));
     return;
   }
+  if (manual) setState({ ...state, checking: true });
   httpRequest<{ code?: number }>({
     method: 'GET',
     url: `${base}/tampermonkey/health`,
@@ -47,7 +49,7 @@ function ping() {
 }
 
 function setState(value: ConnectionState) {
-  if (state.connected !== value.connected || state.baseUrl !== value.baseUrl ||
+  if (state.checking !== value.checking || state.connected !== value.connected || state.baseUrl !== value.baseUrl ||
     state.error?.kind !== value.error?.kind || state.error?.status !== value.error?.status ||
     state.error?.reason !== value.error?.reason) {
     state = value;
@@ -78,5 +80,5 @@ export function startHeartbeat(): void {
 
 /** Force an immediate connectivity check (e.g. after API URL change). */
 export function pingNow(): void {
-  ping();
+  ping(true);
 }

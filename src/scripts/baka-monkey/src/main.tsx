@@ -2,42 +2,47 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { HeroUIProvider } from '@heroui/system';
 import { ToastProvider } from '@heroui/toast';
+import { enableShadowDOM } from '@react-stately/flags';
 import { App } from './App';
+import { AppearanceProvider, Surface } from './components/Appearance';
 import { exhentaiConfig } from './sites/exhentai/index';
 import { soulplusConfig } from './sites/soulplus/index';
-import { OVERLAY_ROOT_ID } from './overlay';
-import './index.css';
+import { surface } from './overlay';
+import './host.css';
 
 const SITE_CONFIGS = [exhentaiConfig, soulplusConfig];
 
 function boot() {
-  // Expose host page's <html> font-size so CSS zoom can compensate for
-  // HeroUI's rem-based sizing across sites with different base font sizes.
-  const htmlFs = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  document.documentElement.style.setProperty('--bk-html-fs', String(htmlFs));
-
+  if (document.getElementById('bk-app')) return;
+  // React Aria's document-level press and focus handlers must follow the
+  // composed path to the control, not stop at the shadow host.
+  enableShadowDOM();
   const rootEl = document.createElement('div');
   rootEl.id = 'bk-app';
   document.body.appendChild(rootEl);
+  const container = document.createElement('div');
+  surface(rootEl).appendChild(container);
 
-  // Dedicated container for HeroUI overlays so they are not portaled to the
-  // bare <body>, where the scoped reset in index.css would not reach them.
-  const overlayRoot = document.createElement('div');
-  overlayRoot.id = OVERLAY_ROOT_ID;
-  document.body.appendChild(overlayRoot);
-
-  ReactDOM.createRoot(rootEl).render(
+  ReactDOM.createRoot(container).render(
     <React.StrictMode>
-      <HeroUIProvider>
-        <ToastProvider placement="top-right" />
-        <App siteConfigs={SITE_CONFIGS} />
-      </HeroUIProvider>
+      <AppearanceProvider>
+        {/* An overlay container must be outside HeroUI's own OverlayProvider. */}
+        <Surface className="bm-app"><div id="bk-overlay-root" /></Surface>
+        <HeroUIProvider disableRipple disableAnimation>
+          <Surface className="bm-app">
+            <ToastProvider placement="top-right" maxVisibleToasts={2}
+              regionProps={{ className: 'bm-toasts' }}
+              toastProps={{ classNames: { base: 'bm-toast', title: 'bm-toast-title', closeButton: 'bm-close' } }} />
+            <App siteConfigs={SITE_CONFIGS} />
+          </Surface>
+        </HeroUIProvider>
+      </AppearanceProvider>
     </React.StrictMode>,
   );
 }
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', boot);
+  document.addEventListener('DOMContentLoaded', boot, { once: true });
 } else {
   boot();
 }

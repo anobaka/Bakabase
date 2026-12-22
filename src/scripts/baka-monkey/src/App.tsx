@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CoverOverlayConfig, SiteConfig, ContentStatus, DownloadTaskState } from './types';
 import { getApiAddressGeneration, getApiBaseUrl, httpRequest } from './api';
+import { Surface } from './components/Appearance';
+import { surface } from './overlay';
 import { SettingsPanel } from './components/SettingsPanel';
 import { ParseTaskButton } from './actions/ParseTaskButton';
 import { DownloadTaskButton } from './actions/DownloadTaskButton';
@@ -35,7 +37,7 @@ const DEFAULT_STATUS: ContentStatus = {
 
 const COVER_OVERLAY_HOST_CLASS = 'bk-cover-overlay-host';
 
-// Tag content elements the user has visited before so index.css can draw a
+// Tag content elements the user has visited before so host.css can draw a
 // frame around them. We mutate host elements directly (not via the React
 // portal) because the frame belongs to the host's own content card.
 function applyVisitedHighlight(element: HTMLElement, visitedBefore: boolean, hasUpdate: boolean) {
@@ -44,7 +46,7 @@ function applyVisitedHighlight(element: HTMLElement, visitedBefore: boolean, has
 }
 
 // Park a portal host on top of the item's cover. It is inert by itself
-// (pointer-events:none in index.css); only the overlay rendered into it catches
+// (pointer-events:none in host.css); only the overlay rendered into it catches
 // clicks, so nothing changes for users who leave the feature off.
 function ensureCoverContainer(element: HTMLElement, config: CoverOverlayConfig): HTMLElement | null {
   const cover = config.findCover(element);
@@ -445,7 +447,7 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
         const coveredByOverlay = coverOverlayEnabled && m.coverContainer !== null;
         const portals = [
           createPortal(
-            <div style={{ pointerEvents: 'auto', display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+            <Surface className="bm-actions">
               {/* Shared action buttons rendered from adapter declarations */}
               <ContentTrackerBadge status={m.status} />
               {siteConfig.parseTask && !coveredByOverlay && (
@@ -464,13 +466,13 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
               )}
               {/* Site-specific custom marker (overlays, etc.) */}
               {siteConfig.renderMarker?.(m.element, m.status)}
-            </div>,
-            m.container,
+            </Surface>,
+            surface(m.container),
             `${m.id}-marker`,
           ),
         ];
         if (coveredByOverlay) {
-          portals.push(createPortal(renderCoverOverlay(m), m.coverContainer!, `${m.id}-cover`));
+          portals.push(createPortal(<Surface className="bm-cover">{renderCoverOverlay(m)}</Surface>, surface(m.coverContainer!), `${m.id}-cover`));
         }
         return portals;
       })}

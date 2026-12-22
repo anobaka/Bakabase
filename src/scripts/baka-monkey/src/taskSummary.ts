@@ -32,7 +32,7 @@ function readSummary(response: SummaryResponse): TaskSummary | null {
 /** One request at a time; stopping or changing server invalidates pending answers. */
 export function startTaskSummaryPolling({ target, onUpdate }: {
   target: TaskSummaryTarget;
-  onUpdate: (summary: TaskSummary | null) => void;
+  onUpdate: (summary: TaskSummary | null, loading?: boolean) => void;
 }): () => void {
   const baseUrl = getApiBaseUrl();
   const generation = getApiAddressGeneration();
@@ -61,7 +61,7 @@ export function startTaskSummaryPolling({ target, onUpdate }: {
     });
   }
 
-  onUpdate(null);
+  onUpdate(null, true);
   if (baseUrl) poll();
   return () => {
     stopped = true;
