@@ -22878,6 +22878,7 @@ export interface components {
             resourceId: number;
             origin: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.DataOrigin"];
             dataType: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.ResourceDataType"];
+            promoteOnly?: boolean;
         };
         "Bakabase.Service.Controllers.EnsureMappingsInput": {
             /** Format: int32 */

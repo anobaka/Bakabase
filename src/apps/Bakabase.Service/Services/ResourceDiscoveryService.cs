@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Bakabase.Service.Services;
 
-public record DiscoveryRequest(int ResourceId, DataOrigin Origin, ResourceDataType DataType);
+public record DiscoveryRequest(int ResourceId, DataOrigin Origin, ResourceDataType DataType, bool PromoteOnly = false);
 
 public record DiscoveryResult
 {
@@ -106,7 +106,8 @@ public class ResourceDiscoveryService : BackgroundService
         _logger.LogInformation("ResourceDiscoveryService started");
 
         // One slow directory scan or external provider must not block every visible card.
-        await Task.WhenAll(ConsumeAsync(stoppingToken), ConsumeAsync(stoppingToken));
+        await Task.WhenAll(Enumerable.Range(0, ResourceDiscoveryQueue.MaxWorkers)
+            .Select(_ => ConsumeAsync(stoppingToken)));
         _logger.LogInformation("ResourceDiscoveryService stopped");
     }
 

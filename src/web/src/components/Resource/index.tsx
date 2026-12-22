@@ -42,6 +42,7 @@ import {
   useResourceMovePanelStore,
 } from "@/stores/resourceMovePanel";
 import { useUiOptionsStore } from "@/stores/options";
+import { resourceDiscoveryChannel } from "@/services/ResourceDiscoveryChannel";
 import {
   reloadResourceEntity,
   resolveLatestResource,
@@ -67,6 +68,7 @@ type Props = {
   resource?: ResourceModel;
   /** Grid overscan can measure a card before its media enters the active viewport. */
   deferMedia?: boolean;
+  mediaOrder?: number;
   observeListCard?: (node: Element, resource: ResourceModel) => () => void;
   onCardResize?: () => void;
   sourceTabId?: string;
@@ -205,6 +207,11 @@ const Resource = React.forwardRef<IResourceHandler, Props>((props, ref) => {
   useEffect(() => {
     if (!props.deferMedia) setMediaStarted(true);
   }, [props.deferMedia]);
+
+  useEffect(() => {
+    if (isRemoteOwner || resourceId == null || props.deferMedia || props.mediaOrder == null) return;
+    return resourceDiscoveryChannel.trackVisible(resourceId, props.mediaOrder);
+  }, [resourceId, isRemoteOwner, props.deferMedia, props.mediaOrder]);
 
   useEffect(() => {
     if (!cardRef.current || !onCardResize || typeof ResizeObserver === "undefined") return;

@@ -40,10 +40,10 @@ public sealed class ResourceDiscoveryPriorityTests
         queue.Enqueue([cover, files, Cover(900)]);
         Assert.AreEqual(cover, await queue.TakeAsync(deadline.Token));
         queue.Enqueue([cover]); // Same request already running on behalf of a different viewer.
+        Assert.AreEqual(files, await queue.TakeAsync(deadline.Token));
+        queue.Complete(cover);
         var other = await queue.TakeAsync(deadline.Token);
         Assert.AreEqual(Cover(900), other);
-        queue.Complete(cover);
-        Assert.AreEqual(files, await queue.TakeAsync(deadline.Token));
         queue.Complete(other);
         queue.Complete(files);
 
@@ -58,6 +58,68 @@ public sealed class ResourceDiscoveryPriorityTests
         Assert.IsFalse(empty.IsCompleted);
         await deadline.CancelAsync();
         await Assert.ThrowsExceptionAsync<TaskCanceledException>(() => empty);
+    }
+
+    [TestMethod]
+    public async Task FirstVisibleLocalCoverDoesNotWaitForFullDetailsOrExternalProviders()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var queue = new ResourceDiscoveryQueue();
+        var visible = new[] {Cover(92), Cover(150), Cover(21)};
+        queue.Enqueue(Enumerable.Range(1000, 800).Select(Cover));
+        queue.Enqueue(visible);
+        var external = visible[0] with {Origin = DataOrigin.Steam};
+        queue.Enqueue([external, .. visible.Select(item => item with {DataType = ResourceDataType.PlayableItem})]);
+        Assert.AreEqual(visible[0], await queue.TakeAsync(deadline.Token));
+        Assert.AreEqual(external, await queue.TakeAsync(deadline.Token));
+        queue.Complete(visible[0]);
+        Assert.AreEqual(visible[1], await queue.TakeAsync(deadline.Token));
+        queue.Complete(visible[1]);
+        Assert.AreEqual(visible[2], await queue.TakeAsync(deadline.Token));
+    }
+
+    [TestMethod]
+    public async Task PriorityHintsOnlyMovePendingRequestsAndNeverRepeatCompletedWork()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var queue = new ResourceDiscoveryQueue();
+        queue.Enqueue([Cover(10), Cover(25), Cover(8)]);
+        var active = await queue.TakeAsync(deadline.Token);
+        var done = await queue.TakeAsync(deadline.Token);
+        queue.Complete(done);
+        queue.Enqueue([Cover(32), Cover(28)]);
+        queue.Enqueue(new[] {active, done, Cover(8), Cover(404)}.Select(x => x with {PromoteOnly = true}));
+        queue.Complete(active);
+        foreach (var id in new[] {8, 32, 28})
+        {
+            var next = await queue.TakeAsync(deadline.Token);
+            Assert.AreEqual(id, next.ResourceId);
+            queue.Complete(next);
+        }
+        var empty = queue.TakeAsync(deadline.Token).AsTask();
+        Assert.IsFalse(empty.IsCompleted);
+        await deadline.CancelAsync();
+        await Assert.ThrowsExceptionAsync<TaskCanceledException>(() => empty);
+    }
+
+    [TestMethod]
+    public async Task OnlyLocalCoversCanUseTheExtraSlotWhenBothWorkersAreBlocked()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var queue = new ResourceDiscoveryQueue();
+        var slowPlay = Cover(5) with {DataType = ResourceDataType.PlayableItem};
+        var slowExternal = Cover(6) with {Origin = DataOrigin.ExternalIdentity};
+        queue.Enqueue([slowPlay, slowExternal, Cover(7) with {DataType = ResourceDataType.PlayableItem}]);
+        Assert.AreEqual(slowPlay, await queue.TakeAsync(deadline.Token));
+        Assert.AreEqual(slowExternal, await queue.TakeAsync(deadline.Token));
+        var waiting = queue.TakeAsync(deadline.Token).AsTask();
+        Assert.IsFalse(waiting.IsCompleted);
+        queue.Enqueue([Cover(75), Cover(41)]);
+        Assert.AreEqual(Cover(75), await waiting);
+        var next = queue.TakeAsync(deadline.Token).AsTask();
+        Assert.IsFalse(next.IsCompleted);
+        queue.Complete(Cover(75));
+        Assert.AreEqual(Cover(41), await next);
     }
 
     [TestMethod]
@@ -76,7 +138,7 @@ public sealed class ResourceDiscoveryPriorityTests
     }
 
     [TestMethod]
-    public async Task VisibleCardCanFinishDuringWarmupAndASlowScanInIndependentDatabaseScopes()
+    public async Task VisibleCardCanFinishDuringWarmupAndTwoSlowScansInIndependentDatabaseScopes()
     {
         var calls = Channel.CreateUnbounded<(int Id, Guid Context)>();
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -91,7 +153,7 @@ public sealed class ResourceDiscoveryPriorityTests
         await using var lifetime = (IAsyncDisposable)services;
         var placeholders = services.GetRequiredService<IPlaceholderResourceService>();
         var ids = new List<int>();
-        for (var index = 0; index < 3; index++)
+        for (var index = 0; index < 4; index++)
             ids.Add((await placeholders.CreateByTitle($"Viewer {index}")).ResourceId);
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         using var discovery = new ResourceDiscoveryService(NullLogger<ResourceDiscoveryService>.Instance,
@@ -118,11 +180,13 @@ public sealed class ResourceDiscoveryPriorityTests
             ids.Remove(background.Id);
             await discovery.EnqueueRequests([Cover(ids[0])]);
             var slow = await calls.Reader.ReadAsync(deadline.Token);
-            visibleId = ids[1];
+            await discovery.EnqueueRequests([Cover(ids[1])]);
+            var secondSlow = await calls.Reader.ReadAsync(deadline.Token);
+            visibleId = ids[2];
             await discovery.EnqueueRequests([Cover(visibleId)]);
             var visible = await calls.Reader.ReadAsync(deadline.Token);
             Assert.AreEqual(visibleId, visible.Id);
-            Assert.AreEqual(3, new[] {background.Context, slow.Context, visible.Context}.Distinct().Count());
+            Assert.AreEqual(4, new[] {background.Context, slow.Context, secondSlow.Context, visible.Context}.Distinct().Count());
             foreach (var stream in new[] {first, second})
             {
                 var message = await stream.Received.Task.WaitAsync(deadline.Token);
@@ -137,7 +201,7 @@ public sealed class ResourceDiscoveryPriorityTests
             await discovery.StopAsync(CancellationToken.None);
             await warmup;
         }
-        Assert.AreEqual("3/3", task.Process);
+        Assert.AreEqual("4/4", task.Process);
         Assert.AreEqual(100, task.Percentage);
     }
 

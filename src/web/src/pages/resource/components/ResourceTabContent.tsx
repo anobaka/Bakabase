@@ -1340,6 +1340,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
             biggerCoverPlacement={index % columnCount < columnCount / 2 ? "right" : "left"}
             className="resource-grid-card"
             deferMedia={!props.activated || !isVisible}
+            mediaOrder={index}
             observeListCard={observeListCard}
             resource={fallbackEntity}
             resourceKey={hasKeysMode ? selectionKey : undefined}

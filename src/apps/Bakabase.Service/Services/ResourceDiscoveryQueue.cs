@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Bakabase.Abstractions.Models.Domain.Constants;
 
 namespace Bakabase.Service.Services;
 
@@ -11,21 +13,36 @@ namespace Bakabase.Service.Services;
 /// </summary>
 internal sealed class ResourceDiscoveryQueue
 {
-    private readonly LinkedList<DiscoveryRequest> _queue = new();
+    // Two normal workers. Only allow a third job for a local cover when both are slow.
+    internal const int MaxWorkers = 3;
+    private const int SlowRequestMs = 250;
+    private readonly Lane _localCovers = new();
+    private readonly Lane _other = new();
     private readonly Dictionary<DiscoveryRequest, LinkedListNode<DiscoveryRequest>> _pending = new();
-    private readonly Dictionary<int, DiscoveryRequest> _running = new();
+    private readonly Dictionary<DiscoveryRequest, long> _running = new();
     private TaskCompletionSource? _changed;
-    private int _recentCount;
+
+    private sealed class Lane
+    {
+        public readonly LinkedList<DiscoveryRequest> Items = new();
+        public int RecentCount;
+    }
+
+    private static bool IsLocalCover(DiscoveryRequest request) =>
+        request is {DataType: ResourceDataType.Cover, Origin: DataOrigin.FileSystem};
 
     public void Enqueue(IEnumerable<DiscoveryRequest> requests)
     {
-        lock (_queue)
+        lock (_pending)
         {
-            foreach (var request in requests.Reverse())
+            foreach (var item in requests.Reverse())
             {
-                if (_running.GetValueOrDefault(request.ResourceId) == request) continue;
-                if (_pending.Remove(request, out var node)) _queue.Remove(node);
-                _pending.Add(request, _queue.AddFirst(request));
+                var request = item.PromoteOnly ? item with {PromoteOnly = false} : item;
+                if (_running.ContainsKey(request)) continue;
+                var lane = IsLocalCover(request) ? _localCovers : _other;
+                if (_pending.Remove(request, out var node)) lane.Items.Remove(node);
+                else if (item.PromoteOnly) continue;
+                _pending.Add(request, lane.Items.AddFirst(request));
             }
             WakeWorkers();
         }
@@ -37,35 +54,51 @@ internal sealed class ResourceDiscoveryQueue
         {
             ct.ThrowIfCancellationRequested();
             Task wait;
-            lock (_queue)
+            lock (_pending)
             {
-                var oldest = _recentCount >= 7;
-                var node = oldest ? _queue.Last : _queue.First;
-                // Cover and playable file providers update the same resource cache row.
-                while (node != null && _running.ContainsKey(node.Value.ResourceId))
-                    node = oldest ? node.Previous : node.Next;
-                if (node != null)
+                var busy = _running.Count >= MaxWorkers - 1;
+                if (_pending.Count == 0 || _running.Count >= MaxWorkers ||
+                    (busy && _localCovers.Items.Count == 0))
                 {
-                    _queue.Remove(node);
-                    _pending.Remove(node.Value);
-                    _running.Add(node.Value.ResourceId, node.Value);
-                    _recentCount = oldest || _queue.Count == 0 ? 0 : _recentCount + 1;
-                    return node.Value;
+                    _changed ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    wait = _changed.Task.WaitAsync(ct);
                 }
-
-                _changed ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                wait = _changed.Task;
+                else
+                {
+                    var now = Environment.TickCount64;
+                    var remaining = busy ? SlowRequestMs - (now - _running.Values.Max()) : 0;
+                    if (remaining <= 0)
+                    {
+                        // The later, full-details response may enqueue an entire page of playback
+                        // requests. Keep one worker on local covers when both kinds have work.
+                        var local = _localCovers.Items.Count > 0 &&
+                                    (busy || _other.Items.Count == 0 || !_running.Keys.Any(IsLocalCover));
+                        return Start(local ? _localCovers : _other, now);
+                    }
+                    wait = Task.Delay((int)remaining, ct);
+                }
             }
-            await wait.WaitAsync(ct);
+            await wait;
         }
+    }
+
+    private DiscoveryRequest Start(Lane lane, long now)
+    {
+        var oldest = lane.RecentCount >= 7;
+        var node = (oldest ? lane.Items.Last : lane.Items.First)!;
+        lane.Items.Remove(node);
+        _pending.Remove(node.Value);
+        _running.Add(node.Value, now);
+        lane.RecentCount = oldest || lane.Items.Count == 0 ? 0 : lane.RecentCount + 1;
+        return node.Value;
     }
 
     public void Complete(DiscoveryRequest request)
     {
-        lock (_queue)
+        lock (_pending)
         {
-            _running.Remove(request.ResourceId);
-            if (_queue.Count != 0) WakeWorkers();
+            _running.Remove(request);
+            if (_pending.Count > 0) WakeWorkers();
         }
     }
 

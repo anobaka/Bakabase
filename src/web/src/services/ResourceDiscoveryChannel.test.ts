@@ -67,6 +67,54 @@ afterEach(() => {
 });
 
 describe("discovery connection and retries", () => {
+  it("keeps the first visible covers ahead of a later details batch in display order", async () => {
+    const order = [72, 101, 42];
+    const covers = order.slice().reverse().map((id) =>
+      channel.subscribe(id, DataOrigin.FileSystem, ResourceDataType.Cover, vi.fn()),
+    );
+
+    order.forEach((id, index) => channel.trackVisible(id, index));
+    source().open();
+    await Promise.all(covers);
+    await vi.advanceTimersByTimeAsync(50);
+    const batch = (index: number) => JSON.parse(request.mock.calls[index]![1].body);
+
+    expect(batch(0).map((r: any) => r.resourceId)).toEqual(order);
+    await Promise.all(order.slice().reverse().map((id) =>
+      channel.subscribe(id, DataOrigin.FileSystem, ResourceDataType.PlayableItem, vi.fn()),
+    ));
+    await vi.advanceTimersByTimeAsync(50);
+    expect(batch(1)).toEqual(order.flatMap((resourceId) => [
+      { resourceId, origin: DataOrigin.FileSystem, dataType: ResourceDataType.Cover, promoteOnly: true },
+      { resourceId, origin: DataOrigin.FileSystem, dataType: ResourceDataType.PlayableItem },
+    ]));
+  });
+
+  it("promotes a pending card once on re-entry without failing or repeating its original request", async () => {
+    const complete = vi.fn();
+    const subscription = subscribe(complete);
+    const leave = channel.trackVisible(42, 2);
+
+    source().open();
+    await subscription;
+    await vi.advanceTimersByTimeAsync(50);
+    leave();
+    request.mockResolvedValueOnce({ ok: false, status: 500 });
+    channel.trackVisible(42, 0);
+    channel.trackVisible(42, 1);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(request.mock.calls[1]![1].body)).toEqual([
+      { resourceId: 42, origin: DataOrigin.FileSystem, dataType: ResourceDataType.PlayableItem, promoteOnly: true },
+    ]);
+    expect(complete).not.toHaveBeenCalled();
+    source().result();
+    expect(complete).toHaveBeenCalledOnce();
+    channel.trackVisible(42, 0);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it("requeues a failed discovery without restarting an independent pending source", async () => {
     const failed = vi.fn();
     const other = vi.fn();

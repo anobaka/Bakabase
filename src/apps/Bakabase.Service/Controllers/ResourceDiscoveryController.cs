@@ -16,6 +16,8 @@ public class DiscoverySubscribeRequest
     public int ResourceId { get; set; }
     public DataOrigin Origin { get; set; }
     public ResourceDataType DataType { get; set; }
+    /// <summary>Move a still-queued subscription forward without starting another discovery.</summary>
+    public bool? PromoteOnly { get; set; }
 }
 
 [Route("~/resource/discovery")]
@@ -71,9 +73,12 @@ public class ResourceDiscoveryController(ResourceDiscoveryService discoveryServi
     [RemoteAccessible]
     public async Task<BaseResponse> Subscribe([FromBody] DiscoverySubscribeRequest request)
     {
-        await discoveryService.EnqueueRequest(request.ResourceId, request.Origin, request.DataType);
+        await discoveryService.EnqueueRequests([ToRequest(request)]);
         return new BaseResponse();
     }
+
+    private static DiscoveryRequest ToRequest(DiscoverySubscribeRequest request) =>
+        new(request.ResourceId, request.Origin, request.DataType, request.PromoteOnly == true);
 
     /// <summary>
     /// Subscribe to receive discovery results for multiple resources (batch)
@@ -83,8 +88,7 @@ public class ResourceDiscoveryController(ResourceDiscoveryService discoveryServi
     [RemoteAccessible]
     public async Task<BaseResponse> SubscribeBatch([FromBody] DiscoverySubscribeRequest[] requests)
     {
-        await discoveryService.EnqueueRequests(requests.Select(request =>
-            new DiscoveryRequest(request.ResourceId, request.Origin, request.DataType)));
+        await discoveryService.EnqueueRequests(requests.Select(ToRequest));
         return new BaseResponse();
     }
 }

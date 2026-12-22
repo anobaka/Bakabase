@@ -11053,6 +11053,7 @@ export interface BakabaseServiceControllersDiscoverySubscribeRequest {
   origin: BakabaseAbstractionsModelsDomainConstantsDataOrigin;
   /** [1: Cover, 2: PlayableItem, 3: Metadata] */
   dataType: BakabaseAbstractionsModelsDomainConstantsResourceDataType;
+  promoteOnly?: boolean;
 }
 
 export interface BakabaseServiceControllersEnsureMappingsInput {

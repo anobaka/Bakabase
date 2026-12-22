@@ -27,13 +27,15 @@ type PendingSubscription = {
   resourceId: number;
   origin: number;
   dataType: number;
+  promoteOnly?: boolean;
 };
 
 export class ResourceDiscoveryChannel {
   private eventSource: EventSource | null = null;
   private subscribers = new Map<SubscriberKey, Set<Subscriber>>();
-  private pendingRequests = new Set<string>(); // resourceId-origin-dataType (already sent)
+  private pendingRequests = new Map<string, PendingSubscription>(); // already sent and awaiting SSE
   private pendingSubscriptions = new Map<string, PendingSubscription>(); // to be sent in batch
+  private visibleOrder = new Map<number, { index: number }>();
   private connectionPromise: Promise<void> | null = null;
   private batchTimeout: ReturnType<typeof setTimeout> | null = null;
   private connectionTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -100,7 +102,7 @@ export class ResourceDiscoveryChannel {
 
           return;
         }
-        for (const key of this.pendingRequests) {
+        for (const key of this.pendingRequests.keys()) {
           this.pendingRequests.delete(key);
           this.subscribers
             .get(key as SubscriberKey)
@@ -182,6 +184,20 @@ export class ResourceDiscoveryChannel {
     }
   }
 
+  /** A card can re-enter the viewport with its original subscription still alive. */
+  trackVisible(resourceId: number, index: number) {
+    const card = { index };
+
+    this.visibleOrder.set(resourceId, card);
+    if ([...this.pendingRequests.values()].some((item) => item.resourceId === resourceId)) {
+      this.scheduleBatchSend();
+    }
+
+    return () => {
+      if (this.visibleOrder.get(resourceId) === card) this.visibleOrder.delete(resourceId);
+    };
+  }
+
   private scheduleBatchSend() {
     if (this.batchTimeout) {
       return; // Already scheduled
@@ -194,18 +210,19 @@ export class ResourceDiscoveryChannel {
   }
 
   private async sendBatch() {
-    if (this.pendingSubscriptions.size === 0) {
-      return;
+    const fresh = [...this.pendingSubscriptions];
+    const requests = fresh.map(([, request]) => request);
+    // Card mount order can differ from the displayed search order. Merge pending cards
+    // into the same batch without starting a second job if the result is already on its way.
+    for (const request of this.pendingRequests.values()) {
+      if (this.visibleOrder.has(request.resourceId)) requests.push({ ...request, promoteOnly: true });
     }
+    if (requests.length === 0) return;
+    const rank = (item: PendingSubscription) => this.visibleOrder.get(item.resourceId)?.index ?? Infinity;
 
-    const requests = Array.from(this.pendingSubscriptions.values());
-    const requestKeys = Array.from(this.pendingSubscriptions.keys());
-
-    // Clear pending subscriptions
+    requests.sort((a, b) => rank(a) - rank(b) || a.dataType - b.dataType);
     this.pendingSubscriptions.clear();
-
-    // Mark as sent
-    requestKeys.forEach((key) => this.pendingRequests.add(key));
+    for (const [key, request] of fresh) this.pendingRequests.set(key, request);
 
     console.log("[ResourceDiscoveryChannel] Sending batch of", requests.length, "subscriptions");
 
@@ -230,15 +247,10 @@ export class ResourceDiscoveryChannel {
       console.error("[ResourceDiscoveryChannel] Failed to send batch:", e);
       // A result may arrive over SSE before this HTTP response fails. Preserve
       // that completed result; only requests still waiting need an error.
-      const failedRequests = requests.filter((req) =>
-        this.pendingRequests.has(`${req.resourceId}-${req.origin}-${req.dataType}`),
-      );
-
-      requestKeys.forEach((key) => this.pendingRequests.delete(key));
-      failedRequests.forEach((req) => {
-        const key: SubscriberKey =
-          `${req.resourceId}-${req.origin}-${req.dataType}` as SubscriberKey;
-        const subs = this.subscribers.get(key);
+      fresh.forEach(([key, req]) => {
+        if (this.pendingRequests.get(key) !== req) return;
+        this.pendingRequests.delete(key);
+        const subs = this.subscribers.get(key as SubscriberKey);
 
         if (subs) {
           const message = requestController.signal.aborted
