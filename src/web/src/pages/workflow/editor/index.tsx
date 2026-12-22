@@ -4,7 +4,7 @@ import "@/pages/toolPages.css";
 import type { EditorSeedLike } from "@/components/Workflow/CanvasEditor/types";
 import type { components } from "@/sdk/BApi2";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import WorkflowCanvasEditor from "@/components/Workflow/CanvasEditor";
@@ -14,7 +14,7 @@ import {
   takeStoredSeed,
 } from "@/components/Workflow/CanvasEditor/templates";
 import BApi from "@/sdk/BApi";
-import { Spinner } from "@/components/bakaui";
+import { usePageLoad } from "@/hooks/usePageLoad";
 
 type WorkflowVm =
   components["schemas"]["Bakabase.Modules.Workflow.Abstractions.Models.View.WorkflowDefinitionViewModel"];
@@ -28,12 +28,18 @@ type TriggerDescriptorVm =
  */
 const WorkflowEditorPage: React.FC = () => {
   const [params] = useSearchParams();
+
+  // A different definition needs its own request and editor state, including on failure.
+  return <LoadWorkflow key={params.get("id") ?? "new"} params={params} />;
+};
+
+function LoadWorkflow({ params }: { params: URLSearchParams }) {
   const id = params.get("id");
   const templateId = params.get("template");
   const hasStoredSeed = params.get("seed") === "1";
 
-  const [workflow, setWorkflow] = useState<WorkflowVm | null | undefined>(undefined);
-  const [triggers, setTriggers] = useState<TriggerDescriptorVm[] | null>(null);
+  const [workflow, setWorkflow] = useState<WorkflowVm>();
+  const [triggers, setTriggers] = useState<TriggerDescriptorVm[]>([]);
 
   // Resolved once on mount — the stored seed is one-shot and must not be re-read on rerenders.
   const seed = useMemo<EditorSeedLike | undefined>(() => {
@@ -51,41 +57,21 @@ const WorkflowEditorPage: React.FC = () => {
     };
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
+  const initialLoad = usePageLoad(async (signal) => {
+    const [trigRsp, wfRsp] = await Promise.all([
+      BApi.workflow.getWorkflowTriggers({ signal }),
+      id ? BApi.workflow.getWorkflow(parseInt(id, 10), { signal }) : null,
+    ]);
 
-    void (async () => {
-      const [trigRsp, wfRsp] = await Promise.all([
-        BApi.workflow.getWorkflowTriggers(),
-        id ? BApi.workflow.getWorkflow(parseInt(id, 10)) : Promise.resolve(null),
-      ]);
+    if (signal.aborted) return;
+    if (trigRsp.code || wfRsp?.code || (id && !wfRsp?.data)) return false;
+    setTriggers((trigRsp.data ?? []) as TriggerDescriptorVm[]);
+    setWorkflow((wfRsp?.data ?? undefined) as WorkflowVm | undefined);
+  });
 
-      if (cancelled) return;
-      setTriggers((trigRsp.data ?? []) as TriggerDescriptorVm[]);
-      setWorkflow(id ? ((wfRsp?.data ?? null) as WorkflowVm | null) : null);
-    })();
+  if (initialLoad) return initialLoad;
 
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  if (triggers === null || workflow === undefined) {
-    return (
-      <div className="flex justify-center py-16">
-        <Spinner size="lg" />
-      </div>
-    );
-  }
-
-  return (
-    <WorkflowCanvasEditor
-      key={id ?? "new"}
-      seed={seed}
-      triggers={triggers}
-      workflow={workflow ?? undefined}
-    />
-  );
-};
+  return <WorkflowCanvasEditor seed={seed} triggers={triggers} workflow={workflow} />;
+}
 
 export default WorkflowEditorPage;

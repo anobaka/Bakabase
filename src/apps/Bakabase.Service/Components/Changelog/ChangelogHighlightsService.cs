@@ -40,6 +40,7 @@ public sealed class ChangelogHighlightsService(BakabaseUpdateSource source, ILog
     {
         public readonly SemaphoreSlim Gate = new(1, 1);
         public DateTimeOffset RefreshAt;
+        public DateTimeOffset RetryAt;
         public EntityTagHeaderValue? ETag;
         public T? Value;
     }
@@ -79,13 +80,13 @@ public sealed class ChangelogHighlightsService(BakabaseUpdateSource source, ILog
         }
     }
 
-    internal Task<ChangelogHighlightsViewModel?> GetAsync(CancellationToken ct)
+    internal Task<ChangelogHighlightsViewModel?> GetAsync(CancellationToken ct, bool revalidate = false)
     {
         var feed = CurrentFeed();
         return feed == null
             ? Task.FromResult<ChangelogHighlightsViewModel?>(null)
             : ReadAsync(feed, feed.Highlights, "assets/releases.json", 1024 * 1024, TimeSpan.FromSeconds(5),
-                data => Parse(data, feed.Source.IsDefault), ct);
+                data => Parse(data, feed.Source.IsDefault), ct, revalidate: revalidate && !feed.Source.IsDefault);
     }
 
     internal async Task<Illustration?> GetIllustrationAsync(string? key, CancellationToken ct)
@@ -139,16 +140,21 @@ public sealed class ChangelogHighlightsService(BakabaseUpdateSource source, ILog
     }
 
     private async Task<T?> ReadAsync<T>(Feed feed, Entry<T> entry, string path, int maxBytes, TimeSpan timeout,
-        Func<byte[], T?> parse, CancellationToken ct, int coldRetrySeconds = 30) where T : class
+        Func<byte[], T?> parse, CancellationToken ct, int coldRetrySeconds = 30, bool revalidate = false) where T : class
     {
         await entry.Gate.WaitAsync(ct);
         try
         {
-            if (entry.RefreshAt <= _clock.GetUtcNow())
+            var now = _clock.GetUtcNow();
+            // A private mirror can publish the gallery after the installer. Coalesce explicit
+            // rechecks without forcing every reader to wait for the full cache lifetime.
+            if (entry.RefreshAt <= now || (revalidate && entry.RetryAt <= now))
             {
+                if (revalidate) entry.RetryAt = now.AddSeconds(5);
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 deadline.CancelAfter(timeout);
                 using var request = new HttpRequestMessage(HttpMethod.Get, feed.Root + path);
+                if (revalidate) request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
                 if (entry.ETag != null) request.Headers.IfNoneMatch.Add(entry.ETag);
                 using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
                     deadline.Token);

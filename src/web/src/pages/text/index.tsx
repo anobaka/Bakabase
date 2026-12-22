@@ -2,7 +2,7 @@
 
 import type { TextEntry, TextType } from "@/pages/text/models";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import DiffMatchPatch from "diff-match-patch";
 import "./index.scss";
 import { useTranslation } from "react-i18next";
@@ -28,6 +28,7 @@ import {
 import { Button, Chip, PageHeader } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import DetailPage from "@/pages/text/Detail";
+import { usePageLoad } from "@/hooks/usePageLoad";
 
 /** How an entry reads depends on its type's shape, so rendering keys off that rather than the type. */
 const entryRenders: Record<TextTypeShape, (t: TextEntry) => React.ReactNode> = {
@@ -130,19 +131,17 @@ const TextPage = () => {
     );
   };
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
   const loadData = async () => {
     const r = await BApi.text.getAllTextTypes();
-    const list = (r.data ?? []) as TextType[];
 
-    setTypes(list);
+    if (r.code) return false;
+    const list = (r.data ?? []) as TextType[];
 
     const entries = await Promise.all(
       list.map(async (type) => {
         const er = await BApi.text.getTextEntries(type.id);
+
+        if (er.code) return undefined;
         const items = ((er.data ?? []) as TextEntry[])
           .slice()
           .sort((a, b) => a.value1.localeCompare(b.value1));
@@ -151,8 +150,13 @@ const TextPage = () => {
       }),
     );
 
+    if (!entries.every((entry) => entry !== undefined)) return false;
+    setTypes(list);
     setEntriesMap(Object.fromEntries(entries));
   };
+  const initialLoad = usePageLoad(loadData);
+
+  if (initialLoad) return initialLoad;
 
   const editEntry = (type: TextType, entry: TextEntry) => {
     let draft = entry;

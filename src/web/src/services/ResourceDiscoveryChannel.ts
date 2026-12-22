@@ -27,13 +27,15 @@ type PendingSubscription = {
   resourceId: number;
   origin: number;
   dataType: number;
+  promoteOnly?: boolean;
 };
 
 export class ResourceDiscoveryChannel {
   private eventSource: EventSource | null = null;
   private subscribers = new Map<SubscriberKey, Set<Subscriber>>();
-  private pendingRequests = new Set<string>(); // resourceId-origin-dataType (already sent)
+  private pendingRequests = new Map<string, PendingSubscription>(); // already sent and awaiting SSE
   private pendingSubscriptions = new Map<string, PendingSubscription>(); // to be sent in batch
+  private priorityRequests = new Set<{ resourceId: number }>();
   private connectionPromise: Promise<void> | null = null;
   private batchTimeout: ReturnType<typeof setTimeout> | null = null;
   private connectionTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -100,7 +102,7 @@ export class ResourceDiscoveryChannel {
 
           return;
         }
-        for (const key of this.pendingRequests) {
+        for (const key of this.pendingRequests.keys()) {
           this.pendingRequests.delete(key);
           this.subscribers
             .get(key as SubscriberKey)
@@ -182,6 +184,21 @@ export class ResourceDiscoveryChannel {
     }
   }
 
+  /** Re-entering the viewport and explicitly requesting an already queued resource
+   * have the same effect. Each caller can withdraw its hint before the batch leaves. */
+  requestPriority(resourceId: number) {
+    if (!this.pendingRequests.size) return;
+
+    const demand = { resourceId };
+
+    this.priorityRequests.add(demand);
+    this.scheduleBatchSend();
+
+    return () => {
+      this.priorityRequests.delete(demand);
+    };
+  }
+
   private scheduleBatchSend() {
     if (this.batchTimeout) {
       return; // Already scheduled
@@ -194,18 +211,20 @@ export class ResourceDiscoveryChannel {
   }
 
   private async sendBatch() {
-    if (this.pendingSubscriptions.size === 0) {
-      return;
+    const fresh = [...this.pendingSubscriptions];
+    const requests = fresh.map(([, request]) => request);
+    // New subscriptions already enter at the front of the server queue. Send one
+    // promotion per pending key only for renewed demand, independent of list position.
+    const promoted = new Set(Array.from(this.priorityRequests, (item) => item.resourceId));
+
+    this.priorityRequests.clear();
+    for (const request of this.pendingRequests.values()) {
+      if (promoted.has(request.resourceId)) requests.push({ ...request, promoteOnly: true });
     }
+    if (requests.length === 0) return;
 
-    const requests = Array.from(this.pendingSubscriptions.values());
-    const requestKeys = Array.from(this.pendingSubscriptions.keys());
-
-    // Clear pending subscriptions
     this.pendingSubscriptions.clear();
-
-    // Mark as sent
-    requestKeys.forEach((key) => this.pendingRequests.add(key));
+    for (const [key, request] of fresh) this.pendingRequests.set(key, request);
 
     console.log("[ResourceDiscoveryChannel] Sending batch of", requests.length, "subscriptions");
 
@@ -230,15 +249,10 @@ export class ResourceDiscoveryChannel {
       console.error("[ResourceDiscoveryChannel] Failed to send batch:", e);
       // A result may arrive over SSE before this HTTP response fails. Preserve
       // that completed result; only requests still waiting need an error.
-      const failedRequests = requests.filter((req) =>
-        this.pendingRequests.has(`${req.resourceId}-${req.origin}-${req.dataType}`),
-      );
-
-      requestKeys.forEach((key) => this.pendingRequests.delete(key));
-      failedRequests.forEach((req) => {
-        const key: SubscriberKey =
-          `${req.resourceId}-${req.origin}-${req.dataType}` as SubscriberKey;
-        const subs = this.subscribers.get(key);
+      fresh.forEach(([key, req]) => {
+        if (this.pendingRequests.get(key) !== req) return;
+        this.pendingRequests.delete(key);
+        const subs = this.subscribers.get(key as SubscriberKey);
 
         if (subs) {
           const message = requestController.signal.aborted
@@ -280,18 +294,19 @@ export class ResourceDiscoveryChannel {
 
     const requestKey = `${resourceId}-${origin}-${dataType}`;
 
-    // Add to batch if not already pending or sent
-    if (
-      connected &&
-      !this.pendingRequests.has(requestKey) &&
-      !this.pendingSubscriptions.has(requestKey)
-    ) {
+    // A detail view or an explicit retry may join a grid subscription still waiting for SSE.
+    let withdraw: (() => void) | undefined;
+
+    if (connected && this.pendingRequests.has(requestKey)) {
+      withdraw = this.requestPriority(resourceId);
+    } else if (connected && !this.pendingSubscriptions.has(requestKey)) {
       this.pendingSubscriptions.set(requestKey, { resourceId, origin, dataType });
       this.scheduleBatchSend();
     }
 
     // Return unsubscribe function
     return () => {
+      withdraw?.();
       const subs = this.subscribers.get(key);
 
       if (subs) {
@@ -329,6 +344,7 @@ export class ResourceDiscoveryChannel {
     this.clearConnectionTimeout();
     this.pendingRequests.clear();
     this.pendingSubscriptions.clear();
+    this.priorityRequests.clear();
   }
 
   // Get connection status for debugging

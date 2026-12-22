@@ -42,7 +42,9 @@ export interface Envelope<T> {
   pageSize?: number;
 }
 export type SummaryOperation = "acquisitionTaskSummaries" | "collectionMemoSummaries";
-const remoteSummaryOperations = {
+const remoteOnlyOperations = {
+  pathMarks: true,
+  pathMarkStatus: true,
   acquisitionTaskSummaries: true,
   collectionMemoSummaries: true,
   summaryEditCapability: true,
@@ -52,12 +54,12 @@ const remoteSummaryOperations = {
   editMemoRange: true,
 };
 
-type RemoteSummaryOperation = keyof typeof remoteSummaryOperations;
+type RemoteOnlyOperation = keyof typeof remoteOnlyOperations;
 
-function isRemoteSummaryOperation(
-  operation: Operation | RemoteSummaryOperation,
-): operation is RemoteSummaryOperation {
-  return Object.hasOwn(remoteSummaryOperations, operation);
+function isRemoteOnlyOperation(
+  operation: Operation | RemoteOnlyOperation,
+): operation is RemoteOnlyOperation {
+  return Object.hasOwn(remoteOnlyOperations, operation);
 }
 
 export type Operation =
@@ -140,7 +142,7 @@ export function ownerClient(source: ManagementSource) {
   const owner = { ...source };
 
   return async function request<T>(
-    operation: Operation | RemoteSummaryOperation,
+    operation: Operation | RemoteOnlyOperation,
     input: RequestInput = {},
     signal?: AbortSignal,
   ): Promise<Envelope<T>> {
@@ -154,8 +156,8 @@ export function ownerClient(source: ManagementSource) {
     let result: Envelope<T>;
 
     if (owner.isLocal) {
-      if (isRemoteSummaryOperation(operation))
-        throw new Error("Synced summaries require a remote owner");
+      if (isRemoteOnlyOperation(operation))
+        throw new Error("This operation requires a remote owner");
       // The local path preserves existing SDK behavior and the original all-in-one APIs.
       const body = input.body as any;
       const id = input.id!;

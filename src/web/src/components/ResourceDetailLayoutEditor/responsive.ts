@@ -17,8 +17,8 @@ export const COMPACT_TABLET_MODAL_HEIGHT_PERCENT = 90;
 export const COMPACT_MOBILE_MODAL_WIDTH_PERCENT = 98;
 export const COMPACT_MOBILE_MODAL_HEIGHT_PERCENT = 94;
 
-// Designer preview row spans for auto-derived compact blocks (runtime uses
-// measured content heights, so these only affect the editor canvas).
+// Auto-derived compact row spans. The introduction inherits its preview
+// height and display mode from wide until explicitly customized.
 const COMPACT_DEFAULT_ROW_SPAN: Record<SectionId, number> = {
   cover: 2,
   name: 1,
@@ -179,10 +179,11 @@ export function deriveCompactLayout(
       continue;
     }
 
-    const rowSpan = COMPACT_DEFAULT_ROW_SPAN[current.id] ?? 1;
+    const rowSpan =
+      current.id === "introduction" ? current.rowSpan : (COMPACT_DEFAULT_ROW_SPAN[current.id] ?? 1);
 
     blocks.push({
-      id: current.id,
+      ...current,
       colStart: 0,
       colSpan: gridCols,
       rowStart: cursorRow,
@@ -198,11 +199,11 @@ export function deriveCompactLayout(
       const span = getCompactDefaultSpan(h.id, gridCols);
 
       return {
-        id: h.id,
+        ...h,
         colStart: 0,
         colSpan: span.colSpan,
         rowStart: 0,
-        rowSpan: span.rowSpan,
+        rowSpan: h.id === "introduction" ? h.rowSpan : span.rowSpan,
       };
     });
 
@@ -436,6 +437,7 @@ export function toggleCompactSectionVisibility(
   const bottomRow = resolved.blocks.reduce((m, b) => Math.max(m, b.rowStart + b.rowSpan), 0);
 
   const restored: BlockPlacement = {
+    ...remembered,
     id: sectionId,
     colStart: Math.max(0, Math.min(resolved.gridCols - colSpan, remembered?.colStart ?? 0)),
     colSpan,

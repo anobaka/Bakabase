@@ -1,11 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import PlaybackQuickActions from "./PlaybackQuickActions";
 import PlayableFilePicker from "./PlayableFilePicker";
 import { ResourceCardPlaybackButton, ResourceDetailPlaybackButton } from "./PlaybackButtons";
 
-import PlayControl, { type PlayControlPortalProps } from ".";
+import PlayControl, { type PlayControlPortalProps, type PlayControlRef } from ".";
 
 import { ClientMode, DataOrigin, DataStatus, ResourceSource } from "@/sdk/constants";
 import { ResourceOwnerProvider } from "@/features/management/resourceContext";
@@ -237,6 +238,18 @@ afterEach(() => {
 });
 
 describe("playback routing on the current device", () => {
+  it.each([DataStatus.NotStarted, DataStatus.Ready, DataStatus.Failed])(
+    "does not restart playback discovery on pointer entry for status %s",
+    (status) => {
+      const ref = createRef<PlayControlRef>();
+
+      fixture.groups = [{ ...fs([]), status }];
+      render(<PlayControl ref={ref} PortalComponent={Portal} resource={resource} />);
+      ref.current!.triggerDiscovery();
+      expect(fixture.retry).not.toHaveBeenCalled();
+    },
+  );
+
   it("keeps a nested resource in the built-in viewer even when native transports come first", async () => {
     fixture.managing = fixture.desktop = true;
     fixture.serverId = "direct-owner";
@@ -870,7 +883,7 @@ describe("compact playback alternatives", () => {
 
     vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1280);
     vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function () {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       if (this.getAttribute("role") === "group") return rect(x, y, 40, 40);
       if (this.getAttribute("role") === "menu") return rect(0, 0, 220, 180);
 

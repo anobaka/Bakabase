@@ -101,6 +101,7 @@ export function useCoverResolution(
   // SSE subscription effect
   useEffect(() => {
     if (remote) return;
+    let active = true;
     const unsubscribes: (() => void)[] = [];
 
     for (const origin of originsToDiscover) {
@@ -111,6 +112,7 @@ export function useCoverResolution(
 
       resourceDiscoveryChannel
         .subscribe(resource.id, origin, ResourceDataType.Cover, (data, error) => {
+          if (!active) return;
           callbacks?.onDiscoveryComplete?.(resource.id, origin, data, error);
           if (data?.coverPaths?.length) {
             setSseCovers((prev) => {
@@ -123,21 +125,25 @@ export function useCoverResolution(
           }
           setFinishedOrigins((prev) => (prev.has(origin) ? prev : new Set(prev).add(origin)));
         })
-        .then((unsub) => unsubscribes.push(unsub));
+        .then((unsub) => {
+          if (active) unsubscribes.push(unsub);
+          else unsub();
+        });
     }
 
     return () => {
+      active = false;
       unsubscribes.forEach((fn) => fn());
       subscribedRef.current = new Set();
     };
-  }, [resource.id, originsToDiscover.join(","), remote]);
+  }, [resource.id, originsToDiscover.join(","), remote, refreshKey]);
 
   // Reset SSE covers when resource changes
   useEffect(() => {
     setSseCovers(new Map());
     setFinishedOrigins(new Set());
     subscribedRef.current = new Set();
-  }, [resource.id]);
+  }, [resource.id, refreshKey]);
 
   // Compute best covers: backend covers take precedence, then SSE results by priority
   const result = useMemo((): CoverResolutionState => {

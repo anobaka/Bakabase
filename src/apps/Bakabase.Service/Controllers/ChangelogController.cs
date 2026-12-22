@@ -3,6 +3,7 @@ using Bakabase.Service.Components.Changelog;
 using Bakabase.Service.Components.RemoteAccess;
 using Bakabase.Service.Models.View;
 using Bootstrap.Models.ResponseModels;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
 
@@ -23,7 +24,7 @@ namespace Bakabase.Service.Controllers
         public async Task<SingletonResponse<ChangelogHighlightsViewModel>> GetHighlights()
         {
             return new SingletonResponse<ChangelogHighlightsViewModel>(
-                await highlights.GetAsync(HttpContext.RequestAborted));
+                await highlights.GetAsync(HttpContext.RequestAborted, Request.GetTypedHeaders().CacheControl?.NoCache == true));
         }
 
         /// <summary>One of the built-in illustration keys, resolved against the current source.</summary>

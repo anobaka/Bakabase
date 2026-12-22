@@ -42,6 +42,7 @@ import {
   useResourceMovePanelStore,
 } from "@/stores/resourceMovePanel";
 import { useUiOptionsStore } from "@/stores/options";
+import { resourceDiscoveryChannel } from "@/services/ResourceDiscoveryChannel";
 import {
   reloadResourceEntity,
   resolveLatestResource,
@@ -65,6 +66,8 @@ type Props = {
   resourceKey?: ResourceSelectionKey;
   /** Backward-compatible standalone prop (for modals, previews, and tests). */
   resource?: ResourceModel;
+  /** Grid overscan can measure a card before its media enters the active viewport. */
+  deferMedia?: boolean;
   observeListCard?: (node: Element, resource: ResourceModel) => () => void;
   onCardResize?: () => void;
   sourceTabId?: string;
@@ -196,6 +199,19 @@ const Resource = React.forwardRef<IResourceHandler, Props>((props, ref) => {
   const playControlRef = useRef<PlayControlRef>(null);
   const likeWritesRef = useRef(Promise.resolve());
   const cardRef = useRef<HTMLDivElement>(null);
+  // Keep both subscriptions and their results when a visible card moves into overscan.
+  const [mediaStarted, setMediaStarted] = React.useState(!props.deferMedia);
+  const showMedia = mediaStarted || !props.deferMedia;
+
+  useEffect(() => {
+    if (!props.deferMedia) setMediaStarted(true);
+  }, [props.deferMedia]);
+
+  useEffect(() => {
+    if (isRemoteOwner || resourceId == null || props.deferMedia !== false) return;
+
+    return resourceDiscoveryChannel.requestPriority(resourceId);
+  }, [resourceId, isRemoteOwner, props.deferMedia]);
 
   useEffect(() => {
     if (!cardRef.current || !onCardResize || typeof ResizeObserver === "undefined") return;
@@ -343,13 +359,16 @@ const Resource = React.forwardRef<IResourceHandler, Props>((props, ref) => {
         id={elementId}
         onMouseEnter={handleCoverMouseEnter}
       >
-        <ResourceCoverLayer
-          ref={coverRef}
-          biggerCoverPlacement={biggerCoverPlacement}
-          disableCoverClick={disableCoverClick}
-          fallbackResource={fallbackResource}
-          resourceKey={resourceKey}
-        />
+        {showMedia && (
+          <ResourceCoverLayer
+            ref={coverRef}
+            biggerCoverPlacement={biggerCoverPlacement}
+            deferMedia={props.deferMedia}
+            disableCoverClick={disableCoverClick}
+            fallbackResource={fallbackResource}
+            resourceKey={resourceKey}
+          />
+        )}
         <div className="resource-cover-header">
           <ResourceCoverBadges
             enableEngagement={enableEngagement}
@@ -386,11 +405,14 @@ const Resource = React.forwardRef<IResourceHandler, Props>((props, ref) => {
             )}
           </div>
           <div className="resource-cover-actions">
-            <ResourcePlayControlSlot
-              ref={playControlRef}
-              fallbackResource={fallbackResource}
-              resourceKey={resourceKey}
-            />
+            {showMedia && (
+              <ResourcePlayControlSlot
+                ref={playControlRef}
+                deferMedia={props.deferMedia}
+                fallbackResource={fallbackResource}
+                resourceKey={resourceKey}
+              />
+            )}
             {enableEngagement && (
               <ResourceLikeActionButton
                 fallbackResource={fallbackResource}

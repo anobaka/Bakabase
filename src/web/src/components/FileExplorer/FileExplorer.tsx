@@ -133,6 +133,7 @@ type FileActivationProps = Pick<
 >;
 type SourceProps = FileActivationProps & {
   directoryPage?: ExplorerDirectorySource;
+  rememberView?: boolean;
   viewContext?: ExplorerViewContext;
   view?: ExplorerView;
   onViewChange?: (view: ExplorerView) => void;
@@ -148,6 +149,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
       fitExpandedFolders,
       maxContentHeight,
       directoryPage: suppliedPage,
+      rememberView,
       viewContext = "filesystem",
       view: controlledView,
       onViewChange,
@@ -181,7 +183,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
     ref,
   ) => {
     const { t } = useTranslation();
-    const viewState = useExplorerView(viewContext, defaultView);
+    const viewState = useExplorerView(viewContext, defaultView, rememberView);
     const activeView = controlledView ?? viewState.view;
     const gridMounted = viewState.gridMounted || activeView === "grid";
     const view = {
@@ -567,9 +569,14 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
 
     // Memoize filter object to prevent unnecessary re-renders
     // Must be before early return to maintain hooks order
+    const search = directoryPage?.search;
+    const onSearch = search?.onChange;
+    useEffect(() => {
+      onSearch?.(debouncedFilterValue ?? "");
+    }, [onSearch, debouncedFilterValue]);
     const filterObj = useMemo(
-      () => ({ ...filter, keyword: debouncedFilterValue ?? filter?.keyword }),
-      [filter, debouncedFilterValue],
+      () => ({ ...filter, keyword: onSearch && directoryPage?.entries.length ? undefined : debouncedFilterValue ?? filter?.keyword }),
+      [filter, onSearch, debouncedFilterValue, directoryPage?.entries.length],
     );
 
     useEffect(() => {
@@ -1225,13 +1232,14 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
             }}
           />
           <Input
-            aria-label={t("fileExplorer.navigation.filter")}
+            aria-label={search?.label ?? t("fileExplorer.navigation.filter")}
+            isClearable={!!search}
             className={compact ? "file-explorer-filter" : "w-1/4 min-w-20"}
             classNames={{
               inputWrapper:
                 "bg-transparent shadow-none data-[hover=true]:bg-default-200 group-data-[focus=true]:bg-default-200",
             }}
-            placeholder={t<string>("fileExplorer.navigation.filter")}
+            placeholder={search?.label ?? t<string>("fileExplorer.navigation.filter")}
             radius={"none"}
             size={"sm"}
             startContent={<SearchOutlined className={"text-base text-default-500"} />}
@@ -1579,7 +1587,7 @@ const FilesystemExplorer = forwardRef<FileExplorerRef, FileExplorerProps & Sourc
 FilesystemExplorer.displayName = "FilesystemExplorer";
 type VirtualDirectoryProps = ExplorerPresentation &
   Pick<FileExplorerProps, "selectable" | "onSelected" | "appearance" | "defaultView" | "getThumbnailUrl" | "folderThumbnails"> &
-  { virtualDirectory: ExplorerDirectorySource };
+  { virtualDirectory: ExplorerDirectorySource; rememberView?: boolean };
 
 type SuppliedDirectoryProps = (
   | { recordedDirectory: ExplorerDirectoryPage }

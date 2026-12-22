@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using System.Threading.Channels;
 using System.Threading.Tasks;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
@@ -16,7 +15,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Bakabase.Service.Services;
 
-public record DiscoveryRequest(int ResourceId, DataOrigin Origin, ResourceDataType DataType);
+public record DiscoveryRequest(int ResourceId, DataOrigin Origin, ResourceDataType DataType, bool PromoteOnly = false);
 
 public record DiscoveryResult
 {
@@ -37,11 +36,7 @@ public class ResourceDiscoveryService : BackgroundService
     // SSE connections
     private readonly ConcurrentDictionary<string, SseConnection> _connections = new();
 
-    // Processing queue
-    private readonly Channel<DiscoveryRequest> _requestChannel = Channel.CreateUnbounded<DiscoveryRequest>();
-
-    // Track pending requests to avoid duplicates
-    private readonly ConcurrentDictionary<string, byte> _pendingRequests = new();
+    private readonly ResourceDiscoveryQueue _queue = new();
 
     public ResourceDiscoveryService(
         ILogger<ResourceDiscoveryService> logger,
@@ -73,19 +68,13 @@ public class ResourceDiscoveryService : BackgroundService
             ? connection.SendHeartbeatAsync(ct)
             : Task.CompletedTask;
 
-    public async Task EnqueueRequest(int resourceId, DataOrigin origin, ResourceDataType dataType)
+    public Task EnqueueRequest(int resourceId, DataOrigin origin, ResourceDataType dataType) =>
+        EnqueueRequests([new DiscoveryRequest(resourceId, origin, dataType)]);
+
+    internal Task EnqueueRequests(IEnumerable<DiscoveryRequest> requests)
     {
-        var requestKey = $"{resourceId}-{origin}-{dataType}";
-
-        // Avoid duplicate requests
-        if (!_pendingRequests.TryAdd(requestKey, 0))
-        {
-            _logger.LogDebug("Request already pending: {RequestKey}", requestKey);
-            return;
-        }
-
-        await _requestChannel.Writer.WriteAsync(new DiscoveryRequest(resourceId, origin, dataType));
-        _logger.LogDebug("Request enqueued: {RequestKey}", requestKey);
+        _queue.Enqueue(requests);
+        return Task.CompletedTask;
     }
 
     private async Task BroadcastResult(DiscoveryResult result)
@@ -116,13 +105,22 @@ public class ResourceDiscoveryService : BackgroundService
     {
         _logger.LogInformation("ResourceDiscoveryService started");
 
-        await foreach (var request in _requestChannel.Reader.ReadAllAsync(stoppingToken))
+        // One slow directory scan or external provider must not block every visible card.
+        await Task.WhenAll(Enumerable.Range(0, ResourceDiscoveryQueue.MaxWorkers)
+            .Select(_ => ConsumeAsync(stoppingToken)));
+        _logger.LogInformation("ResourceDiscoveryService stopped");
+    }
+
+    private async Task ConsumeAsync(CancellationToken stoppingToken)
+    {
+        while (!stoppingToken.IsCancellationRequested)
         {
-            var requestKey = $"{request.ResourceId}-{request.Origin}-{request.DataType}";
+            var request = await _queue.TakeAsync(stoppingToken);
+            DiscoveryResult result;
 
             try
             {
-                await ProcessRequest(request, stoppingToken);
+                result = await ProcessRequest(request, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -132,31 +130,35 @@ public class ResourceDiscoveryService : BackgroundService
             {
                 _logger.LogError(ex, "Error processing discovery request for resource {ResourceId}", request.ResourceId);
 
-                await BroadcastResult(new DiscoveryResult
+                result = new DiscoveryResult
                 {
                     ResourceId = request.ResourceId,
                     Origin = request.Origin,
                     DataType = request.DataType,
                     Success = false,
                     Error = ex.Message
-                });
+                };
             }
             finally
             {
-                _pendingRequests.TryRemove(requestKey, out _);
+                // A new subscriber arriving during broadcast may not be in its connection snapshot.
+                _queue.Complete(request);
             }
-        }
 
-        _logger.LogInformation("ResourceDiscoveryService stopped");
+            await BroadcastResult(result);
+        }
     }
 
-    private async Task ProcessRequest(DiscoveryRequest request, CancellationToken ct)
+    private async Task<DiscoveryResult> ProcessRequest(DiscoveryRequest request, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
         var resourceService = scope.ServiceProvider.GetRequiredService<IResourceService>();
 
-        var resource = await resourceService.Get(request.ResourceId,
-            ResourceAdditionalItem.Cover | ResourceAdditionalItem.PlayableItem);
+        // Loading covers also hydrates all resource properties. A playback request only needs
+        // its own cache and source links, just like IResourceService.DiscoverPlayableItems.
+        var resource = await resourceService.Get(request.ResourceId, request.DataType == ResourceDataType.PlayableItem
+            ? ResourceAdditionalItem.PlayableItem
+            : ResourceAdditionalItem.Cover);
         if (resource == null)
             throw new InvalidOperationException($"Resource {request.ResourceId} no longer exists. Refresh the resource list.");
 
@@ -216,8 +218,8 @@ public class ResourceDiscoveryService : BackgroundService
             };
         }
 
-        await BroadcastResult(result);
         _logger.LogDebug("Discovery completed for resource {ResourceId}", request.ResourceId);
+        return result;
     }
 
     private class SseConnection

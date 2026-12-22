@@ -476,6 +476,8 @@
   "GetNewAppVersion": ["Get new app version.", "查询应用新版本。"],
   "GetOAuthProviderConfiguration": ["Get OAuth provider configuration.", "读取 OAuth 服务商配置。"],
   "GetOtherDeviceDownloads": ["Get other device downloads.", "读取其他设备的下载任务。"],
+  "GetOwnedPathMarkStatus": ["Check whether the path for a saved mark ID exists on the device that owns it.", "按已保存的标记 ID 在所属设备上检查路径是否存在。"],
+  "GetOwnedPathMarks": ["List a page of saved path marks on the managed device.", "分页读取受管设备上已保存的路径标记。"],
   "GetOwnedResourcePathMappingTree": ["Get owned resource path mapping tree.", "读取资源所属服务器的路径映射树。"],
   "GetPathMark": ["Get path mark.", "读取路径标记。"],
   "GetPathMarkResources": ["Get path mark resources.", "读取路径标记关联的资源。"],

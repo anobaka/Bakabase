@@ -2,7 +2,7 @@
 
 import type { BakabaseModulesAIModelsDbLlmCallCacheEntryDbModel } from "@/sdk/Api";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Pagination,
@@ -20,6 +20,7 @@ import { Modal, toast } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { Button, Chip, Input } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
+import { usePageLoad } from "@/hooks/usePageLoad";
 import LlmProviderSelector, { useLlmProviders } from "@/components/LlmProviderSelector";
 import { millisecondsUntil, parseServerTime } from "@/core/serverTime";
 
@@ -31,29 +32,18 @@ const AiCachePage = () => {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
   const [allEntries, setAllEntries] = useState<CacheEntry[]>([]);
-  const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [selectedProviderId, setSelectedProviderId] = useState<number | undefined>(undefined);
   const [page, setPage] = useState(1);
   const [detailEntry, setDetailEntry] = useState<CacheEntry | null>(null);
   const { getProviderLabel } = useLlmProviders();
 
-  const loadEntries = useCallback(async () => {
-    setLoading(true);
-    try {
-      const r = await BApi.ai.getAllLlmCacheEntries();
+  const initialLoad = usePageLoad(async (signal) => {
+    const r = await BApi.ai.getAllLlmCacheEntries({ signal });
 
-      if (!r.code && r.data) {
-        setAllEntries(r.data);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadEntries();
-  }, []);
+    if (r.code) return false;
+    setAllEntries(r.data ?? []);
+  });
 
   const filteredEntries = useMemo(() => {
     let result = allEntries;
@@ -161,10 +151,11 @@ const AiCachePage = () => {
       {/* Cache entries table */}
       <Table
         removeWrapper
-        aria-busy={loading}
+        aria-busy={!!initialLoad}
         aria-label="cache entries"
         classNames={{
           base: "bk-page-surface min-w-0 overflow-x-auto",
+          emptyWrapper: initialLoad ? "h-[50vh]" : undefined,
           table: "max-sm:table-fixed",
           thead: "max-sm:sr-only",
           tr: "max-sm:grid max-sm:grid-cols-2 max-sm:items-center max-sm:border-b max-sm:border-[var(--bk-line)] max-sm:p-2",
@@ -179,7 +170,7 @@ const AiCachePage = () => {
           <TableColumn>{t("configuration.ai.cache.expiresAt")}</TableColumn>
           <TableColumn width={80}> </TableColumn>
         </TableHeader>
-        <TableBody emptyContent={t<string>("configuration.ai.cache.noEntries")}>
+        <TableBody emptyContent={initialLoad ?? t<string>("configuration.ai.cache.noEntries")}>
           {pagedEntries.map((entry) => (
             <TableRow key={entry.id}>
               <TableCell>

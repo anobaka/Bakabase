@@ -4,6 +4,8 @@ import type { ResourceSliceProps, TooltipPlacement } from "./types";
 
 import React, { useCallback, useMemo } from "react";
 
+import { useVisibleMedia } from "./useVisibleMedia";
+
 import ResourceCover from "@/components/Resource/components/ResourceCover";
 import ResourceDetailModal from "@/components/Resource/components/DetailModal";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -17,6 +19,7 @@ import {
 
 type Props = ResourceSliceProps & {
   biggerCoverPlacement?: TooltipPlacement;
+  deferMedia?: boolean;
   disableCoverClick?: boolean;
 };
 
@@ -28,7 +31,7 @@ type Props = ResourceSliceProps & {
  * this slice to re-render or remount `<ResourceCover>`.
  */
 const ResourceCoverLayer = React.forwardRef<IResourceCoverRef, Props>(function ResourceCoverLayer(
-  { resourceKey, fallbackResource, biggerCoverPlacement, disableCoverClick = false },
+  { resourceKey, fallbackResource, biggerCoverPlacement, deferMedia, disableCoverClick = false },
   ref,
 ) {
   const { createPortal } = useBakabaseContext();
@@ -40,7 +43,7 @@ const ResourceCoverLayer = React.forwardRef<IResourceCoverRef, Props>(function R
     (s) => s.data?.resource?.showBiggerCoverWhileHover,
   );
 
-  const slice = useResourceEntityShallowSlice(resourceKey, fallbackResource, (r) => ({
+  const current = useResourceEntityShallowSlice(resourceKey, fallbackResource, (r) => ({
     id: r?.id,
     path: r?.path,
     status: r?.status,
@@ -51,7 +54,8 @@ const ResourceCoverLayer = React.forwardRef<IResourceCoverRef, Props>(function R
     reloadToken: r?.reloadToken,
   }));
 
-  const mediaToken = useResourceMediaToken(resourceKey, fallbackResource);
+  const token = useResourceMediaToken(resourceKey, fallbackResource);
+  const { slice, mediaToken } = useVisibleMedia(current, token, deferMedia);
 
   const coverResource = useMemo(
     () =>

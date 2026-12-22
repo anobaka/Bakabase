@@ -416,7 +416,8 @@ namespace Bakabase.InsideWorld.Business.Services
                     }
                 }
 
-                var resourceIds = resources.Select(a => a.Id).ToList();
+                // In-memory property queries evaluate membership once per cached value.
+                var resourceIds = resources.Select(a => a.Id).ToHashSet();
 
                 var coverage = await GetRequiredService<ResourceMarkCoverage>().ReadAsync(_serviceProvider);
                 foreach (var r in doList) r.HasResourceMark = coverage(r.Path, r.IsFile);
@@ -458,6 +459,12 @@ namespace Bakabase.InsideWorld.Business.Services
                             includePropertyOptions: needsPropertyOptions);
                     }
                 }
+
+                // A newly added resource has no cache row yet. Share this lookup between
+                // covers and playback even when it returns no rows.
+                if (additionalItems.HasFlag(ResourceAdditionalItem.Cover) ||
+                    additionalItems.HasFlag(ResourceAdditionalItem.PlayableItem))
+                    await EnsureCacheLoaded(doList, resourceIds);
 
                 foreach (var i in SpecificEnumUtils<ResourceAdditionalItem>.Values.OrderBy(x => x))
                 {
@@ -863,9 +870,6 @@ namespace Bakabase.InsideWorld.Business.Services
                                 }
                                 case ResourceAdditionalItem.Cover:
                                 {
-                                    // Load Cache internally (needed by LocalFileCoverProvider)
-                                    await EnsureCacheLoaded(doList, resourceIds);
-
                                     // Properties are loaded via dependency (Cover depends on Properties)
                                     var coverProviders = GetRequiredService<IEnumerable<ICoverProvider>>()
                                         .OrderBy(p => p.Priority).ToList();
@@ -900,9 +904,6 @@ namespace Bakabase.InsideWorld.Business.Services
                                 }
                                 case ResourceAdditionalItem.PlayableItem:
                                 {
-                                    // Load Cache internally (needed by LocalFilePlayableItemProvider)
-                                    await EnsureCacheLoaded(doList, resourceIds);
-
                                     var playableItemProviders = GetRequiredService<IEnumerable<IPlayableItemProvider>>()
                                         .OrderBy(p => p.Priority).ToList();
 
@@ -956,13 +957,13 @@ namespace Bakabase.InsideWorld.Business.Services
         /// Loads Cache for resources that don't have it yet.
         /// Uses dict-based batch loading for O(N) complexity.
         /// </summary>
-        private async Task EnsureCacheLoaded(List<Resource> resources, List<int> resourceIds)
+        private async Task EnsureCacheLoaded(List<Resource> resources, HashSet<int> resourceIds)
         {
             // Skip if all resources already have cache loaded
             if (resources.All(r => r.Cache != null))
                 return;
 
-            var cacheMap = (await _resourceCacheOrm.GetAll(x => resourceIds.Contains(x.ResourceId)))
+            var cacheMap = (await _resourceCacheOrm.GetByKeys(resourceIds))
                 .ToDictionary(d => d.ResourceId, d => d);
 
             foreach (var r in resources)

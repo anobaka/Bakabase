@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ChangelogModal } from "./ChangelogModal";
 import { findWhatsNew } from "./WhatsNewGate";
+import { isDeploymentNotice } from "./highlights";
 
 import ChangelogPage from "@/pages/changelog";
 import { ClientMode } from "@/sdk/constants";
@@ -44,6 +45,7 @@ const current = "2.5.0-beta.71";
 const previous = "2.5.0-beta.62";
 const other = "2.4.0";
 const lastSeen = "bakabase.changelog.lastSeenVersion";
+const receipt = `# Bakabase ${current}\n\n本次桌面更新使用已部署的源代码版本 \`0123456789ab\`。\n`;
 const story = {
   version: current,
   date: "2026-12-16",
@@ -178,6 +180,66 @@ it("keeps the local Markdown without linking an independent build to a public ta
   expect(screen.queryByText("releaseUI.github")).toBeNull();
   click("full");
   await screen.findByText("Archive content");
+});
+
+it("recognizes only a complete generated notice for the requested version", () => {
+  expect(isDeploymentNotice(current, receipt.replaceAll("\n", "\r\n"))).toBe(true);
+  expect(isDeploymentNotice(other, receipt)).toBe(false);
+  expect(isDeploymentNotice(current, receipt + "\nA real change")).toBe(false);
+  expect(isDeploymentNotice(current, receipt.replace("0123456789ab", "short"))).toBe(false);
+  expect(
+    isDeploymentNotice(
+      current,
+      `# Bakabase ${current}\n\n此版本暂未提供详细更新说明。\n\nDetailed release notes are not available for this version.\n`,
+    ),
+  ).toBe(true);
+});
+
+it("rechecks a deployment-only archive and shows the matching story when it becomes available", async () => {
+  api.content.mockResolvedValue({ data: { version: current, markdown: receipt } });
+  api.highlights
+    .mockResolvedValueOnce({ data: { official: false, releases: [] } })
+    .mockResolvedValue({ data: { official: false, releases: [story] } });
+  render(<ChangelogModal visible version={current} />);
+  await screen.findByText("Album example");
+  expect(api.highlights).toHaveBeenLastCalledWith(
+    expect.objectContaining({ headers: { "Cache-Control": "no-cache" } }),
+  );
+  expect(screen.queryByText("releaseUI.github")).toBeNull();
+  click("full");
+  const source = await screen.findByText("releaseUI.archivedText");
+
+  expect(source.closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(source);
+  expect(source.closest("details")).toHaveAttribute("open");
+  await waitFor(() => expect(screen.getByText("0123456789ab")).toBeVisible());
+  expect(api.highlights).toHaveBeenCalledTimes(2);
+});
+
+it("never borrows another release's notes when the archive only has a deployment receipt", async () => {
+  api.content.mockResolvedValue({ data: { version: current, markdown: receipt } });
+  api.highlights.mockResolvedValue({
+    data: { official: false, releases: [{ ...story, version: other }] },
+  });
+  render(
+    <MemoryRouter>
+      <ChangelogPage />
+    </MemoryRouter>,
+  );
+  await screen.findByText("releaseUI.noDetails");
+  expect(screen.queryByText("Album example")).toBeNull();
+  expect(screen.getByText("0123456789ab")).not.toBeVisible();
+  expect(api.highlights).toHaveBeenCalledTimes(2);
+});
+
+it("leaves a deployment-only announcement unread until reviewed notes arrive", async () => {
+  localStorage.setItem(lastSeen, previous);
+  api.content.mockResolvedValue({ data: { version: current, markdown: receipt } });
+  api.highlights.mockResolvedValue({ data: { official: false, releases: [] } });
+  expect(await findWhatsNew()).toBeNull();
+  expect(localStorage.getItem(lastSeen)).toBe(previous);
+  api.highlights.mockResolvedValue({ data: { official: false, releases: [story] } });
+  expect(await findWhatsNew()).toEqual({ from: previous, version: current + "+build" });
 });
 
 it("can open the requested highlighted beta when the archive index is behind", async () => {

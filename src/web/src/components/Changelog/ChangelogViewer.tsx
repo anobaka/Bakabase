@@ -10,7 +10,7 @@ import remarkGfm from "remark-gfm";
 import { TbChevronDown, TbFileText, TbSparkles } from "react-icons/tb";
 
 import { Art, Changes } from "./HighlightArt";
-import { useCopy } from "./highlights";
+import { isDeploymentNotice, readHighlights, useCopy } from "./highlights";
 
 import { Button, Spinner } from "@/components/bakaui";
 import ExternalLink from "@/components/ExternalLink";
@@ -53,13 +53,21 @@ export const ChangelogMarkdown = ({ children }: { children: string }) => (
   </div>
 );
 
-function Original({ row, only }: { row?: ArchiveRow; only: boolean }) {
-  const { tx } = useCopy();
+type NoteProps = {
+  row?: ArchiveRow;
+  highlight?: Release;
+  onRecovered?: (story: Release) => void;
+};
+
+function Original({ row, highlight, onRecovered }: NoteProps) {
+  const { tx, lang } = useCopy();
   const { t } = useTranslation();
   const [changelog, setChangelog] = useState<BakabaseServiceModelsViewChangelogViewModel | null>();
   const [jump, setJump] = useState<HTMLElement>();
+  const [checking, setChecking] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const version = row?.version;
+  const notice = version && changelog?.markdown && isDeploymentNotice(version, changelog.markdown);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +90,24 @@ function Original({ row, only }: { row?: ArchiveRow; only: boolean }) {
       cancelled = true;
     };
   }, [version]);
+  useEffect(() => {
+    if (!notice || highlight || !version || !onRecovered) return;
+    let cancelled = false;
+
+    setChecking(true);
+    void readHighlights(true).then((stories) => {
+      if (cancelled) return;
+      setChecking(false);
+      const story = stories.get(version);
+
+      if (story) onRecovered(story);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [notice, highlight, version, onRecovered]);
+
   useEffect(() => {
     // Older entries don't all have release sections. Offer a shortcut only when there is a destination.
     setJump(
@@ -106,9 +132,35 @@ function Original({ row, only }: { row?: ArchiveRow; only: boolean }) {
       </div>
     );
 
+  if (notice)
+    return (
+      <div className="rn-fallback">
+        {highlight ? (
+          <div className="rn-md">
+            <h2>{highlight.title[lang]}</h2>
+            <p>{highlight.intro[lang]}</p>
+            {highlight.changes.map((change, i) => (
+              <div key={i} className="mt-3">
+                <h3 className="font-medium">{change.title[lang]}</h3>
+                <p>{change.body[lang]}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rn-offline" role="status">
+            {checking ? <Spinner size="sm" /> : tx("noDetails")}
+          </div>
+        )}
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm">{tx("archivedText")}</summary>
+          <ChangelogMarkdown>{changelog.markdown!}</ChangelogMarkdown>
+        </details>
+      </div>
+    );
+
   return (
     <div className="rn-fallback">
-      {only && (
+      {!highlight && (
         <div className="rn-callout">
           <TbFileText />
           {tx("fallback")}
@@ -135,17 +187,16 @@ function Original({ row, only }: { row?: ArchiveRow; only: boolean }) {
 export function ChangelogViewer({
   row,
   highlight,
+  onRecovered,
   onMode,
-}: {
-  row?: ArchiveRow;
-  highlight?: Release;
+}: NoteProps & {
   onMode?: (folder: boolean) => void;
 }) {
   const { tx, lang } = useCopy();
   const [plain, setPlain] = useState(false);
   const nav = useRef<HTMLDivElement>(null);
 
-  if (!highlight) return <Original only row={row} />;
+  if (!highlight) return <Original row={row} onRecovered={onRecovered} />;
 
   return (
     <>
@@ -167,7 +218,7 @@ export function ChangelogViewer({
         ))}
         <span>{highlight.date.replace(/-/g, ".")}</span>
       </div>
-      {plain && <Original only={false} row={row} />}
+      {plain && <Original highlight={highlight} row={row} />}
       <section className="rn-feature" hidden={plain}>
         <h2>{highlight.title[lang]}</h2>
         <p className="rn-lede">{highlight.intro[lang]}</p>

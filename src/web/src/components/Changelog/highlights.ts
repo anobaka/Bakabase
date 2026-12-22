@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { BakabaseServiceModelsViewChangelogReleaseViewModel } from "@/sdk/Api";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import BApi from "@/sdk/BApi";
@@ -65,11 +65,30 @@ export const siteUrl = (lang: 0 | 1, version = "") =>
 
 export type Highlights = Map<string, Release>;
 
-export async function readHighlights(): Promise<Highlights> {
+// The LAN publisher used to archive a build identifier when no notes were supplied.
+// Only the complete generated document counts. Preserve every human-written addition.
+export function isDeploymentNotice(version: string, markdown: string) {
+  const text = markdown.trim().replace(/\r\n/g, "\n");
+  const heading = `# Bakabase ${version}\n\n`;
+
+  if (!text.startsWith(heading)) return false;
+  const body = text.slice(heading.length);
+
+  return (
+    /^本次桌面更新使用已部署的源代码版本 `[0-9a-f]{12}`。$/.test(body) ||
+    body ===
+      "此版本暂未提供详细更新说明。\n\nDetailed release notes are not available for this version."
+  );
+}
+
+export async function readHighlights(revalidate = false): Promise<Highlights> {
   const result: Highlights = new Map();
 
   try {
-    const { data } = await BApi.changelog.getChangelogHighlights({ showErrorToast: false });
+    const { data } = await BApi.changelog.getChangelogHighlights({
+      showErrorToast: false,
+      ...(revalidate && { headers: { "Cache-Control": "no-cache" } }),
+    });
 
     // The service validates translation pairs, demo identifiers, dates and channels.
     for (const item of data?.releases ?? []) {
@@ -84,6 +103,9 @@ export async function readHighlights(): Promise<Highlights> {
 
 export function useHighlights() {
   const [highlights, setHighlights] = useState<Highlights>();
+  const onRecovered = useCallback((story: Release) => {
+    setHighlights((previous) => new Map(previous).set(story.version, story));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,7 +119,7 @@ export function useHighlights() {
     };
   }, []);
 
-  return highlights;
+  return { highlights, onRecovered };
 }
 
 export function releaseRows(highlights: Highlights): ArchiveRow[] {

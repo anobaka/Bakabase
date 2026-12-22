@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 
 import { PageHeader } from "@/components/bakaui-next";
+import PageLoading from "@/components/PageLoading";
 import { clientApi } from "@/core/clientApi";
 import ManagedServerPathMappings from "@/features/federation/components/ManagedServerPathMappings";
 import { ErrorNotice } from "@/features/federation/components/common";
@@ -56,6 +57,7 @@ const ClientPathMappingPage = () => {
     );
   }
 
+  if (!status && !error) return <PageLoading />;
   const active = status?.servers.find((s) => s.isActive);
 
   if (!active) {

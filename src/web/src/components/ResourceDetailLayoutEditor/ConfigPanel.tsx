@@ -123,6 +123,7 @@ export function ConfigPanel({
     const bottomRow = config.blocks.reduce((m, b) => Math.max(m, b.rowStart + b.rowSpan), 0);
 
     const restored: BlockPlacement = {
+      ...remembered,
       id,
       colStart: Math.max(0, Math.min(config.gridCols - colSpan, remembered?.colStart ?? 0)),
       colSpan,
@@ -140,7 +141,7 @@ export function ConfigPanel({
   };
 
   return (
-    <div className="flex flex-col gap-3 p-3 border-1 rounded-medium border-default-200 dark:border-default-100 bg-content1 w-80 shrink-0">
+    <div className="flex flex-col gap-3 p-3 border-1 rounded-medium border-default-200 dark:border-default-100 bg-content1 w-80 max-lg:w-full shrink-0">
       <div className="flex items-center justify-between">
         <span className="font-semibold">{t<string>("resource.detailLayout.configHeader")}</span>
         <Button size="sm" variant="light" onPress={onReset}>

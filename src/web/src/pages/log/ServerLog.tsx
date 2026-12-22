@@ -25,6 +25,7 @@ import { LogLevel } from "@/sdk/constants";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { Modal } from "@/components/bakaui";
 import FilePathValue from "@/components/FilePathValue";
+import { usePageLoad } from "@/hooks/usePageLoad";
 
 type LogDateRange = NonNullable<DateRangePickerProps["value"]> | null;
 
@@ -62,28 +63,28 @@ export default function ServerLog() {
     BApi.app.getAppInfo().then((a) => setLogPath(a.data?.logPath ?? undefined));
   }, []);
 
-  useEffect(() => {
-    search();
-  }, [
-    form.pageIndex,
-    form.pageSize,
-    form.startDt,
-    form.endDt,
-    form.level,
-    form.logger,
-    form.event,
-    form.message,
-  ]);
+  const initialLoad = usePageLoad(
+    async (signal) => {
+      const d = await BApi.log.searchLogs(form, { signal });
 
-  const search = async () => {
-    const d = await BApi.log.searchLogs(form);
-
-    setLogs(d.data || []);
-    setPageable({
-      pageIndex: d.pageIndex,
-      totalCount: d.totalCount,
-    });
-  };
+      if (d.code) return false;
+      setLogs(d.data || []);
+      setPageable({
+        pageIndex: d.pageIndex,
+        totalCount: d.totalCount,
+      });
+    },
+    [
+      form.pageIndex,
+      form.pageSize,
+      form.startDt,
+      form.endDt,
+      form.level,
+      form.logger,
+      form.event,
+      form.message,
+    ],
+  );
 
   const patchForm = (patches: Partial<typeof form>) => {
     setPageable((prev) => ({ ...prev, pageIndex: 1 }));
@@ -168,7 +169,10 @@ export default function ServerLog() {
       <Table
         removeWrapper
         aria-label="logs"
-        classNames={{ base: "bk-page-surface min-w-0 overflow-x-auto" }}
+        classNames={{
+          base: "bk-page-surface min-w-0 overflow-x-auto",
+          emptyWrapper: initialLoad ? "h-[50vh]" : undefined,
+        }}
         selectionMode="none"
       >
         <TableHeader>
@@ -178,7 +182,7 @@ export default function ServerLog() {
           <TableColumn>{t<string>("log.filter.event")}</TableColumn>
           <TableColumn>{t<string>("log.filter.message")}</TableColumn>
         </TableHeader>
-        <TableBody items={logs}>
+        <TableBody emptyContent={initialLoad} items={logs}>
           {(item) => (
             <TableRow key={item.id || item.dateTime + item.logger + item.event}>
               <TableCell>{item.dateTime ? item.dateTime.slice(5, 16) : "-"}</TableCell>

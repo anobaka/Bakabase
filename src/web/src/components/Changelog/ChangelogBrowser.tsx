@@ -25,6 +25,7 @@ export function NoteLinks({
   const { lang, tx } = useCopy();
   const version = row?.version;
   const published = highlight?.official ? highlight.version : highlight?.publicVersion;
+
   // A local range may span several public releases or predate all of them.
   // Its feed URL and local version cannot identify a GitHub release.
   if (highlight && !published) return null;
@@ -58,6 +59,7 @@ interface BrowserProps {
   currentVersion?: string;
   selected: string | null;
   onSelect: (v: string | null) => void;
+  onRecovered?: (story: Release) => void;
   history?: boolean;
   overview?: boolean;
   onMode?: (folder: boolean) => void;
@@ -208,7 +210,12 @@ export const ChangelogBrowser = (props: BrowserProps) => {
           {overview && selected === null ? (
             <Overview {...props} />
           ) : (
-            <ChangelogViewer highlight={highlight} row={row} onMode={onMode} />
+            <ChangelogViewer
+              highlight={highlight}
+              row={row}
+              onMode={onMode}
+              onRecovered={props.onRecovered}
+            />
           )}
         </div>
       </div>

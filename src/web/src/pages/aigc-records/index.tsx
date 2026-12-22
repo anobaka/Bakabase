@@ -29,6 +29,7 @@ import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContext
 import ConfirmModal from "@/components/ConfirmModal";
 import { selectTasks, useBTasksStore } from "@/stores/bTasks";
 import BApi from "@/sdk/BApi";
+import { usePageLoad } from "@/hooks/usePageLoad";
 
 type Run = BakabaseModulesAIModelsDbAigcGenerationRunDbModel;
 type Artifact = BakabaseModulesAIModelsDbAigcArtifactDbModel;
@@ -64,7 +65,8 @@ const AigcRecordsPage = () => {
       BApi.aigc.getAllAigcGenerators(),
     ]);
 
-    if (!rr.code && rr.data) setRuns(rr.data);
+    if (rr.code) return false;
+    if (rr.data) setRuns(rr.data);
     if (!gr.code && gr.data) {
       setGenerators(
         gr.data.map((v: BakabaseModulesAIModelsDomainAigcGeneratorView) => v.generator),
@@ -72,9 +74,7 @@ const AigcRecordsPage = () => {
     }
   }, [filterGeneratorId]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const initialLoad = usePageLoad(load, [load]);
 
   // Real-time refresh hook: every AigcGenerationRun has a 1:1 BTask
   // (id = "AigcGenerationRun:<runId>") whose state is pushed via WebGuiHub SignalR
@@ -98,6 +98,8 @@ const AigcRecordsPage = () => {
     if (!aigcBTaskFingerprint) return;
     load();
   }, [aigcBTaskFingerprint, load]);
+
+  if (initialLoad) return initialLoad;
 
   const loadArtifacts = async (runId: number) => {
     if (artifactsByRun[runId]) return;

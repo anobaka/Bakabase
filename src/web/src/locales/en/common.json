@@ -61,6 +61,8 @@
   "releaseUI.focus": "Highlights",
   "releaseUI.full": "Full notes",
   "releaseUI.fallback": "Illustrated notes are unavailable. Here are the original release notes.",
+  "releaseUI.noDetails": "This update source has no detailed notes for this version yet.",
+  "releaseUI.archivedText": "View the original text from the update source",
   "releaseUI.overview": "Overview",
   "releaseUI.plain": "Original release notes",
   "releaseUI.installed": "What’s new",

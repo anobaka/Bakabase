@@ -4,10 +4,10 @@ import type {
   BakabaseServiceModelsInputResourceSearchInputModel as SearchInput,
 } from "@/sdk/Api";
 
-import { act, StrictMode } from "react";
+import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { HeroUIProvider } from "@heroui/react";
-import { fireEvent } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ResourcePage from "../index";
@@ -207,6 +207,24 @@ afterEach(async () => {
 });
 
 describe("resource page incoming searches", () => {
+  it("can retry a failed first tab without losing the incoming criteria", async () => {
+    const query = incoming();
+
+    options(true);
+    usePendingSearchStore.getState().setPendingSearch(query);
+    mocks.save.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({
+      data: { id: "retry", name: "Library 7" },
+    });
+    await render();
+    expect(host.querySelector('[role="alert"]')).toHaveTextContent("common.error.failedToLoadData");
+    await act(async () => {
+      fireEvent.click(host.querySelector("button")!);
+    });
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    expect(mocks.save.mock.lastCall![0].search).toEqual(query);
+    expect(activeSearch()).toBe("retry");
+  });
+
   it("preserves dashboard filter dbValues in the actual save-search request payload", async () => {
     mocks.save.mockResolvedValueOnce({ data: { id: "filtered", name: "Local library resources" } });
     options(true);

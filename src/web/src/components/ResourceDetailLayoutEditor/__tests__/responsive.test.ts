@@ -7,6 +7,7 @@ import {
   SPLIT_WORKSPACE_LAYOUT,
   THREE_COLUMN_LAYOUT,
   cloneDetailLayoutConfig,
+  matchDetailLayoutPreset,
   normalizeLayoutConfig,
 } from "../defaultLayout";
 import { blocksOverlap, settleLayout } from "../masonry";
@@ -31,6 +32,42 @@ import {
 } from "../responsive";
 
 describe("ResourceDetailLayoutEditor responsive compact engine", () => {
+  it("keeps the introduction mode and height through editing, hiding and restoring follow", () => {
+    const wide = cloneDetailLayoutConfig(HERO_LAYOUT);
+    const intro = wide.blocks.find((b) => b.id === "introduction")!;
+
+    expect(
+      normalizeLayoutConfig(wide).blocks.find((b) => b.id === intro.id)?.autoExpand,
+    ).toBeFalsy();
+    intro.autoExpand = true;
+    expect(matchDetailLayoutPreset(wide)).toBeNull();
+    intro.rowSpan = 3;
+    const compact = resolveCompactLayout(normalizeLayoutConfig(wide));
+    const narrowIntro = compact.blocks.find((b) => b.id === intro.id)!;
+
+    expect(narrowIntro).toMatchObject({ autoExpand: true, rowSpan: 3 });
+    narrowIntro.rowSpan = 1;
+    const custom = applyCompactEdit(wide, compact, [intro.id]);
+    const hidden = toggleCompactSectionVisibility(custom, intro.id);
+    const restored = toggleCompactSectionVisibility(normalizeLayoutConfig(hidden), intro.id);
+    const shown = resolveCompactLayout(restored).blocks.find((b) => b.id === intro.id)!;
+
+    expect(shown).toMatchObject({ autoExpand: true, rowSpan: 1 });
+    shown.autoExpand = false;
+    const detached = applyCompactEdit(wide, { ...compact, blocks: [shown] }, [intro.id]);
+
+    expect(
+      resolveCompactLayout(normalizeLayoutConfig(detached)).blocks.find((b) => b.id === intro.id)
+        ?.autoExpand,
+    ).toBeFalsy();
+    const linked = resetCompactSectionToFollow(detached, intro.id);
+
+    expect(resolveCompactLayout(linked).blocks.find((b) => b.id === intro.id)).toMatchObject({
+      autoExpand: true,
+      rowSpan: 3,
+    });
+  });
+
   it("auto-derives a valid non-overlapping 4-col compact layout for every built-in preset", () => {
     const expectedIds = ALL_SECTIONS.map((s) => s.id).sort();
 

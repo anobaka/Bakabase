@@ -24,6 +24,8 @@ export interface ExplorerDirectorySource {
   /** Human-readable names when keys are opaque. */
   directoryLabel?: string;
   rootLabel?: string;
+  /** Indexed catalogs may search full paths and rule names across the tree. */
+  search?: { label: string; onChange: (keyword: string) => void };
   parentDirectory?: string;
   entries: DirectoryListing["entries"];
   loadChildren: (directory: string, signal: AbortSignal) => Promise<DirectoryListing>;

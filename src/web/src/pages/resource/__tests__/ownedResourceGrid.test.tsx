@@ -136,6 +136,7 @@ vi.mock("../components/Resources", async () => {
             renderCell({
               columnIndex: index % columnCount,
               rowIndex: Math.floor(index / columnCount),
+              isVisible: index === 1,
               style: {},
             }),
           )}
@@ -185,6 +186,16 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the original grid with resources from several devices", () => {
+  it("starts discovery for the visible owner only, even when local and remote IDs collide", async () => {
+    const view = render(<ResourceTabContent searchId="test" activated />);
+    await screen.findByTestId("one");
+    expect(mocks.cards.get("local").deferMedia).toBe(true);
+    expect(mocks.cards.get("one").deferMedia).toBe(false);
+    expect(mocks.cards.get("two").deferMedia).toBe(true);
+    view.rerender(<ResourceTabContent searchId="test" activated={false} />);
+    expect(mocks.cards.get("one").deferMedia).toBe(true);
+  });
+
   it("keeps the unseen list session through replica refresh and starts a fresh one on resubmission", async () => {
     const view = render(<ResourceTabContent searchId="test" activated />);
     await screen.findByText("search unseen");

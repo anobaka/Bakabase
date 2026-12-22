@@ -2,7 +2,7 @@
 
 import type { BakabaseModulesAIModelsDbLlmUsageLogDbModel } from "@/sdk/Api";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Pagination,
@@ -19,6 +19,7 @@ import { PageHeader } from "@/components/bakaui-next/workspace";
 import { Button, Chip, Input } from "@/components/bakaui-next/base";
 import { Modal } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
+import { usePageLoad } from "@/hooks/usePageLoad";
 import Tooltip from "@/components/bakaui/components/Tooltip";
 import { LlmCallStatus } from "@/sdk/constants";
 import LlmProviderSelector, { useLlmProviders } from "@/components/LlmProviderSelector";
@@ -53,28 +54,29 @@ const AiAuditLogPage = () => {
   const [detailLog, setDetailLog] = useState<UsageLog | null>(null);
   const { getProviderLabel } = useLlmProviders();
 
-  const load = useCallback(async (pageNum: number, kw: string, providerId?: number) => {
-    setLoading(true);
-    try {
-      const r = await BApi.ai.searchLlmUsage({
-        pageIndex: pageNum - 1,
-        pageSize: PAGE_SIZE,
-        modelId: kw || undefined,
-        providerConfigId: providerId,
-      });
+  const initialLoad = usePageLoad(
+    async (signal) => {
+      setLoading(true);
+      try {
+        const r = await BApi.ai.searchLlmUsage({
+          pageIndex: page - 1,
+          pageSize: PAGE_SIZE,
+          modelId: searchKeyword || undefined,
+          providerConfigId: selectedProviderId,
+        });
 
-      if (!r.code && r.data) {
-        setLogs(r.data);
-        setHasMore(r.data.length >= PAGE_SIZE);
+        if (signal.aborted) return;
+        if (r.code) return false;
+        if (r.data) {
+          setLogs(r.data);
+          setHasMore(r.data.length >= PAGE_SIZE);
+        }
+      } finally {
+        if (!signal.aborted) setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load(page, searchKeyword, selectedProviderId);
-  }, [page, searchKeyword, selectedProviderId]);
+    },
+    [page, searchKeyword, selectedProviderId],
+  );
 
   const handleSearch = () => {
     setPage(1);
@@ -131,6 +133,7 @@ const AiAuditLogPage = () => {
         aria-label="audit log"
         classNames={{
           base: "bk-page-surface min-w-0 overflow-x-auto",
+          emptyWrapper: initialLoad ? "h-[50vh]" : undefined,
           table: "max-sm:table-fixed",
           thead: "max-sm:sr-only",
           tr: "max-sm:grid max-sm:grid-cols-2 max-sm:items-center max-sm:border-b max-sm:border-[var(--bk-line)] max-sm:p-2",
@@ -147,7 +150,7 @@ const AiAuditLogPage = () => {
           <TableColumn>{t("configuration.ai.auditLog.time")}</TableColumn>
           <TableColumn width={60}> </TableColumn>
         </TableHeader>
-        <TableBody emptyContent={t<string>("configuration.ai.auditLog.noLogs")}>
+        <TableBody emptyContent={initialLoad ?? t<string>("configuration.ai.auditLog.noLogs")}>
           {logs.map((log) => (
             <TableRow key={log.id}>
               <TableCell>

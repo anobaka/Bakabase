@@ -5,7 +5,7 @@ import type { StartupSurfaceStatus } from "@/components/Startup/startupQueue";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { archiveKey, readHighlights } from "./highlights";
+import { archiveKey, isDeploymentNotice, readHighlights } from "./highlights";
 
 import { ChangelogModal } from "@/components/Changelog";
 import { useStartupSurface } from "@/components/Startup/startupQueue";
@@ -64,7 +64,12 @@ export const findWhatsNew = async (): Promise<Offer | null> => {
   const story = readHighlights().then((rows) => rows.has(key));
   const body = BApi.changelog
     .getChangelog({ version: key }, { showErrorToast: false })
-    .then((rsp) => !!rsp.data)
+    .then(async ({ data }) => {
+      if (!data?.markdown || !isDeploymentNotice(key, data.markdown)) return !!data;
+
+      // Do not spend this browser's one-time announcement on a deployment receipt.
+      return (await story) || (await readHighlights(true)).has(key);
+    })
     .catch(() => false);
   let timer: ReturnType<typeof setTimeout> | undefined;
 

@@ -6,6 +6,8 @@ import React, { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineCloudDownload, AiOutlineFolderOpen } from "react-icons/ai";
 
+import { useVisibleMedia } from "./useVisibleMedia";
+
 import PlayControl from "@/components/Resource/components/PlayControl";
 import { ResourceCardPlaybackButton as PlayButton } from "@/components/Resource/components/PlayControl/PlaybackButtons";
 import AcquisitionModal from "@/components/Resource/components/AcquisitionModal";
@@ -21,19 +23,21 @@ import {
   useResourceMediaToken,
 } from "@/stores/resourceEntities";
 
+type Props = ResourceSliceProps & { deferMedia?: boolean };
+
 /**
  * Play control / acquisition action slot. Subscribes only to playback-relevant fields
  * (`hasLocalPath`, `path`, `directory`, `isFile`, `displayName`, `playableItems`, `dataStates`,
  * `sourceLinks`) plus `mediaToken`, isolating `PlayControl` from likes/ratings/seenInList/selection.
  */
-const ResourcePlayControlSlot = React.forwardRef<PlayControlRef, ResourceSliceProps>(
-  function ResourcePlayControlSlot({ resourceKey, fallbackResource }, ref) {
+const ResourcePlayControlSlot = React.forwardRef<PlayControlRef, Props>(
+  function ResourcePlayControlSlot({ resourceKey, fallbackResource, deferMedia }, ref) {
     const { t } = useTranslation();
     const api = useResourceApi();
     const owner = useResourceOwner();
     const { createPortal } = useBakabaseContext();
 
-    const slice = useResourceEntityShallowSlice(resourceKey, fallbackResource, (r) => ({
+    const current = useResourceEntityShallowSlice(resourceKey, fallbackResource, (r) => ({
       id: r?.id,
       owner: r?.owner,
       hasLocalPath: r?.hasLocalPath,
@@ -47,7 +51,8 @@ const ResourcePlayControlSlot = React.forwardRef<PlayControlRef, ResourceSlicePr
       reloadToken: r?.reloadToken,
     }));
 
-    const mediaToken = useResourceMediaToken(resourceKey, fallbackResource);
+    const token = useResourceMediaToken(resourceKey, fallbackResource);
+    const { slice, mediaToken } = useVisibleMedia(current, token, deferMedia);
 
     const playResource = useMemo(
       () =>

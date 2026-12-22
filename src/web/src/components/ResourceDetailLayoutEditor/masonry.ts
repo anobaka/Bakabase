@@ -32,7 +32,7 @@ export function packDesigner({ config, containerWidth, rowUnit }: DesignerPackIn
     const left = colStart * (colUnit + gap);
     const top = rowStart * (rowUnit + gap);
     const width = colSpan * colUnit + (colSpan - 1) * gap;
-    const height = rowSpan * rowUnit + (rowSpan - 1) * gap;
+    const height = gridSpanSize(rowSpan, rowUnit, gap);
 
     positions[b.id] = { top, left, width, height };
     if (top + height > maxBottom) maxBottom = top + height;
@@ -163,6 +163,10 @@ export function settleLayout(blocks: BlockPlacement[], options?: SettleOptions):
 }
 
 // --- Shared utilities --------------------------------------------------
+
+export function gridSpanSize(span: number, unit: number, gap: number): number {
+  return span * unit + (span - 1) * gap;
+}
 
 export function colUnitFor(containerWidth: number, gridCols: number, gap: number): number {
   if (containerWidth <= 0 || gridCols <= 0) return 0;

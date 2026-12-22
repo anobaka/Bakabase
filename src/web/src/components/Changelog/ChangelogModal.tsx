@@ -103,7 +103,7 @@ function Sheet({
   const [choice, choose] = useState<string | null>();
   const byFolder = useRef(false);
   const range = useRange(from, version);
-  const highlights = useHighlights();
+  const { highlights, onRecovered } = useHighlights();
   const spanning = !!(from && version && from !== version);
   const target = range?.to ?? archiveKey(version || "");
   const rows =
@@ -251,6 +251,7 @@ function Sheet({
           onMode={(folder) => {
             byFolder.current = folder;
           }}
+          onRecovered={onRecovered}
           onSelect={pick}
         />
       ) : (

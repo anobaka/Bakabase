@@ -17,8 +17,8 @@ let container: HTMLDivElement;
 let latest: ReturnType<typeof useCoverResolution>;
 const listeners = new Map<DataOrigin, (data: DiscoveryData | null, error?: string) => void>();
 
-function Probe({ resource }: { resource: Resource }) {
-  latest = useCoverResolution(resource);
+function Probe({ resource, refreshKey }: { resource: Resource; refreshKey?: number }) {
+  latest = useCoverResolution(resource, undefined, refreshKey);
   return null;
 }
 
@@ -64,6 +64,24 @@ async function discoverNothing(origin: DataOrigin, error?: string) {
 }
 
 describe("external work identity covers", () => {
+  it("releases a subscription that connects after the card has left the grid", async () => {
+    const unsubscribe = vi.fn();
+    let connected!: (stop: () => void) => void;
+    subscribe.mockImplementationOnce(() => new Promise((resolve) => { connected = resolve; }));
+    const old = resourceWithOrigins(DataOrigin.FileSystem);
+    await act(async () => root.render(<Probe resource={old} />));
+    const stale = subscribe.mock.calls[0][3];
+    await act(async () => root.render(<Probe resource={{ ...old, id: 42 }} />));
+    await act(async () => {
+      connected(unsubscribe);
+      stale({ coverPaths: ["/old.jpg"] });
+    });
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(latest.status).toBe("loading");
+    await discover(DataOrigin.FileSystem, "/current.jpg");
+    expect(latest.covers).toEqual(["/current.jpg"]);
+  });
+
   it("displays a catalog cover delivered by discovery without a content source", async () => {
     await act(async () =>
       root.render(<Probe resource={resourceWithOrigins(DataOrigin.ExternalIdentity)} />),
@@ -94,6 +112,19 @@ describe("external work identity covers", () => {
 });
 
 describe("discovery that finds nothing", () => {
+  it("requests the same local resource again on an explicit refresh", async () => {
+    const resource = resourceWithOrigins(DataOrigin.FileSystem);
+
+    await act(async () => root.render(<Probe resource={resource} />));
+    await discoverNothing(DataOrigin.FileSystem);
+    expect(latest.status).toBe("not-found");
+    await act(async () => root.render(<Probe refreshKey={1} resource={resource} />));
+    expect(subscribe).toHaveBeenCalledTimes(2);
+    expect(latest.status).toBe("loading");
+    await discover(DataOrigin.FileSystem, "/fresh.jpg");
+    expect(latest.covers).toEqual(["/fresh.jpg"]);
+  });
+
   it("settles to not-found instead of spinning forever", async () => {
     // dataStates is a prop and stays NotStarted for the life of the resource object, so
     // without recording that discovery answered, a resource that simply has no cover sat

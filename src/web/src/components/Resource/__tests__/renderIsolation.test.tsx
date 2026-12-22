@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Resource from "..";
 
 import { PropertyPool, PropertyType, ResourceProperty, StandardValueType } from "@/sdk/constants";
+import { resourceDiscoveryChannel } from "@/services/ResourceDiscoveryChannel";
 import { useResourceOptionsStore, useUiOptionsStore } from "@/stores/options";
 import {
   applyLocalResourceChangeSignal,
@@ -81,10 +82,10 @@ vi.mock("@/components/Resource/components/PlayControl", async () => {
   const { forwardRef } = await import("react");
 
   return {
-    default: forwardRef(({ resource }: any, _ref) => {
+    default: forwardRef(({ resource, mediaToken }: any, _ref) => {
       mocks.playRenders.set(resource.id, (mocks.playRenders.get(resource.id) ?? 0) + 1);
 
-      return <div data-testid={`play-${resource.id}`} />;
+      return <div data-testid={`play-${resource.id}`} data-token={mediaToken ?? 0} />;
     }),
   };
 });
@@ -192,6 +193,63 @@ afterEach(() => {
 });
 
 describe("Resource card render isolation with normalized entity store", () => {
+  it("promotes a card on entry, never just because visible cards swap positions", () => {
+    const promote = vi.spyOn(resourceDiscoveryChannel, "requestPriority");
+    const cards = (ids: number[], hidden?: number) =>
+      ids.map((id) => <Resource key={id} deferMedia={id === hidden} resourceKey={id} />);
+
+    try {
+      useResourceEntitiesStore.getState().upsertMany([makeResource(15), makeResource(820)]);
+      const view = render(<>{cards([15, 820])}</>);
+
+      expect(promote.mock.calls).toEqual([[15], [820]]);
+      promote.mockClear();
+      view.rerender(<>{cards([820, 15])}</>);
+      view.rerender(<>{cards([820, 15], 15)}</>);
+      expect(promote).not.toHaveBeenCalled();
+      view.rerender(<>{cards([820, 15])}</>);
+      expect(promote.mock.calls).toEqual([[15]]);
+    } finally {
+      promote.mockRestore();
+    }
+  });
+
+  it("keeps late media changes out of overscan until the card becomes visible again", () => {
+    const store = useResourceEntitiesStore.getState();
+
+    store.upsertMany([makeResource(42)]);
+    const view = render(<Resource deferMedia={false} resourceKey={42} />);
+
+    view.rerender(<Resource deferMedia resourceKey={42} />);
+    act(() => store.bumpMediaToken([42]));
+    for (const key of ["cover-42", "play-42"]) {
+      expect(screen.getByTestId(key)).toHaveAttribute("data-token", "0");
+    }
+    view.rerender(<Resource deferMedia={false} resourceKey={42} />);
+    for (const key of ["cover-42", "play-42"]) {
+      expect(screen.getByTestId(key)).toHaveAttribute("data-token", "1");
+    }
+  });
+
+  it("only starts media on entering the viewport and keeps pending work during overscan", () => {
+    const rows = Array.from({ length: 100 }, (_, index) => makeResource(index + 1));
+    useResourceEntitiesStore.getState().upsertMany(rows);
+    const cards = (visible: number) =>
+      rows.map(({ id }) => <Resource key={id} deferMedia={id !== visible} resourceKey={id} />);
+
+    const view = render(<>{cards(70)}</>);
+    expect([...mocks.coverRenders.keys()]).toEqual([70]);
+    expect([...mocks.playRenders.keys()]).toEqual([70]);
+    const pendingCover = screen.getByTestId("cover-70");
+    const pendingPlayback = screen.getByTestId("play-70");
+    view.rerender(<>{cards(71)}</>);
+    view.rerender(<>{cards(70)}</>);
+    expect([...mocks.coverRenders.keys()]).toEqual([70, 71]);
+    expect([...mocks.playRenders.keys()]).toEqual([70, 71]);
+    expect(screen.getByTestId("cover-70")).toBe(pendingCover);
+    expect(screen.getByTestId("play-70")).toBe(pendingPlayback);
+  });
+
   it("isolates likes, seenInList, unrelated options, and selection toggles from covers, play controls, operations, and sibling cards", async () => {
     useResourceEntitiesStore.getState().upsertMany([makeResource(1), makeResource(2)]);
     mocks.incrementLike.mockResolvedValueOnce({ code: 0, data: 4 });

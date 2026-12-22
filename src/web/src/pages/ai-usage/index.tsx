@@ -5,13 +5,14 @@ import type {
   BakabaseModulesAIModelsDbAiProviderDbModel,
 } from "@/sdk/Api";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PageHeader } from "@/components/bakaui-next/workspace";
 import { Chip } from "@/components/bakaui-next/base";
 import BApi from "@/sdk/BApi";
 import { AiProviderKindLabel } from "@/sdk/constants";
+import { usePageLoad } from "@/hooks/usePageLoad";
 
 type UsageSummary = BakabaseModulesAIComponentsObservationLlmUsageSummary;
 type LlmProviderConfig = BakabaseModulesAIModelsDbAiProviderDbModel;
@@ -29,23 +30,22 @@ const AiUsagePage = () => {
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [providers, setProviders] = useState<LlmProviderConfig[]>([]);
 
-  const load = useCallback(async () => {
+  const initialLoad = usePageLoad(async () => {
     const [summaryRes, providersRes] = await Promise.all([
       BApi.ai.getLlmUsageSummary(),
       BApi.ai.getAllAiProviders(),
     ]);
 
-    if (!summaryRes.code && summaryRes.data) {
+    if (summaryRes.code) return false;
+    if (summaryRes.data) {
       setSummary(summaryRes.data);
     }
     if (!providersRes.code && providersRes.data) {
       setProviders(providersRes.data);
     }
-  }, []);
+  });
 
-  useEffect(() => {
-    load();
-  }, []);
+  if (initialLoad) return initialLoad;
 
   const getProviderLabel = (providerConfigId: number): string => {
     const p = providers.find((pr) => pr.id === providerConfigId);
