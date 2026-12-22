@@ -48,7 +48,7 @@ export function getDockedPosition(edge: DockedEdge, current?: Position): Positio
   }
 }
 
-export function loadPosition(): { position: Position; edge: DockedEdge } {
+export function loadPosition(): { position: Position; edge: DockedEdge | null } {
   try {
     const saved = localStorage.getItem(POSITION_STORAGE_KEY);
 
@@ -67,7 +67,9 @@ export function loadPosition(): { position: Position; edge: DockedEdge } {
         return { position: getDockedPosition(parsed.edge, hint), edge: parsed.edge };
       }
 
-      return { position: parsed.position, edge: DEFAULT_DOCKED_EDGE };
+      if (Number.isFinite(parsed.position?.x) && Number.isFinite(parsed.position?.y)) {
+        return { position: parsed.position, edge: null };
+      }
     }
   } catch {
     /* ignore */
@@ -79,9 +81,9 @@ export function loadPosition(): { position: Position; edge: DockedEdge } {
 export function useBakaDraggable(
   onDragStart: () => void,
   onDragEnd: (nearEdge: DockedEdge | null) => void,
+  dockedEdge: DockedEdge | null,
 ) {
-  const saved = loadPosition();
-  const [position, setPosition] = useState<Position>(saved.position);
+  const [position, setPosition] = useState<Position>(() => loadPosition().position);
   const isDraggingRef = useRef(false);
   const [isDraggingState, setIsDraggingState] = useState(false);
   const dragStartRef = useRef<{ mx: number; my: number; px: number; py: number } | null>(null);
@@ -94,16 +96,20 @@ export function useBakaDraggable(
   // Keep position in bounds on resize
   useEffect(() => {
     const handleResize = () => {
-      setPosition((prev) => ({
-        x: Math.min(prev.x, window.innerWidth - BAKA_SIZE),
-        y: Math.min(prev.y, window.innerHeight - BAKA_SIZE),
-      }));
+      setPosition((prev) =>
+        dockedEdge
+          ? getDockedPosition(dockedEdge, prev)
+          : {
+              x: Math.min(prev.x, window.innerWidth - BAKA_SIZE),
+              y: Math.min(prev.y, window.innerHeight - BAKA_SIZE),
+            },
+      );
     };
 
     window.addEventListener("resize", handleResize);
 
     return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  }, [dockedEdge]);
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {

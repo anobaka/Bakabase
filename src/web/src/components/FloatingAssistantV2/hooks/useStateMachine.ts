@@ -10,7 +10,7 @@ import type {
 
 import { useReducer, useCallback } from "react";
 
-import { HOVER_POSES, CLICK_POSES, PEEK_POSES } from "../constants";
+import { HOVER_POSES, CLICK_POSES, DEFAULT_DOCKED_EDGE, PEEK_POSES } from "../constants";
 
 import { loadPosition } from "./useDraggable";
 
@@ -32,11 +32,12 @@ interface MachineState {
 
 function getInitialState(): MachineState {
   const saved = loadPosition();
+  const initialState = saved.edge ? "docked" : "floating-idle";
 
   return {
-    state: "docked",
-    previousState: "docked",
-    dockedEdge: saved.edge,
+    state: initialState,
+    previousState: initialState,
+    dockedEdge: saved.edge ?? DEFAULT_DOCKED_EDGE,
     idlePose: "breathe",
     hoverPose: "notice",
     clickPose: "jump",

@@ -10,6 +10,8 @@ export type BakaState =
 
 export type DockedEdge = "left" | "right" | "top" | "bottom";
 
+export type TaskActivity = "idle" | "working" | "completed";
+
 export type IdlePose = "breathe" | "blink" | "sway" | "yawn" | "look-around";
 export type HoverPose = "notice" | "smile" | "curious";
 export type ClickPose = "jump" | "spin" | "heart" | "wave";
