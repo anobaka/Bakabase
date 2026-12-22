@@ -343,9 +343,13 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
   useImperativeHandle(
     ref,
     () => ({
-      triggerDiscovery: () => resolution.triggerDiscovery(DataOrigin.FileSystem),
+      // Pointer entry can happen again when a dialog closes over the same card.
+      // Keep an in-flight or completed result. Only the explicit retry action restarts it.
+      triggerDiscovery: () => {
+        if (fsDiscoveryStatus === "idle") resolution.triggerDiscovery(DataOrigin.FileSystem);
+      },
     }),
-    [resolution.triggerDiscovery],
+    [fsDiscoveryStatus, resolution.triggerDiscovery],
   );
 
   // Play a PlayableItem via unified PlayItem API (all sources go through resolvers)
