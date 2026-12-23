@@ -47,14 +47,39 @@ function useIncrementLike(
   };
 }
 
+function useDecrementLike(
+  resourceId: number,
+  onLikeCount?: (count: number) => void,
+  sharedQueueRef?: MutableRefObject<Promise<void>>,
+) {
+  const api = useResourceApi();
+  const localQueueRef = useRef(Promise.resolve());
+  const queueRef = sharedQueueRef ?? localQueueRef;
+
+  if (!onLikeCount) return undefined;
+
+  return () => {
+    // Queue every right-click on the same chain so rapid +/- updates stay ordered.
+    queueRef.current = queueRef.current
+      .then(async () => {
+        const result = await api.resource.decrementResourceLikeCount(resourceId);
+
+        if (!result.code && result.data != null) onLikeCount(result.data);
+      })
+      .catch(() => {}); // The SDK reports request failures.
+  };
+}
+
 export const CoverLikeCountBadge = React.memo(function CoverLikeCountBadge({
   count,
   disabled,
   onPress,
+  onDecrement,
 }: {
   count: number;
   disabled?: boolean;
   onPress?: (event?: { target?: EventTarget | null }) => void;
+  onDecrement?: () => void;
 }) {
   const { t } = useTranslation();
 
@@ -91,6 +116,12 @@ export const CoverLikeCountBadge = React.memo(function CoverLikeCountBadge({
       isDisabled={disabled}
       size="sm"
       title={likeLabel}
+      onContextMenu={(event) => {
+        if (!onDecrement) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!disabled) onDecrement();
+      }}
       onPress={onPress}
     >
       {content}
@@ -116,11 +147,13 @@ export const CoverRatingAndAppearance = React.memo(function CoverRatingAndAppear
   const disabled = useEngagementDisabled();
   const hideRating = useUiOptionsStore((s) => s.data.resource?.hideCoverRating);
   const hideLikeCount = useUiOptionsStore((s) => s.data.resource?.hideCoverLikeCount);
+  const hideLikeButton = useUiOptionsStore((s) => s.data.resource?.hideCoverLikeButton);
   const hideSeen = useUiOptionsStore((s) => s.data.resource?.hideCoverSeenInList);
   const [ratingOpen, setRatingOpen] = useState(false);
   const [savingRating, setSavingRating] = useState(false);
   const ratingLabel = t<string>("resource.detailLayout.section.rating");
   const addLike = useIncrementLike(resource.id, onLikeCount, likeWritesRef);
+  const removeLike = useDecrementLike(resource.id, onLikeCount, likeWritesRef);
 
   const saveRating = async (value: number) => {
     setRatingOpen(false);
@@ -140,6 +173,9 @@ export const CoverRatingAndAppearance = React.memo(function CoverRatingAndAppear
       setSavingRating(false);
     }
   };
+
+  const likeCount = resource.likeCount ?? 0;
+  const showLikeCountBadge = !hideLikeCount && likeCount > 0;
 
   return (
     <>
@@ -166,22 +202,23 @@ export const CoverRatingAndAppearance = React.memo(function CoverRatingAndAppear
           </div>
         </Popover>
       )}
-      {!hideLikeCount && (
-        <CoverLikeCountBadge
-          count={resource.likeCount ?? 0}
-          disabled={disabled}
-          onPress={addLike}
-        />
-      )}
       {!hideSeen && (
         <ListAppearanceIndicator className="resource-cover-badge" seen={!!resource.seenInList} />
+      )}
+      {showLikeCountBadge && (
+        <CoverLikeCountBadge
+          count={likeCount}
+          disabled={disabled}
+          onDecrement={hideLikeButton ? undefined : removeLike}
+          onPress={hideLikeButton ? undefined : addLike}
+        />
       )}
     </>
   );
 });
 
 export function CoverLikeIcon() {
-  return <LuThumbsUp aria-hidden className="text-2xl" />;
+  return <LuThumbsUp aria-hidden />;
 }
 
 export const CoverLikeButton = React.memo(function CoverLikeButton({
@@ -196,19 +233,30 @@ export const CoverLikeButton = React.memo(function CoverLikeButton({
   const { t } = useTranslation();
   const disabled = useEngagementDisabled();
   const hideLikeButton = useUiOptionsStore((s) => s.data.resource?.hideCoverLikeButton);
+  const hideLikeCount = useUiOptionsStore((s) => s.data.resource?.hideCoverLikeCount);
   const likeCount = resource.likeCount ?? 0;
   const likeLabel = t<string>("resource.coverEngagement.addLike", { count: likeCount });
   const addLike = useIncrementLike(resource.id, onLikeCount, likeWritesRef);
+  const removeLike = useDecrementLike(resource.id, onLikeCount, likeWritesRef);
 
-  if (hideLikeButton) return null;
+  // When the like count badge is already shown at the end of the top-left cluster,
+  // it acts as the interactive like button so there is no duplicate thumbs-up pill.
+  if (hideLikeButton || (!hideLikeCount && likeCount > 0)) return null;
 
   return (
     <Button
       isIconOnly
       aria-label={likeLabel}
-      className="resource-cover-action-button resource-cover-like !p-0"
+      className="resource-cover-badge resource-cover-like-badge resource-cover-like"
       isDisabled={disabled}
+      size="sm"
       title={likeLabel}
+      onContextMenu={(event) => {
+        if (!removeLike) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!disabled) removeLike();
+      }}
       onPress={addLike}
     >
       <CoverLikeIcon />

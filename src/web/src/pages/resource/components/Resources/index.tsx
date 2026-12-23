@@ -155,9 +155,14 @@ const Resources = forwardRef<ResourcesRef, Props>(
     },
     ref,
   ) => {
+    const forceUpdate = useUpdate();
     const gridRef = useRef<any>();
     const cellMeasurementsRef = useRef(new Map<string, () => void>());
+    const cellMeasureCallbacksRef = useRef(new Map<string, () => void>());
+    const pendingCellMeasureKeysRef = useRef(new Set<string>());
+    const measureAllPendingRef = useRef(false);
     const measurementFrameRef = useRef(0);
+    const scheduleMeasurementFrameRef = useRef<() => void>(() => {});
 
     // Sync refs during render so keyMapper and rowHeight always reflect the current list.
     const itemKeysRef = useRef<readonly ItemKey[] | undefined>(itemKeys);
@@ -169,9 +174,12 @@ const Resources = forwardRef<ResourcesRef, Props>(
     const measuredRowHeightsRef = useRef(new Map<string, number>());
     const measuredRowHeightSumRef = useRef(0);
     const estimatedRowHeightRef = useRef(DefaultRowHeight);
+    const lastGridEstimatedRowSizeRef = useRef(DefaultRowHeight);
+    const estimateSyncPendingRef = useRef(false);
     const pendingScrollDeltaRef = useRef(0);
     const scrollDeltaScheduledRef = useRef(false);
     const suppressScrollCompRef = useRef(false);
+    const isPrependAnchoringRef = useRef(false);
     const scrollTopRef = useRef(0);
     const scrollLeftRef = useRef(0);
     const containerRef = useRef<HTMLDivElement | null>(null);
@@ -205,17 +213,24 @@ const Resources = forwardRef<ResourcesRef, Props>(
       if (scroller) {
         scroller.scrollTop = nextScrollTop;
       }
-      gridRef.current?.scrollToPosition({
-        scrollLeft: scrollLeftRef.current,
-        scrollTop: nextScrollTop,
-      });
+      // Only sync Grid's REQUESTED scroll state while anchoring a top prepend.
+      // Calling scrollToPosition during normal scrolling sets scrollPositionChangeReason=REQUESTED
+      // inside react-virtualized Grid, which can snap scrollTop back upward on later renders.
+      if (isPrependAnchoringRef.current) {
+        gridRef.current?.scrollToPosition({
+          scrollLeft: scrollLeftRef.current,
+          scrollTop: nextScrollTop,
+        });
+      }
     }, []);
 
     const cacheRef = useRef<CellMeasurerCache | null>(null);
 
     if (!cacheRef.current) {
       const cache = new CellMeasurerCache({
-        defaultHeight: DefaultRowHeight,
+        // Keep unmeasured columns from inflating short or partial rows to DefaultRowHeight;
+        // getRowHeightValue supplies estimatedRowHeightRef for rows not measured yet.
+        defaultHeight: 1,
         defaultWidth: 160,
         fixedWidth: true,
         keyMapper: (rowIndex: number, columnIndex: number) => {
@@ -239,7 +254,11 @@ const Resources = forwardRef<ResourcesRef, Props>(
               ? cache.rowHeight({ index: rowIndex })
               : estimatedRowHeightRef.current;
 
-        const canCompensate = scrollTopRef.current > 0 && !suppressScrollCompRef.current;
+        const isPrependAnchoring = isPrependAnchoringRef.current;
+        const canCompensate =
+          scrollTopRef.current > 0 &&
+          !suppressScrollCompRef.current &&
+          (isPrependAnchoring || prevMeasured !== undefined);
         let rowTopBefore = 0;
 
         if (canCompensate) {
@@ -268,11 +287,18 @@ const Resources = forwardRef<ResourcesRef, Props>(
           estimatedRowHeightRef.current = Math.round(
             measuredRowHeightSumRef.current / measuredRowHeightsRef.current.size,
           );
+          if (Math.abs(estimatedRowHeightRef.current - lastGridEstimatedRowSizeRef.current) >= 16) {
+            estimateSyncPendingRef.current = true;
+            scheduleMeasurementFrameRef.current();
+          }
         }
 
         const delta = nextRowHeight - prevRowHeight;
+        const isAboveViewport = isPrependAnchoring
+          ? rowTopBefore < scrollTopRef.current
+          : rowTopBefore + prevRowHeight <= scrollTopRef.current;
 
-        if (canCompensate && delta !== 0 && rowTopBefore < scrollTopRef.current) {
+        if (canCompensate && delta !== 0 && isAboveViewport) {
           pendingScrollDeltaRef.current += delta;
           if (!scrollDeltaScheduledRef.current) {
             scrollDeltaScheduledRef.current = true;
@@ -317,6 +343,7 @@ const Resources = forwardRef<ResourcesRef, Props>(
 
     const scrollToTop = useCallback(() => {
       pendingScrollDeltaRef.current = 0;
+      isPrependAnchoringRef.current = false;
       scrollTopRef.current = 0;
       scrollLeftRef.current = 0;
       topTriggerArmedRef.current = true;
@@ -335,18 +362,68 @@ const Resources = forwardRef<ResourcesRef, Props>(
     const verScrollbarWidthRef = useRef(0);
     const prevContainerWidthRef = useRef<number | undefined>(undefined);
 
-    const measureVisibleCells = useCallback(() => {
-      if (measurementFrameRef.current) return;
-      measurementFrameRef.current = requestAnimationFrame(() => {
-        measurementFrameRef.current = 0;
-        // Hidden tabs have no usable dimensions. The container resize observer will
-        // measure them when they become visible again.
-        if (!containerRef.current?.clientWidth) return;
+    const flushScheduledMeasurements = useCallback(() => {
+      measurementFrameRef.current = 0;
+      const measureAll = measureAllPendingRef.current;
+      const pendingKeys = [...pendingCellMeasureKeysRef.current];
+      const syncEstimate = estimateSyncPendingRef.current;
+
+      measureAllPendingRef.current = false;
+      pendingCellMeasureKeysRef.current.clear();
+      estimateSyncPendingRef.current = false;
+
+      // Hidden tabs have no usable dimensions. The container resize observer will
+      // measure them when they become visible again.
+      if (!containerRef.current?.clientWidth) return;
+      if (measureAll) {
         for (const measure of [...cellMeasurementsRef.current.values()]) {
           measure();
         }
-      });
-    }, []);
+      } else {
+        for (const key of pendingKeys) {
+          cellMeasurementsRef.current.get(key)?.();
+        }
+      }
+      if (
+        syncEstimate &&
+        Math.abs(estimatedRowHeightRef.current - lastGridEstimatedRowSizeRef.current) >= 16
+      ) {
+        forceUpdate();
+      }
+    }, [forceUpdate]);
+
+    const scheduleMeasurementFrame = useCallback(() => {
+      if (measurementFrameRef.current) return;
+      measurementFrameRef.current = requestAnimationFrame(flushScheduledMeasurements);
+    }, [flushScheduledMeasurements]);
+    scheduleMeasurementFrameRef.current = scheduleMeasurementFrame;
+
+    const measureVisibleCells = useCallback(() => {
+      measureAllPendingRef.current = true;
+      scheduleMeasurementFrame();
+    }, [scheduleMeasurementFrame]);
+
+    const scheduleCellMeasure = useCallback(
+      (key: string) => {
+        pendingCellMeasureKeysRef.current.add(key);
+        scheduleMeasurementFrame();
+      },
+      [scheduleMeasurementFrame],
+    );
+
+    const getCellMeasureCallback = useCallback(
+      (key: string) => {
+        let cb = cellMeasureCallbacksRef.current.get(key);
+
+        if (!cb) {
+          cb = () => scheduleCellMeasure(key);
+          cellMeasureCallbacksRef.current.set(key, cb);
+        }
+
+        return cb;
+      },
+      [scheduleCellMeasure],
+    );
 
     useEffect(
       () => () => {
@@ -371,6 +448,7 @@ const Resources = forwardRef<ResourcesRef, Props>(
         // Any heights measured during the pre-anchor render at the old scrollTop are
         // already reflected in getRowHeightValue below, so drop stale pending deltas.
         pendingScrollDeltaRef.current = 0;
+        isPrependAnchoringRef.current = true;
 
         if (columnCount > 0 && transition.count % columnCount !== 0) {
           // Row membership shifted horizontally; clear cached per-row max heights while
@@ -413,6 +491,7 @@ const Resources = forwardRef<ResourcesRef, Props>(
           });
         }
       } else if (transition.kind === "reset") {
+        isPrependAnchoringRef.current = false;
         clearCache(false);
         gridRef.current?.recomputeGridSize({ rowIndex: 0 });
         if (resetRequested) {
@@ -446,8 +525,6 @@ const Resources = forwardRef<ResourcesRef, Props>(
       return () => resizeObserver.disconnect(); // clean up
     }, []);
 
-    const forceUpdate = useUpdate();
-
     const cellRenderer = useCallback(
       ({ columnIndex, key, parent, rowIndex, style, isScrolling, isVisible }: GridCellProps) => (
         <CellMeasurer
@@ -464,7 +541,7 @@ const Resources = forwardRef<ResourcesRef, Props>(
               parent,
               rowIndex,
               style,
-              measure,
+              measure: getCellMeasureCallback(key),
               isScrolling,
               isVisible,
             });
@@ -477,13 +554,15 @@ const Resources = forwardRef<ResourcesRef, Props>(
                   cellMeasurementsRef.current.set(key, measure);
                 } else {
                   cellMeasurementsRef.current.delete(key);
+                  cellMeasureCallbacksRef.current.delete(key);
+                  pendingCellMeasureKeysRef.current.delete(key);
                 }
               },
             });
           }}
         </CellMeasurer>
       ),
-      [renderCell],
+      [renderCell, getCellMeasureCallback],
     );
 
     useUpdateEffect(() => {
@@ -549,6 +628,7 @@ const Resources = forwardRef<ResourcesRef, Props>(
 
     const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
       if (rectSelecting) return;
+      isPrependAnchoringRef.current = false;
 
       const deltaY =
         e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
@@ -591,6 +671,8 @@ const Resources = forwardRef<ResourcesRef, Props>(
     };
 
     function renderGrid() {
+      lastGridEstimatedRowSizeRef.current = estimatedRowHeightRef.current;
+
       return (
         <div
           ref={(r) => {
@@ -615,6 +697,7 @@ const Resources = forwardRef<ResourcesRef, Props>(
                   columnCount={columnCount}
                   columnWidth={columnWidth}
                   containerStyle={gridContainerStyle}
+                  estimatedRowSize={estimatedRowHeightRef.current}
                   height={height}
                   overscanIndicesGetter={({
                     cellCount,
@@ -634,6 +717,9 @@ const Resources = forwardRef<ResourcesRef, Props>(
                   scrollingResetTimeInterval={rectSelecting ? 0 : undefined}
                   width={width}
                   onScroll={(e) => {
+                    if (Math.abs(e.scrollTop - scrollTopRef.current) > 1) {
+                      isPrependAnchoringRef.current = false;
+                    }
                     scrollTopRef.current = e.scrollTop;
                     scrollLeftRef.current = e.scrollLeft;
                     if (e.scrollTop > 0) {

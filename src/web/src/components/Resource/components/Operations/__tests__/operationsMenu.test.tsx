@@ -51,6 +51,9 @@ vi.mock("@/components/Resource/components/ResourceEnhancementsModal.tsx", () => 
 vi.mock("@/components/Resource/components/DeleteResourceConfirmContent", () => ({
   default: () => null,
 }));
+vi.mock("@/components/Resource/components/ReviewedResourceDeleteModal", () => ({
+  default: () => null,
+}));
 vi.mock("@/components/Playlist", () => ({ PlaylistCollection: () => null }));
 vi.mock("@/components/bakaui", () => ({
   Button: ({ children, isDisabled, onPress, "aria-label": name }: any) => (
@@ -181,11 +184,36 @@ describe("independent cover aggregate menu and shortcuts", () => {
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 
-  it("keeps deletion behind confirmation and passes the user's file-deletion choice", async () => {
+  it("opens ReviewedResourceDeleteModal for local deletion and preserves remote confirmation modal", async () => {
     const onDeleted = vi.fn();
     render(<Operations resource={resource} onResourcesDeleted={onDeleted} />);
     fireEvent.click(screen.getByRole("menuitem", { name: "common.action.delete" }));
     expect(state.bulkDelete).not.toHaveBeenCalled();
+    const modalProps = state.createPortal.mock.calls[0][1];
+
+    expect(modalProps.ids).toEqual([123]);
+    modalProps.onDeleted([123]);
+    expect(onDeleted).toHaveBeenCalledExactlyOnceWith([123]);
+
+    cleanup();
+    state.createPortal.mockClear();
+    onDeleted.mockClear();
+    const owner = {
+      serverId: "other",
+      libraryEpoch: "epoch",
+      name: "Other device",
+      available: true,
+      isLocal: false,
+      contractVersion: 1,
+    };
+    render(
+      <ResourceOwnerScopeProvider
+        scope={{ source: owner, resourceId: resource.id, key: "other", api: BApi }}
+      >
+        <Operations resource={resource} onResourcesDeleted={onDeleted} />
+      </ResourceOwnerScopeProvider>,
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "common.action.delete" }));
     const options = state.createPortal.mock.calls[0][1];
 
     expect(options.footer.actions).toEqual(["cancel", "ok"]);

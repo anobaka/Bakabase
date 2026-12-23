@@ -11,7 +11,11 @@ import { ResourceProperty } from "@/sdk/constants";
 import { useUiOptionsStore } from "@/stores/options";
 
 const api = vi.hoisted(() => ({
-  resource: { incrementResourceLikeCount: vi.fn(), putResourcePropertyValue: vi.fn() },
+  resource: {
+    incrementResourceLikeCount: vi.fn(),
+    decrementResourceLikeCount: vi.fn(),
+    putResourcePropertyValue: vi.fn(),
+  },
 }));
 const confettiMock = vi.hoisted(() => vi.fn());
 
@@ -63,21 +67,17 @@ it("saves half-stars to the reserved rating and sends one increment for every pr
       <CoverLikeButton resource={row} onLikeCount={onLikeCount} />
     </>,
   );
-  const likeButtons = screen.getAllByRole("button", { name: "resource.coverEngagement.addLike" });
-  const likeBadgeButton = likeButtons.find((el) => el.textContent === "3")!;
-  const likeCoverButton = likeButtons.find((el) => el.textContent === "")!;
+  // When count > 0 and like count badge is visible, only one interactive thumbs-up button renders.
+  const likeBadgeButton = screen.getByRole("button", { name: "resource.coverEngagement.addLike" });
 
-  fireEvent.click(likeCoverButton);
-  fireEvent.click(likeCoverButton);
+  expect(likeBadgeButton).toHaveTextContent("3");
+
+  fireEvent.click(likeBadgeButton);
+  fireEvent.click(likeBadgeButton);
   await waitFor(() => expect(like).toHaveBeenCalledExactlyOnceWith(41));
   await act(async () => finishFirst());
   expect(like).toHaveBeenCalledTimes(2);
   expect(onLikeCount.mock.calls).toEqual([[4], [5]]);
-
-  like.mockResolvedValueOnce({ code: 0, data: 6 });
-  fireEvent.click(likeBadgeButton);
-  await waitFor(() => expect(onLikeCount).toHaveBeenLastCalledWith(6));
-  expect(like).toHaveBeenCalledTimes(3);
 
   fireEvent.click(screen.getByRole("button", { name: "resource.detailLayout.section.rating" }));
   const stars = await screen.findAllByRole("radio");
@@ -95,7 +95,7 @@ it("saves half-stars to the reserved rating and sends one increment for every pr
   expect(screen.getByRole("img", { name: "resource.seenInList.yes" })).toBeTruthy();
 });
 
-it("shows the like count badge only when the resource has likes, omits dash when unrated, and keeps the cover button icon-only", () => {
+it("shows the like button when unliked, replaces it in place with the count badge when liked, and omits dash when unrated", () => {
   const resource = { id: 41 } as Resource;
   const onLikeCount = vi.fn();
   const reload = vi.fn().mockResolvedValue(undefined);
@@ -120,14 +120,14 @@ it("shows the like count badge only when the resource has likes, omits dash when
   expect(ratingButton).toHaveTextContent("3.5");
   const likeButtons = screen.getAllByRole("button", { name: "resource.coverEngagement.addLike" });
 
-  expect(likeButtons).toHaveLength(2);
+  expect(likeButtons).toHaveLength(1);
   expect(likeButtons[0]).toHaveTextContent("1");
-  expect(likeButtons[1]).toHaveTextContent(/^$/);
   rerender(view(0, 0));
   expect(ratingButton).toHaveTextContent(/^$/);
-  expect(screen.getAllByRole("button", { name: "resource.coverEngagement.addLike" })).toHaveLength(
-    1,
-  );
+  const zeroButtons = screen.getAllByRole("button", { name: "resource.coverEngagement.addLike" });
+
+  expect(zeroButtons).toHaveLength(1);
+  expect(zeroButtons[0]).toHaveTextContent(/^$/);
 });
 
 it("hides the like button and like count badge independently from UI options", () => {
@@ -143,10 +143,11 @@ it("hides the like button and like count badge independently from UI options", (
     </>,
   );
 
-  const badgeOnly = screen.getAllByRole("button", { name: "resource.coverEngagement.addLike" });
+  // When like button is hidden, count badge stays visible as read-only display.
+  expect(screen.queryByRole("button", { name: "resource.coverEngagement.addLike" })).toBeNull();
+  const displayBadge = screen.getByRole("img", { name: "resource.detail.likes" });
 
-  expect(badgeOnly).toHaveLength(1);
-  expect(badgeOnly[0]).toHaveTextContent("2");
+  expect(displayBadge).toHaveTextContent("2");
 
   useUiOptionsStore.getState().update({ resource: { hideCoverLikeCount: true } as any });
   rerender(
@@ -162,6 +163,69 @@ it("hides the like button and like count badge independently from UI options", (
   expect(buttonOnly[0]).toHaveTextContent(/^$/);
 });
 
+it("decrements like count on right-click without firing confetti or bubbling to parent context menu", async () => {
+  const onLikeCount = vi.fn();
+  const reload = vi.fn().mockResolvedValue(undefined);
+  const parentContextMenu = vi.fn();
+  const sharedQueueRef = { current: Promise.resolve() };
+  const row = { id: 41, likeCount: 2, seenInList: true } as Resource;
+
+  api.resource.decrementResourceLikeCount.mockResolvedValueOnce({ code: 0, data: 1 });
+  api.resource.incrementResourceLikeCount.mockResolvedValueOnce({ code: 0, data: 2 });
+
+  const { rerender } = render(
+    <div onContextMenu={parentContextMenu}>
+      <CoverRatingAndAppearance
+        likeWritesRef={sharedQueueRef}
+        reload={reload}
+        resource={row}
+        onLikeCount={onLikeCount}
+      />
+      <CoverLikeButton
+        likeWritesRef={sharedQueueRef}
+        resource={row}
+        onLikeCount={onLikeCount}
+      />
+    </div>,
+  );
+
+  const badgeButton = screen.getByRole("button", { name: "resource.coverEngagement.addLike" });
+  const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+
+  fireEvent(badgeButton, event);
+  expect(event.defaultPrevented).toBe(true);
+  expect(parentContextMenu).not.toHaveBeenCalled();
+  expect(confettiMock).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(api.resource.decrementResourceLikeCount).toHaveBeenCalledExactlyOnceWith(41),
+  );
+  expect(onLikeCount).toHaveBeenCalledExactlyOnceWith(1);
+
+  // Also works on the icon-only hover button when count is 0.
+  api.resource.decrementResourceLikeCount.mockResolvedValueOnce({ code: 0, data: 0 });
+  rerender(
+    <div onContextMenu={parentContextMenu}>
+      <CoverRatingAndAppearance
+        likeWritesRef={sharedQueueRef}
+        reload={reload}
+        resource={{ ...row, likeCount: 0 }}
+        onLikeCount={onLikeCount}
+      />
+      <CoverLikeButton
+        likeWritesRef={sharedQueueRef}
+        resource={{ ...row, likeCount: 0 }}
+        onLikeCount={onLikeCount}
+      />
+    </div>,
+  );
+  const hoverButton = screen.getByRole("button", { name: "resource.coverEngagement.addLike" });
+
+  fireEvent.contextMenu(hoverButton);
+  expect(parentContextMenu).not.toHaveBeenCalled();
+  await waitFor(() => expect(api.resource.decrementResourceLikeCount).toHaveBeenCalledTimes(2));
+  expect(confettiMock).not.toHaveBeenCalled();
+});
+
 it("fires canvas-confetti from the clicked button origin for both cover like triggers", async () => {
   const onLikeCount = vi.fn();
   const reload = vi.fn().mockResolvedValue(undefined);
@@ -171,16 +235,18 @@ it("fires canvas-confetti from the clicked button origin for both cover like tri
   Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
   Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
 
-  render(
+  const { rerender } = render(
     <>
-      <CoverRatingAndAppearance reload={reload} resource={row} onLikeCount={onLikeCount} />
-      <CoverLikeButton resource={row} onLikeCount={onLikeCount} />
+      <CoverRatingAndAppearance
+        reload={reload}
+        resource={{ ...row, likeCount: 0 }}
+        onLikeCount={onLikeCount}
+      />
+      <CoverLikeButton resource={{ ...row, likeCount: 0 }} onLikeCount={onLikeCount} />
     </>,
   );
 
-  const likeButtons = screen.getAllByRole("button", { name: "resource.coverEngagement.addLike" });
-  const likeBadgeButton = likeButtons.find((el) => el.textContent === "3")!;
-  const likeCoverButton = likeButtons.find((el) => el.textContent === "")!;
+  const likeCoverButton = screen.getByRole("button", { name: "resource.coverEngagement.addLike" });
 
   vi.spyOn(likeCoverButton, "getBoundingClientRect").mockReturnValue({
     left: 480,
@@ -193,6 +259,16 @@ it("fires canvas-confetti from the clicked button origin for both cover like tri
     y: 380,
     toJSON: () => ({}),
   });
+  fireEvent.click(likeCoverButton);
+
+  rerender(
+    <>
+      <CoverRatingAndAppearance reload={reload} resource={row} onLikeCount={onLikeCount} />
+      <CoverLikeButton resource={row} onLikeCount={onLikeCount} />
+    </>,
+  );
+  const likeBadgeButton = screen.getByRole("button", { name: "resource.coverEngagement.addLike" });
+
   vi.spyOn(likeBadgeButton, "getBoundingClientRect").mockReturnValue({
     left: 200,
     top: 190,
@@ -204,8 +280,6 @@ it("fires canvas-confetti from the clicked button origin for both cover like tri
     y: 190,
     toJSON: () => ({}),
   });
-
-  fireEvent.click(likeCoverButton);
   fireEvent.click(likeBadgeButton);
 
   expect(confettiMock).toHaveBeenCalledTimes(2);

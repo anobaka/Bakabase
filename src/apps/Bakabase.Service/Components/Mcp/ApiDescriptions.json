@@ -161,6 +161,7 @@
   "DecodePostSourceImage": ["Decode post source image.", "解码帖子来源图片。"],
   "DecompressCompressedFiles": ["Decompress compressed files.", "解压检测到的压缩文件。"],
   "DecompressFiles": ["Decompress files.", "解压文件。"],
+  "DecrementResourceLikeCount": ["Remove one like from a resource (clamped at 0) and return its updated count.", "为资源减少一次点赞（最低为 0）并返回更新后的数量。"],
   "DeferPreparedAcquisitionProcessing": ["Defer prepared acquisition processing.", "延后处理已准备好的文件。"],
   "DeleteAcquisitionTasks": ["Delete acquisition tasks.", "删除选定的获取任务。"],
   "DeleteAiFeatureConfig": ["Delete AI feature config.", "删除 AI 功能配置。"],

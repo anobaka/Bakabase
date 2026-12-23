@@ -2550,7 +2550,16 @@ namespace Bakabase.InsideWorld.Business.Services
         // same order across request scopes, without holding the gate while the index catches up.
         private static readonly SemaphoreSlim LikeCountWriteGate = new(1, 1);
 
-        public async Task<int?> ChangeLikeCount(int id, bool reset)
+        public Task<int?> ChangeLikeCount(int id, bool reset) =>
+            UpdateLikeCount(id, s => s.SetProperty(r => r.LikeCount, r => reset ? 0 : r.LikeCount + 1));
+
+        public Task<int?> DecrementLikeCount(int id) =>
+            UpdateLikeCount(id, s => s.SetProperty(r => r.LikeCount, r => r.LikeCount > 0 ? r.LikeCount - 1 : 0));
+
+        private async Task<int?> UpdateLikeCount(
+            int id,
+            Expression<Func<Microsoft.EntityFrameworkCore.Query.SetPropertyCalls<ResourceDbModel>,
+                Microsoft.EntityFrameworkCore.Query.SetPropertyCalls<ResourceDbModel>>> updateExpression)
         {
             int count;
             await LikeCountWriteGate.WaitAsync();
@@ -2558,9 +2567,8 @@ namespace Bakabase.InsideWorld.Business.Services
             {
                 await using var transaction = await DbContext.Database.BeginTransactionAsync();
                 var row = DbContext.ResourcesV2.Where(r => r.Id == id);
-                // Do the arithmetic in SQLite, including when two clients like the same resource.
-                var changed = await row.ExecuteUpdateAsync(s =>
-                    s.SetProperty(r => r.LikeCount, r => reset ? 0 : r.LikeCount + 1));
+                // Do the arithmetic in SQLite, including when two clients update the same resource.
+                var changed = await row.ExecuteUpdateAsync(updateExpression);
                 if (changed == 0) return null;
                 count = await row.Select(r => r.LikeCount).SingleAsync();
                 await transaction.CommitAsync();

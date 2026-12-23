@@ -25,7 +25,10 @@ import { ResourceSource, ResourceStatus, ResourceTag } from "@/sdk/constants";
 import { useUiOptionsStore } from "@/stores/options";
 import { useResourceMovePanelStore } from "@/stores/resourceMovePanel";
 import { useResourceEntityShallowSlice } from "@/stores/resourceEntities";
-import { ResourceEngagementBadges } from "./ResourceEngagementSlices";
+import {
+  ResourceEngagementBadges,
+  ResourceLikeActionButton,
+} from "./ResourceEngagementSlices";
 
 type Props = ResourceSliceProps & {
   pendingMoveSource: boolean;
@@ -212,11 +215,18 @@ const ResourceCoverBadges = React.memo(function ResourceCoverBadges({
         </span>
       ))}
       {enableEngagement && (
-        <ResourceEngagementBadges
-          fallbackResource={fallbackResource}
-          likeWritesRef={likeWritesRef}
-          resourceKey={resourceKey}
-        />
+        <>
+          <ResourceEngagementBadges
+            fallbackResource={fallbackResource}
+            likeWritesRef={likeWritesRef}
+            resourceKey={resourceKey}
+          />
+          <ResourceLikeActionButton
+            fallbackResource={fallbackResource}
+            likeWritesRef={likeWritesRef}
+            resourceKey={resourceKey}
+          />
+        </>
       )}
     </div>
   );

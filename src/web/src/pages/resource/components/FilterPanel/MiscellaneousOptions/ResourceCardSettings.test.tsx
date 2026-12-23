@@ -47,7 +47,7 @@ it("removes only the specified pool and ID when several displayed properties sha
   const property = preview.getByTitle("Travel");
   const likeButton = preview.getByRole("img", { name: "resource.settings.card.likeButton" });
   expect(property.parentElement).toHaveClass("resource-cover-info");
-  expect(likeButton.parentElement).toHaveClass("resource-cover-actions");
+  expect(likeButton.parentElement).toHaveClass("resource-card-settings__badges");
   expect(likeButton.parentElement).not.toContainElement(property);
   fireEvent.click(removeTravel);
   await waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ resource: { ...resource, displayProperties: keys.slice(1) } }));
@@ -70,10 +70,11 @@ it("saves each cover control independently and reflects the choice in the previe
   expect(badgeRow).toContainElement(likeCount());
   expect(badgeRow).toContainElement(appearance());
   expect(badgeRow).toContainElement(card.getByTitle("healthScore.label.scoreTip"));
-  expect(badgeRow).not.toContainElement(likeButton());
+  expect(badgeRow).toContainElement(likeButton());
+  expect(badgeRow.lastElementChild).toBe(likeButton());
   expect(likeCount()).toHaveTextContent("3");
   expect(likeButton()).toHaveTextContent(/^$/);
-  expect(likeButton()!.parentElement).toHaveClass("resource-cover-actions");
+  expect(likeButton()!.parentElement).toHaveClass("resource-card-settings__badges");
   const expected = { ...resource };
   for (const [label, key, findControl] of [
     ["resource.detailLayout.section.rating", "hideCoverRating", rating],

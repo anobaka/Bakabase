@@ -101,6 +101,7 @@ public interface IResourceService
 
     Task Pin(int id, bool pin);
     Task<int?> ChangeLikeCount(int id, bool reset);
+    Task<int?> DecrementLikeCount(int id);
     Task MarkSeenInList(int[] ids, Guid? listSessionId = null);
 
     Task Transfer(ResourceTransferInputModel model);

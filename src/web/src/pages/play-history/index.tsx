@@ -2,6 +2,7 @@
 
 import React, { useEffect, useReducer, useState } from "react";
 import { useTranslation } from "react-i18next";
+import dayjs from "dayjs";
 
 import BApi from "@/sdk/BApi";
 import {
@@ -95,7 +96,11 @@ const PlayHistoryPage = () => {
               {playHistories.map((a) => {
                 return (
                   <TableRow key={a.id}>
-                    <TableCell>{a.playedAt}</TableCell>
+                    <TableCell>
+                      {a.playedAt && dayjs(a.playedAt).isValid()
+                        ? dayjs(a.playedAt).format("YYYY-MM-DD HH:mm:ss")
+                        : a.playedAt}
+                    </TableCell>
                     <TableCell>{a.item}</TableCell>
                   </TableRow>
                 );

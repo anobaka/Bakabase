@@ -77,9 +77,19 @@ export default function ResourceCardPreview({
                   <LuStar aria-hidden className="text-warning" />4.5
                 </span>
               )}
-              {!options?.hideCoverLikeCount && <CoverLikeCountBadge count={sampleLikeCount} />}
               {!options?.hideCoverSeenInList && (
                 <ListAppearanceIndicator seen className="resource-cover-badge" />
+              )}
+              {!options?.hideCoverLikeCount && <CoverLikeCountBadge count={sampleLikeCount} />}
+              {!options?.hideCoverLikeButton && (
+                <span
+                  aria-label={t<string>("resource.settings.card.likeButton")}
+                  className="resource-cover-badge resource-cover-like-badge resource-cover-like"
+                  role="img"
+                  title={t<string>("resource.settings.card.likeButton")}
+                >
+                  <CoverLikeIcon />
+                </span>
               )}
             </div>
             <div className="resource-card-settings__cover-footer">
@@ -97,16 +107,6 @@ export default function ResourceCardPreview({
                     <AiOutlinePlayCircle className="text-2xl" />
                   </span>
                 </span>
-                {!options?.hideCoverLikeButton && (
-                  <span
-                    aria-label={t<string>("resource.settings.card.likeButton")}
-                    className="resource-cover-action-button resource-cover-like rounded-medium bg-default text-default-foreground"
-                    role="img"
-                    title={t<string>("resource.settings.card.likeButton")}
-                  >
-                    <CoverLikeIcon />
-                  </span>
-                )}
               </div>
             </div>
           </div>

@@ -28,6 +28,7 @@ import { openMovePanel } from "@/stores/resourceMovePanel";
 import { getKnownMoveBlockReason } from "@/components/Resource/resourceMoveEligibility";
 import { useMoveReasonText } from "@/components/ResourceMovePanel/messages";
 import DeleteResourceConfirmContent from "@/components/Resource/components/DeleteResourceConfirmContent";
+import ReviewedResourceDeleteModal from "@/components/Resource/components/ReviewedResourceDeleteModal";
 import { EnhancementAdditionalItem } from "@/sdk/constants";
 import { PlaylistCollection } from "@/components/Playlist";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -106,6 +107,17 @@ const Operations = ({
   const showResourceMediaPlayer = () => openBrowserPlayer(resource);
 
   const handleDelete = () => {
+    if (!owner || owner.isLocal) {
+      createPortal(ReviewedResourceDeleteModal, {
+        ids: [resource.id],
+        onDeleted: (deletedIds: number[]) => {
+          onResourcesDeleted?.(deletedIds);
+        },
+      });
+
+      return;
+    }
+
     let deleteFiles = false;
 
     createPortal(Modal, {
