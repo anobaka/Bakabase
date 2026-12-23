@@ -201,7 +201,7 @@
 }
 
 .palette {
-  width: min(320px, calc(100vw - 48px));
+  width: min(440px, calc(100vw - 48px));
 }
 .searchBar {
   display: flex;
@@ -234,11 +234,28 @@
     color: var(--bk-accent);
     background: var(--bk-selected);
   }
-  span {
+  .resultText {
+    display: flex;
     flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .resultLabel {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .resultHint {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--bk-muted);
+    font-weight: 400;
   }
   small {
-    max-width: 45%;
+    max-width: 34%;
+    flex-shrink: 0;
     color: var(--bk-muted);
     font-size: 11px;
   }

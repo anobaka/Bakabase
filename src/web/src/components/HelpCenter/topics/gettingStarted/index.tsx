@@ -7,6 +7,7 @@ import {
   AiOutlineCloudDownload,
   AiOutlineFolderOpen,
   AiOutlineProfile,
+  AiOutlineRobot,
   AiOutlineSearch,
   AiOutlineSetting,
   AiOutlineSwap,
@@ -27,6 +28,13 @@ const k = (key: string) => `helpCenter.gettingStarted.${key}`;
  * "viewed again" from a settings row.
  */
 const capabilityCards = [
+  {
+    id: "aiMcp",
+    icon: <AiOutlineRobot className="text-lg" />,
+    titleKey: k("capability.aiMcp.title"),
+    descKey: k("capability.aiMcp.desc"),
+    tone: "violet",
+  },
   {
     id: "pathMark",
     icon: <AiOutlineFolderOpen className="text-lg" />,
@@ -85,16 +93,29 @@ const GettingStartedTopic = ({ onNavigate, onOpenTopic }: HelpTopicContentProps)
       <TopicHeadline introKey={k("intro")} titleKey={k("headline")} />
 
       <TopicFlow steps={firstSteps} titleKey={k("step.title")} />
-      {onNavigate && (
-        <Button
-          className="self-start"
-          intent="primary"
-          size="sm"
-          startContent={<AiOutlineFolderOpen />}
-          onPress={() => onNavigate(quickImportPath())}
-        >
-          {t("helpCenter.localResource.action.preview")}
-        </Button>
+      {(onNavigate || onOpenTopic) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {onNavigate && (
+            <Button
+              intent="primary"
+              size="sm"
+              startContent={<AiOutlineFolderOpen />}
+              onPress={() => onNavigate(quickImportPath())}
+            >
+              {t("helpCenter.localResource.action.preview")}
+            </Button>
+          )}
+          {onOpenTopic && (
+            <Button
+              intent="ghost"
+              size="sm"
+              startContent={<AiOutlineRobot />}
+              onPress={() => onOpenTopic({ topic: "aiMcp" })}
+            >
+              {t(k("action.exploreAiMcp"))}
+            </Button>
+          )}
+        </div>
       )}
       <LocalResourceQuestions onOpenTopic={onOpenTopic} />
 

@@ -8,6 +8,7 @@ import type { ComponentType, ReactNode } from "react";
  */
 export type HelpTopicId =
   | "gettingStarted"
+  | "aiMcp"
   | "localResourceHelp"
   | "pathMark"
   | "workflow"

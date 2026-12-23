@@ -9,12 +9,51 @@ import {
 } from "@/sdk/constants";
 
 export type ImportSample = { path: string; directory: boolean };
+export type SampleMediaCategory = "video" | "image" | "audio" | "archive";
 
-const videoExtensions = Object.keys(ExtensionMediaTypes).filter(
-  (ext) => ExtensionMediaTypes[ext] === MediaType.Video,
-);
+const archiveExtensions = [".zip", ".rar", ".7z", ".cbz", ".cbr", ".tar", ".gz"];
+const archiveExtensionSet = new Set(archiveExtensions);
 
-export function sampleRule(root: string, sample: ImportSample): MarkConfig | undefined {
+const categoryExtensions: Record<SampleMediaCategory, string[]> = {
+  video: Object.keys(ExtensionMediaTypes).filter(
+    (ext) => ExtensionMediaTypes[ext] === MediaType.Video,
+  ),
+  image: Object.keys(ExtensionMediaTypes).filter(
+    (ext) => ExtensionMediaTypes[ext] === MediaType.Image,
+  ),
+  audio: Object.keys(ExtensionMediaTypes).filter(
+    (ext) => ExtensionMediaTypes[ext] === MediaType.Audio,
+  ),
+  archive: archiveExtensions,
+};
+
+export function sampleExtension(sample?: ImportSample): string | undefined {
+  if (!sample || sample.directory) return undefined;
+  const normalized = sample.path.replace(/\\/g, "/").replace(/\/+$/, "");
+  const filename = normalized.slice(normalized.lastIndexOf("/") + 1);
+
+  return /\.[^.]+$/.exec(filename)?.[0].toLowerCase();
+}
+
+export function sampleMediaCategory(sample?: ImportSample): SampleMediaCategory | undefined {
+  const ext = sampleExtension(sample);
+
+  if (!ext) return undefined;
+  if (archiveExtensionSet.has(ext)) return "archive";
+  const mediaType = ExtensionMediaTypes[ext];
+
+  if (mediaType === MediaType.Video) return "video";
+  if (mediaType === MediaType.Image) return "image";
+  if (mediaType === MediaType.Audio) return "audio";
+
+  return undefined;
+}
+
+export function sampleRule(
+  root: string,
+  sample: ImportSample,
+  includeSameMediaType = true,
+): MarkConfig | undefined {
   // Drive letters and UNC shares are case-insensitive. Preserve distinct paths on Unix.
   const normalized = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "");
   const base = normalized(root);
@@ -26,14 +65,10 @@ export function sampleRule(root: string, sample: ImportSample): MarkConfig | und
 
   if (compare(path) !== compare(base) && !compare(path).startsWith(compare(base) + "/")) return;
   const layer = path.slice(base.length).split("/").filter(Boolean).length;
-  const filename = path.slice(path.lastIndexOf("/") + 1);
-  const extension = /\.[^.]+$/.exec(filename)?.[0].toLowerCase();
-  const extensions =
-    !sample.directory && extension
-      ? ExtensionMediaTypes[extension] === MediaType.Video
-        ? videoExtensions
-        : [extension]
-      : undefined;
+  const extension = sampleExtension(sample);
+  const category = sampleMediaCategory(sample);
+  const grouped = includeSameMediaType && category ? categoryExtensions[category] : undefined;
+  const extensions = !sample.directory && extension ? (grouped ?? [extension]) : undefined;
 
   return {
     matchMode: PathMatchMode.Layer,

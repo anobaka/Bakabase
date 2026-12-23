@@ -45,6 +45,13 @@ export type SummaryOperation = "acquisitionTaskSummaries" | "collectionMemoSumma
 const remoteOnlyOperations = {
   pathMarks: true,
   pathMarkStatus: true,
+  getCacheOverview: true,
+  deleteResourceCacheByMediaLibrary: true,
+  deleteUnassociatedResourceCache: true,
+  deleteAllResourceCache: true,
+  rebuildResourceCache: true,
+  clearTemporaryCache: true,
+  clearExpiredAiCache: true,
   acquisitionTaskSummaries: true,
   collectionMemoSummaries: true,
   summaryEditCapability: true,

@@ -17,6 +17,7 @@ import { ErrorBoundary } from "@/components/Error";
 import BApi from "@/sdk/BApi";
 import { buildLogger } from "@/components/utils";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
+import { useShowFloatingAssistant } from "@/core/floatingAssistantPreference";
 import { BakaUIProvider } from "@/components/bakaui-next";
 import { Modal } from "@/components/bakaui";
 import { UpdateRestartOverlay } from "@/components/UpdateRestart";
@@ -26,6 +27,7 @@ const log = buildLogger("BasicLayout");
 export default function BasicLayout({ children }: { children: React.ReactNode }) {
   const { t, i18n } = useTranslation();
   const { createPortal, isDarkMode } = useBakabaseContext();
+  const [showFloatingAssistant] = useShowFloatingAssistant();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -59,7 +61,7 @@ export default function BasicLayout({ children }: { children: React.ReactNode })
               order startupQueue defines (the dashboard's welcome takes part too). */}
           <NoticesGate />
           <WhatsNewGate />
-          <FloatingAssistantV2 />
+          {showFloatingAssistant && <FloatingAssistantV2 />}
           <ResourceMovePanelRoute />
           <PageNav />
           <div className={`${styles.main} pt-2 pb-2 pr-2`}>{children}</div>

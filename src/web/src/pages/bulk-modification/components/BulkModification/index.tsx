@@ -16,7 +16,7 @@ import Variables from "./Variables";
 import Processes from "./Processes";
 import ScopePreferences from "./ScopePreferences";
 
-import { Button, Modal } from "@/components/bakaui";
+import { Button, Input, Modal, Switch } from "@/components/bakaui";
 import { ResourceFilterController } from "@/components/ResourceFilter";
 import BApi from "@/sdk/BApi";
 import { trackAnalyticsEvent } from "@/services/Analytics";
@@ -95,12 +95,80 @@ const BlockConfigs: BlockConfig[] = [
   { key: "FinalStep", i18nKey: "bulkModification.block.finalStep", stepNumber: 6 },
 ];
 
+const ConfirmBulkDeleteBody = ({
+  count,
+  deleteFiles,
+  resourceIds,
+  onConfirmTextChange,
+  onPreviewResources,
+}: {
+  count: number;
+  deleteFiles: boolean;
+  resourceIds: number[];
+  onConfirmTextChange?: (text: string) => void;
+  onPreviewResources: () => void;
+}) => {
+  const { t } = useTranslation();
+  const [confirmText, setConfirmText] = useState("");
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div
+        className={
+          deleteFiles
+            ? "rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger"
+            : "rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning-700 dark:text-warning"
+        }
+      >
+        {deleteFiles
+          ? t<string>("bulkModification.confirm.deleteFilesWarning", { count })
+          : t<string>("bulkModification.confirm.deleteResourcesOnlyWarning", { count })}
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-default-500">
+          {t<string>("bulkModification.confirm.affectedCount", { count })}
+        </span>
+        {resourceIds.length > 0 && (
+          <Button size="sm" variant="flat" onPress={onPreviewResources}>
+            {t<string>("bulkModification.action.viewDeleteTargets", { count })}
+          </Button>
+        )}
+      </div>
+      {deleteFiles && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs text-default-600">
+            {t<string>("bulkModification.confirm.typeDeletePrompt", { phrase: "DELETE" })}
+          </p>
+          <Input
+            aria-label={t<string>("bulkModification.confirm.typeDeletePrompt", {
+              phrase: "DELETE",
+            })}
+            placeholder="DELETE"
+            size="sm"
+            value={confirmText}
+            onValueChange={(v) => {
+              setConfirmText(v);
+              onConfirmTextChange?.(v);
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+};
+
 const BulkModification = ({ bm, onChange }: Props) => {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
 
   const [calculatingDiffs, setCalculatingDiffs] = useState(false);
   const [filtering, setFiltering] = useState(false);
+  const [advancedMode, setAdvancedMode] = useState(
+    () => (bm.variables?.length ?? 0) > 0 || (bm.scopePreferenceConfigs?.length ?? 0) > 0,
+  );
+  const visibleBlocks = advancedMode
+    ? BlockConfigs
+    : BlockConfigs.filter((c) => c.key !== "Variables" && c.key !== "ScopePreferences");
 
   const reload = useCallback(async () => {
     const r = await BApi.bulkModification.getBulkModification(bm.id);
@@ -269,12 +337,49 @@ const BulkModification = ({ bm, onChange }: Props) => {
 
       case "Changes":
         if (bm.deleteResources) {
+          const targetCount = bm.filteredResourceIds?.length ?? 0;
+
           return (
-            <div className="text-sm text-default-400">
-              {bm.filteredResourceIds && bm.filteredResourceIds.length > 0
-                ? t<string>("bulkModification.diff.resourceWillBeDeleted") +
-                  ` (${bm.filteredResourceIds.length})`
-                : t<string>("bulkModification.tip.filters")}
+            <div className="flex flex-col gap-2">
+              {targetCount > 0 ? (
+                <>
+                  <div
+                    className={
+                      bm.deleteFiles
+                        ? "rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
+                        : "rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning-700 dark:text-warning"
+                    }
+                  >
+                    {bm.deleteFiles
+                      ? t<string>("bulkModification.diff.filesWillBeDeleted", {
+                          count: targetCount,
+                        })
+                      : t<string>("bulkModification.diff.resourcesOnlyWillBeDeleted", {
+                          count: targetCount,
+                        })}
+                  </div>
+                  <div>
+                    <Button
+                      color={bm.deleteFiles ? "danger" : "warning"}
+                      size="sm"
+                      variant="flat"
+                      onPress={() => {
+                        createPortal(ResourcesModal, {
+                          resourceIds: bm.filteredResourceIds!,
+                        });
+                      }}
+                    >
+                      {t<string>("bulkModification.action.viewDeleteTargets", {
+                        count: targetCount,
+                      })}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <div className="text-sm text-default-400">
+                  {t<string>("bulkModification.tip.filters")}
+                </div>
+              )}
             </div>
           );
         }
@@ -324,19 +429,74 @@ const BulkModification = ({ bm, onChange }: Props) => {
           </div>
         );
 
-      case "FinalStep":
+      case "FinalStep": {
+        const deleteTargetCount = bm.filteredResourceIds?.length ?? 0;
+
         return (
           <div className="flex items-center gap-2">
             <Button
-              color="primary"
+              color={bm.deleteResources ? "danger" : "primary"}
               isDisabled={
                 bm.deleteResources
-                  ? !bm.filteredResourceIds || bm.filteredResourceIds.length === 0
+                  ? deleteTargetCount === 0
                   : (!bm.scopePreferenceConfigs || bm.scopePreferenceConfigs.length === 0) &&
                     (!bm.processes || bm.processes.length === 0 || bm.resourceDiffCount === 0)
               }
               size="sm"
               onPress={() => {
+                if (bm.deleteResources) {
+                  let typedPhrase = "";
+
+                  createPortal(Modal, {
+                    defaultVisible: true,
+                    useNextActions: true,
+                    title: bm.deleteFiles
+                      ? t<string>("bulkModification.confirm.deleteFilesTitle", {
+                          count: deleteTargetCount,
+                        })
+                      : t<string>("bulkModification.confirm.deleteResourcesTitle", {
+                          count: deleteTargetCount,
+                        }),
+                    children: (
+                      <ConfirmBulkDeleteBody
+                        count={deleteTargetCount}
+                        deleteFiles={!!bm.deleteFiles}
+                        resourceIds={bm.filteredResourceIds ?? []}
+                        onConfirmTextChange={(text) => {
+                          typedPhrase = text;
+                        }}
+                        onPreviewResources={() => {
+                          createPortal(ResourcesModal, {
+                            resourceIds: bm.filteredResourceIds ?? [],
+                          });
+                        }}
+                      />
+                    ),
+                    footer: {
+                      actions: ["ok", "cancel"],
+                      okProps: {
+                        color: "danger",
+                        children: bm.deleteFiles
+                          ? t<string>("bulkModification.action.confirmDeleteFiles", {
+                              count: deleteTargetCount,
+                            })
+                          : t<string>("bulkModification.action.confirmDeleteResources", {
+                              count: deleteTargetCount,
+                            }),
+                      },
+                    },
+                    onOk: async () => {
+                      if (bm.deleteFiles && typedPhrase.trim().toUpperCase() !== "DELETE") {
+                        return false;
+                      }
+                      await BApi.bulkModification.applyBulkModification(bm.id);
+                      reload();
+                    },
+                  });
+
+                  return;
+                }
+
                 createPortal(Modal, {
                   defaultVisible: true,
                   title: t<string>("bulkModification.action.apply"),
@@ -348,7 +508,15 @@ const BulkModification = ({ bm, onChange }: Props) => {
                 });
               }}
             >
-              {t<string>("bulkModification.action.applyChanges")}
+              {bm.deleteResources
+                ? bm.deleteFiles
+                  ? t<string>("bulkModification.action.confirmDeleteFiles", {
+                      count: deleteTargetCount,
+                    })
+                  : t<string>("bulkModification.action.confirmDeleteResources", {
+                      count: deleteTargetCount,
+                    })
+                : t<string>("bulkModification.action.applyChanges")}
             </Button>
             {bm.appliedAt && !bm.deleteResources && (
               <Button
@@ -372,6 +540,7 @@ const BulkModification = ({ bm, onChange }: Props) => {
             )}
           </div>
         );
+      }
 
       default:
         return null;
@@ -379,8 +548,20 @@ const BulkModification = ({ bm, onChange }: Props) => {
   };
 
   return (
-    <div className="flex flex-col">
-      {BlockConfigs.map((config, i) => (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <span className="text-xs text-default-500">
+          {t<string>(
+            advancedMode
+              ? "bulkModification.mode.advancedHint"
+              : "bulkModification.mode.simpleHint",
+          )}
+        </span>
+        <Switch isSelected={advancedMode} size="sm" onValueChange={setAdvancedMode}>
+          <span className="text-xs">{t<string>("bulkModification.mode.advancedToggle")}</span>
+        </Switch>
+      </div>
+      {visibleBlocks.map((config, i) => (
         <div
           key={config.key}
           className="flex items-stretch gap-4 p-3 rounded-lg bg-default-50 hover:bg-default-100 transition-colors"
@@ -389,10 +570,10 @@ const BulkModification = ({ bm, onChange }: Props) => {
           <div className="flex flex-col items-center justify-between">
             {/* Step number at top */}
             <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-medium">
-              {config.stepNumber}
+              {i + 1}
             </div>
             {/* Arrow at bottom */}
-            {i < BlockConfigs.length - 1 && (
+            {i < visibleBlocks.length - 1 && (
               <AiOutlineArrowDown className="text-default-300 text-lg mt-2" />
             )}
           </div>

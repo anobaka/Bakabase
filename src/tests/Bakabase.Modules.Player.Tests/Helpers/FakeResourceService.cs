@@ -94,6 +94,8 @@ internal sealed class FakeResourceService : IResourceService
         => throw new NotImplementedException();
     public Task DeleteUnassociatedResourceCacheByCacheType(ResourceCacheType type)
         => throw new NotImplementedException();
+    public Task DeleteAllResourceCacheByCacheType(ResourceCacheType type)
+        => throw new NotImplementedException();
     public Task<ResourceFileSystemCache?> RefreshResourceCache(int resourceId, CancellationToken ct)
         => throw new NotImplementedException();
     public Task RefreshResourcesCache(IReadOnlyCollection<int> resourceIds, Func<int, string?, Task>? onProgress,

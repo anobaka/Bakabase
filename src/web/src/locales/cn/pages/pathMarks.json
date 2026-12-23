@@ -1,5 +1,13 @@
 {
   "pathMarks.title": "已配置规则",
+  "pathMarks.inline.allDevices": "全部设备",
+  "pathMarks.inline.editable": "可编辑",
+  "pathMarks.inline.searchPlaceholder": "跨设备搜索路径、媒体库、属性或设备…",
+  "pathMarks.inline.loadingDevice": "正在读取「{{name}}」的路径规则…",
+  "pathMarks.inline.noPathsOnDevice": "该设备还没有配置路径规则。",
+  "pathMarks.inline.selectPrompt": "点击左侧任意路径，查看或管理规则详情。",
+  "pathMarks.inline.remoteReadOnlyNote": "此目录属于「{{name}}」，当前可直接核对规则与路径状态；新增或修改规则需在该设备上操作。",
+  "pathMarks.inline.noMatchesAll": "没有匹配的路径规则，请尝试清空搜索或切换设备筛选。",
   "pathMarks.remote.deviceError": "无法加载可管理的设备。",
   "pathMarks.remote.loadError": "无法读取这台设备的路径标记，请检查连接后重试。",
   "pathMarks.remote.updateRequired": "请先更新这台设备上的 Bakabase，再查看它的路径标记。",

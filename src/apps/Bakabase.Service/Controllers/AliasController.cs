@@ -14,6 +14,7 @@ using Bootstrap.Extensions;
 using Bootstrap.Models.Constants;
 using Bootstrap.Models.ResponseModels;
 using Microsoft.AspNetCore.Mvc;
+using NPOI.SS.UserModel;
 using Swashbuckle.AspNetCore.Annotations;
 
 namespace Bakabase.Service.Controllers
@@ -86,9 +87,33 @@ namespace Bakabase.Service.Controllers
         [SwaggerOperation(OperationId = "ImportAliases")]
         public async Task<BaseResponse> Import(string path)
         {
-            var stream = System.IO.File.OpenRead(path);
-            var rawData = CsvUtils.ReadAllLines(stream);
-            var data = rawData.Where(t => t.Any()).Select(t => t.Distinct().ToArray()).ToList();
+            if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path))
+            {
+                return BaseResponseBuilder.BuildBadRequest("File does not exist.");
+            }
+
+            IEnumerable<string[]> rawData;
+            using (var stream = System.IO.File.OpenRead(path))
+            {
+                var ext = Path.GetExtension(path);
+                if (ext.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) ||
+                    ext.Equals(".xls", StringComparison.OrdinalIgnoreCase))
+                {
+                    rawData = ReadExcelLines(stream);
+                }
+                else
+                {
+                    rawData = CsvUtils.ReadAllLines(stream);
+                }
+            }
+
+            var data = rawData
+                .Select(row => row.Select(cell => cell?.Trim() ?? string.Empty)
+                    .Where(cell => cell.IsNotEmpty())
+                    .Distinct()
+                    .ToArray())
+                .Where(row => row.Length > 0)
+                .ToList();
             var uniques = new Dictionary<string, int>();
             var duplicates = new HashSet<string>();
             for (var i = 0; i < data.Count; i++)
@@ -111,6 +136,45 @@ namespace Bakabase.Service.Controllers
             await aliasService.MergeGroups(data.ToArray());
 
             return BaseResponseBuilder.Ok;
+        }
+
+        private static List<string[]> ReadExcelLines(Stream stream)
+        {
+            var rows = new List<string[]>();
+            using var workbook = WorkbookFactory.Create(stream);
+            if (workbook.NumberOfSheets == 0)
+            {
+                return rows;
+            }
+
+            var sheet = workbook.GetSheetAt(0);
+            var formatter = new DataFormatter();
+            for (var r = sheet.FirstRowNum; r <= sheet.LastRowNum; r++)
+            {
+                var row = sheet.GetRow(r);
+                if (row == null || row.LastCellNum <= 0)
+                {
+                    continue;
+                }
+
+                var cells = new List<string>();
+                for (var c = 0; c < row.LastCellNum; c++)
+                {
+                    var cell = row.GetCell(c);
+                    var value = cell == null ? string.Empty : formatter.FormatCellValue(cell)?.Trim() ?? string.Empty;
+                    if (!string.IsNullOrEmpty(value))
+                    {
+                        cells.Add(value);
+                    }
+                }
+
+                if (cells.Count > 0)
+                {
+                    rows.Add(cells.ToArray());
+                }
+            }
+
+            return rows;
         }
     }
 }

@@ -1513,6 +1513,21 @@ export interface BakabaseAbstractionsModelsViewAppNotificationMessageViewModel {
 export interface BakabaseAbstractionsModelsViewCacheOverviewViewModel {
   mediaLibraryCaches: BakabaseAbstractionsModelsViewCacheOverviewViewModelMediaLibraryCacheViewModel[];
   unassociatedCaches?: BakabaseAbstractionsModelsViewCacheOverviewViewModelUnassociatedCacheViewModel;
+  /** @format int32 */
+  totalResourceCount: number;
+  totalResourceCacheCountMap: Record<string, number>;
+  disableCoverCache: boolean;
+  disablePlayableFileCache: boolean;
+  aiCache?: BakabaseAbstractionsModelsViewCacheOverviewViewModelAiCacheSummaryViewModel;
+  storage?: BakabaseAbstractionsModelsViewCacheOverviewViewModelStorageSummaryViewModel;
+}
+
+export interface BakabaseAbstractionsModelsViewCacheOverviewViewModelAiCacheSummaryViewModel {
+  enabled: boolean;
+  /** @format int32 */
+  totalCount: number;
+  /** @format int32 */
+  expiredCount: number;
 }
 
 export interface BakabaseAbstractionsModelsViewCacheOverviewViewModelMediaLibraryCacheViewModel {
@@ -1522,6 +1537,29 @@ export interface BakabaseAbstractionsModelsViewCacheOverviewViewModelMediaLibrar
   resourceCacheCountMap: Record<string, number>;
   /** @format int32 */
   resourceCount: number;
+}
+
+export interface BakabaseAbstractionsModelsViewCacheOverviewViewModelStorageSummaryViewModel {
+  /** @format int64 */
+  coverBytes: number;
+  /** @format int64 */
+  coverFileCount: number;
+  /** @format int64 */
+  temporaryBytes: number;
+  /** @format int64 */
+  temporaryFileCount: number;
+  /** @format int64 */
+  enhancerBytes: number;
+  /** @format int64 */
+  browserBytes: number;
+  /** @format int64 */
+  federationBytes: number;
+  /** @format int64 */
+  totalAppDataBytes: number;
+  /** @format date-time */
+  scannedAt?: string;
+  fromCache: boolean;
+  partial: boolean;
 }
 
 export interface BakabaseAbstractionsModelsViewCacheOverviewViewModelUnassociatedCacheViewModel {
@@ -1710,6 +1748,13 @@ export interface BakabaseAbstractionsModelsViewResourceMovePreviewViewModelMarkE
   fixedValue?: string;
   isDynamic: boolean;
   mediaLibraryName?: string;
+}
+
+export interface BakabaseAbstractionsModelsViewTemporaryCacheClearResultViewModel {
+  /** @format int32 */
+  deletedFileCount: number;
+  /** @format int64 */
+  freedBytes: number;
 }
 
 export interface BakabaseAbstractionsModelsViewThirdPartyContentTrackerDailyHistoryDayViewModel {
@@ -14047,6 +14092,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstract
   data?: BakabaseAbstractionsModelsViewResourceMovePreviewViewModel;
 }
 
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewTemporaryCacheClearResultViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseAbstractionsModelsViewTemporaryCacheClearResultViewModel;
+}
+
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewThirdPartyContentTrackerDailyHistoryViewModel {
   /** @format int32 */
   code: number;
@@ -25914,13 +25966,20 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      * @name GetCacheOverview
      * @request GET:/cache
      */
-    getCacheOverview: (params: RequestParams = {}) =>
+    getCacheOverview: (
+      query?: {
+        /** @default false */
+        forceStorageRefresh?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
       this.request<
         BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewCacheOverviewViewModel,
         any
       >({
         path: `/cache`,
         method: "GET",
+        query: query,
         format: "json",
         ...params,
       }),
@@ -25929,9 +25988,24 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      * @description Build URL for getCacheOverview
      * @name getCacheOverviewUrl
      */
-    getCacheOverviewUrl: () => {
+    getCacheOverviewUrl: (query?: {
+        /** @default false */
+        forceStorageRefresh?: boolean;
+      }) => {
       const baseUrl = this.baseUrl || "";
       let path = `/cache`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
 
       return baseUrl + path;
     },
@@ -26010,6 +26084,105 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
         format: "json",
         ...params,
       }),
+
+    /**
+     * No description
+     *
+     * @tags Cache
+     * @name DeleteAllResourceCacheByCacheType
+     * @request DELETE:/cache/type/{type}
+     */
+    deleteAllResourceCacheByCacheType: (
+      type: BakabaseAbstractionsModelsDomainConstantsResourceCacheType,
+      params: RequestParams = {},
+    ) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/cache/type/${type}`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Cache
+     * @name RebuildResourceCache
+     * @request POST:/cache/rebuild
+     */
+    rebuildResourceCache: (params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/cache/rebuild`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for rebuildResourceCache
+     * @name rebuildResourceCacheUrl
+     */
+    rebuildResourceCacheUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/cache/rebuild`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Cache
+     * @name ClearTemporaryCache
+     * @request DELETE:/cache/temporary
+     */
+    clearTemporaryCache: (params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsViewTemporaryCacheClearResultViewModel,
+        any
+      >({
+        path: `/cache/temporary`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for clearTemporaryCache
+     * @name clearTemporaryCacheUrl
+     */
+    clearTemporaryCacheUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/cache/temporary`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Cache
+     * @name ClearExpiredAiCache
+     * @request DELETE:/cache/ai/expired
+     */
+    clearExpiredAiCache: (params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/cache/ai/expired`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for clearExpiredAiCache
+     * @name clearExpiredAiCacheUrl
+     */
+    clearExpiredAiCacheUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/cache/ai/expired`;
+
+      return baseUrl + path;
+    },
 
     /**
      * No description

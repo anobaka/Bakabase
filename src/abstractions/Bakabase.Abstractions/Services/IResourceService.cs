@@ -123,6 +123,7 @@ public interface IResourceService
     Task DeleteResourceCacheByMediaLibraryIdAndCacheType(int mediaLibraryId, ResourceCacheType type);
     Task DeleteResourceCacheByResourceIdsAndCacheType(IEnumerable<int> resourceIds, ResourceCacheType type);
     Task DeleteUnassociatedResourceCacheByCacheType(ResourceCacheType type);
+    Task DeleteAllResourceCacheByCacheType(ResourceCacheType type);
 
     /// <summary>
     /// Clears cache for a resource and rebuilds it, respecting individual cache toggles.

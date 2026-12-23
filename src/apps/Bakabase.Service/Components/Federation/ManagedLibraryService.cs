@@ -93,9 +93,13 @@ public sealed class ManagedLibraryService(IManagedServerService managed, INodeId
         if (ManagedSummaryEdits.IsEdit(request.Operation) && source.SummaryEditorVersion != ManagedSummaryEdits.ServerVersion)
             throw new FederationAccessException("ManagedSummaryVersionMismatch", 409,
                 "Editing requires an online paired source running the same server version.");
+        // Operational cache maintenance never modifies user metadata; exempt it from the
+        // blocking metadata refresh barrier so bulk cache cleanup cannot cause 503 reads.
         var mutation = operation.Method != HttpMethod.Get && operation.Method != HttpMethod.Head &&
             request.Operation is not ("previewCustomPropertyTypeConversion" or "previewCollectionRule" or "findDataCardByIdentity" or
-                "resourceSearch" or "resourceMappings" or "propertyValueResourceCounts");
+                "resourceSearch" or "resourceMappings" or "propertyValueResourceCounts" or
+                "deleteResourceCacheByMediaLibrary" or "deleteUnassociatedResourceCache" or "deleteAllResourceCache" or
+                "rebuildResourceCache" or "clearTemporaryCache" or "clearExpiredAiCache");
         await using var write = replicas != null && mutation
             ? await replicas.BeginWriteAsync(serverId, request.LibraryEpoch, ct, ManagedSummaryEdits.IsEdit(request.Operation)) : null;
         var response = await SendAsync(serverId, operation.Method, operation.Path, operation.Json, ct);
@@ -103,6 +107,10 @@ public sealed class ManagedLibraryService(IManagedServerService managed, INodeId
             (response.StatusCode == 404 || response.StatusCode == 200 && response.ContentType != "application/json"))
             throw new FederationAccessException("ManagementUpdateRequired", 409,
                 "Update the managed device to view its saved rules.");
+        if (request.Operation is "deleteAllResourceCache" or "rebuildResourceCache" or "clearTemporaryCache" or "clearExpiredAiCache" &&
+            (response.StatusCode == 404 || response.StatusCode == 200 && response.ContentType != "application/json"))
+            throw new FederationAccessException("ManagementUpdateRequired", 409,
+                "Update the managed device to use this cache action.");
         if (write != null && response.StatusCode is >= 200 and < 300)
         {
             // Preserve the owner's outcome. Only the next metadata read retries synchronization,

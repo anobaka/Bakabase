@@ -68,13 +68,14 @@ vi.mock("@/components/bakaui", () => ({
       {children}
     </button>
   ),
-  Input: ({ label, onValueChange, value, defaultValue, type, className }: any) => (
+  Input: ({ label, onValueChange, onBlur, value, defaultValue, type, className }: any) => (
     <input
       aria-label={label ?? "parallelism"}
       className={className}
       defaultValue={defaultValue}
       type={type}
       value={value}
+      onBlur={onBlur}
       onChange={(event) => onValueChange(event.target.value)}
     />
   ),
@@ -140,10 +141,14 @@ describe("configuration network and advanced groups", () => {
     const input = screen.getByRole("spinbutton");
 
     fireEvent.change(input, { target: { value: "12" } });
+    expect(applyPatches).toHaveBeenCalledTimes(1);
+    fireEvent.blur(input);
     expect(applyPatches).toHaveBeenCalledWith(patchApp, { maxParallelism: 12 });
     fireEvent.change(input, { target: { value: "0" } });
+    fireEvent.blur(input);
     expect(applyPatches).toHaveBeenCalledTimes(2);
     fireEvent.change(input, { target: { value: "" } });
+    fireEvent.blur(input);
     expect(applyPatches).toHaveBeenCalledWith(patchApp, { maxParallelism: undefined });
     expect(patchNetwork).not.toHaveBeenCalled();
   });
@@ -207,6 +212,8 @@ describe("configuration network and advanced groups", () => {
     expect(errorToast).toHaveBeenCalledWith("common.error.invalidData");
     expect(patchNetwork).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "common.action.delete" }));
+    expect(patchNetwork).not.toHaveBeenCalled();
+    await portal.mock.calls.at(-1)![1].onOk();
     expect(patchNetwork).toHaveBeenCalledWith({
       customProxies: [],
       proxy: { mode: 0, customProxyId: undefined },
@@ -229,6 +236,8 @@ describe("configuration network and advanced groups", () => {
     };
     render(<Others applyPatches={applyPatches} group="network" />);
     fireEvent.click(screen.getByRole("button", { name: "common.action.delete" }));
+    expect(patchNetwork).not.toHaveBeenCalled();
+    await portal.mock.calls.at(-1)![1].onOk();
     expect(patchNetwork).toHaveBeenCalledWith({
       customProxies: [],
       proxy: { mode: 0, customProxyId: undefined },

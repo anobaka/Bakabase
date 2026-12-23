@@ -90,6 +90,7 @@ const BrandLink: React.FC<BrandProps> = ({ collapsed, isDarkMode }) => (
   <Link
     aria-label="Bakabase"
     className="bk-nav-brand block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+    title="Bakabase"
     to="/"
   >
     <BakabaseLogo

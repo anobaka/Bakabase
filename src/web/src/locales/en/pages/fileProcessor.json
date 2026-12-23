@@ -1,6 +1,7 @@
 {
-  "fileProcessor.action.bulkDecompression": "Bulk decompression all decompressed files in current folder",
-  "fileProcessor.tip.operationsAfterPlay": "Usually this will work fine if you are categorizing files.",
+  "fileProcessor.page.description": "Rename, extract, and organize files directly on disk (modifies original files immediately).",
+  "fileProcessor.action.bulkDecompression": "Bulk extract all archives in the current folder",
+  "fileProcessor.tip.operationsAfterPlay": "When enabled, playing the first file in a folder opens a quick move/delete dialog for fast sorting.",
   "fileProcessor.label.showOperationsAfterPlay": "Show operations after playing first file",
   "fileProcessor.modal.afterFirstPlayTitle": "We noticed that you played the first file in this path. Would you like to proceed with the following actions?",
   "fileProcessor.label.currentPath": "Current Path",
@@ -57,5 +58,5 @@
   "fileProcessor.ai.opType.CreateDirectory": "Create Directory",
   "FileNameModifier.Title": "File name modifier",
   "fileProcessor.action.bulkDecompression.short": "Bulk extract",
-  "fileProcessor.label.showOperationsAfterPlay.short": "Actions after playback"
+  "fileProcessor.label.showOperationsAfterPlay.short": "Prompt to sort after playback"
 }

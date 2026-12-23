@@ -1,4 +1,8 @@
 {
+  "acquisition.page.orientation": "用于直链、磁力 BT、网盘等资源的下载与自动整理入库。",
+  "acquisition.page.switchToSiteDownloader": "需要登录 Pixiv / ExHentai 等站点账号抓取？前往「站点下载」→",
+  "acquisition.toolbar.moreTools": "更多工具",
+  "acquisition.toolbar.advancedFilters": "高级筛选",
   "acquisition.synced.renameDraft": "重命名草稿",
   "acquisition.synced.renameFailed": "重命名失败，请刷新后重试。",
   "acquisition.synced.renamePending": "已保存到来源设备，正在等待同步。",

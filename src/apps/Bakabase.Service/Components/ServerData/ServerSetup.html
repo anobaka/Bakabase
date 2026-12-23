@@ -760,7 +760,7 @@
     setBusy(true); el('error').hidden = true;
     try {
       clearTimeout(draftTimer); ++draftRevision; draftReady = false; await draftChain;
-      const result = await api('/setup/apply',validated);
+      const result = await api('/setup/apply',{...validated,language:lang});
       if (!result.monitorToken) throw new Error('setup.error.submitted');
       try { sessionStorage.setItem('bakabase.import.monitorToken',result.monitorToken); sessionStorage.setItem('bakabase.import.monitorLanguage',lang); } catch {}
       // Desktop supervision may live on a separate loopback port from the closing app.

@@ -44,7 +44,6 @@ vi.mock("@/sdk/BApi", async (original) => {
   };
 });
 vi.mock("@/components/HelpCenter", () => ({ HelpCenterButton: () => null }));
-vi.mock("@/components/Chips/BetaChip", () => ({ default: () => null }));
 vi.mock("@/pages/path-mark-config/hooks/usePathMarks", () => ({ default: mocks.local }));
 vi.mock("@/pages/path-mark-config/hooks/usePathMarkExplorer", () => ({
   usePathMarkExplorer: () => ({}),
@@ -120,8 +119,9 @@ const ui = () => (
     </BakaUIProvider>
   </MemoryRouter>
 );
-const tab = (name: RegExp) => screen.getByRole("button", { name });
+const button = (name: RegExp) => screen.getByRole("button", { name });
 const path = "D:/Media/Art";
+const localPath = "/Local/Anime";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -142,17 +142,14 @@ beforeEach(() => {
     addEventListener() {},
     removeEventListener() {},
   }));
-  for (const name of ["clientWidth", "clientHeight", "offsetWidth", "offsetHeight"] as const)
-    vi.spyOn(HTMLElement.prototype, name, "get").mockReturnValue(
-      name.endsWith("Width") ? 1100 : 500,
-    );
   mocks.local.mockReturnValue({
-    allMarks: [],
+    allMarks: [mark(99, localPath)],
     pathErrorsMap: new Map(),
-    getGroupedMarks: () => [],
+    getGroupedMarks: () => [{ path: localPath, marks: [mark(99, localPath)], exists: true }],
+    loadAllMarks: vi.fn().mockResolvedValue(undefined),
     loading: false,
   });
-  bind(a, b);
+  bind(a);
 });
 afterEach(() => {
   cleanup();
@@ -160,7 +157,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("loads only the chosen owner and checks a path by mark ID only after a user request", async () => {
+it("displays local and remote devices inline without hiding local controls, and checks remote paths on demand", async () => {
   const user = userEvent.setup();
 
   mocks.fetch
@@ -177,15 +174,16 @@ it("loads only the chosen owner and checks a path by mark ID only after a user r
       ]),
     )
     .mockResolvedValueOnce(reply({ libraryEpoch: a.libraryEpoch, id: 1, path, exists: false }));
-  render(ui());
-  expect(screen.getByText("Local sync")).toBeVisible();
-  expect(mocks.fetch).not.toHaveBeenCalled();
-  await user.click(tab(/MediaA/));
-  const row = await screen.findByText(path);
 
-  expect(screen.queryByText("Local sync")).toBeNull();
-  expect(screen.queryByText("Local settings")).toBeNull();
-  expect(screen.queryByText("pathMarks.action.configureMarks")).toBeNull();
+  render(ui());
+
+  // Both local controls and local path stay visible alongside remote MediaA inline.
+  expect(screen.getByText("Local sync")).toBeVisible();
+  expect(screen.getByText("Local settings")).toBeVisible();
+  expect(screen.getAllByText(localPath).length).toBeGreaterThan(0);
+
+  const remoteRow = await screen.findByText(path);
+
   expect(mocks.fetch).toHaveBeenCalledTimes(2);
   expect(request(0)).toEqual({
     operation: "pathMarks",
@@ -194,94 +192,86 @@ it("loads only the chosen owner and checks a path by mark ID only after a user r
   });
   expect(request(1).query.afterId).toEqual(["1"]);
   expect(mocks.fetch.mock.calls[0][0]).toContain("/management/MediaA/request");
-  await user.click(row);
+
+  await user.click(remoteRow);
   const inspector = within(screen.getByRole("complementary"));
 
+  expect(inspector.getByText("pathMarks.remote.readOnly")).toBeVisible();
   expect(inspector.getByText("common.label.resource")).toBeVisible();
   expect(inspector.getByText(/Artist/)).toBeVisible();
   expect(inspector.getByText(/Photos/)).toBeVisible();
   expect(inspector.getByText("Portraits")).toBeVisible();
   expect(inspector.getByText("Sync unavailable")).toBeVisible();
-  expect(inspector.queryByText("common.action.edit")).toBeNull();
+  expect(inspector.queryByText("pathMarks.tip.deleteAllMarksOnThisPath")).toBeNull();
   expect(mocks.fetch).toHaveBeenCalledTimes(2);
+
+  // Path status check fires only when the user clicks the button.
   await user.click(inspector.getByText("pathMarks.remote.check"));
   expect(await inspector.findByText("pathMarks.remote.missing")).toBeVisible();
   expect(request(2)).toEqual({ operation: "pathMarkStatus", id: 1, libraryEpoch: a.libraryEpoch });
-  fireEvent.drop(row, { dataTransfer: { getData: () => '["/local"]' } });
-  fireEvent.doubleClick(row);
-  fireEvent.contextMenu(row);
-  fireEvent.keyDown(row, { key: "Delete" });
+
+  // File interactions on remote rows remain blocked and never call local filesystem APIs.
+  fireEvent.drop(remoteRow, { dataTransfer: { getData: () => '["/local"]' } });
+  fireEvent.doubleClick(remoteRow);
+  fireEvent.contextMenu(remoteRow);
+  fireEvent.keyDown(remoteRow, { key: "Delete" });
   expect(mocks.filesystem).not.toHaveBeenCalled();
   expect(mocks.fetch).toHaveBeenCalledTimes(3);
-  await user.click(tab(/federation.thisDevice/));
-  expect(screen.getByText("Local sync")).toBeVisible();
-  expect(screen.queryByText(path)).toBeNull();
 });
 
-it("aborts superseded pages and does not relaunch a read on a metadata tick", async () => {
+it("does not refetch on device rename, aborts superseded reads on epoch change, and drops revoked devices", async () => {
   let finish!: (response: Response) => void;
 
-  mocks.fetch
-    .mockReturnValueOnce(
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-    )
-    .mockResolvedValueOnce(page(b, []));
+  mocks.fetch.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
   const view = render(ui());
 
-  fireEvent.click(tab(/MediaA/));
   await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(1));
-  fireEvent.click(tab(/MediaB/));
-  expect(await screen.findByText("pathMarks.empty.noPathMarks")).toBeVisible();
+
+  // Renaming the device must not trigger a refetch.
+  bind({ ...a, name: "Renamed" });
+  view.rerender(ui());
+  expect(mocks.fetch).toHaveBeenCalledTimes(1);
+
+  // Replacing library epoch aborts the previous in-flight request and starts a new read for the new epoch.
+  mocks.fetch.mockResolvedValueOnce(page({ ...a, libraryEpoch: "replacement" }, [mark(7, path)]));
+  bind({ ...a, libraryEpoch: "replacement" });
+  view.rerender(ui());
   expect(mocks.fetch.mock.calls[0][1].signal.aborted).toBe(true);
-  await act(async () => finish(page(a, [mark(1, path)], 1)));
-  expect(screen.queryByText(path)).toBeNull();
-  bind(a, { ...b, name: "Renamed" });
-  view.rerender(ui());
-  expect(mocks.fetch).toHaveBeenCalledTimes(2);
-  bind(a, { ...b, libraryEpoch: "replacement" });
-  view.rerender(ui());
-  expect(screen.getByText("management.error.sourceRemoved")).toBeVisible();
-  expect(screen.queryByText("Local sync")).toBeNull();
-  expect(mocks.fetch).toHaveBeenCalledTimes(2);
-});
+  await act(async () => finish(page(a, [mark(1, "/Stale")], 1)));
+  expect(screen.queryByText("/Stale")).toBeNull();
+  expect((await screen.findAllByText(path)).length).toBeGreaterThan(0);
 
-it("supports retry and distinguishes offline, incompatible, and empty sources", async () => {
-  bind({ ...a, available: false }, b);
-  mocks.fetch
-    .mockResolvedValueOnce(new Response('{"code":"ManagementUpdateRequired"}', { status: 409 }))
-    .mockResolvedValueOnce(page(b, []));
-  render(ui());
-  fireEvent.click(tab(/MediaA/));
-  expect(screen.getByText("federation.error.ManagedSourceUnavailable")).toBeVisible();
-  expect(mocks.fetch).not.toHaveBeenCalled();
-  fireEvent.click(tab(/MediaB/));
-  await screen.findByText("pathMarks.remote.updateRequired");
-  fireEvent.click(tab(/common.action.retry/));
-  expect(await screen.findByText("pathMarks.empty.noPathMarks")).toBeVisible();
-  expect(mocks.refresh).toHaveBeenCalled();
-});
-
-it("binds the first reported epoch on reconnect and drops a revoked device's results", async () => {
-  bind({ ...a, available: false, libraryEpoch: "" });
-  mocks.fetch.mockResolvedValueOnce(page(a, [mark(1, path)]));
-  const view = render(ui());
-
-  fireEvent.click(tab(/MediaA/));
-  expect(screen.getByRole("alert")).toHaveTextContent("federation.error.ManagedSourceUnavailable");
-  expect(mocks.fetch).not.toHaveBeenCalled();
-  bind(a);
-  view.rerender(ui());
-  await screen.findByText(path);
-  bind({ ...a, available: false, errorCode: "ManagedSourceDenied" });
+  // Revoking the device immediately drops its rules and displays an inline warning banner.
+  bind({ ...a, libraryEpoch: "replacement", available: false, errorCode: "ManagedSourceDenied" });
   view.rerender(ui());
   expect(screen.queryByText(path)).toBeNull();
   expect(screen.getByRole("alert")).toHaveTextContent("federation.error.ManagedSourceDenied");
-  expect(mocks.fetch).toHaveBeenCalledTimes(1);
 });
 
-it("searches the entire tree and keeps the filter available when no rule matches", async () => {
+it("shows inline banners for offline or incompatible devices without blocking local paths and supports retry", async () => {
+  bind({ ...a, available: false }, b);
+  mocks.fetch
+    .mockResolvedValueOnce(new Response('{"code":"ManagementUpdateRequired"}', { status: 409 }))
+    .mockResolvedValueOnce(page(b, [mark(10, path)]));
+
+  render(ui());
+
+  expect(screen.getAllByText(localPath).length).toBeGreaterThan(0);
+  expect(screen.getByText("federation.error.ManagedSourceUnavailable")).toBeVisible();
+  expect(await screen.findByText("pathMarks.remote.updateRequired")).toBeVisible();
+
+  const retryButtons = screen.getAllByRole("button", { name: "common.action.retry" });
+
+  fireEvent.click(retryButtons[0]);
+  expect((await screen.findAllByText(path)).length).toBeGreaterThan(0);
+  expect(mocks.refresh).toHaveBeenCalled();
+});
+
+it("searches across local and remote devices inline and filters by device", async () => {
   const user = userEvent.setup();
 
   mocks.fetch.mockResolvedValueOnce(
@@ -294,37 +284,36 @@ it("searches the entire tree and keeps the filter available when no rule matches
       },
     ]),
   );
-  const key = "bakabase-file-explorer:virtual:view";
-
-  localStorage.setItem(key, JSON.stringify({ view: "grid", size: 180 }));
-  const original = localStorage.getItem(key);
 
   render(ui());
-  await user.click(tab(/MediaA/));
-  await screen.findByText("Paris");
+  await screen.findByText(path + "/Paris");
+
   const input = screen.getByLabelText("pathMarks.remote.search");
 
-  fireEvent.change(input, { target: { value: "unknown-name" } });
-  await screen.findByText("pathMarks.remote.noMatches");
-  expect(input).toBeVisible();
   fireEvent.change(input, { target: { value: "artist" } });
-  await screen.findByText(path + "/Paris");
-  expect(screen.queryByText("Notes")).toBeNull();
+  expect(screen.getAllByText(path + "/Paris").length).toBeGreaterThan(0);
+  expect(screen.queryByText(localPath)).toBeNull();
+  expect(screen.queryByText(path + "/Notes")).toBeNull();
+
   fireEvent.change(input, { target: { value: "ARCHIVE" } });
-  await screen.findByText(path + "/Notes");
+  expect(screen.getAllByText(path + "/Notes").length).toBeGreaterThan(0);
+
+  fireEvent.change(input, { target: { value: "unknown-name" } });
+  expect(await screen.findByText("pathMarks.inline.noMatchesAll")).toBeVisible();
+
   fireEvent.change(input, { target: { value: "" } });
-  await screen.findByText("Paris");
-  await user.click(tab(/fileExplorer.view.choose/));
-  await user.click(
-    await screen.findByRole("menuitemradio", { name: "fileExplorer.view.thumbnails" }),
-  );
-  await user.click(tab(/federation.thisDevice/));
-  expect(localStorage.getItem(key)).toBe(original);
-  expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  await screen.findByText(path + "/Paris");
+
+  // Filter strictly to local device hides remote entries without clearing remote cache.
+  const deviceFilterBar = within(screen.getByRole("group", { name: "management.deviceFilter" }));
+
+  await user.click(deviceFilterBar.getByRole("button", { name: /federation\.thisDevice/ }));
+  expect(screen.queryByText(path + "/Paris")).toBeNull();
+  expect(screen.getAllByText(localPath).length).toBeGreaterThan(0);
   expect(mocks.filesystem).not.toHaveBeenCalled();
 });
 
-it("renders IDs first, then resolves extension group names only through the selected owner", async () => {
+it("resolves extension group names lazily only through the selected remote owner", async () => {
   const feature = {
     ...mark(1, path),
     configJson: JSON.stringify({
@@ -342,8 +331,8 @@ it("renders IDs first, then resolves extension group names only through the sele
       finish = resolve;
     }),
   );
+
   render(ui());
-  fireEvent.click(tab(/MediaA/));
   fireEvent.click(await screen.findByText(path));
   await screen.findByText("#123");
   expect(mocks.sdk).toHaveBeenCalledWith(

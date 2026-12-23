@@ -334,7 +334,7 @@ describe("dashboard recent resources", () => {
     await render();
     expect(host.textContent).toContain("dashboard.empty.noResources");
     await click(button("dashboard.action.addResources"));
-    expect(mocks.navigate).toHaveBeenLastCalledWith("/path-mark-config");
+    expect(mocks.navigate).toHaveBeenLastCalledWith("/path-mark-config?quick=1");
     await click(tab("recentlyPlayed"));
     expect(host.textContent).toContain("dashboard.empty.noPlayHistory");
     expect(button("dashboard.action.addResources")).toBeUndefined();

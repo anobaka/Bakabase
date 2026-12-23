@@ -153,14 +153,33 @@ const CustomPropertyPage = () => {
   };
   const deleteProperty = (property: OwnedCatalogItem<IProperty>) => {
     if (!canEditCatalogItem(property)) return;
+    const valueCount = property.valueCount ?? 0;
+
     createPortal(Modal, {
       defaultVisible: true,
       useNextActions: true,
       title: t<string>("customProperty.confirm.deleteTitle", { name: property.name }),
-      children: t<string>("customProperty.confirm.deleteDescription"),
+      children: (
+        <div className="flex flex-col gap-2">
+          {valueCount > 0 && (
+            <div className="rounded-lg border border-danger/35 bg-danger/10 p-3 text-sm text-danger">
+              {t<string>("customProperty.confirm.deleteWithValues", { count: valueCount })}
+            </div>
+          )}
+          <p className="text-sm text-default-600">
+            {t<string>("customProperty.confirm.deleteDescription")}
+          </p>
+        </div>
+      ),
       footer: {
         actions: ["ok", "cancel"],
-        okProps: { color: "danger", children: t<string>("common.action.delete") },
+        okProps: {
+          color: "danger",
+          children:
+            valueCount > 0
+              ? t<string>("customProperty.action.confirmDeleteWithValues", { count: valueCount })
+              : t<string>("common.action.delete"),
+        },
         cancelProps: { children: t<string>("common.action.cancel") },
       },
       onOk: async () => {

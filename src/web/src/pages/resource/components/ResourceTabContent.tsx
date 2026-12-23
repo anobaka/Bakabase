@@ -56,6 +56,8 @@ import {
 } from "@/stores/resourceEntities";
 import BusinessConstants from "@/components/BusinessConstants";
 import { Button, Card, CardBody, Link, Pagination, Spinner } from "@/components/bakaui";
+import { quickImportPath } from "@/pages/path-mark-config/quickImport/routes";
+import { hasActiveSearchCriteria } from "@/pages/resource/utils/searchSummary";
 import { useResourceSearch } from "@/hooks/useResourceSearch";
 import PageLoading from "@/components/PageLoading";
 import { PageLoadError } from "@/hooks/usePageLoad";
@@ -1536,7 +1538,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
             <p className="max-w-lg px-6 py-10 text-center text-sm text-default-500" role="status">
               {t("management.metadata.partialHelp")}
             </p>
-          ) : (
+          ) : hasActiveSearchCriteria(searchForm) ? (
             <Card className="w-full max-w-lg">
               <CardBody className="gap-3 p-6">
                 <div className="flex items-center gap-3">
@@ -1545,8 +1547,30 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
                 </div>
                 <p className="text-sm text-default-500">{t("resource.empty.checkCriteriaDesc")}</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button size="sm" variant="flat" onPress={() => search({ page: 1 }, "replace", true)}>
+                  <Button
+                    color="primary"
+                    size="sm"
+                    onPress={() => search({ page: 1 }, "replace", true)}
+                  >
                     {t("resource.empty.resetCriteria")}
+                  </Button>
+                  <Button as={Link} href={`#${quickImportPath()}`} size="sm" variant="flat">
+                    {t("resource.empty.quickAddFolder")}
+                  </Button>
+                </div>
+              </CardBody>
+            </Card>
+          ) : (
+            <Card className="w-full max-w-lg">
+              <CardBody className="gap-3 p-6">
+                <div className="flex items-center gap-3">
+                  <FolderOpenOutlined className="text-2xl text-primary" />
+                  <h2 className="text-lg font-medium">{t("resource.empty.noResourcesYetTitle")}</h2>
+                </div>
+                <p className="text-sm text-default-500">{t("resource.empty.noResourcesYetDesc")}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button as={Link} color="primary" href={`#${quickImportPath()}`} size="sm">
+                    {t("resource.empty.quickAddFolder")}
                   </Button>
                   <Button as={Link} href="#/path-mark-config" size="sm" variant="light">
                     {t("menu.mediaLibrary.setup")}

@@ -1,11 +1,20 @@
 "use client";
 
-import type { BakabaseAbstractionsModelsDomainPathMark as Mark } from "@/sdk/Api";
+import type {
+  BakabaseAbstractionsModelsDomainPathMark as Mark,
+  BakabaseServiceModelsViewResourceViewModel as MatchedResource,
+} from "@/sdk/Api";
 
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AiOutlineArrowRight, AiOutlineSetting } from "react-icons/ai";
+import {
+  AiOutlineAppstore,
+  AiOutlineArrowRight,
+  AiOutlineFile,
+  AiOutlineFolderOpen,
+  AiOutlineSetting,
+} from "react-icons/ai";
 import { LuAlertTriangle, LuCheckCircle2, LuClock3, LuRefreshCw } from "react-icons/lu";
 
 import { fullPathMarkEditor, quickImportPath } from "./routes";
@@ -13,8 +22,10 @@ import { fullPathMarkEditor, quickImportPath } from "./routes";
 import { Card, CardBody, Spinner } from "@/components/bakaui";
 import { Button } from "@/components/bakaui-next/base";
 import { HelpCenterButton } from "@/components/HelpCenter";
-import { PathMarkSyncStatus, PathMarkType } from "@/sdk/constants";
+import { dashboardResourceSearch } from "@/pages/dashboard/dashboardSearch";
 import BApi from "@/sdk/BApi";
+import { PathMarkSyncStatus, PathMarkType } from "@/sdk/constants";
+import { usePendingSearchStore } from "@/stores/pendingSearch";
 
 const statusIcons = {
   failed: LuAlertTriangle,
@@ -33,7 +44,10 @@ export default function QuickImportResult({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { state } = useLocation();
+  const setPendingSearch = usePendingSearchStore((s) => s.setPendingSearch);
   const snapshot = state?.snapshot?.markId === markId ? state.snapshot : undefined;
+  const targetLibraryId: number | undefined =
+    typeof state?.libraryId === "number" && state.libraryId > 0 ? state.libraryId : undefined;
   const snapshotKnown =
     Number.isInteger(snapshot?.matched) &&
     Number.isInteger(snapshot?.collected) &&
@@ -41,6 +55,7 @@ export default function QuickImportResult({
     snapshot.collected >= 0;
   const [marks, setMarks] = useState<Mark[]>();
   const [count, setCount] = useState<number>();
+  const [previewItems, setPreviewItems] = useState<MatchedResource[]>([]);
   const [refresh, setRefresh] = useState(0);
   const [error, setError] = useState("");
   const [queueError, setQueueError] = useState(state?.queueFailed === true);
@@ -77,15 +92,19 @@ export default function QuickImportResult({
         if (latest.every((mark) => mark.syncStatus === PathMarkSyncStatus.Synced)) {
           const matched = await BApi.pathMark.getPathMarkResources(
             markId,
-            { page: 1, pageSize: 1 },
+            { page: 1, pageSize: 6 },
             options,
           );
 
           if (matched.code || matched.totalCount == null)
             throw new Error(matched.message || t("quickImport.resultUnavailable"));
-          if (!controller.signal.aborted) setCount(matched.totalCount);
+          if (!controller.signal.aborted) {
+            setCount(matched.totalCount);
+            setPreviewItems(Array.isArray(matched.data) ? matched.data.slice(0, 6) : []);
+          }
         } else {
           setCount(undefined);
+          setPreviewItems([]);
           if (!latest.some((mark) => mark.syncStatus === PathMarkSyncStatus.Failed))
             timer = setTimeout(poll, 2500);
         }
@@ -116,6 +135,11 @@ export default function QuickImportResult({
     } finally {
       setQueueing(false);
     }
+  };
+
+  const browseVisually = () => {
+    setPendingSearch(dashboardResourceSearch(targetLibraryId ? { libraryId: targetLibraryId } : {}));
+    navigate("/resource");
   };
 
   const resource = marks?.[0];
@@ -165,6 +189,28 @@ export default function QuickImportResult({
                   )}
                 </p>
               )}
+              {done && previewItems.length > 0 && (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {previewItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center gap-2.5 rounded-[var(--bk-radius-sm)] border border-[var(--bk-line)] bg-[var(--bk-raised)] px-3 py-2 text-xs"
+                    >
+                      {item.isFile ? (
+                        <AiOutlineFile aria-hidden className="shrink-0 text-base text-default-400" />
+                      ) : (
+                        <AiOutlineFolderOpen
+                          aria-hidden
+                          className="shrink-0 text-base text-primary"
+                        />
+                      )}
+                      <span className="min-w-0 flex-1 truncate font-medium text-[var(--bk-ink)]">
+                        {item.displayName || item.fileName || item.path}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {done && count === 0 && (
                 <div className="flex flex-wrap items-center gap-2 text-sm bk-quick-help">
                   {t("quickImport.zeroResult")}
@@ -176,15 +222,21 @@ export default function QuickImportResult({
                   {t("quickImport.queueFailed")}
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 {done && count !== 0 && (
-                  <Button
-                    intent="primary"
-                    onPress={() => navigate(`/resource?pathMarkId=${markId}`)}
-                  >
-                    {t("quickImport.viewResults")}
-                    <AiOutlineArrowRight aria-hidden />
-                  </Button>
+                  <>
+                    <Button
+                      intent="primary"
+                      startContent={<AiOutlineAppstore />}
+                      onPress={browseVisually}
+                    >
+                      {t("quickImport.browseInLibrary")}
+                      <AiOutlineArrowRight aria-hidden />
+                    </Button>
+                    <Button onPress={() => navigate(`/resource?pathMarkId=${markId}`)}>
+                      {t("quickImport.viewResults")}
+                    </Button>
+                  </>
                 )}
                 {done && count === 0 && resource && (
                   <Button

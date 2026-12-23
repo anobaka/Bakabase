@@ -89,6 +89,8 @@ public static class ManagedLibraryOperations
             "searchResourcePaths" => new[] {"keyword"},
             "resourcePathMappingTree" => new[] {"parent", "cursor", "limit"},
             "pathMarks" => new[] {"afterId", "limit"},
+            "getCacheOverview" => new[] {"forceStorageRefresh"},
+            "deleteResourceCacheByMediaLibrary" or "deleteUnassociatedResourceCache" or "deleteAllResourceCache" => new[] {"type"},
             "previewCustomPropertyTypeConversion" => new[] {"targetType"},
             "changeCustomPropertyType" => new[] {"type"},
             _ => Array.Empty<string>()
@@ -133,6 +135,13 @@ public static class ManagedLibraryOperations
                 !Enum.IsDefined((CollectionMemberFilter)filter))
                 throw Invalid("Invalid collection member filter.");
             return filter.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        string CacheTypeValue()
+        {
+            if (!int.TryParse(Value("type"), out var cacheType) ||
+                cacheType is not ((int)ResourceCacheType.Covers or (int)ResourceCacheType.PlayableFiles))
+                throw Invalid("Invalid cache type.");
+            return cacheType.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
         var requestedMetadata = (int) MetadataItems;
         if (query.ContainsKey("additionalItems") && (request.Operation is "resourceSearch" or "resourceGet" or "getResourceConflicts"))
@@ -216,6 +225,13 @@ public static class ManagedLibraryOperations
             "materializeResource" => (HttpMethod.Post, $"/resource/{Id()}/materialize"),
             "refreshResourceCache" => (HttpMethod.Post, $"/cache/resource/{Id()}/refresh"),
             "refreshResourcesCache" => (HttpMethod.Post, "/cache/resources/refresh"),
+            "getCacheOverview" => (HttpMethod.Get, $"/cache?forceStorageRefresh={Boolean("forceStorageRefresh", "false")}"),
+            "deleteResourceCacheByMediaLibrary" => (HttpMethod.Delete, $"/cache/media-library/{Id()}/type/{CacheTypeValue()}"),
+            "deleteUnassociatedResourceCache" => (HttpMethod.Delete, $"/cache/unassociated/type/{CacheTypeValue()}"),
+            "deleteAllResourceCache" => (HttpMethod.Delete, $"/cache/type/{CacheTypeValue()}"),
+            "rebuildResourceCache" => (HttpMethod.Post, "/cache/rebuild"),
+            "clearTemporaryCache" => (HttpMethod.Delete, "/cache/temporary"),
+            "clearExpiredAiCache" => (HttpMethod.Delete, "/cache/ai/expired"),
             "getAllCollections" => (HttpMethod.Get, $"/collection?withProgress={Boolean("withProgress", "true")}"),
             "getCollection" => (HttpMethod.Get, $"/collection/{Id()}"),
             "addCollection" => (HttpMethod.Post, "/collection"),
@@ -370,7 +386,7 @@ public static class ManagedLibraryOperations
                 throw Invalid("At most 100 file paths are allowed.");
         }
         var noBody = request.Operation is "incrementResourceLikeCount" or "resourcePin" or "resourceMarkPlayed" or "refreshResourceCache" or
-            "enhanceResourceByEnhancer" or "applyEnhancementContextDataForResourceByEnhancer" or
+            "rebuildResourceCache" or "enhanceResourceByEnhancer" or "applyEnhancementContextDataForResourceByEnhancer" or
             "previewCustomPropertyTypeConversion" or "changeCustomPropertyType" or
             "setCollectionMemberIgnored" or "runSubscriptionCheck";
         var needsBody = !noBody && (method != HttpMethod.Get && method != HttpMethod.Delete ||

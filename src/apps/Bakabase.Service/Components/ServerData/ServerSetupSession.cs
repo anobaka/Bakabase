@@ -16,9 +16,10 @@ namespace Bakabase.Service.Components.ServerData;
 public sealed class ServerSetupSession : IDisposable
 {
     public const string FileName = ".bakabase-server-setup.json";
+    public const string PendingLanguageFileName = ".bakabase-setup-language";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly string[] ControlFiles = [DataDirectoryLock.FileName, SetupProcessCoordinator.LockFileName, FileName, FileName + ".tmp",
-        AnchorRedirect.FileName, AnchorRedirect.FileName + ".tmp", ImportProgressStore.FileName,
+        PendingLanguageFileName, AnchorRedirect.FileName, AnchorRedirect.FileName + ".tmp", ImportProgressStore.FileName,
         ImportProgressStore.FileName + ".tmp", ServerAppDataImport.MarkerName, ServerAppDataImport.MarkerName + ".tmp",
         ServerAppDataImport.WorkName, SetupImportDraftStore.FileName, SetupImportDraftStore.FileName + ".tmp"];
     public static ServerSetupSession? Current { get; set; }
@@ -33,6 +34,7 @@ public sealed class ServerSetupSession : IDisposable
         public string? PathPreflightId { get; set; }
         public string? PathPreviewId { get; set; }
         public PathMappingRule[]? PathMappings { get; set; }
+        public string? Language { get; set; }
     }
 
     public sealed record SetupStatus(string Mode, string CurrentPath, bool CanChooseTargetPath, bool IsDocker,
@@ -365,6 +367,13 @@ public sealed class ServerSetupSession : IDisposable
                 else
                 {
                     monitoring.BeginInitialization();
+                    if (!string.IsNullOrWhiteSpace(request.Language))
+                    {
+                        var normalizedLanguage = AppService.NormalizeLanguageCode(request.Language);
+                        var languagePath = Path.Combine(validation.TargetPath, PendingLanguageFileName);
+                        RejectLink(languagePath);
+                        File.WriteAllText(languagePath, normalizedLanguage, Encoding.UTF8);
+                    }
                 }
                 var desiredRedirect = !Same(_anchor, validation.TargetPath);
                 var saved = _saved with { Submitted = true, SelectedTarget = validation.TargetPath, RedirectPending = !_pathFixed };

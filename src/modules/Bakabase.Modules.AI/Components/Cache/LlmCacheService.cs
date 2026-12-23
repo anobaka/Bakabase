@@ -78,4 +78,15 @@ public class LlmCacheService<TDbContext>(
             await orm.DbContext.SaveChangesAsync(ct);
         }
     }
+
+    public async Task<(int TotalCount, int ExpiredCount)> GetSummaryAsync(CancellationToken ct = default)
+    {
+        var set = orm.DbContext.Set<LlmCallCacheEntryDbModel>();
+        var now = DateTime.Now;
+        var total = await set.CountAsync(ct);
+        var expired = total > 0
+            ? await set.CountAsync(e => e.ExpiresAt != null && e.ExpiresAt < now, ct)
+            : 0;
+        return (total, expired);
+    }
 }

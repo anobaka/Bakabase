@@ -7,5 +7,8 @@
   "notificationCenter.group.today": "今天",
   "notificationCenter.group.thisWeek": "本周",
   "notificationCenter.group.earlier": "更早",
-  "notificationCenter.unreadCount": "{{count}} 条未读"
+  "notificationCenter.unreadCount": "{{count}} 条未读",
+  "notificationCenter.expand": "展开详情",
+  "notificationCenter.collapse": "收起",
+  "notificationCenter.loadMore": "加载更多历史通知"
 }

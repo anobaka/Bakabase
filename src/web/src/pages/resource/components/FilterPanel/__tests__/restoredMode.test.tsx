@@ -259,13 +259,28 @@ describe("restored resource filter mode", () => {
     expect(onSearch).toHaveBeenCalledWith({ page: 1 }, false);
   });
 
-  it("selects every matching ID with one checkbox and links the plus to library settings", async () => {
+  it("selects loaded items first and offers an explicit banner to select all unloaded matches", async () => {
     const onSelectAllChange = vi.fn();
     await render(form(), { resourceCount: 50, totalFilteredResourceCount: 833, onSelectAllChange });
     const checkbox = host.querySelector<HTMLInputElement>("input[type=checkbox]")!;
-    expect(checkbox).toHaveAttribute("aria-label", "resource.search.selectAllFiltered");
+    expect(checkbox).toHaveAttribute("aria-label", "resource.search.selectLoadedTooltip");
     await act(async () => checkbox.click());
-    expect(onSelectAllChange).toHaveBeenCalledWith(true, true);
+    expect(onSelectAllChange).toHaveBeenCalledWith(true, false);
+
+    // Once loaded items are selected, show explicit banner to opt in to selecting all 833 matches.
+    await render(form(), {
+      resourceCount: 50,
+      selectedResourceCount: 50,
+      totalFilteredResourceCount: 833,
+      onSelectAllChange,
+    });
+    const expandBtn = Array.from(host.querySelectorAll("button")).find(
+      (b) => b.textContent === "resource.search.selectAllMatchesAction",
+    )!;
+    expect(expandBtn).toBeDefined();
+    await act(async () => expandBtn.click());
+    expect(onSelectAllChange).toHaveBeenLastCalledWith(true, true);
+
     expect(host.querySelector('a[href="#/path-mark-config"]')).not.toBeNull();
     expect(host.querySelector('a[href*="filesMissing"]')).toBeNull();
   });

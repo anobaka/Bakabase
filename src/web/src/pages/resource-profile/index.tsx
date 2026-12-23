@@ -12,6 +12,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AppstoreOutlined,
+  ArrowDownOutlined,
+  ArrowUpOutlined,
   CheckOutlined,
   ClearOutlined,
   CopyOutlined,
@@ -359,6 +361,11 @@ export default function ResourceProfilePage() {
     createPortal(EnhancementConfigPanel, {
       enhancerOptions: profile.enhancerOptions?.enhancers ?? [],
       propertyCatalog: profile.sourceDeviceId ? remoteMetadata?.properties : undefined,
+      onRunAfterSave: () => {
+        const latest = profilesRef.current.find((p) => p.id === profile.id) ?? profile;
+
+        void startProcessing(latest, 1);
+      },
       onSubmit: (options) =>
         updateProfile(profile.id, {
           enhancerOptions: options.length
@@ -370,6 +377,27 @@ export default function ResourceProfilePage() {
             : undefined,
         }),
     });
+
+  const moveProfileOrder = async (profileId: number, direction: -1 | 1) => {
+    const list = profilesRef.current;
+    const index = list.findIndex((p) => p.id === profileId);
+    const targetIndex = index + direction;
+
+    if (index < 0 || targetIndex < 0 || targetIndex >= list.length || busyRef.current) return;
+    const current = list[index]!;
+    const neighbor = list[targetIndex]!;
+    const nextPriority =
+      direction < 0
+        ? Math.max(neighbor.priority + 1, current.priority + 1)
+        : Math.min(neighbor.priority - 1, current.priority - 1);
+
+    try {
+      await updateProfile(current.id, { priority: nextPriority });
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("resourceProfile.error.save"));
+    }
+  };
   const bindScope = async (profile: ResourceProfile, scopeId: number | null) => {
     if (busyRef.current) throw new Error(t("resourceProfile.error.busy"));
     busyRef.current = true;
@@ -636,38 +664,75 @@ export default function ResourceProfilePage() {
               aria-label={t("resourceProfile.label.profiles")}
               className="mt-3 flex max-h-64 flex-col gap-2 overflow-y-auto lg:max-h-[calc(100vh-280px)]"
             >
-              {filtered.map((profile) => (
-                <button
-                  key={profile.id}
-                  aria-pressed={profile.id === selectedId}
-                  className={`w-full rounded-xl px-4 py-3 text-left transition-colors focus-visible:outline-primary disabled:opacity-50 ${profile.id === selectedId ? "bg-[var(--bk-selected)] text-[var(--bk-accent)] ring-1 ring-inset ring-[var(--bk-accent)]" : "bg-content1 hover:bg-default-100"}`}
-                  disabled={busy || (!!draft && draft.id !== profile.id)}
-                  type="button"
-                  onClick={() => setSelectedId(profile.id)}
-                >
-                  <div className="break-words text-sm font-medium">
-                    {formatResourceProfileName(profile.name, t)}
+              {filtered.map((profile) => {
+                const orderIndex = profiles.findIndex((p) => p.id === profile.id);
+                const canReorder = !keyword.trim() && profiles.length > 1 && !busy && !draft;
+
+                return (
+                  <div
+                    key={profile.id}
+                    className={`flex items-start gap-1 rounded-xl transition-colors ${profile.id === selectedId ? "bg-[var(--bk-selected)] text-[var(--bk-accent)] ring-1 ring-inset ring-[var(--bk-accent)]" : "bg-content1 hover:bg-default-100"}`}
+                  >
+                    <button
+                      aria-pressed={profile.id === selectedId}
+                      className="min-w-0 flex-1 px-4 py-3 text-left focus-visible:outline-primary disabled:opacity-50"
+                      disabled={busy || (!!draft && draft.id !== profile.id)}
+                      type="button"
+                      onClick={() => setSelectedId(profile.id)}
+                    >
+                      <div className="break-words text-sm font-medium">
+                        {formatResourceProfileName(profile.name, t)}
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-default-500">
+                        <span className="w-full">
+                          {profile.sourceDeviceId
+                            ? (sources.find((source) => source.deviceId === profile.sourceDeviceId)
+                                ?.name ?? profile.sourceDeviceId)
+                            : t("resourceProfile.source.local")}
+                        </span>
+                        <span
+                          title={`${t("resourceProfile.label.priority")} ${profile.priority}`}
+                        >
+                          {t("resourceProfile.label.orderRank", { rank: orderIndex + 1 })}
+                        </span>
+                        <span>
+                          {t(
+                            hasProfileConditions(profile.search)
+                              ? "resourceProfile.status.filtered"
+                              : "resourceProfile.status.allResources",
+                          )}
+                        </span>
+                      </div>
+                    </button>
+                    {canReorder && (
+                      <div className="flex shrink-0 flex-col gap-0.5 py-2 pr-1.5">
+                        <Button
+                          iconOnly
+                          aria-label={t("resourceProfile.action.moveUp")}
+                          intent="ghost"
+                          isDisabled={orderIndex <= 0}
+                          size="sm"
+                          title={t("resourceProfile.action.moveUp")}
+                          onPress={() => void moveProfileOrder(profile.id, -1)}
+                        >
+                          <ArrowUpOutlined />
+                        </Button>
+                        <Button
+                          iconOnly
+                          aria-label={t("resourceProfile.action.moveDown")}
+                          intent="ghost"
+                          isDisabled={orderIndex >= profiles.length - 1}
+                          size="sm"
+                          title={t("resourceProfile.action.moveDown")}
+                          onPress={() => void moveProfileOrder(profile.id, 1)}
+                        >
+                          <ArrowDownOutlined />
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-default-500">
-                    <span className="w-full">
-                      {profile.sourceDeviceId
-                        ? (sources.find((source) => source.deviceId === profile.sourceDeviceId)
-                            ?.name ?? profile.sourceDeviceId)
-                        : t("resourceProfile.source.local")}
-                    </span>
-                    <span>
-                      {t("resourceProfile.label.priority")} {profile.priority}
-                    </span>
-                    <span>
-                      {t(
-                        hasProfileConditions(profile.search)
-                          ? "resourceProfile.status.filtered"
-                          : "resourceProfile.status.allResources",
-                      )}
-                    </span>
-                  </div>
-                </button>
-              ))}
+                );
+              })}
               {!filtered.length && (
                 <p className="p-4 text-center text-sm text-default-400">
                   {t("resourceProfile.empty.noProfilesFound")}
@@ -859,70 +924,78 @@ export default function ResourceProfilePage() {
                       )}
                     </div>
                   </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <Select
-                      disallowEmptySelection
-                      className="max-w-xs"
-                      dataSource={[
-                        { value: "inline", label: t("resourceProfile.scope.inline") },
-                        ...scopes
-                          .filter(
-                            (scope) =>
-                              (scope.sourceDeviceId ?? null) ===
-                                (selected.sourceDeviceId ?? null) &&
-                              (scope.sourceLibraryEpoch ?? null) ===
-                                (selected.sourceLibraryEpoch ?? null),
-                          )
-                          .map((scope) => ({ value: String(scope.id), label: scope.name })),
-                      ]}
-                      isDisabled={busy || scopeEditing}
-                      label={t("resourceProfile.scope.reuse")}
-                      selectedKeys={[
-                        selected.resourceScopeId ? String(selected.resourceScopeId) : "inline",
-                      ]}
-                      size="sm"
-                      onSelectionChange={(keys) => {
-                        const value = [...keys][0];
+                  <details
+                    className="mt-3"
+                    open={selected.resourceScopeId ? true : undefined}
+                  >
+                    <summary className="cursor-pointer text-xs font-medium text-default-500 hover:text-foreground">
+                      {t("resourceProfile.scope.advancedToggle")}
+                    </summary>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <Select
+                        disallowEmptySelection
+                        className="max-w-xs"
+                        dataSource={[
+                          { value: "inline", label: t("resourceProfile.scope.inline") },
+                          ...scopes
+                            .filter(
+                              (scope) =>
+                                (scope.sourceDeviceId ?? null) ===
+                                  (selected.sourceDeviceId ?? null) &&
+                                (scope.sourceLibraryEpoch ?? null) ===
+                                  (selected.sourceLibraryEpoch ?? null),
+                            )
+                            .map((scope) => ({ value: String(scope.id), label: scope.name })),
+                        ]}
+                        isDisabled={busy || scopeEditing}
+                        label={t("resourceProfile.scope.reuse")}
+                        selectedKeys={[
+                          selected.resourceScopeId ? String(selected.resourceScopeId) : "inline",
+                        ]}
+                        size="sm"
+                        onSelectionChange={(keys) => {
+                          const value = [...keys][0];
 
-                        if (value)
-                          void bindScope(selected, value === "inline" ? null : Number(value)).catch(
-                            (failure) => setError(failure.message),
-                          );
-                      }}
-                    />
-                    <Button
-                      isDisabled={busy || scopeEditing || !sourceMetadataReady}
-                      size="sm"
-                      onPress={() =>
-                        createPortal(ResourceScopeEditorModal, {
-                          profile: { ...selected, search },
-                          onSaved: async (id: number) => {
-                            try {
-                              const current = profilesRef.current.find(
-                                (profile) => profile.id === selected.id,
-                              );
+                          if (value)
+                            void bindScope(selected, value === "inline" ? null : Number(value)).catch(
+                              (failure) => setError(failure.message),
+                            );
+                        }}
+                      />
+                      <Button
+                        isDisabled={busy || scopeEditing || !sourceMetadataReady}
+                        size="sm"
+                        onPress={() =>
+                          createPortal(ResourceScopeEditorModal, {
+                            profile: { ...selected, search },
+                            onSaved: async (id: number) => {
+                              try {
+                                const current = profilesRef.current.find(
+                                  (profile) => profile.id === selected.id,
+                                );
 
-                              if (!current) throw new Error(t("resourceProfile.error.missing"));
-                              await bindScope(current, id);
-                            } finally {
-                              await loadScopes();
-                            }
-                          },
-                        })
-                      }
-                    >
-                      {t("resourceProfile.scope.saveAs")}
-                    </Button>
-                    {selected.resourceScopeId && (
-                      <p className="w-full text-xs text-primary">
-                        {t("resourceProfile.scope.sharedHint", {
-                          count:
-                            scopes.find((scope) => scope.id === selected.resourceScopeId)
-                              ?.ruleCount ?? 0,
-                        })}
-                      </p>
-                    )}
-                  </div>
+                                if (!current) throw new Error(t("resourceProfile.error.missing"));
+                                await bindScope(current, id);
+                              } finally {
+                                await loadScopes();
+                              }
+                            },
+                          })
+                        }
+                      >
+                        {t("resourceProfile.scope.saveAs")}
+                      </Button>
+                      {selected.resourceScopeId && (
+                        <p className="w-full text-xs text-primary">
+                          {t("resourceProfile.scope.sharedHint", {
+                            count:
+                              scopes.find((scope) => scope.id === selected.resourceScopeId)
+                                ?.ruleCount ?? 0,
+                          })}
+                        </p>
+                      )}
+                    </div>
+                  </details>
                   <p className="mt-2 text-xs leading-relaxed text-default-500">
                     {t("resourceProfile.tip.scope")}
                   </p>

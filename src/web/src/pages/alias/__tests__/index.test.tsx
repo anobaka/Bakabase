@@ -254,9 +254,10 @@ describe("alias group management", () => {
 
   it("closes failed import progress and refreshes after a successful import", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    fireEvent.click(screen.getByRole("button", { name: "Import (.xlsx / .csv)" }));
     const importer = portal.mock.calls.at(-1)![1];
     expect(importer.filter({ path: "/tmp/ALIASES.CSV" })).toBe(true);
+    expect(importer.filter({ path: "/tmp/aliases.xlsx" })).toBe(true);
     api.importAliases.mockRejectedValueOnce(new Error("Invalid CSV"));
     await act(async () => importer.onSelected({ path: "/tmp/aliases.csv" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Invalid CSV");
@@ -276,7 +277,7 @@ describe("alias group management", () => {
     expect(screen.queryByRole("heading", { name: "Keep alternate names together" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await screen.findByRole("heading", { name: "Keep alternate names together" });
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    fireEvent.click(screen.getByRole("button", { name: "Export (.xlsx)" }));
     expect(openUrl).toHaveBeenCalledWith("http://server/alias/xlsx");
   });
 

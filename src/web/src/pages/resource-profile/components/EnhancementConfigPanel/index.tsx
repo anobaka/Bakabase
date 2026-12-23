@@ -80,12 +80,15 @@ type Props = {
   enhancerOptions?: ApiEnhancerOptions[];
   /** Explicit resource-owner catalog; never resolves foreign IDs against the executor. */
   propertyCatalog?: IProperty[];
+  /** Optional callback invoked after saving when the user opts to run enhancement immediately. */
+  onRunAfterSave?: () => void;
   onSubmit?: (options: ApiEnhancerOptions[]) => any;
 } & DestroyableProps;
 
 const EnhancementConfigPanel = ({
   enhancerOptions: propEnhancerOptions,
   propertyCatalog,
+  onRunAfterSave,
   onSubmit,
   onDestroyed,
 }: Props) => {
@@ -104,6 +107,8 @@ const EnhancementConfigPanel = ({
   const [selectedEnhancers, setSelectedEnhancers] = useState<Set<EnhancerId>>(new Set());
   // Cache of loaded properties for display in PropertyMatcher
   const [propertyCache, setPropertyCache] = useState<Map<string, IProperty>>(new Map());
+  const [autoBinding, setAutoBinding] = useState(false);
+  const [runImmediately, setRunImmediately] = useState(false);
 
   useEffect(() => {
     BApi.enhancer.getAllEnhancerDescriptors().then((r) => {
@@ -478,11 +483,88 @@ const EnhancementConfigPanel = ({
 
   const hasUnbound = unboundCount > 0;
 
-  const handleSubmit = () => {
+  const autoBindAllUnbound = async () => {
+    if (autoBinding || propertyCatalog !== undefined || !hasUnbound) return;
+    setAutoBinding(true);
+    try {
+      const existingRes = await BApi.property.getPropertiesByPool(
+        PropertyPool.Reserved | PropertyPool.Custom,
+      );
+      const existingList = (existingRes.data ?? []) as IProperty[];
+      const byKey = new Map<string, IProperty>();
+
+      for (const p of existingList) {
+        byKey.set(`${p.name.trim().toLowerCase()}::${p.type}`, p);
+      }
+
+      const nextStates = new Map(sourceStates);
+      const nextCache = new Map(propertyCache);
+
+      // Group all enabled unbound states by (name, propertyType) so matching sources share one property.
+      const unboundGroups = new Map<
+        string,
+        { name: string; type: number; keys: string[] }
+      >();
+
+      for (const [key, state] of nextStates) {
+        if (!state.enabled || state.targetMapping || state.isDynamic) continue;
+        const name = state.targetDescriptor?.name;
+        const type = state.targetDescriptor?.propertyType;
+
+        if (!name || type == null) continue;
+        const groupKey = `${name.trim().toLowerCase()}::${type}`;
+        const existingGroup = unboundGroups.get(groupKey);
+
+        if (existingGroup) {
+          existingGroup.keys.push(key);
+        } else {
+          unboundGroups.set(groupKey, { name, type, keys: [key] });
+        }
+      }
+
+      for (const [groupKey, group] of unboundGroups) {
+        let property = byKey.get(groupKey);
+
+        if (!property) {
+          const created = await BApi.customProperty.addCustomProperty({
+            name: group.name,
+            type: group.type as any,
+          });
+
+          if (!created.code && created.data) {
+            property = created.data as unknown as IProperty;
+            byKey.set(groupKey, property);
+          }
+        }
+        if (!property) continue;
+        nextCache.set(`${property.pool}:${property.id}`, property);
+        for (const stateKey of group.keys) {
+          const st = nextStates.get(stateKey);
+
+          if (st) {
+            nextStates.set(stateKey, {
+              ...st,
+              targetMapping: { pool: property.pool, id: property.id },
+            });
+          }
+        }
+      }
+
+      setPropertyCache(nextCache);
+      setSourceStates(nextStates);
+    } finally {
+      setAutoBinding(false);
+    }
+  };
+
+  const handleSubmit = async () => {
     if (hasUnbound) return;
     const result = getCurrentOptions();
+    const ok = await editor.save(result);
 
-    void editor.save(result);
+    if (ok !== false && runImmediately && result.length > 0) {
+      onRunAfterSave?.();
+    }
   };
 
   const handleValidate = () => {
@@ -674,23 +756,36 @@ const EnhancementConfigPanel = ({
     <Modal
       classNames={{ base: "max-w-[90vw] max-h-[90vh]" }}
       footer={
-        <div className="flex justify-between items-center w-full">
-          <Button
-            color="secondary"
-            isDisabled={propertyCatalog !== undefined}
-            startContent={<ExperimentOutlined />}
-            title={
-              propertyCatalog ? t<string>("resourceProfile.execution.validateViaTask") : undefined
-            }
-            variant="flat"
-            onPress={handleValidate}
-          >
-            {t<string>("enhancementConfig.validation.action")}
-          </Button>
+        <div className="flex flex-wrap justify-between items-center gap-3 w-full">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              color="secondary"
+              isDisabled={propertyCatalog !== undefined}
+              startContent={<ExperimentOutlined />}
+              title={
+                propertyCatalog ? t<string>("resourceProfile.execution.validateViaTask") : undefined
+              }
+              variant="flat"
+              onPress={handleValidate}
+            >
+              {t<string>("enhancementConfig.validation.action")}
+            </Button>
+            {onRunAfterSave && (
+              <Checkbox
+                isSelected={runImmediately}
+                size="sm"
+                onValueChange={setRunImmediately}
+              >
+                <span className="text-xs text-default-600">
+                  {t<string>("enhancementConfig.runImmediatelyAfterSave")}
+                </span>
+              </Checkbox>
+            )}
+          </div>
           <div className="flex gap-2">
             <Button
               color="default"
-              isDisabled={editor.saving}
+              isDisabled={editor.saving || autoBinding}
               variant="light"
               onPress={editor.close}
             >
@@ -698,9 +793,9 @@ const EnhancementConfigPanel = ({
             </Button>
             <Button
               color="primary"
-              isDisabled={hasUnbound}
+              isDisabled={hasUnbound || autoBinding}
               isLoading={editor.saving}
-              onPress={handleSubmit}
+              onPress={() => void handleSubmit()}
             >
               {t<string>("common.action.confirm")}
             </Button>
@@ -901,13 +996,26 @@ const EnhancementConfigPanel = ({
             })}
           </div>
           {hasUnbound && (
-            <div className="mt-2 text-xs text-danger flex items-start gap-1.5">
-              <AiOutlineWarning className="text-base flex-shrink-0 mt-0.5" />
-              <span>
-                {t("enhancementConfig.unboundBlockHint", {
-                  count: unboundCount,
-                })}
-              </span>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-danger">
+              <div className="flex items-start gap-1.5">
+                <AiOutlineWarning className="text-base flex-shrink-0 mt-0.5" />
+                <span>
+                  {t("enhancementConfig.unboundBlockHint", {
+                    count: unboundCount,
+                  })}
+                </span>
+              </div>
+              {propertyCatalog === undefined && (
+                <Button
+                  color="primary"
+                  isLoading={autoBinding}
+                  size="sm"
+                  variant="flat"
+                  onPress={() => void autoBindAllUnbound()}
+                >
+                  {t("enhancementConfig.autoBindAll")}
+                </Button>
+              )}
             </div>
           )}
         </div>

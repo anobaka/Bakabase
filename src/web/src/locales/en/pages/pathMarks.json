@@ -1,5 +1,13 @@
 {
   "pathMarks.title": "Saved rules",
+  "pathMarks.inline.allDevices": "All devices",
+  "pathMarks.inline.editable": "Editable",
+  "pathMarks.inline.searchPlaceholder": "Search paths, libraries, properties, or devices…",
+  "pathMarks.inline.loadingDevice": "Loading path rules from {{name}}…",
+  "pathMarks.inline.noPathsOnDevice": "No path rules configured on this device yet.",
+  "pathMarks.inline.selectPrompt": "Select any path on the left to inspect or manage its rules.",
+  "pathMarks.inline.remoteReadOnlyNote": "This directory belongs to {{name}}. You can inspect its rules and check path availability here; adding or editing rules stays on that device.",
+  "pathMarks.inline.noMatchesAll": "No matching path rules. Clear the search or change the device filter.",
   "pathMarks.remote.deviceError": "Could not load the list of managed devices.",
   "pathMarks.remote.loadError": "Could not load this device’s path marks. Check the connection and try again.",
   "pathMarks.remote.updateRequired": "Update Bakabase on this device to view its path marks.",

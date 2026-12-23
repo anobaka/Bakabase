@@ -12,6 +12,8 @@
   "customProperty.resultCount": "{{count}} of {{total}} properties",
   "customProperty.confirm.deleteTitle": "Delete {{name}}",
   "customProperty.confirm.deleteDescription": "Deleting this property cannot be undone. Continue?",
+  "customProperty.confirm.deleteWithValues": "This property currently has {{count}} saved value records across your works. Deleting it will permanently erase all of those values.",
+  "customProperty.action.confirmDeleteWithValues": "Delete property & {{count}} values",
   "customProperty.error.delete": "Could not delete the property",
   "customProperty.error.load": "Could not load custom properties",
   "customProperty.empty.noMatch": "No matching properties",

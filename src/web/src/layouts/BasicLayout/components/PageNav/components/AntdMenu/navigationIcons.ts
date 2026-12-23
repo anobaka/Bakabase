@@ -1,6 +1,7 @@
 import type { NavigationIconName } from "@/components/bakaui-next";
 
 export const navigationIcons: Record<string, NavigationIconName | undefined> = {
+  "menu.dashboard": "data",
   "menu.resource": "resource",
   "menu.mediaLibrary": "media",
   "menu.data": "data",
@@ -9,4 +10,5 @@ export const navigationIcons: Record<string, NavigationIconName | undefined> = {
   "menu.tools": "tools",
   "menu.ai": "ai",
   "menu.system": "settings",
+  "menu.advancedTools": "data",
 };

@@ -34,7 +34,7 @@ vi.mock(
 
     return {
       ...real,
-      asideMenuConfig: real.asideMenuConfig.filter((item) => item.name === "federation.mode"),
+      asideMenuConfig: real.asideMenuConfig.filter((item) => item.name === "menu.system"),
     };
   },
 );
@@ -58,16 +58,21 @@ const flatten = (items: RouteMenuItem[]): RouteMenuItem[] =>
 
 describe("the multi-device menu group", () => {
   it("ends with downloads after the devices page, the device map and data sync", () => {
-    const group = routesMenuConfig.find((route) => route.name === "federation.mode");
+    const group = routesMenuConfig.find((route) => route.name === "menu.system");
 
     expect(group?.localNodeOnly).toBeFalsy();
     expect(group?.pureClientOnly).toBeFalsy();
-    expect(group?.children?.map((route) => [route.name, route.path, route.localNodeOnly])).toEqual([
+    expect(
+      group?.children?.slice(0, 4).map((route) => [route.name, route.path, route.localNodeOnly]),
+    ).toEqual([
       ["federation.devices.title", "/federation/devices", true],
       ["federation.map.title", "/federation/map", true],
       ["menu.dataSync", "/data-sync", undefined],
       ["menu.otherDevices", "/other-devices", undefined],
     ]);
+    expect(group?.children?.map((route) => route.path)).toEqual(
+      expect.arrayContaining(["/background-task", "/profiler", "/log"]),
+    );
     const dataSync = group?.children?.find((route) => route.name === "menu.dataSync");
 
     expect(dataSync).toMatchObject({ path: DATA_SYNC_ROUTE, layout: "basic", menu: true });
@@ -100,7 +105,7 @@ describe("the multi-device menu group", () => {
         <AntdMenu collapsed={false} />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getAllByText("federation.mode")[0]);
+    fireEvent.click(screen.getAllByText("menu.system")[0]);
 
     expect(await screen.findAllByText("federation.map.title")).not.toHaveLength(0);
     expect(screen.getAllByText("federation.devices.title")).not.toHaveLength(0);
@@ -121,7 +126,7 @@ describe("the multi-device menu group", () => {
         <AntdMenu collapsed={false} />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "federation.mode" }));
+    fireEvent.click(screen.getByRole("button", { name: "menu.system" }));
     expect(screen.getAllByText("federation.devices.title")).not.toHaveLength(0);
     expect(screen.getAllByText("federation.map.title")).not.toHaveLength(0);
     expect(screen.getAllByText("menu.dataSync")).not.toHaveLength(0);
@@ -143,7 +148,7 @@ describe("the multi-device menu group", () => {
           <AntdMenu collapsed={false} />
         </MemoryRouter>,
       );
-      fireEvent.click(screen.getByRole("button", { name: "federation.mode" }));
+      fireEvent.click(screen.getByRole("button", { name: "menu.system" }));
       expect(screen.queryAllByText("menu.dataSync")).not.toHaveLength(0);
       expect(screen.queryAllByText("federation.devices.title")).toHaveLength(0);
       cleanup();

@@ -19,10 +19,13 @@ const NotificationCenter: React.FC = () => {
 
   const unreadCount = useNotificationsStore((s) => s.unreadCount);
   const items = useNotificationsStore((s) => s.items);
+  const totalCount = useNotificationsStore((s) => s.totalCount);
   const loaded = useNotificationsStore((s) => s.loaded);
   const loading = useNotificationsStore((s) => s.loading);
   const loadUnreadCount = useNotificationsStore((s) => s.loadUnreadCount);
   const loadFirstPage = useNotificationsStore((s) => s.loadFirstPage);
+  const loadMore = useNotificationsStore((s) => s.loadMore);
+  const markAsRead = useNotificationsStore((s) => s.markAsRead);
   const markAllAsRead = useNotificationsStore((s) => s.markAllAsRead);
   const clearRead = useNotificationsStore((s) => s.clearRead);
 
@@ -33,38 +36,40 @@ const NotificationCenter: React.FC = () => {
 
   const handleOpen = () => {
     setIsOpen(true);
-    // Load list lazily on first open, then mark everything visible as read.
     if (!loaded) {
-      void loadFirstPage().then(() => {
-        if (useNotificationsStore.getState().unreadCount > 0) {
-          void markAllAsRead();
-        }
-      });
-    } else if (unreadCount > 0) {
-      void markAllAsRead();
+      void loadFirstPage();
     }
   };
 
   const groups = groupByDate(items);
 
-  /**
-   * A notification is worth clicking when it takes you to the thing it is about. The route travels
-   * in the payload, so any producer can offer one without this component learning what it produced.
-   */
-  const openNotification = (n: { payloadJson?: string | null }) => {
-    if (!n.payloadJson) return;
-
+  const extractRoute = (payloadJson?: string | null): string | undefined => {
+    if (!payloadJson) return undefined;
     try {
-      const route = (JSON.parse(n.payloadJson) as { route?: string }).route;
-
-      if (route) {
-        setIsOpen(false);
-        navigate(route);
-      }
+      return (JSON.parse(payloadJson) as { route?: string }).route || undefined;
     } catch {
-      // A payload that is not JSON is not a route. Nothing to do.
+      return undefined;
     }
   };
+
+  /**
+   * Mark individual unread notifications read on interaction instead of wiping all
+   * unread indicators the moment the drawer opens.
+   */
+  const activateNotification = (n: { id: number; readAt?: string | null; payloadJson?: string | null }) => {
+    if (!n.readAt) {
+      void markAsRead([n.id]);
+    }
+    const route = extractRoute(n.payloadJson);
+
+    if (route) {
+      setIsOpen(false);
+      navigate(route);
+    }
+  };
+
+  const hasMore = items.length < totalCount;
+  const hasRead = items.some((n) => !!n.readAt);
 
   return (
     <>
@@ -87,9 +92,20 @@ const NotificationCenter: React.FC = () => {
         onClose={() => setIsOpen(false)}
         footer={
           items.length > 0 && (
-            <Button size="sm" intent="ghost" onPress={() => void clearRead()}>
-              {t("notificationCenter.clearRead")}
-            </Button>
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              {unreadCount > 0 ? (
+                <Button size="sm" intent="ghost" onPress={() => void markAllAsRead()}>
+                  {t("notificationCenter.markAllRead")}
+                </Button>
+              ) : (
+                <span />
+              )}
+              {hasRead && (
+                <Button size="sm" intent="ghost" onPress={() => void clearRead()}>
+                  {t("notificationCenter.clearRead")}
+                </Button>
+              )}
+            </div>
           )
         }
       >
@@ -112,13 +128,25 @@ const NotificationCenter: React.FC = () => {
                   {g.items.map((n) => (
                     <NotificationItem
                       key={n.id}
+                      hasRoute={Boolean(extractRoute(n.payloadJson))}
                       notification={n}
-                      onClick={() => openNotification(n)}
+                      onActivate={() => activateNotification(n)}
                     />
                   ))}
                 </div>
               </div>
             ))}
+            {hasMore && (
+              <Button
+                className="self-center"
+                intent="ghost"
+                isLoading={loading}
+                size="sm"
+                onPress={() => void loadMore()}
+              >
+                {t("notificationCenter.loadMore")}
+              </Button>
+            )}
           </div>
         )}
       </Drawer>

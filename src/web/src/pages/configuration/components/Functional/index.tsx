@@ -9,6 +9,7 @@ import NavigationCustomization from "../NavigationCustomization";
 
 import { CloseBehavior, startupPages } from "@/sdk/constants";
 import { useAppOptionsStore, useUiOptionsStore } from "@/stores/options";
+import { useShowFloatingAssistant } from "@/core/floatingAssistantPreference";
 import BApi from "@/sdk/BApi";
 import { RadioGroup, Switch } from "@/components/bakaui-next/base";
 import SettingsSection from "@/pages/configuration/components/SettingsSection";
@@ -23,6 +24,7 @@ const Functional: React.FC<FunctionalProps> = ({ applyPatches, query }) => {
 
   const appOptions = useAppOptionsStore((state) => state.data);
   const uiOptions = useUiOptionsStore((state) => state.data);
+  const [showFloatingAssistant, setShowFloatingAssistant] = useShowFloatingAssistant();
 
   const functionSettings: SettingItem[] = [
     {
@@ -36,7 +38,7 @@ const Functional: React.FC<FunctionalProps> = ({ applyPatches, query }) => {
       id: "showResourceUsage",
       label: t("configuration.functional.showResourceUsage"),
       tip: t<string>("configuration.functional.showResourceUsage.tip"),
-      keywords: ["cpu", "memory", "storage", "内存", "空间", "资源占用"],
+      keywords: ["cpu", "memory", "storage", "内存", "空间", "系统占用", "资源占用"],
       render: () => (
         <Switch
           aria-label={t<string>("configuration.functional.showResourceUsage")}
@@ -44,6 +46,19 @@ const Functional: React.FC<FunctionalProps> = ({ applyPatches, query }) => {
           onValueChange={(showResourceUsage) =>
             applyPatches(BApi.options.patchUiOptions, { showResourceUsage })
           }
+        />
+      ),
+    },
+    {
+      id: "showFloatingAssistant",
+      label: t("configuration.functional.showFloatingAssistant"),
+      tip: t<string>("configuration.functional.showFloatingAssistant.tip"),
+      keywords: ["assistant", "mascot", "baka", "floating", "小baka", "悬浮球", "助手"],
+      render: () => (
+        <Switch
+          aria-label={t<string>("configuration.functional.showFloatingAssistant")}
+          isSelected={showFloatingAssistant}
+          onValueChange={setShowFloatingAssistant}
         />
       ),
     },

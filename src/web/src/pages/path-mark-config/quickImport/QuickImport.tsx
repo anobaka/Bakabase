@@ -1,7 +1,7 @@
 "use client";
 
 import type { MarkConfig } from "../components/MarkConfigModal/types";
-import type { ImportSample } from "./sampleRule";
+import type { ImportSample, SampleMediaCategory } from "./sampleRule";
 
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -10,6 +10,7 @@ import {
   AiOutlineArrowRight,
   AiOutlineFile,
   AiOutlineFolderOpen,
+  AiOutlinePlus,
   AiOutlineSetting,
 } from "react-icons/ai";
 import { LuEye, LuFolderInput, LuMousePointerClick } from "react-icons/lu";
@@ -19,11 +20,11 @@ import { buildConfigJson } from "../components/MarkConfigModal/utils";
 import { usePreview } from "../components/MarkConfigModal/hooks/usePreview";
 
 import { fullPathMarkEditor, positiveId, quickImportPath } from "./routes";
-import { sampleRule } from "./sampleRule";
+import { sampleExtension, sampleMediaCategory, sampleRule } from "./sampleRule";
 import QuickImportResult from "./QuickImportResult";
 
 import { Card, CardBody, Select, Spinner } from "@/components/bakaui";
-import { Button } from "@/components/bakaui-next/base";
+import { Button, Input } from "@/components/bakaui-next/base";
 import { FileExplorer } from "@/components/FileExplorer";
 import { FileSystemSelectorButton } from "@/components/FileSystemSelector";
 import { HelpCenterButton } from "@/components/HelpCenter";
@@ -35,6 +36,8 @@ import "./quickImport.css";
 
 const k = (key: string) => `quickImport.${key}`;
 
+const LIBRARY_COLORS = ["#a855f7", "#38bdf8", "#10b981", "#f59e0b", "#ec4899"];
+
 function previewLabel(root: string, path: string) {
   const depth = layerBetween(root, path);
 
@@ -44,12 +47,14 @@ function previewLabel(root: string, path: string) {
 function RulePreview({
   root,
   config,
+  mediaCategory,
   libraryId,
   libraryValid,
   onSaving,
 }: {
   root: string;
   config: MarkConfig;
+  mediaCategory?: SampleMediaCategory;
   libraryId?: number;
   libraryValid: boolean;
   onSaving: (saving: boolean) => void;
@@ -108,6 +113,7 @@ function RulePreview({
         replace: true,
         state: {
           queueFailed,
+          libraryId,
           snapshot: {
             markId,
             matched: response.data?.matchedPathCount,
@@ -130,7 +136,13 @@ function RulePreview({
     : config.extensions?.length === 1
       ? "extension"
       : config.extensions?.length
-        ? "videos"
+        ? mediaCategory === "image"
+          ? "images"
+          : mediaCategory === "audio"
+            ? "audio"
+            : mediaCategory === "archive"
+              ? "archives"
+              : "videos"
         : "files";
 
   return (
@@ -221,10 +233,19 @@ export default function QuickImport({ params }: { params: URLSearchParams }) {
   const markId = positiveId(params.get("markId"));
   const [libraryId, setLibraryId] = useState(initialLibraryId);
   const [sample, setSample] = useState<ImportSample>();
+  const [includeSameMediaType, setIncludeSameMediaType] = useState(true);
   const [savingRules, setSavingRules] = useState(false);
   const [libraries, setLibraries] = useState<Library[]>();
   const [librariesError, setLibrariesError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+
+  // Inline library creation so first-time users never hit a dead end when zero libraries exist.
+  const [creatingLibrary, setCreatingLibrary] = useState(false);
+  const [newLibraryName, setNewLibraryName] = useState("");
+  const [newLibraryColor, setNewLibraryColor] = useState(LIBRARY_COLORS[0]);
+  const [submittingLibrary, setSubmittingLibrary] = useState(false);
+  const [createLibraryError, setCreateLibraryError] = useState("");
+
   const ordered = useConfiguredMediaLibraryChoices(
     libraries ?? [],
     (library) => String(library.id),
@@ -258,8 +279,46 @@ export default function QuickImport({ params }: { params: URLSearchParams }) {
       <QuickImportResult libraryMarkId={positiveId(params.get("libraryMarkId"))} markId={markId} />
     );
 
-  const config = sample && sampleRule(root, sample);
+  const detectedMediaCategory = sampleMediaCategory(sample);
+  const detectedExt = sampleExtension(sample);
+  const config = sample && sampleRule(root, sample, includeSameMediaType);
   const libraryValid = !libraryId || !!libraries?.some((library) => library.id === libraryId);
+
+  const handleCreateInlineLibrary = async () => {
+    const trimmed = newLibraryName.trim();
+
+    if (!trimmed || submittingLibrary) return;
+    setSubmittingLibrary(true);
+    setCreateLibraryError("");
+    try {
+      const previousIds = new Set((libraries ?? []).map((item) => item.id));
+      const created = await BApi.mediaLibraryV2.addMediaLibraryV2(
+        { name: trimmed, paths: [], color: newLibraryColor },
+        { showErrorToast: false },
+      );
+
+      if (created.code) throw new Error(created.message || t(k("createLibraryFailed")));
+      const refreshed = await BApi.mediaLibraryV2.getAllMediaLibraryV2({ showErrorToast: false });
+
+      if (refreshed.code) throw new Error(refreshed.message || t(k("createLibraryFailed")));
+      const nextLibraries = refreshed.data ?? [];
+
+      setLibraries(nextLibraries);
+      const added =
+        nextLibraries.find((item) => !previousIds.has(item.id)) ??
+        [...nextLibraries].reverse().find((item) => item.name === trimmed);
+
+      if (added?.id) {
+        setLibraryId(added.id);
+      }
+      setNewLibraryName("");
+      setCreatingLibrary(false);
+    } catch (cause) {
+      setCreateLibraryError(cause instanceof Error ? cause.message : t(k("createLibraryFailed")));
+    } finally {
+      setSubmittingLibrary(false);
+    }
+  };
 
   return (
     <div className="bk-quick-import mx-auto flex w-full max-w-6xl flex-col gap-4 overflow-y-auto p-4 md:p-6">
@@ -293,6 +352,7 @@ export default function QuickImport({ params }: { params: URLSearchParams }) {
               onSelected: (entry) => {
                 setRoot(entry.path);
                 setSample(undefined);
+                setIncludeSameMediaType(true);
               },
             }}
             isDisabled={savingRules}
@@ -336,30 +396,126 @@ export default function QuickImport({ params }: { params: URLSearchParams }) {
                     setSample(
                       entry ? { path: entry.path, directory: entry.isDirectoryOrDrive } : undefined,
                     );
+                    setIncludeSameMediaType(true);
                   }}
                 />
               </div>
-              <Select
-                classNames={{
-                  trigger: "bk-quick-library",
-                  label: "bk-quick-library-label",
-                  value: "bk-quick-library-value",
-                }}
-                dataSource={[
-                  { value: "none", label: t(k("unfiled")) },
-                  ...ordered.choices.map((library) => ({
-                    value: String(library.id),
-                    label: library.name,
-                  })),
-                ]}
-                isDisabled={savingRules}
-                label={t(k("library"))}
-                selectedKeys={[libraryId ? String(libraryId) : "none"]}
-                size="sm"
-                onSelectionChange={(keys) =>
-                  setLibraryId(positiveId(String(Array.from(keys)[0] ?? "")))
-                }
-              />
+
+              {detectedMediaCategory != null && detectedExt && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--bk-radius-sm)] bg-[var(--bk-raised)] px-3 py-2 text-xs">
+                  <span className="text-default-600">{t(k("fileScopeLabel"))}</span>
+                  <div className="flex flex-wrap gap-1.5" role="group">
+                    <Button
+                      aria-pressed={includeSameMediaType}
+                      intent={includeSameMediaType ? "primary" : "secondary"}
+                      isDisabled={savingRules}
+                      size="sm"
+                      onPress={() => setIncludeSameMediaType(true)}
+                    >
+                      {t(k("fileScopeSameType"))}
+                    </Button>
+                    <Button
+                      aria-pressed={!includeSameMediaType}
+                      intent={!includeSameMediaType ? "primary" : "secondary"}
+                      isDisabled={savingRules}
+                      size="sm"
+                      onPress={() => setIncludeSameMediaType(false)}
+                    >
+                      {t(k("fileScopeExactExt"), { extension: detectedExt })}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-[180px] flex-1">
+                  <Select
+                    classNames={{
+                      trigger: "bk-quick-library",
+                      label: "bk-quick-library-label",
+                      value: "bk-quick-library-value",
+                    }}
+                    dataSource={[
+                      { value: "none", label: t(k("unfiled")) },
+                      ...ordered.choices.map((library) => ({
+                        value: String(library.id),
+                        label: library.name,
+                      })),
+                    ]}
+                    isDisabled={savingRules}
+                    label={t(k("library"))}
+                    selectedKeys={[libraryId ? String(libraryId) : "none"]}
+                    size="sm"
+                    onSelectionChange={(keys) =>
+                      setLibraryId(positiveId(String(Array.from(keys)[0] ?? "")))
+                    }
+                  />
+                </div>
+                <Button
+                  isDisabled={savingRules}
+                  size="sm"
+                  startContent={<AiOutlinePlus />}
+                  onPress={() => {
+                    setCreateLibraryError("");
+                    setCreatingLibrary((prev) => !prev);
+                  }}
+                >
+                  {t(k(creatingLibrary ? "cancelCreateLibrary" : "createLibrary"))}
+                </Button>
+              </div>
+
+              {creatingLibrary && (
+                <div className="flex flex-col gap-2.5 rounded-[var(--bk-radius-sm)] border border-[var(--bk-line)] bg-[var(--bk-raised)] p-3">
+                  <p className="text-xs text-default-500">{t(k("createLibraryHint"))}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      aria-label={t<string>(k("newLibraryName"))}
+                      className="min-w-[160px] flex-1"
+                      placeholder={t<string>(k("newLibraryPlaceholder"))}
+                      value={newLibraryName}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void handleCreateInlineLibrary();
+                        }
+                      }}
+                      onValueChange={setNewLibraryName}
+                    />
+                    <div aria-label={t<string>(k("newLibraryColor"))} className="flex gap-1.5">
+                      {LIBRARY_COLORS.map((color) => (
+                        <button
+                          key={color}
+                          aria-label={color}
+                          aria-pressed={newLibraryColor === color}
+                          className={`h-5 w-5 rounded-full border-2 transition-transform ${
+                            newLibraryColor === color
+                              ? "scale-110 border-[var(--bk-ink)]"
+                              : "border-transparent"
+                          }`}
+                          style={{ backgroundColor: color }}
+                          type="button"
+                          onClick={() => setNewLibraryColor(color)}
+                        />
+                      ))}
+                    </div>
+                    <Button
+                      intent="primary"
+                      isDisabled={!newLibraryName.trim() || submittingLibrary}
+                      isLoading={submittingLibrary}
+                      size="sm"
+                      onPress={() => void handleCreateInlineLibrary()}
+                    >
+                      {t(k("createAndSelect"))}
+                    </Button>
+                  </div>
+                  {createLibraryError && (
+                    <p className="text-xs bk-quick-error" role="alert">
+                      {createLibraryError}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {!!libraryId && (
                 <p className="text-xs bk-quick-help">
                   {t(k(config?.extensions?.length ? "libraryScopeFiles" : "libraryScope"))}
@@ -383,6 +539,7 @@ export default function QuickImport({ params }: { params: URLSearchParams }) {
                   config={config}
                   libraryId={libraryId}
                   libraryValid={libraryValid}
+                  mediaCategory={detectedMediaCategory}
                   root={root}
                   onSaving={setSavingRules}
                 />

@@ -44,3 +44,26 @@ export const hasSearchSummary = (form: SearchForm | undefined): boolean => {
     (!!form.group && groupHasContent(form.group))
   );
 };
+
+const groupHasActiveEffectiveFilters = (group: SearchFilterGroup | undefined): boolean => {
+  if (!group || group.disabled) return false;
+  if (group.filters?.some((f) => !f.disabled && filterIsEffective(f))) return true;
+
+  return group.groups?.some((child) => groupHasActiveEffectiveFilters(child)) ?? false;
+};
+
+/**
+ * True when the form has at least one active criterion that narrows results.
+ * Default placeholder filter rows (e.g. empty Source / MediaLibrary rows) and
+ * disabled filters are ignored so an empty library shows the onboarding state
+ * rather than blaming search criteria.
+ */
+export const hasActiveSearchCriteria = (form: SearchForm | undefined): boolean => {
+  if (!form) return false;
+  if (form.keyword?.trim()) return true;
+  if (form.tags && form.tags.length > 0) return true;
+  if (form.owner) return true;
+  if (form.deviceIds != null) return true;
+
+  return groupHasActiveEffectiveFilters(form.group);
+};

@@ -62,7 +62,7 @@ it("routes batch actions only to eligible tasks and keeps cover and chat shortcu
   await user.click(screen.getByText("floatingAssistant.label.hideResourceCovers"));
   expect(state.patch).toHaveBeenCalledWith({ hideResourceCovers: true });
   await user.tab();
-  expect(screen.getByRole("button", { name: "bakaChat.hint.doubleClickToChat" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "bakaChat.action.openChat" })).toHaveFocus();
   await user.keyboard("{Enter}");
   expect(openChat).toHaveBeenCalledOnce();
 });
