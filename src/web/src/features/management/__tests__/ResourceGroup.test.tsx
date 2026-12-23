@@ -137,6 +137,7 @@ describe("source-grouped resources", () => {
     };
     render(<ResourceGroup keyword="" source={mobileSource} />);
     await waitFor(() => expect(screen.getByText("Phone comic")).toBeTruthy());
+    expect(screen.getByText("federation.map.kind.mobile")).toBeTruthy();
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     fireEvent.click(screen.getByText("Phone comic"));
     expect(screen.getByTestId("edit-target").textContent).toBe("phone:1");

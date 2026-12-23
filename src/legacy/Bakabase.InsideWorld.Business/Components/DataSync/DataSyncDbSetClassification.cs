@@ -37,6 +37,7 @@ public static class DataSyncDbSetClassification
         Add(DataSyncTableClass.LibraryData, LibraryDataReason, null,
             "Playlists", "BulkModificationDiffs", "ResourceHealthScores", "CustomPropertyValues", "Enhancements",
             "EnhancementRecords", "ResourcesV2", "ReservedPropertyValues", "ResourceCaches", "PlayHistories",
+            "ResourceConsumptionProgresses",
             "PropertyValueScopePreferences", "ThirdPartyContentTrackers", "MediaLibraryResourceMappings",
             "ResourceMarkEffects", "PropertyMarkEffects", "ResourceMoveRecords", "ResourceSourceLinks",
             "ResourceExternalIdentities", "SteamApps", "DLsiteWorks", "ExHentaiGalleries", "DataCards",

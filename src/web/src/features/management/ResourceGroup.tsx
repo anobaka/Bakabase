@@ -73,7 +73,7 @@ export function ResourceGroup({ source, keyword }: { source: ManagementSource; k
           </span>
           {isMobileSource && (
             <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">
-              {t("federation.kind.mobile", "Mobile")}
+              {t("federation.map.kind.mobile")}
             </span>
           )}
         </h3>
