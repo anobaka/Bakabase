@@ -155,7 +155,7 @@ export default function RecentResources({
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))]">
+                <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 min-[2100px]:grid-cols-12">
                   {resources.map((resource) => (
                     <div key={resourceSelectionKey(resource)} className="relative min-w-0">
                       <Resource

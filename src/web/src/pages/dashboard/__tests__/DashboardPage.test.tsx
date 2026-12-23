@@ -426,4 +426,14 @@ describe("dashboard overview and entry points", () => {
     expect(refreshButton()).not.toBeDisabled();
     expect(host.querySelector("[data-recent-refresh]")).not.toBeNull();
   });
+
+  it("fills full available width on large screens without capping at 1600px", async () => {
+    mocks.overview.mockResolvedValueOnce(overview(30));
+    await renderPage();
+    const pageRoot = host.querySelector(".bk-page");
+
+    expect(pageRoot).not.toBeNull();
+    expect(pageRoot?.className).toContain("w-full");
+    expect(pageRoot?.className).not.toContain("max-w-[1600px]");
+  });
 });
