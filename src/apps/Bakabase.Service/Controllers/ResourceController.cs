@@ -765,6 +765,19 @@ public partial class ResourceController(
         return new ListResponse<PlayableItem>(items);
     }
 
+    [HttpGet("{id:int}/media-manifest")]
+    [SwaggerOperation(OperationId = "GetResourceMediaManifest")]
+    [RemoteAccessible]
+    public async Task<SingletonResponse<ResourceMediaManifestViewModel>> GetMediaManifest(
+        int id,
+        [FromServices] Bakabase.Service.Components.Playback.ResourceMediaManifestService manifestService)
+    {
+        var manifest = await manifestService.BuildAsync(id, HttpContext.RequestAborted);
+        return manifest == null
+            ? SingletonResponseBuilder<ResourceMediaManifestViewModel>.NotFound
+            : new SingletonResponse<ResourceMediaManifestViewModel>(manifest);
+    }
+
     /// <summary>
     /// The players configured for this resource, after profile inheritance is resolved.
     /// </summary>
@@ -854,6 +867,7 @@ public partial class ResourceController(
 
     [HttpPut("{id:int}/pin")]
     [SwaggerOperation(OperationId = "PinResource")]
+    [RemoteAccessible]
     public async Task<BaseResponse> Pin(int id, bool pin)
     {
         await service.Pin(id, pin);
@@ -1179,6 +1193,7 @@ public partial class ResourceController(
 
     [HttpDelete("{id:int}/played-at")]
     [SwaggerOperation(OperationId = "MarkResourceAsNotPlayed")]
+    [RemoteAccessible]
     public async Task<BaseResponse> MarkAsNotPlayed(int id)
     {
         await service.MarkAsNotPlayed(id);
@@ -1455,8 +1470,111 @@ public partial class ResourceController(
         return BaseResponseBuilder.Ok;
     }
 
+    /// <summary>
+    /// Archive / upload a file from a paired peer (e.g., mobile local node) into this server's
+    /// managed mobile inbox and register it as a Resource (optionally mapped to a MediaLibraryV2).
+    /// Management-level (not [RemoteAccessible]): requires host loopback or a paired device.
+    /// </summary>
+    [HttpPost("archive-upload")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(512L * 1024 * 1024)]
+    [SwaggerOperation(OperationId = "ArchiveUploadResource")]
+    public async Task<SingletonResponse<ResourceArchiveUploadResultViewModel>> ArchiveUpload(
+        Microsoft.AspNetCore.Http.IFormFile file,
+        [FromForm] int? mediaLibraryId = null,
+        [FromForm] string? subFolder = null,
+        [FromServices] IFileManager? fileManager = null)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return SingletonResponseBuilder<ResourceArchiveUploadResultViewModel>.BuildBadRequest("File is empty.");
+        }
+
+        const long maxArchiveBytes = 512L * 1024 * 1024;
+        if (file.Length > maxArchiveBytes)
+        {
+            return SingletonResponseBuilder<ResourceArchiveUploadResultViewModel>.BuildBadRequest(
+                "File exceeds the 512 MiB archive upload limit.");
+        }
+
+        if (mediaLibraryId.HasValue && await mediaLibraryV2Service.Get(mediaLibraryId.Value) == null)
+        {
+            return SingletonResponseBuilder<ResourceArchiveUploadResultViewModel>.BuildBadRequest(
+                $"Media library {mediaLibraryId.Value} not found.");
+        }
+
+        fileManager ??= HttpContext.RequestServices.GetRequiredService<IFileManager>();
+        var rawName = Path.GetFileName(file.FileName ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(rawName))
+        {
+            rawName = $"mobile-upload-{DateTime.UtcNow:yyyyMMddHHmmss}.bin";
+        }
+        var invalidChars = Path.GetInvalidFileNameChars();
+        var safeFileName = new string(rawName.Select(c => invalidChars.Contains(c) ? '_' : c).ToArray());
+        if (safeFileName.Length > 180)
+        {
+            var ext = Path.GetExtension(safeFileName);
+            safeFileName = safeFileName[..Math.Max(1, 180 - ext.Length)] + ext;
+        }
+
+        var safeFolder = "inbox";
+        if (!string.IsNullOrWhiteSpace(subFolder))
+        {
+            var cleaned = new string(subFolder.Trim()
+                .Where(c => !invalidChars.Contains(c) && c != '/' && c != '\\' && c != '.')
+                .Take(64)
+                .ToArray()).Trim();
+            if (!string.IsNullOrWhiteSpace(cleaned))
+            {
+                safeFolder = cleaned;
+            }
+        }
+
+        var targetDir = fileManager.BuildAbsolutePath("mobile-inbox", safeFolder);
+        Directory.CreateDirectory(targetDir);
+        var candidate = Path.Combine(targetDir, safeFileName);
+        if (System.IO.File.Exists(candidate))
+        {
+            var stem = Path.GetFileNameWithoutExtension(safeFileName);
+            var ext = Path.GetExtension(safeFileName);
+            candidate = Path.Combine(targetDir, $"{stem}_{DateTime.UtcNow:yyyyMMddHHmmss}_{Guid.NewGuid():N}"[..Math.Min(180, stem.Length + 26)] + ext);
+        }
+
+        await using (var fs = new FileStream(candidate, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
+        {
+            await file.CopyToAsync(fs, HttpContext.RequestAborted);
+        }
+
+        var standardizedPath = candidate.StandardizePath()!;
+        var now = DateTime.Now;
+        var resource = new Resource
+        {
+            Path = standardizedPath,
+            IsFile = true,
+            CreatedAt = now,
+            UpdatedAt = now,
+            FileCreatedAt = now,
+            FileModifiedAt = now
+        };
+        await service.AddOrPutRange([resource]);
+        var saved = (await service.GetAll(x => x.Path == standardizedPath, ResourceAdditionalItem.None)).FirstOrDefault();
+        var resourceId = saved?.Id ?? resource.Id;
+        if (resourceId > 0 && mediaLibraryId.HasValue)
+        {
+            await mappingService.EnsureMappings(resourceId, [mediaLibraryId.Value]);
+        }
+
+        return new SingletonResponse<ResourceArchiveUploadResultViewModel>(
+            new ResourceArchiveUploadResultViewModel(resourceId, standardizedPath, mediaLibraryId));
+    }
+
     #endregion
 }
+
+/// <summary>
+/// Result of archiving a file from a paired peer node into this server's managed inbox.
+/// </summary>
+public sealed record ResourceArchiveUploadResultViewModel(int ResourceId, string SavedPath, int? MediaLibraryId);
 
 /// <summary>
 /// Input model for bulk resource media library mapping

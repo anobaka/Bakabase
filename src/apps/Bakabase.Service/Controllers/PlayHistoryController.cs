@@ -34,5 +34,73 @@ namespace Bakabase.Service.Controllers
         {
             return await service.Search(null, model.PageIndex, model.PageSize);
         }
+
+        [SwaggerOperation(OperationId = "GetInProgressConsumption")]
+        [RemoteAccessible]
+        [HttpGet("progress/in-progress")]
+        public async Task<ListResponse<ResourceConsumptionProgressDbModel>> GetInProgress(
+            [FromServices] IResourceConsumptionProgressService progressService,
+            [FromQuery] int pageSize = 20,
+            [FromQuery] bool includeCompleted = false)
+        {
+            return new ListResponse<ResourceConsumptionProgressDbModel>(
+                await progressService.GetInProgress(pageSize, includeCompleted));
+        }
+
+        [SwaggerOperation(OperationId = "GetConsumptionProgressByResources")]
+        [RemoteAccessible]
+        [HttpGet("progress/by-resources")]
+        public async Task<ListResponse<ResourceConsumptionProgressDbModel>> GetProgressByResources(
+            [FromServices] IResourceConsumptionProgressService progressService,
+            [FromQuery] int[] ids)
+        {
+            return new ListResponse<ResourceConsumptionProgressDbModel>(
+                await progressService.GetByResourceIds(ids ?? []));
+        }
+
+        [SwaggerOperation(OperationId = "GetResourceConsumptionProgress")]
+        [RemoteAccessible]
+        [HttpGet("progress/{resourceId:int}")]
+        public async Task<SingletonResponse<ResourceConsumptionProgressDbModel?>> GetProgress(
+            int resourceId,
+            [FromServices] IResourceConsumptionProgressService progressService)
+        {
+            return new SingletonResponse<ResourceConsumptionProgressDbModel?>(
+                await progressService.GetByResourceId(resourceId));
+        }
+
+        [SwaggerOperation(OperationId = "PutResourceConsumptionProgress")]
+        [RemoteAccessible]
+        [HttpPut("progress/{resourceId:int}")]
+        public async Task<SingletonResponse<ResourceConsumptionProgressDbModel>> PutProgress(
+            int resourceId,
+            [FromBody] ResourceConsumptionProgressInputModel model,
+            [FromServices] IResourceConsumptionProgressService progressService)
+        {
+            var saved = await progressService.Upsert(new ResourceConsumptionProgressDbModel
+            {
+                ResourceId = resourceId,
+                ItemKey = model.ItemKey,
+                MediaType = model.MediaType,
+                PositionSeconds = model.PositionSeconds,
+                DurationSeconds = model.DurationSeconds,
+                PageIndex = model.PageIndex,
+                TotalPages = model.TotalPages,
+                ReadingMode = model.ReadingMode,
+                Completed = model.Completed
+            });
+            return new SingletonResponse<ResourceConsumptionProgressDbModel>(saved);
+        }
+
+        [SwaggerOperation(OperationId = "DeleteResourceConsumptionProgress")]
+        [RemoteAccessible]
+        [HttpDelete("progress/{resourceId:int}")]
+        public async Task<BaseResponse> DeleteProgress(
+            int resourceId,
+            [FromServices] IResourceConsumptionProgressService progressService)
+        {
+            await progressService.DeleteByResourceId(resourceId);
+            return BaseResponseBuilder.Ok;
+        }
     }
 }

@@ -8,6 +8,7 @@ using Bootstrap.Components.Miscellaneous.ResponseBuilders;
 using Bootstrap.Models.ResponseModels;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
+using Bakabase.Service.Components.RemoteAccess;
 
 namespace Bakabase.Service.Controllers;
 
@@ -16,6 +17,7 @@ public class NotificationController(INotificationService service) : Controller
 {
     [HttpGet]
     [SwaggerOperation(OperationId = "SearchNotifications")]
+    [RemoteAccessible]
     public async Task<SearchResponse<NotificationViewModel>> Search([FromQuery] NotificationSearchInputModel model)
     {
         var result = await service.SearchAsync(model);
@@ -28,6 +30,7 @@ public class NotificationController(INotificationService service) : Controller
 
     [HttpGet("unread-count")]
     [SwaggerOperation(OperationId = "GetUnreadNotificationCount")]
+    [RemoteAccessible]
     public async Task<SingletonResponse<int>> GetUnreadCount()
     {
         // Object initializer instead of `new SingletonResponse<int>(count)` — when T=int
@@ -38,6 +41,7 @@ public class NotificationController(INotificationService service) : Controller
 
     [HttpPost("mark-read")]
     [SwaggerOperation(OperationId = "MarkNotificationsAsRead")]
+    [RemoteAccessible]
     public async Task<BaseResponse> MarkAsRead([FromBody] MarkNotificationsAsReadInputModel model)
     {
         await service.MarkAsReadAsync(model.Ids);

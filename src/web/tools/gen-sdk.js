@@ -14,6 +14,7 @@ const swaggerPath = path.resolve(cacheDir, "swagger.json");
 const constantsPath = path.resolve(sdkDir, "constants.ts");
 const apiPath = path.resolve(sdkDir, "Api.ts");
 const bapi2Path = path.resolve(sdkDir, "BApi2.d.ts");
+const dartConstantsPath = path.resolve(webDir, "../apps/mobile/app/lib/core/generated/server_constants.dart");
 
 fs.mkdirSync(cacheDir, { recursive: true });
 
@@ -314,6 +315,7 @@ async function buildApiTs() {
 // ---------- pipeline ----------
 run("dotnet", ["run", "--project", cliProj, "--", "swagger", swaggerPath]);
 run("dotnet", ["run", "--project", cliProj, "--", "constants", constantsPath]);
+run("dotnet", ["run", "--project", cliProj, "--", "dart-constants", dartConstantsPath]);
 
 console.log(`Building Api.ts from ${swaggerPath}`);
 await buildApiTs();

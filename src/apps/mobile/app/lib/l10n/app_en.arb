@@ -44,6 +44,7 @@
   "sortPlayedAt": "Recently played",
   "sortFileModifyDt": "File modified",
   "sortFilename": "Filename",
+  "sortLikeCount": "Most liked",
   "ascending": "Ascending ↑",
   "descending": "Descending ↓",
   "playHistoryTooltip": "Play history",
@@ -98,6 +99,8 @@
   "denialSignatureExpired": "This phone's clock is off, so the server rejected the request. Fix the date and time, then try again.",
   "denialDeviceRevoked": "This device was unpaired from that server. Pair it again.",
   "denialRunsOnUserMachine": "That happens on the machine holding the files, so it cannot run from here.",
+  "denialPasswordRequired": "This server is protected by an access password.",
+  "denialHostOnly": "Pair this device to use this action.",
   "cancel": "Cancel",
   "save": "Save",
   "retry": "Try again",
@@ -163,5 +166,291 @@
     }
   },
   "forgetServerBody": "This removes the server from the list. If this device is paired with it, its key is deleted too and pairing again means a new code or approval.",
-  "forgetServerConfirm": "Forget"
+  "forgetServerConfirm": "Forget",
+  "tabOverview": "Overview",
+  "tabResources": "Resources",
+  "tabCollections": "Collections",
+  "tabDevices": "Devices",
+  "onboardingHeadline": "Your Bakabase, pocket-sized",
+  "onboardingSubtitle": "Stream videos, read comics, rate & organize your PC or NAS libraries on the couch — zero transcoding required.",
+  "onboardingConnectCta": "Connect PC / NAS",
+  "onboardingExploreLater": "Browse later",
+  "notConnectedTitle": "No server connected",
+  "notConnectedSubtitle": "Scan a pairing QR code from Bakabase or pick a server on your LAN to start browsing.",
+  "scanQrCode": "Scan pairing QR",
+  "pasteQrLink": "Paste pairing URI",
+  "qrInvalidPayload": "That does not look like a Bakabase pairing QR code.",
+  "passwordUnlockTitle": "Unlock server",
+  "passwordUnlockSubtitle": "Enter the access password configured on {name}, or pair this device to bypass password lock.",
+  "@passwordUnlockSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "passwordFieldLabel": "Access password",
+  "passwordUnlockSubmit": "Unlock",
+  "passwordIncorrect": "Incorrect password. Try again.",
+  "passwordTooManyAttempts": "Too many attempts. Wait a moment and try again.",
+  "pairInsteadAction": "Pair this device instead",
+  "continueSectionTitle": "Continue",
+  "savedSearchesTitle": "Saved searches",
+  "librariesTitle": "Libraries",
+  "seeAll": "See all",
+  "notificationsTitle": "Notifications",
+  "notificationsEmpty": "All caught up — no notifications.",
+  "markAllRead": "Mark all read",
+  "statsResources": "Resources",
+  "statsCollections": "Collections",
+  "statsAddedWeek": "This week",
+  "filterTitle": "Filters",
+  "filterReset": "Reset",
+  "filterApply": "Apply",
+  "filterLikedOnly": "Liked only",
+  "filterUnplayedOnly": "Unplayed only",
+  "filterMinRating": "Minimum rating",
+  "filterAnyRating": "Any",
+  "filterTags": "Properties & tags",
+  "randomPickTooltip": "Pick random",
+  "randomPickTitle": "Random pick",
+  "randomPickEmpty": "No playable resource was found.",
+  "randomPickOpen": "Open resource",
+  "randomPickPlay": "Play now",
+  "randomPickAnother": "Pick another",
+  "emptyResourcesTitle": "No matching resources",
+  "emptyResourcesSubtitle": "Try clearing your search or filters.",
+  "clearFilters": "Clear filters",
+  "densityCompact": "Compact",
+  "densityStandard": "Standard",
+  "densityComfortable": "Comfortable",
+  "coverPickerTitle": "Choose cover",
+  "coverUpdated": "Cover updated",
+  "pinAction": "Pin",
+  "unpinAction": "Unpin",
+  "markUnplayedAction": "Mark unplayed",
+  "ratingClear": "Clear",
+  "translateAction": "AI Translate",
+  "translatingLabel": "Translating…",
+  "showOriginal": "Show original",
+  "showTranslation": "Show translation",
+  "introductionTitle": "Introduction",
+  "readMore": "Read more",
+  "showLess": "Show less",
+  "propertiesTitle": "Properties",
+  "editPropertyTitle": "Edit {name}",
+  "@editPropertyTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hierarchyParent": "Parent",
+  "hierarchyChildren": "{count} child items",
+  "@hierarchyChildren": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sourceLinksTitle": "Source links",
+  "chaptersTitle": "Read",
+  "videosTitle": "Videos",
+  "audiosTitle": "Audio",
+  "subtitlesBadge": "{count} sub",
+  "@subtitlesBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rememberDefaultPlayer": "Always use this player",
+  "resumeFromLabel": "Resume {position}",
+  "@resumeFromLabel": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "readerModeLtr": "L → R",
+  "readerModeRtl": "R → L",
+  "readerModeWebtoon": "Vertical",
+  "playerSpeed": "Speed",
+  "playerSubtitles": "Subtitles",
+  "playerSubtitlesOff": "Off",
+  "playerAudioTrack": "Audio track",
+  "playerErrorTitle": "Playback failed",
+  "playerTryExternal": "Open in external player",
+  "segmentPlaylists": "Playlists",
+  "segmentCollections": "Collections",
+  "segmentHistory": "History",
+  "playlistsEmpty": "No playlists yet.",
+  "createPlaylist": "New playlist",
+  "playlistNameLabel": "Playlist name",
+  "playlistItemsCount": "{count} items",
+  "@playlistItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "collectionsEmpty": "No collections yet.",
+  "collectionFilterAll": "All",
+  "collectionFilterOwned": "Owned",
+  "collectionFilterMissing": "Missing",
+  "collectionOwnedRatio": "{owned}/{total} owned",
+  "@collectionOwnedRatio": {
+    "placeholders": {
+      "owned": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "historyEmpty": "Nothing played yet.",
+  "settingsSectionConnection": "Connected server",
+  "settingsSectionPreferences": "Preferences",
+  "settingsTheme": "Appearance",
+  "themeDark": "Dark (021-A)",
+  "themeLight": "Light",
+  "themeSystem": "System",
+  "settingsGridDensity": "Card density",
+  "settingsLanguage": "Language",
+  "languageSystem": "System",
+  "settingsDefaultPlayer": "Default player",
+  "settingsLocalNodeTitle": "This device (Local library)",
+  "settingsLocalNodeBadge": "Coming in Phase 2",
+  "settingsLocalNodeDesc": "Manage files directly on your phone and pair with PC/NAS nodes — coming next.",
+  "disconnectAction": "Disconnect",
+  "pairedBadge": "Paired",
+  "unpairedBadge": "LAN Guest",
+  "unrestrictedBadge": "Unrestricted",
+  "nodeThisDevice": "This device",
+  "nodeSwitchSheetTitle": "Active library node",
+  "nodeLocalOfflineReady": "On-device · Offline ready",
+  "nodeActiveBadge": "Active",
+  "onboardingManageLocalCta": "Manage files on this phone",
+  "localNodeManagerTitle": "Local library manager",
+  "localIdentitySection": "Device node identity",
+  "localJournalStatus": "Rev #{revision} · Catalog #{catalog}",
+  "@localJournalStatus": {
+    "placeholders": {
+      "revision": { "type": "int" },
+      "catalog": { "type": "int" }
+    }
+  },
+  "localImportFilesAction": "Import files / CBZ",
+  "localAddFolderAction": "Add folder (PathMark)",
+  "localCreateLibrary": "New library",
+  "localLibraryNameLabel": "Library name",
+  "localPathMarksSection": "PathMarks (watched folders)",
+  "localPathMarksEmpty": "Add a folder to automatically discover videos, comics, and audio on this device.",
+  "localPathInputLabel": "Folder path",
+  "localPathMarkLayer": "Discovery mode",
+  "localLayerChildren": "Each child item",
+  "localLayerFiles": "All media files",
+  "localLayerSelf": "Whole folder as 1 item",
+  "localScanNow": "Scan",
+  "localScanDone": "Added {added}, updated {updated}",
+  "@localScanDone": {
+    "placeholders": {
+      "added": { "type": "int" },
+      "updated": { "type": "int" }
+    }
+  },
+  "localCustomPropertiesSection": "Custom properties",
+  "localCreateProperty": "New property",
+  "localPropertyNameLabel": "Property name",
+  "localPropertyTypeLabel": "Property type",
+  "localPropertyOptionsHint": "Options (comma-separated, e.g. Sci-Fi, Favorite)",
+  "localPropTypeTags": "Tags",
+  "localPropTypeSingleChoice": "Single choice",
+  "localPropTypeMultiChoice": "Multiple choice",
+  "localPropTypeText": "Text",
+  "localSaveSearchTooltip": "Save search tab",
+  "localSavedSearchNameLabel": "Tab name",
+  "localCreateCollection": "New collection",
+  "localCollectionNameLabel": "Collection name",
+  "localEmptyTitle": "Your local library is empty",
+  "localEmptySubtitle": "Import local videos, comics (.cbz/.zip), or add a folder PathMark — works 100% offline.",
+  "localManageAction": "Manage local library",
+  "localPhase3Hint": "Share this device on LAN so PC / NAS can pair and manage it.",
+  "peerSharingTitle": "LAN peer sharing",
+  "peerSharingToggleTitle": "Allow PC / NAS to manage this device",
+  "peerSharingToggleSubtitle": "Foreground LAN server with mDNS discovery, 6-digit pairing & MetadataSourceFeed.",
+  "peerSharingLiveBadge": "SHARING",
+  "peerSharingStoppedBadge": "OFF",
+  "peerSharingAddressesTitle": "Reachable LAN addresses",
+  "peerSharingPairingCodeTitle": "One-time pairing code",
+  "peerSharingRefreshCode": "New code",
+  "peerSharingCopyLink": "Copy pair link",
+  "peerSharingCopied": "Copied to clipboard",
+  "peerSharingPendingTitle": "Pending manager requests",
+  "peerSharingManagersTitle": "Paired PC / NAS managers",
+  "peerSharingNoManagers": "No paired PC or NAS yet. Start sharing and enter the 6-digit code on Bakabase Desktop / Web.",
+  "peerSyncPropsTitle": "Sync custom properties from PC / NAS",
+  "peerSyncPropsSubtitle": "Pull tag & choice definitions from your connected server into this phone.",
+  "peerSyncPropsAction": "Sync now",
+  "peerSyncPropsDone": "Synced: +{added} new, {updated} updated",
+  "@peerSyncPropsDone": {
+    "placeholders": {
+      "added": { "type": "int" },
+      "updated": { "type": "int" }
+    }
+  },
+  "peerSharingStartAction": "Start sharing",
+  "peerSharingStopAction": "Stop sharing",
+  "collabDownloadsTitle": "Remote downloads & acquisition",
+  "collabDownloadsSubtitle": "Monitor PC/NAS tasks, feed links, and resolve extraction passwords.",
+  "collabFeedUrlTitle": "Feed link to PC / NAS",
+  "collabFeedUrlHint": "Paste webpage URL or magnet link...",
+  "collabFeedUrlSubmit": "Send to server",
+  "collabFeedUrlSuccess": "Sent to server acquisition queue",
+  "collabTabAcquisitions": "Acquisitions",
+  "collabTabDownloads": "Downloads",
+  "collabNeedsInputBadge": "INPUT NEEDED",
+  "collabSubmitPasswordAction": "Provide password / resume",
+  "collabPasswordLabel": "Extraction password or input",
+  "collabResumedToast": "Resumed task on server",
+  "collabNoTasks": "No active tasks on this server",
+  "collabArchiveToServer": "Archive to PC / NAS",
+  "collabArchivePickLibrary": "Choose target media library",
+  "collabArchiveDefaultInbox": "Default mobile inbox",
+  "collabArchiveUploading": "Archiving to server...",
+  "collabArchiveSuccess": "Archived to server as #{id}",
+  "@collabArchiveSuccess": {
+    "placeholders": {
+      "id": { "type": "int" }
+    }
+  },
+  "collabOfflineCacheTitle": "Offline remote catalog cache",
+  "collabOfflineCacheSubtitle": "{count} cached items from {server} ready for offline browsing.",
+  "@collabOfflineCacheSubtitle": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "server": { "type": "String" }
+    }
+  },
+  "collabOfflineCacheEmpty": "Save your connected server's catalog to browse and search offline.",
+  "collabOfflineCacheSyncAction": "Cache now",
+  "collabOfflineCacheBrowseAction": "Browse offline",
+  "collabOfflineCacheSynced": "Cached {count} resources for offline browsing",
+  "@collabOfflineCacheSynced": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "collabOfflineBanner": "Offline cache · {server}",
+  "@collabOfflineBanner": {
+    "placeholders": {
+      "server": { "type": "String" }
+    }
+  }
 }

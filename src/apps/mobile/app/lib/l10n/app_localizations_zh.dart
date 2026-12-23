@@ -87,6 +87,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sortFilename => '文件名';
 
   @override
+  String get sortLikeCount => '最多喜欢';
+
+  @override
   String get ascending => '升序 ↑';
 
   @override
@@ -193,6 +196,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get denialRunsOnUserMachine => '该操作发生在存放文件的机器上，无法从这里执行。';
 
   @override
+  String get denialPasswordRequired => '该服务端已开启访问密码保护。';
+
+  @override
+  String get denialHostOnly => '请先配对此设备以使用该操作。';
+
+  @override
   String get cancel => '取消';
 
   @override
@@ -297,4 +306,622 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get forgetServerConfirm => '忘记';
+
+  @override
+  String get tabOverview => '概览';
+
+  @override
+  String get tabResources => '资源';
+
+  @override
+  String get tabCollections => '合集与列表';
+
+  @override
+  String get tabDevices => '设备与设置';
+
+  @override
+  String get onboardingHeadline => '口袋里的 Bakabase';
+
+  @override
+  String get onboardingSubtitle => '直连 PC 或 NAS 上的媒体库，随时随地流畅看番、看漫画、打分与收藏，无需转码。';
+
+  @override
+  String get onboardingConnectCta => '连接 PC / NAS';
+
+  @override
+  String get onboardingExploreLater => '先逛逛再说';
+
+  @override
+  String get notConnectedTitle => '尚未连接服务器';
+
+  @override
+  String get notConnectedSubtitle => '扫描 Bakabase 配对二维码，或选择局域网中的服务器即可开始浏览。';
+
+  @override
+  String get scanQrCode => '扫码配对';
+
+  @override
+  String get pasteQrLink => '粘贴配对链接';
+
+  @override
+  String get qrInvalidPayload => '不是有效的 Bakabase 配对二维码。';
+
+  @override
+  String get passwordUnlockTitle => '解锁服务器';
+
+  @override
+  String passwordUnlockSubtitle(String name) {
+    return '请输入 $name 设置的访问密码，或直接配对此设备以跳过密码验证。';
+  }
+
+  @override
+  String get passwordFieldLabel => '访问密码';
+
+  @override
+  String get passwordUnlockSubmit => '解锁';
+
+  @override
+  String get passwordIncorrect => '密码错误，请重试。';
+
+  @override
+  String get passwordTooManyAttempts => '尝试次数过多，请稍后再试。';
+
+  @override
+  String get pairInsteadAction => '改为配对此设备';
+
+  @override
+  String get continueSectionTitle => '继续观看 / 阅读';
+
+  @override
+  String get savedSearchesTitle => '已保存搜索';
+
+  @override
+  String get librariesTitle => '媒体库';
+
+  @override
+  String get seeAll => '全部';
+
+  @override
+  String get notificationsTitle => '通知中心';
+
+  @override
+  String get notificationsEmpty => '暂无未读通知。';
+
+  @override
+  String get markAllRead => '全部已读';
+
+  @override
+  String get statsResources => '资源总数';
+
+  @override
+  String get statsCollections => '合集';
+
+  @override
+  String get statsAddedWeek => '本周新增';
+
+  @override
+  String get filterTitle => '筛选';
+
+  @override
+  String get filterReset => '重置';
+
+  @override
+  String get filterApply => '应用';
+
+  @override
+  String get filterLikedOnly => '仅看已喜欢';
+
+  @override
+  String get filterUnplayedOnly => '仅看未播放';
+
+  @override
+  String get filterMinRating => '最低评分';
+
+  @override
+  String get filterAnyRating => '不限';
+
+  @override
+  String get filterTags => '属性与标签';
+
+  @override
+  String get randomPickTooltip => '随机抽一个';
+
+  @override
+  String get randomPickTitle => '随机推荐';
+
+  @override
+  String get randomPickEmpty => '没有找到可播放的资源。';
+
+  @override
+  String get randomPickOpen => '查看详情';
+
+  @override
+  String get randomPickPlay => '立即播放';
+
+  @override
+  String get randomPickAnother => '换一个';
+
+  @override
+  String get emptyResourcesTitle => '没有找到匹配的资源';
+
+  @override
+  String get emptyResourcesSubtitle => '试试清空搜索关键词或筛选条件。';
+
+  @override
+  String get clearFilters => '清空筛选';
+
+  @override
+  String get densityCompact => '紧凑';
+
+  @override
+  String get densityStandard => '标准';
+
+  @override
+  String get densityComfortable => '舒适';
+
+  @override
+  String get coverPickerTitle => '选择封面';
+
+  @override
+  String get coverUpdated => '封面已更新';
+
+  @override
+  String get pinAction => '置顶';
+
+  @override
+  String get unpinAction => '取消置顶';
+
+  @override
+  String get markUnplayedAction => '标为未播';
+
+  @override
+  String get ratingClear => '清除';
+
+  @override
+  String get translateAction => 'AI 翻译';
+
+  @override
+  String get translatingLabel => '翻译中…';
+
+  @override
+  String get showOriginal => '查看原文';
+
+  @override
+  String get showTranslation => '查看译文';
+
+  @override
+  String get introductionTitle => '简介';
+
+  @override
+  String get readMore => '展开全部';
+
+  @override
+  String get showLess => '收起';
+
+  @override
+  String get propertiesTitle => '属性';
+
+  @override
+  String editPropertyTitle(String name) {
+    return '编辑 $name';
+  }
+
+  @override
+  String get hierarchyParent => '父级资源';
+
+  @override
+  String hierarchyChildren(int count) {
+    return '共 $count 个子资源';
+  }
+
+  @override
+  String get sourceLinksTitle => '来源链接';
+
+  @override
+  String get chaptersTitle => '阅读';
+
+  @override
+  String get videosTitle => '视频';
+
+  @override
+  String get audiosTitle => '音频';
+
+  @override
+  String subtitlesBadge(int count) {
+    return '$count 字幕';
+  }
+
+  @override
+  String get rememberDefaultPlayer => '设为默认播放器';
+
+  @override
+  String resumeFromLabel(String position) {
+    return '续播 $position';
+  }
+
+  @override
+  String get readerModeLtr => '从左到右';
+
+  @override
+  String get readerModeRtl => '从右到左';
+
+  @override
+  String get readerModeWebtoon => '竖向长图';
+
+  @override
+  String get playerSpeed => '倍速';
+
+  @override
+  String get playerSubtitles => '字幕';
+
+  @override
+  String get playerSubtitlesOff => '关闭';
+
+  @override
+  String get playerAudioTrack => '音轨';
+
+  @override
+  String get playerErrorTitle => '播放失败';
+
+  @override
+  String get playerTryExternal => '改用外部播放器';
+
+  @override
+  String get segmentPlaylists => '播放列表';
+
+  @override
+  String get segmentCollections => '合集';
+
+  @override
+  String get segmentHistory => '历史';
+
+  @override
+  String get playlistsEmpty => '还没有播放列表。';
+
+  @override
+  String get createPlaylist => '新建播放列表';
+
+  @override
+  String get playlistNameLabel => '播放列表名称';
+
+  @override
+  String playlistItemsCount(int count) {
+    return '$count 项';
+  }
+
+  @override
+  String get collectionsEmpty => '还没有合集。';
+
+  @override
+  String get collectionFilterAll => '全部';
+
+  @override
+  String get collectionFilterOwned => '已拥有';
+
+  @override
+  String get collectionFilterMissing => '缺失';
+
+  @override
+  String collectionOwnedRatio(int owned, int total) {
+    return '已收 $owned/$total';
+  }
+
+  @override
+  String get historyEmpty => '还没有播放记录。';
+
+  @override
+  String get settingsSectionConnection => '已连接服务器';
+
+  @override
+  String get settingsSectionPreferences => '偏好设置';
+
+  @override
+  String get settingsTheme => '外观主题';
+
+  @override
+  String get themeDark => '暗黑 (021-A)';
+
+  @override
+  String get themeLight => '浅色';
+
+  @override
+  String get themeSystem => '跟随系统';
+
+  @override
+  String get settingsGridDensity => '卡片密度';
+
+  @override
+  String get settingsLanguage => '界面语言';
+
+  @override
+  String get languageSystem => '跟随系统';
+
+  @override
+  String get settingsDefaultPlayer => '默认播放器';
+
+  @override
+  String get settingsLocalNodeTitle => '本机媒体库（手机节点）';
+
+  @override
+  String get settingsLocalNodeBadge => 'Phase 2 即将上线';
+
+  @override
+  String get settingsLocalNodeDesc => '直接管理手机内的本地文件，并与 PC / NAS 节点双向配对同步。';
+
+  @override
+  String get disconnectAction => '断开连接';
+
+  @override
+  String get pairedBadge => '已配对';
+
+  @override
+  String get unpairedBadge => '局域网访客';
+
+  @override
+  String get unrestrictedBadge => '无限制模式';
+
+  @override
+  String get nodeThisDevice => '本机';
+
+  @override
+  String get nodeSwitchSheetTitle => '切换资料库节点';
+
+  @override
+  String get nodeLocalOfflineReady => '本机存储 · 离线可用';
+
+  @override
+  String get nodeActiveBadge => '当前';
+
+  @override
+  String get onboardingManageLocalCta => '管理手机本地文件';
+
+  @override
+  String get localNodeManagerTitle => '本机资料库管理';
+
+  @override
+  String get localIdentitySection => '本机节点身份';
+
+  @override
+  String localJournalStatus(int revision, int catalog) {
+    return '变更 #$revision · 目录 #$catalog';
+  }
+
+  @override
+  String get localImportFilesAction => '导入文件 / CBZ 漫画';
+
+  @override
+  String get localAddFolderAction => '添加目录规则 (PathMark)';
+
+  @override
+  String get localCreateLibrary => '新建媒体库';
+
+  @override
+  String get localLibraryNameLabel => '媒体库名称';
+
+  @override
+  String get localPathMarksSection => '路径标记 (PathMark)';
+
+  @override
+  String get localPathMarksEmpty =>
+      '添加本机文件夹后，即可自动收录视频、漫画 (.cbz/.zip) 与音频，离线可用。';
+
+  @override
+  String get localPathInputLabel => '目录路径';
+
+  @override
+  String get localPathMarkLayer => '收录方式';
+
+  @override
+  String get localLayerChildren => '按子文件/子目录';
+
+  @override
+  String get localLayerFiles => '递归所有媒体文件';
+
+  @override
+  String get localLayerSelf => '整目录作为 1 项';
+
+  @override
+  String get localScanNow => '扫描';
+
+  @override
+  String localScanDone(int added, int updated) {
+    return '新增 $added 项，更新 $updated 项';
+  }
+
+  @override
+  String get localCustomPropertiesSection => '自定义属性';
+
+  @override
+  String get localCreateProperty => '新建属性';
+
+  @override
+  String get localPropertyNameLabel => '属性名称';
+
+  @override
+  String get localPropertyTypeLabel => '属性类型';
+
+  @override
+  String get localPropertyOptionsHint => '选项（用逗号分隔，例如：科幻, 收藏）';
+
+  @override
+  String get localPropTypeTags => '标签';
+
+  @override
+  String get localPropTypeSingleChoice => '单选';
+
+  @override
+  String get localPropTypeMultiChoice => '多选';
+
+  @override
+  String get localPropTypeText => '文本';
+
+  @override
+  String get localSaveSearchTooltip => '保存为搜索标签';
+
+  @override
+  String get localSavedSearchNameLabel => '标签名称';
+
+  @override
+  String get localCreateCollection => '新建合集';
+
+  @override
+  String get localCollectionNameLabel => '合集名称';
+
+  @override
+  String get localEmptyTitle => '本机资料库还是空的';
+
+  @override
+  String get localEmptySubtitle =>
+      '导入手机里的视频、漫画（.cbz/.zip）或添加目录 PathMark，无需网络即可独立管理。';
+
+  @override
+  String get localManageAction => '管理本机资料库';
+
+  @override
+  String get localPhase3Hint => '可按需开启局域网共享，让 PC / NAS 配对管理本机资料库。';
+
+  @override
+  String get peerSharingTitle => '局域网共享与配对';
+
+  @override
+  String get peerSharingToggleTitle => '允许 PC / NAS 管理本机';
+
+  @override
+  String get peerSharingToggleSubtitle =>
+      '开启轻量前台局域网服务，支持 mDNS 发现、6 位配对码与 MetadataSourceFeed 同步。';
+
+  @override
+  String get peerSharingLiveBadge => '共享中';
+
+  @override
+  String get peerSharingStoppedBadge => '已关闭';
+
+  @override
+  String get peerSharingAddressesTitle => '局域网访问地址';
+
+  @override
+  String get peerSharingPairingCodeTitle => '一次性配对码';
+
+  @override
+  String get peerSharingRefreshCode => '刷新配对码';
+
+  @override
+  String get peerSharingCopyLink => '复制配对链接';
+
+  @override
+  String get peerSharingCopied => '已复制到剪贴板';
+
+  @override
+  String get peerSharingPendingTitle => '待审批管理请求';
+
+  @override
+  String get peerSharingManagersTitle => '已配对的 PC / NAS';
+
+  @override
+  String get peerSharingNoManagers =>
+      '尚无已配对的 PC 或 NAS。开启共享后，在桌面端 / 网页端输入 6 位配对码即可接入管理。';
+
+  @override
+  String get peerSyncPropsTitle => '从 PC / NAS 拉取自定义属性';
+
+  @override
+  String get peerSyncPropsSubtitle => '将当前已连接电脑 / NAS 的自定义属性与标签选项同步到本机。';
+
+  @override
+  String get peerSyncPropsAction => '立即拉取';
+
+  @override
+  String peerSyncPropsDone(int added, int updated) {
+    return '同步完成：新增 $added 个，更新 $updated 个';
+  }
+
+  @override
+  String get peerSharingStartAction => '开启共享';
+
+  @override
+  String get peerSharingStopAction => '停止共享';
+
+  @override
+  String get collabDownloadsTitle => '远程下载与获取队列';
+
+  @override
+  String get collabDownloadsSubtitle =>
+      '查看 PC / NAS 任务进度、远程投喂链接，或补填解压密码解锁卡住的任务。';
+
+  @override
+  String get collabFeedUrlTitle => '投喂链接给 PC / NAS';
+
+  @override
+  String get collabFeedUrlHint => '粘贴网页链接或磁力链接...';
+
+  @override
+  String get collabFeedUrlSubmit => '推送到服务端';
+
+  @override
+  String get collabFeedUrlSuccess => '已推送至服务端获取队列';
+
+  @override
+  String get collabTabAcquisitions => '获取任务';
+
+  @override
+  String get collabTabDownloads => '下载中心';
+
+  @override
+  String get collabNeedsInputBadge => '等待处理';
+
+  @override
+  String get collabSubmitPasswordAction => '填写密码并继续';
+
+  @override
+  String get collabPasswordLabel => '解压密码或补充信息';
+
+  @override
+  String get collabResumedToast => '已通知服务端继续任务';
+
+  @override
+  String get collabNoTasks => '服务端暂无相关任务';
+
+  @override
+  String get collabArchiveToServer => '归档到 PC / NAS';
+
+  @override
+  String get collabArchivePickLibrary => '选择目标媒体库';
+
+  @override
+  String get collabArchiveDefaultInbox => '默认移动端收件箱';
+
+  @override
+  String get collabArchiveUploading => '正在上传归档到服务端...';
+
+  @override
+  String collabArchiveSuccess(int id) {
+    return '已归档到服务端（资源 #$id）';
+  }
+
+  @override
+  String get collabOfflineCacheTitle => '离线远程目录缓存';
+
+  @override
+  String collabOfflineCacheSubtitle(int count, String server) {
+    return '已缓存来自 $server 的 $count 条目录，断网也能搜索翻看。';
+  }
+
+  @override
+  String get collabOfflineCacheEmpty => '将已连接服务端的目录快照存到手机，外出断网也能浏览搜索。';
+
+  @override
+  String get collabOfflineCacheSyncAction => '立即缓存';
+
+  @override
+  String get collabOfflineCacheBrowseAction => '离线浏览';
+
+  @override
+  String collabOfflineCacheSynced(int count) {
+    return '已缓存 $count 条资源目录供离线浏览';
+  }
+
+  @override
+  String collabOfflineBanner(String server) {
+    return '离线目录缓存 · $server';
+  }
 }

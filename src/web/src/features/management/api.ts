@@ -14,13 +14,24 @@ import {
   translateWithFallback,
 } from "@/core/federationErrors";
 import { analyticsRequestHeaders } from "@/services/analyticsContext";
-import { PropertyPool, ResourceAdditionalItem } from "@/sdk/constants";
+import { PropertyPool, ResourceAdditionalItem, type ServerKind } from "@/sdk/constants";
 
 // List and editor metadata must not expand every playable file or cover in a large resource.
 const resourceMetadataItems = (ResourceAdditionalItem.Properties |
   ResourceAdditionalItem.Alias |
   ResourceAdditionalItem.DisplayName |
   ResourceAdditionalItem.MediaLibraryName) as ResourceAdditionalItem;
+
+export interface ManagedLibraryCapabilities {
+  supportsEnhancer?: boolean;
+  supportsBulkModification?: boolean;
+  supportsWorkflow?: boolean;
+  supportsSubscription?: boolean;
+  supportsPathMarkConfig?: boolean;
+  supportsTranscode?: boolean;
+  supportsSummaryEdits?: boolean;
+  supportsMediaManifest?: boolean;
+}
 
 export interface ManagementSource {
   serverId: string;
@@ -32,6 +43,8 @@ export interface ManagementSource {
   error?: string;
   contractVersion: number;
   metadata?: ManagedMetadataStatus;
+  kind?: ServerKind | null;
+  capabilities?: ManagedLibraryCapabilities | null;
 }
 export interface Envelope<T> {
   code?: number;

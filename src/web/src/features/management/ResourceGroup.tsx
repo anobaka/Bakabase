@@ -9,6 +9,7 @@ import OwnedResourcePlay from "./OwnedResourcePlay";
 
 import { Button, Spinner } from "@/components/bakaui";
 import { formatFederationError, translateFederationErrorCode } from "@/core/federationErrors";
+import { ServerKind } from "@/sdk/constants";
 
 const pageSize = 30;
 
@@ -59,6 +60,8 @@ export function ResourceGroup({ source, keyword }: { source: ManagementSource; k
     };
   }, [source, request, keyword, page, revision]);
   const refresh = () => setRevision((value) => value + 1);
+  const supportsBulk = source.capabilities?.supportsBulkModification ?? true;
+  const isMobileSource = source.kind === ServerKind.Mobile;
 
   return (
     <section aria-label={source.name} className="rounded-lg border border-divider">
@@ -68,8 +71,13 @@ export function ResourceGroup({ source, keyword }: { source: ManagementSource; k
           <span className="text-xs font-normal text-default-500">
             {source.isLocal ? t("management.thisDevice") : t("management.owner")}
           </span>
+          {isMobileSource && (
+            <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">
+              {t("federation.kind.mobile", "Mobile")}
+            </span>
+          )}
         </h3>
-        {!!selected.length && (
+        {supportsBulk && !!selected.length && (
           <Button size="sm" onPress={() => setEditing(selected)}>
             {t("management.editResources", { count: selected.length })}
           </Button>
@@ -106,20 +114,22 @@ export function ResourceGroup({ source, keyword }: { source: ManagementSource; k
                 key={ownedResourceKey(source, resource.id)}
                 className="flex min-w-0 items-center gap-3 bg-content1 p-3"
               >
-                <input
-                  aria-label={t("management.selectResource", {
-                    name: resource.displayName ?? resource.path ?? resource.id,
-                  })}
-                  checked={selected.includes(resource.id)}
-                  type="checkbox"
-                  onChange={(e) =>
-                    setSelected((current) =>
-                      e.target.checked
-                        ? [...current, resource.id]
-                        : current.filter((id) => id !== resource.id),
-                    )
-                  }
-                />
+                {supportsBulk && (
+                  <input
+                    aria-label={t("management.selectResource", {
+                      name: resource.displayName ?? resource.path ?? resource.id,
+                    })}
+                    checked={selected.includes(resource.id)}
+                    type="checkbox"
+                    onChange={(e) =>
+                      setSelected((current) =>
+                        e.target.checked
+                          ? [...current, resource.id]
+                          : current.filter((id) => id !== resource.id),
+                      )
+                    }
+                  />
+                )}
                 <button
                   className="min-w-0 flex-1 rounded text-left focus-visible:outline focus-visible:outline-primary"
                   onClick={() => setEditing([resource.id])}

@@ -1,11 +1,11 @@
 name: bakabase_mobile
-description: "Thin companion app for a Bakabase server on the local network."
+description: "Bakabase Mobile — BakaUI Next companion & peer app for Bakabase."
 publish_to: "none"
 
 # App version is independent of the desktop version.json; compatibility with the
 # server is negotiated via the remote-access protocol version, not version
 # numbers. Release tags use mobile-v{version}.
-version: 0.1.0+1
+version: 2.0.0+1
 
 environment:
   sdk: ^3.10.0
@@ -33,6 +33,20 @@ dependencies:
   # shared_preferences alongside the server address.
   flutter_secure_storage: ^9.2.2
   cached_network_image: ^3.4.1
+  # Exact 021-A brand wordmark, stack icon, and 24x24 pixel navigation SVGs.
+  flutter_svg: ^2.0.17
+  # 1.5px linear UI iconography matching BakaUI Next on web.
+  lucide_icons_flutter: ^4.0.5
+  # Camera QR code scanner for bakabase://pair?... handshakes.
+  mobile_scanner: ^7.0.0
+  # Phase 2 Local Node: SQLite database, app storage paths, pure-Dart ZIP/CBZ
+  # random-access reader, and native folder/file picker.
+  sqflite: ^2.4.1
+  path_provider: ^2.1.5
+  path: ^1.9.1
+  archive: ^4.0.0
+  uuid: ^4.5.0
+  file_picker: ^10.1.9
   # In-app playback: libmpv decodes MKV/HEVC/DTS on-device, which is the whole
   # point of streaming /file/raw instead of transcoding on the host.
   media_kit: ^1.1.11
@@ -47,7 +61,11 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.1
+  sqflite_common_ffi: ^2.4.0
 
 flutter:
   uses-material-design: true
   generate: true
+  assets:
+    - assets/brand/
+    - assets/brand/pixel/

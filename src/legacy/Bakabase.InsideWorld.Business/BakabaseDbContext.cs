@@ -76,6 +76,7 @@ namespace Bakabase.InsideWorld.Business
         public DbSet<ResourceCacheDbModel> ResourceCaches { get; set; }
 
         public DbSet<PlayHistoryDbModel> PlayHistories { get; set; }
+        public DbSet<ResourceConsumptionProgressDbModel> ResourceConsumptionProgresses { get; set; }
         public DbSet<PropertyValueScopePreferenceDbModel> PropertyValueScopePreferences { get; set; }
         public DbSet<ThirdPartyContentTrackerDbModel> ThirdPartyContentTrackers { get; set; }
 
@@ -751,6 +752,11 @@ namespace Bakabase.InsideWorld.Business
             {
                 t.Property(x => x.ResourceId).ValueGeneratedNever();
                 t.HasIndex(x => x.Revision);
+            });
+            modelBuilder.Entity<ResourceConsumptionProgressDbModel>(t =>
+            {
+                t.HasIndex(x => x.ResourceId).IsUnique();
+                t.HasIndex(x => x.UpdatedAt);
             });
         }
     }

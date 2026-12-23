@@ -9641,6 +9641,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/play-history/progress/in-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetInProgressConsumption"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/play-history/progress/by-resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetConsumptionProgressByResources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/play-history/progress/{resourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetResourceConsumptionProgress"];
+        put: operations["PutResourceConsumptionProgress"];
+        post?: never;
+        delete: operations["DeleteResourceConsumptionProgress"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/playlist/{id}": {
         parameters: {
             query?: never;
@@ -11225,6 +11273,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/resource/{id}/media-manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetResourceMediaManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/resource/{id}/effective-player-options": {
         parameters: {
             query?: never;
@@ -11651,6 +11715,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["MergeResources"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resource/archive-upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ArchiveUploadResource"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13735,6 +13815,26 @@ export interface components {
             item?: string;
             /** Format: date-time */
             playedAt: string;
+        };
+        "Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel": {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            resourceId: number;
+            itemKey?: string;
+            mediaType: components["schemas"]["Bakabase.InsideWorld.Models.Constants.MediaType"];
+            /** Format: double */
+            positionSeconds?: number;
+            /** Format: double */
+            durationSeconds?: number;
+            /** Format: int32 */
+            pageIndex?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            readingMode?: string;
+            completed: boolean;
+            /** Format: date-time */
+            updatedAt: string;
         };
         "Bakabase.Abstractions.Models.Db.ResourceMoveRecordDbModel": {
             /** Format: int32 */
@@ -19934,10 +20034,10 @@ export interface components {
         "Bakabase.Modules.RemoteAccess.Abstractions.Models.RemoteDevicePlatform": 0 | 1 | 2 | 3 | 4 | 5;
         /**
          * Format: int32
-         * @description [0: Unknown, 1: Desktop, 2: Headless]
+         * @description [0: Unknown, 1: Desktop, 2: Headless, 3: Mobile]
          * @enum {integer}
          */
-        "Bakabase.Modules.RemoteAccess.Abstractions.Models.ServerKind": 0 | 1 | 2;
+        "Bakabase.Modules.RemoteAccess.Abstractions.Models.ServerKind": 0 | 1 | 2 | 3;
         "Bakabase.Modules.Search.Models.Db.ResourceSearchDbModel": {
             owner?: components["schemas"]["Bakabase.Abstractions.Models.Domain.ResourceSearchOwner"];
             deviceIds?: string[];
@@ -22500,6 +22600,16 @@ export interface components {
             checkedAt: string;
             location: components["schemas"]["Bakabase.Modules.Downloader.Cloud.CloudVerificationLocation"];
         };
+        "Bakabase.Service.Components.Federation.ManagedLibraryCapabilities": {
+            supportsEnhancer: boolean;
+            supportsBulkModification: boolean;
+            supportsWorkflow: boolean;
+            supportsSubscription: boolean;
+            supportsPathMarkConfig: boolean;
+            supportsTranscode: boolean;
+            supportsSummaryEdits: boolean;
+            supportsMediaManifest: boolean;
+        };
         "Bakabase.Service.Components.Federation.ManagedLibraryInfo": {
             serverId: string;
             name: string;
@@ -22507,6 +22617,8 @@ export interface components {
             /** Format: int32 */
             contractVersion: number;
             summaryEditorVersion?: string;
+            kind?: components["schemas"]["Bakabase.Modules.RemoteAccess.Abstractions.Models.ServerKind"];
+            capabilities?: components["schemas"]["Bakabase.Service.Components.Federation.ManagedLibraryCapabilities"];
         };
         "Bakabase.Service.Components.Federation.ManagedLibraryMappingTreeNode": {
             serverPath: string;
@@ -22542,6 +22654,8 @@ export interface components {
             /** Format: int32 */
             contractVersion: number;
             metadata?: components["schemas"]["Bakabase.Service.Components.Federation.MetadataReplicas.ManagedMetadataStatus"];
+            kind?: components["schemas"]["Bakabase.Modules.RemoteAccess.Abstractions.Models.ServerKind"];
+            capabilities?: components["schemas"]["Bakabase.Service.Components.Federation.ManagedLibraryCapabilities"];
         };
         "Bakabase.Service.Components.Federation.ManagedLibrarySources": {
             sources: components["schemas"]["Bakabase.Service.Components.Federation.ManagedLibrarySource"][];
@@ -23176,6 +23290,13 @@ export interface components {
             /** Format: double */
             maxTotalCost: number;
         };
+        "Bakabase.Service.Controllers.ResourceArchiveUploadResultViewModel": {
+            /** Format: int32 */
+            resourceId: number;
+            savedPath: string;
+            /** Format: int32 */
+            mediaLibraryId?: number;
+        };
         "Bakabase.Service.Controllers.ResourceHealthScoreRowViewModel": {
             /** Format: int32 */
             profileId: number;
@@ -23481,6 +23602,20 @@ export interface components {
         };
         "Bakabase.Service.Models.Input.RemoteAccessRequirePairingInputModel": {
             require: boolean;
+        };
+        "Bakabase.Service.Models.Input.ResourceConsumptionProgressInputModel": {
+            itemKey?: string;
+            mediaType: components["schemas"]["Bakabase.InsideWorld.Models.Constants.MediaType"];
+            /** Format: double */
+            positionSeconds?: number;
+            /** Format: double */
+            durationSeconds?: number;
+            /** Format: int32 */
+            pageIndex?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            readingMode?: string;
+            completed: boolean;
         };
         "Bakabase.Service.Models.Input.ResourceCoverSaveFromFileInputModel": {
             filePath: string;
@@ -24224,6 +24359,10 @@ export interface components {
             code: string;
             /** Format: date-time */
             expiresAt: string;
+            serverId?: string;
+            serverName?: string;
+            addresses: string[];
+            qrPayload?: string;
         };
         "Bakabase.Service.Models.View.RemoteAccessPairingApprovalViewModel": {
             deviceId: string;
@@ -24267,6 +24406,8 @@ export interface components {
             protocolVersion: number;
             mode: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.RemoteAccessMode"];
             pairingSupported: boolean;
+            requirePairing: boolean;
+            passwordProtected: boolean;
             /** Format: date-time */
             serverTime: string;
             kind?: components["schemas"]["Bakabase.Modules.RemoteAccess.Abstractions.Models.ServerKind"];
@@ -24339,6 +24480,33 @@ export interface components {
             occupiedByResourceId?: number;
             occupiedByResourceName?: string;
             merged: boolean;
+        };
+        "Bakabase.Service.Models.View.ResourceMediaChapterViewModel": {
+            title: string;
+            archivePath?: string;
+            pages: components["schemas"]["Bakabase.Service.Models.View.ResourceMediaItemViewModel"][];
+        };
+        "Bakabase.Service.Models.View.ResourceMediaItemViewModel": {
+            key: string;
+            displayName: string;
+            mediaType: components["schemas"]["Bakabase.InsideWorld.Models.Constants.MediaType"];
+            origin: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.DataOrigin"];
+            isArchiveEntry: boolean;
+            seekable: boolean;
+            delivery: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            subtitles: components["schemas"]["Bakabase.Service.Models.View.ResourceSubtitleViewModel"][];
+        };
+        "Bakabase.Service.Models.View.ResourceMediaManifestViewModel": {
+            /** Format: int32 */
+            resourceId: number;
+            hasLocalPath: boolean;
+            imageChapters: components["schemas"]["Bakabase.Service.Models.View.ResourceMediaChapterViewModel"][];
+            videos: components["schemas"]["Bakabase.Service.Models.View.ResourceMediaItemViewModel"][];
+            audios: components["schemas"]["Bakabase.Service.Models.View.ResourceMediaItemViewModel"][];
+            texts: components["schemas"]["Bakabase.Service.Models.View.ResourceMediaItemViewModel"][];
+            others: components["schemas"]["Bakabase.Service.Models.View.ResourceMediaItemViewModel"][];
         };
         "Bakabase.Service.Models.View.ResourceMoveContextViewModel": {
             nodeId: string;
@@ -24444,6 +24612,12 @@ export interface components {
             pageSize: number;
             tags?: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.ResourceTag"][];
         };
+        "Bakabase.Service.Models.View.ResourceSubtitleViewModel": {
+            key: string;
+            displayName: string;
+            languageHint?: string;
+            delivery: string;
+        };
         "Bakabase.Service.Models.View.ResourceUsageViewModel": {
             /** Format: double */
             cpuPercent?: number;
@@ -24519,6 +24693,12 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Abstractions.Models.Db.PasswordDbModel"][];
+        };
+        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel"][];
         };
         "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Db.ResourceMoveRecordDbModel]": {
             /** Format: int32 */
@@ -25365,6 +25545,12 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Abstractions.Models.Db.DLsiteWorkDbModel"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.SteamAppDbModel]": {
             /** Format: int32 */
@@ -26746,6 +26932,12 @@ export interface components {
             message?: string;
             data?: components["schemas"]["Bakabase.Service.Controllers.PathMarkSyncStatusResponse"];
         };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ResourceArchiveUploadResultViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Service.Controllers.ResourceArchiveUploadResultViewModel"];
+        };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.WorkflowArtifactDeliveryLayoutPreview]": {
             /** Format: int32 */
             code: number;
@@ -26895,6 +27087,12 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Service.Models.View.ResourceMaterializeResultViewModel"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.ResourceMediaManifestViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Service.Models.View.ResourceMediaManifestViewModel"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.ResourceMoveContextViewModel]": {
             /** Format: int32 */
@@ -46505,6 +46703,134 @@ export interface operations {
             };
         };
     };
+    GetInProgressConsumption: {
+        parameters: {
+            query?: {
+                pageSize?: number;
+                includeCompleted?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]"];
+                };
+            };
+        };
+    };
+    GetConsumptionProgressByResources: {
+        parameters: {
+            query?: {
+                ids?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]"];
+                };
+            };
+        };
+    };
+    GetResourceConsumptionProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resourceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]"];
+                };
+            };
+        };
+    };
+    PutResourceConsumptionProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resourceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Models.Input.ResourceConsumptionProgressInputModel"];
+                "application/json": components["schemas"]["Bakabase.Service.Models.Input.ResourceConsumptionProgressInputModel"];
+                "text/json": components["schemas"]["Bakabase.Service.Models.Input.ResourceConsumptionProgressInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Models.Input.ResourceConsumptionProgressInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]"];
+                };
+            };
+        };
+    };
+    DeleteResourceConsumptionProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resourceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
     GetPlaylist: {
         parameters: {
             query?: never;
@@ -49555,6 +49881,30 @@ export interface operations {
             };
         };
     };
+    GetResourceMediaManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.ResourceMediaManifestViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.ResourceMediaManifestViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.ResourceMediaManifestViewModel]"];
+                };
+            };
+        };
+    };
     GetResourceEffectivePlayerOptions: {
         parameters: {
             query?: never;
@@ -50383,6 +50733,38 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    ArchiveUploadResource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                    /** Format: int32 */
+                    mediaLibraryId?: number;
+                    subFolder?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ResourceArchiveUploadResultViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ResourceArchiveUploadResultViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Controllers.ResourceArchiveUploadResultViewModel]"];
                 };
             };
         };

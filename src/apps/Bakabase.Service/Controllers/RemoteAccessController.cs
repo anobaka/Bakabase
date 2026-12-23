@@ -108,7 +108,8 @@ namespace Bakabase.Service.Controllers
         [HttpGet("server-info")]
         [SwaggerOperation(OperationId = "GetRemoteAccessServerInfo")]
         [RemoteAccessible]
-        public async Task<SingletonResponse<RemoteAccessServerInfoViewModel>> GetServerInfo()
+        public async Task<SingletonResponse<RemoteAccessServerInfoViewModel>> GetServerInfo(
+            [FromServices] Bakabase.Service.Components.Access.InstanceAccessSessions? accessSessions = null)
         {
             var descriptor = await remoteAccessService.GetServerDescriptorAsync();
 
@@ -120,6 +121,8 @@ namespace Bakabase.Service.Controllers
                 ProtocolVersion = descriptor.ProtocolVersion,
                 Mode = remoteAccessService.GetEffectiveMode(),
                 PairingSupported = true,
+                RequirePairing = remoteAccessService.GetRequirePairing(),
+                PasswordProtected = accessSessions?.IsPasswordProtected ?? false,
                 ServerTime = DateTime.UtcNow,
                 Kind = descriptor.Kind,
                 Platform = descriptor.Platform
@@ -302,9 +305,41 @@ namespace Bakabase.Service.Controllers
         public async Task<SingletonResponse<RemoteAccessIssuedPairingCodeViewModel>> IssuePairingCode()
         {
             var issue = await deviceService.IssuePairingCodeAsync(ct: HttpContext.RequestAborted);
+            var descriptor = await remoteAccessService.GetServerDescriptorAsync();
+            var addresses = remoteAccessService.GetReachableAddresses()
+                .OrderByDescending(a => a.Recommended)
+                .Select(a => a.Url)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(6)
+                .ToList();
+            var qrPayload = BuildPairingQrPayload(descriptor.Id, descriptor.Name, issue.Code, addresses);
 
             return new SingletonResponse<RemoteAccessIssuedPairingCodeViewModel>(
-                new RemoteAccessIssuedPairingCodeViewModel {Code = issue.Code, ExpiresAt = issue.ExpiresAt});
+                new RemoteAccessIssuedPairingCodeViewModel
+                {
+                    Code = issue.Code,
+                    ExpiresAt = issue.ExpiresAt,
+                    ServerId = descriptor.Id,
+                    ServerName = descriptor.Name,
+                    Addresses = addresses,
+                    QrPayload = qrPayload
+                });
+        }
+
+        private static string BuildPairingQrPayload(string serverId, string serverName, string code, List<string> addresses)
+        {
+            var query = new List<string>
+            {
+                "v=1",
+                $"serverId={Uri.EscapeDataString(serverId)}",
+                $"name={Uri.EscapeDataString(serverName)}",
+                $"code={Uri.EscapeDataString(code)}"
+            };
+            foreach (var addr in addresses)
+            {
+                query.Add($"url={Uri.EscapeDataString(addr)}");
+            }
+            return $"bakabase://pair?{string.Join("&", query)}";
         }
 
         /// <summary>

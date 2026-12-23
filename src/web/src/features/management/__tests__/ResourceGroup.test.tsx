@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ResourceGroup } from "../ResourceGroup";
+import { ServerKind } from "@/sdk/constants";
 const { clients } = vi.hoisted(() => ({ clients: new Map() }));
 
 vi.mock("../api", async (original) => ({
@@ -116,5 +117,28 @@ describe("source-grouped resources", () => {
       }),
     );
     expect(clients.get("a")).toHaveBeenCalledTimes(1);
+  });
+  it("hides bulk selection controls and shows Mobile badge for mobile peers", async () => {
+    clients.set(
+      "phone",
+      vi
+        .fn()
+        .mockResolvedValue({ data: [{ id: 1, displayName: "Phone comic" }], totalCount: 1 }),
+    );
+    const mobileSource: ManagementSource = {
+      ...source("phone"),
+      kind: ServerKind.Mobile,
+      capabilities: {
+        supportsEnhancer: false,
+        supportsBulkModification: false,
+        supportsTranscode: false,
+        supportsMediaManifest: true,
+      },
+    };
+    render(<ResourceGroup keyword="" source={mobileSource} />);
+    await waitFor(() => expect(screen.getByText("Phone comic")).toBeTruthy());
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    fireEvent.click(screen.getByText("Phone comic"));
+    expect(screen.getByTestId("edit-target").textContent).toBe("phone:1");
   });
 });

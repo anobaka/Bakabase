@@ -43,8 +43,11 @@
 		<string>vlc-x-callback</string>
 		<string>infuse</string>
 		<string>nplayer-http</string>
+		<string>nplayer-https</string>
 		<string>SenPlayer</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Bakabase uses the camera to scan pairing QR codes displayed by your Bakabase server.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Bakabase looks for your Bakabase server on the local network so you can browse and play your library.</string>
 	<key>UIApplicationSceneManifest</key>

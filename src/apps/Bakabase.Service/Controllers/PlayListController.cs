@@ -11,10 +11,12 @@ using Bootstrap.Extensions;
 using Bootstrap.Models.ResponseModels;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
+using Bakabase.Service.Components.RemoteAccess;
 
 namespace Bakabase.Service.Controllers
 {
     [Route("~/playlist")]
+    [RemoteAccessible]
     public class PlaylistController(IPlayListService service, IResourceService resourceService) : Controller
     {
         [SwaggerOperation(OperationId = "GetPlaylist")]
