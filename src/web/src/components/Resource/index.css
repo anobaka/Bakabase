@@ -198,7 +198,11 @@
   font-size: var(--resource-cover-property-font-size, 12px) !important;
 }
 
-/* Limited content with line clamp and hover expand */
+.resource-caption {
+  position: relative;
+  min-width: 0;
+}
+
 .resource-limited-content {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -210,16 +214,65 @@
   position: relative;
 }
 
-.resource-limited-content:hover {
+/* A single multi-line inline-flex link still occupies only one line in the
+   clamp calculation. Bound its visible height just like a list of short tags. */
+.resource-limited-content:not([data-expanded]) {
+  max-height: 2lh;
+}
+
+.resource-limited-content[data-expanded] {
   display: block;
-  overflow: unset;
-  text-overflow: unset;
+  overflow: visible;
   -webkit-line-clamp: unset;
   line-clamp: unset;
-  -webkit-box-orient: unset;
-  background-color: var(--bakaui-background);
-  word-break: break-all;
-  z-index: 1;
+}
+
+.resource-limited-content a {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Raise the whole card above adjacent cells, including their cover controls. */
+.resource:has(.resource-caption[data-open]) {
+  z-index: 31;
+}
+
+/* An upward expansion can overlap this card's own badges and operation menu. */
+.resource-cover-info:has(.resource-caption[data-open]),
+.resource-caption[data-open] {
+  z-index: 21;
+}
+
+.resource-caption[data-open] .resource-caption-panel {
+  position: absolute;
+  inset-inline: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  border-radius: var(--bk-radius, 8px);
+  background: var(--bk-surface, hsl(var(--heroui-content1, 0 0% 100%)));
+  color: var(--bk-ink, hsl(var(--heroui-foreground)));
+  box-shadow: 0 0 0 1px var(--bk-violet, hsl(var(--heroui-primary))), 0 8px 20px #0a041e3b;
+}
+
+.resource-cover-rectangle + .resource-caption[data-open] .resource-caption-panel:not([data-above]) {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.resource-caption[data-open] .resource-limited-content {
+  opacity: 1;
+}
+
+.resource-caption[data-open] .resource-limited-content a:hover {
+  text-decoration: underline;
+}
+
+.resource-cover-info .resource-caption[data-open] .resource-caption-panel > div {
+  background: transparent;
+  backdrop-filter: none;
+  color: inherit;
 }
 
 /* Selection mode styles - parent attribute is global */
@@ -326,7 +379,7 @@
 /* A caption follows the cover only in the external display-name layout.
    Padding stays outside the clamped text, preserving its two-line limit. */
 :is(.bk-resource-page, .bk-recent-resources) .resource-grid-card .resource-cover-rectangle
-  + :has(.resource-limited-content:not(:empty)) {
+  + .resource-caption .resource-caption-panel:has(.resource-limited-content:not(:empty)) {
   padding: var(--bk-step-1) min(var(--bk-gap), 5%) var(--bk-step-2);
 }
 
@@ -335,10 +388,6 @@
   font-size: clamp(var(--bk-caption), 8cqw, var(--bk-title));
   font-weight: 600;
   line-height: 1.5;
-}
-
-:is(.bk-resource-page, .bk-recent-resources) .resource-grid-card:not([data-inline-name]) .resource-limited-content:hover {
-  background: var(--bk-surface);
 }
 
 :is(.bk-resource-page, .bk-recent-resources) .resource-grid-card:not([data-inline-name]) .resource-limited-content a {

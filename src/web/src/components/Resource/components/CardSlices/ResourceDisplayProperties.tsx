@@ -239,6 +239,11 @@ const ResourceDisplayProperties = React.memo(function ResourceDisplayProperties(
           <Chip
             key={`${dpk.pool}-${dpk.id}`}
             className={"h-auto w-fit resource-display-property-chip"}
+            classNames={
+              bizValueType === StandardValueType.ListTag
+                ? { content: "min-w-0 truncate" }
+                : undefined
+            }
             radius={"sm"}
             size={"sm"}
             style={style}
