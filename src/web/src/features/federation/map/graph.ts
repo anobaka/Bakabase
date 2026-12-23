@@ -301,7 +301,13 @@ const mobilePlatforms = new Set([RemoteDevicePlatform.Android, RemoteDevicePlatf
 
 /** What an install says it is, in the map's words. */
 const kindOfServer = (kind?: ServerKind | null): MapNodeKind | undefined =>
-  kind === ServerKind.Desktop ? "desktop" : kind === ServerKind.Headless ? "server" : undefined;
+  kind === ServerKind.Desktop
+    ? "desktop"
+    : kind === ServerKind.Headless
+      ? "server"
+      : kind === ServerKind.Mobile
+        ? "mobile"
+        : undefined;
 
 const knownPlatform = (platform?: RemoteDevicePlatform | null) =>
   platform !== undefined && platform !== null && platform !== RemoteDevicePlatform.Unknown

@@ -87,6 +87,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sortFilename => 'Filename';
 
   @override
+  String get sortLikeCount => 'Most liked';
+
+  @override
   String get ascending => 'Ascending ↑';
 
   @override
@@ -201,6 +204,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'That happens on the machine holding the files, so it cannot run from here.';
 
   @override
+  String get denialPasswordRequired =>
+      'This server is protected by an access password.';
+
+  @override
+  String get denialHostOnly => 'Pair this device to use this action.';
+
+  @override
   String get cancel => 'Cancel';
 
   @override
@@ -307,4 +317,631 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forgetServerConfirm => 'Forget';
+
+  @override
+  String get tabOverview => 'Overview';
+
+  @override
+  String get tabResources => 'Resources';
+
+  @override
+  String get tabCollections => 'Collections';
+
+  @override
+  String get tabDevices => 'Devices';
+
+  @override
+  String get onboardingHeadline => 'Your Bakabase, pocket-sized';
+
+  @override
+  String get onboardingSubtitle =>
+      'Stream videos, read comics, rate & organize your PC or NAS libraries on the couch — zero transcoding required.';
+
+  @override
+  String get onboardingConnectCta => 'Connect PC / NAS';
+
+  @override
+  String get onboardingExploreLater => 'Browse later';
+
+  @override
+  String get notConnectedTitle => 'No server connected';
+
+  @override
+  String get notConnectedSubtitle =>
+      'Scan a pairing QR code from Bakabase or pick a server on your LAN to start browsing.';
+
+  @override
+  String get scanQrCode => 'Scan pairing QR';
+
+  @override
+  String get pasteQrLink => 'Paste pairing URI';
+
+  @override
+  String get qrInvalidPayload =>
+      'That does not look like a Bakabase pairing QR code.';
+
+  @override
+  String get passwordUnlockTitle => 'Unlock server';
+
+  @override
+  String passwordUnlockSubtitle(String name) {
+    return 'Enter the access password configured on $name, or pair this device to bypass password lock.';
+  }
+
+  @override
+  String get passwordFieldLabel => 'Access password';
+
+  @override
+  String get passwordUnlockSubmit => 'Unlock';
+
+  @override
+  String get passwordIncorrect => 'Incorrect password. Try again.';
+
+  @override
+  String get passwordTooManyAttempts =>
+      'Too many attempts. Wait a moment and try again.';
+
+  @override
+  String get pairInsteadAction => 'Pair this device instead';
+
+  @override
+  String get continueSectionTitle => 'Continue';
+
+  @override
+  String get savedSearchesTitle => 'Saved searches';
+
+  @override
+  String get librariesTitle => 'Libraries';
+
+  @override
+  String get seeAll => 'See all';
+
+  @override
+  String get notificationsTitle => 'Notifications';
+
+  @override
+  String get notificationsEmpty => 'All caught up — no notifications.';
+
+  @override
+  String get markAllRead => 'Mark all read';
+
+  @override
+  String get statsResources => 'Resources';
+
+  @override
+  String get statsCollections => 'Collections';
+
+  @override
+  String get statsAddedWeek => 'This week';
+
+  @override
+  String get filterTitle => 'Filters';
+
+  @override
+  String get filterReset => 'Reset';
+
+  @override
+  String get filterApply => 'Apply';
+
+  @override
+  String get filterLikedOnly => 'Liked only';
+
+  @override
+  String get filterUnplayedOnly => 'Unplayed only';
+
+  @override
+  String get filterMinRating => 'Minimum rating';
+
+  @override
+  String get filterAnyRating => 'Any';
+
+  @override
+  String get filterTags => 'Properties & tags';
+
+  @override
+  String get randomPickTooltip => 'Pick random';
+
+  @override
+  String get randomPickTitle => 'Random pick';
+
+  @override
+  String get randomPickEmpty => 'No playable resource was found.';
+
+  @override
+  String get randomPickOpen => 'Open resource';
+
+  @override
+  String get randomPickPlay => 'Play now';
+
+  @override
+  String get randomPickAnother => 'Pick another';
+
+  @override
+  String get emptyResourcesTitle => 'No matching resources';
+
+  @override
+  String get emptyResourcesSubtitle => 'Try clearing your search or filters.';
+
+  @override
+  String get clearFilters => 'Clear filters';
+
+  @override
+  String get densityCompact => 'Compact';
+
+  @override
+  String get densityStandard => 'Standard';
+
+  @override
+  String get densityComfortable => 'Comfortable';
+
+  @override
+  String get coverPickerTitle => 'Choose cover';
+
+  @override
+  String get coverUpdated => 'Cover updated';
+
+  @override
+  String get pinAction => 'Pin';
+
+  @override
+  String get unpinAction => 'Unpin';
+
+  @override
+  String get markUnplayedAction => 'Mark unplayed';
+
+  @override
+  String get ratingClear => 'Clear';
+
+  @override
+  String get translateAction => 'AI Translate';
+
+  @override
+  String get translatingLabel => 'Translating…';
+
+  @override
+  String get showOriginal => 'Show original';
+
+  @override
+  String get showTranslation => 'Show translation';
+
+  @override
+  String get introductionTitle => 'Introduction';
+
+  @override
+  String get readMore => 'Read more';
+
+  @override
+  String get showLess => 'Show less';
+
+  @override
+  String get propertiesTitle => 'Properties';
+
+  @override
+  String editPropertyTitle(String name) {
+    return 'Edit $name';
+  }
+
+  @override
+  String get hierarchyParent => 'Parent';
+
+  @override
+  String hierarchyChildren(int count) {
+    return '$count child items';
+  }
+
+  @override
+  String get sourceLinksTitle => 'Source links';
+
+  @override
+  String get chaptersTitle => 'Read';
+
+  @override
+  String get videosTitle => 'Videos';
+
+  @override
+  String get audiosTitle => 'Audio';
+
+  @override
+  String subtitlesBadge(int count) {
+    return '$count sub';
+  }
+
+  @override
+  String get rememberDefaultPlayer => 'Always use this player';
+
+  @override
+  String resumeFromLabel(String position) {
+    return 'Resume $position';
+  }
+
+  @override
+  String get readerModeLtr => 'L → R';
+
+  @override
+  String get readerModeRtl => 'R → L';
+
+  @override
+  String get readerModeWebtoon => 'Vertical';
+
+  @override
+  String get playerSpeed => 'Speed';
+
+  @override
+  String get playerSubtitles => 'Subtitles';
+
+  @override
+  String get playerSubtitlesOff => 'Off';
+
+  @override
+  String get playerAudioTrack => 'Audio track';
+
+  @override
+  String get playerErrorTitle => 'Playback failed';
+
+  @override
+  String get playerTryExternal => 'Open in external player';
+
+  @override
+  String get segmentPlaylists => 'Playlists';
+
+  @override
+  String get segmentCollections => 'Collections';
+
+  @override
+  String get segmentHistory => 'History';
+
+  @override
+  String get playlistsEmpty => 'No playlists yet.';
+
+  @override
+  String get createPlaylist => 'New playlist';
+
+  @override
+  String get playlistNameLabel => 'Playlist name';
+
+  @override
+  String playlistItemsCount(int count) {
+    return '$count items';
+  }
+
+  @override
+  String get collectionsEmpty => 'No collections yet.';
+
+  @override
+  String get collectionFilterAll => 'All';
+
+  @override
+  String get collectionFilterOwned => 'Owned';
+
+  @override
+  String get collectionFilterMissing => 'Missing';
+
+  @override
+  String collectionOwnedRatio(int owned, int total) {
+    return '$owned/$total owned';
+  }
+
+  @override
+  String get historyEmpty => 'Nothing played yet.';
+
+  @override
+  String get settingsSectionConnection => 'Connected server';
+
+  @override
+  String get settingsSectionPreferences => 'Preferences';
+
+  @override
+  String get settingsTheme => 'Appearance';
+
+  @override
+  String get themeDark => 'Dark (021-A)';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get settingsGridDensity => 'Card density';
+
+  @override
+  String get settingsLanguage => 'Language';
+
+  @override
+  String get languageSystem => 'System';
+
+  @override
+  String get settingsDefaultPlayer => 'Default player';
+
+  @override
+  String get settingsLocalNodeTitle => 'This device (Local library)';
+
+  @override
+  String get settingsLocalNodeBadge => 'Coming in Phase 2';
+
+  @override
+  String get settingsLocalNodeDesc =>
+      'Manage files directly on your phone and pair with PC/NAS nodes — coming next.';
+
+  @override
+  String get disconnectAction => 'Disconnect';
+
+  @override
+  String get pairedBadge => 'Paired';
+
+  @override
+  String get unpairedBadge => 'LAN Guest';
+
+  @override
+  String get unrestrictedBadge => 'Unrestricted';
+
+  @override
+  String get nodeThisDevice => 'This device';
+
+  @override
+  String get nodeSwitchSheetTitle => 'Active library node';
+
+  @override
+  String get nodeLocalOfflineReady => 'On-device · Offline ready';
+
+  @override
+  String get nodeActiveBadge => 'Active';
+
+  @override
+  String get onboardingManageLocalCta => 'Manage files on this phone';
+
+  @override
+  String get localNodeManagerTitle => 'Local library manager';
+
+  @override
+  String get localIdentitySection => 'Device node identity';
+
+  @override
+  String localJournalStatus(int revision, int catalog) {
+    return 'Rev #$revision · Catalog #$catalog';
+  }
+
+  @override
+  String get localImportFilesAction => 'Import files / CBZ';
+
+  @override
+  String get localAddFolderAction => 'Add folder (PathMark)';
+
+  @override
+  String get localCreateLibrary => 'New library';
+
+  @override
+  String get localLibraryNameLabel => 'Library name';
+
+  @override
+  String get localPathMarksSection => 'PathMarks (watched folders)';
+
+  @override
+  String get localPathMarksEmpty =>
+      'Add a folder to automatically discover videos, comics, and audio on this device.';
+
+  @override
+  String get localPathInputLabel => 'Folder path';
+
+  @override
+  String get localPathMarkLayer => 'Discovery mode';
+
+  @override
+  String get localLayerChildren => 'Each child item';
+
+  @override
+  String get localLayerFiles => 'All media files';
+
+  @override
+  String get localLayerSelf => 'Whole folder as 1 item';
+
+  @override
+  String get localScanNow => 'Scan';
+
+  @override
+  String localScanDone(int added, int updated) {
+    return 'Added $added, updated $updated';
+  }
+
+  @override
+  String get localCustomPropertiesSection => 'Custom properties';
+
+  @override
+  String get localCreateProperty => 'New property';
+
+  @override
+  String get localPropertyNameLabel => 'Property name';
+
+  @override
+  String get localPropertyTypeLabel => 'Property type';
+
+  @override
+  String get localPropertyOptionsHint =>
+      'Options (comma-separated, e.g. Sci-Fi, Favorite)';
+
+  @override
+  String get localPropTypeTags => 'Tags';
+
+  @override
+  String get localPropTypeSingleChoice => 'Single choice';
+
+  @override
+  String get localPropTypeMultiChoice => 'Multiple choice';
+
+  @override
+  String get localPropTypeText => 'Text';
+
+  @override
+  String get localSaveSearchTooltip => 'Save search tab';
+
+  @override
+  String get localSavedSearchNameLabel => 'Tab name';
+
+  @override
+  String get localCreateCollection => 'New collection';
+
+  @override
+  String get localCollectionNameLabel => 'Collection name';
+
+  @override
+  String get localEmptyTitle => 'Your local library is empty';
+
+  @override
+  String get localEmptySubtitle =>
+      'Import local videos, comics (.cbz/.zip), or add a folder PathMark — works 100% offline.';
+
+  @override
+  String get localManageAction => 'Manage local library';
+
+  @override
+  String get localPhase3Hint =>
+      'Share this device on LAN so PC / NAS can pair and manage it.';
+
+  @override
+  String get peerSharingTitle => 'LAN peer sharing';
+
+  @override
+  String get peerSharingToggleTitle => 'Allow PC / NAS to manage this device';
+
+  @override
+  String get peerSharingToggleSubtitle =>
+      'Foreground LAN server with mDNS discovery, 6-digit pairing & MetadataSourceFeed.';
+
+  @override
+  String get peerSharingLiveBadge => 'SHARING';
+
+  @override
+  String get peerSharingStoppedBadge => 'OFF';
+
+  @override
+  String get peerSharingAddressesTitle => 'Reachable LAN addresses';
+
+  @override
+  String get peerSharingPairingCodeTitle => 'One-time pairing code';
+
+  @override
+  String get peerSharingRefreshCode => 'New code';
+
+  @override
+  String get peerSharingCopyLink => 'Copy pair link';
+
+  @override
+  String get peerSharingCopied => 'Copied to clipboard';
+
+  @override
+  String get peerSharingPendingTitle => 'Pending manager requests';
+
+  @override
+  String get peerSharingManagersTitle => 'Paired PC / NAS managers';
+
+  @override
+  String get peerSharingNoManagers =>
+      'No paired PC or NAS yet. Start sharing and enter the 6-digit code on Bakabase Desktop / Web.';
+
+  @override
+  String get peerSyncPropsTitle => 'Sync custom properties from PC / NAS';
+
+  @override
+  String get peerSyncPropsSubtitle =>
+      'Pull tag & choice definitions from your connected server into this phone.';
+
+  @override
+  String get peerSyncPropsAction => 'Sync now';
+
+  @override
+  String peerSyncPropsDone(int added, int updated) {
+    return 'Synced: +$added new, $updated updated';
+  }
+
+  @override
+  String get peerSharingStartAction => 'Start sharing';
+
+  @override
+  String get peerSharingStopAction => 'Stop sharing';
+
+  @override
+  String get collabDownloadsTitle => 'Remote downloads & acquisition';
+
+  @override
+  String get collabDownloadsSubtitle =>
+      'Monitor PC/NAS tasks, feed links, and resolve extraction passwords.';
+
+  @override
+  String get collabFeedUrlTitle => 'Feed link to PC / NAS';
+
+  @override
+  String get collabFeedUrlHint => 'Paste webpage URL or magnet link...';
+
+  @override
+  String get collabFeedUrlSubmit => 'Send to server';
+
+  @override
+  String get collabFeedUrlSuccess => 'Sent to server acquisition queue';
+
+  @override
+  String get collabTabAcquisitions => 'Acquisitions';
+
+  @override
+  String get collabTabDownloads => 'Downloads';
+
+  @override
+  String get collabNeedsInputBadge => 'INPUT NEEDED';
+
+  @override
+  String get collabSubmitPasswordAction => 'Provide password / resume';
+
+  @override
+  String get collabPasswordLabel => 'Extraction password or input';
+
+  @override
+  String get collabResumedToast => 'Resumed task on server';
+
+  @override
+  String get collabNoTasks => 'No active tasks on this server';
+
+  @override
+  String get collabArchiveToServer => 'Archive to PC / NAS';
+
+  @override
+  String get collabArchivePickLibrary => 'Choose target media library';
+
+  @override
+  String get collabArchiveDefaultInbox => 'Default mobile inbox';
+
+  @override
+  String get collabArchiveUploading => 'Archiving to server...';
+
+  @override
+  String collabArchiveSuccess(int id) {
+    return 'Archived to server as #$id';
+  }
+
+  @override
+  String get collabOfflineCacheTitle => 'Offline remote catalog cache';
+
+  @override
+  String collabOfflineCacheSubtitle(int count, String server) {
+    return '$count cached items from $server ready for offline browsing.';
+  }
+
+  @override
+  String get collabOfflineCacheEmpty =>
+      'Save your connected server\'s catalog to browse and search offline.';
+
+  @override
+  String get collabOfflineCacheSyncAction => 'Cache now';
+
+  @override
+  String get collabOfflineCacheBrowseAction => 'Browse offline';
+
+  @override
+  String collabOfflineCacheSynced(int count) {
+    return 'Cached $count resources for offline browsing';
+  }
+
+  @override
+  String collabOfflineBanner(String server) {
+    return 'Offline cache · $server';
+  }
 }

@@ -4810,19 +4810,22 @@ export const RemoteDevicePlatformLabel: Record<RemoteDevicePlatform, string> = {
 export enum ServerKind {
   Unknown = 0,
   Desktop = 1,
-  Headless = 2
+  Headless = 2,
+  Mobile = 3
 }
 
 export const serverKinds = [
   { label: 'Unknown', value: ServerKind.Unknown },
   { label: 'Desktop', value: ServerKind.Desktop },
-  { label: 'Headless', value: ServerKind.Headless }
+  { label: 'Headless', value: ServerKind.Headless },
+  { label: 'Mobile', value: ServerKind.Mobile }
 ] as const;
 
 export const ServerKindLabel: Record<ServerKind, string> = {
   [ServerKind.Unknown]: 'Unknown',
   [ServerKind.Desktop]: 'Desktop',
-  [ServerKind.Headless]: 'Headless'
+  [ServerKind.Headless]: 'Headless',
+  [ServerKind.Mobile]: 'Mobile'
 };
 
 export enum AcquisitionRunState {

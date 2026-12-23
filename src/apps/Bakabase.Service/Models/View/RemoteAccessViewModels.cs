@@ -160,6 +160,15 @@ namespace Bakabase.Service.Models.View
         public string Code { get; set; } = null!;
 
         public DateTime ExpiresAt { get; set; }
+
+        public string? ServerId { get; set; }
+
+        public string? ServerName { get; set; }
+
+        public List<string> Addresses { get; set; } = [];
+
+        /// <summary>Compact bakabase://pair URI for one-scan mobile pairing.</summary>
+        public string? QrPayload { get; set; }
     }
 
     /// <summary>
@@ -243,6 +252,12 @@ namespace Bakabase.Service.Models.View
         /// installed client refuse to connect as "too new".
         /// </summary>
         public bool PairingSupported { get; set; }
+
+        /// <summary>Whether this server requires device pairing for remote callers.</summary>
+        public bool RequirePairing { get; set; }
+
+        /// <summary>Whether this server has an instance access password configured.</summary>
+        public bool PasswordProtected { get; set; }
 
         /// <summary>
         /// The server's clock, so a client can measure its offset and sign with a

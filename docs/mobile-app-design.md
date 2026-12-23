@@ -1,370 +1,187 @@
-# Bakabase 双端 App（Flutter）设计文档
+# Bakabase 移动端（Flutter）v2 架构设计与实施计划
 
 | 字段 | 值 |
 |---|---|
-| 状态 | M0–M4 已实施、M5 已出报告 — 见 §0 实施记录 |
-| 分支 | `claude/bakabase-dual-platform-app-emytk3` |
-| 最后更新 | 2026-08-29 |
-| 依赖 | PR #1262（cross-device-resource-access，已合并） |
-| 相关代码 | `src/modules/Bakabase.Modules.RemoteAccess/`<br>`src/apps/Bakabase.Service/Components/RemoteAccess/`<br>`src/apps/Bakabase.Service/Components/Playback/VideoDeliveryPlanner.cs`<br>`src/apps/Bakabase.Service/Controllers/FileController.cs`（`/files/raw`、`/files/play`、`/files/playability`）<br>`src/web/src/components/Resource/components/PlayOnThisDevice/playerSchemes.ts` |
+| 状态 | Phase 1–4 全部实现并通过后端、Web、移动端与 Android APK 构建验证（分支 `feat/mobile-v2`） |
+| 最后更新 | 2026-12-23 |
+| 产品定位 | **一等公民对等节点（First-Class Peer）**：独立管理本机 + 管理其他 PC/NAS + 被其他 PC/NAS 配对管理 |
+| 设计规范 | **BakaUI Next（`021-A · 原色掌机 / Arcade`）**，与 Web / Avalonia 桌面壳同源 |
+| 迁移策略 | **Clean Slate（零迁移包袱）**：旧版 `0.1.0` 无存量活跃用户，不保留旧存储/旧协议兼容层 |
+| 交互原型 | [`docs/mobile-app-prototype.html`](./mobile-app-prototype.html) |
+| 相关文档 | [`docs/multi-device-management.md`](./multi-device-management.md) · [`docs/docker-nas-playback.md`](./docker-nas-playback.md) · [`docs/mobile-harmonyos-report.md`](./mobile-harmonyos-report.md) · [`src/web/storybook/design/Guidelines.mdx`](../src/web/storybook/design/Guidelines.mdx) |
 
 ---
 
-## 0. 实施记录
+## 1. 定位演进与核心原则
 
-### M0（服务端前置，issue #1263）
+### 1.1 从「附属远程播放器」升级为「一等公民对等节点」
 
-S1–S4 已按 §6 落地于 `Bakabase.Modules.RemoteAccess/Components/Discovery/`；mDNS 应答器为自实现精简版（未引第三方 DNS 库）。与原设计的偏差：
+旧版（`0.1.0`）假设移动端不能独立存在、启动即卡在找服务器页面。v2 调整为 **Bakabase 多设备生态中的一等公民**：
 
-| 偏差点 | 原设计 | 实际实现 | 原因 |
+1. **管自己（Local Node）**：脱离 PC/NAS、完全离线时也能独立建库、收录本机文件、打标签/评分/点赞/搜索/建片单，并使用同一套阅读器与播放器消费本地媒体。
+2. **管其他 PC / NAS（Manager Role）**：配对一台或多台桌面端 / Docker / NAS，在一个统一资源列表中按「设备筛选 + 设备色标」浏览、筛选、播放与轻管理所有设备上的作品；并对远端 PC/NAS 进行下载投喂、获取任务解阻塞（如补解压密码）、通知查看与设备审批。
+3. **被其他 PC / NAS 管理（Managed Peer Role）**：手机在局域网前台共享模式下开启轻量本地节点，接入 Bakabase 标准的配对协议与 **`MetadataSourceFeed` 元数据副本同步**。PC/NAS 同步完副本后，即使手机锁屏或离家离线，仍可在 PC/NAS 端搜索与浏览手机里的作品目录；手机回到局域网在线时，支持 PC 端流式查看封面/媒体与写回属性编辑。
+
+### 1.2 工程与产品边界原则
+
+- **概念与命名严格一致，实现各自独立**：C# 后端（.NET 9）与 Flutter 移动端（Dart + SQLite）技术栈不同，不强求共享源码或重构 1,800+ 处 `System.IO` 为 VFS；但在领域术语、数据语义、枚举编码、鉴权签名与多设备同步协议上保持 100% 同构。
+- **能力分级（Capability Profile）而非全量复刻**：移动端本机引擎只实现手机场景核心且轻量的领域子集；重型桌面能力（刮削增强器、下载器/BT/网盘引擎、获取流水线、工作流、批量修改、去重对比、复杂正则 PathMark、AIGC、ffmpeg 实时转码）留在 PC/NAS，通过协议能力声明在 PC UI 侧优雅隐藏，不强行搬入手机本机。
+- **远程消费尽量薄，核心计算留服务端**：当手机访问 PC/NAS 时，媒体文件分类、自然排序、外挂字幕匹配、消费进度持久化、缩略图裁剪、搜索过滤与随机选片统一由服务端完成；手机端废弃手写扩展名表和魔数常量，接入 `Bakabase.Cli` 离线生成的 Dart 契约与常量。
+- **全量按 BakaUI Next 重构**：废弃默认 Material 3 绿种子主题与白屏启动页，建立同源的 Flutter `BakaTheme` 设计系统与 `021-A` 品牌视觉。
+- **零升级迁移包袱**：旧版 `0.1.0` 无存量用户，可直接重做应用架构、本地数据库、路由栈与认证流程，无需为旧版本保留兼容代码。
+
+---
+
+## 2. 核心概念与命名对齐表
+
+| Bakabase 统一概念 | 服务端 / PC 端 | 移动端（Flutter / Dart 节点） | 跨设备对齐说明 |
 |---|---|---|---|
-| 文件流路由 | 文中写作 `/files/raw` 等 | 实际为 `/file/raw`、`/file/play`、`/file/playability`（`FileController` 路由是 `~/file`） | 原文笔误，以代码为准 |
-| UDP 探测应答 | "回同样内容的 JSON" | 回 `BAKABASE_HERE_V1 {json}`（带前缀便于客户端过滤） | 协议明确化 |
-| S5 Dart 生成管线 | gen-sdk 扩展 | 暂缓：M1 客户端手写薄封装（见下） | 端点面还小，避免过早引入生成器 |
+| **节点身份** | `ServerId`, `DeviceName`, `LibraryEpoch`, `ServerKind.Desktop(1) \| Headless(2)` | 同名字段；新增 `ServerKind.Mobile(3)`，复用 `RemoteDevicePlatform.Android(4) \| IOS(5)` | 广播、配对、设备地图与设备色标全链路通用 |
+| **媒体库（MediaLibrary）** | `MediaLibraryV2`（id/name/color/order/resourceCount） | 同名模型，存储于本机 SQLite | 统一列表中按 `(ServerId, LibraryEpoch, MediaLibraryId)` 区分 |
+| **资源（Resource）** | 本地文件/文件夹/占位资源，含封面、评分、点赞、置顶、已播、父子层级 | 同名模型，每条资源由 `(ServerId, LibraryEpoch, ResourceId)` 唯一标识 | 严格遵循多设备规则：同名/同路径资源绝不自动合并 |
+| **路径标记（PathMark）** | 目录级声明式规则（Resource / Property / MediaLibrary，含层级与正则） | 同名概念的触屏轻量版：选定本机目录 → 按文件/子目录收录、绑定媒体库、按目录层级提取属性 | 命名和语义一致；不搬入复杂正则工作台；支持 PC 只读查看 |
+| **属性系统（Property）** | `PropertyPool`（`Internal` / `Reserved` / `Custom`）+ `PropertyValueScope` + `StandardValue` | 保留三池与作用域（`Manual` 等），本机支持常用 `StandardValue` 子集（文本/单选/多选/标签/评分/数字/日期/开关） | 语义兼容后可直连 `DataSync`，一键把 PC 自定义属性定义同步到手机 |
+| **已保存搜索（SavedSearch）** | 彩色搜索标签页（名称、十六进制色值、排序、筛选条件 DSL） | 同名模型；手机既可直用 PC 端已建好的彩色标签，也可为本机建标签 | 免去手机上反复拼复杂多级筛选的痛点 |
+| **片单与历史** | `Playlist`、`Collection`（含收集进度/缺失/忽略）、`PlayHistory` | 同名模型，并补充跨设备统一的 **消费进度（ConsumptionProgress）** | 统一承载“继续观看 / 继续阅读” |
+| **设备配对与签名** | `RemoteRequestSignature`（HMAC-SHA256）、`SignedMediaUrl`（`?bkbt=`）、6 位码/审批流 | 双向复用：既作为客户端签名调用 PC/NAS，也在共享模式作为服务端校验 PC/NAS 请求 | 新增二维码一键配对，媒体缓存强制传入稳定 `cacheKey` |
+| **元数据副本（MetadataReplica）** | `MetadataSourceFeed`（`/management/library/metadata/head` & `/page`）+ `MetadataReplicaStore` | 本机 SQLite 维护递增 `Revision` 变更日志并实现同一 Feed 接口 | PC/NAS 拉取后可离线搜索手机媒体库 |
 
-### M1（App 骨架）
+---
 
-`src/apps/mobile/app/`（Flutter 3.47.2，CI 以此版本 pin）。发现（bonsoir mDNS + Android UDP 探测 + 手动输入）、协议版本握手、服务器档案、媒体库筛选 + 关键字搜索 + 资源网格 + 详情页均已落地。偏差：
+## 3. 信息架构与用户交互设计（BakaUI Next · `021-A`）
 
-| 偏差点 | 原设计 | 实际实现 | 原因 |
+### 3.1 启动与多设备全局视角
+
+- **无阻断启动**：打开 App 立即进入主界面，不再被“找不到服务器”挡在门外。
+  - **首次启动引导（Onboarding）**：以 `021-A` 像素标与 `Lil' Baka` 掌机呈现两项并行入口——「管理本机文件」与「连接电脑 / NAS」，用户可任选其一或直接跳过进入工作区。
+- **全局来源设备切换器**：顶部常驻来源设备胶囊（「全部设备」/「本机」/ 各已配对 PC 或 NAS），带设备专属色标与在线/同步状态；所有远端资源卡片在封面角落以同色小圆点标识来源设备。
+
+### 3.2 底部 4-Tab 主导航
+
+全部主 Tab 使用 `021-A` 像素导航图标（`src/web/src/assets/brand/pixel/*.svg`，`FilterQuality.none` 禁止模糊插值），页内工具栏统一使用 Lucide 线性图标：
+
+| Tab | 像素图标 | 核心职责 | 关键交互 |
 |---|---|---|---|
-| 包结构 | `app/` + `packages/`（api/discovery/player 三包） | 单 app 包 + 分层目录（`lib/core`、`lib/discovery`、`lib/features`） | 单人维护三包纯开销；目录已按包边界切分，ohos/M2 需要时再机械拆出 |
-| API 客户端 | swagger 生成并提交 | 手写 `BakabaseApiClient`（约 10 个端点的薄封装） | 同 S5 暂缓理由；模型字段名与 swagger 一致，迁移成本低 |
-| M1 播放 | —（原计划 M2） | 详情页提供"复制流地址"（`/file/raw`）并上报 played-at | 不引入 media_kit 前的最小可用播放路径 |
-| CI | 设想 ci.yml 加 paths-ignore | 未改 ci.yml；mobile-ci.yml 独立、path-filtered、不设 required | required check 不能 path-filter（不触发则永远 pending） |
+| **1. 首页（Overview）** | `media` / `021A` | 消费与状态总览 | 统一设备切换、通知铃铛、**继续观看/继续阅读**横滑卡片、**快捷彩色 Saved Search 胶囊**、媒体库入口卡片、最近入库 |
+| **2. 资源（Resources）** | `resource` | 核心浏览、检索与筛选 | 顶部彩色 Saved Search 标签栏、设备快捷筛选、关键词搜索、**筛选 BottomSheet**（属性/标签含计数、评分、已赞、已播）、排序、**随机来一个**、3 档密度 `BakaResourceCard` 网格（支持封面快捷点赞） |
+| **3. 片单（Playlists & Collections）** | `collection` | 专题追看与回溯 | `SegmentedControl` 切换「**播放列表** / **集合** / **播放历史**」；支持一键连播、集合收集进度（全部/已收集/缺失）、历史续播 |
+| **4. 设备与更多（Devices）** | `devices` | 节点管理、互管与遥控 | ① **本机节点**：允许 PC/NAS 管理本机开关（局域网共享中横幅 + 配对码/二维码）、本机媒体库与路径标记、自定义属性与 `DataSync` 同步；② **管理的设备**：扫码/发现/密码解锁连接、设备审批与吊销、**远程投喂链接与下载/获取队列（含补解压密码）**；③ **偏好设置**：主题/密度/语言/默认播放器/打开远端完整 Web UI |
 
-### M2（播放）
+### 3.3 核心沉浸子页面
 
-内置 media_kit 播放器（直拉 `/file/raw`）、外部播放器调起（Android 用 `android_intent_plus` 构造真实 Intent 而非 Web 的 `intent://` 链接；iOS x-callback 深链 + `LSApplicationQueriesSchemes`）、漫画阅读器（压缩包条目走 `/file/play`）。所有播放路径统一上报 played-at。默认行为选择器为每次弹底部菜单，"记住选择"留待 M4+。
-
-### M3（CI 与分发）
-
-`mobile-release.yml`：tag `mobile-v*` 触发 → Android split-per-abi APK + macOS runner 出 unsigned IPA → GitHub Release → `scripts/mobile/build_sidestore_source.py`（stdlib、无状态：从全部 `mobile-v*` release 重建）生成 source.json 并强推到 `sidestore` 孤儿分支。SideStore 源地址：`https://raw.githubusercontent.com/anobaka/Bakabase/sidestore/source.json`。与原设计的偏差：source.json 不放 `docs/`（main 受分支保护，workflow 无法直推），改用独立无保护分支托管。
-
-后续演进（同属 M3 范畴）：构建步骤抽成可复用的 `_mobile_build.yml`，三个入口共用——
-1. `mobile-release.yml`（tag 正式发布，同上）；
-2. `deploy.yml` 桌面发布管线：`mobile-changes` job 用 `git diff {上一个 v* tag}..HEAD -- src/apps/mobile scripts/mobile _mobile_build.yml` 判断 App 是否有改动，有则构建并把 APK/IPA 附到当次桌面 release 的 Assets（changelog 自动加移动端段落），无改动则跳过不打包——**这是移动端的常规发布路径**；
-3. `mobile-dev-build.yml`（仅 workflow_dispatch，任意分支）：开发分支无 release 机制，产物以 Actions run artifacts + 阿里云 CDN 裸文件提供（合并前曾临时开过 claude/dev 分支 push 触发，合并时移除）。
-
-分发收口于可复用的 `_mobile_distribute.yml`（上述 1、2 两路发布后共同调用）：镜像裸文件到 OSS `archives/{version}/`、按**资产名**（而非 tag）扫描全部 release 重建 SideStore 源、生成下载清单 `manifest.json` 上传到 OSS 固定路径并刷新 CDN。
-
-**下载地址发现机制**（2026-09-12 起；纯客户端已移除，现只剩移动端）：服务端 `AppDownloadManifestService` 按 URL 拉取并缓存清单（带 cache-bust、1 小时缓存、离线降级），经 `GET /other-devices/downloads`（`[RemoteAccessible]`）返回，供 Web UI 的**「其他设备」**一级菜单页展示。之所以走清单而不是由页面拼 URL，是因为拼出来的链接在下一次改文件名时会静默 404，而清单记录的是 CI **实际发布过**的东西。
-
-页面对两种设备给的是不同的入口：手机给二维码（拿着摄像头的就是目标设备），另一台电脑给可发送的链接（看页面的人正坐在服务端那台机器前）。
-
-### M4（打磨）
-
-排序菜单（AddDt/PlayedAt/FileModifyDt/Filename + 方向）、播放历史页（`/play-history` + `/resource/keys` 批量解析标题封面）、详情页评分（读 `properties[2][13]`，写 `PUT /resource/{id}/property-value`）、服务器切换（断开回连接页，档案一键直连）。服务端配套：`PutResourcePropertyValue` 标记 `[RemoteAccessible]`（属性写入落库不落屏，符合该标记语义；单端点放开，bulk 写仍 host-only）。S6（精简搜索 ViewModel）未做——待真机实测数据量再决定。
-
-### M5（鸿蒙）
-
-技术验证报告见 [`mobile-harmonyos-report.md`](./mobile-harmonyos-report.md)。结论维持 Later：fork 工具链落后（3.27-ohos vs 我们的 3.47）、media_kit 无稳定 ohos 支持是主要阻塞；UDP 探测通道与 discovery/playback 实现边界让未来适配保持为"加一个平台实现"。报告中列出了重新立项的触发条件。
+- **资源详情页（Resource Detail）**：
+  - 多图封面轮播 + 来源设备/媒体库/集合徽章 + 置顶（Pin）/换封面/归档到 NAS/打开 Web UI 菜单。
+  - 荧光绿像素切角**主操作 CTA**（按类型与进度智能显示「继续阅读 · 第 X/Y 页」或「继续播放 · MM:SS」）。
+  - 互动条：5 星半星评分（可清除）、点赞（含计数）、已播/未播切换、加入片单/集合、**一键 AI 翻译简介**（远端支持时）。
+  - 可折叠简介 + 属性/标签区块（点标签直达筛选；点「编辑属性」弹出触屏轻编辑 Sheet）+ 父子层级（系列/分卷）+ 统一分类的媒体文件清单（支持文件夹内 `.zip`/`.cbz` 分卷、外挂字幕标记、外置播放器 BottomSheet 及「记住默认播放器」）+ 外部平台链接（Bangumi/DLsite/Steam）。
+- **漫画 / 图集阅读器（Reader）**：
+  - 全黑沉浸画布，单击显隐顶底栏；支持 **左向右翻页 / 右向左（日漫）/ 竖滑（条漫）** 三模式实时切换；底部页码滑块跳页、相邻页预加载（含稳定 `cacheKey`）、自动持久化阅读页码。
+- **音视频播放器（Player）**：
+  - **视频**：`media_kit`（libmpv）原画硬解、Range seek、续播、倍速、上/下一集、**外挂字幕与内嵌音轨选择 Sheet**、清晰错误提示与一键切外置播放器（Infuse / VLC / MX / mpv）。
+  - **音频**：独立封面唱片视图、进度与曲目切换、后台播控，不再黑屏。
 
 ---
 
-## 1. 目标与非目标
+## 4. BakaUI Next（`021-A · 原色掌机`）Flutter 设计系统规范
 
-### 功能边界：分层能力对等（2026-08-30 起取代"薄展示层"的一刀切表述）
+直接映射 [`src/web/src/components/bakaui-next/tokens.css`](../src/web/src/components/bakaui-next/tokens.css)、[`base.css`](../src/web/src/components/bakaui-next/base.css)、[`media.css`](../src/web/src/components/bakaui-next/media/media.css) 与 [`Guidelines.mdx`](../src/web/storybook/design/Guidelines.mdx)，在 Flutter 建立 `lib/design/`：
 
-目标改写为**能力可达对等**：手机上一切功能可达，常用的做成原生体验，长尾走浏览器。
+### 4.1 语义 Token 映射（`ThemeExtension<BakaTokens>`）
 
-| 层级 | 内容 | 实现 |
-|---|---|---|
-| T1 消费环 | 浏览/搜索/播放/阅读/历史/评分 | 原生，持续打磨 |
-| T2 轻管理 | 属性编辑、保存的搜索、置顶等轻操作 | 原生，按触屏交互逐个重设计 |
-| T3 桌面工作流 | 文件处理器、批量修改、增强器/下载器配置等 | App 内"打开完整 Web 界面"直达系统浏览器 |
-
-**晋升规则**：T3 中被手机端高频使用的功能，按触屏交互原生重做后晋升 T2；判据是真实使用而非预判。**功能入原生的门槛**（三条不满足就留在浏览器）：手机上高频；只读或轻写；有合适的触屏交互形态。
-
-**安全前置**：当前沿用"内网即可信"（无认证），T2 的写操作面因此刻意收窄（单条属性写入级别）。若未来扩权到批量写入/删除/配置级别，先做远程认证再扩。
-
-> **补充（2026-09-09）**：桌面纯客户端设计引入设备配对之后，移动端也会切换过去（决策已定）。落地时有一条必须写进 UI：**配对之后的能力天花板等于 `Unrestricted`**——也就是除标记了「必须在用户机器上执行」的端点之外全部可用。配对不是在现有权限上再加一层限制，而是把今天那 52 个端点的天花板抬到全量。
->
-> 反过来也有一条约束：在服务端已经是 `Unrestricted` 的部署里（Docker 默认就是），未配对本来就已经是全量，**此时不要提示用户配对**——那是一个没有任何收益的步骤。
-
-### 目标
-
-- **纯展示层瘦客户端**：浏览资源、播放资源、少量轻操作（标记已播放、评分等）。所有状态、索引、元数据、转码能力都在主服务端。
-- **不能独立存在**：App 启动即进入"找服务器"流程，没有可连接的 Bakabase 主服务就没有任何功能。
-- **内网自动发现**：打开 App 自动找到局域网内的 Bakabase 服务端，手动输入 `ip:port` 仅作兜底。
-- **复用 #1262 的中转能力**：播放走服务端已有的 `[RemoteAccessible]` 流式端点（`/files/raw` 直传 + Range seek），端侧原生解码，**不走网页播放器**，不依赖服务端转码。
-- **Flutter 双端 + CI**：Android（APK 直发 + GitHub Release）、iOS（SideStore 分发 unsigned IPA）。
-- **鸿蒙留口**：架构上把平台相关能力（发现、播放、分发）隔离成可替换实现，鸿蒙作为后续独立里程碑。
-
-### 非目标（明确不做）
-
-媒体库管理、Path Mark、Enhancer、下载器、批量修改、文件处理器、配置管理、BTask 管理、任何写文件系统的操作。这些永远留在桌面端/Web 端。
-
----
-
-## 2. 现有服务端能力盘点（#1262 之后）
-
-这是 App 设计的地基，均已验证过代码：
-
-### 2.1 信任模型
-
-- `RemoteAccessMode`：`Disabled`（桌面默认）/ `Enabled` / `Unrestricted`（Docker 默认）。**无设备身份、无配对、无 TLS** —— 能连上端口即被信任，LAN 本身是安全边界（85e2c05 有意删除了配对方案）。
-- 双层闸门：`RemoteAccessMiddleware`（外层，loopback 直通 + host-only 路径前缀）+ `RemoteAccessAuthorizationFilter`（内层，MVC action **默认拒绝**，仅 `[RemoteAccessible]` 标记的端点可远程调用）。
-- 路径守卫：`[RemoteAccessible(PathParameters=...)]` 声明的路径参数经 `MediaPathGuard` 校验，只允许媒体库 / Path Mark / AppData 缓存根之下的文件。
-- 拒绝响应带 `X-Bakabase-Remote-Access: {DenialReason}` 头（`Disabled` / `HostOnly` / `PathNotServable`），App 可据此给出准确提示。
-
-### 2.2 App 可直接复用的远程端点（现存 `[RemoteAccessible]`）
-
-| 用途 | 端点 |
-|---|---|
-| 远程上下文 | `GET /remote-access/context`（IsLocal + Mode） |
-| 媒体库列表 | `MediaLibraryV2Controller` 的读端点 |
-| 资源搜索 | `POST /resource/search`（分页 + 过滤 DSL）、`POST /resource/search/ids`、`GET /resource/keys` |
-| 资源详情 | 详情/`hierarchy-context`/`previewer`/属性读取 |
-| 可播放文件 | `GET /resource/{id}/playable-items` |
-| 封面/缩略图 | `GET /tool/thumbnail?path=&w=&h=`（30 分钟响应缓存） |
-| 文件直传 | `GET /files/raw?fullname=`（**Range 支持 → 可 seek**，MIME 如实，零转码） |
-| 浏览器播放/压缩包条目 | `GET /files/play?fullname=`（zip 条目流式提取；视频经 `VideoDeliveryPlanner` 决定直传/remux/转码） |
-| 播放能力探测 | `GET /files/playability?fullname=`（ffprobe：媒体类型、编解码、时长、分辨率） |
-| 播放上报 | `POST /resource/{id}/played-at?item=`（远程播放写播放历史专用） |
-| 播放历史 | `PlayHistoryController` 读端点 |
-| 属性/自定义属性读取 | `PropertyController`、`CustomPropertyController` 读端点 |
-| 属性写入 | `PUT /resource/{id}/property-value`（评分等轻操作可用） |
-
-Host-only（App 永远不调）：`/resource/{id}/play`、`/play-item`（在主机上拉起播放器）、打开目录、删除、`/remote-access/settings` 等。
-
-### 2.3 播放中转现状
-
-- `playerSchemes.ts` 已沉淀"把 HTTP 流交给原生播放器"的完整知识：Android `intent://`（VLC/MX/mpv/系统选择器）、iOS x-callback（VLC/Infuse/nPlayer/SenPlayer）、桌面 IINA/PotPlayer 等。App 侧要做的是把这份映射移植成 Dart（App 内不受浏览器限制，Android 可直接构造 Intent）。
-- `VideoDeliveryPlanner` 只服务**浏览器**场景（h264 白名单 + 浏览器容器判断）；原生播放器场景不需要它 —— 直接 `/files/raw`，MKV/HEVC/DTS 全部端侧解码。
-- ⚠️ `RemoteAccessOptions.AllowLiveTranscode` 已定义（默认关）但**尚未在任何地方生效**——`/files/play` 的转码分支目前不检查它。见 §6 服务端待办。
-
-### 2.4 网络与端口
-
-- Kestrel 始终绑定所有网卡（`RemoteAccessMode` 注释明确：Disabled 只是拒绝请求，不是不监听）。
-- 端口以运行时实际监听为准（`AppContextListeningAddressProvider` 读 Kestrel 上报的地址）→ **发现协议必须携带端口，不能假定固定端口**。
-- `RemoteAccessService.GetReachableAddresses()` 已会枚举可路由的本机 IPv4 地址，发现广播可直接复用。
-- 无 TLS，全程 `http://`。
-
----
-
-## 3. 系统架构
-
-```mermaid
-graph LR
-    subgraph LAN
-        subgraph Host["Bakabase 主服务（桌面 / Docker）"]
-            K[Kestrel 0.0.0.0:port]
-            RA[RemoteAccess 闸门<br/>Middleware + Filter + PathGuard]
-            D[Discovery Responder（新增）<br/>mDNS 广播 + UDP 探测应答]
-            API["[RemoteAccessible] 端点<br/>search / thumbnail / raw / played-at"]
-            K --> RA --> API
-        end
-        subgraph App["Flutter App（Android / iOS / 鸿蒙）"]
-            DS[发现：bonsoir mDNS<br/>+ UDP 探测（Android）<br/>+ 手动 ip:port]
-            SP[服务器档案<br/>serverId → 最近地址]
-            UI[浏览 / 搜索 / 详情]
-            PL[播放：media_kit 内置<br/>或外部播放器 handoff]
-        end
-        DS -.发现.-> D
-        UI -->|HTTP JSON| API
-        PL -->|"HTTP Range（/files/raw）"| API
-    end
-```
-
-App 与服务端唯一的通道是 HTTP（外加发现期的 mDNS/UDP）。不用 SignalR（`/hub/ui` 面向 Web GUI 的全量推送，瘦客户端拉取即可，V1 明确不接）。
-
----
-
-## 4. 服务发现与连接
-
-### 4.1 协议
-
-**主通道：mDNS/DNS-SD**，服务类型 `_bakabase._tcp.local.`，TXT 记录：
-
-| Key | 含义 |
-|---|---|
-| `id` | 服务器持久唯一 ID（GUID，首次生成后存入 `remote-access` options） |
-| `name` | 展示名（默认机器名） |
-| `port` | 实际监听端口 |
-| `ver` | 应用版本（nbgv 版本号） |
-| `proto` | 远程协议版本，整数，从 `1` 起 |
-
-**辅通道：UDP 单播/广播探测**（仅 Android/鸿蒙客户端使用，见下面 iOS 约束）：App 向 `255.255.255.255:33333`（端口待定，写入常量）广播 `BAKABASE_DISCOVER_V1`，服务端回同样内容的 JSON（id/name/port/ver/proto）。作用：mDNS 被路由器过滤时的兜底 + 连接诊断工具。
-
-**广播开关跟随 RemoteAccessMode**：`Disabled` 不广播不应答；`Enabled`/`Unrestricted` 开启。选项变化经 `IBOptionsManager<RemoteAccessOptions>` 监听即时生效。
-
-### 4.2 iOS 平台约束（决定了上面的双通道设计）
-
-- 经平台 API 的 Bonjour 浏览（`NWBrowser`/`NsdManager`，Flutter 侧 `bonsoir` 或 `nsd` 包）只需要 Info.plist 声明 `NSBonjourServices`（列出 `_bakabase._tcp`）+ `NSLocalNetworkUsageDescription`，**不需要** multicast entitlement，SideStore 侧载可用。
-- 纯 Dart 的 `multicast_dns` 包和自定义 UDP 广播走原始 socket，需要 `com.apple.developer.networking.multicast` 受限 entitlement——免费 Apple ID 侧载拿不到。**所以 iOS 只用 bonsoir，UDP 探测通道在 iOS 上禁用。**
-- 首次发现会触发 iOS "本地网络"权限弹窗，拒绝后 mDNS 静默失败 → 手动输入兜底必须始终可达，且失败提示要引导用户去系统设置开权限。
-
-### 4.3 连接生命周期
-
-1. 启动 → 并行：mDNS 浏览（+Android UDP 探测）+ 尝试上次成功的服务器地址。
-2. 发现多台 → 按 `id` 列出让用户选；单台 → 自动连。
-3. 连上后调 `GET /remote-access/context`：
-   - 收到 `Disabled` 拒绝（`X-Bakabase-Remote-Access: Disabled`）→ 提示"在主机上开启远程访问"。
-   - `proto` 大于 App 支持的最大版本 → 提示升级 App；小于最低支持 → 提示升级服务端。
-4. 按 `id` 记住服务器档案（名称、最近 N 个成功地址、上次连接时间）。IP 变了但 `id` 没变 → 无感切换。
-5. 会话中请求连续失败 → 回到发现流程（服务器可能换了 IP 或下线）。
-
-### 4.4 安全立场
-
-跟随主项目：**不发明配对/认证**，LAN 即边界，与 #1262 的决策一致。文档与 UI 明示："任何能连上你网络的设备都能访问媒体库"。
-
-> **更正（2026-09-09）**：本节原写"App 的 HTTP 客户端统一走一个拦截器管道，未来服务端若加 token/TLS，只改一处"。核对代码后不成立，§7.1 也有同样的说法：
->
-> - `core/api_client.dart` 里的 Dio 实例**没有注册任何拦截器**，`baseUrl` 与拒绝原因解析是写在私有 `_request` 方法里的，不是管道。
-> - 四个媒体地址构造器（缩略图、原始文件、播放、流）**完全绕过 Dio**——地址被直接交给 `CachedNetworkImage` 与 media_kit，请求由它们自己发出。libmpv 甚至会自行发起 Range 子请求，App 既看不到也拦不到。
->
-> 所以桌面纯客户端设计里的设备配对要落到移动端时，**不是"只改一处"**：JSON 调用可以补一个签名拦截器，但媒体地址那条路必须改用签名地址（见 `pc-client-design.html` §7.5），两条路要分别处理。
-
----
-
-## 5. 播放设计
-
-### 5.1 视频
-
-| 优先级 | 方式 | 说明 |
-|---|---|---|
-| 默认 | **内置播放器 media_kit（libmpv）直拉 `/files/raw`** | Range → 完整 seek；MKV/HEVC/DTS/FLAC 端侧硬解；服务器零 CPU。这正是"用中转方案、不用网页播放"的落点 |
-| 可选 | **外部播放器 handoff** | 移植 `playerSchemes.ts`：Android 直接构造 `Intent`（`android_intent_plus`，比 Web 的 `intent://` 链接更可靠）；iOS 拉起 `vlc-x-callback://`、`infuse://` 等（`url_launcher`）。设置里让用户选默认行为 |
-| 兜底 | `/files/play`（服务端 remux/转码） | 仅当端侧真解不动时手动触发；依赖服务端接通 `AllowLiveTranscode`（§6），V1 不承诺 |
-
-播放开始即 `POST /resource/{id}/played-at?item={file}`（fire-and-forget，与 Web 端 `PlayOnThisDevice` 行为一致）。
-
-### 5.2 图片 / 漫画
-
-- 网格与封面：`/tool/thumbnail?path=&w=&h=`（带尺寸参数，命中服务端响应缓存）。
-- 阅读器：`playable-items` 里的图片列表 → 翻页阅读器（预加载前后页，原图走 `/files/raw`；**压缩包内条目走 `/files/play`**——`raw` 故意不支持压缩包）。漫画（zip/文件夹图集）是 Bakabase 的高频场景，阅读器按 V1 正式功能对待，不是附赠。
-
-### 5.3 音频 / 文本
-
-- 音频：media_kit 同一播放器栈，直拉 `/files/raw`。
-- 文本：V2 再说（`/files/play` 可取内容，优先级低）。
-
-### 5.4 已知限制（如实告知用户）
-
-- 压缩包内视频：`/files/play` 是管道流，**不可 seek**。V1 标注"存档内视频仅支持顺序播放"。
-- 外部播放器无法回报播放进度/结束事件（Web 端同样如此），只记"播放过"。
-
----
-
-## 6. 服务端待办（全部在现有惯例内）
-
-| # | 事项 | 位置 | 说明 |
+| 语义角色 | Dark（`night` 主力） | Light | Flutter 用途约束 |
 |---|---|---|---|
-| S1 | **Discovery Responder** | `Bakabase.Modules.RemoteAccess/Components/Discovery/`（新增） | 常驻 hosted service：mDNS responder + UDP 探测应答；watch `RemoteAccessOptions` 决定开关。mDNS 库选型：优先自实现精简 responder（只答一种服务类型，避免引入维护不善的依赖），备选 `Makaretu.Dns.Multicast` |
-| S2 | **ServerId 持久化** | `RemoteAccessOptions` 增加 `ServerId`（GUID，首次启动生成） | 走既有 `[Options(fileKey: "remote-access")]` 机制 |
-| S3 | **`GET /remote-access/server-info`** `[RemoteAccessible]` | `RemoteAccessController` | 返回 id/name/appVersion/protocolVersion/capabilities；与 TXT 记录同源。改完跑 `yarn gen-sdk` |
-| S4 | **接通 `AllowLiveTranscode`** | `FileController.Play` 转码分支 | 远程请求 + 选项关闭 → 拒绝并返回明确 reason，让 App 引导用户用外部播放器。目前该选项是死配置 |
-| S5 | **swagger.json 供 Dart 生成** | `src/web/tools/gen-sdk.js` / `Bakabase.Cli` | 管线已离线产出 swagger.json（`.sdk-cache/`），加一步把它喂给 openapi-generator（dart-dio），产物提交进 mobile 工程，规则同 Web SDK：**只生成，永不手改** |
-| S6 | （V2）远程搜索精简 ViewModel | `ResourceController` | 现有 search 返回全量 Properties，移动端列表页可能过重；先实测再决定 |
+| `bg` / `surface` / `raised` | `#0F0D1B` / `#161425` / `#211E33` | `#F3F3FA` / `#FFFFFF` / `#EFEDFA` | Scaffold 底 → 卡片/底栏/Sheet → 按钮/输入框/Chip；层级靠 `1px` `line` 描边而非重阴影 |
+| `ink` / `text` / `muted` / `line` | `#F8F7FF` / `#CFCCE0` / `#ABA6C2` / `#38354F` | `#1B1932` / `#423E5A` / `#6A6480` / `#D9D6EB` | 严格区分主标题、正文、次要元信息与分隔线 |
+| `action` / `actionInk` / `actionBevel` | `#BAF600` / `#141707` / `#84AC11` | 同左（仅限主填充 CTA） | **每页/每任务最多突出 1 个主动作**；用 `CustomClipper` 绘制 20 点 `--bk-pixel-cut` 像素切角 + 底部 `3px` 内斜边 |
+| `accent` / `selected` | `#BAF600` / `#2B351C` | `#631DB2` / `#EDE3FF` | 交互文字、激活 Tab、选中态开关与进度条填充（浅色下绝不用荧光绿做文字） |
+| `violet` / `tint` | `#BC9BFF` / `#2E2647` | `#6B25BE` / `#EFE5FF` | 选中筛选项、Eyebrow 徽标、对话框标题前 `13px` 紫色像素十字装饰 |
+| `success` / `warning` / `danger` | `#58E4BD` / `#FFCF66` / `#FF8FA6` | `#006347` / `#905600` / `#B11844` | 状态反馈、星标 `#FFD45F`、红心 `#FF83A1`、危险操作填充 `#BB183D`（白字） |
+| 几何 / 动效 / 数字 | 圆角 `5` / `8` / `12dp`；过渡 `140ms` | 尊重 `MediaQuery.disableAnimations`（归 `0ms`） | 所有计数/评分/时长/页码强制 `FontFeature.tabularFigures()`；加载态采用 8 步像素节奏 |
 
-S1–S3 是 App 可用的前置条件（M0），S4–S6 可后置。
+### 4.2 触屏密度与品牌资产纪律
+
+- **交互热区**：所有按钮/列表项/底栏按 BakaUI `comfortable` 档保证 `44–48dp` 触控高度；资源网格额外提供「紧凑（3 列）/ 标准（2 列）/ 宽松（1 列图文）」三档偏好。
+- **图标纪律**：品牌与主导航/一级页头使用 `021-A` 像素 SVG（`24dp`，无模糊抗锯齿）；操作图标统一 `lucide_icons`；纯图标按钮必须带语义 `Semantics` 标签。
+- **启动屏**：Android `launch_background.xml` 与 iOS `LaunchScreen.storyboard` 统一替换为 `#0F0D1B` 底色 + 居中 `021-A` 像素 `B` 标。
+- **状态完备性**：严格区分「暂无数据」「筛选无结果」「加载失败 / 设备离线」三态，提供清空条件、重试或切换设备入口；空状态可轻量展示 `Lil' Baka` 像素掌机。
 
 ---
 
-## 7. Flutter 工程设计
+## 5. 服务端前置收口与双向互管协议扩展
 
-### 7.1 位置与结构
+| 编号 | 事项 | 落点 | 解决的问题 | 所属阶段 |
+|---|---|---|---|---|
+| **S1** | **统一资源媒体清单 API** | `Bakabase.Service`（`ResourceController` / `ManagedLibraryBrowserFiles`） | 服务端统一完成媒体类型分类、自然排序、嵌套压缩包章节展开、外挂字幕匹配与流式端点推荐，彻底删除移动端手写 `media_types.dart` 与文件合并逻辑 | Phase 1 |
+| **S2** | **消费进度持久化 API** | `Bakabase.Abstractions` + `BakabaseDbContext` + `PlayHistoryController` | 新增 `ResourceConsumptionProgress`（`itemKey`, `positionSeconds`, `durationSeconds`, `pageIndex`, `totalPages`, `readingMode`, `updatedAt`），Web 与 Mobile 共用“继续观看/阅读” | Phase 1 |
+| **S3** | **握手增强、密码锁兼容与扫码配对** | `RemoteAccessController` + Web「设备管理/其他设备」 | `server-info` 新增 `requirePairing`、`passwordProtected`、`kind`、`capabilities`；服务端生成短效一次性扫码配对 payload（含可达地址 + `serverId` + code）；移动端适配 `401 X-Bakabase-Access: PasswordRequired` | Phase 1 |
+| **S4** | **Dart SDK & 常量自动生成** | `Bakabase.Cli` + `src/web/tools/gen-sdk.js` | 从离线 `swagger.json` 与后端枚举/常量同步生成 Dart DTO、API 封装与枚举值（消除 `_gridAdditionalItems = 52064` 类静默漂移） | Phase 1 |
+| **S5** | **压缩包单页读取缓存优化** | `CompressedFileService` + `ToolController` | `.zip`/`.cbz` 走随机索引直读，`.7z`/`.rar` 对活跃阅读归档做短期按需解压缓存，缩略图前置 304/ETag 检查 | Phase 1 |
+| **S6** | **`ServerKind.Mobile` 与能力协商** | `ServerSelfDescription` + `ManagedLibraryInfo` + Web 多设备 UI | 服务端与 Web 识别 `ServerKind.Mobile(3)` 及 `ManagedLibraryCapabilities`（标明是否支持 Enhancer/BulkMod/Workflow/Subscription/PathMarkConfig/Transcode），PC 管理手机时优雅隐藏不支持的重能力 | Phase 3 |
+| **S7** | **面向移动端的 DataSync 定义拉取** | `Bakabase.Modules.DataSync` | 允许已配对的手机节点按现有 `datasync.read` 协议从 PC/NAS 拉取自定义属性及选项定义 | Phase 3 |
 
-```
-src/apps/mobile/                  # 与 apps/Bakabase.App 并列，monorepo 内
-  app/                            # Flutter 应用本体
-    lib/
-      features/                   # discovery / library / search / detail / player / settings
-      core/                       # 服务器档案、HTTP 客户端（baseUrl 与 denial-reason 解析写在 _request 里，**不是**拦截器管道——见 §4.4 更正）
-  packages/
-    bakabase_api/                 # openapi-generator 从 swagger.json 生成（提交，不手改）
-    bakabase_discovery/           # 发现抽象 + bonsoir 实现 + UDP 实现（平台可替换 ← 鸿蒙留口）
-    bakabase_player/              # 播放抽象 + media_kit 实现 + 外部播放器 handoff（同上）
-```
+---
 
-### 7.2 关键选型
+## 6. 手机本机引擎与平台存储设计（Phase 2–3）
 
-| 关注点 | 选型 | 理由 |
+### 6.1 本地数据层（Dart + SQLite / Drift）
+
+- 维护独立的本机数据库：
+  - `node_identity`（本机 `server_id`、`device_name`、`library_epoch`）
+  - `media_libraries`、`resources`、`resource_library_mappings`、`resource_covers`
+  - `custom_properties`、`property_values`（保留 `pool`、`scope`）
+  - `path_marks`（本机目录收录规则与上次同步游标）
+  - `saved_searches`、`playlists`、`playlist_items`、`collections`、`collection_members`
+  - `play_history`、`consumption_progress`
+  - **`metadata_journal`**（递增 `revision` 变更日志表，直接驱动 Phase 3 的 `MetadataSourceFeed` 增量导出）
+- 资源读取通过统一抽象层 `MediaContentSource` 屏蔽差异：本机普通文件、本机 `.zip`/`.cbz` 条目（纯 Dart 随机索引读取）、远端已签名 HTTP 流均由同一套阅读器与播放器消费。
+
+### 6.2 Android / iOS 本机文件边界
+
+| 维度 | Android | iOS |
 |---|---|---|
-| 状态管理 | Riverpod | 主流、可测、无 BuildContext 依赖 |
-| API 客户端 | openapi-generator（dart-dio）产物提交 | 与 Web SDK 同一 swagger 源、同一"生成不手改"纪律 |
-| 发现 | `bonsoir`（iOS/Android 平台 NSD API） | 唯一能在 SideStore 侧载 iOS 上合法工作的路线（§4.2） |
-| 播放 | `media_kit` 全家桶 | libmpv：MKV/HEVC/DTS 全覆盖；`video_player` 在 iOS 上 HEVC 有黑屏问题，不适合媒体服务器场景 |
-| 图片 | `cached_network_image` | 缩略图本地缓存 |
-| 明文 HTTP | Android：`usesCleartextTraffic=true`（或 network security config 放行私网段）；iOS：ATS `NSAllowsLocalNetworking` | 服务端无 TLS，必须显式放行 LAN 明文 |
+| **收录目录** | 授权外部存储目录 / SAF 持久化树权限 + 轻量 PathMark 扫描 | App 沙盒文档目录（「文件」App / Share Sheet 导入）+ Security-Scoped Bookmark 授权目录 + 可选相册相簿 |
+| **本机压缩包** | 纯 Dart 随机读取 `.zip`/`.cbz`（无需外置 7z）；`.rar`/`.7z` 提示放 PC/NAS 托管 | 同左 |
+| **前台局域网共享** | `dart:io HttpServer` + `bonsoir` mDNS + UDP 探测应答；支持可选常亮同步 | `dart:io HttpServer` + `bonsoir` Bonjour（不申请受限 multicast entitlement）；仅前台有效，切后台自动优雅暂停共享 |
 
-### 7.3 版本策略
+### 6.3 手机被 PC/NAS 管理的最小服务端点面（Phase 3，约 20 个端点）
 
-**App 版本独立于 `version.json`**（桌面 nbgv 管桌面）。App 用自己的 pubspec 版本 + `mobile-v*` tag 发布。兼容性靠 `proto` 协议版本握手（§4.3）保证，不靠版本号对齐——App 和服务端的发布节奏注定不同。
-
----
-
-## 8. CI 与分发
-
-### 8.1 `mobile-ci.yml`（PR 门禁）
-
-```yaml
-on:
-  pull_request:
-    paths: ["src/apps/mobile/**"]
-```
-
-jobs（全部 ubuntu）：`flutter analyze` → `flutter test` → `flutter build apk --debug`。
-
-⚠️ 不要把它设为 branch protection 的 required check：path-filtered workflow 在没碰 mobile 的 PR 上不触发，required check 会永远 pending。若要门禁，用 `dorny/paths-filter` 在单一 workflow 内跳步，或接受非 required。现有 `ci.yml` 反向加 `paths-ignore: ["src/apps/mobile/**", "docs/**"]` 可省桌面流水线。
-
-### 8.2 `mobile-release.yml`（tag `mobile-v*` / 手动）
-
-| Job | Runner | 产物 |
-|---|---|---|
-| android | ubuntu | `flutter build apk --release --split-per-abi`（media_kit 的 libmpv 每 ABI ~30MB，必须分包）+ 可选 aab |
-| ios | **macos** | `flutter build ios --release --no-codesign` → 打包 **unsigned IPA**（`Payload/` 目录 zip）|
-| publish | ubuntu | 建 GitHub Release（tag `mobile-v{version}`）挂 APK + IPA；**更新 SideStore source.json 并提交**（托管于 GitHub Pages 或 raw URL） |
-
-### 8.3 SideStore 分发
-
-- source.json 用 AltStore 源格式（`name` / `identifier` / `apps[].bundleIdentifier` / `apps[].versions[]{version, date, downloadURL, size, minOSVersion}`），`downloadURL` 指向 GitHub Release 的 unsigned IPA。用户在 SideStore 添加源后，本机用自己的 Apple ID 签名安装。
-- 如实告知限制：免费 Apple ID **3 个 App 上限、7 天重签**（SideStore 可在同一 Wi-Fi 下后台自动刷新）；App 不依赖任何受限 entitlement（§4.2 的设计正是为此）。
-
-### 8.4 鸿蒙：结论 = Later（V1 后独立里程碑）
-
-- 路线存在：OpenHarmony-SIG 的 `flutter_flutter` fork（Gitee）可编 ohos 目标，需 DevEco Studio / API 12 工具链。
-- 但插件生态是硬缺口：`media_kit`、`bonsoir` 都没有 ohos 实现——播放要换 ohos 视频插件或纯外部播放器 handoff，发现要用 UDP 探测通道（正好 §4.1 已设计）。CI 也需要自定义鸿蒙构建环境。
-- **架构上现在就付的成本只有一条**：`bakabase_discovery` / `bakabase_player` 做成抽象 + 平台实现（§7.1 已包含）。其余到 M5 再投入，不让鸿蒙拖慢双端首发。
+- **身份与配对**：`GET /remote-access/server-info`、`POST /remote-access/pair/code|request|claim`、`GET /remote-access/devices`、`GET/PUT /management/device-name`、`GET /management/library/info`（含 `capabilities`）。
+- **元数据副本同步**：`GET /management/library/metadata/head`、`POST /management/library/metadata/page`。
+- **封面与媒体流**：`GET /management/library/resources/{id}/cover`、`GET /management/library/resources/{id}/browser-files`、`GET /management/library/resources/{id}/media`（Range 支持）、`GET /tool/thumbnail`、`GET /file/raw`。
+- **核心读写操作**：`media-library-v2` CRUD、`custom-property` 读写、`PUT /resource/{id}/property-value`、`POST/DELETE /resource/{id}/likes`、`PUT /resource/{id}/pin`、`POST/DELETE /resource/{id}/played-at`、`PUT /resource/{id}/cover/from-file`、`PUT /resource/media-libraries`、`POST /resource/search`、`GET /resource/keys`。
 
 ---
 
-## 9. 里程碑
+## 7. 分阶段实施计划与验收标准
 
-| 里程碑 | 内容 | 交付判据 |
-|---|---|---|
-| M0 服务端前置 | S1 发现广播 + S2 ServerId + S3 server-info + S5 Dart 生成管线 | 手机浏览器输入发现到的地址能打开 Web UI |
-| M1 连接与浏览 | 发现/连接/服务器档案；媒体库 → 资源网格（缩略图）→ 详情（属性只读） | 断网重连、IP 变化、Disabled 提示全部可演示 |
-| M2 播放 | 图片/漫画阅读器；视频 media_kit + 外部播放器 handoff；played-at 上报 | MKV/HEVC 内网直播放可 seek；播放历史在 Web 端可见 |
-| M3 CI 与分发 | mobile-ci / mobile-release / SideStore source.json | 从 tag 到 SideStore 可安装全自动 |
-| M4 打磨 | 搜索过滤、播放历史页、评分、多服务器切换、S4 转码兜底 | — |
-| M5 鸿蒙探索 | ohos 目标编译、插件替换评估 | 先出技术验证报告再排期 |
+> **评审门禁**：先完成 [`docs/mobile-app-prototype.html`](./mobile-app-prototype.html) 全量交互 Demo 并经用户评审确认，再按以下阶段逐一实施。
+
+### Phase 1：BakaUI Next 视觉重构 + 服务端前置收口 + 远程消费闭环
+- **服务端**：落地 S1（统一媒体清单）、S2（消费进度）、S3（握手能力/密码锁状态/扫码配对）、S4（Dart SDK/常量生成）、S5（压缩包读取缓存优化）。
+- **移动端**：
+  - 建立 `lib/design/`（BakaUI Next `021-A` 全套语义 Token、像素切角主按钮、`BakaResourceCard`、像素导航图标、暗亮启动页与主题切换）。
+  - 重构 4 Tab 壳体、首次引导、统一设备切换器、扫码配对 & 实例密码解锁、修复签名 URL `cacheKey` 与路由栈问题、补齐 Android Release 正式签名配置。
+  - 交付完整消费体验：首页继续看/读、资源页彩色 Saved Search 标签 + 属性筛选 BottomSheet + 随机推荐、完整资源详情页（属性/标签/简介/点赞/评分/置顶/层级/AI 翻译）、升级版漫画阅读器（3 种阅读模式+滑块+进度）与音视频播放器（续播/字幕音轨/音频页/外置播放器记忆）、片单与历史页。
+- **验收判据**：Android & iOS 真机连桌面版与加锁 Docker 实例，扫码配对后可完整流畅完成「找片 → 看详情 → 读漫画/播视频 → 跨端续播 → 点赞评分改标签」。
+
+### Phase 2：手机一等公民——本机资料库引擎（管自己）
+- **移动端**：落地 `LocalLibraryEngine`（Drift/SQLite + FTS + `metadata_journal`）、本机媒体库与轻量 PathMark、Android/iOS 目录与导入收录、纯 Dart `.zip`/`.cbz` 阅读、本机自定义属性与片单管理。
+- **统一视图**：本机资源与已配对 PC/NAS 资源在同一首页、同一资源网格与同一片单体系下按设备筛选无缝共存，无网离线时本机功能 100% 可用。
+- **验收判据**：开启飞行模式安装启动 App，独立建库、收录手机文件夹与 `.cbz` 漫画、建自定义属性与标签、建彩色搜索标签与播放列表，全程无需任何外部服务器。
+
+### Phase 3：双向互管——手机作为被 PC/NAS 管理的对等节点
+- **服务端 & Web**：落地 S6（`ServerKind.Mobile` + `ManagedLibraryCapabilities` + Web 多设备页按能力隐藏重操作）与 S7（`DataSync` 向手机同步自定义属性定义）。
+- **移动端**：落地内嵌轻 HTTP Server + 前台局域网共享模式 + 约 20 个被管理标准端点 + `MetadataSourceFeed` 增量导出 + 从 PC 一键同步属性定义。
+- **验收判据**：PC 桌面版/Docker 扫码配对手机 → 拉取手机元数据副本 → 手机锁屏离线后 PC 仍可搜索浏览手机资源 → 手机回到前台后 PC 可流式看手机封面/播放视频并将标签/评分编辑写回手机。
+
+### Phase 4：跨设备进阶协同
+- **移动端**：接入系统 Share Sheet 链接投喂与「远程下载中心 / 获取任务队列（含等待解压密码的一键补密恢复）」、手机本地资源一键归档上传至 PC/NAS 媒体库、以及可选的移动端本地远端元数据副本缓存（离家离线亦可浏览 PC/NAS 全库目录）。
+- **验收判据**：在手机浏览器分享磁链/网盘链接直接创建家里 NAS 下载任务；在手机上补齐解压密码解除获取任务阻塞；选中手机图集一键归档到 PC 媒体库。
 
 ---
 
-## 10. 风险与开放问题
+## 8. 构建、分发与平台策略（沿用既有 CI 基础）
 
-| 风险 | 应对 |
-|---|---|
-| 无认证模型被 App 放大（更多设备、更容易连） | 跟随主项目立场，UI 明示边界；HTTP 管道预留 token 注入点（§4.4） |
-| 路由器 AP 隔离 / 组播过滤 → mDNS 失效 | UDP 探测（Android）+ 手动输入 + 档案记忆四重兜底（§4.3） |
-| iOS 本地网络权限被拒 → 发现静默失败 | 权限引导页 + 手动输入常驻 |
-| Docker 部署 mDNS 需 host network | 文档注明；bridge 网络下靠手动输入 |
-| media_kit 包体积 | split-per-abi；iOS 无此问题 |
-| 免费 Apple ID 7 天过期 | SideStore 自动重签 + 文档说明；不承诺规避 |
-| search 全量 DTO 移动端过重 | M1 实测，必要时做 S6 |
-| 开放：App 内是否要"随机播放"入口？ | 服务端 `play/random` 是 host-only（在主机拉起播放器），App 侧需要不同语义（随机挑一个资源本机播），V2 讨论 |
-
----
-
-## 附：与需求的对照
-
-| 需求 | 落点 |
-|---|---|
-| 尽量薄的展示层 | §1 目标、§5 播放全走服务端已有端点、零新业务逻辑下沉 App |
-| 不能独立存在 + 内网自动发现 | §4 双通道发现 + 连接生命周期 |
-| 大部分功能不出现在 App | §1 非目标清单 |
-| Flutter 双端 + CI + SideStore | §7 工程、§8 CI/分发 |
-| 鸿蒙 | §8.4：Later，但 §7.1 的抽象现在就为它留口 |
-| 基于刚 merge 的中转能力、不用网页播放 | §2 能力盘点、§5.1 默认 media_kit 直拉 `/files/raw`（原生解码，非 Web 播放器） |
+- **CI 与发布**：继续沿用 `_mobile_build.yml`、`_mobile_distribute.yml`、`mobile-release.yml` 与 `deploy.yml` 自动联动；Android 输出 split-per-abi 正式签名 Release APK（Phase 1 移除 debug 签名 TODO），iOS 输出 unsigned IPA 并自动刷新 SideStore `source.json` 与 OSS `manifest.json`。
+- **版本策略**：v2 重构完成后移动端版本升至 `2.0.0`，协议兼容继续依赖握手 `protocolVersion` 与能力位协商。
+- **鸿蒙（HarmonyOS）**：维持 [`mobile-harmonyos-report.md`](./mobile-harmonyos-report.md) 结论（Later），新架构继续隔离发现、存储与播放接口层以保留未来扩展口。

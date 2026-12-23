@@ -1,0 +1,2356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakabase Mobile v2 · 021-A 原色掌机 全量交互 Demo</title>
+<style>
+/* Outer review workbench uses Orca live theme tokens with standalone browser fallbacks.
+   Never redefine Orca :root tokens here. */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--background,#0b0a14);color:var(--foreground,#f4f3ff);
+  font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif);
+  -webkit-font-smoothing:antialiased;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+
+/* Workbench top bar & split layout */
+.wb{display:flex;flex-direction:column;gap:14px;padding:12px 0 18px}
+.wb-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 14px;
+  background:var(--card,#141222);border:1px solid var(--border,#2d2a42);border-radius:var(--radius,10px)}
+.wb-brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;margin-right:6px}
+.wb-pill-group{display:inline-flex;gap:3px;padding:3px;background:var(--muted,#1e1b30);border-radius:8px;border:1px solid var(--border,#2d2a42)}
+.wb-pill{border:0;background:transparent;color:var(--muted-foreground,#aba6c2);padding:4px 9px;border-radius:6px;font-size:12px;font-weight:550;transition:background .14s,color .14s}
+.wb-pill.active{background:var(--card,#141222);color:var(--foreground,#f8f7ff);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.wb-scenarios{display:flex;flex-wrap:wrap;gap:6px;width:100%;padding-top:8px;border-top:1px solid var(--border,#2d2a42)}
+.wb-sc{border:1px solid var(--border,#2d2a42);background:var(--secondary,#1d1a2e);color:var(--secondary-foreground,#d4d0e6);
+  padding:4px 9px;border-radius:6px;font-size:11.5px;font-weight:520;transition:all .14s}
+.wb-sc:hover{border-color:#a84cf7;color:var(--foreground,#fff)}
+.wb-sc.active{background:#baf600;color:#141707;border-color:#baf600;font-weight:700}
+
+.wb-stage{display:grid;grid-template-columns:396px minmax(260px,1fr);gap:16px;align-items:start}
+@media (max-width:740px){.wb-stage{grid-template-columns:1fr}}
+
+/* Side spec inspector */
+.wb-spec{background:var(--card,#141222);border:1px solid var(--border,#2d2a42);border-radius:var(--radius,10px);padding:16px;display:flex;flex-direction:column;gap:12px}
+.wb-spec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wb-spec-title{font-size:15px;font-weight:700;margin:0}
+.wb-phase{font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px;background:rgba(168,76,247,.18);color:#c79eff;border:1px solid rgba(168,76,247,.35)}
+.wb-spec-desc{font-size:12.5px;color:var(--muted-foreground,#b3aec9);margin:0}
+.wb-spec-box{background:var(--muted,#1b182c);border:1px solid var(--border,#2d2a42);border-radius:8px;padding:10px 12px;font-size:12px}
+.wb-spec-box h4{margin:0 0 6px;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted-foreground,#9b95b5)}
+.wb-spec-box ul{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:4px}
+.wb-try-list{display:flex;flex-wrap:wrap;gap:6px}
+.wb-try{border:1px dashed var(--border,#3d3958);background:transparent;color:var(--foreground,#e6e3f5);
+  border-radius:6px;padding:4px 8px;font-size:11.5px;text-align:left;transition:all .14s}
+.wb-try:hover{border-color:#baf600;color:#baf600}
+.wb-arch-tags{display:flex;flex-wrap:wrap;gap:5px}
+.wb-arch-tag{font-size:11px;font-family:var(--font-mono,ui-monospace,Menlo,Consolas,monospace);padding:2px 6px;border-radius:4px;
+  background:var(--secondary,#201d34);color:var(--secondary-foreground,#cbc6e2);border:1px solid var(--border,#322e4a)}
+
+/* ================= PHONE CHASSIS & BAKAUI NEXT TOKENS ================= */
+.phone-wrap{display:flex;justify-content:center}
+.bk-phone{
+  /* BakaUI Next shared tokens (exact match to tokens.css) */
+  --bk-lime:#baf600;
+  --bk-glow:#a84cf7;
+  --bk-action:#baf600;
+  --bk-action-ink:#141707;
+  --bk-action-hover:#caff2b;
+  --bk-action-bevel:#84ac11;
+  --bk-radius-sm:5px;
+  --bk-radius:8px;
+  --bk-radius-lg:12px;
+  --bk-motion:140ms;
+  --bk-pixel-cut:polygon(
+    0 5px,3px 5px,3px 2px,6px 2px,6px 0,
+    calc(100% - 6px) 0,calc(100% - 6px) 2px,calc(100% - 3px) 2px,calc(100% - 3px) 5px,100% 5px,
+    100% calc(100% - 5px),calc(100% - 3px) calc(100% - 5px),calc(100% - 3px) calc(100% - 2px),calc(100% - 6px) calc(100% - 2px),calc(100% - 6px) 100%,
+    6px 100%,6px calc(100% - 2px),3px calc(100% - 2px),3px calc(100% - 5px),0 calc(100% - 5px)
+  );
+  width:390px;max-width:100%;height:760px;border-radius:36px;padding:10px;
+  background:#090811;border:2px solid #2b2740;
+  box-shadow:0 22px 54px rgba(0,0,0,.48), inset 0 0 0 1px rgba(255,255,255,.06);
+  position:relative;flex-shrink:0;
+}
+.bk-phone[data-bk-theme="dark"]{
+  color-scheme:dark;
+  --bk-bg:hsl(245 31.58% 7.45%);
+  --bk-surface:hsl(245 22.22% 10.59%);
+  --bk-raised:hsl(247.06 21.52% 15.49%);
+  --bk-ink:hsl(247.5 100% 98.43%);
+  --bk-text:hsl(246.67 20.93% 83.14%);
+  --bk-muted:hsl(247.2 16.56% 70.39%);
+  --bk-line:hsl(247.2 19.08% 25.69%);
+  --bk-tint:hsl(263.64 30.28% 21.37%);
+  --bk-violet:hsl(264.95 100% 80.2%);
+  --bk-accent:#baf600;
+  --bk-selected:hsl(88.8 30.86% 15.88%);
+  --bk-danger:#ff8fa6;
+  --bk-success:#58e4bd;
+  --bk-warning:#ffcf66;
+  --bk-focus:hsl(264.58 100% 83.73%);
+  --bk-track:hsl(249.23 13.83% 36.86%);
+  --bk-shadow:0 18px 48px rgba(2,1,10,.55);
+}
+.bk-phone[data-bk-theme="light"]{
+  color-scheme:light;
+  --bk-bg:hsl(240 41.18% 96.67%);
+  --bk-surface:#ffffff;
+  --bk-raised:hsl(248.57 58.33% 95.29%);
+  --bk-ink:hsl(247.2 33.33% 14.71%);
+  --bk-text:hsl(250.71 18.42% 29.8%);
+  --bk-muted:hsl(250.71 12.39% 44.31%);
+  --bk-line:hsl(250 28.12% 87.45%);
+  --bk-tint:hsl(262.22 100% 94.71%);
+  --bk-violet:hsl(270.2 67.4% 44.51%);
+  --bk-accent:#631db2;
+  --bk-selected:hsl(262.76 100% 94.31%);
+  --bk-danger:#b11844;
+  --bk-success:#006347;
+  --bk-warning:#905600;
+  --bk-focus:hsl(268.24 72.03% 46.27%);
+  --bk-track:hsl(248.89 11.69% 54.71%);
+  --bk-shadow:0 16px 40px rgba(36,19,65,.16);
+}
+
+.bk-screen{
+  width:100%;height:100%;border-radius:28px;overflow:hidden;position:relative;
+  background:var(--bk-bg);color:var(--bk-ink);display:flex;flex-direction:column;
+  font-size:13.5px;
+}
+.bk-statusbar{
+  height:32px;padding:6px 18px 0;display:flex;align-items:center;justify-content:space-between;
+  font-size:11.5px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--bk-ink);
+  flex-shrink:0;position:relative;z-index:5;background:var(--bk-bg);
+}
+.bk-notch{width:86px;height:18px;border-radius:10px;background:#07060d;position:absolute;left:50%;top:6px;transform:translateX(-50%)}
+.bk-status-right{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--bk-text)}
+
+/* Live LAN sharing banner */
+.bk-share-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:5px 12px;background:var(--bk-selected);border-bottom:1px solid var(--bk-line);
+  font-size:11px;color:var(--bk-accent);font-weight:600;flex-shrink:0;cursor:pointer;
+}
+.bk-share-dot{width:7px;height:7px;border-radius:50%;background:var(--bk-accent);box-shadow:0 0 8px var(--bk-accent);flex-shrink:0}
+
+/* Main viewport inside phone */
+.bk-viewport{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;scrollbar-width:thin}
+.bk-viewport::-webkit-scrollbar{width:4px}
+.bk-viewport::-webkit-scrollbar-thumb{background:var(--bk-line);border-radius:4px}
+
+/* Bottom tab bar */
+.bk-tabbar{
+  height:64px;padding:6px 6px 12px;background:var(--bk-surface);border-top:1px solid var(--bk-line);
+  display:grid;grid-template-columns:repeat(4,1fr);align-items:center;flex-shrink:0;z-index:6;
+}
+.bk-tab{
+  border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;padding:4px 2px;border-radius:var(--bk-radius);color:var(--bk-muted);font-size:10.5px;font-weight:600;
+  transition:color var(--bk-motion),background var(--bk-motion);position:relative;
+}
+.bk-tab svg{width:22px;height:22px;image-rendering:pixelated;opacity:.75;transition:transform var(--bk-motion),opacity var(--bk-motion)}
+.bk-tab.active{color:var(--bk-accent);background:var(--bk-selected)}
+.bk-tab.active svg{opacity:1;transform:translateY(-1px)}
+.bk-tab-badge{
+  position:absolute;top:2px;right:18px;min-width:15px;height:15px;padding:0 4px;border-radius:99px;
+  background:#bb183d;color:#fff;font-size:9.5px;font-weight:700;display:grid;place-items:center;font-variant-numeric:tabular-nums;
+}
+
+/* Home indicator */
+.bk-home-ind{height:4px;width:110px;border-radius:99px;background:var(--bk-muted);opacity:.32;position:absolute;bottom:5px;left:50%;transform:translateX(-50%);pointer-events:none;z-index:20}
+
+/* ================= BAKAUI NEXT PRIMITIVES ================= */
+.bk-btn{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:38px;padding:0 13px;border-radius:var(--bk-radius);border:1px solid var(--bk-line);
+  background:var(--bk-raised);color:var(--bk-ink);font-size:13px;font-weight:600;isolation:isolate;
+  transition:background var(--bk-motion),border-color var(--bk-motion),transform var(--bk-motion);
+}
+.bk-btn:active{transform:translateY(1px)}
+.bk-btn.sm{min-height:30px;padding:0 10px;font-size:12px}
+.bk-btn.xs{min-height:26px;padding:0 8px;font-size:11px;border-radius:var(--bk-radius-sm)}
+.bk-btn.icon{width:36px;height:36px;padding:0;min-height:0}
+.bk-btn.icon.sm{width:30px;height:30px}
+.bk-btn.ghost{background:transparent;border-color:transparent;color:var(--bk-text)}
+.bk-btn.ghost:hover{background:var(--bk-raised)}
+.bk-btn.violet{background:var(--bk-tint);border-color:var(--bk-violet);color:var(--bk-violet)}
+.bk-btn.danger{background:#bb183d;border-color:transparent;color:#fff}
+.bk-btn.primary{
+  background:transparent;border:0;color:var(--bk-action-ink);font-weight:700;padding-bottom:2px;
+}
+.bk-btn.primary::before{
+  content:"";position:absolute;inset:0;z-index:-1;background:var(--bk-action);
+  box-shadow:inset 0 -3px var(--bk-action-bevel);clip-path:var(--bk-pixel-cut);
+  transition:background var(--bk-motion);
+}
+.bk-btn.primary:hover::before{background:var(--bk-action-hover)}
+.bk-btn.block{width:100%}
+
+.bk-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:var(--bk-radius-sm);
+  background:var(--bk-raised);color:var(--bk-text);font-size:11px;font-weight:580;border:1px solid transparent;
+}
+.bk-chip.accent{background:var(--bk-selected);color:var(--bk-accent)}
+.bk-chip.violet{background:var(--bk-tint);color:var(--bk-violet)}
+.bk-chip.success{background:color-mix(in srgb,var(--bk-success) 14%,transparent);color:var(--bk-success)}
+.bk-chip.warning{background:color-mix(in srgb,var(--bk-warning) 15%,transparent);color:var(--bk-warning)}
+.bk-chip.danger{background:color-mix(in srgb,var(--bk-danger) 14%,transparent);color:var(--bk-danger)}
+.bk-chip.click{cursor:pointer;border-color:var(--bk-line)}
+.bk-chip.click:hover{border-color:var(--bk-violet)}
+
+.bk-surface{background:var(--bk-surface);border:1px solid var(--bk-line);border-radius:var(--bk-radius-lg)}
+.bk-input{
+  width:100%;min-height:38px;padding:0 11px;border-radius:var(--bk-radius);border:1px solid var(--bk-track);
+  background:var(--bk-surface);color:var(--bk-ink);font-size:13px;outline:none;
+}
+.bk-input:focus{border-color:var(--bk-focus);box-shadow:0 0 0 2px color-mix(in srgb,var(--bk-focus) 28%,transparent)}
+.bk-input::placeholder{color:var(--bk-muted)}
+
+.bk-switch{
+  width:38px;height:22px;border-radius:12px;border:0;padding:3px;background:var(--bk-track);
+  display:inline-flex;align-items:center;transition:background var(--bk-motion);flex-shrink:0;
+}
+.bk-switch .knob{width:16px;height:16px;border-radius:50%;background:var(--bk-surface);transition:transform var(--bk-motion)}
+.bk-switch.on{background:var(--bk-accent)}
+.bk-switch.on .knob{transform:translateX(16px);background:var(--bk-bg)}
+
+.bk-segments{
+  display:grid;gap:2px;padding:2px;background:var(--bk-bg);border:1px solid var(--bk-line);border-radius:var(--bk-radius);
+}
+.bk-seg-btn{
+  border:1px solid transparent;background:transparent;color:var(--bk-muted);padding:6px 8px;
+  border-radius:var(--bk-radius-sm);font-size:12px;font-weight:600;transition:all var(--bk-motion);
+}
+.bk-seg-btn.active{background:var(--bk-selected);color:var(--bk-accent);border-color:color-mix(in srgb,var(--bk-accent) 32%,transparent)}
+
+.bk-progress{width:100%;height:4px;background:var(--bk-line);overflow:hidden;border-radius:2px}
+.bk-progress > i{display:block;height:100%;background:var(--bk-accent);transition:width .2s}
+
+.bk-pixel-plus{
+  width:12px;height:12px;background:var(--bk-violet);display:inline-block;flex-shrink:0;
+  clip-path:polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%);
+}
+.tnum{font-variant-numeric:tabular-nums}
+.dev-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
+
+/* Page headers & sections */
+.pg{padding:10px 12px 22px;display:flex;flex-direction:column;gap:14px}
+.pg-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pg-title{display:flex;align-items:center;gap:7px;font-size:17px;font-weight:700;margin:0}
+.sec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}
+.sec-head h3{margin:0;font-size:13.5px;font-weight:700;color:var(--bk-ink);display:flex;align-items:center;gap:6px}
+.sec-head .more{border:0;background:transparent;color:var(--bk-accent);font-size:11.5px;font-weight:600;padding:2px 4px}
+
+/* Device scope pill */
+.dev-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;
+  background:var(--bk-surface);border:1px solid var(--bk-line);color:var(--bk-ink);font-size:12px;font-weight:620;
+}
+
+/* Horizontal strips */
+.hstrip{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.hstrip::-webkit-scrollbar{display:none}
+
+/* Continue watching/reading card */
+.cont-card{
+  width:214px;flex-shrink:0;background:var(--bk-surface);border:1px solid var(--bk-line);border-radius:var(--bk-radius);
+  overflow:hidden;cursor:pointer;transition:border-color var(--bk-motion);
+}
+.cont-card:hover{border-color:var(--bk-accent)}
+.cont-thumb{height:104px;position:relative;overflow:hidden;background:var(--bk-raised)}
+.cont-thumb svg{width:100%;height:100%;display:block}
+.cont-badge{position:absolute;top:6px;left:6px;background:rgba(10,8,25,.82);color:#fff;font-size:10px;font-weight:650;padding:2px 6px;border-radius:4px;display:inline-flex;align-items:center;gap:4px}
+.cont-play{position:absolute;right:8px;bottom:8px;width:28px;height:28px;border-radius:50%;background:#baf600;color:#141707;display:grid;place-items:center;font-size:12px;font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.cont-body{padding:8px 10px}
+.cont-title{font-size:12.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cont-sub{font-size:11px;color:var(--bk-muted);margin-top:2px;display:flex;justify-content:space-between;gap:6px}
+
+/* Saved search colored tabs */
+.ss-tab{
+  flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:var(--bk-radius);
+  border:1px solid var(--bk-line);background:var(--bk-surface);color:var(--bk-text);font-size:12px;font-weight:600;
+  transition:all var(--bk-motion);
+}
+.ss-tab.active{background:var(--bk-selected);color:var(--bk-accent);border-color:color-mix(in srgb,var(--bk-accent) 45%,transparent)}
+.ss-swatch{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+
+/* Media library cards on overview */
+.lib-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lib-card{
+  background:var(--bk-surface);border:1px solid var(--bk-line);border-radius:var(--bk-radius);padding:10px;
+  display:flex;flex-direction:column;gap:5px;cursor:pointer;text-align:left;transition:border-color var(--bk-motion);
+}
+.lib-card:hover{border-color:var(--bk-violet)}
+.lib-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.lib-name{font-size:12.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lib-meta{font-size:11px;color:var(--bk-muted);display:flex;align-items:center;justify-content:space-between}
+
+/* Resource Grid + BakaResourceCard */
+.res-grid{display:grid;gap:9px}
+.res-grid.density-compact{grid-template-columns:repeat(3,1fr);gap:7px}
+.res-grid.density-standard{grid-template-columns:repeat(2,1fr);gap:9px}
+.res-grid.density-comfortable{grid-template-columns:1fr;gap:10px}
+
+.rcard{
+  background:var(--bk-surface);border:1px solid var(--bk-line);border-radius:var(--bk-radius);overflow:hidden;
+  position:relative;display:flex;flex-direction:column;cursor:pointer;transition:border-color var(--bk-motion);
+}
+.rcard:hover{border-color:var(--bk-accent)}
+.res-grid.density-comfortable .rcard{flex-direction:row;min-height:112px}
+.rcard-cover{position:relative;aspect-ratio:3/4;background:var(--bk-raised);overflow:hidden}
+.res-grid.density-compact .rcard-cover{aspect-ratio:2/3}
+.res-grid.density-comfortable .rcard-cover{width:88px;aspect-ratio:auto;flex-shrink:0}
+.rcard-cover svg{width:100%;height:100%;display:block}
+.rcard-rating{
+  position:absolute;top:6px;left:6px;height:21px;padding:0 6px;border-radius:5px;background:rgba(10,8,25,.83);color:#fff;
+  font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums;
+}
+.rcard-rating .star{color:#ffd45f}
+.rcard-fav{
+  position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:6px;border:0;
+  background:rgba(10,8,25,.8);color:#fff;display:grid;place-items:center;font-size:12px;transition:transform .14s,background .14s;
+}
+.rcard-fav.liked{color:#ff83a1;background:rgba(37,21,41,.92)}
+.rcard-fav:active{transform:scale(1.2)}
+.rcard-dev{
+  position:absolute;left:6px;bottom:8px;padding:1px 5px;border-radius:4px;background:rgba(10,8,25,.82);color:#f3f1ff;
+  font-size:9.5px;font-weight:600;display:inline-flex;align-items:center;gap:4px;
+}
+.rcard-pin{position:absolute;right:6px;bottom:8px;background:rgba(10,8,25,.82);color:#baf600;font-size:10px;padding:1px 5px;border-radius:4px;font-weight:700}
+.rcard-prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.2)}
+.rcard-prog > i{display:block;height:100%;background:#baf600}
+.rcard-cap{padding:7px 8px;display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.rcard-title{font-size:12px;font-weight:650;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.res-grid.density-compact .rcard-title{font-size:11px}
+.rcard-sub{font-size:10.5px;color:var(--bk-muted);display:flex;align-items:center;justify-content:space-between;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Pushed full-height views (Detail, Reader, Player, Subpages) */
+.bk-overlay-page{
+  position:absolute;inset:0;z-index:12;background:var(--bk-bg);display:flex;flex-direction:column;overflow:hidden;
+}
+.bk-subbar{
+  height:48px;padding:0 10px;display:flex;align-items:center;gap:6px;background:var(--bk-surface);
+  border-bottom:1px solid var(--bk-line);flex-shrink:0;
+}
+.bk-subbar-title{flex:1;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Resource Detail */
+.det-hero{position:relative;height:210px;background:var(--bk-raised);overflow:hidden;border-radius:var(--bk-radius-lg);border:1px solid var(--bk-line)}
+.det-hero svg{width:100%;height:100%;display:block}
+.det-cover-dots{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:5px;padding:3px 8px;border-radius:99px;background:rgba(10,8,25,.75)}
+.det-cover-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.4);border:0;padding:0}
+.det-cover-dot.active{background:#baf600;width:14px;border-radius:99px}
+.det-stars{display:inline-flex;align-items:center;gap:2px}
+.det-star{border:0;background:transparent;padding:2px;font-size:18px;color:var(--bk-track);line-height:1}
+.det-star.on{color:#ffd45f}
+.det-action-row{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;background:var(--bk-surface);border:1px solid var(--bk-line);border-radius:var(--bk-radius)}
+.det-prop-grid{display:grid;grid-template-columns:72px 1fr;gap:7px 10px;font-size:12px;align-items:start}
+.det-prop-k{color:var(--bk-muted);font-weight:550;padding-top:2px}
+.det-file-item{
+  display:flex;align-items:center;gap:9px;padding:9px 10px;background:var(--bk-surface);border:1px solid var(--bk-line);
+  border-radius:var(--bk-radius);cursor:pointer;transition:border-color var(--bk-motion);
+}
+.det-file-item:hover{border-color:var(--bk-accent)}
+
+/* Reader */
+.reader-page{position:absolute;inset:0;z-index:16;background:#07060c;color:#fff;display:flex;flex-direction:column}
+.reader-top,.reader-bot{
+  position:absolute;left:0;right:0;z-index:4;background:rgba(10,8,22,.88);backdrop-filter:blur(8px);
+  transition:opacity .16s,transform .16s;
+}
+.reader-top{top:0;padding:34px 10px 10px;display:flex;align-items:center;gap:8px;border-bottom:1px solid rgba(255,255,255,.1)}
+.reader-bot{bottom:0;padding:10px 14px 20px;display:flex;flex-direction:column;gap:10px;border-top:1px solid rgba(255,255,255,.1)}
+.reader-page.chrome-off .reader-top{opacity:0;transform:translateY(-100%);pointer-events:none}
+.reader-page.chrome-off .reader-bot{opacity:0;transform:translateY(100%);pointer-events:none}
+.reader-canvas{flex:1;overflow-y:auto;display:flex;align-items:center;justify-content:center;padding:14px;cursor:pointer}
+.reader-canvas.webtoon{display:block;padding:0;overflow-y:auto}
+.manga-sheet{width:100%;max-width:340px;aspect-ratio:3/4.3;border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,.15);background:#151226}
+.reader-canvas.webtoon .manga-sheet{max-width:100%;border-radius:0;border:0;border-bottom:2px solid #07060c;margin:0 auto}
+
+/* Video / Audio Player */
+.player-page{position:absolute;inset:0;z-index:16;background:#090812;color:#f8f7ff;display:flex;flex-direction:column}
+.player-stage{position:relative;width:100%;aspect-ratio:16/10;background:#120f24;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.player-sub-line{
+  position:absolute;bottom:14px;left:14px;right:14px;text-align:center;
+  font-size:12.5px;font-weight:600;color:#fff;text-shadow:0 1px 4px #000,0 0 8px #000;
+  background:rgba(8,6,18,.52);padding:3px 8px;border-radius:4px;
+}
+.audio-stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 20px;gap:16px}
+.audio-disc{width:186px;height:186px;border-radius:16px;overflow:hidden;border:2px solid #38354f;box-shadow:0 18px 40px rgba(0,0,0,.55)}
+.eq-bars{display:flex;align-items:flex-end;gap:4px;height:22px}
+.eq-bars i{width:4px;background:#baf600;border-radius:2px;display:block;animation:eq 0.9s infinite ease-in-out alternate}
+.eq-bars.paused i{animation-play-state:paused;height:5px!important}
+@keyframes eq{from{height:4px}to{height:22px}}
+
+/* Bottom sheets & Modals inside phone */
+.bk-backdrop{
+  position:absolute;inset:0;z-index:25;background:rgba(4,3,12,.64);display:flex;align-items:flex-end;justify-content:center;
+}
+.bk-backdrop.center{align-items:center;padding:16px}
+.bk-sheet{
+  width:100%;max-height:84%;background:var(--bk-surface);border-top:1px solid var(--bk-line);
+  border-radius:16px 16px 0 0;padding:12px 14px 22px;display:flex;flex-direction:column;gap:12px;
+  overflow-y:auto;box-shadow:var(--bk-shadow);
+}
+.bk-modal{
+  width:100%;max-height:85%;background:var(--bk-surface);border:1px solid var(--bk-line);
+  border-radius:var(--bk-radius-lg);padding:14px;display:flex;flex-direction:column;gap:12px;
+  overflow-y:auto;box-shadow:var(--bk-shadow);
+}
+.bk-sheet-handle{width:36px;height:4px;border-radius:99px;background:var(--bk-line);margin:0 auto 2px}
+.bk-modal-head{display:flex;align-items:center;gap:8px}
+.bk-modal-head h3{margin:0;font-size:15px;font-weight:700;flex:1}
+
+/* QR & Device cards */
+.dev-card{
+  background:var(--bk-surface);border:1px solid var(--bk-line);border-radius:var(--bk-radius-lg);padding:12px;
+  display:flex;flex-direction:column;gap:10px;
+}
+.qr-box{
+  display:flex;align-items:center;gap:12px;padding:10px;border-radius:var(--bk-radius);
+  background:var(--bk-bg);border:1px solid var(--bk-line);
+}
+.qr-svg{width:84px;height:84px;background:#fff;padding:5px;border-radius:6px;flex-shrink:0}
+.pair-code{font-family:var(--font-mono,ui-monospace,Menlo,Consolas,monospace);font-size:21px;font-weight:800;letter-spacing:4px;color:var(--bk-accent)}
+
+/* Empty state */
+.empty-box{
+  padding:28px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;
+  background:var(--bk-surface);border:1px dashed var(--bk-line);border-radius:var(--bk-radius-lg);
+}
+.empty-box p{margin:0;font-size:12px;color:var(--bk-muted);max-width:240px}
+
+/* Toast inside phone */
+.bk-toast{
+  position:absolute;bottom:76px;left:14px;right:14px;z-index:40;padding:9px 12px;border-radius:var(--bk-radius);
+  background:var(--bk-ink);color:var(--bk-bg);font-size:12px;font-weight:650;text-align:center;
+  box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none;transition:opacity .18s;
+}
+</style>
+</head>
+<body>
+<div class="wb" id="app">
+  <!-- Review Workbench Toolbar -->
+  <div class="wb-bar">
+    <div class="wb-brand">
+      <span id="wb-logo"></span>
+      <span>Bakabase Mobile v2 · 交互评审原型</span>
+    </div>
+    <div class="wb-pill-group" role="group" aria-label="Theme">
+      <button class="wb-pill active" data-theme="dark">深色 Night</button>
+      <button class="wb-pill" data-theme="light">浅色 Light</button>
+    </div>
+    <div class="wb-pill-group" role="group" aria-label="Grid Density">
+      <button class="wb-pill" data-density="compact">紧凑 3列</button>
+      <button class="wb-pill active" data-density="standard">标准 2列</button>
+      <button class="wb-pill" data-density="comfortable">宽松 1列</button>
+    </div>
+    <div class="wb-scenarios" id="wb-scenarios"></div>
+  </div>
+
+  <!-- Stage: Interactive Phone + Live Spec Card -->
+  <div class="wb-stage">
+    <div class="phone-wrap">
+      <div class="bk-phone" id="phone" data-bk-theme="dark">
+        <div class="bk-screen" id="screen"></div>
+      </div>
+    </div>
+    <aside class="wb-spec" id="spec-panel"></aside>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* ==================== EXACT 021A BRAND & PIXEL SVGS ==================== */
+  const SVG_STACK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 0 224 224" shape-rendering="crispEdges"><path d="M21 0H167V16H185V32H201V87H185V108H201V125H216V183H201V197H187V210H163V224H21V208H0V18H21Z" fill="#070709"/><path d="M33 13H155V29H173V45H188V74H173V90H155V106H173V121H188V138H203V170H188V184H174V197H150V211H33V195H13V31H33Z" fill="#BAF600"/><path d="M68 38H124V74H68Z" fill="#070709"/><path d="M68 94H116V121H146V168H116V195H68V168H39V121H68Z" fill="#070709"/><path d="M79 105H105V132H135V157H105V184H79V157H50V132H79Z" fill="#A84CF7"/><path d="M92 110L99 121H85Z M54 144.5L66 137V152Z M130 144.5L118 152V137Z M92 179L85 168H99Z" fill="#FFFFFF"/></svg>`;
+  const wordmarkSvg = (dark) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1370 224" height="22" shape-rendering="crispEdges"><path d="M21 0H167V16H185V32H201V87H185V108H201V125H216V183H201V197H187V210H163V224H21V208H0V18H21Z" fill="#070709"/><path d="M33 13H155V29H173V45H188V74H173V90H155V106H173V121H188V138H203V170H188V184H174V197H150V211H33V195H13V31H33Z" fill="#BAF600"/><path d="M68 38H124V74H68Z" fill="#070709"/><path d="M68 94H116V121H146V168H116V195H68V168H39V121H68Z" fill="#070709"/><path d="M79 105H105V132H135V157H105V184H79V157H50V132H79Z" fill="#A84CF7"/><path d="M92 110L99 121H85Z M54 144.5L66 137V152Z M130 144.5L118 152V137Z M92 179L85 168H99Z" fill="#FFFFFF"/><g fill="${dark ? '#F6F4FF' : '#070709'}" fill-rule="evenodd"><path transform="translate(234 0)" d="M22 52H123V74H148V189H135V210H22V189H0V131H22V110H99V89H22Z M46 149H99V172H46Z"/><path transform="translate(400 0)" d="M0 3H48V95H65V89H82V73H99V52H152V89H135V103H117V113H99V149H117V159H135V172H152V210H100V188H82V172H65V157H48V210H0Z"/><path transform="translate(569 0)" d="M22 52H123V74H148V189H135V210H22V189H0V131H22V110H99V89H22Z M46 149H99V172H46Z"/><path transform="translate(735 0)" d="M0 3H48V55H124V75H148V188H124V210H0Z M48 94H100V168H48Z"/><path transform="translate(901 0)" d="M22 52H123V74H148V189H135V210H22V189H0V131H22V110H99V89H22Z M46 149H99V172H46Z"/><path transform="translate(1068 0)" d="M23 52H136V89H48V110H112V131H136V188H112V210H0V170H88V149H23V131H0V74H23Z"/><path transform="translate(1222 0)" d="M23 52H124V74H148V148H48V170H148V189H134V210H23V189H0V74H23Z M48 89H100V110H48Z"/></g></svg>`;
+
+  const PIXEL_ICONS = {
+    media: `<svg viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#171029" d="M2 3h8v1h1v1h9v1h1v3h2v6h-1v5h-1v1H2v-1H1V4h1z"/><path fill="#7A34BA" d="M2 4h7v1h1v1h9v1h1v4H4v5H2z"/><path fill="#C373FF" d="M2 4h7v1h1v1h9v1H4v2H2z"/><path fill="#FFF3D0" d="M6 8h12v2H6z"/><path fill="#171029" d="M4 9h17v9H3v-5h1z"/><path fill="#78B229" d="M5 10h17v5h-1v4h-1v1H3v-6h1v-3h1z"/><path fill="#BAF600" d="M5 10h16v4h-1v4H4v-4h1z"/><path fill="#251544" d="M8 13h3v1H8zM8 15h5v1H8zM16 12h2v1h1v2h-1v1h-2v-1h-1v-2h1z"/><path fill="#AC51FA" d="M16 13h2v2h-2z"/></svg>`,
+    resource: `<svg viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#171029" d="M2 3H22V4H23V20H22V21H2V20H1V4H2Z"/><path fill="#FFFAE9" d="M2 4H21V19H2Z"/><path fill="#241844" d="M4 6H20V17H4Z"/><path fill="#61CDFE" d="M5 7H19V16H5Z"/><path fill="#FFEC73" d="M7 8H10V11H7Z"/><path fill="#A052DA" d="M5 14H6V13H7V12H9V13H10V14H12V16H5Z"/><path fill="#50358E" d="M9 15H11V13H12V12H13V11H14V10H16V11H17V12H18V13H19V16H9Z"/></svg>`,
+    collection: `<svg viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#171029" d="M3 4h2V2h1V1h2v1h1v2h5V2h1V1h2v1h1v2h2v1h1v14h-1v2H3v-1H2V5h1z"/><path fill="#A84CF7" d="M3 5h16v3H3z"/><path fill="#BAF600" d="M6 2h2v4H6zM15 2h2v4h-2z"/><path fill="#FFF6E8" d="M3 10h16v8H3z"/><path fill="#795596" d="M5 11h3v2H5zM10 11h3v2h-3zM15 11h2v2h-2zM5 15h3v2H5zM10 15h3v2h-3z"/><path fill="#171029" d="M13 15h3v1h1v-1h1v-1h1v-1h1v-1h2v1h1v3h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-3v-1h-1v-1h-1v-1h-1v-1h-1v-2h1v-1z"/><path fill="#BAF600" d="M11 16h3v1h1v1h1v-1h1v-1h1v-1h1v-1h1v-1h1v1h1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h-1z"/></svg>`,
+    devices: `<svg viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#171029" d="M2 2h16v1h1v7h3v1h1v10h-1v1h-7v-1H3v-2h3v-1H2v-1H1V3h1z"/><path fill="#C183FF" d="M2 3h14v7h-1v1h-1v5H2z"/><path fill="#28214D" d="M5 6h9v7H5z"/><path fill="#BAF600" d="M6 7h2v1h1v1h1v1H9v1H8v1H6v-1h1v-1h1V9H7V8H6zM10 11h3v1h-3z"/><path fill="#9AD123" d="M15 12h1v-1h5v1h1v8h-1v1h-5v-1h-1z"/><path fill="#43D7DC" d="M17 14h3v4h-3z"/></svg>`,
+    tools: `<svg viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#171029" d="M14 1H19V3H18V4H17V5H16V7H17V8H19V7H20V6H21V5H23V11H22V13H20V14H15V15H14V16H13V17H12V18H11V19H10V20H9V21H8V22H7V23H3V22H2V21H1V17H2V16H3V15H4V14H5V13H6V12H7V11H8V10H9V9H10V5H11V3H12V2H14Z"/><path fill="#FFB32E" d="M14 2H18V3H17V4H16V5H15V8H16V9H20V8H21V11H19V12H13V13H12V14H11V15H10V16H9V17H8V18H7V19H6V20H3V19H2V17H3V16H4V15H5V14H6V13H7V12H8V11H9V10H10V9H11V5H12V4H13V3H14Z"/></svg>`,
+    data: `<svg viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#171029" d="M7 1H17V2H20V3H21V21H20V22H17V23H7V22H4V21H3V3H4V2H7Z"/><path fill="#8F57F3" d="M4 5H17V21H7V20H4Z"/><path fill="#C4A4FF" d="M7 2H17V3H20V5H18V6H15V7H9V6H6V5H4V3H7Z"/><path fill="#68FFF4" d="M16 8H18V10H16Z M16 13H18V15H16Z M16 18H18V20H16Z"/></svg>`
+  };
+
+  const LIL_BAKA = `<svg viewBox="0 0 26 26" width="58" height="58" shape-rendering="crispEdges"><path fill="#171029" d="M6 20h5v1h1v3h-1v1H6v-1H5v-3h1Zm9 0h5v1h1v3h-1v1h-5v-1h-1v-3h1ZM7 0h10v1h1v4H6V1h1ZM5 3h16v1h1v1h1v16h-1v1h-1v1H5v-1H4v-1H3V5h1V4h1Z"/><path fill="#a84cf7" d="M7 21h4v2H6v-1h1Zm8 0h4v2h-5v-1h1ZM7 1h9v3H7Z"/><path fill="#f1d9ff" d="M9 1h6v2H9Z"/><path fill="#ff67af" d="M10 2h3v1h-3Z"/><path fill="#baf600" d="M6 4h13v1h1v1h1v12h-1v1h-1v1H6v-1H5v-1H4V6h1V5h1Z"/><path fill="#272046" d="M7 6h12v1h1v7h-1v1H7v-1H6V7h1Z"/><path fill="#74ffe7" d="M9 9h2v2H9Zm6 0h2v2h-2Zm-4 3h4v1h-4Z"/><path fill="#a84cf7" d="M7 19h3v1H7Zm1-1h1v3H8Z"/><path fill="#ff67af" d="M18 18h1v1h-1Z"/><path fill="#d296ff" d="M14 19h1v1h-1Z"/></svg>`;
+
+  /* Stylized crisp all-ages SVG posters (zero external URLs) */
+  let _svgUid = 0;
+  function coverSvg(cfg, variant=0){
+    const [c1,c2,c3,badge,glyph] = cfg;
+    const gid = `g_${++_svgUid}`;
+    const shift = variant * 18;
+    return `<svg viewBox="0 0 240 320" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/>
+      </linearGradient></defs>
+      <rect width="240" height="320" fill="url(#${gid})"/>
+      <circle cx="${178 - shift}" cy="${82 + shift/2}" r="66" fill="${c3}" opacity="0.22"/>
+      <circle cx="${58 + shift}" cy="${244 - shift/2}" r="88" fill="#070614" opacity="0.28"/>
+      <path d="M0 220 L70 175 L140 212 L240 156 L240 320 L0 320 Z" fill="#0c0a1a" opacity="0.52"/>
+      <rect x="20" y="24" width="60" height="6" rx="3" fill="${c3}" opacity="0.85"/>
+      <rect x="20" y="36" width="34" height="4" rx="2" fill="#ffffff" opacity="0.45"/>
+      <text x="120" y="168" text-anchor="middle" font-size="56" font-weight="800" fill="#ffffff" opacity="0.92" font-family="sans-serif">${glyph}</text>
+      <rect x="20" y="274" width="200" height="24" rx="5" fill="rgba(8,7,18,.52)"/>
+      <text x="30" y="290" font-size="11" font-weight="700" fill="${c3}" font-family="monospace">${badge}${variant ? ' · ALT ' + (variant+1) : ''}</text>
+    </svg>`;
+  }
+
+  function qrSvg(seed=1){
+    const cells=[];
+    for(let y=0;y<11;y++){
+      for(let x=0;x<11;x++){
+        const corner = (x<3&&y<3)||(x>7&&y<3)||(x<3&&y>7);
+        const on = corner || ((x*7+y*13+seed*5)%3===0);
+        if(on) cells.push(`<rect x="${x*7+4}" y="${y*7+4}" width="6" height="6" fill="#0f0d1b"/>`);
+      }
+    }
+    return `<svg class="qr-svg" viewBox="0 0 85 85">${cells.join('')}</svg>`;
+  }
+
+  /* ==================== MOCK DOMAIN DATA (PARITY WITH BAKABASE) ==================== */
+  const state = {
+    theme: 'dark',
+    density: 'standard',
+    showOnboarding: false,
+    tab: 'overview', // overview | resources | playlists | devices
+    deviceScope: 'all', // all | local | pc | nas
+    savedSearchId: 'all',
+    searchKeyword: '',
+    filterOpen: false,
+    filters: { libraryId: null, tag: null, likedOnly: false, minRating: 0, unplayedOnly: false },
+    sort: { field: 'addDt', asc: false },
+    playlistSubtab: 'playlists', // playlists | collections | history
+    collectionFilter: 'all', // all | collected | missing
+
+    // Active overlays/subpages
+    subpage: null, // null | {type:'detail', id} | {type:'reader', id, page, mode, chrome} | {type:'player', id, epIdx, playing, pos, speed, sub, audioTrack} | {type:'pathmarks'} | {type:'approvals'} | {type:'downloads'}
+    modal: null, // null | {type:'devicePicker'} | {type:'sort'} | {type:'random', id} | {type:'notifications'} | {type:'editProps', id} | {type:'coverPicker', id} | {type:'extPlayer', id, file} | {type:'connect', mode:'qr'|'lan'|'manual', passwordLocked:false} | {type:'dataSync'} | {type:'addPlaylist'} | {type:'addPathMark'} | {type:'addToList', id} | {type:'unlockPwd', taskId}
+
+    // First-class Mobile Local Node state
+    localNode: {
+      serverId: 'mob-9a4e',
+      name: '我的 iPhone 16 Pro',
+      kind: 'Mobile',
+      color: '#baf600',
+      sharingEnabled: true,
+      keepAwake: true,
+      ipPort: '192.168.1.42:34568',
+      pairCode: '482 917',
+      revision: 48,
+      lastSyncedByPc: '2 分钟前',
+      syncedCustomProps: false,
+      defaultPlayer: 'built_in',
+      rememberPlayer: true,
+      pathMarks: [
+        { id: 1, path: 'iCloud Drive/漫画收藏', kind: '资源 + 媒体库', library: '手机随身漫画', mode: '每个子目录/CBZ为一个资源', count: 2, platform: 'iOS 授权目录' },
+        { id: 2, path: 'App 沙盒/旅拍与短片', kind: '资源 + 属性(年份)', library: '本地短片', mode: '每个视频文件为一个资源', count: 1, platform: '沙盒导入' }
+      ],
+      customProperties: [
+        { id: 101, name: '作者/社团', type: '多选', scope: 'Manual', synced: false },
+        { id: 102, name: '标签', type: '标签', scope: 'Manual', synced: false },
+        { id: 103, name: '系列', type: '单选', scope: 'Manual', synced: false }
+      ]
+    },
+
+    devices: [
+      { id: 'local', name: '我的 iPhone 16 Pro', kind: 'Mobile', kindLabel: '本机节点', color: '#baf600', online: true, paired: true, replicaNote: '本机 SQLite 实时读写', addr: 'local', resourceCount: 3, caps: ['本机收录','Zip/CBZ直读','元数据导出'] },
+      { id: 'pc', name: '书房主机', kind: 'Desktop', kindLabel: '桌面一体版', color: '#a84cf7', online: true, paired: true, replicaNote: '已管理本机 · 副本同步正常', addr: '192.168.1.18:34567', resourceCount: 3, caps: ['完整管理','AI翻译','DataSync'] },
+      { id: 'nas', name: '客厅 NAS', kind: 'Headless', kindLabel: 'Docker 服务端', color: '#38bdf8', online: true, paired: true, replicaNote: 'Unrestricted + 密码保护已认证', addr: '192.168.1.5:34567', resourceCount: 3, caps: ['7x24在线','下载中心','获取任务','实时转码'] },
+      { id: 'laptop', name: '出差笔记本', kind: 'Desktop', kindLabel: '桌面一体版', color: '#f59e0b', online: false, paired: true, replicaNote: '离线 · 上次同步 3 天前', addr: '192.168.1.77:34567', resourceCount: 0, caps: ['离线'] }
+    ],
+
+    pendingRequests: [
+      { id: 'req-1', name: '客厅 iPad Air', platform: 'iPadOS', ip: '192.168.1.63', time: '刚刚' }
+    ],
+
+    libraries: [
+      { id: 1, name: '剧场动画与番剧', deviceId: 'nas', color: '#38bdf8', count: 2 },
+      { id: 2, name: '插画与漫画志', deviceId: 'pc', color: '#a84cf7', count: 2 },
+      { id: 3, name: '广播剧与原声', deviceId: 'pc', color: '#f472b6', count: 1 },
+      { id: 4, name: '手机随身漫画', deviceId: 'local', color: '#baf600', count: 2 },
+      { id: 5, name: '本地短片', deviceId: 'local', color: '#34d399', count: 1 },
+      { id: 6, name: '纪录片库', deviceId: 'nas', color: '#fbbf24', count: 1 }
+    ],
+
+    savedSearches: [
+      { id: 'all', name: '全部资源', color: null, desc: '显示当前选中设备的全部作品' },
+      { id: 'ss-manga', name: '高分漫画', color: '#a84cf7', filter: { tag: '漫画', minRating: 4 }, desc: '同步自书房主机：标签含漫画且评分 ≥ 4' },
+      { id: 'ss-unwatched', name: '本季待看', color: '#38bdf8', filter: { unplayedOnly: true }, desc: '同步自客厅 NAS：尚未播放的新入库作品' },
+      { id: 'ss-local', name: '手机本机', color: '#baf600', filter: { device: 'local' }, desc: '本机 SQLite 媒体库，飞行模式也可离线浏览' },
+      { id: 'ss-liked', name: '高赞收藏', color: '#ff83a1', filter: { likedOnly: true }, desc: '跨设备汇总我点过赞的作品' }
+    ],
+
+    resources: [
+      {
+        id: 101, deviceId: 'nas', libraryId: 1, mediaType: 'video',
+        title: '《蓝鲸气象站》剧场版',
+        enTitle: 'Blue Whale Weather Station: The Movie',
+        coverCfg: ['#1e3a8a','#0f172a','#38bdf8','ANIME','🐋'], coverVariant: 0,
+        rating: 5.0, likes: 14, liked: true, pinned: true, playedAt: '今天 14:20',
+        progress: { kind: 'video', pos: 760, dur: 2880, label: '12:40 / 48:00', ep: '01 正片 (1080p HEVC)' },
+        author: '北风动画社', series: '气象站系列', year: '2026',
+        tags: ['剧场版','科幻','治愈','高画质'],
+        synopsis: '漂浮在云海之上的老旧气象观测站迎来最后一位实习预报员，在风暴来临前与蓝鲸云群共同守望航线。',
+        translatedSynopsis: '[AI 译文·参考] 浮于平流层之上的蓝鲸气象站即将退役，少年观测员与自动记录仪一起解开十年前失联探空气球的信号之谜。',
+        translated: false,
+        hierarchy: { parent: '气象站全系列', siblings: ['前传短片','剧场版（当前）','设定画集'] },
+        files: [
+          { kind: 'video', name: '01 正片 (1080p HEVC 10bit).mkv', size: '3.4 GB', subs: ['简体中文 (外挂 .srt)','双语特效 (内嵌 .ass)'] },
+          { kind: 'video', name: '02 特典访谈.mkv', size: '620 MB', subs: ['简体中文 (外挂 .srt)'] }
+        ],
+        links: [{ site: 'Bangumi', label: 'Bangumi #409122' }]
+      },
+      {
+        id: 102, deviceId: 'pc', libraryId: 2, mediaType: 'comic',
+        title: '《风标岛图志》九月特刊',
+        coverCfg: ['#581c87','#1e1b4b','#c084fc','COMIC','🧭'], coverVariant: 0,
+        rating: 4.5, likes: 9, liked: true, pinned: false, playedAt: '昨天 23:10',
+        progress: { kind: 'comic', page: 14, total: 36, label: '第 14 / 36 页' },
+        author: '海风制图局', series: '风标岛月刊', year: '2026',
+        tags: ['漫画','插画','架空世界'],
+        synopsis: '记录风标岛秋分季的灯塔修缮、季风航图与岛民日常，本目录内含 2 册嵌套 ZIP 分卷漫画（已由服务端统一清单展开）。',
+        translatedSynopsis: '[AI 译文] 风标岛秋分特辑：涵盖灯塔建筑剖面、手绘潮汐表以及双色印刷短篇漫画。',
+        translated: false,
+        hierarchy: { parent: '风标岛图志 2026合集', siblings: ['八月刊','九月特刊（当前）','十月刊'] },
+        files: [
+          { kind: 'comic', name: '上卷 · 灯塔测绘.zip (20 页)', pages: 20, archive: true },
+          { kind: 'comic', name: '下卷 · 季风手记.zip (16 页)', pages: 16, archive: true }
+        ],
+        links: [{ site: 'DLsite', label: 'RJ019283' }]
+      },
+      {
+        id: 103, deviceId: 'local', libraryId: 4, mediaType: 'comic',
+        title: '《旅行速写集 · 京都雨夜》.cbz',
+        coverCfg: ['#365314','#141707','#baf600','LOCAL','✏️'], coverVariant: 0,
+        rating: 4.5, likes: 6, liked: true, pinned: true, playedAt: '今天 09:05',
+        progress: { kind: 'comic', page: 7, total: 24, label: '第 7 / 24 页' },
+        author: '林间速写', series: '随身画本', year: '2026',
+        tags: ['漫画','本机离线','速写'],
+        synopsis: '直接保存在手机本地 iCloud 授权目录中的 .cbz 漫画包，由移动端本机 SQLite 索引并通过纯 Dart 随机读取，断网也能畅读，并已同步元数据副本给书房主机。',
+        translatedSynopsis: '', translated: false,
+        hierarchy: null,
+        files: [
+          { kind: 'comic', name: '旅行速写集_京都雨夜.cbz (24 页 · 本机直读)', pages: 24, archive: true }
+        ],
+        links: []
+      },
+      {
+        id: 104, deviceId: 'pc', libraryId: 3, mediaType: 'audio',
+        title: '《萤火港信号》全集广播剧',
+        coverCfg: ['#831843','#1f102e','#ff83a1','AUDIO','🎧'], coverVariant: 0,
+        rating: 4.0, likes: 5, liked: false, pinned: false, playedAt: '3 天前',
+        progress: { kind: 'audio', pos: 412, dur: 1620, label: '06:52 / 27:00', ep: 'Track 02 · 潮汐频段' },
+        author: '夜航声研所', series: '港口电台', year: '2025',
+        tags: ['广播剧','ASMR','无损音频'],
+        synopsis: '围绕海港旧电台展开的三幕声音剧，FLAC 无损直出，移动端使用专属音频封面视图与后台播控，不再黑屏。',
+        translatedSynopsis: '', translated: false,
+        hierarchy: null,
+        files: [
+          { kind: 'audio', name: 'Track 01 · 雾笛与电码.flac', size: '112 MB' },
+          { kind: 'audio', name: 'Track 02 · 潮汐频段.flac', size: '128 MB' },
+          { kind: 'audio', name: 'Track 03 · 凌晨四点的回信.flac', size: '140 MB' }
+        ],
+        links: [{ site: 'DLsite', label: 'RJ882011' }]
+      },
+      {
+        id: 105, deviceId: 'nas', libraryId: 1, mediaType: 'video',
+        title: '《云端电车》TV 第 1 季',
+        coverCfg: ['#0c4a6e','#171029','#67e8f9','SERIES','🚃'], coverVariant: 0,
+        rating: 4.5, likes: 11, liked: false, pinned: false, playedAt: null,
+        progress: null,
+        author: '高架铁道制作组', series: '云端电车', year: '2026',
+        tags: ['番剧','日常','治愈'],
+        synopsis: '沿着贯穿山谷的空中单轨电车，记录十二站小城居民的四季故事。新入库尚未观看。',
+        translatedSynopsis: '', translated: false,
+        hierarchy: { parent: '云端电车', siblings: ['第 1 季（当前）','OVA 特别篇'] },
+        files: [
+          { kind: 'video', name: 'EP01 始发站的便当.mkv', size: '1.1 GB', subs: ['简繁双语 .ass'] },
+          { kind: 'video', name: 'EP02 雾中折返线.mkv', size: '1.0 GB', subs: ['简繁双语 .ass'] },
+          { kind: 'video', name: 'EP03 玻璃车厢的雨.mkv', size: '1.2 GB', subs: ['简繁双语 .ass'] }
+        ],
+        links: [{ site: 'Bangumi', label: 'Bangumi #411002' }]
+      },
+      {
+        id: 106, deviceId: 'local', libraryId: 4, mediaType: 'comic',
+        title: '《星轨观测手记》同人画集',
+        coverCfg: ['#312e81','#0f0d1b','#a84cf7','LOCAL','✨'], coverVariant: 0,
+        rating: 5.0, likes: 8, liked: true, pinned: false, playedAt: null,
+        progress: null,
+        author: '天文台印社', series: '星轨系列', year: '2026',
+        tags: ['漫画','插画','本机离线'],
+        synopsis: '收录 32 张高清星空插画与构图草稿，存于手机本地文件夹，支持直接归档备份到客厅 NAS。',
+        translatedSynopsis: '', translated: false,
+        hierarchy: null,
+        files: [{ kind: 'comic', name: '星轨观测手记 文件夹 (32 页 · 本机)', pages: 32, archive: false }],
+        links: []
+      },
+      {
+        id: 107, deviceId: 'local', libraryId: 5, mediaType: 'video',
+        title: '海边延时摄影 · 4K HDR.mp4',
+        coverCfg: ['#065f46','#0f172a','#58e4bd','LOCAL','🌊'], coverVariant: 0,
+        rating: 3.5, likes: 2, liked: false, pinned: false, playedAt: null,
+        progress: null,
+        author: '自拍素材', series: '2026 旅拍', year: '2026',
+        tags: ['本地素材','风景'],
+        synopsis: '手机拍摄并导入沙盒目录的 4K 延时片段，可从本机直放或一键归档至 NAS 媒体库。',
+        translatedSynopsis: '', translated: false,
+        hierarchy: null,
+        files: [{ kind: 'video', name: '海边延时摄影_4K_HDR.mp4', size: '486 MB', subs: [] }],
+        links: []
+      },
+      {
+        id: 108, deviceId: 'pc', libraryId: 2, mediaType: 'comic',
+        title: '《纸月邮局》全彩短篇集',
+        coverCfg: ['#7c2d12','#1c1410','#ffcf66','COMIC','📮'], coverVariant: 0,
+        rating: 4.0, likes: 4, liked: false, pinned: false, playedAt: '5 天前',
+        progress: { kind: 'comic', page: 28, total: 28, label: '已读完 · 28 页' },
+        author: '折纸社', series: '纸月邮局', year: '2025',
+        tags: ['漫画','治愈'],
+        synopsis: '讲述只在满月夜营业的屋顶邮局与五封跨越时间的信件。',
+        translatedSynopsis: '', translated: false,
+        hierarchy: null,
+        files: [{ kind: 'comic', name: '纸月邮局_全彩.cbz (28 页)', pages: 28, archive: true }],
+        links: []
+      },
+      {
+        id: 109, deviceId: 'nas', libraryId: 6, mediaType: 'video',
+        title: '《铁道与群山》4K 纪录片',
+        coverCfg: ['#374151','#111827','#93c5fd','DOCU','⛰️'], coverVariant: 0,
+        rating: 4.5, likes: 7, liked: false, pinned: false, playedAt: null,
+        progress: null,
+        author: '山海影像', series: '地理志', year: '2026',
+        tags: ['纪录片','高画质','风景'],
+        synopsis: '沿着高山窄轨铁路拍摄的四集风光纪录片，支持手机端直拉 /file/raw 硬解播放。',
+        translatedSynopsis: '', translated: false,
+        hierarchy: null,
+        files: [{ kind: 'video', name: '01 雪线之上.mkv', size: '4.1 GB', subs: ['中文字幕 .srt'] }],
+        links: []
+      }
+    ],
+
+    playlists: [
+      { id: 1, name: '睡前放松片单', interval: '8s 轮播', items: [101, 104, 105], color: '#a84cf7' },
+      { id: 2, name: '通勤必看漫画', interval: '手动翻页', items: [102, 103, 106], color: '#baf600' }
+    ],
+
+    collections: [
+      { id: 1, name: '风标岛图志 · 2026 全年刊', deviceId: 'pc', collected: 8, total: 10, members: [
+        { title: '风标岛图志 · 八月刊', status: 'collected', resourceId: 102 },
+        { title: '风标岛图志 · 九月特刊', status: 'collected', resourceId: 102 },
+        { title: '风标岛图志 · 十月刊（缺文件）', status: 'missing', resourceId: null },
+        { title: '风标岛图志 · 冬至增刊（缺文件）', status: 'missing', resourceId: null }
+      ]},
+      { id: 2, name: '治愈系剧场与番剧', deviceId: 'nas', collected: 2, total: 2, members: [
+        { title: '《蓝鲸气象站》剧场版', status: 'collected', resourceId: 101 },
+        { title: '《云端电车》TV 第 1 季', status: 'collected', resourceId: 105 }
+      ]}
+    ],
+
+    downloads: [
+      { id: 'dl-1', title: '《风标岛图志》十月刊 (网盘分享)', target: '客厅 NAS', type: '获取任务', status: 'waiting_password', progress: 64, speed: '等待补解压密码', detail: '压缩包已下载校验完成，需输入解压密码继续交付到媒体库' },
+      { id: 'dl-2', title: '《云端电车》OVA 特别篇 [1080p]', target: '客厅 NAS', type: 'BT 下载', status: 'running', progress: 42, speed: '18.6 MB/s · 剩 1分20秒', detail: '已连接 24 个节点' },
+      { id: 'dl-3', title: '《萤火港信号》原声集 FLAC', target: '书房主机', type: '直链下载', status: 'done', progress: 100, speed: '已完成交付', detail: '已自动入库「广播剧与原声」' }
+    ],
+
+    notifications: [
+      { id: 'n1', unread: true, kind: 'warning', title: '获取任务等待解压密码', body: '客厅 NAS：《风标岛图志》十月刊需补全密码后继续解压', action: 'downloads', time: '5 分钟前' },
+      { id: 'n2', unread: true, kind: 'violet', title: '新的设备配对请求', body: '客厅 iPad Air (192.168.1.63) 请求访问书房主机', action: 'approvals', time: '12 分钟前' },
+      { id: 'n3', unread: false, kind: 'success', title: '元数据副本同步完成', body: '书房主机已拉取本机最新 3 条资源元数据 (Rev #48)', action: 'devices', time: '2 分钟前' }
+    ],
+
+    toast: null,
+    toastTimer: null
+  };
+
+  /* ==================== REVIEW SCENARIO METADATA ==================== */
+  const SCENARIOS = [
+    { key: 'onboarding', label: '0. 欢迎引导' },
+    { key: 'overview', label: '1. 首页总览' },
+    { key: 'resources', label: '2. 统一资源库' },
+    { key: 'detail', label: '3. 资源详情' },
+    { key: 'reader', label: '4. 漫画阅读器' },
+    { key: 'player_v', label: '5. 视频播放' },
+    { key: 'player_a', label: '6. 音频播放' },
+    { key: 'playlists', label: '7. 片单与历史' },
+    { key: 'devices', label: '8. 本机共享/设备' },
+    { key: 'pathmarks', label: '9. 本机路径标记' },
+    { key: 'connect', label: '10. 扫码/密码锁' },
+    { key: 'downloads', label: '11. 远程投喂/补密' }
+  ];
+
+  function currentScenarioKey(){
+    if(state.showOnboarding) return 'onboarding';
+    if(state.modal?.type === 'connect') return 'connect';
+    if(state.subpage?.type === 'detail') return 'detail';
+    if(state.subpage?.type === 'reader') return 'reader';
+    if(state.subpage?.type === 'player'){
+      const r = getRes(state.subpage.id);
+      return r?.mediaType === 'audio' ? 'player_a' : 'player_v';
+    }
+    if(state.subpage?.type === 'pathmarks') return 'pathmarks';
+    if(state.subpage?.type === 'downloads') return 'downloads';
+    return state.tab;
+  }
+
+  const SPECS = {
+    onboarding: {
+      title: '无阻断品牌欢迎页（Clean Slate）', phase: 'Phase 1 + 2',
+      desc: '手机端作为一等公民不再强制先找服务器。首次启动给出 021A 品牌与 Lil\' Baka 掌机引导，让用户自由选择「管理本机文件」或「连接 PC/NAS」。',
+      points: ['零旧版迁移包袱，全新暗夜启动屏与 021A 品牌视觉','支持离线直接进本机工作区，也支持一键扫码连家里服务器','遵循 BakaUI Next：同一页面只突出一个荧光绿像素切角主按钮'],
+      apis: ['LocalNodeIdentity', 'POST /remote-access/pair/code'],
+      tries: [{ label: '跳过进入首页', fn: () => { state.showOnboarding = false; render(); } }, { label: '体验扫码配对', fn: () => { state.showOnboarding = false; state.modal = {type:'connect',mode:'qr',passwordLocked:false}; render(); } }]
+    },
+    overview: {
+      title: '首页总览 · 多设备统一消费入口', phase: 'Phase 1 + 2',
+      desc: '打开 App 第一眼即直达「继续观看/阅读」、桌面同步来的彩色搜索标签和各设备媒体库。顶部统一设备胶囊随时在全部设备、本机与各 PC/NAS 之间切换。',
+      points: ['接入服务端新建的 ConsumptionProgress 消费进度，跨端同步页码与秒数','复用 GET /dashboard/overview 与 GET /resource/saved-searches','右上通知铃铛直连 NotificationController，及时提醒配对请求与卡点任务'],
+      apis: ['GET /dashboard/overview', 'GET /resource/saved-searches', 'GET /play-history', 'GET /notification'],
+      tries: [{ label: '切换来源设备范围', fn: () => { state.modal = {type:'devicePicker'}; render(); } }, { label: '打开通知中心', fn: () => { state.modal = {type:'notifications'}; render(); } }, { label: '点一个彩色搜索标签', fn: () => jumpSavedSearch('ss-manga') }]
+    },
+    resources: {
+      title: '统一资源库 · 彩色标签 + 三档密度网格', phase: 'Phase 1 + 2',
+      desc: '本机资源与已配对 PC/NAS 资源在同一网格按设备色标统一展示。直接复用桌面端建好的彩色 Saved Search 标签，省去小屏拼复杂筛选的痛苦。',
+      points: ['顶栏右上「随机来一个」直调服务端已有的 GET /resource/play/random/candidate','封面右上支持快捷点赞（带微动效），左下圆点标明资源所属设备','支持 紧凑(3列) / 标准(2列) / 宽松(1列) 三档密度切换与底部筛选 Sheet'],
+      apis: ['POST /resource/search', 'GET /resource/play/random/candidate', 'POST /resource/{id}/likes', 'POST /property/.../value-resource-counts'],
+      tries: [{ label: '打开筛选 BottomSheet', fn: () => { state.tab='resources'; state.subpage=null; state.filterOpen=true; render(); } }, { label: '试试随机来一个', fn: () => openRandom() }, { label: '切到「手机本机」标签', fn: () => jumpSavedSearch('ss-local') }]
+    },
+    detail: {
+      title: '完整资源详情页 · 属性/标签/统一媒体清单', phase: 'Phase 1 + 2',
+      desc: '告别旧版光秃秃的文件路径：完整呈现多图封面、5 星半星评分、点赞、置顶、折叠简介、一键 AI 翻译、可点击跳转筛选的属性标签、父子系列层级与统一分类的媒体清单。',
+      points: ['服务端统一媒体清单 API (S1) 彻底消灭移动端手写扩展名表，嵌套压缩包也能直接展开阅读','手机本机资源支持一键「归档到客厅 NAS」；远端资源保留「打开完整 Web 界面」T3 兜底','支持属性轻编辑 Sheet、从文件选图换封面、外置播放器选择及「记住默认播放器」'],
+      apis: ['GET /resource/{id}/media-manifest (S1)', 'PUT /resource/{id}/property-value', 'POST /ai/resource/{id}/translate', 'GET /resource/{id}/hierarchy-context'],
+      tries: [{ label: '打开属性轻编辑', fn: () => { const id = state.subpage?.id || 101; state.modal = {type:'editProps', id}; render(); } }, { label: '切换封面候选图', fn: () => { const id = state.subpage?.id || 101; state.modal = {type:'coverPicker', id}; render(); } }, { label: '查看本地手机资源详情', fn: () => openDetail(103) }]
+    },
+    reader: {
+      title: '沉浸式漫画 / 图集阅读器', phase: 'Phase 1 + 2',
+      desc: '同一阅读器无缝消费远端压缩包/图集与手机本地 .cbz/.zip：支持左向右、日漫右向左与条漫竖滑三种模式，页码滑块即时跳页，并自动回写消费进度。',
+      points: ['所有签名图片强制绑定稳定 cacheKey，彻底修复旧版缓存与预加载失效 Bug','服务端 S5 优化压缩包读取缓存；本机 .zip/.cbz 走纯 Dart 随机索引读取','单击画布显隐顶底工具栏，翻页后返回首页即可看到「继续阅读」进度同步更新'],
+      apis: ['GET /file/raw & /file/play', 'PUT /consumption-progress (S2)', 'Local Dart ZipReader'],
+      tries: [{ label: '切到条漫竖滑模式', fn: () => { if(state.subpage?.type==='reader'){ state.subpage.mode='webtoon'; render(); } } }, { label: '切到日漫右向左', fn: () => { if(state.subpage?.type==='reader'){ state.subpage.mode='rtl'; render(); } } }, { label: '切换顶底工具栏显隐', fn: () => { if(state.subpage?.type==='reader'){ state.subpage.chrome=!state.subpage.chrome; render(); } } }]
+    },
+    player_v: {
+      title: '内置视频播放器（libmpv 原画直拉）', phase: 'Phase 1',
+      desc: '继续沿用 media_kit (libmpv) 硬解 MKV/HEVC/DTS（零服务端转码压力），补齐续播进度、倍速、选集、同目录外挂字幕与内嵌音轨切换，以及一键交接给 Infuse / VLC / mpv。',
+      points: ['服务端媒体清单自动匹配同目录 .srt/.ass 外挂字幕，播放器直接加载切换','支持倍速、上下集连播与进度自动回写','清晰错误恢复与一键移交外置播放器（支持记住默认行为）'],
+      apis: ['GET /file/raw (Range)', 'PUT /consumption-progress (S2)', 'POST /resource/{id}/played-at'],
+      tries: [{ label: '切外挂字幕 / 音轨', fn: () => { if(state.subpage?.type==='player'){ state.modal={type:'tracks'}; render(); } } }, { label: '换到外置播放器', fn: () => { const id = state.subpage?.id||101; state.modal={type:'extPlayer',id,file:'01 正片.mkv'}; render(); } }]
+    },
+    player_a: {
+      title: '专属音频播放视图（告别黑屏）', phase: 'Phase 1',
+      desc: '针对广播剧、ASMR、无损原声集提供独立唱片封面、像素频谱动效、曲目列表与后台播控体验，底层仍复用 media_kit 无额外依赖。',
+      points: ['FLAC/OPUS/MP3 原音直传，支持进度续播与曲目切换','Android 外置调起修复 audio/* MIME 类型（不再错用 video/*）'],
+      apis: ['GET /file/raw (Range)', 'PUT /consumption-progress (S2)'],
+      tries: [{ label: '播放 / 暂停', fn: () => { if(state.subpage?.type==='player'){ state.subpage.playing=!state.subpage.playing; render(); } } }]
+    },
+    playlists: {
+      title: '片单中心 · 播放列表 / 集合 / 播放历史', phase: 'Phase 1 + 2',
+      desc: '用 BakaUI SegmentedControl 整合三大高频消费视图：支持新建与一键连播播放列表、查看集合的收集完成度与缺片状态、按历史记录一键续播。',
+      points: ['播放列表复用 GET /player/playlist/{id}/batch-play/snapshot，顺序解析全在服务端','集合支持「全部 / 已收集 / 缺失」筛选，直观了解连载缺口','播放历史直接带集数/页码续播，无需进详情再翻文件'],
+      apis: ['GET/POST /playlist', 'GET /player/playlist/{id}/batch-play/snapshot', 'GET /collection', 'GET /play-history'],
+      tries: [{ label: '切到「集合」看收集进度', fn: () => { state.tab='playlists'; state.subpage=null; state.playlistSubtab='collections'; render(); } }, { label: '切到「播放历史」', fn: () => { state.tab='playlists'; state.subpage=null; state.playlistSubtab='history'; render(); } }, { label: '新建一个播放列表', fn: () => { state.modal={type:'addPlaylist'}; render(); } }]
+    },
+    devices: {
+      title: '一等公民设备中枢 · 双向互管 & 局域网共享', phase: 'Phase 2 + 3',
+      desc: '手机既能作为被管理节点开启局域网共享（供 PC/NAS 扫码配对并拉取 MetadataReplica 副本），也能管理多台 PC/NAS、审批新设备、拉取 DataSync 自定义属性定义。',
+      points: ['开启「允许 PC/NAS 管理本机」后顶栏亮起共享状态胶囊，展示 6 位配对码与二维码','基于 MetadataSourceFeed 增量导出：手机锁屏离家后 PC 仍可离线搜索手机媒体库','支持从 PC 一键 DataSync 同步自定义属性定义到手机，不用重复手建标签体系'],
+      apis: ['GET /management/library/metadata/head|page', 'GET /management/library/info (Capabilities)', 'DataSync datasync.read'],
+      tries: [{ label: '开关「允许 PC 管理本机」', fn: () => toggleSharing() }, { label: '体验从 PC 同步自定义属性', fn: () => { state.modal={type:'dataSync'}; render(); } }, { label: '打开设备配对审批页', fn: () => { state.subpage={type:'approvals'}; render(); } }]
+    },
+    pathmarks: {
+      title: '本机媒体库与路径标记（PathMark 轻量版）', phase: 'Phase 2',
+      desc: '保持与 PC 版一致的「媒体库 + 路径标记」概念命名，但按手机触屏重构：选定 Android 目录或 iOS 授权目录/沙盒，设置收录方式即可扫入本机 SQLite 媒体库。',
+      points: ['保持概念一致：目录 → 收录为资源 / 绑定媒体库 / 按层级提取属性','纯 Dart 随机读取本机 .zip/.cbz；复杂正则与 .7z/.rar 留给 PC/NAS','每次同步自动递增本机 Revision 日志，供已配对 PC 增量追平元数据副本'],
+      apis: ['Local SQLite + metadata_journal', 'iOS Security-Scoped Bookmark / Android SAF'],
+      tries: [{ label: '新增一条本机收录规则', fn: () => { state.modal={type:'addPathMark'}; render(); } }, { label: '立即扫描本机目录', fn: () => { state.localNode.revision++; toast('本机扫描完成 · Metadata Revision #' + state.localNode.revision); render(); } }]
+    },
+    connect: {
+      title: '扫码一键配对 & 2.5 实例访问密码解锁', phase: 'Phase 1',
+      desc: '彻底解决手输 IP 和 2.5 密码锁报错白屏问题：支持扫描 PC/NAS 屏幕二维码一步完成连接与配对，自动识别 X-Bakabase-Access: PasswordRequired 并给出优雅解锁流程。',
+      points: ['扫码 payload 携带候选局域网地址 + ServerId + 短效一次性配对码','已配对设备按服务端安全策略自动绕过实例访问密码','未配对设备访问加锁实例时明确提示输入密码或直接配对，不再吞错'],
+      apis: ['GET /remote-access/server-info (S3)', 'POST /remote-access/pair/code', 'POST /access/session'],
+      tries: [{ label: '模拟扫码连接', fn: () => { state.modal={type:'connect',mode:'qr',passwordLocked:false}; render(); } }, { label: '演示 2.5 实例密码锁', fn: () => { state.modal={type:'connect',mode:'manual',passwordLocked:true}; render(); } }]
+    },
+    downloads: {
+      title: '远程投喂链接 & 下载/获取队列（含补解压密码）', phase: 'Phase 4',
+      desc: '手机刷论坛/网盘看到好资源时，直接通过系统分享或粘贴链接丢给家里 NAS/PC；队列里卡在「等待解压密码」的获取任务可在手机上顺手补密码立即放行！',
+      points: ['100% 逻辑留在 PC/NAS 服务端，直调已有的 DownloadIntentsController 与 DownloadCenterController','支持查看速度/进度、暂停/继续、以及手机最高频的解阻塞动作：补解压密码'],
+      apis: ['POST /download-intents/preflight|submit', 'GET /download-center/tasks', 'POST /acquisition/{id}/resume'],
+      tries: [{ label: '模拟系统分享菜单投喂链接', fn: () => feedSampleUrl() }, { label: '去补全缺密码的获取任务', fn: () => { state.modal={type:'unlockPwd',taskId:'dl-1'}; render(); } }]
+    }
+  };
+
+  /* ==================== HELPERS ==================== */
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const getDev = (id) => state.devices.find(d => d.id === id) || state.devices[0];
+  const getLib = (id) => state.libraries.find(l => l.id === id);
+  const getRes = (id) => state.resources.find(r => r.id === id);
+  const fmtTime = (sec) => { const m = Math.floor(sec/60), s = Math.floor(sec%60); return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; };
+
+  function toast(msg){
+    state.toast = msg;
+    clearTimeout(state.toastTimer);
+    renderToast();
+    state.toastTimer = setTimeout(() => { state.toast = null; renderToast(); }, 2300);
+  }
+  function renderToast(){
+    const el = document.getElementById('phone-toast');
+    if(!el) return;
+    if(state.toast){ el.textContent = state.toast; el.style.opacity = '1'; }
+    else { el.style.opacity = '0'; }
+  }
+
+  function filteredResources(){
+    let list = state.resources.slice();
+    const ss = state.savedSearches.find(s => s.id === state.savedSearchId);
+    const scope = ss?.filter?.device || (state.deviceScope === 'all' ? null : state.deviceScope);
+    if(scope) list = list.filter(r => r.deviceId === scope);
+    if(ss?.filter?.tag) list = list.filter(r => r.tags.includes(ss.filter.tag));
+    if(ss?.filter?.minRating) list = list.filter(r => r.rating >= ss.filter.minRating);
+    if(ss?.filter?.likedOnly) list = list.filter(r => r.liked);
+    if(ss?.filter?.unplayedOnly) list = list.filter(r => !r.playedAt);
+
+    if(state.filters.libraryId) list = list.filter(r => r.libraryId === state.filters.libraryId);
+    if(state.filters.tag) list = list.filter(r => r.tags.includes(state.filters.tag));
+    if(state.filters.likedOnly) list = list.filter(r => r.liked);
+    if(state.filters.minRating > 0) list = list.filter(r => r.rating >= state.filters.minRating);
+    if(state.filters.unplayedOnly) list = list.filter(r => !r.playedAt);
+    if(state.searchKeyword.trim()){
+      const q = state.searchKeyword.trim().toLowerCase();
+      list = list.filter(r =>
+        r.title.toLowerCase().includes(q) ||
+        r.author.toLowerCase().includes(q) ||
+        r.tags.some(t => t.toLowerCase().includes(q))
+      );
+    }
+    const dir = state.sort.asc ? 1 : -1;
+    list.sort((a,b) => {
+      if(a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      switch(state.sort.field){
+        case 'rating': return (a.rating - b.rating) * dir;
+        case 'likes': return (a.likes - b.likes) * dir;
+        case 'playedAt': return ((a.playedAt?1:0) - (b.playedAt?1:0)) * dir;
+        default: return (a.id - b.id) * dir;
+      }
+    });
+    return list;
+  }
+
+  function activeFilterCount(){
+    let n = 0;
+    if(state.filters.libraryId) n++;
+    if(state.filters.tag) n++;
+    if(state.filters.likedOnly) n++;
+    if(state.filters.minRating > 0) n++;
+    if(state.filters.unplayedOnly) n++;
+    return n;
+  }
+
+  /* ==================== NAVIGATION ACTIONS ==================== */
+  function openDetail(id){ state.showOnboarding = false; state.modal = null; state.subpage = { type: 'detail', id }; render(); }
+  function openReader(id, page){
+    const r = getRes(id); if(!r) return;
+    const total = r.progress?.total || r.files[0]?.pages || 24;
+    const cur = page || r.progress?.page || 1;
+    state.showOnboarding = false; state.modal = null;
+    state.subpage = { type: 'reader', id, page: Math.min(cur, total), total, mode: 'ltr', chrome: true };
+    r.playedAt = '刚刚';
+    if(!r.progress) r.progress = { kind: 'comic', page: cur, total, label: `第 ${cur} / ${total} 页` };
+    render();
+  }
+  function openPlayer(id, epIdx=0){
+    const r = getRes(id); if(!r) return;
+    state.showOnboarding = false; state.modal = null;
+    const dur = r.progress?.dur || (r.mediaType === 'audio' ? 1620 : 2880);
+    const pos = r.progress?.pos || 180;
+    state.subpage = {
+      type: 'player', id, epIdx, playing: true, pos, dur, speed: 1.0,
+      sub: r.files[epIdx]?.subs?.[0] || '无外挂字幕',
+      audioTrack: r.mediaType === 'audio' ? 'FLAC 24bit / 96kHz' : '日语原声 (FLAC 5.1)'
+    };
+    r.playedAt = '刚刚';
+    render();
+  }
+  function jumpSavedSearch(ssId){
+    state.showOnboarding = false; state.subpage = null; state.modal = null;
+    state.tab = 'resources'; state.savedSearchId = ssId;
+    render();
+  }
+  function openRandom(){
+    const pool = filteredResources();
+    const src = pool.length ? pool : state.resources;
+    const pick = src[Math.floor(Math.random() * src.length)];
+    state.modal = { type: 'random', id: pick.id };
+    render();
+  }
+  function toggleSharing(){
+    state.localNode.sharingEnabled = !state.localNode.sharingEnabled;
+    toast(state.localNode.sharingEnabled ? '已开启局域网共享 · mDNS 广播中' : '已关闭本机局域网共享');
+    render();
+  }
+  function feedSampleUrl(){
+    const exists = state.downloads.some(d => d.id === 'dl-new');
+    if(!exists){
+      state.downloads.unshift({
+        id: 'dl-new', title: '《海风绘本集 2026》[分享链接解析]', target: '客厅 NAS',
+        type: '下载意图', status: 'running', progress: 8, speed: '12.4 MB/s · 排队校验中',
+        detail: '通过系统 Share Sheet 投喂至 POST /download-intents/submit'
+      });
+    }
+    state.subpage = { type: 'downloads' };
+    toast('已投喂至 客厅 NAS 下载中心');
+    render();
+  }
+
+  function jumpScenario(key){
+    state.modal = null; state.filterOpen = false; state.showOnboarding = false;
+    switch(key){
+      case 'onboarding': state.showOnboarding = true; state.subpage = null; break;
+      case 'overview': state.tab = 'overview'; state.subpage = null; break;
+      case 'resources': state.tab = 'resources'; state.subpage = null; break;
+      case 'detail': openDetail(101); return;
+      case 'reader': openReader(102, 14); return;
+      case 'player_v': openPlayer(101, 0); return;
+      case 'player_a': openPlayer(104, 1); return;
+      case 'playlists': state.tab = 'playlists'; state.subpage = null; break;
+      case 'devices': state.tab = 'devices'; state.subpage = null; break;
+      case 'pathmarks': state.tab = 'devices'; state.subpage = { type: 'pathmarks' }; break;
+      case 'connect': state.tab = 'devices'; state.subpage = null; state.modal = { type: 'connect', mode: 'qr', passwordLocked: false }; break;
+      case 'downloads': state.tab = 'devices'; state.subpage = { type: 'downloads' }; break;
+    }
+    render();
+  }
+
+  /* ==================== RENDER COMPONENTS ==================== */
+  function renderCard(r){
+    const dev = getDev(r.deviceId);
+    const lib = getLib(r.libraryId);
+    const pct = r.progress ? (r.progress.kind === 'comic' ? Math.round(r.progress.page/r.progress.total*100) : Math.round(r.progress.pos/r.progress.dur*100)) : 0;
+    return `
+      <article class="rcard" data-open-res="${r.id}">
+        <div class="rcard-cover">
+          ${coverSvg(r.coverCfg, r.coverVariant)}
+          <span class="rcard-rating"><span class="star">★</span>${r.rating.toFixed(1)}</span>
+          <button class="rcard-fav ${r.liked?'liked':''}" data-like-res="${r.id}" title="点赞">${r.liked?'♥':'♡'}</button>
+          <span class="rcard-dev"><i class="dev-dot" style="background:${dev.color}"></i>${esc(dev.id==='local'?'本机':dev.name)}</span>
+          ${r.pinned ? `<span class="rcard-pin">置顶</span>` : ''}
+          ${pct > 0 ? `<div class="rcard-prog"><i style="width:${pct}%"></i></div>` : ''}
+        </div>
+        <div class="rcard-cap">
+          <div class="rcard-title">${esc(r.title)}</div>
+          <div class="rcard-sub">
+            <span>${esc(lib?.name || '')}</span>
+            <span class="tnum">${r.likes > 0 ? '♥ ' + r.likes : ''}</span>
+          </div>
+          ${state.density === 'comfortable' ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${r.tags.slice(0,3).map(t=>`<span class="bk-chip">${esc(t)}</span>`).join('')}</div>` : ''}
+        </div>
+      </article>`;
+  }
+
+  function renderOverview(){
+    const scopeDev = state.deviceScope === 'all' ? null : getDev(state.deviceScope);
+    const unread = state.notifications.filter(n => n.unread).length;
+    const scopedRes = state.deviceScope === 'all' ? state.resources : state.resources.filter(r => r.deviceId === state.deviceScope);
+    const contList = scopedRes.filter(r => r.progress && !(r.progress.kind==='comic' && r.progress.page>=r.progress.total));
+    const scopedLibs = state.deviceScope === 'all' ? state.libraries : state.libraries.filter(l => l.deviceId === state.deviceScope);
+
+    return `<div class="pg">
+      <div class="pg-head">
+        <div style="display:flex;align-items:center;gap:6px">${wordmarkSvg(state.theme === 'dark')}</div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button class="dev-pill" data-open-modal="devicePicker">
+            ${scopeDev ? `<i class="dev-dot" style="background:${scopeDev.color}"></i>${esc(scopeDev.id==='local'?'本机':scopeDev.name)}` : `<i class="dev-dot" style="background:#baf600"></i>全部设备 (${state.devices.filter(d=>d.online).length})`}
+            <span style="opacity:.6">▾</span>
+          </button>
+          <button class="bk-btn icon sm" data-open-modal="notifications" title="通知中心" style="position:relative">
+            🔔${unread > 0 ? `<span class="bk-tab-badge" style="top:-3px;right:-3px">${unread}</span>` : ''}
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary Metric Strip -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+        <div class="bk-surface" style="padding:9px 10px">
+          <div style="font-size:10.5px;color:var(--bk-muted)">可见作品</div>
+          <div class="tnum" style="font-size:18px;font-weight:800;margin-top:2px">${scopedRes.length}</div>
+        </div>
+        <div class="bk-surface" style="padding:9px 10px">
+          <div style="font-size:10.5px;color:var(--bk-muted)">本机离线</div>
+          <div class="tnum" style="font-size:18px;font-weight:800;margin-top:2px;color:var(--bk-accent)">${state.resources.filter(r=>r.deviceId==='local').length}</div>
+        </div>
+        <div class="bk-surface" style="padding:9px 10px;cursor:pointer" data-open-sub="downloads">
+          <div style="font-size:10.5px;color:var(--bk-muted)">远端任务</div>
+          <div class="tnum" style="font-size:18px;font-weight:800;margin-top:2px;color:var(--bk-warning)">${state.downloads.filter(d=>d.status!=='done').length} <span style="font-size:10px;font-weight:600">待处理</span></div>
+        </div>
+      </div>
+
+      <!-- Continue Watching / Reading -->
+      <div>
+        <div class="sec-head">
+          <h3>继续观看与阅读</h3>
+          <button class="more" data-goto-history="1">播放历史 →</button>
+        </div>
+        ${contList.length === 0 ? `<div class="empty-box" style="padding:16px"><p>当前设备范围内暂无进行中的进度</p></div>` : `
+        <div class="hstrip">
+          ${contList.map(r => {
+            const dev = getDev(r.deviceId);
+            const pct = r.progress.kind==='comic' ? Math.round(r.progress.page/r.progress.total*100) : Math.round(r.progress.pos/r.progress.dur*100);
+            return `<div class="cont-card" data-resume-res="${r.id}">
+              <div class="cont-thumb">
+                ${coverSvg(r.coverCfg, r.coverVariant)}
+                <span class="cont-badge"><i class="dev-dot" style="background:${dev.color}"></i>${esc(dev.id==='local'?'本机':dev.name)}</span>
+                <span class="cont-play">${r.mediaType==='comic'?'📖':'▶'}</span>
+              </div>
+              <div class="cont-body">
+                <div class="cont-title">${esc(r.title)}</div>
+                <div class="cont-sub tnum"><span>${esc(r.progress.label)}</span><span>${pct}%</span></div>
+                <div class="bk-progress" style="margin-top:6px"><i style="width:${pct}%"></i></div>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>`}
+      </div>
+
+      <!-- Saved Searches Quick Strip -->
+      <div>
+        <div class="sec-head">
+          <h3>快捷搜索标签</h3>
+          <button class="more" data-tab="resources">全部 →</button>
+        </div>
+        <div class="hstrip">
+          ${state.savedSearches.filter(s=>s.id!=='all').map(s => `
+            <button class="ss-tab" data-jump-ss="${s.id}">
+              <i class="ss-swatch" style="background:${s.color}"></i>${esc(s.name)}
+            </button>`).join('')}
+        </div>
+      </div>
+
+      <!-- Libraries -->
+      <div>
+        <div class="sec-head">
+          <h3>媒体库</h3>
+          <button class="more" data-open-sub="pathmarks">管理本机库</button>
+        </div>
+        <div class="lib-grid">
+          ${scopedLibs.map(l => {
+            const dev = getDev(l.deviceId);
+            return `<button class="lib-card" data-jump-lib="${l.id}">
+              <div class="lib-top">
+                <span class="lib-name">${esc(l.name)}</span>
+                <i class="dev-dot" style="background:${l.color}"></i>
+              </div>
+              <div class="lib-meta">
+                <span><i class="dev-dot" style="background:${dev.color};width:6px;height:6px;margin-right:4px"></i>${esc(dev.id==='local'?'本机':dev.name)}</span>
+                <span class="tnum">${l.count} 项</span>
+              </div>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function renderResources(){
+    const list = filteredResources();
+    const fCount = activeFilterCount();
+    const curSs = state.savedSearches.find(s => s.id === state.savedSearchId);
+    return `<div class="pg" style="gap:10px">
+      <div class="pg-head">
+        <h2 class="pg-title"><span style="width:22px;height:22px;display:inline-flex">${PIXEL_ICONS.resource}</span>资源库 <span class="bk-chip tnum">${list.length}</span></h2>
+        <div style="display:flex;gap:5px">
+          <button class="bk-btn sm" data-random="1" title="随机挑一个可播放作品">🎲 随机</button>
+          <button class="bk-btn icon sm" data-open-modal="sort" title="排序">⇅</button>
+        </div>
+      </div>
+
+      <!-- Colored Saved Search Tabs (Synced from Desktop / Local) -->
+      <div class="hstrip">
+        ${state.savedSearches.map(s => `
+          <button class="ss-tab ${state.savedSearchId===s.id?'active':''}" data-select-ss="${s.id}">
+            ${s.color ? `<i class="ss-swatch" style="background:${s.color}"></i>` : ''}${esc(s.name)}
+          </button>`).join('')}
+      </div>
+
+      <!-- Search + Filter Row -->
+      <div style="display:flex;gap:7px">
+        <input class="bk-input" id="res-search-input" value="${esc(state.searchKeyword)}" placeholder="搜索标题、作者或标签…" style="flex:1"/>
+        <button class="bk-btn ${fCount>0?'violet':''}" data-open-filter="1" style="flex-shrink:0">
+          筛选${fCount>0?` (${fCount})`:''}
+        </button>
+      </div>
+
+      <!-- Device Filter Strip -->
+      <div class="hstrip" style="padding-bottom:2px">
+        <button class="bk-chip click ${state.deviceScope==='all'?'accent':''}" data-set-scope="all">全部设备</button>
+        ${state.devices.map(d => `
+          <button class="bk-chip click ${state.deviceScope===d.id?'accent':''}" data-set-scope="${d.id}" style="${!d.online?'opacity:.55':''}">
+            <i class="dev-dot" style="background:${d.color}"></i>${esc(d.id==='local'?'本机':d.name)}${!d.online?' (离线)':''}
+          </button>`).join('')}
+      </div>
+
+      ${curSs && curSs.id !== 'all' ? `<div style="font-size:11px;color:var(--bk-muted);margin-top:-4px">当前标签：${esc(curSs.desc)}</div>` : ''}
+
+      ${list.length === 0 ? `
+        <div class="empty-box">
+          ${LIL_BAKA}
+          <strong>${state.deviceScope === 'laptop' ? '该设备当前离线' : '筛选条件下没有匹配作品'}</strong>
+          <p>${state.deviceScope === 'laptop' ? '「出差笔记本」未在局域网在线，且本机尚未缓存其离线元数据副本。' : '试试放宽标签/评分筛选，或切换来源设备范围。'}</p>
+          <button class="bk-btn primary sm" data-clear-filters="1">清空全部条件</button>
+        </div>
+      ` : `
+        <div class="res-grid density-${state.density}">
+          ${list.map(renderCard).join('')}
+        </div>
+      `}
+    </div>`;
+  }
+
+  function renderPlaylists(){
+    const history = state.resources.filter(r => r.playedAt);
+    return `<div class="pg">
+      <div class="pg-head">
+        <h2 class="pg-title"><span style="width:22px;height:22px;display:inline-flex">${PIXEL_ICONS.collection}</span>片单与历史</h2>
+        ${state.playlistSubtab === 'playlists' ? `<button class="bk-btn primary sm" data-open-modal="addPlaylist">+ 新建</button>` : ''}
+      </div>
+
+      <div class="bk-segments" style="grid-template-columns:repeat(3,1fr)">
+        <button class="bk-seg-btn ${state.playlistSubtab==='playlists'?'active':''}" data-pl-tab="playlists">播放列表</button>
+        <button class="bk-seg-btn ${state.playlistSubtab==='collections'?'active':''}" data-pl-tab="collections">集合</button>
+        <button class="bk-seg-btn ${state.playlistSubtab==='history'?'active':''}" data-pl-tab="history">播放历史</button>
+      </div>
+
+      ${state.playlistSubtab === 'playlists' ? `
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${state.playlists.map(pl => {
+            const first = getRes(pl.items[0]);
+            return `<div class="bk-surface" style="padding:10px;display:flex;gap:11px;align-items:center">
+              <div style="width:54px;height:70px;border-radius:6px;overflow:hidden;flex-shrink:0;border:1px solid var(--bk-line)">
+                ${first ? coverSvg(first.coverCfg) : ''}
+              </div>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:center;gap:6px">
+                  <i class="ss-swatch" style="background:${pl.color}"></i>
+                  <strong style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(pl.name)}</strong>
+                </div>
+                <div style="font-size:11.5px;color:var(--bk-muted);margin-top:3px" class="tnum">${pl.items.length} 部作品 · ${esc(pl.interval)}</div>
+                <div style="display:flex;gap:6px;margin-top:8px">
+                  <button class="bk-btn primary xs" data-play-pl="${pl.id}">▶ 一键播放</button>
+                  <button class="bk-btn xs" data-open-res="${pl.items[0]}">查看条目</button>
+                </div>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      ` : state.playlistSubtab === 'collections' ? `
+        <div style="display:flex;gap:6px">
+          ${[['all','全部'],['collected','已收集'],['missing','缺文件']].map(([k,l])=>`
+            <button class="bk-chip click ${state.collectionFilter===k?'accent':''}" data-col-filter="${k}">${l}</button>`).join('')}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${state.collections.map(col => {
+            const dev = getDev(col.deviceId);
+            const pct = Math.round(col.collected / col.total * 100);
+            const members = col.members.filter(m => state.collectionFilter==='all' || m.status===state.collectionFilter);
+            return `<div class="bk-surface" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <strong style="font-size:13.5px">${esc(col.name)}</strong>
+                <span class="bk-chip"><i class="dev-dot" style="background:${dev.color}"></i>${esc(dev.name)}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--bk-muted)" class="tnum">
+                <div class="bk-progress" style="flex:1"><i style="width:${pct}%"></i></div>
+                <span>${col.collected}/${col.total} (${pct}%)</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:5px">
+                ${members.map(m => `
+                  <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-radius:6px;background:var(--bk-raised);font-size:12px;cursor:${m.resourceId?'pointer':'default'}" ${m.resourceId?`data-open-res="${m.resourceId}"`:''}>
+                    <span>${esc(m.title)}</span>
+                    <span class="bk-chip ${m.status==='collected'?'success':'warning'}">${m.status==='collected'?'已收集':'缺失'}</span>
+                  </div>`).join('')}
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      ` : `
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${history.map(r => {
+            const dev = getDev(r.deviceId);
+            return `<div class="bk-surface" style="padding:9px;display:flex;gap:10px;align-items:center;cursor:pointer" data-resume-res="${r.id}">
+              <div style="width:44px;height:60px;border-radius:5px;overflow:hidden;flex-shrink:0">${coverSvg(r.coverCfg, r.coverVariant)}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.title)}</div>
+                <div style="font-size:11px;color:var(--bk-muted);margin-top:2px">${esc(r.playedAt)} · ${esc(r.progress?.label || '已播放')}</div>
+                <div style="margin-top:4px"><span class="bk-chip"><i class="dev-dot" style="background:${dev.color}"></i>${esc(dev.id==='local'?'本机':dev.name)}</span></div>
+              </div>
+              <span class="bk-btn xs">续看</span>
+            </div>`;
+          }).join('')}
+        </div>
+      `}
+    </div>`;
+  }
+
+  function renderDevices(){
+    const ln = state.localNode;
+    const pendingDl = state.downloads.filter(d => d.status !== 'done').length;
+    return `<div class="pg">
+      <div class="pg-head">
+        <h2 class="pg-title"><span style="width:22px;height:22px;display:inline-flex">${PIXEL_ICONS.devices}</span>设备与本机节点</h2>
+        <button class="bk-btn primary sm" data-open-connect="qr">+ 配对设备</button>
+      </div>
+
+      <!-- 1. Local First-Class Node Card -->
+      <div class="dev-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <i class="dev-dot" style="background:${ln.color};width:10px;height:10px"></i>
+            <div>
+              <div style="font-weight:700;font-size:14px">${esc(ln.name)}</div>
+              <div style="font-size:11px;color:var(--bk-muted)">本机一等公民 · ServerKind.Mobile · Rev #${ln.revision}</div>
+            </div>
+          </div>
+          <span class="bk-chip accent">本机</span>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border-radius:8px;background:var(--bk-raised)">
+          <div>
+            <div style="font-size:12.5px;font-weight:650">允许其他 PC / NAS 管理本机</div>
+            <div style="font-size:11px;color:var(--bk-muted)">${ln.sharingEnabled ? `前台共享中 · ${ln.ipPort}` : '关闭后不监听局域网，本机仍可独立离线使用'}</div>
+          </div>
+          <button class="bk-switch ${ln.sharingEnabled?'on':''}" data-toggle-sharing="1" aria-label="局域网共享开关"><span class="knob"></span></button>
+        </div>
+
+        ${ln.sharingEnabled ? `
+          <div class="qr-box">
+            ${qrSvg(ln.revision)}
+            <div style="flex:1;min-width:0">
+              <div style="font-size:11px;color:var(--bk-muted)">用 PC / NAS 扫码或输入一次性配对码</div>
+              <div class="pair-code tnum">${esc(ln.pairCode)}</div>
+              <div style="font-size:11px;color:var(--bk-success);margin-top:4px">● 书房主机已同步元数据副本 (${esc(ln.lastSyncedByPc)})</div>
+              <div style="font-size:10.5px;color:var(--bk-muted);margin-top:2px">锁屏离家后 PC 仍可离线搜索本机作品目录</div>
+            </div>
+          </div>
+        ` : ''}
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button class="bk-btn sm" data-open-sub="pathmarks">📁 本机路径标记 (${ln.pathMarks.length})</button>
+          <button class="bk-btn sm" data-open-modal="dataSync">🏷 属性 & DataSync</button>
+        </div>
+      </div>
+
+      <!-- 2. Managed Remote Devices (PC / NAS) -->
+      <div>
+        <div class="sec-head">
+          <h3>已配对的 PC / NAS</h3>
+          <button class="more" data-open-sub="approvals">配对审批 ${state.pendingRequests.length?`(${state.pendingRequests.length})`:''}</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${state.devices.filter(d=>d.id!=='local').map(d => `
+            <div class="bk-surface" style="padding:10px 11px;display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                <div style="display:flex;align-items:center;gap:7px">
+                  <i class="dev-dot" style="background:${d.color}"></i>
+                  <strong style="font-size:13px">${esc(d.name)}</strong>
+                  <span class="bk-chip">${esc(d.kindLabel)}</span>
+                </div>
+                <span class="bk-chip ${d.online?'success':'warning'}">${d.online?'在线':'离线'}</span>
+              </div>
+              <div style="font-size:11px;color:var(--bk-muted)">${esc(d.addr)} · ${esc(d.replicaNote)}</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="bk-btn xs" data-browse-dev="${d.id}">浏览资源</button>
+                ${d.online ? `<button class="bk-btn xs" data-open-web="${esc(d.name)}">打开完整 Web ↗</button>` : ''}
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <!-- 3. Remote Feed & Download Queue -->
+      <div class="dev-card" style="cursor:pointer" data-open-sub="downloads">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="width:20px;height:20px;display:inline-flex">${PIXEL_ICONS.tools}</span>
+            <div>
+              <div style="font-weight:700;font-size:13px">远程投喂 & 下载 / 获取队列</div>
+              <div style="font-size:11px;color:var(--bk-muted)">磁链/网盘/帖子直发客厅 NAS · 1 项等待补解压密码</div>
+            </div>
+          </div>
+          <span class="bk-chip warning tnum">${pendingDl} 进行中 →</span>
+        </div>
+      </div>
+
+      <!-- 4. Appearance & Preferences -->
+      <div class="dev-card">
+        <div style="font-weight:700;font-size:13px">外观与偏好（BakaUI Next）</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px">
+          <span>主题风格</span>
+          <div class="bk-segments" style="grid-template-columns:1fr 1fr;width:140px">
+            <button class="bk-seg-btn ${state.theme==='dark'?'active':''}" data-set-theme="dark">深色</button>
+            <button class="bk-seg-btn ${state.theme==='light'?'active':''}" data-set-theme="light">浅色</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px">
+          <span>网格密度</span>
+          <div class="bk-segments" style="grid-template-columns:repeat(3,1fr);width:176px">
+            <button class="bk-seg-btn ${state.density==='compact'?'active':''}" data-set-density="compact">紧凑</button>
+            <button class="bk-seg-btn ${state.density==='standard'?'active':''}" data-set-density="standard">标准</button>
+            <button class="bk-seg-btn ${state.density==='comfortable'?'active':''}" data-set-density="comfortable">宽松</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px">
+          <span>默认视频播放器</span>
+          <button class="bk-chip click violet" data-cycle-player="1">${ln.defaultPlayer==='built_in'?'内置 libmpv':ln.defaultPlayer}</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /* ==================== PUSHED SUBPAGES ==================== */
+  function renderDetail(id){
+    const r = getRes(id); if(!r) return '';
+    const dev = getDev(r.deviceId);
+    const lib = getLib(r.libraryId);
+    const ctaText = r.mediaType === 'comic'
+      ? (r.progress ? `继续阅读 · ${r.progress.label}` : `开始阅读 (${r.files[0]?.pages||24} 页)`)
+      : (r.progress ? `继续播放 · ${r.progress.label}` : `立即播放 · ${r.mediaType==='audio'?'音频':'原画'}`);
+
+    return `<div class="bk-overlay-page">
+      <div class="bk-subbar">
+        <button class="bk-btn icon sm ghost" data-close-sub="1">←</button>
+        <div class="bk-subbar-title">${esc(r.title)}</div>
+        <button class="bk-btn icon sm ${r.pinned?'violet':'ghost'}" data-pin-res="${r.id}" title="置顶">📌</button>
+        <button class="bk-btn icon sm ghost" data-open-modal="coverPicker" data-modal-id="${r.id}" title="更换封面">🖼</button>
+      </div>
+      <div class="bk-viewport"><div class="pg" style="gap:12px">
+        <div class="det-hero">
+          ${coverSvg(r.coverCfg, r.coverVariant)}
+          <span class="rcard-dev" style="bottom:10px;left:10px;font-size:11px;padding:3px 8px">
+            <i class="dev-dot" style="background:${dev.color}"></i>${esc(dev.name)} · ${esc(lib?.name||'')}
+          </span>
+          <div class="det-cover-dots">
+            ${[0,1,2].map(v => `<button class="det-cover-dot ${r.coverVariant===v?'active':''}" data-cover-var="${v}"></button>`).join('')}
+          </div>
+        </div>
+
+        <div>
+          <h2 style="margin:0;font-size:16.5px;font-weight:750;line-height:1.35">${esc(r.title)}</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px">
+            <span class="bk-chip violet">${esc(r.series)}</span>
+            <span class="bk-chip">${esc(r.author)}</span>
+            <span class="bk-chip tnum">${esc(r.year)}</span>
+            ${r.playedAt ? `<span class="bk-chip success">已播 · ${esc(r.playedAt)}</span>` : `<span class="bk-chip">未播放</span>`}
+          </div>
+        </div>
+
+        <!-- Primary Pixel-Cut CTA -->
+        <button class="bk-btn primary block" data-resume-res="${r.id}" style="min-height:44px;font-size:14px">
+          ${r.mediaType==='comic'?'📖':'▶'} ${esc(ctaText)}
+        </button>
+
+        <!-- Engagement Bar -->
+        <div class="det-action-row">
+          <div class="det-stars" title="点击评分（再点可调半星或清除）">
+            ${[1,2,3,4,5].map(s => `<button class="det-star ${r.rating >= s - 0.5 ? 'on' : ''}" data-rate-res="${r.id}" data-star="${s}">${r.rating >= s ? '★' : r.rating >= s-0.5 ? '⯨' : '☆'}</button>`).join('')}
+            <span class="tnum" style="font-size:12px;font-weight:700;margin-left:3px">${r.rating.toFixed(1)}</span>
+          </div>
+          <div style="display:flex;gap:5px">
+            <button class="bk-btn xs ${r.liked?'violet':''}" data-like-res="${r.id}">${r.liked?'♥':'♡'} <span class="tnum">${r.likes}</span></button>
+            <button class="bk-btn xs" data-open-modal="addToList" data-modal-id="${r.id}">+ 片单</button>
+            ${r.deviceId==='local' ? `<button class="bk-btn xs" data-archive-nas="${r.id}">☁ 归档到NAS</button>` : ''}
+          </div>
+        </div>
+
+        <!-- Synopsis + AI Translate -->
+        <div class="bk-surface" style="padding:11px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
+            <strong style="font-size:12.5px">作品简介</strong>
+            ${r.translatedSynopsis ? `<button class="bk-btn xs ${r.translated?'violet':''}" data-toggle-trans="${r.id}">✨ ${r.translated?'查看原文':'AI 翻译'}</button>` : ''}
+          </div>
+          <p style="margin:0;font-size:12.5px;color:var(--bk-text);line-height:1.55">${esc(r.translated && r.translatedSynopsis ? r.translatedSynopsis : r.synopsis)}</p>
+        </div>
+
+        <!-- Properties & Clickable Tags -->
+        <div class="bk-surface" style="padding:11px;display:flex;flex-direction:column;gap:9px">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <strong style="font-size:12.5px">属性与标签</strong>
+            <button class="bk-btn xs" data-open-modal="editProps" data-modal-id="${r.id}">✎ 编辑属性</button>
+          </div>
+          <div class="det-prop-grid">
+            <span class="det-prop-k">作者/社团</span><span>${esc(r.author)}</span>
+            <span class="det-prop-k">所属系列</span><span>${esc(r.series)}</span>
+            <span class="det-prop-k">标签</span>
+            <div style="display:flex;flex-wrap:wrap;gap:5px">
+              ${r.tags.map(t => `<button class="bk-chip click violet" data-jump-tag="${esc(t)}"># ${esc(t)}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        ${r.hierarchy ? `
+          <div class="bk-surface" style="padding:11px">
+            <div style="font-size:12px;color:var(--bk-muted);margin-bottom:6px">系列层级 · ${esc(r.hierarchy.parent)}</div>
+            <div class="hstrip">${r.hierarchy.siblings.map(s => `<span class="bk-chip ${s.includes('当前')?'accent':''}">${esc(s)}</span>`).join('')}</div>
+          </div>
+        ` : ''}
+
+        <!-- Unified Server/Local Classified Media Files -->
+        <div>
+          <div class="sec-head">
+            <h3>媒体清单（服务端/本机统一分类）</h3>
+            <span style="font-size:11px;color:var(--bk-muted)">${r.files.length} 项</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            ${r.files.map((f, idx) => `
+              <div class="det-file-item" data-play-file="${r.id}" data-file-idx="${idx}" data-file-kind="${f.kind}">
+                <span style="font-size:18px">${f.kind==='comic'?'📚':f.kind==='audio'?'🎵':'🎬'}</span>
+                <div style="flex:1;min-width:0">
+                  <div style="font-size:12.5px;font-weight:620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</div>
+                  <div style="font-size:11px;color:var(--bk-muted);margin-top:2px">
+                    ${f.archive ? '压缩包章节 · 服务端已展开' : (f.size || (f.pages + ' 页'))}
+                    ${f.subs?.length ? ` · <span style="color:var(--bk-success)">外挂字幕 ${f.subs.length}</span>` : ''}
+                  </div>
+                </div>
+                ${f.kind==='video' ? `<button class="bk-btn xs" data-ext-file="${r.id}" data-ext-name="${esc(f.name)}">外置 ▾</button>` : `<span style="color:var(--bk-accent);font-size:12px;font-weight:700">打开 →</span>`}
+              </div>`).join('')}
+          </div>
+        </div>
+
+        ${r.links.length ? `
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${r.links.map(lk => `<button class="bk-chip click" data-ext-link="${esc(lk.label)}">🔗 ${esc(lk.label)} ↗</button>`).join('')}
+          </div>
+        ` : ''}
+      </div></div>
+    </div>`;
+  }
+
+  function renderMangaPage(r, p, total){
+    const accent = r.coverCfg[2];
+    return `<div class="manga-sheet">
+      <svg viewBox="0 0 300 430" width="100%" height="100%">
+        <rect width="300" height="430" fill="#171429"/>
+        <rect x="14" y="14" width="272" height="175" rx="4" fill="#231f3b" stroke="${accent}" stroke-width="1.5"/>
+        <circle cx="${70 + (p*29)%160}" cy="92" r="36" fill="${accent}" opacity="0.28"/>
+        <text x="150" y="106" text-anchor="middle" fill="#fff" font-size="22" font-weight="700" font-family="sans-serif">${esc(r.title.slice(0,7))}</text>
+        <text x="150" y="132" text-anchor="middle" fill="${accent}" font-size="12" font-family="monospace">SCENE #${String(p).padStart(2,'0')}</text>
+        <rect x="14" y="200" width="130" height="190" rx="4" fill="#1f1b34" stroke="rgba(255,255,255,.18)"/>
+        <rect x="156" y="200" width="130" height="90" rx="4" fill="#2a2448" stroke="rgba(255,255,255,.18)"/>
+        <rect x="156" y="300" width="130" height="90" rx="4" fill="#1d1930" stroke="rgba(255,255,255,.18)"/>
+        <text x="79" y="298" text-anchor="middle" fill="#cfcce0" font-size="12">第 ${p} 页分镜 A</text>
+        <text x="221" y="248" text-anchor="middle" fill="#cfcce0" font-size="11">分镜 B</text>
+        <text x="221" y="348" text-anchor="middle" fill="${accent}" font-size="11" font-family="monospace">${p} / ${total}</text>
+        <text x="150" y="414" text-anchor="middle" fill="#8b85a8" font-size="10.5">轻点画面中间显隐工具栏 · cacheKey 缓存命中</text>
+      </svg>
+    </div>`;
+  }
+
+  function renderReader(){
+    const sp = state.subpage;
+    const r = getRes(sp.id); if(!r) return '';
+    return `<div class="reader-page ${sp.chrome?'':'chrome-off'}">
+      <div class="reader-top">
+        <button class="bk-btn icon sm ghost" style="color:#fff" data-close-sub="1">←</button>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.title)}</div>
+          <div style="font-size:11px;color:#b8b3d1" class="tnum">第 ${sp.page} / ${sp.total} 页 · ${sp.mode==='ltr'?'左→右翻页':sp.mode==='rtl'?'日漫 右→左':'条漫竖滑'}</div>
+        </div>
+      </div>
+
+      <div class="reader-canvas ${sp.mode==='webtoon'?'webtoon':''}" data-toggle-chrome="1">
+        ${sp.mode === 'webtoon'
+          ? [sp.page, Math.min(sp.page+1, sp.total), Math.min(sp.page+2, sp.total)].map(p => renderMangaPage(r, p, sp.total)).join('')
+          : renderMangaPage(r, sp.page, sp.total)}
+      </div>
+
+      <div class="reader-bot">
+        <div style="display:flex;align-items:center;gap:10px">
+          <button class="bk-btn xs" data-reader-step="${sp.mode==='rtl'?1:-1}">‹ 上一页</button>
+          <input type="range" min="1" max="${sp.total}" value="${sp.page}" id="reader-slider" style="flex:1;accent-color:#baf600"/>
+          <button class="bk-btn xs" data-reader-step="${sp.mode==='rtl'?-1:1}">下一页 ›</button>
+        </div>
+        <div class="bk-segments" style="grid-template-columns:repeat(3,1fr);background:#121024;border-color:#2d2a45">
+          <button class="bk-seg-btn ${sp.mode==='ltr'?'active':''}" data-reader-mode="ltr">左→右</button>
+          <button class="bk-seg-btn ${sp.mode==='rtl'?'active':''}" data-reader-mode="rtl">日漫 右→左</button>
+          <button class="bk-seg-btn ${sp.mode==='webtoon'?'active':''}" data-reader-mode="webtoon">条漫竖滑</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function renderPlayer(){
+    const sp = state.subpage;
+    const r = getRes(sp.id); if(!r) return '';
+    const file = r.files[sp.epIdx] || r.files[0];
+    const isAudio = r.mediaType === 'audio';
+
+    return `<div class="player-page">
+      <div class="bk-subbar" style="background:#0f0d1b;border-color:#28253d;color:#fff;padding-top:26px;height:68px">
+        <button class="bk-btn icon sm ghost" style="color:#fff" data-close-sub="1">←</button>
+        <div class="bk-subbar-title">${esc(file?.name || r.title)}</div>
+        <button class="bk-btn xs" style="background:#211e33;border-color:#38354f;color:#fff" data-ext-file="${r.id}" data-ext-name="${esc(file?.name||'')}">外置播放器</button>
+      </div>
+
+      ${isAudio ? `
+        <div class="audio-stage">
+          <div class="audio-disc">${coverSvg(r.coverCfg, r.coverVariant)}</div>
+          <div style="text-align:center">
+            <div style="font-size:16px;font-weight:750">${esc(r.title)}</div>
+            <div style="font-size:12px;color:#aba6c2;margin-top:4px">${esc(file?.name || '')} · ${esc(sp.audioTrack)}</div>
+          </div>
+          <div class="eq-bars ${sp.playing?'':'paused'}">
+            ${[12,20,9,18,14,22,11,17,8,15].map((h,i)=>`<i style="height:${h}px;animation-delay:${i*0.09}s"></i>`).join('')}
+          </div>
+          <div style="width:100%;display:flex;flex-direction:column;gap:8px;margin-top:6px">
+            <input type="range" min="0" max="${sp.dur}" value="${sp.pos}" id="player-slider" style="width:100%;accent-color:#baf600"/>
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:#aba6c2" class="tnum"><span>${fmtTime(sp.pos)}</span><span>${fmtTime(sp.dur)}</span></div>
+            <div style="display:flex;justify-content:center;align-items:center;gap:14px;margin-top:4px">
+              <button class="bk-btn icon" style="background:#211e33;border-color:#38354f;color:#fff" data-player-ep="-1">⏮</button>
+              <button class="bk-btn primary" style="min-width:96px;min-height:42px" data-player-toggle="1">${sp.playing?'⏸ 暂停':'▶ 播放'}</button>
+              <button class="bk-btn icon" style="background:#211e33;border-color:#38354f;color:#fff" data-player-ep="1">⏭</button>
+            </div>
+          </div>
+        </div>
+      ` : `
+        <div class="player-stage">
+          ${coverSvg(r.coverCfg, r.coverVariant)}
+          <div style="position:absolute;inset:0;background:rgba(8,6,20,.38);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">
+            <button class="bk-btn primary" data-player-toggle="1" style="min-width:92px">${sp.playing?'⏸ 播放中':'▶ 继续播放'}</button>
+            <span style="font-size:11px;color:#d7d3ec;background:rgba(10,8,24,.7);padding:2px 8px;border-radius:4px">libmpv 原画直拉 /file/raw · Range Seek · ${sp.speed}x</span>
+          </div>
+          ${sp.sub !== '关闭字幕' && sp.sub !== '无外挂字幕' ? `<div class="player-sub-line">“只要观测站亮着灯，云海上的航线就不会迷失。”（${esc(sp.sub)}）</div>` : ''}
+        </div>
+        <div style="padding:12px 14px;display:flex;flex-direction:column;gap:12px;background:#131024;flex:1;overflow-y:auto">
+          <div>
+            <input type="range" min="0" max="${sp.dur}" value="${sp.pos}" id="player-slider" style="width:100%;accent-color:#baf600"/>
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:#aba6c2" class="tnum"><span>${fmtTime(sp.pos)}</span><span>自动续播进度已保存 · ${fmtTime(sp.dur)}</span></div>
+          </div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap">
+            <button class="bk-btn sm" style="background:#211e33;border-color:#38354f;color:#fff" data-open-modal="tracks">💬 字幕与音轨</button>
+            <button class="bk-btn sm" style="background:#211e33;border-color:#38354f;color:#fff" data-player-speed="1">⚡ ${sp.speed}x 倍速</button>
+            ${r.files.length > 1 ? `<button class="bk-btn sm" style="background:#211e33;border-color:#38354f;color:#fff" data-player-ep="1">⏭ 下一集</button>` : ''}
+          </div>
+          <div>
+            <div style="font-size:12px;color:#aba6c2;margin-bottom:6px">选集（${r.files.length}）</div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              ${r.files.map((f, idx) => `
+                <button style="text-align:left;padding:9px 10px;border-radius:8px;border:1px solid ${idx===sp.epIdx?'#baf600':'#302c49'};background:${idx===sp.epIdx?'#263218':'#1a172c'};color:${idx===sp.epIdx?'#baf600':'#e2dff2'};font-size:12px;font-weight:600" data-player-pick="${idx}">
+                  ${idx===sp.epIdx?'▶ ':''}${esc(f.name)}
+                </button>`).join('')}
+            </div>
+          </div>
+        </div>
+      `}
+    </div>`;
+  }
+
+  function renderPathMarks(){
+    const ln = state.localNode;
+    return `<div class="bk-overlay-page">
+      <div class="bk-subbar">
+        <button class="bk-btn icon sm ghost" data-close-sub="1">←</button>
+        <div class="bk-subbar-title">本机媒体库与路径标记 (PathMark)</div>
+        <button class="bk-btn primary xs" data-open-modal="addPathMark">+ 新增</button>
+      </div>
+      <div class="bk-viewport"><div class="pg">
+        <div class="bk-surface" style="padding:11px;font-size:12px;color:var(--bk-text);display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <div>与 PC 版概念完全一致，仅保留手机触屏高频收录规则。每次扫描自动递增本机 Revision。</div>
+          <button class="bk-btn sm violet" data-scan-local="1" style="flex-shrink:0">立即同步</button>
+        </div>
+        ${ln.pathMarks.map(pm => `
+          <div class="dev-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+              <strong style="font-size:13px">${esc(pm.path)}</strong>
+              <span class="bk-chip accent">${esc(pm.platform)}</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--bk-muted)">${esc(pm.kind)} → 「${esc(pm.library)}」</div>
+            <div style="font-size:11.5px;color:var(--bk-text)">规则：${esc(pm.mode)}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--bk-success)">
+              <span>● 已收录 ${pm.count} 个本机资源（支持 .zip/.cbz 直读）</span>
+            </div>
+          </div>`).join('')}
+      </div></div>
+    </div>`;
+  }
+
+  function renderApprovals(){
+    return `<div class="bk-overlay-page">
+      <div class="bk-subbar">
+        <button class="bk-btn icon sm ghost" data-close-sub="1">←</button>
+        <div class="bk-subbar-title">设备管理与配对审批</div>
+      </div>
+      <div class="bk-viewport"><div class="pg">
+        <div class="sec-head"><h3>待审批请求 (${state.pendingRequests.length})</h3></div>
+        ${state.pendingRequests.length === 0 ? `<div class="empty-box" style="padding:18px"><p>暂无等待加入的新设备</p></div>` :
+          state.pendingRequests.map(req => `
+            <div class="dev-card">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>${esc(req.name)}</strong>
+                <span class="bk-chip warning">${esc(req.time)}</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--bk-muted)">${esc(req.platform)} · 来源地址 ${esc(req.ip)}</div>
+              <div style="display:flex;gap:8px">
+                <button class="bk-btn sm" style="flex:1" data-req-act="reject" data-req-id="${req.id}">拒绝</button>
+                <button class="bk-btn primary sm" style="flex:1" data-req-act="approve" data-req-id="${req.id}">批准接入</button>
+              </div>
+            </div>`).join('')}
+        <div class="sec-head" style="margin-top:6px"><h3>已授权设备</h3></div>
+        ${state.devices.filter(d=>d.id!=='local').map(d => `
+          <div class="bk-surface" style="padding:10px;display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-size:13px;font-weight:650"><i class="dev-dot" style="background:${d.color};margin-right:6px"></i>${esc(d.name)}</div>
+              <div style="font-size:11px;color:var(--bk-muted)">${esc(d.kindLabel)} · ${esc(d.addr)}</div>
+            </div>
+            <button class="bk-btn xs danger" data-revoke-dev="${d.id}">撤销</button>
+          </div>`).join('')}
+      </div></div>
+    </div>`;
+  }
+
+  function renderDownloads(){
+    return `<div class="bk-overlay-page">
+      <div class="bk-subbar">
+        <button class="bk-btn icon sm ghost" data-close-sub="1">←</button>
+        <div class="bk-subbar-title">远程投喂 & 传输队列</div>
+      </div>
+      <div class="bk-viewport"><div class="pg">
+        <div class="dev-card">
+          <div style="font-weight:700;font-size:13px">投喂链接给家中 PC / NAS</div>
+          <div style="font-size:11.5px;color:var(--bk-muted)">粘贴磁力链、直链、百度/PikPak 网盘分享或论坛帖子链接，核心下载与解析 100% 跑在服务端。</div>
+          <input class="bk-input" id="feed-url-input" placeholder="magnet:?xt=urn:btih:... 或 https://..."/>
+          <div style="display:flex;gap:8px">
+            <button class="bk-btn primary sm" style="flex:1" data-submit-feed="1">发送到 客厅 NAS</button>
+            <button class="bk-btn sm" data-sim-share="1">模拟系统分享</button>
+          </div>
+        </div>
+
+        <div class="sec-head"><h3>活跃与最近任务 (${state.downloads.length})</h3></div>
+        ${state.downloads.map(d => `
+          <div class="dev-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+              <strong style="font-size:12.5px;line-height:1.35">${esc(d.title)}</strong>
+              <span class="bk-chip ${d.status==='waiting_password'?'warning':d.status==='done'?'success':'violet'}">${esc(d.type)}</span>
+            </div>
+            <div style="font-size:11px;color:var(--bk-muted)">目标：${esc(d.target)} · ${esc(d.speed)}</div>
+            <div class="bk-progress"><i style="width:${d.progress}%"></i></div>
+            <div style="font-size:11px;color:var(--bk-text)">${esc(d.detail)}</div>
+            <div style="display:flex;gap:7px">
+              ${d.status === 'waiting_password' ? `<button class="bk-btn primary xs" data-open-pwd="${d.id}">🔑 补充解压密码</button>` : ''}
+              ${d.status === 'running' ? `<button class="bk-btn xs" data-toggle-dl="${d.id}">⏸ 暂停</button>` : ''}
+              ${d.status === 'paused' ? `<button class="bk-btn xs" data-toggle-dl="${d.id}">▶ 继续</button>` : ''}
+            </div>
+          </div>`).join('')}
+      </div></div>
+    </div>`;
+  }
+
+  /* ==================== MODALS & BOTTOM SHEETS ==================== */
+  function renderFilterSheet(){
+    const allTags = [...new Set(state.resources.flatMap(r => r.tags))];
+    return `<div class="bk-backdrop" data-backdrop-filter="1">
+      <div class="bk-sheet">
+        <div class="bk-sheet-handle"></div>
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>筛选资源</h3><button class="bk-btn xs ghost" data-clear-filters="1">重置</button></div>
+
+        <div>
+          <div style="font-size:12px;font-weight:650;margin-bottom:6px">按媒体库</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <button class="bk-chip click ${!state.filters.libraryId?'violet':''}" data-f-lib="">全部媒体库</button>
+            ${state.libraries.map(l => `<button class="bk-chip click ${state.filters.libraryId===l.id?'violet':''}" data-f-lib="${l.id}">${esc(l.name)} (${l.count})</button>`).join('')}
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:12px;font-weight:650;margin-bottom:6px">按标签（服务端聚合计数）</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            ${allTags.map(t => {
+              const cnt = state.resources.filter(r => r.tags.includes(t)).length;
+              return `<button class="bk-chip click ${state.filters.tag===t?'violet':''}" data-f-tag="${esc(t)}">${esc(t)} <span class="tnum" style="opacity:.7">${cnt}</span></button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px">
+            <span>仅看已点赞</span>
+            <button class="bk-switch ${state.filters.likedOnly?'on':''}" data-f-liked="1"><span class="knob"></span></button>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px">
+            <span>仅看未播放</span>
+            <button class="bk-switch ${state.filters.unplayedOnly?'on':''}" data-f-unplayed="1"><span class="knob"></span></button>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px">
+            <span>最低评分</span>
+            <div style="display:flex;gap:4px">
+              ${[0,3,4,4.5].map(v => `<button class="bk-chip click ${state.filters.minRating===v?'accent':''}" data-f-rating="${v}">${v===0?'不限':`≥ ${v}★`}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <button class="bk-btn primary block" data-close-filter="1">查看 ${filteredResources().length} 个结果</button>
+      </div>
+    </div>`;
+  }
+
+  function renderModal(){
+    const m = state.modal; if(!m) return '';
+    if(m.type === 'devicePicker'){
+      return `<div class="bk-backdrop" data-backdrop-modal="1"><div class="bk-sheet">
+        <div class="bk-sheet-handle"></div>
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>选择设备视角</h3></div>
+        <button class="det-file-item" data-pick-scope="all">
+          <i class="dev-dot" style="background:#baf600;width:10px;height:10px"></i>
+          <div style="flex:1"><strong>全部设备（统一视图）</strong><div style="font-size:11px;color:var(--bk-muted)">混合浏览本机与全部在线 PC / NAS 资源</div></div>
+          ${state.deviceScope==='all'?'<span class="bk-chip accent">当前</span>':''}
+        </button>
+        ${state.devices.map(d => `
+          <button class="det-file-item" data-pick-scope="${d.id}" style="text-align:left">
+            <i class="dev-dot" style="background:${d.color};width:10px;height:10px"></i>
+            <div style="flex:1"><strong>${esc(d.name)}</strong><div style="font-size:11px;color:var(--bk-muted)">${esc(d.kindLabel)} · ${esc(d.replicaNote)}</div></div>
+            ${state.deviceScope===d.id?'<span class="bk-chip accent">当前</span>':`<span class="bk-chip ${d.online?'success':'warning'}">${d.online?'在线':'离线'}</span>`}
+          </button>`).join('')}
+      </div></div>`;
+    }
+    if(m.type === 'sort'){
+      const opts = [['addDt','入库时间'],['rating','评分高低'],['likes','点赞数'],['playedAt','最近播放']];
+      return `<div class="bk-backdrop" data-backdrop-modal="1"><div class="bk-sheet">
+        <div class="bk-sheet-handle"></div>
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>排序方式</h3></div>
+        ${opts.map(([k,l]) => `<button class="det-file-item" data-set-sort="${k}" style="justify-content:space-between"><span>${l}</span>${state.sort.field===k?'<span class="bk-chip accent">已选</span>':''}</button>`).join('')}
+        <button class="bk-btn block" data-toggle-sort-dir="1">方向：${state.sort.asc?'升序 ↑':'降序 ↓'}</button>
+      </div></div>`;
+    }
+    if(m.type === 'random'){
+      const r = getRes(m.id);
+      return `<div class="bk-backdrop center" data-backdrop-modal="1"><div class="bk-modal">
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>🎲 随机推荐</h3><button class="bk-btn icon sm ghost" data-close-modal="1">✕</button></div>
+        <div style="height:170px;border-radius:8px;overflow:hidden;border:1px solid var(--bk-line)">${coverSvg(r.coverCfg, r.coverVariant)}</div>
+        <div><strong>${esc(r.title)}</strong><div style="font-size:11.5px;color:var(--bk-muted);margin-top:3px">由 GET /resource/play/random/candidate 抽取 · ★ ${r.rating.toFixed(1)}</div></div>
+        <div style="display:flex;gap:8px">
+          <button class="bk-btn" style="flex:1" data-random="1">换一个</button>
+          <button class="bk-btn primary" style="flex:1" data-resume-res="${r.id}">立即看</button>
+        </div>
+      </div></div>`;
+    }
+    if(m.type === 'notifications'){
+      return `<div class="bk-backdrop" data-backdrop-modal="1"><div class="bk-sheet">
+        <div class="bk-sheet-handle"></div>
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>通知中心</h3><button class="bk-btn xs" data-read-all-notif="1">全部已读</button></div>
+        ${state.notifications.map(n => `
+          <div class="bk-surface" style="padding:10px;cursor:pointer;border-color:${n.unread?'var(--bk-violet)':'var(--bk-line)'}" data-notif-go="${n.action}" data-notif-id="${n.id}">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <strong style="font-size:12.5px">${n.unread?'● ':''}${esc(n.title)}</strong>
+              <span style="font-size:10.5px;color:var(--bk-muted)">${esc(n.time)}</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--bk-text);margin-top:4px">${esc(n.body)}</div>
+          </div>`).join('')}
+      </div></div>`;
+    }
+    if(m.type === 'editProps'){
+      const r = getRes(m.id);
+      return `<div class="bk-backdrop" data-backdrop-modal="1"><div class="bk-sheet">
+        <div class="bk-sheet-handle"></div>
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>轻编辑属性 · ${esc(r.title)}</h3></div>
+        <div style="font-size:11.5px;color:var(--bk-muted)">写回目标：${esc(getDev(r.deviceId).name)}（${r.deviceId==='local'?'本机 SQLite':'PUT /resource/{id}/property-value'}）</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          ${r.tags.map(t => `<button class="bk-chip click violet" data-del-tag="${esc(t)}" data-tag-res="${r.id}"># ${esc(t)} ✕</button>`).join('')}
+        </div>
+        <div style="display:flex;gap:6px">
+          <input class="bk-input" id="new-tag-input" placeholder="输入新标签（如：二刷推荐）"/>
+          <button class="bk-btn primary" data-add-tag="${r.id}">添加</button>
+        </div>
+        <button class="bk-btn block" data-close-modal="1">完成</button>
+      </div></div>`;
+    }
+    if(m.type === 'coverPicker'){
+      const r = getRes(m.id);
+      return `<div class="bk-backdrop" data-backdrop-modal="1"><div class="bk-sheet">
+        <div class="bk-sheet-handle"></div>
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>从资源内选图换封面</h3></div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+          ${[0,1,2].map(v => `<button style="padding:0;border-radius:8px;overflow:hidden;border:2px solid ${r.coverVariant===v?'#baf600':'var(--bk-line)'};height:118px" data-pick-cover="${v}" data-cover-res="${r.id}">${coverSvg(r.coverCfg, v)}</button>`).join('')}
+        </div>
+      </div></div>`;
+    }
+    if(m.type === 'extPlayer'){
+      return `<div class="bk-backdrop" data-backdrop-modal="1"><div class="bk-sheet">
+        <div class="bk-sheet-handle"></div>
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>选择播放方式</h3></div>
+        <div style="font-size:11.5px;color:var(--bk-muted)">${esc(m.file)}</div>
+        ${[['built_in','内置播放器 (libmpv)','支持续播进度与外挂字幕'],['Infuse','Infuse','x-callback 直拉签名 /file/raw'],['VLC','VLC','外置原画直拉'],['mpv','mpv / nPlayer','外置硬解']].map(([k,n,sub])=>`
+          <button class="det-file-item" data-launch-player="${k}" data-launch-res="${m.id}" style="text-align:left">
+            <div style="flex:1"><strong>${n}</strong><div style="font-size:11px;color:var(--bk-muted)">${sub}</div></div>
+            ${state.localNode.defaultPlayer===k?'<span class="bk-chip accent">默认</span>':''}
+          </button>`).join('')}
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
+          <span>记住此次选择作为默认播放器</span>
+          <button class="bk-switch ${state.localNode.rememberPlayer?'on':''}" data-toggle-rem-player="1"><span class="knob"></span></button>
+        </div>
+      </div></div>`;
+    }
+    if(m.type === 'tracks'){
+      const sp = state.subpage;
+      return `<div class="bk-backdrop" data-backdrop-modal="1"><div class="bk-sheet">
+        <div class="bk-sheet-handle"></div>
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>字幕与音轨切换</h3></div>
+        <div style="font-size:12px;font-weight:650">字幕（含服务端匹配的外挂字幕）</div>
+        ${['简体中文 (外挂 .srt)','双语特效 (内嵌 .ass)','关闭字幕'].map(s => `
+          <button class="det-file-item" data-pick-sub="${esc(s)}" style="justify-content:space-between"><span>${esc(s)}</span>${sp?.sub===s?'<span class="bk-chip accent">当前</span>':''}</button>`).join('')}
+        <div style="font-size:12px;font-weight:650">音轨</div>
+        ${['日语原声 (FLAC 5.1)','国语配音 (AAC 2.0)'].map(a => `
+          <button class="det-file-item" data-pick-audio="${esc(a)}" style="justify-content:space-between"><span>${esc(a)}</span>${sp?.audioTrack===a?'<span class="bk-chip accent">当前</span>':''}</button>`).join('')}
+      </div></div>`;
+    }
+    if(m.type === 'connect'){
+      return `<div class="bk-backdrop center" data-backdrop-modal="1"><div class="bk-modal">
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>连接 / 配对 PC 或 NAS</h3><button class="bk-btn icon sm ghost" data-close-modal="1">✕</button></div>
+        <div class="bk-segments" style="grid-template-columns:repeat(3,1fr)">
+          <button class="bk-seg-btn ${m.mode==='qr'?'active':''}" data-conn-mode="qr">扫码配对</button>
+          <button class="bk-seg-btn ${m.mode==='lan'?'active':''}" data-conn-mode="lan">局域网发现</button>
+          <button class="bk-seg-btn ${m.mode==='manual'?'active':''}" data-conn-mode="manual">手动/密码锁</button>
+        </div>
+        ${m.mode === 'qr' ? `
+          <div style="padding:18px;border-radius:10px;background:#080712;border:1px dashed var(--bk-accent);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px">
+            <div style="width:120px;height:120px;border:2px solid #baf600;border-radius:12px;display:grid;place-items:center;color:#baf600;font-size:12px;font-weight:700">取景框 · 扫 PC 二维码</div>
+            <div style="font-size:11.5px;color:#b8b3d1">在 PC/NAS「设备管理 → 配对新设备」扫码，自动识别地址与一次性配对码</div>
+            <button class="bk-btn primary sm" data-sim-qr-pair="1">模拟扫码完成配对</button>
+          </div>
+        ` : m.mode === 'lan' ? `
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="font-size:11.5px;color:var(--bk-muted)">mDNS + Android UDP 实时扫描中…</div>
+            <button class="det-file-item" data-sim-qr-pair="1" style="text-align:left"><div style="flex:1"><strong>书房主机</strong><div style="font-size:11px;color:var(--bk-muted)">192.168.1.18:34567 · Desktop · v2.5.0</div></div><span class="bk-chip accent">连接</span></button>
+            <button class="det-file-item" data-sim-pwd-hit="1" style="text-align:left"><div style="flex:1"><strong>客厅 NAS（已设实例密码）</strong><div style="font-size:11px;color:var(--bk-muted)">192.168.1.5:34567 · Headless · 🔒</div></div><span class="bk-chip warning">需解锁</span></button>
+          </div>
+        ` : `
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <input class="bk-input" value="http://192.168.1.5:34567" placeholder="输入 ip:port 或 https://..."/>
+            ${m.passwordLocked ? `
+              <div style="padding:10px;border-radius:8px;background:color-mix(in srgb,var(--bk-warning) 14%,transparent);border:1px solid var(--bk-warning);font-size:12px">
+                <strong>🔒 检测到 2.5 实例访问密码（X-Bakabase-Access: PasswordRequired）</strong>
+                <div style="margin-top:4px;color:var(--bk-text)">可输入实例密码临时访问，或直接配对为信任设备（配对后自动免密）。</div>
+                <input class="bk-input" type="password" value="••••••••" style="margin-top:8px" placeholder="输入实例访问密码"/>
+                <div style="display:flex;gap:6px;margin-top:8px">
+                  <button class="bk-btn primary sm" style="flex:1" data-sim-qr-pair="1">验证解锁并配对</button>
+                </div>
+              </div>
+            ` : `<button class="bk-btn primary block" data-sim-pwd-hit="1">测试连接（触发密码锁演示）</button>`}
+          </div>
+        `}
+      </div></div>`;
+    }
+    if(m.type === 'dataSync'){
+      const ln = state.localNode;
+      return `<div class="bk-backdrop" data-backdrop-modal="1"><div class="bk-sheet">
+        <div class="bk-sheet-handle"></div>
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>本机自定义属性 & DataSync</h3></div>
+        <div style="font-size:12px;color:var(--bk-muted)">概念与 PC 端完全一致，支持通过既有 DataSync 协议一键把 PC 的属性定义同步到手机，无需重复建立。</div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          ${ln.customProperties.map(p => `<div class="bk-surface" style="padding:8px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12.5px"><span>${esc(p.name)}</span><span class="bk-chip ${p.synced?'success':''}">${esc(p.type)}${p.synced?' · 来自书房主机':''}</span></div>`).join('')}
+        </div>
+        <button class="bk-btn primary block" data-run-datasync="1">${ln.syncedCustomProps?'✓ 已与书房主机对齐（再次检查）':'⇄ 从书房主机同步属性定义'}</button>
+      </div></div>`;
+    }
+    if(m.type === 'addPlaylist'){
+      return `<div class="bk-backdrop center" data-backdrop-modal="1"><div class="bk-modal">
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>新建播放列表</h3></div>
+        <input class="bk-input" id="new-pl-name" placeholder="例如：周末补番清单"/>
+        <div style="display:flex;gap:8px">
+          <button class="bk-btn" style="flex:1" data-close-modal="1">取消</button>
+          <button class="bk-btn primary" style="flex:1" data-save-pl="1">创建</button>
+        </div>
+      </div></div>`;
+    }
+    if(m.type === 'addPathMark'){
+      return `<div class="bk-backdrop center" data-backdrop-modal="1"><div class="bk-modal">
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>新增本机路径标记</h3></div>
+        <input class="bk-input" id="new-pm-path" value="下载/新收漫画合集" placeholder="选择本机授权目录"/>
+        <div style="font-size:11.5px;color:var(--bk-muted)">收录策略：每个子文件夹 / .cbz 压缩包为一个资源 → 关联到「手机随身漫画」</div>
+        <div style="display:flex;gap:8px">
+          <button class="bk-btn" style="flex:1" data-close-modal="1">取消</button>
+          <button class="bk-btn primary" style="flex:1" data-save-pm="1">保存并扫描</button>
+        </div>
+      </div></div>`;
+    }
+    if(m.type === 'addToList'){
+      return `<div class="bk-backdrop" data-backdrop-modal="1"><div class="bk-sheet">
+        <div class="bk-sheet-handle"></div>
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>加入播放列表</h3></div>
+        ${state.playlists.map(pl => `<button class="det-file-item" data-add-pl="${pl.id}" data-add-res="${m.id}" style="justify-content:space-between"><span>${esc(pl.name)}</span><span class="bk-chip">${pl.items.includes(m.id)?'已在其中':'+ 加入'}</span></button>`).join('')}
+      </div></div>`;
+    }
+    if(m.type === 'unlockPwd'){
+      return `<div class="bk-backdrop center" data-backdrop-modal="1"><div class="bk-modal">
+        <div class="bk-modal-head"><span class="bk-pixel-plus"></span><h3>🔑 补充获取任务解压密码</h3></div>
+        <div style="font-size:12px;color:var(--bk-muted)">客厅 NAS：《风标岛图志》十月刊等待密码以继续解压并交付入库。</div>
+        <input class="bk-input" id="unlock-pwd-input" value="bakabase2026" placeholder="输入解压密码"/>
+        <div style="display:flex;gap:8px">
+          <button class="bk-btn" style="flex:1" data-close-modal="1">取消</button>
+          <button class="bk-btn primary" style="flex:1" data-submit-pwd="${m.taskId}">提交并恢复任务</button>
+        </div>
+      </div></div>`;
+    }
+    return '';
+  }
+
+  function renderOnboarding(){
+    return `<div class="bk-overlay-page" style="z-index:30;padding:44px 20px 26px;justify-content:space-between;text-align:center;background:var(--bk-bg)">
+      <div style="display:flex;justify-content:flex-end"><button class="bk-btn xs ghost" data-skip-onboard="1">先逛逛 →</button></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:14px">
+        <div style="width:74px;height:74px">${SVG_STACK}</div>
+        <div>${wordmarkSvg(state.theme === 'dark')}</div>
+        <span class="bk-chip violet">021-A · 原色掌机 · 一等公民节点</span>
+        <p style="margin:4px 0 0;font-size:13px;color:var(--bk-muted);max-width:290px">
+          离线独立管理手机里的漫画与视频，也可以随时配对家中的 PC / NAS，在同一个库里自由浏览、续看与双向互管。
+        </p>
+        <div style="margin-top:6px">${LIL_BAKA}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <button class="bk-btn primary block" style="min-height:46px;font-size:14px" data-onboard-local="1">开始管理本机文件</button>
+        <button class="bk-btn block" style="min-height:44px" data-onboard-connect="1">扫码 / 发现连接电脑或 NAS</button>
+      </div>
+    </div>`;
+  }
+
+  /* ==================== MAIN RENDER ==================== */
+  function render(){
+    const phone = document.getElementById('phone');
+    phone.setAttribute('data-bk-theme', state.theme);
+
+    // Workbench top controls sync
+    document.getElementById('wb-logo').innerHTML = `<span style="width:20px;height:20px;display:inline-flex">${SVG_STACK}</span>`;
+    document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('active', b.dataset.theme === state.theme));
+    document.querySelectorAll('[data-density]').forEach(b => b.classList.toggle('active', b.dataset.density === state.density));
+
+    const curKey = currentScenarioKey();
+    document.getElementById('wb-scenarios').innerHTML = SCENARIOS.map(s =>
+      `<button class="wb-sc ${s.key===curKey?'active':''}" data-sc="${s.key}">${esc(s.label)}</button>`
+    ).join('');
+
+    // Phone screen HTML
+    const pendingTotal = state.pendingRequests.length + state.downloads.filter(d=>d.status==='waiting_password').length;
+    const screen = document.getElementById('screen');
+    screen.innerHTML = `
+      <div class="bk-statusbar">
+        <span>17:20</span>
+        <span class="bk-notch"></span>
+        <span class="bk-status-right"><span>Wi-Fi</span><span>94%</span></span>
+      </div>
+      ${state.localNode.sharingEnabled ? `
+        <div class="bk-share-bar" data-tab="devices">
+          <span style="display:inline-flex;align-items:center;gap:6px"><i class="bk-share-dot"></i>局域网共享中 · ${esc(state.localNode.ipPort)}</span>
+          <span>已同步 ✓</span>
+        </div>` : ''}
+      <div class="bk-viewport" id="main-viewport">
+        ${state.tab === 'overview' ? renderOverview()
+          : state.tab === 'resources' ? renderResources()
+          : state.tab === 'playlists' ? renderPlaylists()
+          : renderDevices()}
+      </div>
+      <nav class="bk-tabbar">
+        <button class="bk-tab ${state.tab==='overview'?'active':''}" data-tab="overview">${PIXEL_ICONS.media}<span>首页</span></button>
+        <button class="bk-tab ${state.tab==='resources'?'active':''}" data-tab="resources">${PIXEL_ICONS.resource}<span>资源</span></button>
+        <button class="bk-tab ${state.tab==='playlists'?'active':''}" data-tab="playlists">${PIXEL_ICONS.collection}<span>片单</span></button>
+        <button class="bk-tab ${state.tab==='devices'?'active':''}" data-tab="devices">
+          ${PIXEL_ICONS.devices}<span>设备</span>
+          ${pendingTotal > 0 ? `<span class="bk-tab-badge">${pendingTotal}</span>` : ''}
+        </button>
+      </nav>
+      ${state.subpage?.type === 'detail' ? renderDetail(state.subpage.id) : ''}
+      ${state.subpage?.type === 'reader' ? renderReader() : ''}
+      ${state.subpage?.type === 'player' ? renderPlayer() : ''}
+      ${state.subpage?.type === 'pathmarks' ? renderPathMarks() : ''}
+      ${state.subpage?.type === 'approvals' ? renderApprovals() : ''}
+      ${state.subpage?.type === 'downloads' ? renderDownloads() : ''}
+      ${state.filterOpen ? renderFilterSheet() : ''}
+      ${renderModal()}
+      ${state.showOnboarding ? renderOnboarding() : ''}
+      <div class="bk-toast" id="phone-toast" style="opacity:${state.toast?1:0}">${esc(state.toast||'')}</div>
+      <div class="bk-home-ind"></div>
+    `;
+
+    // Side Spec Inspector
+    const spec = SPECS[curKey] || SPECS.overview;
+    document.getElementById('spec-panel').innerHTML = `
+      <div class="wb-spec-head">
+        <h3 class="wb-spec-title">${esc(spec.title)}</h3>
+        <span class="wb-phase">${esc(spec.phase)}</span>
+      </div>
+      <p class="wb-spec-desc">${esc(spec.desc)}</p>
+      <div class="wb-spec-box">
+        <h4>设计要点与能力边界</h4>
+        <ul>${spec.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>
+      </div>
+      <div class="wb-spec-box">
+        <h4>核心接口 / 引擎归属</h4>
+        <div class="wb-arch-tags">${spec.apis.map(a => `<span class="wb-arch-tag">${esc(a)}</span>`).join('')}</div>
+      </div>
+      <div class="wb-spec-box">
+        <h4>评审互动建议（点击快捷触发）</h4>
+        <div class="wb-try-list">${spec.tries.map((t, i) => `<button class="wb-try" data-try="${i}">→ ${esc(t.label)}</button>`).join('')}</div>
+      </div>
+    `;
+
+    bindDynamicInputs(spec);
+  }
+
+  function bindDynamicInputs(spec){
+    const search = document.getElementById('res-search-input');
+    if(search){
+      search.addEventListener('input', e => {
+        state.searchKeyword = e.target.value;
+        const pos = e.target.selectionStart;
+        render();
+        const el = document.getElementById('res-search-input');
+        if(el){ el.focus(); el.setSelectionRange(pos, pos); }
+      });
+    }
+    const rSlider = document.getElementById('reader-slider');
+    if(rSlider){
+      rSlider.addEventListener('input', e => {
+        const p = Number(e.target.value);
+        state.subpage.page = p;
+        const r = getRes(state.subpage.id);
+        if(r){ r.progress = { kind:'comic', page:p, total:state.subpage.total, label:`第 ${p} / ${state.subpage.total} 页` }; }
+        render();
+      });
+    }
+    const pSlider = document.getElementById('player-slider');
+    if(pSlider){
+      pSlider.addEventListener('input', e => {
+        const pos = Number(e.target.value);
+        state.subpage.pos = pos;
+        const r = getRes(state.subpage.id);
+        if(r && r.progress){ r.progress.pos = pos; r.progress.label = `${fmtTime(pos)} / ${fmtTime(state.subpage.dur)}`; }
+        render();
+      });
+    }
+    document.querySelectorAll('[data-try]').forEach(btn => {
+      btn.addEventListener('click', () => spec.tries[Number(btn.dataset.try)]?.fn());
+    });
+  }
+
+  /* ==================== GLOBAL EVENT DELEGATION ==================== */
+  document.getElementById('app').addEventListener('click', e => {
+    if(e.target.dataset?.backdropFilter){ state.filterOpen = false; render(); return; }
+    if(e.target.dataset?.backdropModal){ state.modal = null; render(); return; }
+    const el = e.target.closest('button, [data-open-res], [data-resume-res], [data-play-file], [data-open-sub], [data-tab], [data-notif-go], [data-toggle-chrome], [data-close-filter], [data-close-modal]');
+    if(!el) return;
+
+    // Workbench controls
+    if(el.dataset.theme){ state.theme = el.dataset.theme; render(); return; }
+    if(el.dataset.density){ state.density = el.dataset.density; render(); return; }
+    if(el.dataset.sc){ jumpScenario(el.dataset.sc); return; }
+
+    // Onboarding
+    if(el.dataset.skipOnboard || el.dataset.onboardLocal){
+      state.showOnboarding = false;
+      if(el.dataset.onboardLocal){ state.tab = 'devices'; state.subpage = { type: 'pathmarks' }; toast('已进入本机媒体库配置'); }
+      render(); return;
+    }
+    if(el.dataset.onboardConnect){ state.showOnboarding = false; state.modal = { type:'connect', mode:'qr', passwordLocked:false }; render(); return; }
+
+    // Close handlers
+    if(el.dataset.closeSub){ state.subpage = null; render(); return; }
+    if(el.dataset.closeFilter){ state.filterOpen = false; render(); return; }
+    if(el.dataset.closeModal){ state.modal = null; render(); return; }
+
+    // Tabs
+    if(el.dataset.tab){ state.tab = el.dataset.tab; state.subpage = null; render(); return; }
+    if(el.dataset.gotoHistory){ state.tab = 'playlists'; state.playlistSubtab = 'history'; state.subpage = null; render(); return; }
+    if(el.dataset.plTab){ state.playlistSubtab = el.dataset.plTab; render(); return; }
+    if(el.dataset.colFilter){ state.collectionFilter = el.dataset.colFilter; render(); return; }
+    if(el.dataset.openSub){ state.subpage = { type: el.dataset.openSub }; render(); return; }
+
+    // Like (must run before open-res!)
+    if(el.dataset.likeRes){
+      e.stopPropagation();
+      const r = getRes(Number(el.dataset.likeRes));
+      if(r){ r.liked = !r.liked; r.likes += r.liked ? 1 : -1; toast(r.liked ? '已点赞 ♥' : '已取消点赞'); render(); }
+      return;
+    }
+
+    // External player trigger inside file row
+    if(el.dataset.extFile){
+      e.stopPropagation();
+      state.modal = { type: 'extPlayer', id: Number(el.dataset.extFile), file: el.dataset.extName };
+      render(); return;
+    }
+
+    // Open detail / resume / file
+    if(el.dataset.resumeRes){
+      const r = getRes(Number(el.dataset.resumeRes));
+      if(r){ r.mediaType === 'comic' ? openReader(r.id) : openPlayer(r.id); }
+      return;
+    }
+    if(el.dataset.playFile){
+      const id = Number(el.dataset.playFile), idx = Number(el.dataset.fileIdx), kind = el.dataset.fileKind;
+      if(kind === 'comic') openReader(id, 1);
+      else openPlayer(id, idx);
+      return;
+    }
+    if(el.dataset.openRes){ openDetail(Number(el.dataset.openRes)); return; }
+
+    // Saved search / Library / Tag jumps
+    if(el.dataset.jumpSs){ jumpSavedSearch(el.dataset.jumpSs); return; }
+    if(el.dataset.selectSs){ state.savedSearchId = el.dataset.selectSs; render(); return; }
+    if(el.dataset.jumpLib){ state.tab='resources'; state.savedSearchId='all'; state.filters.libraryId=Number(el.dataset.jumpLib); render(); return; }
+    if(el.dataset.jumpTag){ state.subpage=null; state.tab='resources'; state.savedSearchId='all'; state.filters.tag=el.dataset.jumpTag; toast('已按标签筛选：#' + el.dataset.jumpTag); render(); return; }
+
+    // Scope & Filters
+    if(el.dataset.setScope || el.dataset.pickScope){
+      state.deviceScope = el.dataset.setScope || el.dataset.pickScope;
+      state.modal = null; render(); return;
+    }
+    if(el.dataset.browseDev){ state.deviceScope = el.dataset.browseDev; state.tab = 'resources'; state.subpage = null; render(); return; }
+    if(el.dataset.openFilter){ state.filterOpen = true; render(); return; }
+    if(el.dataset.fLib !== undefined){ state.filters.libraryId = el.dataset.fLib ? Number(el.dataset.fLib) : null; render(); return; }
+    if(el.dataset.fTag){ state.filters.tag = state.filters.tag === el.dataset.fTag ? null : el.dataset.fTag; render(); return; }
+    if(el.dataset.fLiked){ state.filters.likedOnly = !state.filters.likedOnly; render(); return; }
+    if(el.dataset.fUnplayed){ state.filters.unplayedOnly = !state.filters.unplayedOnly; render(); return; }
+    if(el.dataset.fRating !== undefined){ state.filters.minRating = Number(el.dataset.fRating); render(); return; }
+    if(el.dataset.clearFilters){
+      state.savedSearchId = 'all'; state.deviceScope = 'all'; state.searchKeyword = '';
+      state.filters = { libraryId: null, tag: null, likedOnly: false, minRating: 0, unplayedOnly: false };
+      state.filterOpen = false; render(); return;
+    }
+    if(el.dataset.setSort){ state.sort.field = el.dataset.setSort; state.modal = null; render(); return; }
+    if(el.dataset.toggleSortDir){ state.sort.asc = !state.sort.asc; render(); return; }
+    if(el.dataset.random){ openRandom(); return; }
+
+    // Detail actions
+    if(el.dataset.pinRes){ const r = getRes(Number(el.dataset.pinRes)); if(r){ r.pinned = !r.pinned; toast(r.pinned?'已置顶到列表最前':'已取消置顶'); render(); } return; }
+    if(el.dataset.rateRes){
+      const r = getRes(Number(el.dataset.rateRes)), star = Number(el.dataset.star);
+      if(r){ r.rating = r.rating === star ? star - 0.5 : (r.rating === star - 0.5 ? 0 : star); toast(`已评分 ★ ${r.rating.toFixed(1)}`); render(); }
+      return;
+    }
+    if(el.dataset.toggleTrans){ const r = getRes(Number(el.dataset.toggleTrans)); if(r){ r.translated = !r.translated; render(); } return; }
+    if(el.dataset.coverVar !== undefined){ const r = getRes(state.subpage?.id); if(r){ r.coverVariant = Number(el.dataset.coverVar); render(); } return; }
+    if(el.dataset.pickCover !== undefined){ const r = getRes(Number(el.dataset.coverRes)); if(r){ r.coverVariant = Number(el.dataset.pickCover); state.modal=null; toast('已更新资源封面'); render(); } return; }
+    if(el.dataset.archiveNas){ toast('已将本机资源加入归档队列 → 客厅 NAS'); return; }
+    if(el.dataset.extLink){ toast('将在系统浏览器打开 ' + el.dataset.extLink); return; }
+
+    // Edit props tags
+    if(el.dataset.delTag){
+      const r = getRes(Number(el.dataset.tagRes));
+      if(r){ r.tags = r.tags.filter(t => t !== el.dataset.delTag); render(); }
+      return;
+    }
+    if(el.dataset.addTag){
+      const r = getRes(Number(el.dataset.addTag));
+      const val = document.getElementById('new-tag-input')?.value.trim();
+      if(r && val && !r.tags.includes(val)){ r.tags.push(val); state.localNode.revision++; toast('已保存标签 #' + val); render(); }
+      return;
+    }
+
+    // Reader actions
+    if(el.dataset.toggleChrome){ state.subpage.chrome = !state.subpage.chrome; render(); return; }
+    if(el.dataset.readerMode){ state.subpage.mode = el.dataset.readerMode; render(); return; }
+    if(el.dataset.readerStep){
+      const next = Math.max(1, Math.min(state.subpage.total, state.subpage.page + Number(el.dataset.readerStep)));
+      state.subpage.page = next;
+      const r = getRes(state.subpage.id);
+      if(r) r.progress = { kind:'comic', page:next, total:state.subpage.total, label:`第 ${next} / ${state.subpage.total} 页` };
+      render(); return;
+    }
+
+    // Player actions
+    if(el.dataset.playerToggle){ state.subpage.playing = !state.subpage.playing; render(); return; }
+    if(el.dataset.playerSpeed){ const speeds=[1.0,1.25,1.5,2.0]; state.subpage.speed = speeds[(speeds.indexOf(state.subpage.speed)+1)%speeds.length]; render(); return; }
+    if(el.dataset.playerEp){
+      const r = getRes(state.subpage.id);
+      const next = (state.subpage.epIdx + Number(el.dataset.playerEp) + r.files.length) % r.files.length;
+      state.subpage.epIdx = next; state.subpage.pos = 0; render(); return;
+    }
+    if(el.dataset.playerPick !== undefined){ state.subpage.epIdx = Number(el.dataset.playerPick); state.subpage.pos = 0; render(); return; }
+    if(el.dataset.pickSub){ state.subpage.sub = el.dataset.pickSub; state.modal = null; toast('字幕已切换：' + el.dataset.pickSub); render(); return; }
+    if(el.dataset.pickAudio){ state.subpage.audioTrack = el.dataset.pickAudio; state.modal = null; toast('音轨已切换：' + el.dataset.pickAudio); render(); return; }
+    if(el.dataset.toggleRemPlayer){ state.localNode.rememberPlayer = !state.localNode.rememberPlayer; render(); return; }
+    if(el.dataset.launchPlayer){
+      const p = el.dataset.launchPlayer, id = Number(el.dataset.launchRes);
+      if(state.localNode.rememberPlayer) state.localNode.defaultPlayer = p;
+      state.modal = null;
+      if(p === 'built_in') openPlayer(id);
+      else { toast(`已通过签名 URL 拉起外置播放器 ${p}`); render(); }
+      return;
+    }
+
+    // Devices / Sharing / Connect / DataSync / PathMarks / Downloads / Playlists
+    if(el.dataset.openModal){ state.modal = { type: el.dataset.openModal, id: el.dataset.modalId ? Number(el.dataset.modalId) : undefined }; render(); return; }
+    if(el.dataset.openConnect){ state.modal = { type: 'connect', mode: el.dataset.openConnect, passwordLocked: false }; render(); return; }
+    if(el.dataset.connMode){ state.modal.mode = el.dataset.connMode; render(); return; }
+    if(el.dataset.simPwdHit){ state.modal.mode = 'manual'; state.modal.passwordLocked = true; render(); return; }
+    if(el.dataset.simQrPair){ state.modal = null; toast('配对成功 · 已安全保存设备密钥'); render(); return; }
+    if(el.dataset.toggleSharing){ toggleSharing(); return; }
+    if(el.dataset.openWeb){ toast(`将在系统浏览器打开「${el.dataset.openWeb}」完整 Web 界面`); return; }
+    if(el.dataset.setTheme){ state.theme = el.dataset.setTheme; render(); return; }
+    if(el.dataset.setDensity){ state.density = el.dataset.setDensity; render(); return; }
+    if(el.dataset.cyclePlayer){ const ps=['built_in','Infuse','VLC','mpv']; state.localNode.defaultPlayer = ps[(ps.indexOf(state.localNode.defaultPlayer)+1)%ps.length]; render(); return; }
+    if(el.dataset.runDatasync){
+      if(!state.localNode.syncedCustomProps){
+        state.localNode.syncedCustomProps = true;
+        state.localNode.customProperties.push({ id: 104, name: '画质分级', type: '单选', scope: 'Manual', synced: true });
+        state.localNode.customProperties.push({ id: 105, name: '出版年月', type: '日期', scope: 'Manual', synced: true });
+      }
+      toast('DataSync 完成 · 已同步 2 项自定义属性定义'); render(); return;
+    }
+    if(el.dataset.scanLocal){ state.localNode.revision++; toast('本机扫描完成 · Metadata Revision #' + state.localNode.revision); render(); return; }
+    if(el.dataset.savePm){
+      const p = document.getElementById('new-pm-path')?.value.trim();
+      if(p){ state.localNode.pathMarks.push({ id: Date.now(), path: p, kind: '资源 + 媒体库', library: '手机随身漫画', mode: '每个子目录/CBZ为一个资源', count: 0, platform: '本机授权' }); state.localNode.revision++; state.modal = null; toast('已保存路径标记并触发扫描'); render(); }
+      return;
+    }
+    if(el.dataset.reqAct){
+      const req = state.pendingRequests.find(x => x.id === el.dataset.reqId);
+      state.pendingRequests = state.pendingRequests.filter(x => x.id !== el.dataset.reqId);
+      toast(el.dataset.reqAct === 'approve' ? `已批准 ${req?.name} 接入` : `已拒绝 ${req?.name}`);
+      render(); return;
+    }
+    if(el.dataset.revokeDev){ toast('已弹出二次危险确认框（演示中保留设备数据）'); return; }
+
+    // Playlists & Downloads
+    if(el.dataset.playPl){ const pl = state.playlists.find(p => p.id === Number(el.dataset.playPl)); if(pl?.items[0]){ const r = getRes(pl.items[0]); r.mediaType==='comic'?openReader(r.id):openPlayer(r.id); } return; }
+    if(el.dataset.savePl){
+      const n = document.getElementById('new-pl-name')?.value.trim();
+      if(n){ state.playlists.unshift({ id: Date.now(), name: n, interval: '手动翻页', items: [101], color: '#58e4bd' }); state.modal = null; toast('已创建播放列表「' + n + '」'); render(); }
+      return;
+    }
+    if(el.dataset.addPl){
+      const pl = state.playlists.find(p => p.id === Number(el.dataset.addPl)), rid = Number(el.dataset.addRes);
+      if(pl && !pl.items.includes(rid)) pl.items.push(rid);
+      state.modal = null; toast('已加入播放列表「' + pl?.name + '」'); render(); return;
+    }
+    if(el.dataset.submitFeed){
+      const url = document.getElementById('feed-url-input')?.value.trim();
+      if(!url){ toast('请先粘贴链接，或点右侧「模拟系统分享」'); return; }
+      feedSampleUrl(); return;
+    }
+    if(el.dataset.simShare){ feedSampleUrl(); return; }
+    if(el.dataset.openPwd){ state.modal = { type: 'unlockPwd', taskId: el.dataset.openPwd }; render(); return; }
+    if(el.dataset.submitPwd){
+      const dl = state.downloads.find(d => d.id === el.dataset.submitPwd);
+      if(dl){ dl.status = 'done'; dl.progress = 100; dl.speed = '密码校验通过 · 已交付入库'; dl.detail = '已自动解压并归入「插画与漫画志」'; }
+      state.notifications.forEach(n => { if(n.id==='n1') n.unread = false; });
+      state.modal = null; toast('解压密码已提交 · 获取任务已恢复并完成'); render(); return;
+    }
+    if(el.dataset.toggleDl){
+      const dl = state.downloads.find(d => d.id === el.dataset.toggleDl);
+      if(dl){ dl.status = dl.status === 'running' ? 'paused' : 'running'; dl.speed = dl.status==='running' ? '18.6 MB/s · 剩 1分20秒' : '已暂停'; render(); }
+      return;
+    }
+    if(el.dataset.readAllNotif){ state.notifications.forEach(n => n.unread = false); render(); return; }
+    if(el.dataset.notifGo){
+      const n = state.notifications.find(x => x.id === el.dataset.notifId);
+      if(n) n.unread = false;
+      state.modal = null;
+      if(el.dataset.notifGo === 'devices'){ state.tab = 'devices'; state.subpage = null; }
+      else { state.tab = 'devices'; state.subpage = { type: el.dataset.notifGo }; }
+      render(); return;
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

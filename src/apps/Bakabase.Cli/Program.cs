@@ -6,7 +6,7 @@ using Swashbuckle.AspNetCore.Swagger;
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: Bakabase.Cli <swagger|constants> <outPath>");
+    Console.Error.WriteLine("Usage: Bakabase.Cli <swagger|constants|dart-constants> <outPath>");
     return 1;
 }
 
@@ -21,6 +21,9 @@ switch (command)
         break;
     case "constants":
         WriteConstants(outPath);
+        break;
+    case "dart-constants":
+        WriteDartConstants(outPath);
         break;
     default:
         Console.Error.WriteLine($"Unknown command: {command}");
@@ -60,4 +63,10 @@ static void WriteConstants(string outPath)
     File.WriteAllText(outPath, BakabaseConstantsGenerator.Generate(
         typeof(Bakabase.Remoting.Components.Forwarding.ClientForwardingFailure)));
     Console.WriteLine($"constants -> {outPath}");
+}
+
+static void WriteDartConstants(string outPath)
+{
+    File.WriteAllText(outPath, BakabaseDartConstantsGenerator.Generate());
+    Console.WriteLine($"dart-constants -> {outPath}");
 }

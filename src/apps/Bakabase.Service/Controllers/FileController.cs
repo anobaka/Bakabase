@@ -1497,7 +1497,7 @@ namespace Bakabase.Service.Controllers
                     string? compressFilePath = null;
                     string? entryPath = null;
 
-                    foreach (var compressedExt in InternalOptions.CompressedFileExtensions)
+                    foreach (var compressedExt in InternalOptions.CompressedFileExtensions.Append(".cbz"))
                     {
                         var pattern = $"{compressedExt}{InternalOptions.CompressedFileRootSeparator}";
                         var idx = fullname.IndexOf(pattern, StringComparison.OrdinalIgnoreCase);

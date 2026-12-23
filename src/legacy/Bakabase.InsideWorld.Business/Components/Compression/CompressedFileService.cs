@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -195,6 +196,16 @@ namespace Bakabase.InsideWorld.Business.Components.Compression
         public async Task<MemoryStream?> ExtractOneEntry(string compressedFilePath, string entryPath,
             CancellationToken ct)
         {
+            var password = compressedFilePath.GetPasswordsFromPath().FirstOrDefault();
+            if (string.IsNullOrEmpty(password) && IsDirectZipReadableExtension(compressedFilePath))
+            {
+                var fast = await TryExtractZipEntryDirectAsync(compressedFilePath, entryPath, ct);
+                if (fast != null)
+                {
+                    return fast;
+                }
+            }
+
             var opening = await ResolveAutomaticOpeningAsync(compressedFilePath, null, ct);
             if (opening?.UsesZipCompatibilityReader == true)
                 throw new NotSupportedException("This archive requires compatibility extraction before previewing a member.");
@@ -203,8 +214,6 @@ namespace Bakabase.InsideWorld.Business.Components.Compression
             {
                 throw CreateDependencyNotInstalledException();
             }
-
-            var password = compressedFilePath.GetPasswordsFromPath().FirstOrDefault();
 
             // Use 'e' command with -so to extract to stdout
             // -y to assume yes on all queries
@@ -269,6 +278,15 @@ namespace Bakabase.InsideWorld.Business.Components.Compression
                     ct.ThrowIfCancellationRequested();
                     using var zip = new ExplicitZipNameReader(compressFilePath, openOptions);
                     return new ListResponse<CompressedFileEntry>(zip.Entries());
+                }
+                if (string.IsNullOrEmpty(compressFilePath.GetPasswordsFromPath().FirstOrDefault()) &&
+                    IsDirectZipReadableExtension(compressFilePath))
+                {
+                    var fastEntries = TryListZipEntriesDirect(compressFilePath);
+                    if (fastEntries != null)
+                    {
+                        return new ListResponse<CompressedFileEntry>(fastEntries);
+                    }
                 }
                 var sevenZipExe = await GetSevenZipExecutableAsync(ct);
                 if (sevenZipExe == null)
@@ -623,6 +641,87 @@ namespace Bakabase.InsideWorld.Business.Components.Compression
                     "The ZIP tool could not create files with the decoded names. Confirm the archive's filename encoding in this extraction step; the original archive has been preserved."
                     + Environment.NewLine + diagnostic.StandardError);
             return diagnostic;
+        }
+
+        private static bool IsDirectZipReadableExtension(string path)
+        {
+            var ext = Path.GetExtension(path);
+            return ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) ||
+                   ext.Equals(".cbz", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static List<CompressedFileEntry>? TryListZipEntriesDirect(string archivePath)
+        {
+            try
+            {
+                using var archive = ZipFile.OpenRead(archivePath);
+                var result = new List<CompressedFileEntry>(archive.Entries.Count);
+                foreach (var entry in archive.Entries)
+                {
+                    if (string.IsNullOrEmpty(entry.Name) || entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
+                    {
+                        continue;
+                    }
+
+                    if (entry.FullName.Contains('\uFFFD'))
+                    {
+                        return null;
+                    }
+
+                    result.Add(new CompressedFileEntry
+                    {
+                        Path = entry.FullName.Replace('\\', '/'),
+                        Size = entry.Length
+                    });
+                }
+
+                return result;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static async Task<MemoryStream?> TryExtractZipEntryDirectAsync(
+            string archivePath, string entryPath, CancellationToken ct)
+        {
+            try
+            {
+                if (!File.Exists(archivePath))
+                {
+                    return null;
+                }
+
+                var normalizedTarget = entryPath.Replace('\\', '/').TrimStart('/');
+                using var archive = ZipFile.OpenRead(archivePath);
+                var match = archive.Entries.FirstOrDefault(e =>
+                    string.Equals(e.FullName.Replace('\\', '/').TrimStart('/'), normalizedTarget, StringComparison.Ordinal));
+                if (match == null)
+                {
+                    return null;
+                }
+
+                await using var entryStream = match.Open();
+                var ms = new MemoryStream(match.Length is > 0 and < int.MaxValue ? (int) match.Length : 0);
+                await entryStream.CopyToAsync(ms, ct);
+                if (ms.Length == 0)
+                {
+                    await ms.DisposeAsync();
+                    return null;
+                }
+
+                ms.Seek(0, SeekOrigin.Begin);
+                return ms;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return null;
+            }
         }
     }
 }

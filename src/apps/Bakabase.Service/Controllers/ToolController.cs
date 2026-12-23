@@ -135,7 +135,7 @@ namespace Bakabase.Service.Controllers
             if (path.Contains(InternalOptions.CompressedFileRootSeparator))
             {
                 // Find the compressed file extension followed by the separator
-                foreach (var compressedExt in InternalOptions.CompressedFileExtensions)
+                foreach (var compressedExt in InternalOptions.CompressedFileExtensions.Append(".cbz"))
                 {
                     var pattern = $"{compressedExt}{InternalOptions.CompressedFileRootSeparator}";
                     var idx = path.IndexOf(pattern, StringComparison.OrdinalIgnoreCase);
@@ -292,6 +292,12 @@ namespace Bakabase.Service.Controllers
                 return NotFound();
             }
 
+            // Check 304 before extracting from the archive so cached thumbnails never spawn 7z.
+            if (ThumbnailNotModified(compressedFilePath, w, h))
+            {
+                return StatusCode(StatusCodes.Status304NotModified);
+            }
+
             // Extract the file from the archive
             var extractedStream = await compressedFileService.ExtractOneEntry(compressedFilePath, entryPath, HttpContext.RequestAborted);
             if (extractedStream == null || extractedStream.Length == 0)
@@ -299,11 +305,6 @@ namespace Bakabase.Service.Controllers
                 return NotFound();
             }
 
-            if (ThumbnailNotModified(compressedFilePath, w, h))
-            {
-                await extractedStream.DisposeAsync();
-                return StatusCode(StatusCodes.Status304NotModified);
-            }
             var contentType = MimeTypes.GetMimeType(ext);
 
             // Same rule as the on-disk path: only decode when a resize is actually

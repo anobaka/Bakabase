@@ -236,6 +236,12 @@ abstract class AppLocalizations {
   /// **'Filename'**
   String get sortFilename;
 
+  /// No description provided for @sortLikeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Most liked'**
+  String get sortLikeCount;
+
   /// No description provided for @ascending.
   ///
   /// In en, this message translates to:
@@ -434,6 +440,18 @@ abstract class AppLocalizations {
   /// **'That happens on the machine holding the files, so it cannot run from here.'**
   String get denialRunsOnUserMachine;
 
+  /// No description provided for @denialPasswordRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This server is protected by an access password.'**
+  String get denialPasswordRequired;
+
+  /// No description provided for @denialHostOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair this device to use this action.'**
+  String get denialHostOnly;
+
   /// No description provided for @cancel.
   ///
   /// In en, this message translates to:
@@ -619,6 +637,1176 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Forget'**
   String get forgetServerConfirm;
+
+  /// No description provided for @tabOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get tabOverview;
+
+  /// No description provided for @tabResources.
+  ///
+  /// In en, this message translates to:
+  /// **'Resources'**
+  String get tabResources;
+
+  /// No description provided for @tabCollections.
+  ///
+  /// In en, this message translates to:
+  /// **'Collections'**
+  String get tabCollections;
+
+  /// No description provided for @tabDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get tabDevices;
+
+  /// No description provided for @onboardingHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Bakabase, pocket-sized'**
+  String get onboardingHeadline;
+
+  /// No description provided for @onboardingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stream videos, read comics, rate & organize your PC or NAS libraries on the couch — zero transcoding required.'**
+  String get onboardingSubtitle;
+
+  /// No description provided for @onboardingConnectCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect PC / NAS'**
+  String get onboardingConnectCta;
+
+  /// No description provided for @onboardingExploreLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse later'**
+  String get onboardingExploreLater;
+
+  /// No description provided for @notConnectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No server connected'**
+  String get notConnectedTitle;
+
+  /// No description provided for @notConnectedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a pairing QR code from Bakabase or pick a server on your LAN to start browsing.'**
+  String get notConnectedSubtitle;
+
+  /// No description provided for @scanQrCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan pairing QR'**
+  String get scanQrCode;
+
+  /// No description provided for @pasteQrLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste pairing URI'**
+  String get pasteQrLink;
+
+  /// No description provided for @qrInvalidPayload.
+  ///
+  /// In en, this message translates to:
+  /// **'That does not look like a Bakabase pairing QR code.'**
+  String get qrInvalidPayload;
+
+  /// No description provided for @passwordUnlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock server'**
+  String get passwordUnlockTitle;
+
+  /// No description provided for @passwordUnlockSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the access password configured on {name}, or pair this device to bypass password lock.'**
+  String passwordUnlockSubtitle(String name);
+
+  /// No description provided for @passwordFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Access password'**
+  String get passwordFieldLabel;
+
+  /// No description provided for @passwordUnlockSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get passwordUnlockSubmit;
+
+  /// No description provided for @passwordIncorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect password. Try again.'**
+  String get passwordIncorrect;
+
+  /// No description provided for @passwordTooManyAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Wait a moment and try again.'**
+  String get passwordTooManyAttempts;
+
+  /// No description provided for @pairInsteadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair this device instead'**
+  String get pairInsteadAction;
+
+  /// No description provided for @continueSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueSectionTitle;
+
+  /// No description provided for @savedSearchesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved searches'**
+  String get savedSearchesTitle;
+
+  /// No description provided for @librariesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Libraries'**
+  String get librariesTitle;
+
+  /// No description provided for @seeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get seeAll;
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notificationsTitle;
+
+  /// No description provided for @notificationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'All caught up — no notifications.'**
+  String get notificationsEmpty;
+
+  /// No description provided for @markAllRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all read'**
+  String get markAllRead;
+
+  /// No description provided for @statsResources.
+  ///
+  /// In en, this message translates to:
+  /// **'Resources'**
+  String get statsResources;
+
+  /// No description provided for @statsCollections.
+  ///
+  /// In en, this message translates to:
+  /// **'Collections'**
+  String get statsCollections;
+
+  /// No description provided for @statsAddedWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get statsAddedWeek;
+
+  /// No description provided for @filterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get filterTitle;
+
+  /// No description provided for @filterReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get filterReset;
+
+  /// No description provided for @filterApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get filterApply;
+
+  /// No description provided for @filterLikedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Liked only'**
+  String get filterLikedOnly;
+
+  /// No description provided for @filterUnplayedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Unplayed only'**
+  String get filterUnplayedOnly;
+
+  /// No description provided for @filterMinRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum rating'**
+  String get filterMinRating;
+
+  /// No description provided for @filterAnyRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Any'**
+  String get filterAnyRating;
+
+  /// No description provided for @filterTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Properties & tags'**
+  String get filterTags;
+
+  /// No description provided for @randomPickTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick random'**
+  String get randomPickTooltip;
+
+  /// No description provided for @randomPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Random pick'**
+  String get randomPickTitle;
+
+  /// No description provided for @randomPickEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No playable resource was found.'**
+  String get randomPickEmpty;
+
+  /// No description provided for @randomPickOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open resource'**
+  String get randomPickOpen;
+
+  /// No description provided for @randomPickPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play now'**
+  String get randomPickPlay;
+
+  /// No description provided for @randomPickAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick another'**
+  String get randomPickAnother;
+
+  /// No description provided for @emptyResourcesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching resources'**
+  String get emptyResourcesTitle;
+
+  /// No description provided for @emptyResourcesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try clearing your search or filters.'**
+  String get emptyResourcesSubtitle;
+
+  /// No description provided for @clearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get clearFilters;
+
+  /// No description provided for @densityCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get densityCompact;
+
+  /// No description provided for @densityStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get densityStandard;
+
+  /// No description provided for @densityComfortable.
+  ///
+  /// In en, this message translates to:
+  /// **'Comfortable'**
+  String get densityComfortable;
+
+  /// No description provided for @coverPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose cover'**
+  String get coverPickerTitle;
+
+  /// No description provided for @coverUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover updated'**
+  String get coverUpdated;
+
+  /// No description provided for @pinAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get pinAction;
+
+  /// No description provided for @unpinAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get unpinAction;
+
+  /// No description provided for @markUnplayedAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark unplayed'**
+  String get markUnplayedAction;
+
+  /// No description provided for @ratingClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get ratingClear;
+
+  /// No description provided for @translateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Translate'**
+  String get translateAction;
+
+  /// No description provided for @translatingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Translating…'**
+  String get translatingLabel;
+
+  /// No description provided for @showOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Show original'**
+  String get showOriginal;
+
+  /// No description provided for @showTranslation.
+  ///
+  /// In en, this message translates to:
+  /// **'Show translation'**
+  String get showTranslation;
+
+  /// No description provided for @introductionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Introduction'**
+  String get introductionTitle;
+
+  /// No description provided for @readMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Read more'**
+  String get readMore;
+
+  /// No description provided for @showLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get showLess;
+
+  /// No description provided for @propertiesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Properties'**
+  String get propertiesTitle;
+
+  /// No description provided for @editPropertyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit {name}'**
+  String editPropertyTitle(String name);
+
+  /// No description provided for @hierarchyParent.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent'**
+  String get hierarchyParent;
+
+  /// No description provided for @hierarchyChildren.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} child items'**
+  String hierarchyChildren(int count);
+
+  /// No description provided for @sourceLinksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Source links'**
+  String get sourceLinksTitle;
+
+  /// No description provided for @chaptersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get chaptersTitle;
+
+  /// No description provided for @videosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos'**
+  String get videosTitle;
+
+  /// No description provided for @audiosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get audiosTitle;
+
+  /// No description provided for @subtitlesBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} sub'**
+  String subtitlesBadge(int count);
+
+  /// No description provided for @rememberDefaultPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Always use this player'**
+  String get rememberDefaultPlayer;
+
+  /// No description provided for @resumeFromLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume {position}'**
+  String resumeFromLabel(String position);
+
+  /// No description provided for @readerModeLtr.
+  ///
+  /// In en, this message translates to:
+  /// **'L → R'**
+  String get readerModeLtr;
+
+  /// No description provided for @readerModeRtl.
+  ///
+  /// In en, this message translates to:
+  /// **'R → L'**
+  String get readerModeRtl;
+
+  /// No description provided for @readerModeWebtoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical'**
+  String get readerModeWebtoon;
+
+  /// No description provided for @playerSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get playerSpeed;
+
+  /// No description provided for @playerSubtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitles'**
+  String get playerSubtitles;
+
+  /// No description provided for @playerSubtitlesOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get playerSubtitlesOff;
+
+  /// No description provided for @playerAudioTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio track'**
+  String get playerAudioTrack;
+
+  /// No description provided for @playerErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback failed'**
+  String get playerErrorTitle;
+
+  /// No description provided for @playerTryExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in external player'**
+  String get playerTryExternal;
+
+  /// No description provided for @segmentPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists'**
+  String get segmentPlaylists;
+
+  /// No description provided for @segmentCollections.
+  ///
+  /// In en, this message translates to:
+  /// **'Collections'**
+  String get segmentCollections;
+
+  /// No description provided for @segmentHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get segmentHistory;
+
+  /// No description provided for @playlistsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists yet.'**
+  String get playlistsEmpty;
+
+  /// No description provided for @createPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'New playlist'**
+  String get createPlaylist;
+
+  /// No description provided for @playlistNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist name'**
+  String get playlistNameLabel;
+
+  /// No description provided for @playlistItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items'**
+  String playlistItemsCount(int count);
+
+  /// No description provided for @collectionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No collections yet.'**
+  String get collectionsEmpty;
+
+  /// No description provided for @collectionFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get collectionFilterAll;
+
+  /// No description provided for @collectionFilterOwned.
+  ///
+  /// In en, this message translates to:
+  /// **'Owned'**
+  String get collectionFilterOwned;
+
+  /// No description provided for @collectionFilterMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing'**
+  String get collectionFilterMissing;
+
+  /// No description provided for @collectionOwnedRatio.
+  ///
+  /// In en, this message translates to:
+  /// **'{owned}/{total} owned'**
+  String collectionOwnedRatio(int owned, int total);
+
+  /// No description provided for @historyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing played yet.'**
+  String get historyEmpty;
+
+  /// No description provided for @settingsSectionConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected server'**
+  String get settingsSectionConnection;
+
+  /// No description provided for @settingsSectionPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get settingsSectionPreferences;
+
+  /// No description provided for @settingsTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get settingsTheme;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark (021-A)'**
+  String get themeDark;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLight;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeSystem;
+
+  /// No description provided for @settingsGridDensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Card density'**
+  String get settingsGridDensity;
+
+  /// No description provided for @settingsLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguage;
+
+  /// No description provided for @languageSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get languageSystem;
+
+  /// No description provided for @settingsDefaultPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Default player'**
+  String get settingsDefaultPlayer;
+
+  /// No description provided for @settingsLocalNodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This device (Local library)'**
+  String get settingsLocalNodeTitle;
+
+  /// No description provided for @settingsLocalNodeBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming in Phase 2'**
+  String get settingsLocalNodeBadge;
+
+  /// No description provided for @settingsLocalNodeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage files directly on your phone and pair with PC/NAS nodes — coming next.'**
+  String get settingsLocalNodeDesc;
+
+  /// No description provided for @disconnectAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get disconnectAction;
+
+  /// No description provided for @pairedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired'**
+  String get pairedBadge;
+
+  /// No description provided for @unpairedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN Guest'**
+  String get unpairedBadge;
+
+  /// No description provided for @unrestrictedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrestricted'**
+  String get unrestrictedBadge;
+
+  /// No description provided for @nodeThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get nodeThisDevice;
+
+  /// No description provided for @nodeSwitchSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Active library node'**
+  String get nodeSwitchSheetTitle;
+
+  /// No description provided for @nodeLocalOfflineReady.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device · Offline ready'**
+  String get nodeLocalOfflineReady;
+
+  /// No description provided for @nodeActiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get nodeActiveBadge;
+
+  /// No description provided for @onboardingManageLocalCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage files on this phone'**
+  String get onboardingManageLocalCta;
+
+  /// No description provided for @localNodeManagerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local library manager'**
+  String get localNodeManagerTitle;
+
+  /// No description provided for @localIdentitySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Device node identity'**
+  String get localIdentitySection;
+
+  /// No description provided for @localJournalStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Rev #{revision} · Catalog #{catalog}'**
+  String localJournalStatus(int revision, int catalog);
+
+  /// No description provided for @localImportFilesAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import files / CBZ'**
+  String get localImportFilesAction;
+
+  /// No description provided for @localAddFolderAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add folder (PathMark)'**
+  String get localAddFolderAction;
+
+  /// No description provided for @localCreateLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'New library'**
+  String get localCreateLibrary;
+
+  /// No description provided for @localLibraryNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Library name'**
+  String get localLibraryNameLabel;
+
+  /// No description provided for @localPathMarksSection.
+  ///
+  /// In en, this message translates to:
+  /// **'PathMarks (watched folders)'**
+  String get localPathMarksSection;
+
+  /// No description provided for @localPathMarksEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a folder to automatically discover videos, comics, and audio on this device.'**
+  String get localPathMarksEmpty;
+
+  /// No description provided for @localPathInputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder path'**
+  String get localPathInputLabel;
+
+  /// No description provided for @localPathMarkLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Discovery mode'**
+  String get localPathMarkLayer;
+
+  /// No description provided for @localLayerChildren.
+  ///
+  /// In en, this message translates to:
+  /// **'Each child item'**
+  String get localLayerChildren;
+
+  /// No description provided for @localLayerFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'All media files'**
+  String get localLayerFiles;
+
+  /// No description provided for @localLayerSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole folder as 1 item'**
+  String get localLayerSelf;
+
+  /// No description provided for @localScanNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan'**
+  String get localScanNow;
+
+  /// No description provided for @localScanDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {added}, updated {updated}'**
+  String localScanDone(int added, int updated);
+
+  /// No description provided for @localCustomPropertiesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom properties'**
+  String get localCustomPropertiesSection;
+
+  /// No description provided for @localCreateProperty.
+  ///
+  /// In en, this message translates to:
+  /// **'New property'**
+  String get localCreateProperty;
+
+  /// No description provided for @localPropertyNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Property name'**
+  String get localPropertyNameLabel;
+
+  /// No description provided for @localPropertyTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Property type'**
+  String get localPropertyTypeLabel;
+
+  /// No description provided for @localPropertyOptionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Options (comma-separated, e.g. Sci-Fi, Favorite)'**
+  String get localPropertyOptionsHint;
+
+  /// No description provided for @localPropTypeTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get localPropTypeTags;
+
+  /// No description provided for @localPropTypeSingleChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Single choice'**
+  String get localPropTypeSingleChoice;
+
+  /// No description provided for @localPropTypeMultiChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiple choice'**
+  String get localPropTypeMultiChoice;
+
+  /// No description provided for @localPropTypeText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get localPropTypeText;
+
+  /// No description provided for @localSaveSearchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Save search tab'**
+  String get localSaveSearchTooltip;
+
+  /// No description provided for @localSavedSearchNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tab name'**
+  String get localSavedSearchNameLabel;
+
+  /// No description provided for @localCreateCollection.
+  ///
+  /// In en, this message translates to:
+  /// **'New collection'**
+  String get localCreateCollection;
+
+  /// No description provided for @localCollectionNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Collection name'**
+  String get localCollectionNameLabel;
+
+  /// No description provided for @localEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your local library is empty'**
+  String get localEmptyTitle;
+
+  /// No description provided for @localEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import local videos, comics (.cbz/.zip), or add a folder PathMark — works 100% offline.'**
+  String get localEmptySubtitle;
+
+  /// No description provided for @localManageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage local library'**
+  String get localManageAction;
+
+  /// No description provided for @localPhase3Hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this device on LAN so PC / NAS can pair and manage it.'**
+  String get localPhase3Hint;
+
+  /// No description provided for @peerSharingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN peer sharing'**
+  String get peerSharingTitle;
+
+  /// No description provided for @peerSharingToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow PC / NAS to manage this device'**
+  String get peerSharingToggleTitle;
+
+  /// No description provided for @peerSharingToggleSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Foreground LAN server with mDNS discovery, 6-digit pairing & MetadataSourceFeed.'**
+  String get peerSharingToggleSubtitle;
+
+  /// No description provided for @peerSharingLiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'SHARING'**
+  String get peerSharingLiveBadge;
+
+  /// No description provided for @peerSharingStoppedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'OFF'**
+  String get peerSharingStoppedBadge;
+
+  /// No description provided for @peerSharingAddressesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reachable LAN addresses'**
+  String get peerSharingAddressesTitle;
+
+  /// No description provided for @peerSharingPairingCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time pairing code'**
+  String get peerSharingPairingCodeTitle;
+
+  /// No description provided for @peerSharingRefreshCode.
+  ///
+  /// In en, this message translates to:
+  /// **'New code'**
+  String get peerSharingRefreshCode;
+
+  /// No description provided for @peerSharingCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy pair link'**
+  String get peerSharingCopyLink;
+
+  /// No description provided for @peerSharingCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied to clipboard'**
+  String get peerSharingCopied;
+
+  /// No description provided for @peerSharingPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending manager requests'**
+  String get peerSharingPendingTitle;
+
+  /// No description provided for @peerSharingManagersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired PC / NAS managers'**
+  String get peerSharingManagersTitle;
+
+  /// No description provided for @peerSharingNoManagers.
+  ///
+  /// In en, this message translates to:
+  /// **'No paired PC or NAS yet. Start sharing and enter the 6-digit code on Bakabase Desktop / Web.'**
+  String get peerSharingNoManagers;
+
+  /// No description provided for @peerSyncPropsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync custom properties from PC / NAS'**
+  String get peerSyncPropsTitle;
+
+  /// No description provided for @peerSyncPropsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull tag & choice definitions from your connected server into this phone.'**
+  String get peerSyncPropsSubtitle;
+
+  /// No description provided for @peerSyncPropsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get peerSyncPropsAction;
+
+  /// No description provided for @peerSyncPropsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced: +{added} new, {updated} updated'**
+  String peerSyncPropsDone(int added, int updated);
+
+  /// No description provided for @peerSharingStartAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Start sharing'**
+  String get peerSharingStartAction;
+
+  /// No description provided for @peerSharingStopAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop sharing'**
+  String get peerSharingStopAction;
+
+  /// No description provided for @collabDownloadsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote downloads & acquisition'**
+  String get collabDownloadsTitle;
+
+  /// No description provided for @collabDownloadsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monitor PC/NAS tasks, feed links, and resolve extraction passwords.'**
+  String get collabDownloadsSubtitle;
+
+  /// No description provided for @collabFeedUrlTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Feed link to PC / NAS'**
+  String get collabFeedUrlTitle;
+
+  /// No description provided for @collabFeedUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste webpage URL or magnet link...'**
+  String get collabFeedUrlHint;
+
+  /// No description provided for @collabFeedUrlSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to server'**
+  String get collabFeedUrlSubmit;
+
+  /// No description provided for @collabFeedUrlSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to server acquisition queue'**
+  String get collabFeedUrlSuccess;
+
+  /// No description provided for @collabTabAcquisitions.
+  ///
+  /// In en, this message translates to:
+  /// **'Acquisitions'**
+  String get collabTabAcquisitions;
+
+  /// No description provided for @collabTabDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads'**
+  String get collabTabDownloads;
+
+  /// No description provided for @collabNeedsInputBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'INPUT NEEDED'**
+  String get collabNeedsInputBadge;
+
+  /// No description provided for @collabSubmitPasswordAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Provide password / resume'**
+  String get collabSubmitPasswordAction;
+
+  /// No description provided for @collabPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Extraction password or input'**
+  String get collabPasswordLabel;
+
+  /// No description provided for @collabResumedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Resumed task on server'**
+  String get collabResumedToast;
+
+  /// No description provided for @collabNoTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'No active tasks on this server'**
+  String get collabNoTasks;
+
+  /// No description provided for @collabArchiveToServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive to PC / NAS'**
+  String get collabArchiveToServer;
+
+  /// No description provided for @collabArchivePickLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose target media library'**
+  String get collabArchivePickLibrary;
+
+  /// No description provided for @collabArchiveDefaultInbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Default mobile inbox'**
+  String get collabArchiveDefaultInbox;
+
+  /// No description provided for @collabArchiveUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Archiving to server...'**
+  String get collabArchiveUploading;
+
+  /// No description provided for @collabArchiveSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived to server as #{id}'**
+  String collabArchiveSuccess(int id);
+
+  /// No description provided for @collabOfflineCacheTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline remote catalog cache'**
+  String get collabOfflineCacheTitle;
+
+  /// No description provided for @collabOfflineCacheSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} cached items from {server} ready for offline browsing.'**
+  String collabOfflineCacheSubtitle(int count, String server);
+
+  /// No description provided for @collabOfflineCacheEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your connected server\'s catalog to browse and search offline.'**
+  String get collabOfflineCacheEmpty;
+
+  /// No description provided for @collabOfflineCacheSyncAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache now'**
+  String get collabOfflineCacheSyncAction;
+
+  /// No description provided for @collabOfflineCacheBrowseAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse offline'**
+  String get collabOfflineCacheBrowseAction;
+
+  /// No description provided for @collabOfflineCacheSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached {count} resources for offline browsing'**
+  String collabOfflineCacheSynced(int count);
+
+  /// No description provided for @collabOfflineBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline cache · {server}'**
+  String collabOfflineBanner(String server);
 }
 
 class _AppLocalizationsDelegate

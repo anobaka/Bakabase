@@ -46,6 +46,14 @@ public sealed class InstanceAccessSessions
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hash)))[..24];
     }
 
+    public bool IsPasswordProtected
+    {
+        get
+        {
+            lock (_gate) return _hash != null;
+        }
+    }
+
     internal readonly record struct Admission(string State, CancellationToken Revoked, string? HttpsOrigin = null);
     internal Admission Read(HttpRequest request)
     {

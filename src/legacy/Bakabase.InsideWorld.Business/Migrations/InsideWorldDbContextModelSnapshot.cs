@@ -602,6 +602,52 @@ namespace Bakabase.InsideWorld.Business.Migrations
                     b.ToTable("ReservedPropertyValues");
                 });
 
+            modelBuilder.Entity("Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Completed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("DurationSeconds")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("ItemKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MediaType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PageIndex")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("PositionSeconds")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("ReadingMode")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ResourceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TotalPages")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResourceId")
+                        .IsUnique();
+
+                    b.HasIndex("UpdatedAt");
+
+                    b.ToTable("ResourceConsumptionProgresses");
+                });
+
             modelBuilder.Entity("Bakabase.Abstractions.Models.Db.ResourceDbModel", b =>
                 {
                     b.Property<int>("Id")

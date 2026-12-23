@@ -154,6 +154,28 @@ export interface BakabaseAbstractionsModelsDbPlayHistoryDbModel {
   playedAt: string;
 }
 
+export interface BakabaseAbstractionsModelsDbResourceConsumptionProgressDbModel {
+  /** @format int32 */
+  id: number;
+  /** @format int32 */
+  resourceId: number;
+  itemKey?: string;
+  /** [1: Image, 2: Audio, 3: Video, 4: Text, 5: Application, 1000: Unknown] */
+  mediaType: BakabaseInsideWorldModelsConstantsMediaType;
+  /** @format double */
+  positionSeconds?: number;
+  /** @format double */
+  durationSeconds?: number;
+  /** @format int32 */
+  pageIndex?: number;
+  /** @format int32 */
+  totalPages?: number;
+  readingMode?: string;
+  completed: boolean;
+  /** @format date-time */
+  updatedAt: string;
+}
+
 export interface BakabaseAbstractionsModelsDbResourceMoveRecordDbModel {
   /** @format int32 */
   id: number;
@@ -7474,7 +7496,7 @@ export interface BakabaseModulesRemoteAccessAbstractionsModelsManagedServerCandi
   address: string;
   appVersion: string;
   alreadyManaged: boolean;
-  /** [0: Unknown, 1: Desktop, 2: Headless] */
+  /** [0: Unknown, 1: Desktop, 2: Headless, 3: Mobile] */
   kind?: BakabaseModulesRemoteAccessAbstractionsModelsServerKind;
   /** [0: Unknown, 1: Windows, 2: MacOS, 3: Linux, 4: Android, 5: IOS] */
   platform?: BakabaseModulesRemoteAccessAbstractionsModelsRemoteDevicePlatform;
@@ -7572,7 +7594,7 @@ export interface BakabaseModulesRemoteAccessAbstractionsModelsManagedServerView 
   mode?: BakabaseAbstractionsModelsDomainConstantsRemoteAccessMode;
   appVersion?: string;
   answeredBy?: BakabaseModulesRemoteAccessAbstractionsModelsManagedServerAnswerView;
-  /** [0: Unknown, 1: Desktop, 2: Headless] */
+  /** [0: Unknown, 1: Desktop, 2: Headless, 3: Mobile] */
   kind?: BakabaseModulesRemoteAccessAbstractionsModelsServerKind;
   /** [0: Unknown, 1: Windows, 2: MacOS, 3: Linux, 4: Android, 5: IOS] */
   platform?: BakabaseModulesRemoteAccessAbstractionsModelsRemoteDevicePlatform;
@@ -7617,10 +7639,10 @@ export type BakabaseModulesRemoteAccessAbstractionsModelsRemoteDevicePlatform =
   | 5;
 
 /**
- * [0: Unknown, 1: Desktop, 2: Headless]
+ * [0: Unknown, 1: Desktop, 2: Headless, 3: Mobile]
  * @format int32
  */
-export type BakabaseModulesRemoteAccessAbstractionsModelsServerKind = 0 | 1 | 2;
+export type BakabaseModulesRemoteAccessAbstractionsModelsServerKind = 0 | 1 | 2 | 3;
 
 export interface BakabaseModulesSearchModelsDbResourceSearchDbModel {
   owner?: BakabaseAbstractionsModelsDomainResourceSearchOwner;
@@ -10496,6 +10518,17 @@ export interface BakabaseServiceComponentsDownloaderDownloadVerificationProblem 
   location: BakabaseModulesDownloaderCloudCloudVerificationLocation;
 }
 
+export interface BakabaseServiceComponentsFederationManagedLibraryCapabilities {
+  supportsEnhancer: boolean;
+  supportsBulkModification: boolean;
+  supportsWorkflow: boolean;
+  supportsSubscription: boolean;
+  supportsPathMarkConfig: boolean;
+  supportsTranscode: boolean;
+  supportsSummaryEdits: boolean;
+  supportsMediaManifest: boolean;
+}
+
 export interface BakabaseServiceComponentsFederationManagedLibraryInfo {
   serverId: string;
   name: string;
@@ -10503,6 +10536,9 @@ export interface BakabaseServiceComponentsFederationManagedLibraryInfo {
   /** @format int32 */
   contractVersion: number;
   summaryEditorVersion?: string;
+  /** [0: Unknown, 1: Desktop, 2: Headless, 3: Mobile] */
+  kind?: BakabaseModulesRemoteAccessAbstractionsModelsServerKind;
+  capabilities?: BakabaseServiceComponentsFederationManagedLibraryCapabilities;
 }
 
 export interface BakabaseServiceComponentsFederationManagedLibraryMappingTreeNode {
@@ -10540,6 +10576,9 @@ export interface BakabaseServiceComponentsFederationManagedLibrarySource {
   /** @format int32 */
   contractVersion: number;
   metadata?: BakabaseServiceComponentsFederationMetadataReplicasManagedMetadataStatus;
+  /** [0: Unknown, 1: Desktop, 2: Headless, 3: Mobile] */
+  kind?: BakabaseModulesRemoteAccessAbstractionsModelsServerKind;
+  capabilities?: BakabaseServiceComponentsFederationManagedLibraryCapabilities;
 }
 
 export interface BakabaseServiceComponentsFederationManagedLibrarySources {
@@ -11313,6 +11352,14 @@ export interface BakabaseServiceControllersPostParserPurchaseInput {
   maxTotalCost: number;
 }
 
+export interface BakabaseServiceControllersResourceArchiveUploadResultViewModel {
+  /** @format int32 */
+  resourceId: number;
+  savedPath: string;
+  /** @format int32 */
+  mediaLibraryId?: number;
+}
+
 export interface BakabaseServiceControllersResourceHealthScoreRowViewModel {
   /** @format int32 */
   profileId: number;
@@ -11684,6 +11731,22 @@ export interface BakabaseServiceModelsInputRemoteAccessPairWithCodeInputModel {
 
 export interface BakabaseServiceModelsInputRemoteAccessRequirePairingInputModel {
   require: boolean;
+}
+
+export interface BakabaseServiceModelsInputResourceConsumptionProgressInputModel {
+  itemKey?: string;
+  /** [1: Image, 2: Audio, 3: Video, 4: Text, 5: Application, 1000: Unknown] */
+  mediaType: BakabaseInsideWorldModelsConstantsMediaType;
+  /** @format double */
+  positionSeconds?: number;
+  /** @format double */
+  durationSeconds?: number;
+  /** @format int32 */
+  pageIndex?: number;
+  /** @format int32 */
+  totalPages?: number;
+  readingMode?: string;
+  completed: boolean;
 }
 
 export interface BakabaseServiceModelsInputResourceCoverSaveFromFileInputModel {
@@ -12553,6 +12616,10 @@ export interface BakabaseServiceModelsViewRemoteAccessIssuedPairingCodeViewModel
   code: string;
   /** @format date-time */
   expiresAt: string;
+  serverId?: string;
+  serverName?: string;
+  addresses: string[];
+  qrPayload?: string;
 }
 
 export interface BakabaseServiceModelsViewRemoteAccessPairingApprovalViewModel {
@@ -12607,9 +12674,11 @@ export interface BakabaseServiceModelsViewRemoteAccessServerInfoViewModel {
   /** [0: Disabled, 1: Enabled, 2: Unrestricted] */
   mode: BakabaseAbstractionsModelsDomainConstantsRemoteAccessMode;
   pairingSupported: boolean;
+  requirePairing: boolean;
+  passwordProtected: boolean;
   /** @format date-time */
   serverTime: string;
-  /** [0: Unknown, 1: Desktop, 2: Headless] */
+  /** [0: Unknown, 1: Desktop, 2: Headless, 3: Mobile] */
   kind?: BakabaseModulesRemoteAccessAbstractionsModelsServerKind;
   /** [0: Unknown, 1: Windows, 2: MacOS, 3: Linux, 4: Android, 5: IOS] */
   platform?: BakabaseModulesRemoteAccessAbstractionsModelsRemoteDevicePlatform;
@@ -12692,6 +12761,38 @@ export interface BakabaseServiceModelsViewResourceMaterializeResultViewModel {
   occupiedByResourceId?: number;
   occupiedByResourceName?: string;
   merged: boolean;
+}
+
+export interface BakabaseServiceModelsViewResourceMediaChapterViewModel {
+  title: string;
+  archivePath?: string;
+  pages: BakabaseServiceModelsViewResourceMediaItemViewModel[];
+}
+
+export interface BakabaseServiceModelsViewResourceMediaItemViewModel {
+  key: string;
+  displayName: string;
+  /** [1: Image, 2: Audio, 3: Video, 4: Text, 5: Application, 1000: Unknown] */
+  mediaType: BakabaseInsideWorldModelsConstantsMediaType;
+  /** [1: Manual, 2: FileSystem, 3: Steam, 4: DLsite, 5: ExHentai, 6: ExternalIdentity] */
+  origin: BakabaseAbstractionsModelsDomainConstantsDataOrigin;
+  isArchiveEntry: boolean;
+  seekable: boolean;
+  delivery: string;
+  /** @format int64 */
+  sizeBytes?: number;
+  subtitles: BakabaseServiceModelsViewResourceSubtitleViewModel[];
+}
+
+export interface BakabaseServiceModelsViewResourceMediaManifestViewModel {
+  /** @format int32 */
+  resourceId: number;
+  hasLocalPath: boolean;
+  imageChapters: BakabaseServiceModelsViewResourceMediaChapterViewModel[];
+  videos: BakabaseServiceModelsViewResourceMediaItemViewModel[];
+  audios: BakabaseServiceModelsViewResourceMediaItemViewModel[];
+  texts: BakabaseServiceModelsViewResourceMediaItemViewModel[];
+  others: BakabaseServiceModelsViewResourceMediaItemViewModel[];
 }
 
 export interface BakabaseServiceModelsViewResourceMoveContextViewModel {
@@ -12813,6 +12914,13 @@ export interface BakabaseServiceModelsViewResourceSearchViewModel {
   tags?: BakabaseAbstractionsModelsDomainConstantsResourceTag[];
 }
 
+export interface BakabaseServiceModelsViewResourceSubtitleViewModel {
+  key: string;
+  displayName: string;
+  languageHint?: string;
+  delivery: string;
+}
+
 export interface BakabaseServiceModelsViewResourceUsageViewModel {
   /** @format double */
   cpuPercent?: number;
@@ -12898,6 +13006,13 @@ export interface BootstrapModelsResponseModelsListResponse1BakabaseAbstractionsM
   code: number;
   message?: string;
   data?: BakabaseAbstractionsModelsDbPasswordDbModel[];
+}
+
+export interface BootstrapModelsResponseModelsListResponse1BakabaseAbstractionsModelsDbResourceConsumptionProgressDbModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseAbstractionsModelsDbResourceConsumptionProgressDbModel[];
 }
 
 export interface BootstrapModelsResponseModelsListResponse1BakabaseAbstractionsModelsDbResourceMoveRecordDbModel {
@@ -13871,6 +13986,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstract
   code: number;
   message?: string;
   data?: BakabaseAbstractionsModelsDbDLsiteWorkDbModel;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDbResourceConsumptionProgressDbModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseAbstractionsModelsDbResourceConsumptionProgressDbModel;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDbSteamAppDbModel {
@@ -15485,6 +15607,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceC
   data?: BakabaseServiceControllersPathMarkSyncStatusResponse;
 }
 
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceControllersResourceArchiveUploadResultViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseServiceControllersResourceArchiveUploadResultViewModel;
+}
+
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceControllersWorkflowArtifactDeliveryLayoutPreview {
   /** @format int32 */
   code: number;
@@ -15658,6 +15787,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceM
   code: number;
   message?: string;
   data?: BakabaseServiceModelsViewResourceMaterializeResultViewModel;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsViewResourceMediaManifestViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseServiceModelsViewResourceMediaManifestViewModel;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsViewResourceMoveContextViewModel {
@@ -21063,6 +21199,24 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      * No description
      *
      * @tags Resource
+     * @name GetResourceMediaManifest
+     * @request GET:/resource/{id}/media-manifest
+     */
+    getResourceMediaManifest: (id: number, params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsViewResourceMediaManifestViewModel,
+        any
+      >({
+        path: `/resource/${id}/media-manifest`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource
      * @name GetResourceEffectivePlayerOptions
      * @request GET:/resource/{id}/effective-player-options
      */
@@ -21868,6 +22022,46 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
     mergeResourcesUrl: () => {
       const baseUrl = this.baseUrl || "";
       let path = `/resource/merge`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Resource
+     * @name ArchiveUploadResource
+     * @request POST:/resource/archive-upload
+     */
+    archiveUploadResource: (
+      data: {
+        /** @format binary */
+        file?: File;
+        /** @format int32 */
+        mediaLibraryId?: number;
+        subFolder?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceControllersResourceArchiveUploadResultViewModel,
+        any
+      >({
+        path: `/resource/archive-upload`,
+        method: "POST",
+        body: data,
+        type: ContentType.FormData,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for archiveUploadResource
+     * @name archiveUploadResourceUrl
+     */
+    archiveUploadResourceUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/resource/archive-upload`;
 
       return baseUrl + path;
     },
@@ -41448,6 +41642,173 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 
       return baseUrl + path;
     },
+
+    /**
+     * No description
+     *
+     * @tags PlayHistory
+     * @name GetInProgressConsumption
+     * @request GET:/play-history/progress/in-progress
+     */
+    getInProgressConsumption: (
+      query?: {
+        /**
+         * @format int32
+         * @default 20
+         */
+        pageSize?: number;
+        /** @default false */
+        includeCompleted?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsListResponse1BakabaseAbstractionsModelsDbResourceConsumptionProgressDbModel,
+        any
+      >({
+        path: `/play-history/progress/in-progress`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getInProgressConsumption
+     * @name getInProgressConsumptionUrl
+     */
+    getInProgressConsumptionUrl: (query?: {
+        /**
+         * @format int32
+         * @default 20
+         */
+        pageSize?: number;
+        /** @default false */
+        includeCompleted?: boolean;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/play-history/progress/in-progress`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags PlayHistory
+     * @name GetConsumptionProgressByResources
+     * @request GET:/play-history/progress/by-resources
+     */
+    getConsumptionProgressByResources: (
+      query?: {
+        ids?: number[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsListResponse1BakabaseAbstractionsModelsDbResourceConsumptionProgressDbModel,
+        any
+      >({
+        path: `/play-history/progress/by-resources`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getConsumptionProgressByResources
+     * @name getConsumptionProgressByResourcesUrl
+     */
+    getConsumptionProgressByResourcesUrl: (query?: {
+        ids?: number[];
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/play-history/progress/by-resources`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags PlayHistory
+     * @name GetResourceConsumptionProgress
+     * @request GET:/play-history/progress/{resourceId}
+     */
+    getResourceConsumptionProgress: (resourceId: number, params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDbResourceConsumptionProgressDbModel,
+        any
+      >({
+        path: `/play-history/progress/${resourceId}`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags PlayHistory
+     * @name PutResourceConsumptionProgress
+     * @request PUT:/play-history/progress/{resourceId}
+     */
+    putResourceConsumptionProgress: (
+      resourceId: number,
+      data: BakabaseServiceModelsInputResourceConsumptionProgressInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDbResourceConsumptionProgressDbModel,
+        any
+      >({
+        path: `/play-history/progress/${resourceId}`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags PlayHistory
+     * @name DeleteResourceConsumptionProgress
+     * @request DELETE:/play-history/progress/{resourceId}
+     */
+    deleteResourceConsumptionProgress: (resourceId: number, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/play-history/progress/${resourceId}`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
   };
   playlist = {
     /**

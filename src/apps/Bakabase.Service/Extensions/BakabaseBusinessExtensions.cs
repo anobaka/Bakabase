@@ -145,6 +145,9 @@ namespace Bakabase.Service.Extensions
             services.AddScoped<FullMemoryCacheResourceService<BakabaseDbContext, ResourceCacheDbModel, int>>();
             services.AddScoped<FullMemoryCacheResourceService<BakabaseDbContext, PlayHistoryDbModel, int>>();
             services.AddScoped<IPlayHistoryService, PlayHistoryService>();
+            services.AddScoped<FullMemoryCacheResourceService<BakabaseDbContext, ResourceConsumptionProgressDbModel, int>>();
+            services.AddScoped<IResourceConsumptionProgressService, ResourceConsumptionProgressService>();
+            services.AddScoped<Bakabase.Service.Components.Playback.ResourceMediaManifestService>();
             services.AddScoped<FullMemoryCacheResourceService<BakabaseDbContext, PropertyValueScopePreferenceDbModel, int>>();
             services.AddScoped<IPropertyValueScopePreferenceService, PropertyValueScopePreferenceService>();
             services.AddScoped<FullMemoryCacheResourceService<BakabaseDbContext, ThirdPartyContentTrackerDbModel, int>>();

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/analytics.dart';
 import '../../core/connection.dart';
+import '../../design/baka_tokens.dart';
+import '../../design/baka_widgets.dart';
 import '../../l10n/app_localizations.dart';
 
 class UsageDataPage extends ConsumerStatefulWidget {
@@ -26,20 +28,30 @@ class _UsageDataPageState extends ConsumerState<UsageDataPage> {
 
   @override
   Widget build(BuildContext context) {
+    final t = BakaTokens.of(context);
     final l10n = AppLocalizations.of(context)!;
     final analytics = ref.watch(mobileAnalyticsProvider);
+
     return Scaffold(
+      backgroundColor: t.bg,
       appBar: AppBar(title: Text(l10n.usageDataTitle)),
       body: ListView(
+        padding: const EdgeInsets.all(16),
         children: [
-          SwitchListTile(
-            title: Text(l10n.usageDataTitle),
-            value: analytics.localEnabled,
-            onChanged: _saving ? null : _change,
+          BakaSurface(
+            child: SwitchListTile(
+              title: Text(
+                l10n.usageDataTitle,
+                style: TextStyle(color: t.ink, fontWeight: FontWeight.w600),
+              ),
+              value: analytics.localEnabled,
+              onChanged: _saving ? null : _change,
+            ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(l10n.usageDataDescription),
+          const SizedBox(height: 14),
+          Text(
+            l10n.usageDataDescription,
+            style: TextStyle(color: t.muted, fontSize: 13.5, height: 1.5),
           ),
         ],
       ),

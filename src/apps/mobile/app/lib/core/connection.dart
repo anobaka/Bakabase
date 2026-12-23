@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'api_client.dart';
 import 'analytics.dart';
+import 'api_client.dart';
 import 'credentials.dart';
 import 'models.dart';
+import 'pairing.dart';
+import 'pairing_qr.dart';
 import 'server_profiles.dart';
 
 /// Protocol versions this build of the app can talk to. Compared against the
@@ -32,44 +34,42 @@ class Connected extends ServerConnectionState {
 
   final BakabaseApiClient api;
   final ServerInfo server;
-
-  /// Kept from the handshake so pairing can be entered later without repeating it —
-  /// a device that pairs voluntarily is already connected and has nothing to re-ask.
   final Duration clockOffset;
 }
 
-/// Reached and understood, and this device is about to ask for a key.
-///
-/// A state rather than a failure: nothing is wrong. It carries what the pairing screen
-/// needs so that screen does not have to handshake again.
-///
-/// Two ways in, and [resumeTo] is what tells them apart. A server that refused this
-/// device has nothing to go back to but the picker, so it is null. A user who chose to
-/// pair from a working connection can change their mind, and that connection is still
-/// good — throwing it away to make them find the server again would be a punishment
-/// for looking.
+/// Server has 2.5 instance access password enabled and this device is unpaired.
+/// User can either enter the instance password or pair this device (paired
+/// devices automatically bypass instance password lock).
+class NeedsPassword extends ServerConnectionState {
+  const NeedsPassword(this.baseUrl, this.server, this.clockOffset);
+
+  final String baseUrl;
+  final ServerInfo server;
+  final Duration clockOffset;
+}
+
+/// Reached and understood, and this device is about to ask for a pairing key.
 class NeedsPairing extends ServerConnectionState {
   const NeedsPairing(
     this.baseUrl,
     this.server,
     this.clockOffset, {
     this.resumeTo,
+    this.initialCode,
   });
 
   final String baseUrl;
   final ServerInfo server;
-
-  /// Measured during the handshake that discovered the need to pair, so the very
-  /// first signed request is already on the server's clock.
   final Duration clockOffset;
 
   /// Where backing out lands. Null when this device cannot use the server at all
   /// without pairing.
   final Connected? resumeTo;
+
+  /// Optional prefilled 6-digit code (e.g., from a QR payload).
+  final String? initialCode;
 }
 
-/// Why a connect attempt failed — as data, so the UI layer owns the wording
-/// (and its translation).
 enum ConnectionFailureKind { network, protocolTooNew, protocolTooOld }
 
 class ConnectionFailed extends ServerConnectionState {
@@ -77,9 +77,6 @@ class ConnectionFailed extends ServerConnectionState {
 
   final String baseUrl;
   final ConnectionFailureKind kind;
-
-  /// The raw error message for [ConnectionFailureKind.network]; the server's
-  /// protocol version for the protocol kinds.
   final String detail;
   final RemoteAccessDenial? denial;
 }
@@ -88,14 +85,18 @@ class ConnectionController extends Notifier<ServerConnectionState> {
   final ServerProfileStore _profiles = ServerProfileStore();
   final CredentialStore _credentials = CredentialStore();
   int _analyticsRequest = 0;
+  int _recoveryAttempts = 0;
+
+  static const int _maxRecoveryAttempts = 2;
+
+  @override
+  ServerConnectionState build() => const Disconnected();
 
   void suspendAnalytics() {
     _analyticsRequest++;
     ref.read(mobileAnalyticsProvider).clearContext();
   }
 
-  /// Refresh on connect, foreground resume and periodically. Unknown/old server
-  /// configuration never permits capture, and a stale response cannot re-enable it.
   Future<void> refreshAnalytics({
     bool newSession = false,
     bool connected = false,
@@ -129,61 +130,111 @@ class ConnectionController extends Notifier<ServerConnectionState> {
         });
       }
     } on Object {
-      // Old servers and refused/offline config simply leave capture disabled.
+      // Old servers and refused/offline config leave capture disabled.
     }
   }
 
-  /// How many times a denial has been recovered from without the user asking for
-  /// anything in between. A phone whose clock is genuinely wrong would otherwise
-  /// re-handshake on every refused request forever; two attempts is enough to absorb
-  /// a drift the handshake can actually fix.
-  int _recoveryAttempts = 0;
-
-  static const int _maxRecoveryAttempts = 2;
-
-  @override
-  ServerConnectionState build() => const Disconnected();
-
-  /// Reconnects to the most recently used server, if there is one.
-  ///
-  /// Called once at startup. Someone who uses one server — which is nearly everyone —
-  /// should not have to pick it out of a list every time they open the app. It gives
-  /// up quietly when there is nothing remembered, and a server that has moved or gone
-  /// away simply surfaces its failure on the picker, which is where they would have
-  /// landed anyway.
   Future<void> resumeLastServer() async {
-    if (state is! Disconnected) {
-      return;
-    }
-
+    if (state is! Disconnected) return;
     final profiles = await _profiles.load();
-
-    if (profiles.isEmpty || state is! Disconnected) {
-      return;
-    }
-
+    if (profiles.isEmpty || state is! Disconnected) return;
     await connect(profiles.first.baseUrl);
   }
 
-  /// The whole connect handshake: reach the server, learn who it is, check
-  /// protocol compatibility, remember it on success.
-  Future<void> connect(String baseUrl, {bool userInitiated = true}) async {
+  /// Connects and immediately pairs using a scanned/pasted QR URI payload.
+  /// Tries each candidate URL in order until one responds to `server-info`.
+  Future<PairingOutcome> connectWithQrPayload(
+    PairingQrPayload qr,
+    String deviceName,
+  ) async {
+    suspendAnalytics();
+    _recoveryAttempts = 0;
+
+    for (final candidateUrl in qr.urls) {
+      state = Connecting(candidateUrl);
+      final sentAt = DateTime.now().toUtc();
+      ServerInfo info;
+      try {
+        info = await BakabaseApiClient(candidateUrl).serverInfo();
+      } on ApiException {
+        continue;
+      }
+
+      if (qr.serverId != null && info.id != qr.serverId) {
+        continue;
+      }
+
+      if (info.protocolVersion > maxSupportedProtocol) {
+        state = ConnectionFailed(
+          candidateUrl,
+          ConnectionFailureKind.protocolTooNew,
+          '${info.protocolVersion}',
+        );
+        return PairingOutcome.unsupported;
+      }
+      if (info.protocolVersion < minSupportedProtocol) {
+        state = ConnectionFailed(
+          candidateUrl,
+          ConnectionFailureKind.protocolTooOld,
+          '${info.protocolVersion}',
+        );
+        return PairingOutcome.unsupported;
+      }
+
+      final offset = _measureOffset(info.serverTime, sentAt);
+      final pairing = PairingService(candidateUrl);
+      final result = await pairing.pairWithCode(qr.code, deviceName);
+
+      if (result.outcome == PairingOutcome.paired &&
+          result.credentials != null) {
+        await completePairing(
+          candidateUrl,
+          info,
+          offset,
+          result.credentials!,
+          method: 'code',
+        );
+        return PairingOutcome.paired;
+      }
+
+      // Reached the right server but the QR code expired/was rejected -> open PairPage.
+      state = NeedsPairing(
+        candidateUrl,
+        info,
+        offset,
+        initialCode: qr.code,
+      );
+      return result.outcome;
+    }
+
+    state = ConnectionFailed(
+      qr.urls.first,
+      ConnectionFailureKind.network,
+      'Could not reach any address from QR code.',
+    );
+    return PairingOutcome.unreachable;
+  }
+
+  Future<void> connect(
+    String baseUrl, {
+    bool userInitiated = true,
+    String? accessSessionCookie,
+  }) async {
     suspendAnalytics();
     if (userInitiated) {
       _recoveryAttempts = 0;
     }
 
-    state = Connecting(baseUrl);
+    final normalized = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
+    state = Connecting(normalized);
 
-    // The handshake is unsigned: server-info is reachable without a key, which is
-    // what lets a device learn who it is talking to before deciding whether to pair.
     final sentAt = DateTime.now().toUtc();
     final ServerInfo info;
     try {
-      info = await BakabaseApiClient(baseUrl).serverInfo();
+      info = await BakabaseApiClient(normalized).serverInfo();
     } on ApiException catch (e) {
       state = ConnectionFailed(
-        baseUrl,
+        normalized,
         ConnectionFailureKind.network,
         e.message,
         denial: e.denial,
@@ -193,7 +244,7 @@ class ConnectionController extends Notifier<ServerConnectionState> {
 
     if (info.protocolVersion > maxSupportedProtocol) {
       state = ConnectionFailed(
-        baseUrl,
+        normalized,
         ConnectionFailureKind.protocolTooNew,
         '${info.protocolVersion}',
       );
@@ -201,7 +252,7 @@ class ConnectionController extends Notifier<ServerConnectionState> {
     }
     if (info.protocolVersion < minSupportedProtocol) {
       state = ConnectionFailed(
-        baseUrl,
+        normalized,
         ConnectionFailureKind.protocolTooOld,
         '${info.protocolVersion}',
       );
@@ -215,29 +266,43 @@ class ConnectionController extends Notifier<ServerConnectionState> {
       ServerProfile(
         id: info.id,
         name: info.name,
-        baseUrl: baseUrl,
+        baseUrl: normalized,
         lastConnectedAt: DateTime.now(),
         paired: credentials != null,
       ),
     );
 
     final api = BakabaseApiClient(
-      baseUrl,
+      normalized,
       credentials: credentials,
       clockOffset: offset,
+      accessSessionCookie: accessSessionCookie,
       onDenied: _onDenied,
     );
 
-    // Unpaired is fine on a server that does not require pairing — most of them, since
-    // the switch is off by default. So rather than guessing from flags, ask for
-    // something real and let the gate answer; only an Unauthenticated refusal means
-    // this device actually has to pair.
-    if (credentials == null && info.pairingSupported) {
+    // Unpaired devices on a password-protected or pairing-required server probe
+    // a real endpoint so we route cleanly to NeedsPassword or NeedsPairing.
+    if (credentials == null) {
+      if (info.requirePairing && !info.isUnrestricted && info.pairingSupported) {
+        state = NeedsPairing(normalized, info, offset);
+        return;
+      }
+
+      if (info.passwordProtected && accessSessionCookie == null) {
+        state = NeedsPassword(normalized, info, offset);
+        return;
+      }
+
       try {
         await api.mediaLibraries();
       } on ApiException catch (e) {
-        if (e.denial == RemoteAccessDenial.unauthenticated) {
-          state = NeedsPairing(baseUrl, info, offset);
+        if (e.denial == RemoteAccessDenial.passwordRequired) {
+          state = NeedsPassword(normalized, info, offset);
+          return;
+        }
+        if (e.denial == RemoteAccessDenial.unauthenticated &&
+            info.pairingSupported) {
+          state = NeedsPairing(normalized, info, offset);
           return;
         }
       }
@@ -247,25 +312,67 @@ class ConnectionController extends Notifier<ServerConnectionState> {
     unawaited(refreshAnalytics(newSession: true, connected: true));
   }
 
-  /// Enters pairing because the user asked to, not because the server refused.
-  ///
-  /// The refusal route only fires on a server with RequirePairing switched on, which
-  /// is off by default — so without this a phone stays anonymous forever on the
-  /// servers most people run, while the desktop client pairs on first sight. Pairing
-  /// is also what unlocks the device list and the paths outside the libraries, and
-  /// neither of those announces itself by failing.
+  /// Unlocks a 2.5 password-protected server from [NeedsPassword].
+  Future<void> unlockWithPassword(String password) async {
+    final current = state;
+    if (current is! NeedsPassword) return;
+
+    final api = BakabaseApiClient(
+      current.baseUrl,
+      clockOffset: current.clockOffset,
+      onDenied: _onDenied,
+    );
+    final cookie = await api.unlockPassword(password);
+
+    // Check if pairing is also required after unlocking the instance password.
+    try {
+      await api.mediaLibraries();
+    } on ApiException catch (e) {
+      if (e.denial == RemoteAccessDenial.unauthenticated &&
+          current.server.pairingSupported) {
+        state = NeedsPairing(
+          current.baseUrl,
+          current.server,
+          current.clockOffset,
+        );
+        return;
+      }
+      rethrow;
+    }
+
+    state = Connected(
+      BakabaseApiClient(
+        current.baseUrl,
+        clockOffset: current.clockOffset,
+        accessSessionCookie: cookie,
+        onDenied: _onDenied,
+      ),
+      current.server,
+      clockOffset: current.clockOffset,
+    );
+    unawaited(refreshAnalytics(newSession: true, connected: true));
+  }
+
   void startPairing() {
-    if (state case final Connected current) {
-      state = NeedsPairing(
-        current.api.baseUrl,
-        current.server,
-        current.clockOffset,
-        resumeTo: current,
-      );
+    switch (state) {
+      case final Connected current:
+        state = NeedsPairing(
+          current.api.baseUrl,
+          current.server,
+          current.clockOffset,
+          resumeTo: current,
+        );
+      case final NeedsPassword locked:
+        state = NeedsPairing(
+          locked.baseUrl,
+          locked.server,
+          locked.clockOffset,
+        );
+      default:
+        return;
     }
   }
 
-  /// Backs out of pairing, to wherever there is to back out to.
   void cancelPairing() {
     if (state case NeedsPairing(resumeTo: final resume)) {
       if (resume == null) suspendAnalytics();
@@ -273,7 +380,13 @@ class ConnectionController extends Notifier<ServerConnectionState> {
     }
   }
 
-  /// Stores the credentials a pairing produced and connects with them.
+  void cancelPassword() {
+    if (state is NeedsPassword) {
+      suspendAnalytics();
+      state = const Disconnected();
+    }
+  }
+
   Future<void> completePairing(
     String baseUrl,
     ServerInfo server,
@@ -283,7 +396,15 @@ class ConnectionController extends Notifier<ServerConnectionState> {
   }) async {
     suspendAnalytics();
     await _credentials.write(server.id, credentials);
-    await _profiles.setPaired(server.id, true);
+    await _profiles.save(
+      ServerProfile(
+        id: server.id,
+        name: server.name,
+        baseUrl: baseUrl,
+        lastConnectedAt: DateTime.now(),
+        paired: true,
+      ),
+    );
     _recoveryAttempts = 0;
 
     state = Connected(
@@ -305,22 +426,10 @@ class ConnectionController extends Notifier<ServerConnectionState> {
     );
   }
 
-  /// Reacts to the two refusals that mean this device's credentials stopped working.
-  ///
-  /// They look alike from a request's point of view and need opposite fixes, which is
-  /// why the server distinguishes them and why this does too. A revoked device has to
-  /// pair again — its key is gone from the server and every further request it signs
-  /// can only be refused. An expired signature is not a pairing problem at all: the
-  /// clock drifted, and re-running the handshake re-measures the offset. Telling
-  /// someone their pairing broke when their clock is off sends them to the wrong fix.
-  ///
-  /// Without this, a phone holding a dead key sat in [Connected] showing a raw English
-  /// refusal in the middle of the library, with nothing to tap.
   void _onDenied(RemoteAccessDenial denial) {
     if (_recoveryAttempts >= _maxRecoveryAttempts || state is! Connected) {
       return;
     }
-
     _recoveryAttempts++;
     unawaited(_recover(denial));
   }
@@ -331,10 +440,8 @@ class ConnectionController extends Notifier<ServerConnectionState> {
         case RemoteAccessDenial.deviceRevoked:
           await _credentials.delete(current.server.id);
           await _profiles.setPaired(current.server.id, false);
-
-          if (state case Connected(
-            server: final s,
-          ) when s.id == current.server.id) {
+          if (state case Connected(server: final s)
+              when s.id == current.server.id) {
             suspendAnalytics();
             state = NeedsPairing(
               current.api.baseUrl,
@@ -342,6 +449,13 @@ class ConnectionController extends Notifier<ServerConnectionState> {
               current.clockOffset,
             );
           }
+        case RemoteAccessDenial.passwordRequired:
+          suspendAnalytics();
+          state = NeedsPassword(
+            current.api.baseUrl,
+            current.server,
+            current.clockOffset,
+          );
         case RemoteAccessDenial.signatureExpired:
           await connect(current.api.baseUrl, userInitiated: false);
         default:
@@ -350,35 +464,19 @@ class ConnectionController extends Notifier<ServerConnectionState> {
     }
   }
 
-  /// Forgets a server, and its key with it — leaving the key behind would strand a
-  /// secret in the keystore for a server the user meant to be rid of.
   Future<void> forget(String serverId) async {
     await _credentials.delete(serverId);
     await _profiles.remove(serverId);
-
     if (state case Connected(server: final s) when s.id == serverId) {
       suspendAnalytics();
       state = const Disconnected();
     }
   }
 
-  /// How far this device's clock sits from the server's.
-  ///
-  /// Half the round trip is charged to the outbound leg, which is the usual
-  /// approximation and is far below the five minutes of skew the server allows. Zero
-  /// when the server did not report a time — an older one — which leaves this device
-  /// signing with its own clock, exactly as it would have before.
   static Duration _measureOffset(DateTime? serverTime, DateTime sentAt) {
-    if (serverTime == null) {
-      return Duration.zero;
-    }
-
+    if (serverTime == null) return Duration.zero;
     final roundTrip = DateTime.now().toUtc().difference(sentAt);
-
-    if (roundTrip.isNegative) {
-      return Duration.zero;
-    }
-
+    if (roundTrip.isNegative) return Duration.zero;
     return serverTime.difference(sentAt.add(roundTrip ~/ 2));
   }
 
@@ -394,8 +492,6 @@ final connectionProvider =
     );
 
 final serverProfilesProvider = FutureProvider<List<ServerProfile>>((ref) {
-  // Re-reads whenever the connection changes, so a fresh connect reorders the
-  // remembered list.
   ref.watch(connectionProvider);
   return ServerProfileStore().load();
 });

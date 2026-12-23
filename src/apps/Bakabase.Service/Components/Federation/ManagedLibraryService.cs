@@ -14,21 +14,55 @@ using Bakabase.Service.Components.Federation.MetadataReplicas;
 
 namespace Bakabase.Service.Components.Federation;
 
+/// <summary>
+/// Declared management capabilities of a peer node. Older peers omit this field and are treated as
+/// full-featured desktop/server hosts; mobile peers advertise a lightweight subset so management UIs
+/// hide unsupported desktop-only controls (enhancers, bulk modification, workflows, subscriptions, transcoding).
+/// </summary>
+public sealed record ManagedLibraryCapabilities(
+    bool SupportsEnhancer = true,
+    bool SupportsBulkModification = true,
+    bool SupportsWorkflow = true,
+    bool SupportsSubscription = true,
+    bool SupportsPathMarkConfig = true,
+    bool SupportsTranscode = true,
+    bool SupportsSummaryEdits = true,
+    bool SupportsMediaManifest = true)
+{
+    public static ManagedLibraryCapabilities Full { get; } = new();
+
+    public static ManagedLibraryCapabilities MobileDefault { get; } = new(
+        SupportsEnhancer: false,
+        SupportsBulkModification: false,
+        SupportsWorkflow: false,
+        SupportsSubscription: false,
+        SupportsPathMarkConfig: false,
+        SupportsTranscode: false,
+        SupportsSummaryEdits: false,
+        SupportsMediaManifest: true);
+
+    public static ManagedLibraryCapabilities ForKind(ServerKind? kind) =>
+        kind == ServerKind.Mobile ? MobileDefault : Full;
+}
+
 public sealed record ManagedLibraryInfo(string ServerId, string Name, string LibraryEpoch, int ContractVersion = 1,
-    string? SummaryEditorVersion = null);
+    string? SummaryEditorVersion = null, ServerKind? Kind = null, ManagedLibraryCapabilities? Capabilities = null);
 public sealed record ManagedLibrarySource(string ServerId, string? Name, string? LibraryEpoch, bool IsLocal,
     bool Available, string? ErrorCode = null, string? Error = null, int ContractVersion = 1,
-    ManagedMetadataStatus? Metadata = null);
+    ManagedMetadataStatus? Metadata = null, ServerKind? Kind = null, ManagedLibraryCapabilities? Capabilities = null);
 public sealed record ManagedLibrarySources(IReadOnlyList<ManagedLibrarySource> Sources);
 
 /// <summary>Every local metadata read and live mutation remains bound to its owner and library incarnation.</summary>
 public sealed class ManagedLibraryService(IManagedServerService managed, INodeIdentityProvider identity,
-    MetadataReplicaCoordinator? replicas = null, ManagedMetadataReader? metadataReader = null)
+    MetadataReplicaCoordinator? replicas = null, ManagedMetadataReader? metadataReader = null,
+    IServerSelfDescription? selfDescription = null)
 {
     public async Task<ManagedLibraryInfo> InfoAsync(CancellationToken ct)
     {
         var self = await identity.GetAsync(ct);
-        return new ManagedLibraryInfo(self.NodeId, self.Name, self.LibraryEpoch);
+        var kind = selfDescription?.Kind;
+        return new ManagedLibraryInfo(self.NodeId, self.Name, self.LibraryEpoch,
+            Kind: kind, Capabilities: ManagedLibraryCapabilities.ForKind(kind));
     }
 
     public async Task<ManagedLibrarySources> SourcesAsync(CancellationToken ct)
@@ -39,14 +73,14 @@ public sealed class ManagedLibraryService(IManagedServerService managed, INodeId
         {
             var statuses = (await replicas.StatusAsync(ct)).ToDictionary(s => s.Identity.ServerId);
             return new ManagedLibrarySources(new[] {new ManagedLibrarySource(self.ServerId, self.Name,
-                self.LibraryEpoch, true, true)}.Concat(connections.Servers.Select(server =>
+                self.LibraryEpoch, true, true, Kind: self.Kind, Capabilities: self.Capabilities)}.Concat(connections.Servers.Select(server =>
             {
                 statuses.TryGetValue(server.ServerId, out var status);
                 var available = status?.Denied != true && status?.Sync.IsOffline != true &&
                     server.State is not (ManagedServerState.Offline or ManagedServerState.Revoked or ManagedServerState.WrongServer);
                 return new ManagedLibrarySource(server.ServerId, status?.Name ?? server.Name,
                     status?.Identity.LibraryEpoch, false, available, status?.Sync.ErrorCode, status?.Sync.Error,
-                    Metadata: status);
+                    Metadata: status, Kind: server.Kind, Capabilities: ManagedLibraryCapabilities.ForKind(server.Kind));
             })).ToArray());
         }
         using var limit = new SemaphoreSlim(4);
@@ -56,16 +90,19 @@ public sealed class ManagedLibraryService(IManagedServerService managed, INodeId
             try
             {
                 var info = await RemoteInfoAsync(server.ServerId, ct);
-                return new ManagedLibrarySource(info.ServerId, info.Name, info.LibraryEpoch, false, true);
+                var kind = info.Kind ?? server.Kind;
+                return new ManagedLibrarySource(info.ServerId, info.Name, info.LibraryEpoch, false, true,
+                    Kind: kind, Capabilities: info.Capabilities ?? ManagedLibraryCapabilities.ForKind(kind));
             }
             catch (FederationAccessException ex)
             {
-                return new ManagedLibrarySource(server.ServerId, server.Name, null, false, false, ex.ErrorCode, ex.Message);
+                return new ManagedLibrarySource(server.ServerId, server.Name, null, false, false, ex.ErrorCode, ex.Message,
+                    Kind: server.Kind, Capabilities: ManagedLibraryCapabilities.ForKind(server.Kind));
             }
             finally { limit.Release(); }
         }));
         return new ManagedLibrarySources(new[] {new ManagedLibrarySource(self.ServerId, self.Name,
-            self.LibraryEpoch, true, true)}.Concat(remote).ToArray());
+            self.LibraryEpoch, true, true, Kind: self.Kind, Capabilities: self.Capabilities)}.Concat(remote).ToArray());
     }
 
     public async Task<ManagedServerResponse> ExecuteAsync(string serverId, ManagedLibraryRequest request, CancellationToken ct)

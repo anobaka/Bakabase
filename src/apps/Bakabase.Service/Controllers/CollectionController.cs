@@ -16,6 +16,7 @@ using Bootstrap.Models.ResponseModels;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
 using Bakabase.Service.Components.Federation;
+using Bakabase.Service.Components.RemoteAccess;
 
 namespace Bakabase.Service.Controllers;
 
@@ -28,11 +29,13 @@ public class CollectionController(
 {
     [HttpGet]
     [SwaggerOperation(OperationId = "GetAllCollections")]
+    [RemoteAccessible]
     public async Task<ListResponse<ResourceCollection>> GetAll([FromQuery] bool withProgress = true) =>
         new(await service.GetAll(withProgress));
 
     [HttpGet("{id:int}")]
     [SwaggerOperation(OperationId = "GetCollection")]
+    [RemoteAccessible]
     public async Task<SingletonResponse<ResourceCollection?>> Get(int id) =>
         new(await service.Get(id, true));
 
@@ -73,6 +76,7 @@ public class CollectionController(
     /// </summary>
     [HttpGet("{id:int}/members")]
     [SwaggerOperation(OperationId = "SearchCollectionMembers")]
+    [RemoteAccessible]
     public async Task<SingletonResponse<CollectionMemberPage>> SearchMembers(int id,
         [FromQuery] CollectionMemberFilter filter = CollectionMemberFilter.All,
         [FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 60) =>
@@ -81,6 +85,7 @@ public class CollectionController(
     /// <summary>Every membership with its state, for the grid's chips and right-click actions.</summary>
     [HttpGet("{id:int}/memberships")]
     [SwaggerOperation(OperationId = "GetCollectionMemberships")]
+    [RemoteAccessible]
     public async Task<ListResponse<CollectionMember>> GetMemberships(int id, [FromQuery] int[]? resourceIds = null)
     {
         if (resourceIds is {Length: > 0})
@@ -244,12 +249,14 @@ public class CollectionController(
 
     [HttpGet("{id:int}/progress")]
     [SwaggerOperation(OperationId = "GetCollectionProgress")]
+    [RemoteAccessible]
     public async Task<SingletonResponse<CollectionProgress>> GetProgress(int id) =>
         new(await service.GetProgress(id));
 
     /// <summary>Which collections these resources are in — one call for a whole page of cards.</summary>
     [HttpGet("~/resource/collections")]
     [SwaggerOperation(OperationId = "GetCollectionIdsByResourceIds")]
+    [RemoteAccessible]
     public async Task<SingletonResponse<Dictionary<int, List<int>>>> GetByResourceIds(
         [FromQuery] int[] resourceIds, [FromServices] ICollectionResourceMappingService mappings) =>
         new(await mappings.GetCollectionIdsByResourceIds(resourceIds));

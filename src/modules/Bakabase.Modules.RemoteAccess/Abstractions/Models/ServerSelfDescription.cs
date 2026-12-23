@@ -14,7 +14,10 @@ public enum ServerKind
     Desktop = 1,
 
     /// <summary>A server with no window of its own — Docker, a NAS or direct hosting — which can manage paired devices.</summary>
-    Headless = 2
+    Headless = 2,
+
+    /// <summary>A mobile Bakabase node (Android or iOS) managing local media and sharing over LAN on demand.</summary>
+    Mobile = 3
 }
 
 /// <summary>What this install says it is, beyond who it is.</summary>
@@ -60,6 +63,7 @@ public static class ServerSelfDescriptionWords
     {
         ServerKind.Desktop => "desktop",
         ServerKind.Headless => "headless",
+        ServerKind.Mobile => "mobile",
         _ => null
     };
 
@@ -77,6 +81,7 @@ public static class ServerSelfDescriptionWords
     {
         "desktop" => ServerKind.Desktop,
         "headless" => ServerKind.Headless,
+        "mobile" => ServerKind.Mobile,
         _ => null
     };
 
@@ -95,7 +100,7 @@ public static class ServerSelfDescriptionWords
     /// nothing rather than as a value that means something else.
     /// </summary>
     public static ServerKind? Known(ServerKind? kind) =>
-        kind is ServerKind.Desktop or ServerKind.Headless ? kind : null;
+        kind is ServerKind.Desktop or ServerKind.Headless or ServerKind.Mobile ? kind : null;
 
     public static RemoteDevicePlatform? Known(RemoteDevicePlatform? platform) =>
         platform is { } value && value != RemoteDevicePlatform.Unknown && Enum.IsDefined(value) ? value : null;

@@ -44,6 +44,7 @@
   "sortPlayedAt": "最近播放",
   "sortFileModifyDt": "文件修改时间",
   "sortFilename": "文件名",
+  "sortLikeCount": "最多喜欢",
   "ascending": "升序 ↑",
   "descending": "降序 ↓",
   "playHistoryTooltip": "播放历史",
@@ -98,6 +99,8 @@
   "denialSignatureExpired": "此手机的时钟不准，服务端拒绝了请求。请校正日期与时间后重试。",
   "denialDeviceRevoked": "此设备已被该服务端解除配对，请重新配对。",
   "denialRunsOnUserMachine": "该操作发生在存放文件的机器上，无法从这里执行。",
+  "denialPasswordRequired": "该服务端已开启访问密码保护。",
+  "denialHostOnly": "请先配对此设备以使用该操作。",
   "cancel": "取消",
   "save": "保存",
   "retry": "重试",
@@ -163,5 +166,291 @@
     }
   },
   "forgetServerBody": "会把该服务器从列表中移除。如果本设备与它配对过，密钥也会一并删除，再次配对需要新的配对码或批准。",
-  "forgetServerConfirm": "忘记"
+  "forgetServerConfirm": "忘记",
+  "tabOverview": "概览",
+  "tabResources": "资源",
+  "tabCollections": "合集与列表",
+  "tabDevices": "设备与设置",
+  "onboardingHeadline": "口袋里的 Bakabase",
+  "onboardingSubtitle": "直连 PC 或 NAS 上的媒体库，随时随地流畅看番、看漫画、打分与收藏，无需转码。",
+  "onboardingConnectCta": "连接 PC / NAS",
+  "onboardingExploreLater": "先逛逛再说",
+  "notConnectedTitle": "尚未连接服务器",
+  "notConnectedSubtitle": "扫描 Bakabase 配对二维码，或选择局域网中的服务器即可开始浏览。",
+  "scanQrCode": "扫码配对",
+  "pasteQrLink": "粘贴配对链接",
+  "qrInvalidPayload": "不是有效的 Bakabase 配对二维码。",
+  "passwordUnlockTitle": "解锁服务器",
+  "passwordUnlockSubtitle": "请输入 {name} 设置的访问密码，或直接配对此设备以跳过密码验证。",
+  "@passwordUnlockSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "passwordFieldLabel": "访问密码",
+  "passwordUnlockSubmit": "解锁",
+  "passwordIncorrect": "密码错误，请重试。",
+  "passwordTooManyAttempts": "尝试次数过多，请稍后再试。",
+  "pairInsteadAction": "改为配对此设备",
+  "continueSectionTitle": "继续观看 / 阅读",
+  "savedSearchesTitle": "已保存搜索",
+  "librariesTitle": "媒体库",
+  "seeAll": "全部",
+  "notificationsTitle": "通知中心",
+  "notificationsEmpty": "暂无未读通知。",
+  "markAllRead": "全部已读",
+  "statsResources": "资源总数",
+  "statsCollections": "合集",
+  "statsAddedWeek": "本周新增",
+  "filterTitle": "筛选",
+  "filterReset": "重置",
+  "filterApply": "应用",
+  "filterLikedOnly": "仅看已喜欢",
+  "filterUnplayedOnly": "仅看未播放",
+  "filterMinRating": "最低评分",
+  "filterAnyRating": "不限",
+  "filterTags": "属性与标签",
+  "randomPickTooltip": "随机抽一个",
+  "randomPickTitle": "随机推荐",
+  "randomPickEmpty": "没有找到可播放的资源。",
+  "randomPickOpen": "查看详情",
+  "randomPickPlay": "立即播放",
+  "randomPickAnother": "换一个",
+  "emptyResourcesTitle": "没有找到匹配的资源",
+  "emptyResourcesSubtitle": "试试清空搜索关键词或筛选条件。",
+  "clearFilters": "清空筛选",
+  "densityCompact": "紧凑",
+  "densityStandard": "标准",
+  "densityComfortable": "舒适",
+  "coverPickerTitle": "选择封面",
+  "coverUpdated": "封面已更新",
+  "pinAction": "置顶",
+  "unpinAction": "取消置顶",
+  "markUnplayedAction": "标为未播",
+  "ratingClear": "清除",
+  "translateAction": "AI 翻译",
+  "translatingLabel": "翻译中…",
+  "showOriginal": "查看原文",
+  "showTranslation": "查看译文",
+  "introductionTitle": "简介",
+  "readMore": "展开全部",
+  "showLess": "收起",
+  "propertiesTitle": "属性",
+  "editPropertyTitle": "编辑 {name}",
+  "@editPropertyTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "hierarchyParent": "父级资源",
+  "hierarchyChildren": "共 {count} 个子资源",
+  "@hierarchyChildren": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sourceLinksTitle": "来源链接",
+  "chaptersTitle": "阅读",
+  "videosTitle": "视频",
+  "audiosTitle": "音频",
+  "subtitlesBadge": "{count} 字幕",
+  "@subtitlesBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rememberDefaultPlayer": "设为默认播放器",
+  "resumeFromLabel": "续播 {position}",
+  "@resumeFromLabel": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "readerModeLtr": "从左到右",
+  "readerModeRtl": "从右到左",
+  "readerModeWebtoon": "竖向长图",
+  "playerSpeed": "倍速",
+  "playerSubtitles": "字幕",
+  "playerSubtitlesOff": "关闭",
+  "playerAudioTrack": "音轨",
+  "playerErrorTitle": "播放失败",
+  "playerTryExternal": "改用外部播放器",
+  "segmentPlaylists": "播放列表",
+  "segmentCollections": "合集",
+  "segmentHistory": "历史",
+  "playlistsEmpty": "还没有播放列表。",
+  "createPlaylist": "新建播放列表",
+  "playlistNameLabel": "播放列表名称",
+  "playlistItemsCount": "{count} 项",
+  "@playlistItemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "collectionsEmpty": "还没有合集。",
+  "collectionFilterAll": "全部",
+  "collectionFilterOwned": "已拥有",
+  "collectionFilterMissing": "缺失",
+  "collectionOwnedRatio": "已收 {owned}/{total}",
+  "@collectionOwnedRatio": {
+    "placeholders": {
+      "owned": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "historyEmpty": "还没有播放记录。",
+  "settingsSectionConnection": "已连接服务器",
+  "settingsSectionPreferences": "偏好设置",
+  "settingsTheme": "外观主题",
+  "themeDark": "暗黑 (021-A)",
+  "themeLight": "浅色",
+  "themeSystem": "跟随系统",
+  "settingsGridDensity": "卡片密度",
+  "settingsLanguage": "界面语言",
+  "languageSystem": "跟随系统",
+  "settingsDefaultPlayer": "默认播放器",
+  "settingsLocalNodeTitle": "本机媒体库（手机节点）",
+  "settingsLocalNodeBadge": "Phase 2 即将上线",
+  "settingsLocalNodeDesc": "直接管理手机内的本地文件，并与 PC / NAS 节点双向配对同步。",
+  "disconnectAction": "断开连接",
+  "pairedBadge": "已配对",
+  "unpairedBadge": "局域网访客",
+  "unrestrictedBadge": "无限制模式",
+  "nodeThisDevice": "本机",
+  "nodeSwitchSheetTitle": "切换资料库节点",
+  "nodeLocalOfflineReady": "本机存储 · 离线可用",
+  "nodeActiveBadge": "当前",
+  "onboardingManageLocalCta": "管理手机本地文件",
+  "localNodeManagerTitle": "本机资料库管理",
+  "localIdentitySection": "本机节点身份",
+  "localJournalStatus": "变更 #{revision} · 目录 #{catalog}",
+  "@localJournalStatus": {
+    "placeholders": {
+      "revision": { "type": "int" },
+      "catalog": { "type": "int" }
+    }
+  },
+  "localImportFilesAction": "导入文件 / CBZ 漫画",
+  "localAddFolderAction": "添加目录规则 (PathMark)",
+  "localCreateLibrary": "新建媒体库",
+  "localLibraryNameLabel": "媒体库名称",
+  "localPathMarksSection": "路径标记 (PathMark)",
+  "localPathMarksEmpty": "添加本机文件夹后，即可自动收录视频、漫画 (.cbz/.zip) 与音频，离线可用。",
+  "localPathInputLabel": "目录路径",
+  "localPathMarkLayer": "收录方式",
+  "localLayerChildren": "按子文件/子目录",
+  "localLayerFiles": "递归所有媒体文件",
+  "localLayerSelf": "整目录作为 1 项",
+  "localScanNow": "扫描",
+  "localScanDone": "新增 {added} 项，更新 {updated} 项",
+  "@localScanDone": {
+    "placeholders": {
+      "added": { "type": "int" },
+      "updated": { "type": "int" }
+    }
+  },
+  "localCustomPropertiesSection": "自定义属性",
+  "localCreateProperty": "新建属性",
+  "localPropertyNameLabel": "属性名称",
+  "localPropertyTypeLabel": "属性类型",
+  "localPropertyOptionsHint": "选项（用逗号分隔，例如：科幻, 收藏）",
+  "localPropTypeTags": "标签",
+  "localPropTypeSingleChoice": "单选",
+  "localPropTypeMultiChoice": "多选",
+  "localPropTypeText": "文本",
+  "localSaveSearchTooltip": "保存为搜索标签",
+  "localSavedSearchNameLabel": "标签名称",
+  "localCreateCollection": "新建合集",
+  "localCollectionNameLabel": "合集名称",
+  "localEmptyTitle": "本机资料库还是空的",
+  "localEmptySubtitle": "导入手机里的视频、漫画（.cbz/.zip）或添加目录 PathMark，无需网络即可独立管理。",
+  "localManageAction": "管理本机资料库",
+  "localPhase3Hint": "可按需开启局域网共享，让 PC / NAS 配对管理本机资料库。",
+  "peerSharingTitle": "局域网共享与配对",
+  "peerSharingToggleTitle": "允许 PC / NAS 管理本机",
+  "peerSharingToggleSubtitle": "开启轻量前台局域网服务，支持 mDNS 发现、6 位配对码与 MetadataSourceFeed 同步。",
+  "peerSharingLiveBadge": "共享中",
+  "peerSharingStoppedBadge": "已关闭",
+  "peerSharingAddressesTitle": "局域网访问地址",
+  "peerSharingPairingCodeTitle": "一次性配对码",
+  "peerSharingRefreshCode": "刷新配对码",
+  "peerSharingCopyLink": "复制配对链接",
+  "peerSharingCopied": "已复制到剪贴板",
+  "peerSharingPendingTitle": "待审批管理请求",
+  "peerSharingManagersTitle": "已配对的 PC / NAS",
+  "peerSharingNoManagers": "尚无已配对的 PC 或 NAS。开启共享后，在桌面端 / 网页端输入 6 位配对码即可接入管理。",
+  "peerSyncPropsTitle": "从 PC / NAS 拉取自定义属性",
+  "peerSyncPropsSubtitle": "将当前已连接电脑 / NAS 的自定义属性与标签选项同步到本机。",
+  "peerSyncPropsAction": "立即拉取",
+  "peerSyncPropsDone": "同步完成：新增 {added} 个，更新 {updated} 个",
+  "@peerSyncPropsDone": {
+    "placeholders": {
+      "added": { "type": "int" },
+      "updated": { "type": "int" }
+    }
+  },
+  "peerSharingStartAction": "开启共享",
+  "peerSharingStopAction": "停止共享",
+  "collabDownloadsTitle": "远程下载与获取队列",
+  "collabDownloadsSubtitle": "查看 PC / NAS 任务进度、远程投喂链接，或补填解压密码解锁卡住的任务。",
+  "collabFeedUrlTitle": "投喂链接给 PC / NAS",
+  "collabFeedUrlHint": "粘贴网页链接或磁力链接...",
+  "collabFeedUrlSubmit": "推送到服务端",
+  "collabFeedUrlSuccess": "已推送至服务端获取队列",
+  "collabTabAcquisitions": "获取任务",
+  "collabTabDownloads": "下载中心",
+  "collabNeedsInputBadge": "等待处理",
+  "collabSubmitPasswordAction": "填写密码并继续",
+  "collabPasswordLabel": "解压密码或补充信息",
+  "collabResumedToast": "已通知服务端继续任务",
+  "collabNoTasks": "服务端暂无相关任务",
+  "collabArchiveToServer": "归档到 PC / NAS",
+  "collabArchivePickLibrary": "选择目标媒体库",
+  "collabArchiveDefaultInbox": "默认移动端收件箱",
+  "collabArchiveUploading": "正在上传归档到服务端...",
+  "collabArchiveSuccess": "已归档到服务端（资源 #{id}）",
+  "@collabArchiveSuccess": {
+    "placeholders": {
+      "id": { "type": "int" }
+    }
+  },
+  "collabOfflineCacheTitle": "离线远程目录缓存",
+  "collabOfflineCacheSubtitle": "已缓存来自 {server} 的 {count} 条目录，断网也能搜索翻看。",
+  "@collabOfflineCacheSubtitle": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "server": { "type": "String" }
+    }
+  },
+  "collabOfflineCacheEmpty": "将已连接服务端的目录快照存到手机，外出断网也能浏览搜索。",
+  "collabOfflineCacheSyncAction": "立即缓存",
+  "collabOfflineCacheBrowseAction": "离线浏览",
+  "collabOfflineCacheSynced": "已缓存 {count} 条资源目录供离线浏览",
+  "@collabOfflineCacheSynced": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "collabOfflineBanner": "离线目录缓存 · {server}",
+  "@collabOfflineBanner": {
+    "placeholders": {
+      "server": { "type": "String" }
+    }
+  }
 }

@@ -4,7 +4,8 @@ import 'package:bakabase_mobile/core/analytics.dart';
 import 'package:bakabase_mobile/core/api_client.dart';
 import 'package:bakabase_mobile/core/connection.dart';
 import 'package:bakabase_mobile/core/models.dart';
-import 'package:bakabase_mobile/features/library/library_page.dart';
+import 'package:bakabase_mobile/design/baka_tokens.dart';
+import 'package:bakabase_mobile/features/library/resources_page.dart';
 import 'package:bakabase_mobile/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,9 +25,26 @@ class _Api extends BakabaseApiClient {
   ];
 
   @override
+  Future<List<SavedSearchItem>> savedSearches() async => const [];
+
+  @override
+  Future<List<PropertyDefinition>> propertiesByPool(int pool) async => const [];
+
+  @override
+  Future<Map<int, ConsumptionProgress>> consumptionProgressByResources(
+    List<int> ids,
+  ) async => const {};
+
+  @override
   Future<SearchResult> search({
     String? keyword,
     int? mediaLibraryId,
+    int? parentId,
+    bool likedOnly = false,
+    bool unplayedOnly = false,
+    double? minRating,
+    List<PropertyFilterClause> propertyFilters = const [],
+    Map<String, dynamic>? savedSearch,
     int page = 1,
     int pageSize = 60,
     int? sortProperty,
@@ -61,7 +79,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     events = [];
     analytics = MobileAnalytics(
-      version: () async => '0.1.0+1',
+      version: () async => '2.0.0+1',
       send: (_, payload, _) async {
         events.addAll((payload['batch'] as List).cast<Map<String, dynamic>>());
       },
@@ -83,7 +101,7 @@ void main() {
                 const ServerInfo(
                   id: 'test-server',
                   name: 'Test server',
-                  appVersion: '2.4.0',
+                  appVersion: '2.5.0',
                   protocolVersion: 1,
                 ),
               ),
@@ -91,13 +109,19 @@ void main() {
           ),
         ],
         child: MaterialApp(
+          theme: BakaTheme.dark(),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const LibraryPage(),
+          home: const ResourcesPage(),
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (api.pending != null) {
+      await tester.pump();
+      await tester.pump();
+    } else {
+      await tester.pumpAndSettle();
+    }
   }
 
   List<Map> queries() => events
@@ -125,7 +149,7 @@ void main() {
       expect(queries().last['load_mode'], 'replace');
       expect(queries().last.values, isNot(contains('private search')));
 
-    await tester.tap(find.text('Test library (0)'));
+      await tester.tap(find.text('Test library (0)'));
       await tester.pumpAndSettle();
       await analytics.flush();
       expect(queries().last['search_kind'], 'manual');
