@@ -1,214 +1,380 @@
 @layer theme, base, components, utilities;
-
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
-
 @config "../tailwind.config.js";
 
-/* Baka-monkey runs as a userscript injected into third-party pages. Tailwind's
-   global preflight is intentionally NOT imported above: its universal and
-   bare-element selectors (e.g. `* { margin: 0; padding: 0 }`) would reset the
-   host page's spacing and box model and wreck its layout. The scoped reset
-   below gives HeroUI the resets it needs, confined to Baka's own DOM roots.
-   It lives in the `base` layer (like the real preflight) and uses `:where()`
-   to keep specificity at 0 so Tailwind/HeroUI utility classes still win. */
-@layer base {
-  :where(#bk-app, #bk-overlay-root, .bk-marker, .bk-cover-overlay-host) {
-    line-height: 1.5;
-
-    &,
-    & *,
-    & *::before,
-    & *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      border: 0 solid;
-    }
-
-    & :is(h1, h2, h3, h4, h5, h6) {
-      font-size: inherit;
-      font-weight: inherit;
-    }
-
-    & a {
-      color: inherit;
-      text-decoration: inherit;
-    }
-
-    & :is(ol, ul, menu) {
-      list-style: none;
-    }
-
-    & :is(button, input, select, optgroup, textarea) {
-      font: inherit;
-      font-feature-settings: inherit;
-      font-variation-settings: inherit;
-      letter-spacing: inherit;
-      color: inherit;
-      border-radius: 0;
-      background-color: transparent;
-      opacity: 1;
-    }
-
-    & button,
-    & input:where([type="button"], [type="reset"], [type="submit"]) {
-      appearance: button;
-      -webkit-appearance: button;
-    }
-
-    & :is(button, [role="button"]) {
-      cursor: pointer;
-    }
-
-    & :is(img, svg, video, canvas) {
-      display: block;
-      vertical-align: middle;
-    }
-
-    & :is(img, video) {
-      max-width: 100%;
-      height: auto;
-    }
-
-    & ::placeholder {
-      opacity: 1;
-      color: color-mix(in oklab, currentColor 50%, transparent);
-    }
-  }
+/* Adopted inside shadow roots only. Keep fixed pixel sizes independent of the
+   site's root text size. Shared BakaUI tokens precede these component styles. */
+.bk-root {
+  color: var(--bk-ink);
+  background: transparent;
+  font: 400 13px/1.5 var(--bk-font);
+  text-align: start;
+  text-transform: none;
+  letter-spacing: normal;
+  word-spacing: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  --bm-gap: calc(var(--bk-gap) / 2 + 4px);
 }
-
-/* Zoom our containers so HeroUI's rem-based sizing looks consistent
-   across host pages with different <html> font-size values.
-   Icons (1em) will be slightly larger than ideal — acceptable tradeoff
-   for not modifying the host page's styles. */
-#bk-app,
-.bk-marker {
-  zoom: calc(16 / var(--bk-html-fs, 16));
+.bk-root [hidden] { display: none; }
+.bk-root :where(button, input) {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
 }
-
-#bk-app,
-#bk-overlay-root,
-.bk-marker,
-.bk-cover-overlay-host {
-  background: transparent !important;
-}
-
-/* "Visited before" frame on host content cards. App.tsx tags the host element
-   with .bk-visited (and .bk-has-update when there's new content since the last
-   visit). These selectors only match elements we tag ourselves, so nothing
-   leaks to the host page. `outline` + negative `outline-offset` draws the frame
-   inside the element's box: no layout shift, and ancestor `overflow:hidden`
-   can't clip it. Green = seen; amber = seen but updated since. */
-.bk-visited {
-  outline: 2px solid #17c964 !important;
-  outline-offset: -2px;
-}
-
-.bk-visited.bk-has-update {
-  outline-color: #f5a524 !important;
-}
-
-/* Cover overlay ("big action button"). The host is parked over an item's cover by
-   App.tsx and is inert on its own — only the overlay inside it catches clicks, so
-   a host left behind by a disabled toggle never steals the cover's own link.
-   No `zoom` here (unlike .bk-marker): it would break the inset-based sizing. */
-.bk-cover-overlay-host {
-  position: absolute;
-  inset: 0;
-  z-index: 99;
-  pointer-events: none;
-}
-
-.bk-cover-overlay {
-  position: absolute;
-  inset: 0;
+.bk-root button { transition: background var(--bk-motion), color var(--bk-motion); }
+.bk-root :disabled { cursor: wait; opacity: .65; }
+.bk-root :focus-visible { outline-offset: 1px; }
+.bk-root svg { display: block; }
+.bk-root a { text-decoration: none; }
+.bm-app, #bk-overlay-root { pointer-events: none; }
+#bk-overlay-root > *, .bm-toasts > * { pointer-events: auto; }
+.bm-dock {
+  position: fixed;
+  z-index: 10;
   pointer-events: auto;
-  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  width: calc(216px + 2 * var(--bk-height));
+  --edge: clamp(8px, 2vw, 18px);
+  max-width: calc(100vw - 2 * var(--edge));
+  max-height: calc(100dvh - 2 * var(--edge));
+  overflow: hidden;
+  background: var(--bk-surface);
+  border: 1px solid var(--bk-line);
+  border-radius: var(--bk-radius-lg);
+  box-shadow: 0 4px 12px #0a081528, var(--bk-shadow);
+  --status: var(--bk-success);
+}
+.bm-dock[data-corner^="top"] { top: var(--edge); }
+.bm-dock[data-corner^="bottom"] { bottom: var(--edge); }
+.bm-dock[data-corner$="left"] { left: var(--edge); }
+.bm-dock[data-corner$="right"] { right: var(--edge); }
+.bm-dock[data-state="offline"] { --status: var(--bk-danger); }
+.bm-dock[data-state="checking"] { --status: var(--bk-warning); }
+.bm-dock[data-view="collapsed"] { width: fit-content; overflow: visible; }
+.bm-dock:not([data-view="overview"], [data-view="collapsed"]) { width: 338px; }
+.bm-dock[data-view="overview"]:has(.bm-connection) { width: 280px; }
+.bm-top, .bm-row, .bm-handle, .bm-title, .bm-gap, .bm-identity > span {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: var(--bk-step-1);
+}
+.bm-row { justify-content: space-between; flex-wrap: wrap; }
+.bm-top {
+  flex: none;
+  padding: var(--bm-gap) 9px var(--bm-gap) 12px;
+  background: linear-gradient(105deg, var(--bk-tint), var(--bk-surface) 90%);
+  border-bottom: 1px solid var(--bk-line);
+}
+.bm-handle, .bm-launch { cursor: grab; user-select: none; touch-action: none; }
+.bm-handle:active, .bm-launch:active { cursor: grabbing; }
+.bm-handle { flex: 1; min-width: 0; gap: 9px; }
+.bm-launch {
+  position: relative;
+  padding: 5px;
+  background: var(--bk-tint);
+  border-radius: var(--bk-radius-lg);
+}
+.bm-launch:hover { background: var(--bk-raised); }
+.bm-baka { display: block; flex: none; }
+.bm-baka svg { width: 35px; height: 35px; }
+.bm-launch svg { width: 40px; height: 40px; }
+.bm-identity { min-width: 0; line-height: 1.32; }
+.bm-identity strong { font-size: 15px; font-weight: 750; letter-spacing: -.35px; }
+.bm-identity > span { color: var(--bk-muted); font-size: 11px; margin-top: 2px; }
+.bm-identity > span { white-space: nowrap; flex-wrap: wrap; }
+.bm-site { border-left: 1px solid var(--bk-line); padding-left: 5px; margin-left: 2px; overflow: hidden; text-overflow: ellipsis; }
+.bm-status-dot { display: block; flex: none; width: 7px; height: 7px; background: var(--status); border-radius: 50%; }
+.bm-launch .bm-status-dot { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--bk-surface); }
+.bm-scroll { min-height: 0; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.bm-icon, .bm-close {
+  min-width: 0;
+  width: var(--bk-height);
+  height: var(--bk-height);
+  flex: none;
+  padding: 0;
+  border-radius: var(--bk-radius);
+  color: var(--bk-text);
+}
+.bm-icon:hover, .bm-close:hover, .bm-range button:hover { color: var(--bk-accent); background: var(--bk-raised); }
+.bm-title { color: var(--bk-ink); font-size: 13px; font-weight: 650; }
+.bm-title svg { color: var(--bk-muted); }
+.bm-note, .bm-meta { font-size: 12px; color: var(--bk-muted); }
+.bm-summary { position: relative; }
+.bm-summary a {
+  display: block;
+  color: var(--bk-text);
+  padding: calc(var(--bm-gap) + 3px) 14px;
+  transition: background var(--bk-motion);
+}
+.bm-summary a:focus-visible { outline-offset: -3px; }
+.bm-summary a:hover { background: color-mix(in srgb, var(--bk-tint) 44%, transparent); }
+.bm-summary a:hover .bm-title, .bm-summary a:hover .bm-title svg { color: var(--bk-accent); }
+.bm-summary .bm-title { padding-right: 30px; }
+.bm-summary .bm-icon { position: absolute; top: calc(var(--bm-gap) - 1px); right: 7px; width: 26px; height: 26px; color: var(--bk-muted); }
+.bm-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: var(--bm-gap) 0; text-align: center; }
+.bm-numbers > * + * { border-left: 1px solid var(--bk-line); }
+.bm-numbers b { display: block; font: 700 19px/1.15 var(--bk-mono); letter-spacing: -.5px; }
+.bm-numbers span { color: var(--bk-muted); font-size: 12px; }
+.bm-numbers [data-tone="done"] b { color: var(--bk-accent); }
+.bm-numbers [data-tone="failed"] b { color: var(--bk-danger); }
+.bm-progress { display: flex; height: 4px; background: var(--bk-line); overflow: hidden; border-radius: 2px; }
+.bm-progress span:first-child { background: var(--bk-accent); }
+.bm-progress span + span { background: var(--bk-danger); }
+.bm-summary + .bm-history { border-top: 1px solid var(--bk-line); }
+.bm-history { display: grid; gap: var(--bm-gap); padding: calc(var(--bm-gap) + 3px) 14px; }
+.bm-history .bm-meta { font-size: 11px; }
+.bm-chart { padding: 5px 6px 0; border-radius: var(--bk-radius); background: var(--bk-bg); }
+.bm-plot {
+  display: flex;
+  align-items: end;
+  min-height: 46px;
+  background: repeating-linear-gradient(to top, var(--bk-line) 0 1px, transparent 1px 15px);
+}
+.bm-bar { display: flex; flex: 1; align-items: end; min-width: 0; height: 46px; cursor: crosshair; }
+.bm-bar span { width: 100%; margin: 0 1px; background: var(--bk-violet); border-radius: 1px 1px 0 0; }
+.bm-bar[data-empty] span { background: var(--bk-track); }
+.bm-bar[data-page] span {
+  background: var(--bk-lime);
+  box-shadow: 0 -2px 0 0 var(--bk-ink);
+}
+[data-bk-theme="light"] .bm-bar[data-page] span { background: var(--bk-success); }
+.bm-bar:hover { background: var(--bk-tint); }
+.bm-range { flex-wrap: nowrap; }
+.bm-range button { border-radius: var(--bk-radius-sm); color: var(--bk-text); font: 11px/1.25 var(--bk-mono); }
+.bm-range button:not(.bm-icon) { flex: 1; min-height: 22px; }
+.bm-range .bm-icon { width: 24px; height: 26px; }
+.bm-gap { color: var(--bk-muted); font-size: 12px; }
+.bm-gap svg { color: var(--bk-violet); }
+.bm-gap strong { margin-inline-start: auto; color: var(--bk-text); text-align: right; }
+.bm-retry { color: var(--bk-accent); padding: 4px 12px; font-size: 12px; }
+.bm-summary .bm-retry { margin: 0 0 8px; }
+.bm-empty { margin: 12px; color: var(--bk-accent); width: calc(100% - 24px); height: var(--bk-height); }
+
+/* The settings screen uses the same dock as the overview. No second popover
+   between the dock and the viewport, so only the form needs to scroll. */
+.bm-settings { padding: 0 14px 14px; }
+.bm-dock > .bm-segments { margin: 12px 14px; flex: none; }
+.bm-segments { display: flex; gap: 2px; padding: 3px; background: var(--bk-bg); border-radius: var(--bk-radius); }
+.bm-segment {
+  flex: 1;
+  height: var(--bk-height);
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--bk-muted);
+  border-radius: var(--bk-radius-sm);
+}
+.bm-segment:hover { color: var(--bk-ink); }
+.bm-segment[aria-pressed="true"] { font-weight: 650; color: var(--bk-accent); background: var(--bk-tint); }
+.bm-toggle-row + .bm-toggle-row { margin-top: 4px; }
+.bm-toggle {
+  display: flex;
+  justify-content: space-between;
+  color: var(--bk-text);
+  min-height: var(--bk-height);
+  width: 100%;
+  height: auto;
+  text-align: start;
+  white-space: normal;
+  line-height: 1.35;
+  font-size: 13px;
+  gap: 12px;
+  padding: 3px 0;
+  border-radius: var(--bk-radius-sm);
+}
+.bm-toggle:hover { color: var(--bk-accent); }
+.bm-track {
+  border-radius: 10px;
+  width: 32px;
+  height: 18px;
+  flex: none;
+  padding: 2px;
+  background: var(--bk-track);
+  transition: background var(--bk-motion);
+}
+.bm-track span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bk-snow);
+  color: var(--bk-snow);
+  width: 14px;
+  height: 14px;
+  transition: transform var(--bk-motion);
+}
+.bm-toggle[aria-checked="true"] .bm-track { background: var(--bk-action); }
+.bm-toggle[aria-checked="true"] .bm-track span { transform: translateX(14px); background: var(--bk-action-ink); }
+.bm-toggle-row .bm-note { padding: 2px 0; }
+.bm-section, .bm-section + .bm-form { margin: 12px 0 0; border-top: 1px solid var(--bk-line); padding-top: 12px; }
+.bm-section > strong { display: block; margin-bottom: 5px; }
+.bm-form, .bm-connection { display: grid; gap: 8px; }
+.bm-connection { padding: 14px; }
+.bm-connection code { color: var(--bk-muted); white-space: normal; }
+.bm-notice { background: var(--bk-raised); padding: 10px; border-radius: var(--bk-radius); font-size: 12px; color: var(--bk-success); }
+.bm-note summary { cursor: pointer; color: var(--bk-text); margin-bottom: 5px; }
+.bm-form > .bm-segments + strong, .bm-zone { margin-top: 5px; }
+.bm-save, .bm-field, .bm-input-wrap, .bm-zone { min-width: 0; width: 100%; }
+.bm-save, .bm-field, .bm-zone { display: flex; flex-direction: column; align-items: stretch; gap: 5px; padding: 0; }
+.bm-label { display: block; position: static; transform: none !important; color: var(--bk-ink); font-size: 13px; line-height: 20px; font-weight: 600; }
+.bm-input-wrap, .bm-zone-trigger {
+  border: 1px solid var(--bk-track);
+  padding: 4px 5px 4px 10px;
+  border-radius: var(--bk-radius);
+  min-height: 40px;
+  height: auto;
+  color: var(--bk-ink);
+  background: var(--bk-bg);
+}
+.bm-input-wrap:focus-within, .bm-zone-trigger:focus-visible { border-color: var(--bk-focus); }
+.bm-input, .bm-zone-value { min-width: 0; font-size: 13px; color: var(--bk-ink); outline: 0 !important; }
+.bm-zone-trigger { padding-right: 24px; width: 100%; }
+.bm-input::placeholder { color: var(--bk-muted); }
+.bm-help { padding: 4px 0; line-height: 1.45; }
+.bm-primary[aria-disabled="true"] { opacity: .65; cursor: wait; }
+.bm-error, .bm-notice[data-error="true"] { color: var(--bk-danger); font-size: 12px; }
+.bm-primary, .bm-secondary {
+  flex: none;
+  min-width: 0;
+  border-radius: var(--bk-radius-sm);
+  padding: 0 12px;
+  height: var(--bk-height);
+  font-weight: 650;
+  font-size: 12px;
+}
+.bm-primary {
   background: transparent;
-  transition: background 0.15s ease;
-  /* The host page's font stack can be anything; pin ours so the label is legible. */
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: #fff;
+  position: relative;
+  isolation: isolate;
+  color: var(--bk-action-ink);
+}
+.bm-primary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: var(--bk-pixel-cut);
+  background: var(--bk-action);
+}
+.bm-primary:hover::before { background: var(--bk-action-hover); }
+.bm-secondary { background: var(--bk-raised); color: var(--bk-ink); }
+.bm-zone-list, .bm-tooltip, .bm-toast {
+  font: 400 12px/1.5 var(--bk-font);
+  border-radius: var(--bk-radius);
+  background: var(--bk-surface);
+  color: var(--bk-ink);
+  border: 1px solid var(--bk-line);
+  box-shadow: var(--bk-shadow);
+}
+.bm-tooltip { max-width: min(280px, 85vw); padding: 6px 10px; white-space: pre-line; }
+.bm-toast-title { white-space: pre-line; font-size: 13px; color: var(--bk-ink); }
+.bm-toasts { width: min(320px, 90vw); z-index: 100; }
+.bm-toast { max-width: calc(100vw - 32px); }
+/* HeroUI waits for transitionend to remove a toast. Its top-center layout
+   pins opacity, so provide a complete translation inside the shadow root.
+   Even with reduced motion the transition must still fire its end event. */
+.bm-toast[data-placement="top-center"][data-toast-exiting="true"] {
+  translate: 0 calc(-100% - var(--bk-step-6));
+  transition: translate max(1ms, var(--bk-motion)) ease-out;
 }
 
-.bk-cover-overlay:hover {
-  background: rgba(0, 0, 0, 0.55);
+/* Markers and cover actions stay legible over art of either brightness. */
+.bm-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  vertical-align: middle;
 }
-
-.bk-cover-overlay[data-disabled="true"] {
-  cursor: default;
+.bm-actions:not(:empty) {
+  padding: 2px;
+  background: var(--bk-surface);
+  box-shadow: 0 0 0 1px var(--bk-line), 0 2px 7px #09061833;
+  border-radius: var(--bk-radius);
 }
-
+.bm-action, .bm-badge {
+  display: inline-grid;
+  place-items: center;
+  pointer-events: auto;
+  width: 26px;
+  height: 26px;
+  min-width: 0;
+  padding: 0;
+  font-size: 17px;
+  color: var(--bk-accent);
+  background: var(--bk-selected);
+  border-radius: var(--bk-radius-sm);
+}
+.bm-badge { cursor: help; color: var(--bk-success); background: transparent; }
+.bm-action[data-tone="default"] { color: var(--bk-muted); background: var(--bk-raised); }
+.bm-action[data-tone="danger"] { color: var(--bk-danger); background: color-mix(in srgb, currentColor 12%, var(--bk-surface)); }
+.bm-actions [data-tone="warning"] { color: var(--bk-warning); background: color-mix(in srgb, currentColor 14%, var(--bk-surface)); }
+.bm-action:not(:disabled):hover { color: var(--bk-action-ink); background: var(--bk-action); }
+.bm-action[data-tone="danger"]:not(:disabled):hover { color: var(--bk-surface); background: var(--bk-danger); }
+.bm-actions .bm-action:disabled { pointer-events: auto; }
+.bm-cover { position: absolute; inset: 0; container-type: size; }
+.bk-cover-overlay {
+  pointer-events: auto;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--bk-snow);
+}
+.bk-cover-overlay:focus-visible { outline-offset: -3px; }
+.bk-cover-overlay:is(:hover, :focus-visible, [aria-busy="true"]) { background: #100d22ce; }
 .bk-cover-overlay-body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 4px;
-  max-width: 100%;
-  text-align: center;
-  opacity: 0;
-  transform: scale(0.92);
-  transition: opacity 0.15s ease, transform 0.15s ease;
-}
-
-.bk-cover-overlay:hover .bk-cover-overlay-body {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.bk-cover-overlay-icon {
-  width: 32px;
-  height: 32px;
-  color: #fff;
-}
-
-.bk-cover-overlay-label {
+  gap: 6px;
+  padding: 6px;
   font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.35;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity var(--bk-motion), transform var(--bk-motion);
 }
+.bk-cover-overlay:is(:hover, :focus-visible, [aria-busy="true"]) .bk-cover-overlay-body { opacity: 1; transform: none; }
+.bk-cover-overlay-icon { width: 28px; height: 28px; color: var(--bk-lime); }
+[data-tone="danger"] .bk-cover-overlay-icon { color: #ff8fa6; }
+[data-tone="warning"] .bk-cover-overlay-icon { color: #ffcf66; }
+.bk-cover-overlay-label { font-weight: 650; }
+.bk-cover-overlay-hint { font-size: 11px; color: #d7d3e7; }
+@container (height < 132px) or (width < 112px) {
+  .bk-cover-overlay-hint { display: none; }
+}
+@container (height < 85px) or (width < 73px) {
+  .bk-cover-overlay-label { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bm-spin { animation: bm-turn .9s linear infinite; }
+  .bm-baka:hover .baka-wave { animation: bm-wave .35s ease-in-out 2; }
+}
+@keyframes bm-turn { to { transform: rotate(1turn); } }
+@keyframes bm-wave { 50% { transform: translateY(-1.5px); } }
 
-.bk-cover-overlay-hint {
-  font-size: 11px;
-  line-height: 1.3;
-  opacity: 0.75;
+/* The default stays small enough to coexist with a dense thumbnail wall. */
+[data-bk-density="compact"] .bm-dock[data-view="overview"][data-state="connected"] {
+  width: 238px;
+  --bm-gap: 5px;
 }
-
-/* Tone tints the hover veil so the action reads at a glance: blue = add,
-   red = remove it again, amber = redo. */
-.bk-cover-overlay[data-tone="primary"]:hover {
-  background: rgba(0, 111, 238, 0.6);
+[data-bk-density="compact"][lang="en"] .bm-dock[data-view="overview"][data-state="connected"] {
+  width: 264px;
 }
-
-.bk-cover-overlay[data-tone="danger"]:hover {
-  background: rgba(243, 18, 96, 0.6);
-}
-
-.bk-cover-overlay[data-tone="warning"]:hover {
-  background: rgba(245, 165, 36, 0.65);
-}
-
-.bk-spin {
-  animation: bk-spin 1s linear infinite;
-}
-
-@keyframes bk-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Settings panel "hide markers" toggle adds this class to <body>. */
-body.bk-hide-markers .bk-marker,
-body.bk-hide-markers .bk-cover-overlay-host {
-  display: none !important;
-}
-
-body.bk-hide-markers .bk-visited {
-  outline: none !important;
-}
+[data-bk-density="compact"] .bm-summary a { padding: 7px 12px 9px; }
+[data-bk-density="compact"] .bm-numbers b { font-size: 17px; }
+[data-bk-density="compact"] .bm-history { padding: 7px 12px 9px; }
+[data-bk-density="compact"] .bm-plot, [data-bk-density="compact"] .bm-bar { min-height: 36px; height: 36px; }
+[data-bk-density="compact"] .bm-dock[data-view="overview"] .bm-top { padding-inline: 9px 6px; }
+[data-bk-density="compact"] .bm-dock[data-view="overview"] .bm-handle { gap: 6px; }

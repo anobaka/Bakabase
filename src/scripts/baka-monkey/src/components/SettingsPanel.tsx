@@ -1,390 +1,155 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@heroui/button';
-import { Input } from '@heroui/input';
-import { Popover, PopoverTrigger, PopoverContent } from '@heroui/popover';
-import { Select, SelectItem } from '@heroui/select';
-import { IoSettingsSharp, IoWarning } from 'react-icons/io5';
-import { getApiBaseUrl, setApiBaseUrl, getStoredValue, setStoredValue, httpRequest } from '../api';
+import { IoArrowBack, IoRemove, IoSettingsOutline } from 'react-icons/io5';
+import BakaCharacter from '../../../../web/src/components/FloatingAssistantV2/components/BakaCharacter';
+import { getStoredValue, setStoredValue } from '../api';
 import { pingNow, type ConnectionState } from '../heartbeat';
-import { getOverlayRoot } from '../overlay';
-import {
-  isCoverOverlayEnabled,
-  setCoverOverlayEnabled,
-  isTaskSummaryVisible,
-  setTaskSummaryVisible,
-  isBrowsingHistoryOlderVisible,
-  setBrowsingHistoryOlderVisible,
-  isBrowsingHistoryNewerVisible,
-  setBrowsingHistoryNewerVisible,
-  isBrowsingHistoryChartVisible,
-  setBrowsingHistoryChartVisible,
-  onSettingsChange,
-} from '../settings';
+import { isTaskSummaryVisible, setTaskSummaryVisible, isBrowsingHistoryChartVisible,
+  isBrowsingHistoryNewerVisible, isBrowsingHistoryOlderVisible, onSettingsChange } from '../settings';
 import type { CoverOverlayConfig } from '../types';
 import type { TaskSummaryTarget } from '../taskSummary';
 import type { BrowsingPage } from '../browsingHistory';
-import {
-  AUTO_TIMEZONE,
-  getBrowserTimeZone,
-  getSupportedTimeZones,
-  getTimeZonePreference,
-  setTimeZonePreference,
-} from '../timezone';
-import { showToast } from './Toast';
+import { t } from '../i18n';
 import { TaskSummaryPanel } from './TaskSummaryPanel';
 import { BrowsingHistoryPanel } from './BrowsingHistoryPanel';
-import { t, getLocale, setLocale, onLocaleChange, describeRequestError, type Locale } from '../i18n';
+import { IconButton } from './Controls';
+import { Settings, type Section } from './Settings';
+import { useDock } from './useDock';
+import { usePreferences } from './Appearance';
 
-const localeOptions: { key: Locale; label: string }[] = [
-  { key: 'zh', label: '中文' },
-  { key: 'en', label: 'English' },
-];
-
-/** Toggle class on <body>; CSS in index.css hides markers + viewed borders. */
-const HIDE_MARKERS_CLASS = 'bk-hide-markers';
-
-// New storage key on purpose: the previous "hide markers" toggle was broken
-// (it targeted stale `.bakabase-*` selectors), so it could persist
-// `markers_visible: false` while never actually hiding anything. Reading the
-// old key now would surprise those users by hiding everything. A fresh key
-// resets everyone to "visible" and the working toggle persists from here on.
-const MARKERS_VISIBLE_KEY = 'markers_visible_v2';
-
-export function SettingsPanel({
-  siteKey,
-  coverOverlay,
-  taskSummaryTarget,
-  browsingPage,
-  connection,
-}: {
+interface PanelProps {
   siteKey?: string;
-  /** Present when the current site can turn its covers into one big action button. */
   coverOverlay?: CoverOverlayConfig;
   taskSummaryTarget?: TaskSummaryTarget;
   browsingPage?: BrowsingPage;
   connection: ConnectionState;
-}) {
-  const { connected, error: connectionError } = connection;
-  const [markersVisible, setMarkersVisible] = useState(() => getStoredValue(MARKERS_VISIBLE_KEY, true));
-  const [coverOverlayOn, setCoverOverlayOn] = useState(() => (siteKey ? isCoverOverlayEnabled(siteKey) : false));
-  const [taskSummaryVisible, setTaskSummaryVisibleState] = useState(() => (siteKey ? isTaskSummaryVisible(siteKey) : true));
-  const [showOlderHistory, setShowOlderHistory] = useState(() => (siteKey ? isBrowsingHistoryOlderVisible(siteKey) : true));
-  const [showNewerHistory, setShowNewerHistory] = useState(() => (siteKey ? isBrowsingHistoryNewerVisible(siteKey) : false));
-  const [showHistoryChart, setShowHistoryChart] = useState(() => (siteKey ? isBrowsingHistoryChartVisible(siteKey) : true));
-  const [apiUrl, setApiUrl] = useState(() => getApiBaseUrl());
-  const [apiUrlError, setApiUrlError] = useState<string | null>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  const [locale, setLocaleState] = useState(getLocale);
-  const [timeZone, setTimeZoneState] = useState(getTimeZonePreference);
-  const [, forceUpdate] = useState(0);
-  const [autoBuyThreshold, setAutoBuyThreshold] = useState<string>('');
-  const [autoBuyLoading, setAutoBuyLoading] = useState(false);
+}
 
-  const browserTimeZone = useMemo(() => getBrowserTimeZone(), []);
-  const timeZoneOptions = useMemo(() => getSupportedTimeZones(), []);
+function Character({ checking }: { checking: boolean }) {
+  const [hover, setHover] = useState(false);
+  return (
+    <span className="bm-baka" onPointerEnter={() => setHover(true)} onPointerLeave={() => setHover(false)}>
+      <BakaCharacter state={hover ? 'hovered' : 'floating-idle'} idlePose="breathe" hoverPose="smile"
+        clickPose="wave" peekPose="peek-look" dockedEdge="bottom" taskActivity={checking ? 'working' : 'idle'} />
+    </span>
+  );
+}
 
-  useEffect(() => onLocaleChange(() => forceUpdate((n) => n + 1)), []);
+export function SettingsPanel({ siteKey, coverOverlay, taskSummaryTarget, browsingPage, connection }: PanelProps) {
+  const { connected, error } = connection;
+  const checking = !!connection.checking || (!connected && !error);
+  const state = checking ? 'checking' : connected ? 'connected' : 'offline';
+  const status = t(checking ? 'panel.checking' : connected ? 'panel.online' : 'panel.offline');
+  const site = siteKey === 'soulplus' ? 'North Plus' : siteKey === 'exhentai' ? 'ExHentai' : 'Bakabase';
+  const { dock, handle, corner, setPosition, collapsed, setCollapsed, dragged } = useDock(siteKey ?? 'default');
+  const [section, setSection] = useState<Section | null>(null);
+  const [markers, setMarkers] = useState(() => getStoredValue('markers_visible_v2', true));
+  const [, refresh] = useState(0);
+  const settingsOpen = !!section;
+  const restore = useRef(false);
+  usePreferences(); // Render all labels again when the locale changes.
+
+  useEffect(() => onSettingsChange(() => refresh(n => n + 1)), []);
+  useEffect(() => {
+    document.body.classList.toggle('bk-hide-markers', !markers);
+    return () => document.body.classList.remove('bk-hide-markers');
+  }, [markers]);
+
+  function toggleSettings() {
+    restore.current = true;
+    setSection(settingsOpen ? null : connected ? 'site' : 'connection');
+  }
+  function toggleDock() {
+    restore.current = true;
+    setSection(null);
+    setCollapsed(!collapsed);
+  }
 
   useEffect(() => {
-    const sync = () => {
-      setTaskSummaryVisibleState(siteKey ? isTaskSummaryVisible(siteKey) : true);
-      setShowOlderHistory(siteKey ? isBrowsingHistoryOlderVisible(siteKey) : true);
-      setShowNewerHistory(siteKey ? isBrowsingHistoryNewerVisible(siteKey) : false);
-      setShowHistoryChart(siteKey ? isBrowsingHistoryChartVisible(siteKey) : true);
+    if (!restore.current) return;
+    restore.current = false;
+    dock.current?.querySelector<HTMLElement>('[data-action="settings"], [data-action="expand"]')?.focus({ preventScroll: true });
+  }, [settingsOpen, collapsed, dock]);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const outside = (event: PointerEvent) => {
+      if (!event.composedPath().includes(document.getElementById('bk-app')!)) setSection(null);
     };
-    sync();
-    return onSettingsChange(sync);
-  }, [siteKey]);
+    document.addEventListener('pointerdown', outside, true);
+    return () => document.removeEventListener('pointerdown', outside, true);
+  }, [settingsOpen]);
 
-  // Reflect the persisted markers-visible preference onto <body> on mount.
-  useEffect(() => {
-    document.body.classList.toggle(HIDE_MARKERS_CLASS, !markersVisible);
-  }, [markersVisible]);
-
-  // Fetch soulplus auto-buy threshold when panel opens on soulplus site
-  useEffect(() => {
-    if (siteKey !== 'soulplus' || !isOpen) return;
-    const baseUrl = getApiBaseUrl();
-    if (!baseUrl) return;
-    httpRequest<{ data?: { autoBuyThreshold?: number } }>({
-      method: 'GET',
-      url: `${baseUrl}/options/soulplus`,
-      onSuccess: (result) => {
-        const val = result.data?.autoBuyThreshold;
-        setAutoBuyThreshold(val !== undefined ? String(val) : '10');
-      },
-    });
-  }, [siteKey, isOpen]);
-
-  const handleToggleMarkers = () => {
-    // The effect above syncs the `.bk-hide-markers` body class (which index.css
-    // uses to hide our buttons and viewed borders) whenever this state changes.
-    const next = !markersVisible;
-    setMarkersVisible(next);
-    setStoredValue(MARKERS_VISIBLE_KEY, next);
-  };
-
-  const handleToggleCoverOverlay = () => {
-    if (!siteKey) return;
-    const next = !coverOverlayOn;
-    setCoverOverlayOn(next);
-    // App.tsx listens for this and re-scans, so the overlay appears/disappears
-    // without a reload.
-    setCoverOverlayEnabled(siteKey, next);
-  };
-
-  const updateTaskSummaryVisibility = (visible: boolean) => {
-    if (siteKey) setTaskSummaryVisible(siteKey, visible);
-  };
-
-  const handleSaveApiUrl = () => {
-    try {
-      setApiUrl(setApiBaseUrl(apiUrl));
-      setApiUrlError(null);
-    } catch (error) {
-      setApiUrlError(describeRequestError(error));
-      return;
-    }
-    showToast(t('apiUrlSaved'));
-    pingNow();
-  };
-
-  const handleSaveAutoBuyThreshold = () => {
-    const val = parseInt(autoBuyThreshold, 10);
-    if (isNaN(val) || val < 0) return;
-    setAutoBuyLoading(true);
-    httpRequest({
-      method: 'PATCH',
-      url: `${getApiBaseUrl()}/options/soulplus`,
-      data: { autoBuyThreshold: val },
-      onSuccess: () => {
-        showToast(t('autoBuyThresholdSaved'));
-        setAutoBuyLoading(false);
-      },
-      onError: (error) => {
-        alert(`${t('requestFailed')}\n${describeRequestError(error)}`);
-        setAutoBuyLoading(false);
-      },
-    });
-  };
-
-  const handleLocaleChange = (key: Locale) => {
-    setLocaleState(key);
-    setLocale(key);
-  };
-
-  const handleTimeZoneChange = (key: string) => {
-    setTimeZoneState(key);
-    setTimeZonePreference(key);
-  };
+  const showTasks = siteKey && taskSummaryTarget && isTaskSummaryVisible(siteKey);
+  const showChart = !!siteKey && isBrowsingHistoryChartVisible(siteKey);
+  const showOlder = !!siteKey && isBrowsingHistoryOlderVisible(siteKey);
+  const showNewer = !!siteKey && isBrowsingHistoryNewerVisible(siteKey);
+  const history = browsingPage?.contentIds.length && (showOlder || showNewer || showChart);
+  const character = <Character checking={checking} />;
+  const settingsLabel = t(settingsOpen ? 'panel.back' : 'panel.settings');
+  const moveHint = t('panel.drag');
 
   return (
-    <div style={{ position: 'fixed', bottom: 20, right: 20, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, zIndex: 10000 }}>
-      {siteKey && browsingPage && (
-        <BrowsingHistoryPanel
-          siteKey={siteKey}
-          page={browsingPage}
-          connection={connection}
-          showOlder={showOlderHistory}
-          showNewer={showNewerHistory}
-          showChart={showHistoryChart}
-        />
-      )}
-      {siteKey && taskSummaryTarget && taskSummaryVisible && (
-        <TaskSummaryPanel
-          siteKey={siteKey}
-          target={taskSummaryTarget}
-          connection={connection}
-          onClose={() => updateTaskSummaryVisibility(false)}
-        />
-      )}
-      {!connected && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '6px 12px',
-          borderRadius: 8,
-          background: 'rgba(243,18,96,0.15)',
-          color: '#F31260',
-          fontSize: 12,
-          fontWeight: 600,
-          maxWidth: 260,
-        }}>
-          <IoWarning style={{ flexShrink: 0 }} />
-          <span>{t('disconnected')}</span>
-        </div>
-      )}
-
-      <Popover placement="left" isOpen={isOpen} onOpenChange={setIsOpen} portalContainer={getOverlayRoot()}>
-        <PopoverTrigger>
-          <Button size="sm" color={connected ? 'primary' : 'danger'} variant="solid" isIconOnly>
-            <IoSettingsSharp />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent>
-          <div className="flex flex-col gap-3 p-3" style={{ width: 300 }}>
-            {!connected && (
-              <div style={{
-                padding: '8px 10px',
-                borderRadius: 8,
-                background: 'rgba(243,18,96,0.1)',
-                border: '1px solid rgba(243,18,96,0.3)',
-                color: '#F31260',
-                fontSize: 12,
-                lineHeight: 1.5,
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600, marginBottom: 4 }}>
-                  <IoWarning />
-                  {t('disconnected')}
-                </div>
-                <div style={{ color: '#666' }}>{t('disconnectedTip')}</div>
-                {connectionError && <div style={{ marginTop: 4 }}>{describeRequestError(connectionError)}</div>}
-                <div style={{ color: '#666', marginTop: 4 }}>{t('connection.backgroundRequest.description')}</div>
+    <aside ref={dock} className="bm-dock" data-corner={corner} data-state={state} aria-label="Bakabase"
+      data-view={collapsed ? 'collapsed' : section ?? 'overview'}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || event.defaultPrevented || collapsed) return;
+        event.stopPropagation();
+        event.preventDefault();
+        if (settingsOpen) toggleSettings();
+        else toggleDock();
+      }}>
+      {collapsed ? (
+        <button type="button" className="bm-launch" {...handle} data-action="expand"
+          aria-label={`${t('panel.expand')} · ${status}`} title={`${t('panel.expand')} · ${status}\n${moveHint}`}
+          onClick={event => { if (event.detail === 0 || !dragged.current) toggleDock(); }}>
+          {character}<span className="bm-status-dot" />
+        </button>
+      ) : (
+        <>
+          <header className="bm-top">
+            <div className="bm-handle" title={moveHint} {...handle}>
+              {character}
+              <div className="bm-identity">
+                <strong>{settingsOpen ? t('panel.settings') : 'Bakabase'}</strong>
+                <span><span className="bm-status-dot" />{status}<span className="bm-site">{site}</span></span>
               </div>
-            )}
-            <Button
-              size="sm"
-              color={markersVisible ? 'warning' : 'success'}
-              variant="flat"
-              onPress={handleToggleMarkers}
-              style={{ width: '100%' }}
-            >
-              {markersVisible ? t('hideMarkers') : t('showMarkers')}
-            </Button>
-            {siteKey && taskSummaryTarget && (
-              <Button
-                size="sm"
-                color={taskSummaryVisible ? 'warning' : 'success'}
-                variant="flat"
-                onPress={() => updateTaskSummaryVisibility(!taskSummaryVisible)}
-                style={{ width: '100%' }}
-              >
-                {taskSummaryVisible ? t('taskSummary.hide') : t('taskSummary.show')}
-              </Button>
-            )}
-            {siteKey && browsingPage && (
-              <div title={t('browsingHistory.description')} style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={showHistoryChart}
-                    onChange={(event) => setBrowsingHistoryChartVisible(siteKey, event.currentTarget.checked)}
-                  />
-                  <span>{t('browsingHistory.showChart')}</span>
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={showOlderHistory}
-                    onChange={(event) => setBrowsingHistoryOlderVisible(siteKey, event.currentTarget.checked)}
-                  />
-                  <span>{t('browsingHistory.showOlder')}</span>
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={showNewerHistory}
-                    onChange={(event) => setBrowsingHistoryNewerVisible(siteKey, event.currentTarget.checked)}
-                  />
-                  <span>{t('browsingHistory.showNewer')}</span>
-                </label>
+            </div>
+            <IconButton label={settingsLabel} action="settings" icon={settingsOpen ? IoArrowBack : IoSettingsOutline} onPress={toggleSettings} />
+            <IconButton label={t('panel.collapse')} action="collapse" icon={IoRemove} onPress={toggleDock} />
+          </header>
+          <div className="bm-scroll" hidden={settingsOpen}>
+            {!connected ? (
+              <div className="bm-connection">
+                <strong>{checking ? t('panel.checking') : connection.baseUrl ? t('disconnected') : t('panel.setup')}</strong>
+                {connection.baseUrl && <code>{connection.baseUrl}</code>}
+                {!checking && <div className="bm-row">
+                  <Button className="bm-primary" onPress={toggleSettings}>{t('panel.configure')}</Button>
+                  {connection.baseUrl && <Button className="bm-secondary" onPress={pingNow}>{t('panel.retry')}</Button>}
+                </div>}
               </div>
-            )}
-            {coverOverlay && siteKey && (
-              <div className="flex flex-col gap-1">
-                <Button
-                  size="sm"
-                  color={coverOverlayOn ? 'warning' : 'success'}
-                  variant="flat"
-                  onPress={handleToggleCoverOverlay}
-                  style={{ width: '100%' }}
-                >
-                  {coverOverlayOn
-                    ? t('disableFeature', { name: coverOverlay.label() })
-                    : t('enableFeature', { name: coverOverlay.label() })}
-                </Button>
-                <div style={{ fontSize: 12, color: '#666', lineHeight: 1.5 }}>
-                  {coverOverlay.description()}
-                </div>
-              </div>
-            )}
-            <Input
-              size="sm"
-              label={t('apiUrlLabel')}
-              description={t('apiUrlDescription')}
-              value={apiUrl}
-              onValueChange={(value) => { setApiUrl(value); setApiUrlError(null); }}
-              isInvalid={apiUrlError !== null}
-              errorMessage={apiUrlError}
-              onKeyDown={(e) => e.key === 'Enter' && handleSaveApiUrl()}
-              endContent={
-                <Button size="sm" color="primary" variant="light" onPress={handleSaveApiUrl}>
-                  {t('save')}
-                </Button>
-              }
-            />
-            <Select
-              size="sm"
-              label={t('language')}
-              popoverProps={{ portalContainer: getOverlayRoot() }}
-              selectedKeys={[locale]}
-              onSelectionChange={(keys) => {
-                const selected = [...keys][0] as Locale;
-                if (selected) handleLocaleChange(selected);
-              }}
-            >
-              {localeOptions.map((opt) => (
-                <SelectItem key={opt.key}>{opt.label}</SelectItem>
-              ))}
-            </Select>
-            <Select
-              size="sm"
-              label={t('timezone')}
-              description={t('timezoneDescription')}
-              popoverProps={{ portalContainer: getOverlayRoot() }}
-              selectedKeys={[timeZone]}
-              onSelectionChange={(keys) => {
-                const selected = [...keys][0] as string;
-                if (selected) handleTimeZoneChange(selected);
-              }}
-            >
-              {[
-                <SelectItem key={AUTO_TIMEZONE}>
-                  {t('timezoneAuto', { tz: browserTimeZone })}
-                </SelectItem>,
-                ...timeZoneOptions.map((tz) => <SelectItem key={tz}>{tz}</SelectItem>),
-              ]}
-            </Select>
-            {siteKey === 'soulplus' && (
+            ) : (
               <>
-                <div style={{ borderTop: '1px solid #444', margin: '4px 0' }} />
-                <div style={{ fontSize: 13, fontWeight: 600 }}>{t('soulplusSettings')}</div>
-                <Input
-                  size="sm"
-                  type="number"
-                  label={t('autoBuyThresholdLabel')}
-                  description={t('autoBuyThresholdDescription')}
-                  value={autoBuyThreshold}
-                  onValueChange={setAutoBuyThreshold}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSaveAutoBuyThreshold()}
-                  endContent={
-                    <Button
-                      size="sm"
-                      color="primary"
-                      variant="light"
-                      isDisabled={autoBuyLoading}
-                      onPress={handleSaveAutoBuyThreshold}
-                    >
-                      {t('save')}
-                    </Button>
-                  }
-                />
+                {siteKey && taskSummaryTarget && showTasks && (
+                  <TaskSummaryPanel siteKey={siteKey} target={taskSummaryTarget} connection={connection}
+                    onClose={() => setTaskSummaryVisible(siteKey, false)} />
+                )}
+                {siteKey && browsingPage && !!history && (
+                  <BrowsingHistoryPanel siteKey={siteKey} page={browsingPage} connection={connection}
+                    showOlder={showOlder} showNewer={showNewer} showChart={showChart} />
+                )}
+                {!history && !showTasks && (
+                  <Button className="bm-empty" onPress={toggleSettings}>{t('panel.customize')}</Button>
+                )}
               </>
             )}
           </div>
-        </PopoverContent>
-      </Popover>
-    </div>
+          {settingsOpen && <Settings siteKey={siteKey} coverOverlay={coverOverlay} showTasks={!!taskSummaryTarget}
+            connection={connection} section={section} setSection={setSection} markers={markers}
+            onMarkers={value => { setMarkers(value); setStoredValue('markers_visible_v2', value); }}
+            corner={corner} onPosition={setPosition} />}
+        </>
+      )}
+    </aside>
   );
 }

@@ -1,19 +1,16 @@
-import { useEffect, useState } from 'react';
-import { Button } from '@heroui/button';
-import { Tooltip } from '@heroui/tooltip';
+import { usePreferences } from '../components/Appearance';
+import { MarkerButton } from './MarkerButton';
 import { MdOutlineHistory } from 'react-icons/md';
 import type { ContentStatus } from '../types';
-import { getOverlayRoot } from '../overlay';
-import { getEffectiveTimeZone, onTimeZoneChange } from '../timezone';
-import { t, onLocaleChange } from '../i18n';
+import { t } from '../i18n';
 
-function formatTime(date: Date | null): string {
+function formatTime(date: Date | null, locale: string, timeZone: string): string {
   if (!date) return '-';
   // Timestamps are stored in UTC; render them in the user's timezone (detected
   // from the browser, or overridden in the settings panel).
   try {
-    return date.toLocaleString(undefined, {
-      timeZone: getEffectiveTimeZone(),
+    return date.toLocaleString(locale, {
+      timeZone,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -27,24 +24,14 @@ function formatTime(date: Date | null): string {
 }
 
 export function ContentTrackerBadge({ status }: { status: ContentStatus }) {
-  const [, forceUpdate] = useState(0);
-  useEffect(() => onLocaleChange(() => forceUpdate((n) => n + 1)), []);
-  useEffect(() => onTimeZoneChange(() => forceUpdate((n) => n + 1)), []);
+  const { locale, timeZone } = usePreferences();
 
   if (!status.isViewed) return null;
 
-  const tooltip = `${t('lastViewedAt')}: ${formatTime(status.viewedAt)}`;
+  const tooltip = `${t('lastViewedAt')}: ${formatTime(status.viewedAt, locale, timeZone)}`;
 
   return (
-    <Tooltip content={tooltip} placement="top" size="sm" color="foreground" portalContainer={getOverlayRoot()}>
-      <Button
-        size="sm"
-        color={status.hasUpdate ? 'warning' : 'success'}
-        variant="light"
-        isIconOnly
-      >
-        <MdOutlineHistory size="1.2em" />
-      </Button>
-    </Tooltip>
+    <MarkerButton label={status.hasUpdate ? t('updated') + ' · ' + tooltip : tooltip}
+      icon={MdOutlineHistory} tone={status.hasUpdate ? 'warning' : 'seen'} />
   );
 }

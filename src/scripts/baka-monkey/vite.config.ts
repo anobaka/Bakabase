@@ -13,6 +13,8 @@ const prodMatch = [
 export default defineConfig(({ command }) => {
   const isDev = command === 'serve';
   return {
+    // The shared character must run on the userscript’s copy of React.
+    resolve: { dedupe: ['react', 'react-dom'] },
     define: {
       __DEV__: JSON.stringify(isDev),
     },
@@ -39,7 +41,7 @@ export default defineConfig(({ command }) => {
         userscript: {
           name: 'Bakabase 集成脚本',
           namespace: 'http://tampermonkey.net/',
-          version: '2.1.7',
+          version: '2.2.0',
           description: 'Bakabase 集成脚本',
           author: 'Bakabase',
           match: isDev ? ['*://*/*'] : prodMatch,
