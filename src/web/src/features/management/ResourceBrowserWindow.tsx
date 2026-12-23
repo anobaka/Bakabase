@@ -12,8 +12,8 @@ import { managedResourceAssetUrl } from "./resourceApi";
 
 import MediaPlayer from "@/components/MediaPlayer";
 import { Button } from "@/components/bakaui";
-import { IwFsType } from "@/sdk/constants";
-import { selectInitialMediaIndex } from "@/components/MediaPlayer/media";
+import { IwFsType, MediaType } from "@/sdk/constants";
+import { getEntryMediaType, selectInitialMediaIndex } from "@/components/MediaPlayer/media";
 import RemotePathMappingHint from "@/features/playback/RemotePathMappingHint";
 import { formatFederationError } from "@/core/federationErrors";
 
@@ -47,18 +47,29 @@ export default function ResourceBrowserWindow({
   const request = useMemo(() => ownerClient(source), [source]);
   const entries = useMemo(
     () =>
-      page.items.map((item) => ({
-        path: item.key,
-        name: item.displayName || item.key.split(/[/\\]/).pop() || item.key,
-        meaningfulName: item.displayName || item.key.split(/[/\\]/).pop() || item.key,
-        type: IwFsType.Unknown,
-        passwordsForDecompressing: [],
-        mediaUrl:
-          scope === "resource" && resource.hasLocalPath
+      page.items.map((item) => {
+        const name = item.displayName || item.key.split(/[/\\]/).pop() || item.key;
+        const base = {
+          path: item.key,
+          name,
+          meaningfulName: name,
+          type: IwFsType.Unknown,
+          passwordsForDecompressing: [],
+        };
+        const isResourceAsset = scope === "resource" && resource.hasLocalPath;
+        const isImage = getEntryMediaType(base) === MediaType.Image;
+
+        return {
+          ...base,
+          mediaUrl: isResourceAsset
             ? managedResourceAssetUrl(source, resource.id, item.key)
             : managedMediaUrl(source, resource.id, item),
-        thumbnailUrl: null,
-      })),
+          thumbnailUrl:
+            isResourceAsset && isImage
+              ? managedResourceAssetUrl(source, resource.id, item.key, true, 128, 128)
+              : null,
+        };
+      }),
     [page, source, resource.id, resource.hasLocalPath, scope],
   );
   const activeIndex = selectInitialMediaIndex(entries, initialPath ? [initialPath] : []);

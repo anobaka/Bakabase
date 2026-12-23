@@ -27,6 +27,17 @@ export interface MediaPlayerProps extends React.HTMLAttributes<HTMLElement> {
   resourceScope?: boolean;
   initialScope?: MediaBrowseScope;
   configuredPaths?: string[];
+  /**
+   * Optional background directory expansion so callers can open the viewer immediately with
+   * known initial files while the full folder listing loads without blocking first paint.
+   */
+  expandDirectoryPath?: string;
+  /** Optional resource id used to resolve configured playable paths in parallel with directory expansion. */
+  expandConfiguredResourceId?: number;
+  /** Preferred file path to keep active once background expansion merges the full file list. */
+  initialSelectedPath?: string;
+  /** Switch into lightbox presentation automatically if the resolved first entry is an image. */
+  autoLightboxForImage?: boolean;
   /** Supplied by the resource action owner, which knows the viewing device's launch capability. */
   onOpenAlternative?: (filePath: string) => void | Promise<void>;
   canOpenAlternative?: (filePath: string) => boolean;

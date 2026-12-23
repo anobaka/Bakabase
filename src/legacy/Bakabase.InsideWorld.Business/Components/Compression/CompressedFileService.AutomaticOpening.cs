@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,6 +8,11 @@ namespace Bakabase.InsideWorld.Business.Components.Compression;
 
 public partial class CompressedFileService
 {
+    private sealed record CachedArchiveOpening(long Length, long ModifiedTicks, ArchiveOpenOptions? Resolved);
+
+    private static readonly ConcurrentDictionary<string, CachedArchiveOpening> AutomaticOpeningCache =
+        new(StringComparer.Ordinal);
+
     /// <summary>For one selected archive operation, resolve a bounded structural opening hint.
     /// This is not filesystem discovery and does not search, copy or expand its payload.</summary>
     private static async Task<ArchiveOpenOptions?> ResolveAutomaticOpeningAsync(string path,
@@ -21,6 +27,12 @@ public partial class CompressedFileService
         if (before.Attributes.HasFlag(FileAttributes.ReparsePoint))
             throw new InvalidDataException("Archive structure discovery requires a regular file.");
         var length = before.Length; var modified = before.LastWriteTimeUtc;
+        if (AutomaticOpeningCache.TryGetValue(path, out var cached) &&
+            cached.Length == length && cached.ModifiedTicks == modified.Ticks)
+        {
+            return ApplyCodePages(cached.Resolved, opening);
+        }
+
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         stop.CancelAfter(ArchiveFormatProbeLimits.PerCandidate);
         ArchiveOpenOptions? resolved;
@@ -34,6 +46,18 @@ public partial class CompressedFileService
         if (!after.Exists || after.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
             after.Length != length || after.LastWriteTimeUtc != modified)
             throw new InvalidDataException("The archive input changed during structure discovery.");
+
+        if (AutomaticOpeningCache.Count >= 64)
+        {
+            AutomaticOpeningCache.Clear();
+        }
+        AutomaticOpeningCache[path] = new CachedArchiveOpening(length, modified.Ticks, resolved);
+
+        return ApplyCodePages(resolved, opening);
+    }
+
+    private static ArchiveOpenOptions? ApplyCodePages(ArchiveOpenOptions? resolved, ArchiveOpenOptions? opening)
+    {
         if (resolved == null) return opening;
         if (resolved.ExpectedPrefixType == "rar5" &&
             (opening?.ZipFileNameCodePage != null || opening?.ZipPasswordCodePage != null)) return opening;

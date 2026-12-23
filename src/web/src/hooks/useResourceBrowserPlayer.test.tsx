@@ -120,4 +120,31 @@ describe("resource browser player", () => {
     expect(mocks.danger).toHaveBeenCalledWith("mediaPlayer.filesFailed");
     expect(mocks.createWindow).not.toHaveBeenCalled();
   });
+  it("opens image folders immediately in lightbox mode when playable images are already cached on the resource", async () => {
+    const album = {
+      id: 21,
+      path: "/album",
+      displayName: "Album",
+      isFile: false,
+      playableItems: [
+        { origin: DataOrigin.FileSystem, key: "/album/01.jpg" },
+        { origin: DataOrigin.FileSystem, key: "/album/02.jpg" },
+      ],
+    } as any;
+    const { result } = renderHook(() => useResourceBrowserPlayer());
+
+    await act(() => result.current(album));
+    expect(mocks.files).not.toHaveBeenCalled();
+    expect(mocks.located).not.toHaveBeenCalled();
+    expect(mocks.createWindow).toHaveBeenCalledOnce();
+    expect(mocks.createWindow.mock.calls[0][1]).toMatchObject({
+      expandDirectoryPath: "/album",
+      initialSelectedPath: "/album/01.jpg",
+      configuredPaths: ["/album/01.jpg", "/album/02.jpg"],
+    });
+    expect(mocks.createWindow.mock.calls[0][2]).toMatchObject({
+      presentation: "lightbox",
+    });
+    expect(mocks.history).toHaveBeenCalledWith(21, { item: "/album/01.jpg" });
+  });
 });

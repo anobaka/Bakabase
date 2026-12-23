@@ -316,4 +316,33 @@ public class HeadlessManagedServerTests
                 await input.ReadAsync(bytes, ct);
             }, viewer.Token));
     }
+
+    [TestMethod]
+    public async Task ConsecutiveMediaRequestsReuseVerifiedSessionWithoutExtraHandshake()
+    {
+        await Pair();
+        _owner.RefusesUnknownDevices = true;
+        _owner.HandleRequest = async context =>
+        {
+            context.Response.ContentType = "image/jpeg";
+            await context.Response.WriteAsync(context.Request.Query["n"].ToString());
+            return true;
+        };
+
+        var handshakesBefore = _owner.Requests.Count(r => r.Path == "/remote-access/server-info");
+        for (var i = 1; i <= 3; i++)
+        {
+            var expected = i.ToString();
+            await _manager.SendMediaAsync(_owner.ServerId, HttpMethod.Get, $"/file/play?n={expected}", null,
+                async (response, ct) =>
+                {
+                    Assert.AreEqual(200, (int) response.StatusCode);
+                    Assert.AreEqual(expected, await response.Content.ReadAsStringAsync(ct));
+                });
+        }
+
+        var handshakesAfter = _owner.Requests.Count(r => r.Path == "/remote-access/server-info");
+        Assert.AreEqual(1, handshakesAfter - handshakesBefore,
+            "Three consecutive image fetches should verify once and reuse the pooled verified session.");
+    }
 }

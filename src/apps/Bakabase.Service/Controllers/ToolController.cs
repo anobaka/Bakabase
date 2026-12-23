@@ -6,6 +6,8 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,6 +28,7 @@ using Bootstrap.Models.Constants;
 using Bootstrap.Models.ResponseModels;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Net.Http.Headers;
 using MimeKit;
 using SixLabors.ImageSharp;
@@ -162,32 +165,37 @@ namespace Bakabase.Service.Controllers
                 var ext = Path.GetExtension(path);
                 if (InternalOptions.ImageExtensions.Contains(ext))
                 {
-                    if (ThumbnailNotModified(path, w, h)) return StatusCode(StatusCodes.Status304NotModified);
-                    var contentType = MimeTypes.GetMimeType(ext);
+                    var fileInfo = new FileInfo(path);
+                    if (ThumbnailNotModified(fileInfo, w, h)) return StatusCode(StatusCodes.Status304NotModified);
+                    var contentType = GetThumbnailContentType(ext);
 
                     // No size asked for, or a format we never re-encode: hand back the
                     // bytes on disk untouched.
                     if ((!w.HasValue && !h.HasValue) || !ResizableImageExtensions.Contains(ext))
                     {
-                        return File(System.IO.File.OpenRead(path), contentType);
+                        return File(OpenAsyncReadStream(path), contentType);
+                    }
+
+                    var cacheKey = BuildThumbnailCacheKey(path, fileInfo.LastWriteTimeUtc.Ticks, fileInfo.Length, w, h);
+                    if (ResizedThumbnailCache.TryGetValue(cacheKey, out CachedThumbnail? cached) && cached != null)
+                    {
+                        return File(new MemoryStream(cached.Bytes, writable: false), cached.ContentType);
                     }
 
                     // The header alone says whether a resize is needed. When it isn't,
-                    // streaming the original beats decoding and re-encoding it.
+                    // streaming the original beats decoding and re-encoding it (except formats
+                    // like TIFF that browsers cannot render natively).
+                    var forceTranscode = IsBrowserTranscodedImage(ext);
                     var info = await Image.IdentifyAsync(path, HttpContext.RequestAborted);
                     var scale = GetDownscaleFactor(info.Width, info.Height, w, h);
-                    if (scale >= 1)
+                    if (scale >= 1 && !forceTranscode)
                     {
-                        return File(System.IO.File.OpenRead(path), contentType);
+                        return File(OpenAsyncReadStream(path), contentType);
                     }
 
-                    using var img = await Image.LoadAsync(path, HttpContext.RequestAborted);
-                    img.Mutate(x => x.Resize((int) (img.Width * scale), (int) (img.Height * scale)));
-
-                    var ms = new MemoryStream();
-                    await img.SaveAsync(ms, GetThumbnailEncoder(ext), HttpContext.RequestAborted);
-                    ms.Seek(0, SeekOrigin.Begin);
-                    return File(ms, contentType);
+                    var encoded = await ResizeAndCacheThumbnailAsync(cacheKey, ext, scale,
+                        ct => Image.LoadAsync(path, ct), HttpContext.RequestAborted);
+                    return File(new MemoryStream(encoded.Bytes, writable: false), encoded.ContentType);
                 }
 
             }
@@ -204,14 +212,76 @@ namespace Bakabase.Service.Controllers
             return NotFound();
         }
 
-        private bool ThumbnailNotModified(string sourcePath, int? w, int? h)
+        private sealed record CachedThumbnail(byte[] Bytes, string ContentType);
+
+        private static readonly MemoryCache ResizedThumbnailCache = new(new MemoryCacheOptions
         {
-            var file = new FileInfo(sourcePath);
+            SizeLimit = 64 * 1024 * 1024 // 64 MiB bounded in-memory resized thumbnail cache
+        });
+
+        private static readonly SemaphoreSlim ThumbnailDecodeSlots =
+            new(Math.Clamp(Environment.ProcessorCount, 2, 6), Math.Clamp(Environment.ProcessorCount, 2, 6));
+
+        private FileStream OpenAsyncReadStream(string filePath)
+        {
+            var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
+            HttpContext.RequestAborted.Register(() => fs.Dispose());
+            return fs;
+        }
+
+        private static string BuildThumbnailCacheKey(string sourcePath, long modifiedTicks, long fileLength,
+            int? w, int? h, string? archiveEntryPath = null) =>
+            $"{sourcePath}|{archiveEntryPath ?? string.Empty}|{modifiedTicks:x}|{fileLength:x}|{w ?? 0}x{h ?? 0}";
+
+        private static async Task<CachedThumbnail> ResizeAndCacheThumbnailAsync(string cacheKey, string ext,
+            decimal scale, Func<CancellationToken, Task<Image>> loadImage, CancellationToken ct)
+        {
+            await ThumbnailDecodeSlots.WaitAsync(ct);
+            try
+            {
+                if (ResizedThumbnailCache.TryGetValue(cacheKey, out CachedThumbnail? cached) && cached != null)
+                {
+                    return cached;
+                }
+
+                using var img = await loadImage(ct);
+                if (scale < 1)
+                {
+                    var targetWidth = Math.Max(1, (int) (img.Width * scale));
+                    var targetHeight = Math.Max(1, (int) (img.Height * scale));
+                    img.Mutate(x => x.Resize(targetWidth, targetHeight));
+                }
+
+                using var ms = new MemoryStream();
+                await img.SaveAsync(ms, GetThumbnailEncoder(ext), ct);
+                var result = new CachedThumbnail(ms.ToArray(), GetThumbnailContentType(ext));
+                if (result.Bytes.Length <= 2 * 1024 * 1024)
+                {
+                    ResizedThumbnailCache.Set(cacheKey, result, new MemoryCacheEntryOptions
+                    {
+                        Size = result.Bytes.Length,
+                        SlidingExpiration = TimeSpan.FromMinutes(10)
+                    });
+                }
+
+                return result;
+            }
+            finally
+            {
+                ThumbnailDecodeSlots.Release();
+            }
+        }
+
+        private bool ThumbnailNotModified(FileInfo file, int? w, int? h, string? archiveEntryPath = null)
+        {
             var modified = new DateTimeOffset(file.LastWriteTimeUtc);
             var lastModified = DateTimeOffset.FromUnixTimeSeconds(modified.ToUnixTimeSeconds());
+            var entrySuffix = string.IsNullOrEmpty(archiveEntryPath)
+                ? string.Empty
+                : "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(archiveEntryPath)))[..12];
             // Keep sub-second precision in the validator: cover regeneration can replace
             // a same-sized file twice in one second. Size and policy also identify the representation.
-            var tag = new EntityTagHeaderValue($"\"thumbnail-2-{modified.Ticks:x}-{file.Length:x}-{w ?? 0}x{h ?? 0}\"", true);
+            var tag = new EntityTagHeaderValue($"\"thumbnail-2-{modified.Ticks:x}-{file.Length:x}-{w ?? 0}x{h ?? 0}{entrySuffix}\"", true);
             var headers = Response.GetTypedHeaders();
             headers.ETag = tag;
             headers.LastModified = lastModified;
@@ -233,11 +303,25 @@ namespace Bakabase.Service.Controllers
         /// Formats we are willing to decode and re-encode when a caller asks for a
         /// smaller thumbnail. The rest of <see cref="InternalOptions.ImageExtensions"/>
         /// is streamed untouched: .svg and .ico cannot be decoded here at all, and
-        /// .gif / .bmp / .tiff would either lose animation or come back larger than
-        /// they went in.
+        /// .gif / .bmp would either lose animation or come back larger than they went in.
         /// </summary>
         private static readonly ImmutableHashSet<string> ResizableImageExtensions =
-            ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase, ".jpg", ".jpeg", ".png", ".webp");
+            ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase, ".jpg", ".jpeg", ".jfif", ".png", ".webp", ".tif", ".tiff");
+
+        private static bool IsBrowserTranscodedImage(string ext) =>
+            ext.Equals(".tif", StringComparison.OrdinalIgnoreCase) ||
+            ext.Equals(".tiff", StringComparison.OrdinalIgnoreCase);
+
+        private static string GetThumbnailContentType(string ext) => ext.ToLowerInvariant() switch
+        {
+            ".avif" => "image/avif",
+            ".heic" => "image/heic",
+            ".heif" => "image/heif",
+            ".jfif" => "image/jpeg",
+            ".tif" or ".tiff" => "image/webp",
+            ".webp" => "image/webp",
+            _ => MimeTypes.GetMimeType(ext)
+        };
 
         /// <summary>
         /// 1 means "already small enough" — the caller should stream the original
@@ -267,7 +351,7 @@ namespace Bakabase.Service.Controllers
         private static IImageEncoder GetThumbnailEncoder(string ext) => ext.ToLowerInvariant() switch
         {
             ".png" => new PngEncoder(),
-            ".webp" => new WebpEncoder(),
+            ".webp" or ".tif" or ".tiff" => new WebpEncoder(),
             _ => new JpegEncoder {Quality = 85}
         };
 
@@ -292,12 +376,22 @@ namespace Bakabase.Service.Controllers
                 return NotFound();
             }
 
-            // Check 304 before extracting from the archive so cached thumbnails never spawn 7z.
-            if (ThumbnailNotModified(compressedFilePath, w, h))
+            var archiveInfo = new FileInfo(compressedFilePath);
+            // Check conditional 304 and resized memory cache BEFORE paying archive extraction cost.
+            if (ThumbnailNotModified(archiveInfo, w, h, entryPath))
             {
                 return StatusCode(StatusCodes.Status304NotModified);
             }
 
+            var contentType = GetThumbnailContentType(ext);
+            var canResize = (w.HasValue || h.HasValue) && ResizableImageExtensions.Contains(ext);
+            var cacheKey = canResize
+                ? BuildThumbnailCacheKey(compressedFilePath, archiveInfo.LastWriteTimeUtc.Ticks, archiveInfo.Length, w, h, entryPath)
+                : null;
+            if (cacheKey != null && ResizedThumbnailCache.TryGetValue(cacheKey, out CachedThumbnail? cached) && cached != null)
+            {
+                return File(new MemoryStream(cached.Bytes, writable: false), cached.ContentType);
+            }
             // Extract the file from the archive
             var extractedStream = await compressedFileService.ExtractOneEntry(compressedFilePath, entryPath, HttpContext.RequestAborted);
             if (extractedStream == null || extractedStream.Length == 0)
@@ -305,12 +399,10 @@ namespace Bakabase.Service.Controllers
                 return NotFound();
             }
 
-            var contentType = MimeTypes.GetMimeType(ext);
-
             // Same rule as the on-disk path: only decode when a resize is actually
             // needed and the format is one we re-encode; otherwise pass the extracted
             // bytes straight through.
-            if ((!w.HasValue && !h.HasValue) || !ResizableImageExtensions.Contains(ext))
+            if (!canResize)
             {
                 extractedStream.Seek(0, SeekOrigin.Begin);
                 return File(extractedStream, contentType);
@@ -318,22 +410,19 @@ namespace Bakabase.Service.Controllers
 
             try
             {
+                var forceTranscode = IsBrowserTranscodedImage(ext);
                 var info = await Image.IdentifyAsync(extractedStream, HttpContext.RequestAborted);
                 var scale = GetDownscaleFactor(info.Width, info.Height, w, h);
                 extractedStream.Seek(0, SeekOrigin.Begin);
-                if (scale >= 1)
+                if (scale >= 1 && !forceTranscode)
                 {
                     return File(extractedStream, contentType);
                 }
 
-                using var img = await Image.LoadAsync(extractedStream, HttpContext.RequestAborted);
-                img.Mutate(x => x.Resize((int) (img.Width * scale), (int) (img.Height * scale)));
-
-                var outputMs = new MemoryStream();
-                await img.SaveAsync(outputMs, GetThumbnailEncoder(ext), HttpContext.RequestAborted);
-                outputMs.Seek(0, SeekOrigin.Begin);
+                var encoded = await ResizeAndCacheThumbnailAsync(cacheKey!, ext, scale,
+                    ct => Image.LoadAsync(extractedStream, ct), HttpContext.RequestAborted);
                 await extractedStream.DisposeAsync();
-                return File(outputMs, contentType);
+                return File(new MemoryStream(encoded.Bytes, writable: false), encoded.ContentType);
             }
             catch
             {

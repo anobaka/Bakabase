@@ -321,4 +321,49 @@ describe("media player input scope", () => {
     unmount();
     expect(() => wheel(title)).not.toThrow();
   });
+
+  it("intercepts mouse side buttons (Back/Forward) to switch previous/next and prevent browser history navigation", () => {
+    registerWindow("one");
+    render(<Player id="one" />);
+    const player = screen.getByTestId("player-one");
+
+    // At boundary index 0: Back button still cancels default browser navigation without wrapping.
+    const boundaryDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 3 });
+    const boundaryUp = new MouseEvent("mouseup", { bubbles: true, cancelable: true, button: 3 });
+
+    fireEvent(player, boundaryDown);
+    fireEvent(player, boundaryUp);
+    expect(boundaryDown.defaultPrevented).toBe(true);
+    expect(boundaryUp.defaultPrevented).toBe(true);
+    expect(index()).toBe("0");
+
+    // Mouse Forward (button 4) moves to next once per press (not twice on mousedown + mouseup).
+    const fwdDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 4 });
+    const fwdUp = new MouseEvent("mouseup", { bubbles: true, cancelable: true, button: 4 });
+    const fwdAux = new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 4 });
+
+    fireEvent(player, fwdDown);
+    fireEvent(player, fwdUp);
+    fireEvent(player, fwdAux);
+    expect(fwdDown.defaultPrevented).toBe(true);
+    expect(fwdUp.defaultPrevented).toBe(true);
+    expect(fwdAux.defaultPrevented).toBe(true);
+    expect(index()).toBe("1");
+
+    // Mouse Back (button 3) moves back to previous.
+    const backDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 3 });
+    const backUp = new MouseEvent("mouseup", { bubbles: true, cancelable: true, button: 3 });
+
+    fireEvent(player, backDown);
+    fireEvent(player, backUp);
+    expect(backDown.defaultPrevented).toBe(true);
+    expect(backUp.defaultPrevented).toBe(true);
+    expect(index()).toBe("0");
+
+    // BrowserForward / BrowserBack keyboard events also switch entries.
+    fireEvent.keyDown(player, { key: "BrowserForward" });
+    expect(index()).toBe("1");
+    fireEvent.keyDown(player, { key: "BrowserBack" });
+    expect(index()).toBe("0");
+  });
 });

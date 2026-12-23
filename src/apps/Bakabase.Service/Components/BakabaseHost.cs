@@ -168,7 +168,7 @@ namespace Bakabase.Service.Components
         // at display time, and an explicit rename becomes an ordinary user-defined name.
         private static ExtensionGroupAddInputModel[] DefaultExtensionGroups() =>
         [
-            new("bakabase:images", [.. InternalOptions.ImageExtensions, ".avif", ".heic", ".tif"]),
+            new("bakabase:images", [.. InternalOptions.ImageExtensions]),
             new("bakabase:video", [.. InternalOptions.VideoExtensions, ".m4v", ".mpg", ".m2ts"]),
             new("bakabase:audio", [.. InternalOptions.AudioExtensions, ".aac", ".opus", ".ape", ".wma"]),
             new("bakabase:subtitles", [".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx", ".sup"]),

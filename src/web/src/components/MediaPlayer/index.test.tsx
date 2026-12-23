@@ -12,14 +12,17 @@ vi.mock("@/sdk/BApi", () => ({
 }));
 vi.mock("@/components/bakaui", () => ({ Spinner: () => <span>spinner</span> }));
 vi.mock("./components/MediaPlayerLayout", () => ({
-  default: (props: any) => (
+  default: React.forwardRef((props: any, _ref: any) => (
     <div>
       <span>{props.activeEntry.path}</span>
       {props.renderFooterExtra?.(props.activeEntry.playPath || props.activeEntry.path)}
       <input aria-label="filter" />
       <button onClick={props.onNextEntry}>Next</button>
+      <button onClick={props.onToggleImageWheelMode}>
+        wheel:{props.imageWheelMode}
+      </button>
     </div>
-  ),
+  )),
 }));
 const entry = (path: string, type = IwFsType.Unknown) => ({
   path,
@@ -110,7 +113,8 @@ describe("media player initialization", () => {
     fireEvent.keyDown(screen.getByRole("region"), { key: "ArrowRight" });
     expect(screen.getByText("/b.mp4")).toBeInTheDocument();
   });
-  it("switches images with wheel and stops using wheel when the next entry is video", () => {
+  it("defaults image wheel to zoom and switches images with wheel once toggled to navigate mode", () => {
+    window.localStorage.clear();
     let now = 1000;
 
     vi.spyOn(performance, "now").mockImplementation(() => now);
@@ -120,6 +124,14 @@ describe("media player initialization", () => {
         entries={[entry("/a.jpg"), entry("/b.jpg"), entry("/c.mp4"), entry("/d.jpg")]}
       />,
     );
+    // Default zoom mode does not turn pages on region wheel.
+    fireEvent.wheel(screen.getByRole("region"), { deltaY: 100 });
+    expect(screen.getByText("/a.jpg")).toBeInTheDocument();
+
+    // Toggle wheel mode to navigate -> switches images and stops when the next entry is video.
+    fireEvent.click(screen.getByText("wheel:zoom"));
+    expect(screen.getByText("wheel:navigate")).toBeInTheDocument();
+    now += 300;
     fireEvent.wheel(screen.getByRole("region"), { deltaY: 100 });
     expect(screen.getByText("/b.jpg")).toBeInTheDocument();
     now += 300;

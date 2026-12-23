@@ -9,13 +9,18 @@ namespace Bakabase.Abstractions.Components.Configuration
     {
         public static readonly ImmutableHashSet<string> ImageExtensions =
             ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase,
+                ".avif",
                 ".bmp",
                 ".gif",
+                ".heic",
+                ".heif",
                 ".ico",
+                ".jfif",
                 ".jpeg",
                 ".jpg",
                 ".png",
                 // ".psd",
+                ".tif",
                 ".tiff",
                 ".webp",
                 ".svg"

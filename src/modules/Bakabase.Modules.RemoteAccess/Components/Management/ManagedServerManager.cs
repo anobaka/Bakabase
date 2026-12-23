@@ -40,6 +40,9 @@ public class ManagedServerManager : IManagedServerService, IUpstreamIdentityVeri
     /// </summary>
     private readonly ConcurrentDictionary<string, DateTimeOffset> _identityAskedAt = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, PendingRequest> _requests = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, VerifiedMediaSession> _mediaSessions = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _mediaSessionGate = new(1, 1);
+    private static readonly TimeSpan MediaSessionIdentityLifetime = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// The latest answer each server gave as itself that the store does not reflect yet, and
@@ -107,11 +110,14 @@ public class ManagedServerManager : IManagedServerService, IUpstreamIdentityVeri
         await Task.WhenAll(writers);
 
         await StopAllRelaysAsync();
+        RetireAllMediaSessions();
     }
 
     public async ValueTask DisposeAsync()
     {
         await StopAsync(CancellationToken.None);
+        RetireAllMediaSessions();
+        _mediaSessionGate.Dispose();
         _http.Dispose();
     }
 
@@ -200,16 +206,132 @@ public class ManagedServerManager : IManagedServerService, IUpstreamIdentityVeri
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.Token);
         using var headers = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         headers.CancelAfter(_options.RequestTimeout);
-        var (entry, clock, connected) = await ConnectVerifiedAsync(serverId, headers.Token);
-        using var exchange = connected;
-        using var request = new HttpRequestMessage(method, new Uri(new Uri(entry.BaseAddress), pathAndQuery));
-        request.Headers.Range = parsedRange;
-        if (!await TrySignAsync(request, entry, clock, headers.Token))
-            throw new InvalidOperationException("This device is no longer paired with the source.");
-        using var response = await exchange.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, headers.Token);
-        // Header latency is bounded, but an already accepted movie may stream longer than fifteen seconds.
-        headers.CancelAfter(Timeout.InfiniteTimeSpan);
-        await consume(response, lifetime.Token);
+        var (session, reused) = await AcquireVerifiedMediaSessionAsync(serverId, headers.Token);
+        try
+        {
+            HttpResponseMessage response;
+            try
+            {
+                using var request = new HttpRequestMessage(method, new Uri(new Uri(session.Entry.BaseAddress), pathAndQuery));
+                request.Headers.Range = parsedRange;
+                if (!await TrySignAsync(request, session.Entry, session.Clock, headers.Token))
+                    throw new InvalidOperationException("This device is no longer paired with the source.");
+                response = await session.Exchange.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, headers.Token);
+            }
+            catch (HttpRequestException) when (reused && !headers.IsCancellationRequested)
+            {
+                // A pooled keep-alive socket may have closed on the server side; reconnect and verify once.
+                RetireMediaSession(serverId, session);
+                session.Release();
+                (session, reused) = await AcquireVerifiedMediaSessionAsync(serverId, headers.Token, forceRefresh: true);
+                using var retryRequest = new HttpRequestMessage(method, new Uri(new Uri(session.Entry.BaseAddress), pathAndQuery));
+                retryRequest.Headers.Range = parsedRange;
+                if (!await TrySignAsync(retryRequest, session.Entry, session.Clock, headers.Token))
+                    throw new InvalidOperationException("This device is no longer paired with the source.");
+                response = await session.Exchange.Http.SendAsync(retryRequest, HttpCompletionOption.ResponseHeadersRead, headers.Token);
+            }
+
+            using (response)
+            {
+                // Header latency is bounded, but an already accepted movie may stream longer than fifteen seconds.
+                headers.CancelAfter(Timeout.InfiniteTimeSpan);
+                await consume(response, lifetime.Token);
+            }
+        }
+        finally
+        {
+            session.Release();
+        }
+    }
+
+    private async Task<(VerifiedMediaSession Session, bool Reused)> AcquireVerifiedMediaSessionAsync(
+        string serverId, CancellationToken ct, bool forceRefresh = false)
+    {
+        if (!forceRefresh && TryAcquireCachedMediaSession(serverId, out var existing))
+        {
+            return (existing, true);
+        }
+
+        await _mediaSessionGate.WaitAsync(ct);
+        try
+        {
+            if (!forceRefresh && TryAcquireCachedMediaSession(serverId, out existing))
+            {
+                return (existing, true);
+            }
+
+            var (entry, clock, exchange) = await ConnectVerifiedAsync(serverId, ct);
+            var created = new VerifiedMediaSession(entry, clock, exchange, DateTimeOffset.UtcNow);
+            if (!created.TryAddRef())
+            {
+                exchange.Dispose();
+                throw new InvalidOperationException("Media session could not be initialized.");
+            }
+
+            if (_mediaSessions.TryGetValue(serverId, out var previous))
+            {
+                previous.Retire();
+            }
+
+            _mediaSessions[serverId] = created;
+            return (created, false);
+        }
+        finally
+        {
+            _mediaSessionGate.Release();
+        }
+    }
+
+    private bool TryAcquireCachedMediaSession(string serverId, out VerifiedMediaSession session)
+    {
+        session = null!;
+        if (!_mediaSessions.TryGetValue(serverId, out var cached))
+        {
+            return false;
+        }
+
+        var current = _store.Find(serverId);
+        if (current == null ||
+            !string.Equals(current.BaseAddress, cached.Entry.BaseAddress, StringComparison.Ordinal) ||
+            !string.Equals(current.DeviceKey, cached.Entry.DeviceKey, StringComparison.Ordinal) ||
+            DateTimeOffset.UtcNow - cached.ConfirmedAtUtc > MediaSessionIdentityLifetime)
+        {
+            RetireMediaSession(serverId, cached);
+            return false;
+        }
+
+        if (!cached.TryAddRef())
+        {
+            return false;
+        }
+
+        session = cached;
+        return true;
+    }
+
+    private void RetireMediaSession(string serverId, VerifiedMediaSession? expected = null)
+    {
+        if (expected != null)
+        {
+            if (_mediaSessions.TryRemove(new KeyValuePair<string, VerifiedMediaSession>(serverId, expected)))
+            {
+                expected.Retire();
+            }
+            return;
+        }
+
+        if (_mediaSessions.TryRemove(serverId, out var existing))
+        {
+            existing.Retire();
+        }
+    }
+
+    private void RetireAllMediaSessions()
+    {
+        foreach (var serverId in _mediaSessions.Keys.ToArray())
+        {
+            RetireMediaSession(serverId);
+        }
     }
 
     public virtual Task<ManagedServerResponse> PlayManagedResourceAsync(string serverId, int resourceId, DataOrigin origin,
@@ -398,6 +520,7 @@ public class ManagedServerManager : IManagedServerService, IUpstreamIdentityVeri
         }, ct);
 
         await StopRelayAsync(serverId);
+        RetireMediaSession(serverId);
 
         _probes.TryRemove(serverId, out _);
 
@@ -462,6 +585,7 @@ public class ManagedServerManager : IManagedServerService, IUpstreamIdentityVeri
         // Whatever happens to the caller now: the keys are gone, and a relay left running would
         // sign with one it no longer has on record.
         await StopAllRelaysAsync();
+        RetireAllMediaSessions();
 
         foreach (var server in forgotten)
         {
@@ -586,6 +710,70 @@ public class ManagedServerManager : IManagedServerService, IUpstreamIdentityVeri
         public IPAddress? Reached => Volatile.Read(ref _reached);
 
         public void Dispose() => Http.Dispose();
+    }
+
+    /// <summary>
+    /// Ref-counted wrapper around a verified <see cref="ServerExchange"/> so concurrent image/media
+    /// fetches reuse one pinned-IP HTTP/1.1 connection pool while retired sessions dispose safely
+    /// as soon as their last active stream finishes.
+    /// </summary>
+    private sealed class VerifiedMediaSession(
+        ClientServerConnection entry,
+        ServerClock clock,
+        ServerExchange exchange,
+        DateTimeOffset confirmedAtUtc)
+    {
+        private readonly Lock _gate = new();
+        private int _activeCount;
+        private bool _retired;
+        private bool _disposed;
+
+        public ClientServerConnection Entry { get; } = entry;
+        public ServerClock Clock { get; } = clock;
+        public ServerExchange Exchange { get; } = exchange;
+        public DateTimeOffset ConfirmedAtUtc { get; } = confirmedAtUtc;
+
+        public bool TryAddRef()
+        {
+            lock (_gate)
+            {
+                if (_retired || _disposed) return false;
+                _activeCount++;
+                return true;
+            }
+        }
+
+        public void Release()
+        {
+            var dispose = false;
+            lock (_gate)
+            {
+                if (_activeCount > 0) _activeCount--;
+                if (_retired && _activeCount == 0 && !_disposed)
+                {
+                    _disposed = true;
+                    dispose = true;
+                }
+            }
+
+            if (dispose) Exchange.Dispose();
+        }
+
+        public void Retire()
+        {
+            var dispose = false;
+            lock (_gate)
+            {
+                _retired = true;
+                if (_activeCount == 0 && !_disposed)
+                {
+                    _disposed = true;
+                    dispose = true;
+                }
+            }
+
+            if (dispose) Exchange.Dispose();
+        }
     }
 
     /// <summary>

@@ -4,9 +4,11 @@ import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContext
 import { Button } from "@/components/bakaui-next";
 import { Modal, Tooltip, toast } from "@/components/bakaui";
 import MediaPlayer from "@/components/MediaPlayer";
+import { getEntryMediaType } from "@/components/MediaPlayer/media";
 import { MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY } from "@/components/Window/persistence";
 import type { Entry } from "@/core/models/FileExplorer/Entry";
 import type { BakabaseInsideWorldBusinessComponentsFileExplorerIwFsEntry } from "@/sdk/Api";
+import { IwFsType, MediaType } from "@/sdk/constants";
 import BApi from "@/sdk/BApi";
 import type { Capability } from "./models";
 
@@ -25,16 +27,22 @@ export default function useExplorerPlayback(capabilities?: Capability[], afterPl
       passwordsForDecompressing: entry.passwordsForDecompressing || [],
     };
 
+    const startsWithImage = getEntryMediaType(mediaEntry) === MediaType.Image;
+    const expandsLater =
+      mediaEntry.type === IwFsType.Directory || mediaEntry.type === IwFsType.CompressedFileEntry;
+
     createWindow(
       MediaPlayer,
       {
         entries: [mediaEntry],
         defaultActiveIndex: 0,
+        autoLightboxForImage: expandsLater,
       },
       {
         title: entry.meaningfulName || entry.name,
         persistenceKey: MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY,
         persistent: true,
+        presentation: startsWithImage ? "lightbox" : "window",
       },
     );
   }, [createWindow]);

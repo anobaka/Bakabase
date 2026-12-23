@@ -209,6 +209,7 @@ namespace Bakabase.InsideWorld.Business.Components.Compression
             var opening = await ResolveAutomaticOpeningAsync(compressedFilePath, null, ct);
             if (opening?.UsesZipCompatibilityReader == true)
                 throw new NotSupportedException("This archive requires compatibility extraction before previewing a member.");
+
             var sevenZipExe = await GetSevenZipExecutableAsync(ct);
             if (sevenZipExe == null)
             {
