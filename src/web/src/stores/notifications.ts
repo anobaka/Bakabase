@@ -17,6 +17,7 @@ interface NotificationsState {
 
   loadUnreadCount: () => Promise<void>;
   loadFirstPage: () => Promise<void>;
+  loadMore: () => Promise<void>;
   loadPage: (pageIndex: number) => Promise<void>;
   markAsRead: (ids: number[]) => Promise<void>;
   markAllAsRead: () => Promise<void>;
@@ -45,6 +46,31 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 
   loadFirstPage: async () => {
     await get().loadPage(1);
+  },
+
+  loadMore: async () => {
+    const { loading, items, totalCount, pageIndex } = get();
+
+    if (loading || items.length >= totalCount) return;
+    set({ loading: true });
+    try {
+      const nextPage = pageIndex + 1;
+      const rsp = await BApi.notification.searchNotifications({
+        pageIndex: nextPage,
+        pageSize: PAGE_SIZE,
+      });
+      const incoming = (rsp.data ?? []) as NotificationViewModel[];
+      const seen = new Set(get().items.map((n) => n.id));
+
+      set((s) => ({
+        items: [...s.items, ...incoming.filter((n) => !seen.has(n.id))],
+        totalCount: rsp.totalCount ?? s.totalCount,
+        pageIndex: nextPage,
+        loaded: true,
+      }));
+    } finally {
+      set({ loading: false });
+    }
   },
 
   loadPage: async (pageIndex: number) => {

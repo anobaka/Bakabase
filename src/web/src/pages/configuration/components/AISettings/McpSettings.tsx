@@ -115,7 +115,27 @@ export default function McpSettings() {
     <>
       <SettingsSection
         header={
-          <p className="text-sm text-default-600">{t("configuration.ai.mcp.instructions")}</p>
+          <div className="flex flex-col gap-3">
+            <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-sm text-default-700">
+              <div className="font-medium text-foreground">
+                {t("configuration.ai.mcp.highlightTitle")}
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-default-600">
+                {t("configuration.ai.mcp.highlightDesc")}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {(["p1", "p2", "p3"] as const).map((key) => (
+                  <span
+                    key={key}
+                    className="rounded-md border border-default-200 bg-content1/80 px-2 py-0.5 text-xs text-default-600"
+                  >
+                    “{t(`configuration.ai.mcp.prompt.${key}`)}”
+                  </span>
+                ))}
+              </div>
+            </div>
+            <p className="text-sm text-default-600">{t("configuration.ai.mcp.instructions")}</p>
+          </div>
         }
         items={items}
         title={t("configuration.ai.mcp.title")}

@@ -1,6 +1,7 @@
 {
+  "fileProcessor.page.description": "直接对本地磁盘文件执行重命名、批量解压与整理移动（会直接修改原文件，请留意已收录目录）。",
   "fileProcessor.action.bulkDecompression": "批量解压当前文件夹中的所有压缩文件",
-  "fileProcessor.tip.operationsAfterPlay": "通常在分类文件时这个功能很有用。",
+  "fileProcessor.tip.operationsAfterPlay": "勾选后，当你播放某个文件夹里的第一个文件时，会自动弹出快捷面板方便你立即移动或删除它。",
   "fileProcessor.label.showOperationsAfterPlay": "播放第一个文件后显示操作",
   "fileProcessor.modal.afterFirstPlayTitle": "我们注意到您播放了此路径中的第一个文件。您想要执行以下操作吗？",
   "fileProcessor.label.currentPath": "当前路径",
@@ -57,5 +58,5 @@
   "fileProcessor.ai.opType.CreateDirectory": "创建目录",
   "FileNameModifier.Title": "文件名修改器",
   "fileProcessor.action.bulkDecompression.short": "批量解压",
-  "fileProcessor.label.showOperationsAfterPlay.short": "播放后操作"
+  "fileProcessor.label.showOperationsAfterPlay.short": "播放后弹出归类面板"
 }

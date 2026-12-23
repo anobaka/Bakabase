@@ -598,6 +598,7 @@ describe("standalone setup wizard", () => {
           pathPreflightId: "scan-one",
           pathPreviewId: "preview-one",
           pathMappings: [],
+          language: "en",
         }),
       }),
     );

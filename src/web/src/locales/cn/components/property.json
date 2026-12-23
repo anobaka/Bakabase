@@ -111,7 +111,7 @@
   "property.editor.chooseType": "选择属性类型",
   "property.editor.chooseTypeHint": "先选择类型，再设置这个属性的内容和展示方式。",
   "property.editor.configuration": "属性配置",
-  "property.editor.noOptions": "此类型无需额外配置。保存属性并关联资源扩展后，即可在资源中填写内容。",
+  "property.editor.noOptions": "此类型无需额外配置。保存属性并关联资源方案后，即可在资源中填写内容。",
   "property.editor.preview": "示例预览",
   "property.editor.previewName": "属性名称",
   "property.editor.previewHint": "使用当前配置的示例，不会写入资源。",

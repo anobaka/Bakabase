@@ -101,15 +101,17 @@ const TaskPopover: React.FC<Props> = ({ onOpenChat }) => {
         >
           {t("floatingAssistant.label.hideResourceCovers")}
         </Switch>
-        <Button
-          className="bk-open-chat"
-          intent="ghost"
-          size="sm"
-          startContent={<LuMessageCircle aria-hidden />}
-          onPress={onOpenChat}
-        >
-          {t("bakaChat.hint.doubleClickToChat")}
-        </Button>
+        <Tooltip content={t("bakaChat.hint.doubleClickToChat")}>
+          <Button
+            className="bk-open-chat"
+            intent="ghost"
+            size="sm"
+            startContent={<LuMessageCircle aria-hidden />}
+            onPress={onOpenChat}
+          >
+            {t("bakaChat.action.openChat")}
+          </Button>
+        </Tooltip>
       </footer>
     </section>
   );

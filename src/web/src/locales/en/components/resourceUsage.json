@@ -1,5 +1,5 @@
 {
-  "resourceUsage.title": "Resource usage",
+  "resourceUsage.title": "System usage",
   "resourceUsage.memory": "Memory",
   "resourceUsage.data": "Data directory",
   "resourceUsage.cpuHint": "CPU used by the current Bakabase service process, relative to all available logical processors. Excludes child processes such as FFmpeg.",
@@ -9,8 +9,8 @@
   "resourceUsage.directoryPartial": "Some files could not be read; showing the measured total.",
   "resourceUsage.directoryUnavailable": "Directory size could not be refreshed; any displayed value is from the last measurement.",
   "resourceUsage.unavailable": "Usage unavailable",
-  "resourceUsage.hide.label": "Hide resource usage",
-  "resourceUsage.hidden.title": "Resource usage hidden",
-  "resourceUsage.hidden.description": "To show it again, go to System → Configuration → Functional configurations and turn on “Show resource usage”.",
+  "resourceUsage.hide.label": "Hide system usage",
+  "resourceUsage.hidden.title": "System usage hidden",
+  "resourceUsage.hidden.description": "To show it again, go to Connectivity & System → Settings → General and turn on “Show system usage”.",
   "resourceUsage.hidden.dismiss": "Got it"
 }

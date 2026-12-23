@@ -7,5 +7,8 @@
   "notificationCenter.group.today": "Today",
   "notificationCenter.group.thisWeek": "This week",
   "notificationCenter.group.earlier": "Earlier",
-  "notificationCenter.unreadCount": "{{count}} unread"
+  "notificationCenter.unreadCount": "{{count}} unread",
+  "notificationCenter.expand": "Show more",
+  "notificationCenter.collapse": "Show less",
+  "notificationCenter.loadMore": "Load older notifications"
 }

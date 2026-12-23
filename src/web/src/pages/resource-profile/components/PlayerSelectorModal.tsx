@@ -1,7 +1,10 @@
 "use client";
 
 import type { DestroyableProps } from "@/components/bakaui/types";
-import type { BakabaseAbstractionsModelsDomainMediaLibraryPlayer } from "@/sdk/Api";
+import type {
+  BakabaseAbstractionsModelsDomainMediaLibraryPlayer,
+  BakabaseModulesPlayerAbstractionsModelsDomainBatchPlayCandidate,
+} from "@/sdk/Api";
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +13,7 @@ import { BsController, BsTerminal } from "react-icons/bs";
 
 import { normalizeProfileExtensions, useProfileModalSave } from "./useProfileModalSave";
 
+import BApi from "@/sdk/BApi";
 import { Accordion, AccordionItem, Button, Chip, Input, Modal, Select } from "@/components/bakaui";
 import ExtensionsInput from "@/components/ExtensionsInput";
 import PathAutocomplete from "@/components/PathAutocomplete";
@@ -61,14 +65,71 @@ const PlayerSelectorModal = ({ players: propPlayers, onSubmit, onDestroyed }: Pr
   );
   const [copiedId, setCopiedId] = useState<string>();
   const [copyError, setCopyError] = useState<string>();
+  const [detectedPlayers, setDetectedPlayers] = useState<
+    BakabaseModulesPlayerAbstractionsModelsDomainBatchPlayCandidate[]
+  >([]);
   const copyTimer = useRef<ReturnType<typeof setTimeout>>();
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    let active = true;
+
+    const loadDetected = async () => {
+      try {
+        const fn = BApi?.player?.getBatchPlayCandidates;
+
+        if (!fn) return;
+        const rsp = await fn({ resourceIds: [] });
+
+        if (!active || rsp?.code || !Array.isArray(rsp?.data)) return;
+        const seen = new Set<string>();
+        const unique = rsp.data.filter((c) => {
+          if (!c.executablePath) return false;
+          const k = c.executablePath.toLowerCase();
+
+          if (seen.has(k)) return false;
+          seen.add(k);
+
+          return true;
+        });
+
+        setDetectedPlayers(unique);
+      } catch {
+        // Optional helper; manual player configuration stays available even if scanning fails.
+      }
+    };
+
+    void loadDetected();
+
+    return () => {
+      active = false;
       if (copyTimer.current) clearTimeout(copyTimer.current);
-    },
-    [],
-  );
+    };
+  }, []);
+
+  const addDetectedPlayer = (
+    candidate: BakabaseModulesPlayerAbstractionsModelsDomainBatchPlayCandidate,
+  ) => {
+    const alreadyAdded = players.some(
+      (p) => p.executablePath.toLowerCase() === candidate.executablePath.toLowerCase(),
+    );
+
+    if (alreadyAdded) return;
+    const editingId = `player-${nextId.current++}`;
+
+    setPlayers((current) => [
+      ...current,
+      {
+        editingId,
+        executablePath: candidate.executablePath,
+        command: candidate.commandTemplate || "{0}",
+        extensions: normalizeProfileExtensions(candidate.supportedExtensions),
+        supportsHttp: candidate.supportsHttp,
+        pathType: "file",
+        testFilePath: "",
+      },
+    ]);
+    setExpanded((current) => new Set([...current, editingId]));
+  };
 
   const addPlayer = () => {
     const editingId = `player-${nextId.current++}`;
@@ -159,6 +220,37 @@ const PlayerSelectorModal = ({ players: propPlayers, onSubmit, onDestroyed }: Pr
           {t<string>("resourceProfile.players.deviceHint")}
         </p>
       </div>
+      {detectedPlayers.length > 0 && (
+        <div className="rounded-xl border border-primary/25 bg-primary/5 p-3">
+          <p className="text-xs font-medium text-foreground">
+            {t<string>("resourceProfile.players.detectedTitle")}
+          </p>
+          <p className="mt-0.5 text-xs text-default-500">
+            {t<string>("resourceProfile.players.detectedHint")}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {detectedPlayers.map((candidate) => {
+              const added = players.some(
+                (p) => p.executablePath.toLowerCase() === candidate.executablePath.toLowerCase(),
+              );
+
+              return (
+                <Button
+                  key={candidate.key}
+                  color={added ? "success" : "primary"}
+                  isDisabled={editor.saving || added}
+                  size="sm"
+                  startContent={added ? <AiOutlineCheck /> : <AiOutlinePlus />}
+                  variant="flat"
+                  onPress={() => addDetectedPlayer(candidate)}
+                >
+                  {candidate.displayName}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs leading-5 text-default-500">
           {t<string>("resourceProfile.players.selectionOrder")}

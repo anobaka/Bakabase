@@ -24,7 +24,6 @@ import { Button, Chip, Input, PageHeader } from "@/components/bakaui-next";
 import BApi from "@/sdk/BApi";
 import { HelpCenterButton } from "@/components/HelpCenter";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import BetaChip from "@/components/Chips/BetaChip";
 
 const BulkModification2Page = () => {
   const { t } = useTranslation();
@@ -35,24 +34,29 @@ const BulkModification2Page = () => {
   const [bulkModifications, setBulkModifications] = useState<BulkModificationModel[]>();
   const isFirstLoad = useRef(true);
 
-  const loadAllBulkModifications = useCallback(async () => {
+  const loadAllBulkModifications = useCallback(async (expandNewest = false) => {
     const r = await BApi.bulkModification.getAllBulkModifications();
     const bms = r.data || [];
 
     setBulkModifications(bms);
     if (isFirstLoad.current) {
-      setExpandedKeys(bms.map((bm) => bm.id.toString()));
+      setExpandedKeys(bms.length > 0 ? [bms[0]!.id.toString()] : []);
       isFirstLoad.current = false;
+    } else if (expandNewest && bms.length > 0) {
+      const newest = [...bms].sort((a, b) => b.id - a.id)[0]!;
+      const newestKey = newest.id.toString();
+
+      setExpandedKeys((prev) => (prev.includes(newestKey) ? prev : [...prev, newestKey]));
     }
   }, []);
 
   useEffect(() => {
-    loadAllBulkModifications();
+    void loadAllBulkModifications();
   }, []);
 
   const handleAdd = () => {
     BApi.bulkModification.addBulkModification().then(() => {
-      loadAllBulkModifications();
+      void loadAllBulkModifications(true);
     });
   };
 
@@ -147,7 +151,8 @@ const BulkModification2Page = () => {
             color={bm.isActive ? "success" : "default"}
             size="sm"
             variant={bm.isActive ? "flat" : "bordered"}
-            onClick={() => {
+            onClick={(e) => {
+              e.stopPropagation();
               BApi.bulkModification
                 .patchBulkModification(bm.id, { isActive: !bm.isActive })
                 .then(() => loadAllBulkModifications());
@@ -203,7 +208,6 @@ const BulkModification2Page = () => {
             <Button intent="primary" size="sm" startContent={<PlusOutlined />} onPress={handleAdd}>
               {t<string>("bulkModification.action.add")}
             </Button>
-            <BetaChip />
             {bulkModifications && bulkModifications.length > 0 && (
               <span className="text-sm text-default-400">
                 {t<string>("bulkModification.label.count")}: {bulkModifications.length}

@@ -7,6 +7,7 @@ import type { Entry } from "@/core/models/FileExplorer/Entry";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import "./index.scss";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { MenuItem } from "@szhsin/react-menu";
 import { MdUnarchive } from "react-icons/md";
 import { RiRobot2Line } from "react-icons/ri";
@@ -19,12 +20,14 @@ import AfterFirstPlayOperationsModal from "@/pages/file-processor/components/Aft
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { Tooltip } from "@/components/bakaui";
 import { Button, Checkbox } from "@/components/bakaui-next/base";
+import { PageHeader } from "@/components/bakaui-next/workspace";
 import BulkDecompressionToolModal from "@/components/BulkDecompressionToolModal";
 import AiAnalysisModal from "@/pages/file-processor/components/AiAnalysisModal";
 import ToolExecutionNotice from "@/components/ToolExecutionNotice";
 
 const FileProcessorPage = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
 
   const optionsStore = useFileSystemOptionsStore((state) => state);
   const [rootPath, setRootPath] = useState<string>();
@@ -140,8 +143,26 @@ const FileProcessorPage = () => {
   );
 
   return (
-    <div className="file-explorer-page file-processor-page bk-tool-page">
-      <div className={"file-explorer bk-page-surface flex flex-col gap-0"}>
+    <div className="file-explorer-page file-processor-page bk-tool-page flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <PageHeader
+          description={t("fileProcessor.page.description")}
+          icon="tools"
+          title={t("menu.fileProcessor")}
+        />
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-default-500">
+          <Button intent="ghost" size="sm" onPress={() => navigate("/file-mover")}>
+            {t("menu.fileMover")}
+          </Button>
+          <Button intent="ghost" size="sm" onPress={() => navigate("/resource-naming")}>
+            {t("resourceNaming.title")}
+          </Button>
+          <Button intent="ghost" size="sm" onPress={() => navigate("/file-name-modifier")}>
+            {t("menu.fileNameModifier")}
+          </Button>
+        </div>
+      </div>
+      <div className={"file-explorer bk-page-surface flex min-h-0 flex-1 flex-col gap-0"}>
         <div className="root relative overflow-hidden min-h-0 grow">
           <div className={"absolute top-0 left-0 w-full h-full flex flex-col"}>
             {rootPathInitialized ? (

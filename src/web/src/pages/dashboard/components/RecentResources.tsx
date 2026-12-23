@@ -24,6 +24,7 @@ import DeviceDot from "@/features/management/DeviceDot";
 import { resourceSelectionKey } from "@/features/management/resourceIdentity";
 import { catalogOwnerSearch } from "@/features/management/ownedCatalog";
 import { usePendingSearchStore } from "@/stores/pendingSearch";
+import { quickImportPath } from "@/pages/path-mark-config/quickImport/routes";
 
 const tabs = [
   {
@@ -147,7 +148,7 @@ export default function RecentResources({
                   {t<string>(failedSources.length ? "dashboard.resources.noMatchesLoaded" : empty)}
                 </p>
                 {key === "added" && !failedSources.length && (!selected || selected.isLocal) && (
-                  <Button intent="primary" size="sm" onPress={() => navigate("/path-mark-config")}>
+                  <Button intent="primary" size="sm" onPress={() => navigate(quickImportPath())}>
                     {t<string>("dashboard.action.addResources")}
                   </Button>
                 )}

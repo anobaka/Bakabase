@@ -10,4 +10,11 @@ public interface ILlmCacheService
     Task DeleteAsync(long id, CancellationToken ct = default);
     Task ClearAllAsync(CancellationToken ct = default);
     Task CleanupExpiredAsync(CancellationToken ct = default);
+
+    async Task<(int TotalCount, int ExpiredCount)> GetSummaryAsync(CancellationToken ct = default)
+    {
+        var all = await GetAllAsync(ct);
+        var now = DateTime.Now;
+        return (all.Count, all.Count(e => e.ExpiresAt.HasValue && e.ExpiresAt.Value < now));
+    }
 }

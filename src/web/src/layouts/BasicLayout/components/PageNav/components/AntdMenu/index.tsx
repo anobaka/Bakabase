@@ -42,7 +42,10 @@ function RowContent({
         (icon ? <NavigationIcon name={icon} /> : <Icon aria-hidden className={styles.icon} />)}
       {!compact && (
         <>
-          <span className={clsx(styles.name, item.isDeprecated && "line-through")}>
+          <span
+            className={clsx(styles.name, item.isDeprecated && "line-through")}
+            title={item.label}
+          >
             {item.label}
           </span>
           {item.isBeta && (

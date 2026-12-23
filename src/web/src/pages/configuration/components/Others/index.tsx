@@ -2,6 +2,7 @@
 
 import type { SettingItem } from "@/pages/configuration/components/SettingsSection";
 
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import { AiOutlineDelete, AiOutlineEdit, AiOutlineThunderbolt } from "react-icons/ai";
@@ -40,6 +41,39 @@ const Others: React.FC<OthersProps> = ({ applyPatches, query, group = "all" }) =
 
   const appOptions = useAppOptionsStore((state) => state.data);
   const networkOptions = useNetworkOptionsStore((state) => state.data);
+  const [parallelismDraft, setParallelismDraft] = useState<string>(
+    appOptions.maxParallelism !== undefined && appOptions.maxParallelism !== null
+      ? String(appOptions.maxParallelism)
+      : "",
+  );
+
+  useEffect(() => {
+    setParallelismDraft(
+      appOptions.maxParallelism !== undefined && appOptions.maxParallelism !== null
+        ? String(appOptions.maxParallelism)
+        : "",
+    );
+  }, [appOptions.maxParallelism]);
+
+  const commitParallelism = () => {
+    const trimmed = parallelismDraft.trim();
+    const nextValue = trimmed === "" ? undefined : parseInt(trimmed, 10);
+
+    if (nextValue !== undefined && (Number.isNaN(nextValue) || nextValue < 1)) {
+      setParallelismDraft(
+        appOptions.maxParallelism !== undefined && appOptions.maxParallelism !== null
+          ? String(appOptions.maxParallelism)
+          : "",
+      );
+
+      return;
+    }
+
+    const currentValue = appOptions.maxParallelism ?? undefined;
+
+    if (nextValue === currentValue) return;
+    applyPatches(BApi.options.patchAppOptions, { maxParallelism: nextValue });
+  };
 
   const selectedCustomProxy =
     networkOptions?.proxy?.mode === ProxyMode.UseCustom
@@ -170,28 +204,75 @@ const Others: React.FC<OthersProps> = ({ applyPatches, query, group = "all" }) =
                   aria-label={t("common.action.delete")}
                   intent="danger"
                   size="sm"
-                  onPress={async () => {
-                    const remaining = (networkOptions.customProxies ?? []).filter(
-                      (c) => c.id !== selectedCustomProxy.id,
-                    );
+                  onPress={() => {
+                    const proxyLabel =
+                      selectedCustomProxy.name || selectedCustomProxy.address || "";
                     const toolOverrides = networkOptions.downloadToolProxies ?? {};
-                    const downloadToolProxies = Object.fromEntries(
-                      Object.entries(toolOverrides).filter(
+                    const affectedToolNames = Object.entries(toolOverrides)
+                      .filter(
                         ([, proxy]) =>
-                          proxy?.mode !== ProxyMode.UseCustom ||
-                          proxy.customProxyId !== selectedCustomProxy.id,
-                      ),
-                    );
+                          proxy?.mode === ProxyMode.UseCustom &&
+                          proxy.customProxyId === selectedCustomProxy.id,
+                      )
+                      .map(
+                        ([key]) =>
+                          DownloadToolProxyTargets.find((target) => target.key === key)?.name ??
+                          key,
+                      );
 
-                    await BApi.options.patchNetworkOptions({
-                      customProxies: remaining,
-                      proxy: { mode: ProxyMode.DoNotUse, customProxyId: undefined },
-                      ...(Object.keys(downloadToolProxies).length !==
-                      Object.keys(toolOverrides).length
-                        ? { downloadToolProxies }
-                        : {}),
+                    createPortal(Modal, {
+                      ...dialogAppearance,
+                      defaultVisible: true,
+                      useNextActions: true,
+                      title: t("configuration.others.proxy.deleteModal.title", {
+                        name: proxyLabel,
+                      }),
+                      children: (
+                        <div className="flex flex-col gap-2 text-sm text-default-600">
+                          <p>
+                            {t("configuration.others.proxy.deleteModal.description", {
+                              name: proxyLabel,
+                            })}
+                          </p>
+                          {affectedToolNames.length > 0 && (
+                            <div className="rounded-lg border border-warning/40 bg-warning/10 p-2.5 text-xs text-warning-700 dark:text-warning">
+                              {t("configuration.others.proxy.deleteModal.affectedTools", {
+                                tools: affectedToolNames.join("、"),
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      ),
+                      footer: {
+                        actions: ["ok", "cancel"],
+                        okProps: {
+                          color: "danger",
+                          children: t("common.action.delete"),
+                        },
+                      },
+                      onOk: async () => {
+                        const remaining = (networkOptions.customProxies ?? []).filter(
+                          (c) => c.id !== selectedCustomProxy.id,
+                        );
+                        const downloadToolProxies = Object.fromEntries(
+                          Object.entries(toolOverrides).filter(
+                            ([, proxy]) =>
+                              proxy?.mode !== ProxyMode.UseCustom ||
+                              proxy.customProxyId !== selectedCustomProxy.id,
+                          ),
+                        );
+
+                        await BApi.options.patchNetworkOptions({
+                          customProxies: remaining,
+                          proxy: { mode: ProxyMode.DoNotUse, customProxyId: undefined },
+                          ...(Object.keys(downloadToolProxies).length !==
+                          Object.keys(toolOverrides).length
+                            ? { downloadToolProxies }
+                            : {}),
+                        });
+                        toast.success(t("common.success.saved"));
+                      },
                     });
-                    toast.success(t("common.success.saved"));
                   }}
                 >
                   <AiOutlineDelete className="text-lg" />
@@ -247,18 +328,14 @@ const Others: React.FC<OthersProps> = ({ applyPatches, query, group = "all" }) =
             placeholder={String(appOptions.effectiveMaxParallelism)}
             size="sm"
             type="number"
-            value={
-              appOptions.maxParallelism !== undefined && appOptions.maxParallelism !== null
-                ? String(appOptions.maxParallelism)
-                : ""
-            }
-            onValueChange={(v) => {
-              const value = v === "" ? undefined : parseInt(v, 10);
-
-              if (value === undefined || (value >= 1 && !isNaN(value))) {
-                applyPatches(BApi.options.patchAppOptions, { maxParallelism: value });
+            value={parallelismDraft}
+            onBlur={commitParallelism}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                commitParallelism();
               }
             }}
+            onValueChange={setParallelismDraft}
           />
         );
       },

@@ -23,7 +23,6 @@ import { BakaUIProvider } from "@/components/bakaui-next/provider";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import "./appearance.scss";
 import { PathMarkType } from "@/sdk/constants";
-import BetaChip from "@/components/Chips/BetaChip";
 import { HelpCenterButton } from "@/components/HelpCenter";
 
 const PATH_MARK_ROOT_PATH_KEY = "pathMarkConfig.rootPath";
@@ -88,7 +87,6 @@ const FullPathMarkConfig = () => {
         <div className="bk-library-heading flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h1 className="bk-page-heading"><NavigationIcon name="media" />{t("pathMarkConfig.title")}</h1>
-            <BetaChip />
             <HelpCenterButton topic="pathMark" />
           </div>
 

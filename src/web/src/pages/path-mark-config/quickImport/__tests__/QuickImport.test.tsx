@@ -6,12 +6,15 @@ import QuickImport from "../QuickImport";
 
 import { PathMarkSyncStatus, PathMarkType } from "@/sdk/constants";
 
-const { preview, ensure, queue, mark, matches } = vi.hoisted(() => ({
+const { preview, ensure, queue, mark, matches, addLibrary, getLibraries, pendingSearch } = vi.hoisted(() => ({
   preview: vi.fn(),
   ensure: vi.fn(),
   queue: vi.fn(),
   mark: vi.fn(),
   matches: vi.fn(),
+  addLibrary: vi.fn(),
+  getLibraries: vi.fn(),
+  pendingSearch: vi.fn(),
 }));
 const translate = (key: string, values?: { count?: number }) =>
   key + (values?.count == null ? "" : ` ${values.count}`);
@@ -19,7 +22,10 @@ const translate = (key: string, values?: { count?: number }) =>
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: translate }) }));
 vi.mock("@/sdk/BApi", () => ({
   default: {
-    mediaLibraryV2: { getAllMediaLibraryV2: async () => ({ data: [{ id: 7, name: "Movies" }] }) },
+    mediaLibraryV2: {
+      getAllMediaLibraryV2: getLibraries,
+      addMediaLibraryV2: addLibrary,
+    },
     pathMark: {
       previewPathMarkMatchedPaths: preview,
       ensureQuickImport: ensure,
@@ -28,6 +34,9 @@ vi.mock("@/sdk/BApi", () => ({
       getPathMarkResources: matches,
     },
   },
+}));
+vi.mock("@/stores/pendingSearch", () => ({
+  usePendingSearchStore: (select: any) => select({ setPendingSearch: pendingSearch }),
 }));
 vi.mock("@/stores/options", () => ({
   useResourceOptionsStore: (select: any) => select({ data: {} }),
@@ -66,6 +75,8 @@ const open = () =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  getLibraries.mockResolvedValue({ data: [{ id: 7, name: "Movies" }] });
+  addLibrary.mockResolvedValue({ code: 0 });
   preview.mockResolvedValue({
     data: Array.from({ length: 8 }, (_, i) => ({ path: `/films/${i}` })),
   });
@@ -165,5 +176,37 @@ describe("quick import", () => {
     await waitFor(() => expect(queue).toHaveBeenCalledTimes(2));
     await screen.findByText("quickImport.resultCount 8");
     expect(ensure).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows creating a media library inline and browsing results visually in Resources", async () => {
+    getLibraries
+      .mockResolvedValueOnce({ data: [] })
+      .mockResolvedValueOnce({ data: [{ id: 12, name: "Anime" }] });
+
+    render(
+      <MemoryRouter initialEntries={["/path-mark-config?quick=1&path=%2Ffilms"]}>
+        <Probe />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByText("Arrival"));
+    await screen.findByText("quickImport.previewCount 8");
+
+    fireEvent.click(screen.getByRole("button", { name: "quickImport.createLibrary" }));
+    fireEvent.change(screen.getByLabelText("quickImport.newLibraryName"), {
+      target: { value: "Anime" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "quickImport.createAndSelect" }));
+
+    await waitFor(() => expect(addLibrary).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Anime", paths: [] }),
+      expect.anything(),
+    ));
+    expect(await screen.findByText("library 12")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("quickImport.saveSync"));
+    await screen.findByText("quickImport.resultCount 8");
+    fireEvent.click(screen.getByRole("button", { name: "quickImport.browseInLibrary" }));
+    expect(pendingSearch).toHaveBeenCalled();
   });
 });

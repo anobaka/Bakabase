@@ -2,7 +2,7 @@
 
 import "@/pages/toolPages.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { NavigationIcon } from "@/components/bakaui-next/workspace";
 import { useTranslation } from "react-i18next";
 import { ControlledMenu, MenuItem, useMenuState } from "@szhsin/react-menu";
@@ -90,6 +90,7 @@ const findScrollContainer = (root: HTMLElement | null) =>
 
 export default function DownloaderPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { createPortal } = useBakabaseContext();
   const sourceTasks = useDownloadTasksStore((state) => state.tasks);
   const { tasks, speedHistory, loading, loadFailed, refresh } = useDownloadCenter();
@@ -530,7 +531,16 @@ export default function DownloaderPage() {
         <div className="flex min-w-0 items-center gap-3">
           <div>
             <h1 className="bk-page-heading"><NavigationIcon name="tools" />{t("downloadCenter.title")}</h1>
-            <p className="mt-0.5 text-xs text-default-500">{t("downloadCenter.description")}</p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-default-500">
+              <span>{t("downloadCenter.description")}</span>
+              <button
+                className="cursor-pointer font-medium text-primary underline underline-offset-2"
+                type="button"
+                onClick={() => navigate("/acquisitions")}
+              >
+                {t("downloadCenter.switchToAcquisition")}
+              </button>
+            </div>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

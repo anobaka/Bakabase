@@ -11,6 +11,8 @@ import { Drawer, DrawerBody, DrawerContent, DrawerHeader } from "@heroui/react";
 import {
   AiOutlineBranches,
   AiOutlineDownload,
+  AiOutlineEllipsis,
+  AiOutlineFilter,
   AiOutlineFolderOpen,
   AiOutlinePlusCircle,
   AiOutlineSetting,
@@ -55,7 +57,7 @@ import DeviceDot from "@/features/management/DeviceDot";
 import { summaryMatches, summaryStage, type SyncedTask } from "./mixedAcquisitionList";
 import SyncedTaskRow from "./components/SyncedTaskRow";
 import { HelpCenterButton } from "@/components/HelpCenter";
-import { Button, Badge, Pagination, Select, Spinner, Tooltip } from "@/components/bakaui";
+import { Button, Badge, Pagination, Popover, Select, Spinner, Tooltip } from "@/components/bakaui";
 import { PageHeader } from "@/components/bakaui-next/workspace";
 import { Button as ToolButton, Checkbox } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
@@ -86,6 +88,25 @@ const AcquisitionPage: React.FC = () => {
   const { createPortal } = useBakabaseContext();
 
   const [recipes, setRecipes] = useState<AcquisitionRecipeVm[]>([]);
+  const [moreToolsOpen, setMoreToolsOpen] = useState(false);
+  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("acquisition-advanced-filters-open") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleAdvancedFilters = () => {
+    setAdvancedFiltersOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("acquisition-advanced-filters-open", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const [initialPreferences] = useState(() => {
     const saved = readAcquisitionListPreferences();
     const requested = searchParams.get("stage");
@@ -419,84 +440,164 @@ const AcquisitionPage: React.FC = () => {
     loading: runtimeLoading,
   } = useRuntimeOverviews(visibleTasks);
 
+  const activeAdvancedFilterCount =
+    (downloadSource ? 1 : 0) +
+    (capabilityId ? 1 : 0) +
+    (executionState ? 1 : 0) +
+    filters.attentionTags.length +
+    filters.facts.length;
+
+  const openStartAcquisitionModal = () =>
+    createPortal(StartAcquisitionModal, {
+      onStarted: (taskId: number) => {
+        void load();
+        setStage("all");
+        setDownloadSource(undefined);
+        setCapabilityId(undefined);
+        setExecutionState(undefined);
+        setFilters({ attentionTags: [], facts: [] });
+        setKeyword("");
+        setPage(1);
+        createPortal(PlanTaskDetailModal, { taskId, onChanged: load });
+      },
+    });
+
   return (
     <div className="bk-page bk-tool-page @container/acquisition flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <PageHeader icon="tools" title={t<string>("menu.acquisition")} />
-          <HelpCenterButton topic="acquisition" />
-          {scope.canCreateLocally && <WorkflowIntegrationHint surface="acquisition" />}
-        </div>
-        {scope.canCreateLocally && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 lg:ml-auto">
-          <AcquisitionThroughput />
-          <AcquisitionReserveSetting revision={settingsRevision} />
-          <Tooltip
-            content={t("acquisition.continueEntry.queueCountHint", { count: queueTaskCount })}
-          >
-            <Badge
-              content={queueTaskCount}
-              color="primary"
-              size="sm"
-              isInvisible={!queueTaskCount}
-              showOutline={false}
-            >
-              <ToolButton
-                size="sm"
-                onPress={() => createPortal(AcquisitionContinueModal, { onChanged: load })}
-              >
-                {t("acquisition.continueEntry.queue")}
-              </ToolButton>
-            </Badge>
-          </Tooltip>
-          <ToolButton
-            size="sm"
-            startContent={<AiOutlineBranches aria-hidden className="text-base" />}
-            onPress={() => setRecipesOpen(true)}
-          >
-            {t<string>("acquisition.recipes.title")}
-          </ToolButton>
-          <Tooltip content={t<string>("acquisition.recipes.createDescription")}>
-            <ToolButton
-              size="sm"
-              startContent={<AiOutlinePlusCircle aria-hidden className="text-base" />}
-              onPress={() => navigate("/workflows/editor?template=acquisition")}
-            >
-              {t<string>("acquisition.recipes.create")}
-            </ToolButton>
-          </Tooltip>
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Tooltip content={t<string>("acquisition.inbox.hint")}>
-              <ToolButton
-                size="sm"
-                startContent={<AiOutlineFolderOpen aria-hidden className="text-base" />}
-                onPress={() => createPortal(InboxDrawer, { onClaimed: load })}
-              >
-                {t<string>("acquisition.inbox.open")}
-              </ToolButton>
-            </Tooltip>
-            <ToolButton intent="ghost" size="sm" startContent={<AiOutlineDelete aria-hidden className="text-base" />}
-              onPress={() => createPortal(DeletedAcquisitionTasksModal, { onOpenTask: openTaskById })}>
-              {t<string>("acquisition.delete.history.title")}
-            </ToolButton>
-            <Tooltip content={t<string>("acquisition.settings.description")}>
-              <ToolButton
-                intent="ghost"
-                size="sm"
-                startContent={<AiOutlineSetting aria-hidden className="text-base" />}
-                onPress={() =>
-                  createPortal(AcquisitionSettingsModal, {
-                    onDone: () => {
-                      setSettingsRevision((n) => n + 1);
-                      void load();
-                    },
-                  })
-                }
-              >
-                {t<string>("acquisition.settings.title")}
-              </ToolButton>
-            </Tooltip>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <PageHeader icon="tools" title={t<string>("menu.acquisition")} />
+            <HelpCenterButton topic="acquisition" />
+            {scope.canCreateLocally && <WorkflowIntegrationHint surface="acquisition" />}
           </div>
-        </div>}
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-default-500">
+            <span>{t("acquisition.page.orientation")}</span>
+            <button
+              className="cursor-pointer font-medium text-primary underline underline-offset-2"
+              type="button"
+              onClick={() => navigate("/downloader")}
+            >
+              {t("acquisition.page.switchToSiteDownloader")}
+            </button>
+          </div>
+        </div>
+        {scope.canCreateLocally && (
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 lg:ml-auto">
+            <AcquisitionThroughput />
+            <Tooltip
+              content={t("acquisition.continueEntry.queueCountHint", { count: queueTaskCount })}
+            >
+              <Badge
+                content={queueTaskCount}
+                color="primary"
+                size="sm"
+                isInvisible={!queueTaskCount}
+                showOutline={false}
+              >
+                <ToolButton
+                  size="sm"
+                  onPress={() => createPortal(AcquisitionContinueModal, { onChanged: load })}
+                >
+                  {t("acquisition.continueEntry.queue")}
+                </ToolButton>
+              </Badge>
+            </Tooltip>
+            <Popover
+              isOpen={moreToolsOpen}
+              placement="bottom-end"
+              trigger={
+                <ToolButton
+                  intent="ghost"
+                  size="sm"
+                  startContent={<AiOutlineEllipsis aria-hidden className="text-base" />}
+                >
+                  {t("acquisition.toolbar.moreTools")}
+                </ToolButton>
+              }
+              onOpenChange={setMoreToolsOpen}
+            >
+              <div className="flex min-w-[220px] flex-col gap-1.5 p-2">
+                <div className="px-1 py-0.5">
+                  <AcquisitionReserveSetting revision={settingsRevision} />
+                </div>
+                <ToolButton
+                  className="justify-start"
+                  intent="ghost"
+                  size="sm"
+                  startContent={<AiOutlineFolderOpen aria-hidden className="text-base" />}
+                  onPress={() => {
+                    setMoreToolsOpen(false);
+                    createPortal(InboxDrawer, { onClaimed: load });
+                  }}
+                >
+                  {t<string>("acquisition.inbox.open")}
+                </ToolButton>
+                <ToolButton
+                  className="justify-start"
+                  intent="ghost"
+                  size="sm"
+                  startContent={<AiOutlineBranches aria-hidden className="text-base" />}
+                  onPress={() => {
+                    setMoreToolsOpen(false);
+                    setRecipesOpen(true);
+                  }}
+                >
+                  {t<string>("acquisition.recipes.title")}
+                </ToolButton>
+                <ToolButton
+                  className="justify-start"
+                  intent="ghost"
+                  size="sm"
+                  startContent={<AiOutlinePlusCircle aria-hidden className="text-base" />}
+                  onPress={() => {
+                    setMoreToolsOpen(false);
+                    navigate("/workflows/editor?template=acquisition");
+                  }}
+                >
+                  {t<string>("acquisition.recipes.create")}
+                </ToolButton>
+                <ToolButton
+                  className="justify-start"
+                  intent="ghost"
+                  size="sm"
+                  startContent={<AiOutlineDelete aria-hidden className="text-base" />}
+                  onPress={() => {
+                    setMoreToolsOpen(false);
+                    createPortal(DeletedAcquisitionTasksModal, { onOpenTask: openTaskById });
+                  }}
+                >
+                  {t<string>("acquisition.delete.history.title")}
+                </ToolButton>
+                <ToolButton
+                  className="justify-start"
+                  intent="ghost"
+                  size="sm"
+                  startContent={<AiOutlineSetting aria-hidden className="text-base" />}
+                  onPress={() => {
+                    setMoreToolsOpen(false);
+                    createPortal(AcquisitionSettingsModal, {
+                      onDone: () => {
+                        setSettingsRevision((n) => n + 1);
+                        void load();
+                      },
+                    });
+                  }}
+                >
+                  {t<string>("acquisition.settings.title")}
+                </ToolButton>
+              </div>
+            </Popover>
+            <ToolButton
+              intent="primary"
+              size="sm"
+              startContent={<AiOutlineDownload aria-hidden className="text-base" />}
+              onPress={openStartAcquisitionModal}
+            >
+              {t<string>("acquisition.start")}
+            </ToolButton>
+          </div>
+        )}
       </div>
       {scope.indicator}
       <CatalogSourceStatus {...summaries} sources={summaries.sources.filter(scope.matches)} />
@@ -529,6 +630,15 @@ const AcquisitionPage: React.FC = () => {
           }}
         />
         <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
+          <ToolButton
+            intent={advancedFiltersOpen || activeAdvancedFilterCount > 0 ? "secondary" : "ghost"}
+            size="sm"
+            startContent={<AiOutlineFilter aria-hidden className="text-base" />}
+            onPress={toggleAdvancedFilters}
+          >
+            {t("acquisition.toolbar.advancedFilters")}
+            {activeAdvancedFilterCount > 0 ? ` (${activeAdvancedFilterCount})` : ""}
+          </ToolButton>
           <Select
             aria-label={t("acquisition.sort.label")}
             className="w-48"
@@ -552,70 +662,52 @@ const AcquisitionPage: React.FC = () => {
               }
             }}
           />
-          {scope.canCreateLocally && <ToolButton
-            intent="primary"
-            size="sm"
-            startContent={<AiOutlineDownload aria-hidden className="text-base" />}
-            onPress={() =>
-              createPortal(StartAcquisitionModal, {
-                onStarted: (taskId: number) => {
-                  void load();
-                  setStage("all");
-                  setDownloadSource(undefined);
-                  setCapabilityId(undefined);
-                  setExecutionState(undefined);
-                  setFilters({ attentionTags: [], facts: [] });
-                  setKeyword("");
-                  setPage(1);
-                  createPortal(PlanTaskDetailModal, { taskId, onChanged: load });
-                },
-              })
-            }
-          >
-            {t<string>("acquisition.start")}
-          </ToolButton>}
         </div>
       </div>
-      <AcquisitionDownloadSourceFilter
-        counts={downloadSourceCounts}
-        value={downloadSource}
-        onChange={(value) => {
-          setDownloadSource(value);
-          setPage(1);
-          setSelectedTaskIds(new Set());
-        }}
-      />
-      <AcquisitionRuntimeCapabilityFilters
-        capabilityCounts={runtimeCapabilityCounts}
-        executionStateCounts={runtimeExecutionStateCounts}
-        capabilities={runtimeCapabilities}
-        facets={taskRuntimeFacets}
-        capabilityId={capabilityId}
-        executionState={executionState}
-        disabled={loadFailed || filterPending}
-        onCapabilityChange={(value) => {
-          setCapabilityId(value);
-          setPage(1);
-          setSelectedTaskIds(new Set());
-        }}
-        onExecutionStateChange={(value) => {
-          setExecutionState(value);
-          setPage(1);
-          setSelectedTaskIds(new Set());
-        }}
-      />
-      <AcquisitionAttentionFilters
-        counts={attentionCounts}
-        factCounts={factCounts}
-        matchingCount={filterPending || loadFailed ? undefined : data?.totalCount}
-        value={filters}
-        disabled={loadFailed || filterPending}
-        onChange={(value) => {
-          setSelectedTaskIds(new Set());
-          setFilters(normalizeAcquisitionFilters(value));
-          setPage(1);
-        }}
-      />
+      {(advancedFiltersOpen || activeAdvancedFilterCount > 0) && (
+        <div className="flex flex-col gap-2">
+          <AcquisitionDownloadSourceFilter
+            counts={downloadSourceCounts}
+            value={downloadSource}
+            onChange={(value) => {
+              setDownloadSource(value);
+              setPage(1);
+              setSelectedTaskIds(new Set());
+            }}
+          />
+          <AcquisitionRuntimeCapabilityFilters
+            capabilityCounts={runtimeCapabilityCounts}
+            executionStateCounts={runtimeExecutionStateCounts}
+            capabilities={runtimeCapabilities}
+            facets={taskRuntimeFacets}
+            capabilityId={capabilityId}
+            executionState={executionState}
+            disabled={loadFailed || filterPending}
+            onCapabilityChange={(value) => {
+              setCapabilityId(value);
+              setPage(1);
+              setSelectedTaskIds(new Set());
+            }}
+            onExecutionStateChange={(value) => {
+              setExecutionState(value);
+              setPage(1);
+              setSelectedTaskIds(new Set());
+            }}
+          />
+          <AcquisitionAttentionFilters
+            counts={attentionCounts}
+            factCounts={factCounts}
+            matchingCount={filterPending || loadFailed ? undefined : data?.totalCount}
+            value={filters}
+            disabled={loadFailed || filterPending}
+            onChange={(value) => {
+              setSelectedTaskIds(new Set());
+              setFilters(normalizeAcquisitionFilters(value));
+              setPage(1);
+            }}
+          />
+        </div>
+      )}
 
       {loadFailed && (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">

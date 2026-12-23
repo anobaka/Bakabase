@@ -11,12 +11,14 @@ import {
   AiOutlineNotification,
   AiOutlineProfile,
   AiOutlineQuestionCircle,
+  AiOutlineRobot,
   AiOutlineRocket,
   AiOutlineSync,
   AiOutlineTags,
   AiOutlineSchedule,
 } from "react-icons/ai";
 
+import AiMcpTopic from "./topics/aiMcp";
 import BulkModificationTopic from "./topics/bulkModification";
 import AcquisitionTopic from "./topics/acquisition";
 import AcquisitionConceptDetail from "./topics/acquisition/ConceptDetail";
@@ -63,6 +65,12 @@ export const helpTopics: HelpTopicDefinition[] = [
     titleKey: "helpCenter.topic.gettingStarted",
     icon: <AiOutlineRocket className="text-lg" />,
     Content: GettingStartedTopic,
+  },
+  {
+    id: "aiMcp",
+    titleKey: "helpCenter.topic.aiMcp",
+    icon: <AiOutlineRobot className="text-lg" />,
+    Content: AiMcpTopic,
   },
   {
     id: "localResourceHelp",

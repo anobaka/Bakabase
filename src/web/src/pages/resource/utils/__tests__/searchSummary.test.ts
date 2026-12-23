@@ -8,6 +8,7 @@ import {
   effectiveFiltersOf,
   filterIsEffective,
   groupHasContent,
+  hasActiveSearchCriteria,
   hasSearchSummary,
 } from "../searchSummary";
 
@@ -128,6 +129,48 @@ describe("hasSearchSummary", () => {
 
   it("is false when the only filter has no value", () => {
     expect(hasSearchSummary(form({ group: group({ filters: [valuelessFilter()] }) }))).toBe(false);
+  });
+});
+
+describe("hasActiveSearchCriteria", () => {
+  it("is false for default empty placeholder filters (e.g. unset Source / MediaLibrary)", () => {
+    expect(hasActiveSearchCriteria(undefined)).toBe(false);
+    expect(hasActiveSearchCriteria(form())).toBe(false);
+    expect(
+      hasActiveSearchCriteria(
+        form({
+          group: group({
+            filters: [valuelessFilter(SearchOperation.In), valuelessFilter(SearchOperation.In)],
+          }),
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("ignores disabled effective filters and disabled groups", () => {
+    expect(
+      hasActiveSearchCriteria(form({ group: group({ filters: [filter("a", true)] }) })),
+    ).toBe(false);
+    expect(
+      hasActiveSearchCriteria(
+        form({ group: group({ disabled: true, filters: [filter("a")] }) }),
+      ),
+    ).toBe(false);
+  });
+
+  it("is true when keyword, tags, owner, deviceIds, or an enabled effective filter is set", () => {
+    expect(hasActiveSearchCriteria(form({ keyword: "anime" }))).toBe(true);
+    expect(hasActiveSearchCriteria(form({ tags: [ResourceTag.Pinned] }))).toBe(true);
+    expect(hasActiveSearchCriteria(form({ deviceIds: [] }))).toBe(true);
+    expect(hasActiveSearchCriteria(form({ deviceIds: ["dev-1"] }))).toBe(true);
+    expect(
+      hasActiveSearchCriteria(form({ group: group({ filters: [filter("anime")] }) })),
+    ).toBe(true);
+    expect(
+      hasActiveSearchCriteria(
+        form({ group: group({ filters: [valuelessFilter(SearchOperation.IsNull)] }) }),
+      ),
+    ).toBe(true);
   });
 });
 

@@ -13,6 +13,7 @@ import {
   AiOutlineFolderOpen,
   AiOutlineRead,
   AiOutlineReload,
+  AiOutlineRobot,
   AiOutlineSearch,
 } from "react-icons/ai";
 
@@ -34,6 +35,7 @@ import {
   useFirstRunHelp,
 } from "@/components/HelpCenter";
 import { usePendingSearchStore } from "@/stores/pendingSearch";
+import { quickImportPath } from "@/pages/path-mark-config/quickImport/routes";
 
 function SummaryCard({
   label,
@@ -83,24 +85,41 @@ function SummaryCard({
   );
 }
 
-const shortcuts = [
+const shortcuts: Array<{
+  id: string;
+  path?: string;
+  helpTopic?: "aiMcp";
+  icon: typeof AiOutlineFolderOpen;
+  title: string;
+  description: string;
+}> = [
   {
+    id: "local",
     path: "/path-mark-config",
     icon: AiOutlineFolderOpen,
     title: "dashboard.shortcuts.local.title",
     description: "dashboard.shortcuts.local.description",
   },
   {
+    id: "organize",
     path: "/file-processor",
     icon: AiOutlineEdit,
     title: "dashboard.shortcuts.organize.title",
     description: "dashboard.shortcuts.organize.description",
   },
   {
+    id: "parse",
     path: "/post-parser",
     icon: AiOutlineRead,
     title: "dashboard.shortcuts.parse.title",
     description: "dashboard.shortcuts.parse.description",
+  },
+  {
+    id: "aiMcp",
+    helpTopic: "aiMcp",
+    icon: AiOutlineRobot,
+    title: "dashboard.shortcuts.aiMcp.title",
+    description: "dashboard.shortcuts.aiMcp.description",
   },
 ];
 
@@ -122,12 +141,21 @@ export default function DashboardPage() {
   };
   const [refreshKey, setRefreshKey] = useState(0);
   const [keyword, setKeyword] = useState("");
+  const [manualHelpOpen, setManualHelpOpen] = useState(false);
+  const [manualHelpTopic, setManualHelpTopic] = useState<"gettingStarted" | "aiMcp">(
+    "gettingStarted",
+  );
   const { data, loading, error, updatedAt } = useDashboardOverview(refreshKey);
   const [selectedKey, setSelectedKey] = useState("all");
   const scope = useMemo(() => dashboardScope(data, selectedKey), [data, selectedKey]);
   const { metrics, selected, hasPeers } = scope;
   const missing = selectedKey !== "all" && !selected;
   const unreadable = !!data && !metrics;
+  const isZeroResourceLocal =
+    !unreadable &&
+    !loading &&
+    metrics?.totalResourceCount === 0 &&
+    (!selected || selected.isLocal);
   const setPendingSearch = usePendingSearchStore((s) => s.setPendingSearch);
   const refresh = () => setRefreshKey((value) => value + 1);
   const browse = (
@@ -183,6 +211,65 @@ export default function DashboardPage() {
         icon="resource"
         title={t<string>("dashboard.title")}
       />
+
+      {isZeroResourceLocal && (
+        <section
+          aria-labelledby="dashboard-onboarding-title"
+          className="flex flex-col gap-4 rounded-[var(--bk-radius-lg)] border border-[var(--bk-violet)] bg-gradient-to-br from-[var(--bk-tint)] to-[var(--bk-surface)] p-5"
+        >
+          <div className="flex flex-col gap-1">
+            <span className="w-fit rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-medium text-success">
+              {t<string>("dashboard.onboarding.badge")}
+            </span>
+            <h2
+              className="mt-1 text-lg font-bold text-[var(--bk-ink)]"
+              id="dashboard-onboarding-title"
+            >
+              {t<string>("dashboard.onboarding.title")}
+            </h2>
+            <p className="text-sm text-[var(--bk-text)]">
+              {t<string>("dashboard.onboarding.subtitle")}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            {[1, 2, 3].map((step) => (
+              <div
+                key={step}
+                className="rounded-[var(--bk-radius)] border border-[var(--bk-line)] bg-[var(--bk-surface)] p-3"
+              >
+                <div className="text-xs font-bold text-[var(--bk-violet)]">
+                  {t<string>(`dashboard.onboarding.step${step}.label`)}
+                </div>
+                <div className="mt-1 text-sm font-semibold text-[var(--bk-ink)]">
+                  {t<string>(`dashboard.onboarding.step${step}.title`)}
+                </div>
+                <p className="mt-0.5 text-xs text-default-500">
+                  {t<string>(`dashboard.onboarding.step${step}.desc`)}
+                </p>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              endContent={<AiOutlineArrowRight />}
+              intent="primary"
+              onPress={() => navigate(quickImportPath())}
+            >
+              {t<string>("dashboard.onboarding.primaryAction")}
+            </Button>
+            <Button onPress={() => setManualHelpOpen(true)}>
+              {t<string>("dashboard.onboarding.guideAction")}
+            </Button>
+            <Button
+              intent="ghost"
+              size="sm"
+              onPress={() => navigate("/path-mark-config")}
+            >
+              {t<string>("dashboard.onboarding.advancedAction")}
+            </Button>
+          </div>
+        </section>
+      )}
 
       <section
         aria-busy={loading}
@@ -274,15 +361,24 @@ export default function DashboardPage() {
 
       <nav
         aria-label={t<string>("dashboard.shortcuts.title")}
-        className="grid gap-2 sm:grid-cols-3"
+        className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
       >
-        {shortcuts.map(({ path, title, description, icon: Icon }) => (
+        {shortcuts.map(({ id, path, helpTopic, title, description, icon: Icon }) => (
           <Card
-            key={path}
+            key={id}
             isPressable
             className="bk-page-surface w-full text-left hover:border-[var(--bk-violet)]"
             shadow="none"
-            onPress={() => navigate(path)}
+            onPress={() => {
+              if (helpTopic) {
+                setManualHelpTopic(helpTopic);
+                setManualHelpOpen(true);
+              } else if (path) {
+                navigate(
+                  path === "/path-mark-config" && isZeroResourceLocal ? quickImportPath() : path,
+                );
+              }
+            }}
           >
             <CardBody className="flex-row items-center gap-3 px-4 py-3">
               <Icon aria-hidden className="shrink-0 text-xl text-default-500" />
@@ -394,11 +490,20 @@ export default function DashboardPage() {
         </section>
       )}
       <HelpCenterModal
-        firstRun
-        topic="gettingStarted"
-        visible={showFirstRun}
-        onClose={completeFirstRun}
-        onNavigate={leaveWelcomeFor}
+        firstRun={showFirstRun}
+        topic={showFirstRun ? "gettingStarted" : manualHelpTopic}
+        visible={showFirstRun || manualHelpOpen}
+        onClose={() => {
+          if (showFirstRun) completeFirstRun();
+          setManualHelpOpen(false);
+          setManualHelpTopic("gettingStarted");
+        }}
+        onNavigate={(path) => {
+          setManualHelpOpen(false);
+          setManualHelpTopic("gettingStarted");
+          if (showFirstRun) leaveWelcomeFor(path);
+          else navigate(path);
+        }}
       />
       <DataMigrationHintModal />
     </div>

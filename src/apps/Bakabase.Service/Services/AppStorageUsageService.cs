@@ -54,4 +54,12 @@ public sealed class AppStorageUsageService
         }
         return await scan.WaitAsync(ct);
     }
+
+    public void Invalidate()
+    {
+        lock (_gate)
+        {
+            _cached = null;
+        }
+    }
 }

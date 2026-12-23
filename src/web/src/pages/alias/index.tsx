@@ -206,12 +206,22 @@ export default function AliasPage() {
   const importAliases = () =>
     createPortal(FileSystemSelectorModal, {
       targetType: "file",
-      filter: (entry: { isDirectoryOrDrive: boolean; path: string }) =>
-        entry.isDirectoryOrDrive || entry.path.toLowerCase().endsWith(".csv"),
+      filter: (entry: { isDirectoryOrDrive: boolean; path: string }) => {
+        if (entry.isDirectoryOrDrive) return true;
+        const lower = entry.path.toLowerCase();
+
+        return lower.endsWith(".xlsx") || lower.endsWith(".xls") || lower.endsWith(".csv");
+      },
       onSelected: async (entry: { path: string }) => {
         const progress = createPortal(Modal, {
           defaultVisible: true,
           title: t("alias.label.importing"),
+          children: (
+            <div className="flex items-center gap-3 py-3">
+              <Spinner size="sm" />
+              <span className="text-sm text-default-600">{t("alias.label.importing")}</span>
+            </div>
+          ),
           footer: false,
           isDismissable: false,
           hideCloseButton: true,

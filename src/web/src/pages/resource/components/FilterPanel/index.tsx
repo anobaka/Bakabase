@@ -5,7 +5,14 @@ import type { SearchForm } from "@/pages/resource/models";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { useUpdateEffect } from "react-use";
-import { AiOutlineExport, AiOutlineFilter, AiOutlinePlus, AiOutlineSearch } from "react-icons/ai";
+import {
+  AiOutlineExport,
+  AiOutlineEye,
+  AiOutlineEyeInvisible,
+  AiOutlineFilter,
+  AiOutlinePlus,
+  AiOutlineSearch,
+} from "react-icons/ai";
 import { MdPlaylistPlay } from "react-icons/md";
 import { DeleteOutlined, HistoryOutlined } from "@ant-design/icons";
 
@@ -30,6 +37,7 @@ import { MetadataSyncStatus } from "@/features/management/MetadataSyncStatus";
 import { normalizeQueryOwner, resolveQuerySources } from "@/features/management/resourceQuery";
 import MiscellaneousOptions from "@/pages/resource/components/FilterPanel/MiscellaneousOptions";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
+import { useUiOptionsStore } from "@/stores/options";
 import { ResourceFilterController } from "@/components/ResourceFilter";
 
 interface IProps {
@@ -82,8 +90,11 @@ const FilterPanel = (props: IProps) => {
     searchForm.group === initialGroup.current ? (defaultGroup ?? searchForm.group) : searchForm.group;
   const [searching, setSearching] = useState(false);
   const [selectingAll, setSelectingAll] = useState(false);
+  const loadedCount = resourceCount ?? 0;
   const total = totalFilteredResourceCount ?? 0;
-  const allSelected = total > 0 && selectedCount === total;
+  const hasUnloaded = total > loadedCount;
+  const allLoadedSelected = loadedCount > 0 && selectedCount >= loadedCount;
+  const allSelected = total > 0 && selectedCount >= total;
 
   useUpdateEffect(() => {
     setSearchForm(normalizeQueryOwner(propsSearchForm || defaultSearchForm()));
@@ -176,6 +187,8 @@ const FilterPanel = (props: IProps) => {
   };
 
   const [playlistPopoverOpen, setPlaylistPopoverOpen] = useState(false);
+  const hideResourceCovers = useUiOptionsStore((s) => s.data?.hideResourceCovers ?? false);
+  const patchUiOptions = useUiOptionsStore((s) => s.patch);
 
   return (
     <section
@@ -211,16 +224,18 @@ const FilterPanel = (props: IProps) => {
               isOpen={playlistPopoverOpen}
               placement="bottom-start"
               trigger={
-                <Button
-                  isIconOnly
-                  aria-label={t("resource.search.playlists")}
-                  className={ToolbarButtonClassName}
-                  color={"default"}
-                  size={"sm"}
-                  variant={"light"}
-                >
-                  <MdPlaylistPlay className={"text-xl"} />
-                </Button>
+                <Tooltip content={t<string>("resource.search.playlist")}>
+                  <Button
+                    isIconOnly
+                    aria-label={t("resource.search.playlist")}
+                    className={ToolbarButtonClassName}
+                    color={"default"}
+                    size={"sm"}
+                    variant={"light"}
+                  >
+                    <MdPlaylistPlay className={"text-xl"} />
+                  </Button>
+                </Tooltip>
               }
               onOpenChange={setPlaylistPopoverOpen}
             >
@@ -247,6 +262,34 @@ const FilterPanel = (props: IProps) => {
                 onRefresh={sourceContext.refresh}
               />
             )}
+            <Tooltip
+              content={t<string>(
+                hideResourceCovers
+                  ? "resource.search.showCoversTooltip"
+                  : "resource.search.hideCoversTooltip",
+              )}
+            >
+              <Button
+                isIconOnly
+                aria-label={t(
+                  hideResourceCovers
+                    ? "resource.search.showCoversTooltip"
+                    : "resource.search.hideCoversTooltip",
+                )}
+                aria-pressed={hideResourceCovers}
+                className={ToolbarButtonClassName}
+                color={hideResourceCovers ? "secondary" : "default"}
+                size="sm"
+                variant={hideResourceCovers ? "flat" : "light"}
+                onPress={() => void patchUiOptions({ hideResourceCovers: !hideResourceCovers })}
+              >
+                {hideResourceCovers ? (
+                  <AiOutlineEyeInvisible className="text-lg" />
+                ) : (
+                  <AiOutlineEye className="text-lg" />
+                )}
+              </Button>
+            </Tooltip>
             <MiscellaneousOptions
               className={ToolbarButtonClassName}
               sources={sourceContext ? resolveQuerySources(searchForm, sources) : undefined}
@@ -350,16 +393,26 @@ const FilterPanel = (props: IProps) => {
       <div className="resource-filter-footer shrink-0">
         {/* Selection Info */}
         <div className="resource-selection-count flex min-w-0 items-center gap-2">
-          <Tooltip content={t("resource.search.selectAllFiltered", { count: total })}>
+          <Tooltip
+            content={
+              hasUnloaded
+                ? t("resource.search.selectLoadedTooltip", { count: loadedCount })
+                : t("resource.search.selectAllFiltered", { count: total })
+            }
+          >
             <Checkbox
-              aria-label={t("resource.search.selectAllFiltered", { count: total })}
+              aria-label={
+                hasUnloaded
+                  ? t("resource.search.selectLoadedTooltip", { count: loadedCount })
+                  : t("resource.search.selectAllFiltered", { count: total })
+              }
               isDisabled={!total || selectingAll}
-              isIndeterminate={selectedCount > 0 && !allSelected}
-              isSelected={allSelected}
+              isIndeterminate={selectedCount > 0 && !allLoadedSelected}
+              isSelected={allLoadedSelected}
               onValueChange={async () => {
                 setSelectingAll(true);
                 try {
-                  await onSelectAllChange(!allSelected, total > (resourceCount ?? 0));
+                  await onSelectAllChange(!allLoadedSelected, false);
                 } catch {
                   toast.danger(t("resource.review.selectionError"));
                 } finally {
@@ -369,7 +422,9 @@ const FilterPanel = (props: IProps) => {
             >
               {selectedCount
                 ? t("resource.search.selectedCount", { count: selectedCount })
-                : t("resource.search.selectAll")}
+                : hasUnloaded
+                  ? t("resource.search.selectPage")
+                  : t("resource.search.selectAll")}
             </Checkbox>
           </Tooltip>
           {selectedCount > 0 &&
@@ -390,11 +445,41 @@ const FilterPanel = (props: IProps) => {
             )}
           <span className="ml-auto truncate text-xs tabular-nums text-default-500">
             {t("resource.search.resultCount", {
-              loaded: resourceCount ?? 0,
+              loaded: loadedCount,
               total: totalFilteredResourceCount ?? 0,
             })}
           </span>
         </div>
+
+        {/* Two-stage cross-page selection banner (prevents accidental selection of unloaded items) */}
+        {hasUnloaded && allLoadedSelected && (
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-warning/35 bg-warning/10 px-2.5 py-1.5 text-xs">
+            <span className="text-default-700 dark:text-default-300">
+              {allSelected
+                ? t("resource.search.allFilteredSelectedBanner", { count: total })
+                : t("resource.search.loadedSelectedBanner", { count: loadedCount })}
+            </span>
+            <button
+              className="cursor-pointer font-semibold text-primary underline underline-offset-2 disabled:opacity-50"
+              disabled={selectingAll}
+              type="button"
+              onClick={async () => {
+                setSelectingAll(true);
+                try {
+                  await onSelectAllChange(true, !allSelected);
+                } catch {
+                  toast.danger(t("resource.review.selectionError"));
+                } finally {
+                  setSelectingAll(false);
+                }
+              }}
+            >
+              {allSelected
+                ? t("resource.search.switchToLoadedOnly", { count: loadedCount })
+                : t("resource.search.selectAllMatchesAction", { count: total })}
+            </button>
+          </div>
+        )}
 
         {/* Search Buttons */}
         <div className="resource-search-actions">

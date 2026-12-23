@@ -107,6 +107,12 @@ vi.mock("@/components/bakaui", () => ({
     </button>
   ),
   Tooltip: ({ children, content }: any) => <div data-tooltip={content}>{children}</div>,
+  Popover: ({ trigger, children }: any) => (
+    <div>
+      {trigger}
+      <div>{children}</div>
+    </div>
+  ),
   Badge: ({ children, content, isInvisible }: any) => (
     <span>
       {children}
@@ -745,9 +751,13 @@ it("drops selections removed by a refreshed filter snapshot instead of retaining
   expect(screen.getByRole("button", { name: "acquisition.continueEntry.open" })).toBeDisabled();
 });
 
+const openAdvancedFilters = () =>
+  fireEvent.click(screen.getByRole("button", { name: /^acquisition\.toolbar\.advancedFilters/ }));
+
 it("uses server attention facets and combines filters without deriving tags from translated text", async () => {
   show();
   await screen.findByText("Current page task");
+  openAdvancedFilters();
   expect(
     screen.queryByRole("button", { name: /acquisition\.attention\.tag\.planNeedsInput/ }),
   ).not.toBeInTheDocument();
@@ -802,6 +812,7 @@ it("uses server attention facets and combines filters without deriving tags from
 it("filters local storage problems independently before diagnosing the fixed matching task IDs", async () => {
   show();
   await screen.findByText("Current page task");
+  openAdvancedFilters();
   fireEvent.click(stageButton("attention", 30));
   fireEvent.click(
     await screen.findByRole("button", { name: "acquisition.attention.tag.localStorage 4" }),
@@ -829,6 +840,7 @@ it("filters local storage problems independently before diagnosing the fixed mat
 it("selects multiple reasons with AND semantics and clears conditions without changing the stage", async () => {
   show("/acquisitions?stage=attention");
   await screen.findByText("Current page task");
+  openAdvancedFilters();
   fireEvent.click(
     screen.getByRole("button", { name: "acquisition.attention.tag.sourceUnavailable 20" }),
   );
@@ -876,6 +888,7 @@ it("uses the server's full cross-page intersection for downloaded and space-bloc
   );
   show();
   await screen.findByText("Current page task");
+  openAdvancedFilters();
   fireEvent.click(screen.getByText("page 1/3"));
   await screen.findByText("page 2/3");
   selectAll();
@@ -922,6 +935,7 @@ it("uses the server's full cross-page intersection for downloaded and space-bloc
 it("can add a condition while another is loading and aborts the old request without keeping old selections", async () => {
   show();
   await screen.findByText("Current page task");
+  openAdvancedFilters();
   selectAll();
   let finishOld!: (value: unknown) => void;
   mocks.search.mockReturnValueOnce(
@@ -1039,6 +1053,7 @@ it("refreshes source tags when the check of a selected draft finishes", async ()
   mocks.search.mockResolvedValue(response(draft));
   show();
   await screen.findByText("Draft acquisition");
+  openAdvancedFilters();
   reviewSources();
   const [modal, props] = mocks.portal.mock.lastCall!;
   expect(modal).toBe(SourceAvailabilityReviewModal);
@@ -1379,6 +1394,7 @@ it("clears the download source when a newly created task resets the list scope",
   const create = mocks.portal.mock.lastCall?.[1];
   act(() => create.onStarted(42));
   await waitFor(() => expect(mocks.search.mock.lastCall?.[0].downloadSource).toBeUndefined());
+  openAdvancedFilters();
   expect(screen.getByRole("button", { name: "downloader.filter.allSources 60" })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -1436,6 +1452,7 @@ it("never expands unknown choices on first load, keyword debounce or a supersede
     .mockReturnValueOnce(new Promise(resolve => { finishBeta = resolve; }))
     .mockReturnValueOnce(new Promise(resolve => { finishEmpty = resolve; }));
   show();
+  openAdvancedFilters();
   const sourceGroup = () => screen.queryByRole("group", { name: "downloader.filter.source" });
   const stages = within(screen.getByRole("group", { name: "acquisition.tasks.filter" }));
   const noTaskFacets = () => {

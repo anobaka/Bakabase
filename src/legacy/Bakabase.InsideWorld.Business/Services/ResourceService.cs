@@ -1436,6 +1436,12 @@ namespace Bakabase.InsideWorld.Business.Services
             ResourceDataChangeEventPublisher.PublishResourceCoverChanged([id]);
         }
 
+        private static readonly ResourceCacheType[] ActiveResourceCacheTypes =
+        [
+            ResourceCacheType.Covers,
+            ResourceCacheType.PlayableFiles
+        ];
+
         public async Task<CacheOverviewViewModel> GetCacheOverview()
         {
             var cacheMap = (await _resourceCacheOrm.GetAll(null, false)).ToDictionary(d => d.ResourceId, d => d);
@@ -1484,20 +1490,29 @@ namespace Bakabase.InsideWorld.Business.Services
                 .OfType<ResourceCacheDbModel>()
                 .ToList();
 
+            var allExistingCaches = resourceIds
+                .Select(rid => cacheMap.GetValueOrDefault(rid))
+                .OfType<ResourceCacheDbModel>()
+                .ToList();
+
             return new CacheOverviewViewModel
             {
+                TotalResourceCount = resourceIds.Count,
+                TotalResourceCacheCountMap = ActiveResourceCacheTypes.ToDictionary(
+                    d => (int)d,
+                    d => allExistingCaches.Count(x => x.CachedTypes.HasFlag(d))),
                 MediaLibraryCaches = mediaLibrariesV2.Select(ml => new CacheOverviewViewModel.MediaLibraryCacheViewModel
                 {
                     MediaLibraryId = ml.Id,
                     MediaLibraryName = ml.Name,
-                    ResourceCacheCountMap = SpecificEnumUtils<ResourceCacheType>.Values.ToDictionary(d => (int)d,
+                    ResourceCacheCountMap = ActiveResourceCacheTypes.ToDictionary(d => (int)d,
                         d => mediaLibraryIdCachesMap.GetValueOrDefault(ml.Id)?.Count(x => x.CachedTypes.HasFlag(d)) ?? 0),
                     ResourceCount = mediaLibraryIdResourceIdsMap.GetValueOrDefault(ml.Id)?.Count ?? 0
                 }).ToList(),
                 UnassociatedCaches = unassociatedResourceIds.Count > 0
                     ? new CacheOverviewViewModel.UnassociatedCacheViewModel
                     {
-                        ResourceCacheCountMap = SpecificEnumUtils<ResourceCacheType>.Values.ToDictionary(d => (int)d,
+                        ResourceCacheCountMap = ActiveResourceCacheTypes.ToDictionary(d => (int)d,
                             d => unassociatedCaches.Count(x => x.CachedTypes.HasFlag(d))),
                         ResourceCount = unassociatedResourceIds.Count
                     }
@@ -1522,11 +1537,7 @@ namespace Bakabase.InsideWorld.Business.Services
 
         public async Task DeleteResourceCacheByResourceIdAndCacheType(int resourceId, ResourceCacheType type)
         {
-            await _resourceCacheOrm.UpdateAll(c => c.ResourceId == resourceId, x =>
-            {
-                x.CachedTypes &= ~type;
-            });
-            _prepareCacheTrigger.RequestTrigger();
+            await DeleteResourceCacheByResourceIdsAndCacheType([resourceId], type);
         }
 
         public async Task DeleteResourceCacheByMediaLibraryIdAndCacheType(int mediaLibraryId, ResourceCacheType type)
@@ -1534,9 +1545,7 @@ namespace Bakabase.InsideWorld.Business.Services
             var resourceIds = await MediaLibraryResourceMappingService.GetResourceIdsByMediaLibraryId(mediaLibraryId);
             if (resourceIds.Count == 0) return;
 
-            await _resourceCacheOrm.UpdateAll(c => resourceIds.Contains(c.ResourceId),
-                x => { x.CachedTypes &= ~type; });
-            _prepareCacheTrigger.RequestTrigger();
+            await DeleteResourceCacheByResourceIdsAndCacheType(resourceIds, type);
         }
 
         public async Task DeleteResourceCacheByResourceIdsAndCacheType(IEnumerable<int> resourceIds, ResourceCacheType type)
@@ -1545,24 +1554,14 @@ namespace Bakabase.InsideWorld.Business.Services
             if (ids.Count == 0) return;
 
             await _resourceCacheOrm.UpdateAll(c => ids.Contains(c.ResourceId),
-                x =>
+                x => ClearCacheFields(x, type));
+            if (type.HasFlag(ResourceCacheType.Covers))
+            {
+                foreach (var id in ids)
                 {
-                    x.CachedTypes &= ~type;
-                    switch (type)
-                    {
-                        case ResourceCacheType.Covers:
-                            x.CoverPaths = null;
-                            break;
-                        case ResourceCacheType.PlayableFiles:
-                            x.PlayableFilePaths = null;
-                            break;
-                        case ResourceCacheType.ResourceMarkers:
-                            break;
-                        default:
-                            throw new ArgumentOutOfRangeException(nameof(type), type, null);
-                    }
-                    
-                });
+                    TryDeleteLocalCoverThumbnail(id);
+                }
+            }
             _prepareCacheTrigger.RequestTrigger();
         }
 
@@ -1583,9 +1582,39 @@ namespace Bakabase.InsideWorld.Business.Services
 
             if (unassociatedResourceIds.Count == 0) return;
 
-            await _resourceCacheOrm.UpdateAll(c => unassociatedResourceIds.Contains(c.ResourceId),
-                x => { x.CachedTypes &= ~type; });
+            await DeleteResourceCacheByResourceIdsAndCacheType(unassociatedResourceIds, type);
+        }
+
+        public async Task DeleteAllResourceCacheByCacheType(ResourceCacheType type)
+        {
+            var allCaches = await _resourceCacheOrm.GetAll(null, false);
+            var ids = allCaches.Select(c => c.ResourceId).ToHashSet();
+            if (ids.Count > 0)
+            {
+                await _resourceCacheOrm.UpdateAll(_ => true, x => ClearCacheFields(x, type));
+            }
+            if (type.HasFlag(ResourceCacheType.Covers))
+            {
+                foreach (var id in ids)
+                {
+                    TryDeleteLocalCoverThumbnail(id);
+                }
+            }
             _prepareCacheTrigger.RequestTrigger();
+        }
+
+        private static void ClearCacheFields(ResourceCacheDbModel x, ResourceCacheType type)
+        {
+            x.CachedTypes &= ~type;
+            if (type.HasFlag(ResourceCacheType.Covers))
+            {
+                x.CoverPaths = null;
+            }
+            if (type.HasFlag(ResourceCacheType.PlayableFiles))
+            {
+                x.PlayableFilePaths = null;
+                x.HasMorePlayableFiles = false;
+            }
         }
 
         /// <summary>

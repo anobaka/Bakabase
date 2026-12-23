@@ -3146,6 +3146,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cache/type/{type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DeleteAllResourceCacheByCacheType"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cache/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RebuildResourceCache"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cache/temporary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ClearTemporaryCache"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cache/ai/expired": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ClearExpiredAiCache"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cache/resource/{resourceId}/refresh": {
         parameters: {
             query?: never;
@@ -14762,6 +14826,22 @@ export interface components {
         "Bakabase.Abstractions.Models.View.CacheOverviewViewModel": {
             mediaLibraryCaches: components["schemas"]["Bakabase.Abstractions.Models.View.CacheOverviewViewModel+MediaLibraryCacheViewModel"][];
             unassociatedCaches?: components["schemas"]["Bakabase.Abstractions.Models.View.CacheOverviewViewModel+UnassociatedCacheViewModel"];
+            /** Format: int32 */
+            totalResourceCount: number;
+            totalResourceCacheCountMap: {
+                [key: string]: number;
+            };
+            disableCoverCache: boolean;
+            disablePlayableFileCache: boolean;
+            aiCache?: components["schemas"]["Bakabase.Abstractions.Models.View.CacheOverviewViewModel+AiCacheSummaryViewModel"];
+            storage?: components["schemas"]["Bakabase.Abstractions.Models.View.CacheOverviewViewModel+StorageSummaryViewModel"];
+        };
+        "Bakabase.Abstractions.Models.View.CacheOverviewViewModel+AiCacheSummaryViewModel": {
+            enabled: boolean;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            expiredCount: number;
         };
         "Bakabase.Abstractions.Models.View.CacheOverviewViewModel+MediaLibraryCacheViewModel": {
             /** Format: int32 */
@@ -14772,6 +14852,28 @@ export interface components {
             };
             /** Format: int32 */
             resourceCount: number;
+        };
+        "Bakabase.Abstractions.Models.View.CacheOverviewViewModel+StorageSummaryViewModel": {
+            /** Format: int64 */
+            coverBytes: number;
+            /** Format: int64 */
+            coverFileCount: number;
+            /** Format: int64 */
+            temporaryBytes: number;
+            /** Format: int64 */
+            temporaryFileCount: number;
+            /** Format: int64 */
+            enhancerBytes: number;
+            /** Format: int64 */
+            browserBytes: number;
+            /** Format: int64 */
+            federationBytes: number;
+            /** Format: int64 */
+            totalAppDataBytes: number;
+            /** Format: date-time */
+            scannedAt?: string;
+            fromCache: boolean;
+            partial: boolean;
         };
         "Bakabase.Abstractions.Models.View.CacheOverviewViewModel+UnassociatedCacheViewModel": {
             resourceCacheCountMap: {
@@ -14941,6 +15043,12 @@ export interface components {
             fixedValue?: string;
             isDynamic: boolean;
             mediaLibraryName?: string;
+        };
+        "Bakabase.Abstractions.Models.View.TemporaryCacheClearResultViewModel": {
+            /** Format: int32 */
+            deletedFileCount: number;
+            /** Format: int64 */
+            freedBytes: number;
         };
         "Bakabase.Abstractions.Models.View.ThirdPartyContentTrackerDailyHistoryDayViewModel": {
             date: string;
@@ -25444,6 +25552,12 @@ export interface components {
             message?: string;
             data?: components["schemas"]["Bakabase.Abstractions.Models.View.ResourceMovePreviewViewModel"];
         };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.TemporaryCacheClearResultViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Abstractions.Models.View.TemporaryCacheClearResultViewModel"];
+        };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.ThirdPartyContentTrackerDailyHistoryViewModel]": {
             /** Format: int32 */
             code: number;
@@ -33038,7 +33152,9 @@ export interface operations {
     };
     GetCacheOverview: {
         parameters: {
-            query?: never;
+            query?: {
+                forceStorageRefresh?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -33144,6 +33260,97 @@ export interface operations {
                 /** @description [1: Covers, 2: PlayableFiles, 4: ResourceMarkers] */
                 type: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.ResourceCacheType"];
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    DeleteAllResourceCacheByCacheType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description [1: Covers, 2: PlayableFiles, 4: ResourceMarkers] */
+                type: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.ResourceCacheType"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    RebuildResourceCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    ClearTemporaryCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.TemporaryCacheClearResultViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.TemporaryCacheClearResultViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.View.TemporaryCacheClearResultViewModel]"];
+                };
+            };
+        };
+    };
+    ClearExpiredAiCache: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

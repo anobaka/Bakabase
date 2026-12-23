@@ -114,8 +114,11 @@ const TaskStatusIcon = ({
 
   const status = (icon: React.ReactNode, color?: "secondary" | "success" | "warning") =>
     page ? (
-      <Chip color={color} size="sm" variant="light">
-        {icon}
+      <Chip color={color} size="sm" variant="flat">
+        <span className="inline-flex items-center gap-1">
+          <span aria-hidden>{icon}</span>
+          <span>{t(statusLabels[task.status])}</span>
+        </span>
       </Chip>
     ) : (
       <span>

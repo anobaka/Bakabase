@@ -1,4 +1,8 @@
 {
+  "acquisition.page.orientation": "Download direct links, torrents, or cloud files and organize them into your libraries.",
+  "acquisition.page.switchToSiteDownloader": "Downloading from site accounts (Pixiv, ExHentai, etc.)? Open Site downloads →",
+  "acquisition.toolbar.moreTools": "More tools",
+  "acquisition.toolbar.advancedFilters": "Advanced filters",
   "acquisition.synced.renameDraft": "Rename draft",
   "acquisition.synced.renameFailed": "The draft could not be renamed. Refresh and try again.",
   "acquisition.synced.renamePending": "Saved on the source device. Waiting for synchronization.",

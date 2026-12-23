@@ -11,6 +11,14 @@ import PlayableFileSelectorModal from "../PlayableFileSelectorModal";
 
 vi.mock("@/components/utils", () => ({
   splitPathIntoSegments: (path: string) => path.split(/[/\\]/).filter(Boolean),
+  buildLogger: () => () => {},
+}));
+vi.mock("@/sdk/BApi", () => ({
+  default: {
+    player: {
+      getBatchPlayCandidates: vi.fn(async () => ({ code: 0, data: [] })),
+    },
+  },
 }));
 vi.mock("@/components/bakaui", () => ({
   Modal: ({

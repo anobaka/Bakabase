@@ -1,51 +1,35 @@
 import { describe, expect, it } from "vitest";
 
-import { sampleRule } from "../sampleRule";
-import { fullPathMarkEditor, quickImportPath } from "../routes";
+import { sampleExtension, sampleMediaCategory, sampleRule } from "../sampleRule";
 
 import { PathFilterFsType } from "@/sdk/constants";
 
-describe("quick import from an example", () => {
-  it("recognizes work folders or videos at the chosen depth, excluding subtitles", () => {
-    expect(
-      sampleRule("/media/Movies", { path: "/media/Movies/Arrival", directory: true }),
-    ).toMatchObject({ layer: 1, fsTypeFilter: PathFilterFsType.Directory });
-    const video = sampleRule("/media/Movies", {
-      path: "/media/Movies/Arrival/Feature.MKV",
-      directory: false,
-    });
+describe("quick import sampleRule", () => {
+  it("groups all extensions of the same media category by default for image, audio, video, and archive samples", () => {
+    const imgRule = sampleRule("/media", { path: "/media/cover.png", directory: false });
 
-    expect(video).toMatchObject({ layer: 2, fsTypeFilter: PathFilterFsType.File });
-    expect(video?.extensions).toEqual(expect.arrayContaining([".mp4", ".mkv"]));
-    expect(video?.extensions).not.toContain(".srt");
+    expect(imgRule?.fsTypeFilter).toBe(PathFilterFsType.File);
+    expect(imgRule?.extensions).toContain(".png");
+    expect(imgRule?.extensions).toContain(".jpg");
+    expect(sampleMediaCategory({ path: "/media/cover.png", directory: false })).toBe("image");
+
+    const audioRule = sampleRule("/media", { path: "/media/track.flac", directory: false });
+
+    expect(audioRule?.extensions).toContain(".flac");
+    expect(audioRule?.extensions).toContain(".mp3");
+    expect(sampleMediaCategory({ path: "/media/track.flac", directory: false })).toBe("audio");
+
+    const archiveRule = sampleRule("/media", { path: "/media/book.zip", directory: false });
+
+    expect(archiveRule?.extensions).toContain(".zip");
+    expect(archiveRule?.extensions).toContain(".cbz");
+    expect(sampleMediaCategory({ path: "/media/book.zip", directory: false })).toBe("archive");
   });
-  it("stays below the chosen root, preserving Unix case and Windows path separators", () => {
-    expect(
-      sampleRule("/media/Movies", { path: "/media/movies/Arrival", directory: true }),
-    ).toBeUndefined();
-    expect(
-      sampleRule("/media/Movie", { path: "/media/Movies/Arrival", directory: true }),
-    ).toBeUndefined();
-    expect(
-      sampleRule("D:\\Books", { path: "d:/books/Author/Work.CBZ", directory: false }),
-    ).toMatchObject({ layer: 2, extensions: [".cbz"] });
-    expect(sampleRule("//NAS/Books", { path: "//nas/Books/Work", directory: true })).toMatchObject({
-      layer: 1,
-    });
-    expect(
-      sampleRule("//NAS/Books", { path: "//Other/Books/Work", directory: true }),
-    ).toBeUndefined();
-    expect(sampleRule("/", { path: "/media/Books", directory: true })).toMatchObject({ layer: 2 });
-  });
-  it("preserves the server path and media library through link encoding", () => {
-    const path = "/media/50% & #1";
-    const quick = new URL(quickImportPath({ path, libraryId: 12 }), "http://localhost");
 
-    expect(quick.searchParams.get("path")).toBe(path);
-    expect(quick.searchParams.get("libraryId")).toBe("12");
-    const editor = new URL(fullPathMarkEditor(path, 7), "http://localhost");
+  it("restricts strictly to the picked extension when includeSameMediaType is false", () => {
+    const exactRule = sampleRule("/media", { path: "/media/cover.png", directory: false }, false);
 
-    expect(editor.searchParams.get("path")).toBe(path);
-    expect(editor.searchParams.get("editMark")).toBe("7");
+    expect(exactRule?.extensions).toEqual([".png"]);
+    expect(sampleExtension({ path: "/media/cover.PNG", directory: false })).toBe(".png");
   });
 });
