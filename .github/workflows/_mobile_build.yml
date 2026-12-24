@@ -36,6 +36,11 @@ on:
         required: false
         type: number
         default: 90
+      include_ios:
+        description: "Whether to build the unsigned iOS IPA alongside Android APKs"
+        required: false
+        type: boolean
+        default: true
 
 env:
   FLUTTER_VERSION: "3.47.2"
@@ -121,7 +126,8 @@ jobs:
           retention-days: ${{ inputs.retention_days }}
 
   ios:
-    runs-on: macos-15
+    if: ${{ inputs.include_ios }}
+    runs-on: macos-15-intel
     defaults:
       run:
         working-directory: src/apps/mobile/app
