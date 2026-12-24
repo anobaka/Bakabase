@@ -18,6 +18,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
   incrementLike: vi.fn(),
+  decrementLike: vi.fn(),
   getResourcesByKeys: vi.fn(),
   coverRenders: new Map<number, number>(),
   coverMediaTokens: new Map<number, number>(),
@@ -35,6 +36,7 @@ vi.mock("@/sdk/BApi", () => ({
   default: {
     resource: {
       incrementResourceLikeCount: mocks.incrementLike,
+      decrementResourceLikeCount: mocks.decrementLike,
       getResourcesByKeys: mocks.getResourcesByKeys,
     },
     options: new Proxy({}, { get: () => vi.fn() }),
@@ -45,6 +47,7 @@ vi.mock("@/features/management/resourceContext", () => ({
   useResourceApi: () => ({
     resource: {
       incrementResourceLikeCount: mocks.incrementLike,
+      decrementResourceLikeCount: mocks.decrementLike,
       getResourcesByKeys: mocks.getResourcesByKeys,
     },
   }),
@@ -120,8 +123,8 @@ vi.mock("@/components/HealthScoreBadge", () => ({ default: () => null }));
 vi.mock("@/components/Resource/components/ResourceSourceIcon", () => ({ default: () => null }));
 vi.mock("@/components/BTask", () => ({ BTaskStopButton: () => null }));
 vi.mock("@/components/bakaui", () => ({
-  Button: ({ children, onPress, "aria-label": ariaLabel, title }: any) => (
-    <button aria-label={ariaLabel} title={title} onClick={onPress}>
+  Button: ({ children, onPress, onContextMenu, "aria-label": ariaLabel, title }: any) => (
+    <button aria-label={ariaLabel} title={title} onClick={onPress} onContextMenu={onContextMenu}>
       {children}
     </button>
   ),
@@ -306,6 +309,7 @@ describe("Resource card render isolation with normalized entity store", () => {
       expect(useResourceEntitiesStore.getState().entities[1]?.likeCount).toBe(4),
     );
     expect(card1El.textContent).toContain("4");
+    expect(card1El.querySelector(".resource-cover-actions .resource-cover-like")).toBeNull();
     expect(mocks.coverRenders.get(1)).toBe(1);
     expect(mocks.playRenders.get(1)).toBe(1);
     expect(mocks.opsRenders.get(1)).toBe(1);
@@ -313,6 +317,20 @@ describe("Resource card render isolation with normalized entity store", () => {
     expect(mocks.coverRenders.get(2)).toBe(1);
     expect(mocks.playRenders.get(2)).toBe(1);
     expect(mocks.opsRenders.get(2)).toBe(1);
+
+    // 1b. Right-click Like on card 1 -> decrements like count without opening context menu or re-rendering cover!
+    mocks.decrementLike.mockResolvedValueOnce({ code: 0, data: 3 });
+    const likeBtnAfterIncrement = card1El.querySelector(
+      'button[aria-label="resource.coverEngagement.addLike"]',
+    )!;
+
+    fireEvent.contextMenu(likeBtnAfterIncrement);
+    await waitFor(() =>
+      expect(useResourceEntitiesStore.getState().entities[1]?.likeCount).toBe(3),
+    );
+    expect(mocks.coverRenders.get(1)).toBe(1);
+    expect(mocks.playRenders.get(1)).toBe(1);
+    expect(mocks.opsRenders.get(1)).toBe(1);
 
     // 2. SignalR interaction patch echo -> zero HTTP refetch, zero re-renders!
     await act(async () => {

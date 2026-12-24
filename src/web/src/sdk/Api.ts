@@ -21672,6 +21672,21 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      * No description
      *
      * @tags Resource
+     * @name DecrementResourceLikeCount
+     * @request POST:/resource/{id}/likes/decrement
+     */
+    decrementResourceLikeCount: (id: number, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsSingletonResponse1SystemInt32, any>({
+        path: `/resource/${id}/likes/decrement`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Resource
      * @name MarkResourcesSeenInList
      * @request PUT:/resource/seen-in-list
      */

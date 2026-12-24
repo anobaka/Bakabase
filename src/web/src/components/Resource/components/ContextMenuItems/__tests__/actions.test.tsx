@@ -42,6 +42,9 @@ vi.mock("@/components/Resource/components/BulkPropertyEditor", () => ({ default:
 vi.mock("@/components/Resource/components/DeleteResourceConfirmContent", () => ({
   default: () => null,
 }));
+vi.mock("@/components/Resource/components/ReviewedResourceDeleteModal", () => ({
+  default: () => null,
+}));
 vi.mock("@/components/Playlist", () => ({ PlaylistCollection: () => null }));
 vi.mock("@/components/bakaui", () => ({
   Modal: () => null,
@@ -118,31 +121,19 @@ describe("resource context menu actions", () => {
     expect(mocks.openMovePanel).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])(
-    "requires delete confirmation and preserves the file checkbox (%s)",
-    async (deleteFiles) => {
-      show();
-      const deleteItem = screen.getByRole("menuitem", {
-        name: "resource.contextMenu.deleteCountResources",
-      });
+  it("opens ReviewedResourceDeleteModal for local resource deletion", () => {
+    show();
+    const deleteItem = screen.getByRole("menuitem", {
+      name: "resource.contextMenu.deleteCountResources",
+    });
 
-      expect(deleteItem).toHaveClass("resource-context-menu__danger");
-      fireEvent.click(deleteItem);
-      expect(mocks.bulkDeleteResources).not.toHaveBeenCalled();
-      const [, confirmation] = mocks.createPortal.mock.calls[0]!;
+    expect(deleteItem).toHaveClass("resource-context-menu__danger");
+    fireEvent.click(deleteItem);
+    expect(mocks.bulkDeleteResources).not.toHaveBeenCalled();
+    const [, modalProps] = mocks.createPortal.mock.calls[0]!;
 
-      expect(confirmation.footer.okProps.color).toBe("danger");
-      expect(confirmation.keepOpenOnFalse).toBe(true);
-      if (deleteFiles) confirmation.children.props.onDeleteFilesChange(true);
-      mocks.bulkDeleteResources.mockResolvedValueOnce({ code: 409, message: "Resource is moving" });
-      expect(await confirmation.onOk()).toBe(false);
-      expect(mocks.onResourcesDeleted).not.toHaveBeenCalled();
-      await act(async () => confirmation.onOk());
-      expect(mocks.bulkDeleteResources).toHaveBeenLastCalledWith(
-        { ids: [11, 42], deleteFiles },
-        { showErrorToast: true },
-      );
-      expect(mocks.onResourcesDeleted).toHaveBeenCalledExactlyOnceWith([11, 42]);
-    },
-  );
+    expect(modalProps.ids).toEqual([11, 42]);
+    modalProps.onDeleted([11, 42]);
+    expect(mocks.onResourcesDeleted).toHaveBeenCalledExactlyOnceWith([11, 42]);
+  });
 });

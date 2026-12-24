@@ -162,7 +162,7 @@
   "resource.settings.card.markers": "Card controls and badges",
   "resource.settings.card.likeButton": "Like button",
   "resource.settings.card.likeCount": "Like count",
-  "resource.coverEngagement.addLike": "Add a like ({{count}})",
+  "resource.coverEngagement.addLike": "Like ({{count}}) · Right-click to -1",
   "resource.settings.card.border": "Card border",
   "resource.settings.card.health": "Health score",
   "resource.settings.playback.order": "Playback order on this device",

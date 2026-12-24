@@ -1,11 +1,17 @@
 "use client";
 import type { MediaPlayerEntry, MediaPreviewState } from "../types";
+import type { ImageDecodeCache } from "../imageCache";
+import type { ImageWheelMode } from "../imagePreferences";
+import type { ImageViewState } from "./ImageStage";
 import type { MediaType } from "@/sdk/constants";
 
-import React, { useRef } from "react";
+import React, { forwardRef } from "react";
 
 import MediaRenderer, { type MediaRendererRef } from "./MediaRenderer";
 import MediaFooter from "./MediaFooter";
+import FilmstripBar from "./FilmstripBar";
+
+import { MediaType as MediaTypeEnum } from "@/sdk/constants";
 
 interface MediaContentProps {
   activeEntry: MediaPlayerEntry;
@@ -16,6 +22,14 @@ interface MediaContentProps {
   currentInitialized: boolean;
   autoPlay?: boolean;
   progress?: number;
+  isLightbox?: boolean;
+  filmstripVisible?: boolean;
+  canLoadThumbnails?: boolean;
+  imageCache?: ImageDecodeCache;
+  imageWheelMode?: ImageWheelMode;
+  onImageViewStateChange?: (state: ImageViewState) => void;
+  onUserActivity?: () => void;
+  onSelectIndex?: (index: number) => void;
   renderFooterExtra?: (filePath: string) => React.ReactNode;
   renderOperations?: (
     filePath: string,
@@ -42,8 +56,8 @@ interface MediaContentProps {
   onPreviewStateChange?: (path: string, state: MediaPreviewState) => void;
   onOpenAlternative?: (path: string) => void | Promise<void>;
 }
-const MediaContent = (props: MediaContentProps) => {
-  const renderer = useRef<MediaRendererRef>(null);
+
+const MediaContent = forwardRef<MediaRendererRef, MediaContentProps>((props, ref) => {
   const {
     activeEntry,
     activeIndex,
@@ -53,6 +67,14 @@ const MediaContent = (props: MediaContentProps) => {
     currentInitialized,
     autoPlay,
     progress,
+    isLightbox = false,
+    filmstripVisible = false,
+    canLoadThumbnails = true,
+    imageCache,
+    imageWheelMode,
+    onImageViewStateChange,
+    onUserActivity,
+    onSelectIndex,
     renderOperations,
     renderFooterExtra,
     onPrevEntry,
@@ -60,37 +82,67 @@ const MediaContent = (props: MediaContentProps) => {
     ...events
   } = props;
 
+  const rendererObj =
+    ref && typeof ref !== "function" ? ref.current : null;
+  const activePath = activeEntry.playPath || activeEntry.path;
+  const footerExtra = renderFooterExtra?.(activePath);
+  const showFilmstrip = filmstripVisible && playableEntries.length > 1;
+
   return (
-    <main className="media-player-main">
+    <main className={`media-player-main ${isLightbox ? "is-lightbox" : ""}`}>
       <div className="media-player-stage">
         <MediaRenderer
-          key={activeEntry.playPath || activeEntry.path}
-          ref={renderer}
+          // Keep the image renderer mounted across image-to-image flips so the double-buffered
+          // stage swaps decoded frames cleanly without unmounting or flashing black.
+          key={mediaType === MediaTypeEnum.Image ? "image-renderer" : activePath}
+          ref={ref}
+          canGoNext={activeIndex < playableEntries.length - 1}
+          canGoPrevious={activeIndex > 0}
           currentInitialized={currentInitialized}
           entry={activeEntry}
+          imageCache={imageCache}
+          imageWheelMode={imageWheelMode}
           mediaType={mediaType}
           playing={playing}
+          onImageViewStateChange={onImageViewStateChange}
+          onNextEntry={onNextEntry}
+          onPrevEntry={onPrevEntry}
+          onUserActivity={onUserActivity}
           {...events}
         />
       </div>
-      <MediaFooter
-        activeIndex={activeIndex}
-        autoPlay={autoPlay}
-        currentInitialized={currentInitialized}
-        entry={activeEntry}
-        image={renderer.current?.getImageRef() || null}
-        mediaType={mediaType}
-        playing={playing}
-        progress={progress}
-        reactPlayer={renderer.current?.getPlayerRef()}
-        renderFooterExtra={renderFooterExtra}
-        renderOperations={renderOperations}
-        totalEntries={playableEntries.length}
-        onNextEntry={onNextEntry}
-        onPrevEntry={onPrevEntry}
-      />
+      {showFilmstrip && onSelectIndex && (
+        <FilmstripBar
+          activeIndex={activeIndex}
+          canLoadThumbnails={canLoadThumbnails}
+          entries={playableEntries}
+          onSelectIndex={onSelectIndex}
+        />
+      )}
+      {isLightbox ? (
+        footerExtra ? <div className="media-player-lightbox-extra">{footerExtra}</div> : null
+      ) : (
+        <MediaFooter
+          activeIndex={activeIndex}
+          autoPlay={autoPlay}
+          currentInitialized={currentInitialized}
+          entry={activeEntry}
+          image={rendererObj?.getImageRef() || null}
+          mediaType={mediaType}
+          playing={playing}
+          progress={progress}
+          reactPlayer={rendererObj?.getPlayerRef()}
+          renderFooterExtra={renderFooterExtra}
+          renderOperations={renderOperations}
+          totalEntries={playableEntries.length}
+          onNextEntry={onNextEntry}
+          onPrevEntry={onPrevEntry}
+        />
+      )}
     </main>
   );
-};
+});
+
+MediaContent.displayName = "MediaContent";
 
 export default MediaContent;

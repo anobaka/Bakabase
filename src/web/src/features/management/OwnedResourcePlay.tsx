@@ -30,13 +30,13 @@ import { useSourceResourceProfile } from "@/features/playback/resourceProfiles";
 import RemotePathMappingHint from "@/features/playback/RemotePathMappingHint";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import MediaPlayer from "@/components/MediaPlayer";
-import { selectInitialMediaIndex } from "@/components/MediaPlayer/media";
+import { getEntryMediaType, selectInitialMediaIndex } from "@/components/MediaPlayer/media";
 import { initialWindowBounds } from "@/components/Window/bounds";
 import { MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY } from "@/components/Window/persistence";
 import { useUiOptionsStore } from "@/stores/options";
 import { useRemoteAccessStore, useUserSideActionsRunHere } from "@/stores/remoteAccess";
 import { isDesktopAppWindow } from "@/utils/clientSurface";
-import { ClientMode, DataOrigin, IwFsType, ResourceSource } from "@/sdk/constants";
+import { ClientMode, DataOrigin, IwFsType, MediaType, ResourceSource } from "@/sdk/constants";
 
 const pageSize = 50;
 
@@ -163,6 +163,9 @@ function ManagedResourcePlay({
       entries,
       initial ? [initial.key] : files.map((item) => item.key),
     );
+    const startsWithImage =
+      entries[initialIndex] !== undefined &&
+      getEntryMediaType(entries[initialIndex]) === MediaType.Image;
 
     createWindow(
       MediaPlayer,
@@ -188,6 +191,7 @@ function ManagedResourcePlay({
         title: `${resource.displayName || resource.path || resource.id} · ${source.name}`,
         persistenceKey: MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY,
         persistent: true,
+        presentation: startsWithImage ? "lightbox" : "window",
         initialSize: { width: bounds.width, height: bounds.height },
         initialPosition: { x: bounds.x, y: bounds.y },
       },

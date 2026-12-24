@@ -41,16 +41,83 @@ public static class ManagedLibraryBrowserFiles
         if (!string.IsNullOrEmpty(initialPath))
         {
             if (initialPath.Length > 4096) throw new ArgumentException("Choose a resource file.");
+            var normalizedInitial = initialPath.StandardizePath();
             var matchedIndex = 0;
+            var foundTarget = false;
+            var targetOffset = 0;
+            var targetChunk = new List<PlayableItem>(pageSize);
+            var fallbackItems = new List<PlayableItem>(pageSize);
+            var fallbackHasMore = false;
+
             foreach (var file in files)
             {
                 ct.ThrowIfCancellationRequested();
                 if (!BrowserFile(file) || !matches(file)) continue;
-                if (string.Equals(file.StandardizePath(), initialPath.StandardizePath(), PathComparison))
-                { offset = matchedIndex / pageSize * pageSize; break; }
-                if (++matchedIndex > MaximumOffset) break;
+                var standardized = file.StandardizePath()!;
+                var item = new PlayableItem
+                {
+                    Origin = DataOrigin.FileSystem,
+                    Key = standardized,
+                    DisplayName = Path.GetFileName(file)
+                };
+
+                if (foundTarget)
+                {
+                    if (targetChunk.Count == pageSize)
+                    {
+                        return new(targetChunk, targetOffset, targetOffset + targetChunk.Count, true, configured);
+                    }
+
+                    targetChunk.Add(item);
+                    matchedIndex++;
+                    continue;
+                }
+
+                // Track the caller's fallback offset page simultaneously so we never enumerate twice.
+                if (matchedIndex >= offset)
+                {
+                    if (fallbackItems.Count < pageSize)
+                    {
+                        fallbackItems.Add(item);
+                    }
+                    else
+                    {
+                        fallbackHasMore = true;
+                    }
+                }
+
+                if (matchedIndex <= MaximumOffset)
+                {
+                    if (matchedIndex % pageSize == 0)
+                    {
+                        targetChunk.Clear();
+                    }
+
+                    targetChunk.Add(item);
+
+                    if (string.Equals(standardized, normalizedInitial, PathComparison))
+                    {
+                        foundTarget = true;
+                        targetOffset = matchedIndex / pageSize * pageSize;
+                    }
+                }
+                else if (fallbackHasMore)
+                {
+                    break;
+                }
+
+                matchedIndex++;
             }
+
+            if (foundTarget)
+            {
+                return new(targetChunk, targetOffset, null, false, configured);
+            }
+
+            return new(fallbackItems, offset, fallbackHasMore ? offset + fallbackItems.Count : null, fallbackHasMore,
+                configured);
         }
+
         var items = new List<PlayableItem>(pageSize);
         var skipped = 0;
         foreach (var file in files)

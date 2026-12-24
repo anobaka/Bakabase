@@ -67,11 +67,18 @@ public sealed class ManagedResourceAssetsController(IResourceService resources, 
     {
         if (!ValidCoverRequest(id, 0, w, h) || string.IsNullOrWhiteSpace(key) || key.Length > 4096)
             return BadRequest(new {code = "InvalidResourceAsset"});
-        var resource = await resources.Get(id, ResourceAdditionalItem.Properties);
+        var resource = await resources.Get(id);
         if (resource == null) return NotFound(new {code = "ResourceNotFound"});
         try
         {
-            if (!ManagedLibraryResourceFiles.CanReadAsset(resource, key))
+            var canRead = ManagedLibraryResourceFiles.IsWithin(resource, key) && System.IO.File.Exists(key);
+            if (!canRead)
+            {
+                // Only hydrate resource properties when the asset lies outside the resource folder (e.g. attachments).
+                var withProperties = await resources.Get(id, ResourceAdditionalItem.Properties);
+                canRead = withProperties != null && ManagedLibraryResourceFiles.IsAttached(withProperties, key);
+            }
+            if (!canRead)
                 return Conflict(new {code = "ResourceFileChanged", message = "Choose a file belonging to this resource."});
             if (thumbnail)
             {

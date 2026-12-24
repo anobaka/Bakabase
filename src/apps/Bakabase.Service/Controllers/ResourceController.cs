@@ -857,9 +857,35 @@ public partial class ResourceController(
         {
             var result = await deletion.DeleteBulkFilesAsync(model.Ids, ct);
             if (result.KeptFiles is {Length: > 0})
-                return BaseResponseBuilder.Build(ResponseCode.Conflict, "Some paths are protected. Review the selection before deleting.");
+            {
+                var reasons = string.Join(", ", result.KeptFiles.Select(k => k.Reason).Where(r => !string.IsNullOrWhiteSpace(r)).Distinct());
+                return BaseResponseBuilder.Build(ResponseCode.Conflict,
+                    string.IsNullOrEmpty(reasons)
+                        ? "Some paths are protected. Review the selection before deleting."
+                        : $"Some paths are protected ({reasons}). Review the selection before deleting.");
+            }
             if (result.ReviewChanged || result.FailedIds.Length != 0)
-                return BaseResponseBuilder.Build(ResponseCode.Conflict, "Deletion was not completed. Refresh and review the selection.");
+            {
+                var details = result.FailedItems is {Length: > 0}
+                    ? string.Join("; ", result.FailedItems
+                        .GroupBy(f => (f.Reason, f.Operation, f.NativeDomain, f.NativeCode, f.NativeMessage))
+                        .Select(g =>
+                        {
+                            var parts = new List<string> { g.Key.Reason };
+                            if (!string.IsNullOrWhiteSpace(g.Key.Operation)) parts.Add(g.Key.Operation);
+                            if (g.Key.NativeCode.HasValue)
+                                parts.Add(string.IsNullOrWhiteSpace(g.Key.NativeDomain)
+                                    ? g.Key.NativeCode.Value.ToString()
+                                    : $"{g.Key.NativeDomain} {g.Key.NativeCode.Value}");
+                            if (!string.IsNullOrWhiteSpace(g.Key.NativeMessage)) parts.Add(g.Key.NativeMessage);
+                            return $"{string.Join(" · ", parts)} ({g.Count()})";
+                        }))
+                    : null;
+                return BaseResponseBuilder.Build(ResponseCode.Conflict,
+                    string.IsNullOrEmpty(details)
+                        ? "Deletion was not completed. Refresh and review the selection."
+                        : $"Deletion was not completed ({details}). Refresh and review the selection.");
+            }
         }
         else await service.DeleteByKeys(model.Ids);
         return BaseResponseBuilder.Ok;
@@ -1171,6 +1197,14 @@ public partial class ResourceController(
     [SwaggerOperation(OperationId = "IncrementResourceLikeCount")]
     [RemoteAccessible]
     public Task<SingletonResponse<int>> IncrementLikeCount(int id) => ChangeLikeCount(id, reset: false);
+
+    [HttpPost("{id:int}/likes/decrement")]
+    [SwaggerOperation(OperationId = "DecrementResourceLikeCount")]
+    [RemoteAccessible]
+    public async Task<SingletonResponse<int>> DecrementLikeCount(int id) =>
+        await service.DecrementLikeCount(id) is { } count
+            ? new SingletonResponse<int> {Data = count}
+            : SingletonResponseBuilder<int>.NotFound;
 
     [HttpDelete("{id:int}/likes")]
     [SwaggerOperation(OperationId = "ResetResourceLikeCount")]

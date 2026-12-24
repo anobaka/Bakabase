@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -53,7 +54,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Net.Http.Headers;
 using MimeKit;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Webp;
 using Swashbuckle.AspNetCore.Annotations;
 using Bakabase.Abstractions.Components.Text;
 using Bakabase.Modules.RemoteAccess.Abstractions.Components;
@@ -1513,12 +1517,34 @@ namespace Bakabase.Service.Controllers
 
                     if (compressFilePath != null && entryPath != null)
                     {
+                        if (!System.IO.File.Exists(compressFilePath))
+                        {
+                            return NotFound();
+                        }
+
+                        if (PlayFileNotModified(compressFilePath, entryPath))
+                        {
+                            return StatusCode(StatusCodes.Status304NotModified);
+                        }
+
                         var stream = await _compressedFileService.ExtractOneEntry(compressFilePath, entryPath,
                             HttpContext.RequestAborted);
 
                         if (stream != null)
                         {
-                            return File(stream, MimeTypes.GetMimeType(fullname));
+                            if (IsBrowserTranscodedImage(ext))
+                            {
+                                var converted = await TryTranscodeImageToWebpAsync(stream, HttpContext.RequestAborted);
+                                if (converted != null)
+                                {
+                                    await stream.DisposeAsync();
+                                    return File(converted, "image/webp");
+                                }
+
+                                stream.Seek(0, SeekOrigin.Begin);
+                            }
+
+                            return File(stream, GetMediaMimeType(ext, fullname));
                         }
 
                         return NotFound();
@@ -1710,14 +1736,114 @@ namespace Bakabase.Service.Controllers
                 }
                 else
                 {
-                    // For images, audio, text: stream directly
-                    var mimeType = MimeTypes.GetMimeType(ext);
-                    var fs = System.IO.File.OpenRead(fullname);
+                    if (!System.IO.File.Exists(fullname))
+                    {
+                        return NotFound();
+                    }
+
+                    if (!Request.Headers.ContainsKey(HeaderNames.Range) && PlayFileNotModified(fullname, null))
+                    {
+                        return StatusCode(StatusCodes.Status304NotModified);
+                    }
+
+                    if (IsBrowserTranscodedImage(ext))
+                    {
+                        await using var sourceStream = new FileStream(fullname, FileMode.Open, FileAccess.Read,
+                            FileShare.Read, 64 * 1024, useAsync: true);
+                        var converted = await TryTranscodeImageToWebpAsync(sourceStream, HttpContext.RequestAborted);
+                        if (converted != null)
+                        {
+                            return File(converted, "image/webp");
+                        }
+                    }
+
+                    // For images, audio, text: stream directly with async I/O and larger buffer
+                    var mimeType = GetMediaMimeType(ext, fullname);
+                    var fs = new FileStream(fullname, FileMode.Open, FileAccess.Read, FileShare.Read,
+                        64 * 1024, useAsync: true);
+                    HttpContext.RequestAborted.Register(() => fs.Dispose());
                     return File(fs, mimeType, true);
                 }
             }
 
             return StatusCode((int)HttpStatusCode.UnsupportedMediaType);
+        }
+
+        private static readonly SemaphoreSlim ImageTranscodeSlots =
+            new(Math.Clamp(Environment.ProcessorCount, 2, 4), Math.Clamp(Environment.ProcessorCount, 2, 4));
+
+        private static bool IsBrowserTranscodedImage(string ext) =>
+            ext.Equals(".tif", StringComparison.OrdinalIgnoreCase) ||
+            ext.Equals(".tiff", StringComparison.OrdinalIgnoreCase);
+
+        private static string GetMediaMimeType(string ext, string fallbackName) => ext.ToLowerInvariant() switch
+        {
+            ".avif" => "image/avif",
+            ".heic" => "image/heic",
+            ".heif" => "image/heif",
+            ".jfif" => "image/jpeg",
+            ".webp" => "image/webp",
+            _ => MimeTypes.GetMimeType(fallbackName)
+        };
+
+        private static async Task<MemoryStream?> TryTranscodeImageToWebpAsync(Stream source, CancellationToken ct)
+        {
+            await ImageTranscodeSlots.WaitAsync(ct);
+            try
+            {
+                using var img = await SixLabors.ImageSharp.Image.LoadAsync(source, ct);
+                var ms = new MemoryStream();
+                await img.SaveAsync(ms, new WebpEncoder {Quality = 90}, ct);
+                ms.Seek(0, SeekOrigin.Begin);
+                return ms;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                return null;
+            }
+            finally
+            {
+                ImageTranscodeSlots.Release();
+            }
+        }
+
+        private bool PlayFileNotModified(string sourcePath, string? archiveEntryPath)
+        {
+            var file = new FileInfo(sourcePath);
+            var modified = new DateTimeOffset(file.LastWriteTimeUtc);
+            var lastModified = DateTimeOffset.FromUnixTimeSeconds(modified.ToUnixTimeSeconds());
+            var entrySuffix = string.IsNullOrEmpty(archiveEntryPath)
+                ? string.Empty
+                : "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(archiveEntryPath)))[..12];
+            var tag = new EntityTagHeaderValue($"\"play-1-{modified.Ticks:x}-{file.Length:x}{entrySuffix}\"", true);
+            var headers = Response.GetTypedHeaders();
+            headers.ETag = tag;
+            headers.LastModified = lastModified;
+
+            // Allow the browser to keep and conditionally revalidate media files without letting
+            // shared response caching serve responses before auth middleware, and respect no-store
+            // if already set by security middleware (e.g. instance lock).
+            var currentCacheControl = Response.Headers.CacheControl.ToString();
+            if (string.IsNullOrEmpty(currentCacheControl) ||
+                !currentCacheControl.Contains("no-store", StringComparison.OrdinalIgnoreCase))
+            {
+                Response.Headers.CacheControl = "private, no-cache";
+            }
+
+            if (Request.Headers.ContainsKey(HeaderNames.IfNoneMatch))
+            {
+                return EntityTagHeaderValue.TryParseList(Request.Headers.IfNoneMatch, out var requested) &&
+                       requested.Any(candidate =>
+                           candidate.Equals(EntityTagHeaderValue.Any) || candidate.Compare(tag, false));
+            }
+
+            return modified == lastModified &&
+                   HeaderUtilities.TryParseDate(Request.Headers.IfModifiedSince.ToString(), out var since) &&
+                   lastModified <= since;
         }
 
         /// <summary>

@@ -631,8 +631,12 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
             </Tooltip>
           );
 
-          const formatted = dayjs(resource.playedAt).isValid()
-            ? dayjs(resource.playedAt).format("YYYY-MM-DD HH:mm")
+          const playedDayjs = dayjs(resource.playedAt);
+          const formatted = playedDayjs.isValid()
+            ? playedDayjs.format("YYYY-MM-DD HH:mm")
+            : resource.playedAt;
+          const fullFormatted = playedDayjs.isValid()
+            ? playedDayjs.format("YYYY-MM-DD HH:mm:ss")
             : resource.playedAt;
 
           const isCompactPlayedAt =
@@ -642,7 +646,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
           if (isCompactPlayedAt) {
             return (
               <Tooltip
-                content={`${t<string>("resource.label.lastPlayedAt")}: ${resource.playedAt}`}
+                content={`${t<string>("resource.label.lastPlayedAt")}: ${fullFormatted}`}
               >
                 <div className="bk-detail-stat flex min-h-[40px] items-center justify-between gap-1.5 rounded-xl border border-default-200/60 bg-default-50/50 px-3 text-xs text-default-600">
                   <span className="flex min-w-0 items-center gap-1.5 tabular-nums">

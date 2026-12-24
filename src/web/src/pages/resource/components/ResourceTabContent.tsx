@@ -304,9 +304,6 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const setResourcesComponentRef = useCallback((r: ResourcesRef | null) => {
     resourcesComponentRef.current = r;
   }, []);
-  const measureCards = useCallback(() => {
-    resourcesComponentRef.current?.measure();
-  }, []);
 
   // Settings can open from any card or the toolbar. Invalidate cached row heights
   // after the new layout is rendered, regardless of which entry opened the modal.
@@ -380,8 +377,14 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
         const sourcesChanged = previousSourceIdentities.current !== sourceIdentities;
         previousSourceIdentities.current = sourceIdentities;
         // An updated metadata sequence can be our own exposure report. Rewinding
-        // a paged grid on each such poll makes browsing past its first page impossible.
-        if (sourcesChanged || (pageableRef.current?.page ?? searchFormRef.current?.page ?? 1) === 1) {
+        // a paged grid on each such poll makes browsing past its first page impossible,
+        // including after page 2 has been appended while the viewport center is still on page 1.
+        if (
+          sourcesChanged ||
+          ((pageableRef.current?.page ?? searchFormRef.current?.page ?? 1) === 1 &&
+            loadedPageRangeRef.current.start === 1 &&
+            loadedPageRangeRef.current.end === 1)
+        ) {
           void search(
             { ...searchFormRef.current, page: 1 },
             "replace",
@@ -624,8 +627,9 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
     return () => window.removeEventListener(RESOURCE_MOVE_SUBMITTED_EVENT, onSubmitted);
   }, [props.searchId]);
 
-  // Measure after the deferred list or layout-affecting options change.
-  useEffect(measureCards, [displayResourceKeys, cardLayout, measureCards]);
+  // Layout-affecting options already trigger rearrange() above, key resets measure inside
+  // Resources, newly appended cells measure on mount, and dynamic content changes report via
+  // per-cell onCardResize. Avoid re-measuring all mounted cells on every page append.
 
   // Update pageable when search response changes
   useEffect(() => {
@@ -1299,7 +1303,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   // Every prop passed to `<ResourceCard>` is primitive or referentially stable so
   // `React.memo(ResourceCard)` skips all unchanged cards when selection toggles.
   const renderCell = useCallback(
-    ({ columnIndex, rowIndex, style, isVisible }: GridCellRenderArgs) => {
+    ({ columnIndex, rowIndex, style, isVisible, measure }: GridCellRenderArgs) => {
       const index = rowIndex * columnCount + columnIndex;
 
       if (index >= displayResourceKeys.length) {
@@ -1350,7 +1354,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
             selectionModeRef={multiSelectionRef}
             sourceTabId={props.searchId}
             sourceTabName={props.searchName}
-            onCardResize={measureCards}
+            onCardResize={measure}
             onSelectKey={onSelect}
           />
           {owner && !owner.isLocal && sourcesRef.current.length > 1 && (
@@ -1370,7 +1374,6 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
       fallbackMap,
       selectedIds,
       observeListCard,
-      measureCards,
       columnCount,
       onSelect,
       movePanelEnabled,

@@ -2,11 +2,12 @@
 
 import type { WindowProps, WindowState } from "./types";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Rnd } from "react-rnd";
 
 import { WindowManager } from "./WindowManager";
 import { WindowHeader } from "./WindowHeader";
+import { WindowHostContext, type WindowPresentation } from "./WindowHostContext";
 import { initialWindowBounds } from "./bounds";
 import { restoredWindowBounds, writeWindowBounds, type WindowBounds } from "./persistence";
 import "./styles.css";
@@ -48,6 +49,9 @@ const Window: React.FC<WindowProps> = (props) => {
   } | null>(null);
 
   const [isClosed, setIsClosed] = useState(false);
+  const [presentation, setPresentation] = useState<WindowPresentation>(
+    windowOptions?.presentation ?? "window",
+  );
   const isDraggingRef = useRef(false);
   const dragPositionRef = useRef<{ x: number; y: number } | null>(null);
   const isResizingRef = useRef(false);
@@ -426,6 +430,11 @@ const Window: React.FC<WindowProps> = (props) => {
       }
 
       if (e.key === "Escape" && !document.querySelector('[role="dialog"][aria-modal="true"]')) {
+        if (document.fullscreenElement) {
+          void document.exitFullscreen?.().catch(() => {});
+
+          return;
+        }
         handleClose();
         e.preventDefault();
         e.stopPropagation();
@@ -443,79 +452,110 @@ const Window: React.FC<WindowProps> = (props) => {
   const windowClasses =
     "window-component rounded-lg overflow-hidden shadow-[0_10px_40px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.1)] bg-[rgba(20,20,20,0.95)] backdrop-blur-[10px] flex flex-col";
 
+  const hostContextValue = useMemo(
+    () => ({
+      presentation,
+      title,
+      close: () => handleClose(),
+      setPresentation,
+    }),
+    [presentation, title, handleClose],
+  );
+
   // Return null if closed to stop rendering immediately
   if (isClosed) {
     return null;
   }
 
+  if (presentation === "lightbox" && !windowState.isMinimized) {
+    return (
+      <WindowHostContext.Provider value={hostContextValue}>
+        <div
+          className="bakabase-lightbox-overlay fixed inset-0 flex flex-col bg-[#090c12] overflow-hidden"
+          data-bakabase-window-id={windowIdRef.current}
+          data-presentation="lightbox"
+          role="presentation"
+          style={{ zIndex: windowState.zIndex }}
+          onMouseDown={handleMouseDown}
+        >
+          {children}
+        </div>
+      </WindowHostContext.Provider>
+    );
+  }
+
   if (windowState.isMinimized) {
     return (
+      <WindowHostContext.Provider value={hostContextValue}>
+        <Rnd
+          ref={rndRef}
+          className={windowClasses}
+          data-bakabase-window-id={windowIdRef.current}
+          dragHandleClassName="window-header"
+          maxHeight={40}
+          maxWidth={300}
+          minHeight={40}
+          minWidth={300}
+          position={{ x: windowState.x, y: windowState.y }}
+          size={{ width: 300, height: 40 }}
+          style={{ zIndex: windowState.zIndex }}
+          onDrag={handleDrag}
+          onDragStart={handleDragStart}
+          onDragStop={handleDragStop}
+          onMouseDown={handleMouseDown}
+        >
+          <WindowHeader
+            isMinimized={true}
+            renderActions={renderHeaderActions}
+            title={title}
+            windowState={windowState}
+            onClose={handleClose}
+            onMaximize={handleMaximize}
+            onMinimize={handleMinimize}
+          />
+        </Rnd>
+      </WindowHostContext.Provider>
+    );
+  }
+
+  return (
+    <WindowHostContext.Provider value={hostContextValue}>
       <Rnd
         ref={rndRef}
+        bounds="window"
         className={windowClasses}
         data-bakabase-window-id={windowIdRef.current}
+        disableResizing={windowState.isMaximized}
         dragHandleClassName="window-header"
-        maxHeight={40}
-        maxWidth={300}
-        minHeight={40}
-        minWidth={300}
+        minHeight={Math.min(windowOptions?.minHeight ?? 300, Math.max(1, window.innerHeight - 32))}
+        minWidth={Math.min(windowOptions?.minWidth ?? 400, Math.max(1, window.innerWidth - 32))}
         position={{ x: windowState.x, y: windowState.y }}
-        size={{ width: 300, height: 40 }}
+        size={{
+          width: windowState.width,
+          height: windowState.height,
+        }}
         style={{ zIndex: windowState.zIndex }}
         onDrag={handleDrag}
         onDragStart={handleDragStart}
         onDragStop={handleDragStop}
         onMouseDown={handleMouseDown}
+        onResize={handleResize}
+        onResizeStart={handleResizeStart}
+        onResizeStop={handleResizeStop}
       >
-        <WindowHeader
-          isMinimized={true}
-          renderActions={renderHeaderActions}
-          title={title}
-          windowState={windowState}
-          onClose={handleClose}
-          onMaximize={handleMaximize}
-          onMinimize={handleMinimize}
-        />
+        <div className="flex flex-col w-full h-full overflow-hidden">
+          <WindowHeader
+            renderActions={renderHeaderActions}
+            title={title}
+            windowState={windowState}
+            onClose={handleClose}
+            onMaximize={handleMaximize}
+            onMinimize={handleMinimize}
+          />
+          <div className="flex-1 overflow-hidden">{children}</div>
+        </div>
       </Rnd>
-    );
-  }
-
-  return (
-    <Rnd
-      ref={rndRef}
-      bounds="window"
-      className={windowClasses}
-      data-bakabase-window-id={windowIdRef.current}
-      disableResizing={windowState.isMaximized}
-      dragHandleClassName="window-header"
-      minHeight={Math.min(windowOptions?.minHeight ?? 300, Math.max(1, window.innerHeight - 32))}
-      minWidth={Math.min(windowOptions?.minWidth ?? 400, Math.max(1, window.innerWidth - 32))}
-      position={{ x: windowState.x, y: windowState.y }}
-      size={{
-        width: windowState.width,
-        height: windowState.height,
-      }}
-      style={{ zIndex: windowState.zIndex }}
-      onDrag={handleDrag}
-      onDragStart={handleDragStart}
-      onDragStop={handleDragStop}
-      onMouseDown={handleMouseDown}
-      onResize={handleResize}
-      onResizeStart={handleResizeStart}
-      onResizeStop={handleResizeStop}
-    >
-      <div className="flex flex-col w-full h-full overflow-hidden">
-        <WindowHeader
-          renderActions={renderHeaderActions}
-          title={title}
-          windowState={windowState}
-          onClose={handleClose}
-          onMaximize={handleMaximize}
-          onMinimize={handleMinimize}
-        />
-        <div className="flex-1 overflow-hidden">{children}</div>
-      </div>
-    </Rnd>
+    </WindowHostContext.Provider>
   );
 };
 

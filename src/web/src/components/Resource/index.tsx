@@ -21,7 +21,6 @@ import "./index.css";
 
 import ResourceCoverLayer from "@/components/Resource/components/CardSlices/ResourceCoverLayer";
 import ResourceCoverBadges from "@/components/Resource/components/CardSlices/ResourceCoverBadges";
-import { ResourceLikeActionButton } from "@/components/Resource/components/CardSlices/ResourceEngagementSlices";
 import ResourceDisplayProperties from "@/components/Resource/components/CardSlices/ResourceDisplayProperties";
 import ResourceDisplayNameAndTags from "@/components/Resource/components/CardSlices/ResourceDisplayNameAndTags";
 import ResourcePlayControlSlot from "@/components/Resource/components/CardSlices/ResourcePlayControlSlot";
@@ -214,10 +213,22 @@ const Resource = React.forwardRef<IResourceHandler, Props>((props, ref) => {
   }, [resourceId, isRemoteOwner, props.deferMedia]);
 
   useEffect(() => {
-    if (!cardRef.current || !onCardResize || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(onCardResize);
+    const el = cardRef.current;
 
-    observer.observe(cardRef.current);
+    if (!el || !onCardResize || typeof ResizeObserver === "undefined") return;
+    // Skip the initial ResizeObserver fire on mount when the height already matches
+    // what CellMeasurer just measured synchronously, avoiding full-grid re-measures on append.
+    let lastHeight = Math.ceil(el.offsetHeight);
+    const observer = new ResizeObserver(() => {
+      const nextHeight = Math.ceil(el.offsetHeight);
+
+      if (nextHeight !== lastHeight) {
+        lastHeight = nextHeight;
+        onCardResize();
+      }
+    });
+
+    observer.observe(el);
 
     return () => observer.disconnect();
   }, [onCardResize]);
@@ -410,13 +421,6 @@ const Resource = React.forwardRef<IResourceHandler, Props>((props, ref) => {
                 ref={playControlRef}
                 deferMedia={props.deferMedia}
                 fallbackResource={fallbackResource}
-                resourceKey={resourceKey}
-              />
-            )}
-            {enableEngagement && (
-              <ResourceLikeActionButton
-                fallbackResource={fallbackResource}
-                likeWritesRef={likeWritesRef}
                 resourceKey={resourceKey}
               />
             )}

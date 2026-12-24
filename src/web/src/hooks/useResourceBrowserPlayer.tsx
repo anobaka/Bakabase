@@ -9,8 +9,8 @@ import { toast } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import MediaPlayer from "@/components/MediaPlayer";
 import BApi from "@/sdk/BApi";
-import { DataOrigin, IwFsType } from "@/sdk/constants";
-import { mediaPathKey, selectInitialMediaIndex } from "@/components/MediaPlayer/media";
+import { DataOrigin, IwFsType, MediaType } from "@/sdk/constants";
+import { getEntryMediaType, mediaPathKey, selectInitialMediaIndex } from "@/components/MediaPlayer/media";
 import { initialWindowBounds } from "@/components/Window/bounds";
 import { MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY } from "@/components/Window/persistence";
 import { useResourceOwner } from "@/features/management/resourceContext";
@@ -26,16 +26,22 @@ export interface ResourceBrowserPlayerOptions {
   canOpenAlternative?: (filePath: string) => boolean;
 }
 
-const toEntry = (path: string): BakabaseInsideWorldBusinessComponentsFileExplorerIwFsEntry => {
+const ARCHIVE_EXTENSIONS = new Set(["zip", "rar", "7z", "tar", "bz2", "gz", "tgz"]);
+
+const toEntry = (
+  path: string,
+  detectArchive = false,
+): BakabaseInsideWorldBusinessComponentsFileExplorerIwFsEntry => {
   const name = path.split(/[/\\]/).pop() || path;
   const ext = name.includes(".") ? name.split(".").pop() : undefined;
+  const isArchive = detectArchive && !!ext && ARCHIVE_EXTENSIONS.has(ext.toLowerCase());
 
   return {
     path,
     name,
     meaningfulName: name,
     ext,
-    type: IwFsType.Unknown,
+    type: isArchive ? IwFsType.CompressedFileEntry : IwFsType.Unknown,
     passwordsForDecompressing: [],
   };
 };
@@ -81,6 +87,10 @@ export const useResourceBrowserPlayer = () => {
           window.innerWidth,
           window.innerHeight,
         );
+        const selected =
+          response.data.items.find((item) => item.key === initialPath) ?? response.data.items[0];
+        const remoteStartsWithImage =
+          selected !== undefined && getEntryMediaType(toEntry(selected.key)) === MediaType.Image;
 
         createWindow(
           ResourceBrowserWindow,
@@ -95,12 +105,11 @@ export const useResourceBrowserPlayer = () => {
             title: `${resource.displayName || resource.path} · ${owner.name}`,
             persistenceKey: MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY,
             persistent: true,
+            presentation: remoteStartsWithImage ? "lightbox" : "window",
             initialSize: { width: bounds.width, height: bounds.height },
             initialPosition: { x: bounds.x, y: bounds.y },
           },
         );
-        const selected =
-          response.data.items.find((item) => item.key === initialPath) ?? response.data.items[0];
 
         if (selected)
           void request("resourceMarkPlayed", {
@@ -110,15 +119,90 @@ export const useResourceBrowserPlayer = () => {
 
         return;
       }
+
+      let locatedPaths =
+        resource.playableItems
+          ?.filter((item) => item.origin === DataOrigin.FileSystem)
+          .map((item) => item.key)
+          .filter((path): path is string => !!path) ?? [];
+      let candidatesKnown = resource.playableItems !== undefined;
+
+      // Instant-launch fast path: when opening a local folder whose playable images are already
+      // known on the card (or when an explicit image path was requested under default scope),
+      // open the immersive lightbox immediately on frame 1 and expand the full folder in the background.
+      if (!resource.isFile && options.scope !== "configured") {
+        const seedPaths = initialPath
+          ? [initialPath, ...locatedPaths.filter((p) => mediaPathKey(p) !== mediaPathKey(initialPath))]
+          : locatedPaths;
+        const seedEntries = seedPaths.map((path) => toEntry(path));
+        const seedSelected =
+          seedEntries[selectInitialMediaIndex(seedEntries, initialPath ? [initialPath] : locatedPaths)];
+
+        if (seedSelected && getEntryMediaType(seedSelected) === MediaType.Image) {
+          const { x, y, width, height } = initialWindowBounds(
+            { initialSize: { width: 1120, height: 760 } },
+            window.innerWidth,
+            window.innerHeight,
+          );
+
+          createWindow(
+            MediaPlayer,
+            {
+              entries: seedEntries,
+              defaultActiveIndex: Math.max(0, seedEntries.indexOf(seedSelected)),
+              resourceScope: true,
+              initialScope: options.scope,
+              configuredPaths: candidatesKnown ? locatedPaths : undefined,
+              expandDirectoryPath: resource.path,
+              expandConfiguredResourceId: candidatesKnown ? undefined : resource.id,
+              initialSelectedPath: seedSelected.path,
+              autoLightboxForImage: true,
+              onOpenAlternative: options.onOpenAlternative,
+              canOpenAlternative: options.canOpenAlternative,
+              renderFooterExtra: (filePath: string) => (
+                <RemotePathMappingHint compact filePath={filePath} source={owner} />
+              ),
+              renderOperations: (): any => {},
+            },
+            {
+              title: resource.displayName,
+              persistenceKey: MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY,
+              persistent: true,
+              presentation: "lightbox",
+              initialSize: { width, height },
+              initialPosition: { x, y },
+            },
+          );
+
+          void BApi.resource
+            .markResourceAsPlayed(resource.id, { item: seedSelected.path })
+            .catch(() => {});
+
+          return;
+        }
+      }
+
+      const needDiscovery =
+        (!initialPath && !candidatesKnown) || (options.scope === "configured" && !candidatesKnown);
+      const filesPromise = resource.isFile
+        ? Promise.resolve({ code: 0, data: [resource.path] })
+        : BApi.file.getAllFiles(
+            { path: resource.path },
+            { signal: AbortSignal.timeout(15_000) },
+          );
+      const locatedPromise = needDiscovery
+        ? BApi.resource
+            .getResourcePlayableItems(resource.id, {
+              signal: AbortSignal.timeout(10_000),
+            })
+            .catch(() => null)
+        : Promise.resolve(null);
+
       let rsp;
+      let locatedRsp;
 
       try {
-        rsp = resource.isFile
-          ? { code: 0, data: [resource.path] }
-          : await BApi.file.getAllFiles(
-              { path: resource.path },
-              { signal: AbortSignal.timeout(15_000) },
-            );
+        [rsp, locatedRsp] = await Promise.all([filesPromise, locatedPromise]);
       } catch {
         toast.danger(t("mediaPlayer.filesFailed"));
 
@@ -137,35 +221,21 @@ export const useResourceBrowserPlayer = () => {
         return;
       }
 
-      const entries = rsp.data.flatMap((path) => (path ? [toEntry(path)] : []));
-      let locatedPaths =
-        resource.playableItems
-          ?.filter((item) => item.origin === DataOrigin.FileSystem)
-          .map((item) => item.key) ?? [];
-      let candidatesKnown = resource.playableItems !== undefined;
-
-      if (!initialPath || options.scope === "configured") {
-        try {
-          const located = await BApi.resource.getResourcePlayableItems(resource.id, {
-            signal: AbortSignal.timeout(10_000),
-          });
-
-          if (!located.code && located.data) {
-            candidatesKnown = true;
-            locatedPaths = located.data
-              .filter((item) => item.origin === DataOrigin.FileSystem)
-              .map((item) => item.key)
-              .filter((path): path is string => !!path);
-          }
-        } catch {
-          // Cached located files or the first useful media file still open if discovery fails.
-        }
+      if (locatedRsp && !locatedRsp.code && locatedRsp.data) {
+        candidatesKnown = true;
+        locatedPaths = locatedRsp.data
+          .filter((item) => item.origin === DataOrigin.FileSystem)
+          .map((item) => item.key)
+          .filter((path): path is string => !!path);
       }
+
       if (options.scope === "configured" && !candidatesKnown) {
         toast.danger(t("mediaPlayer.scope.failed"));
 
         return;
       }
+
+      const entries = rsp.data.flatMap((path) => (path ? [toEntry(path, resource.isFile)] : []));
       const candidateKeys = new Set(locatedPaths.map(mediaPathKey));
       const initialEntries =
         options.scope === "configured"
@@ -176,6 +246,10 @@ export const useResourceBrowserPlayer = () => {
           selectInitialMediaIndex(initialEntries, initialPath ? [initialPath] : locatedPaths)
         ];
       const defaultActiveIndex = selectedEntry ? entries.indexOf(selectedEntry) : 0;
+      const startsWithImage =
+        selectedEntry !== undefined && getEntryMediaType(selectedEntry) === MediaType.Image;
+      const isSingleArchive =
+        entries.length === 1 && entries[0]?.type === IwFsType.CompressedFileEntry;
       const { x, y, width, height } = initialWindowBounds(
         { initialSize: { width: 1120, height: 760 } },
         window.innerWidth,
@@ -190,6 +264,7 @@ export const useResourceBrowserPlayer = () => {
           resourceScope: !resource.isFile,
           initialScope: options.scope,
           configuredPaths: candidatesKnown ? locatedPaths : undefined,
+          autoLightboxForImage: isSingleArchive,
           onOpenAlternative: options.onOpenAlternative,
           canOpenAlternative: options.canOpenAlternative,
           renderFooterExtra: (filePath: string) => (
@@ -201,6 +276,7 @@ export const useResourceBrowserPlayer = () => {
           title: resource.displayName,
           persistenceKey: MEDIA_PLAYER_WINDOW_PERSISTENCE_KEY,
           persistent: true,
+          presentation: startsWithImage ? "lightbox" : "window",
           initialSize: { width, height },
           initialPosition: { x, y },
         },

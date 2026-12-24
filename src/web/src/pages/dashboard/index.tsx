@@ -168,7 +168,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="bk-page flex max-w-[1600px] flex-col gap-5">
+    <div className="bk-page flex w-full min-w-0 flex-col gap-5">
       <PageHeader
         actions={
           <form
@@ -426,7 +426,7 @@ export default function DashboardPage() {
               <p className="mt-1 text-xs text-default-500">
                 {t<string>("dashboard.libraries.description")}
               </p>
-              <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                 {metrics.mediaLibraries.map((library) => (
                   <Card
                     key={catalogItemKey(library)}

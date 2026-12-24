@@ -1,3 +1,5 @@
+import type { WindowPresentation } from "./WindowHostContext";
+
 export interface WindowState {
   id: string;
   x: number;
@@ -20,6 +22,7 @@ export interface WindowOptions {
   minWidth?: number;
   minHeight?: number;
   persistent?: boolean;
+  presentation?: WindowPresentation;
   renderHeaderActions?: () => React.ReactNode;
 }
 

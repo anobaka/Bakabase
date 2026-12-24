@@ -137,14 +137,10 @@
   transition: opacity 150ms ease;
 }
 
-.resource-cover-actions > .resource-cover-like {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: auto;
+.resource-cover-badge.resource-cover-like {
+  min-width: 23px;
+  padding: 0 5px;
+  transition: opacity 150ms ease;
 }
 
 @media (hover: hover) {
@@ -153,13 +149,16 @@
       .resource-card-settings__cover:not([data-show-hover-actions="true"])
     ):not(:hover):not(:has(:focus-visible, [data-focus-visible="true"]))
     .resource-cover-actions
-    > .resource-cover-playback:not(:has([aria-expanded="true"], [data-bakabase-tooltip-open])),
+    > .resource-cover-playback:not(:has([aria-expanded="true"], [data-bakabase-tooltip-open])) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
   :is(
-      .resource-cover-rectangle,
-      .resource-card-settings__cover:not([data-show-hover-actions="true"])
+      .resource,
+      .resource-card-settings__sample:not(:has([data-show-hover-actions="true"]))
     ):not(:hover):not(:has(:focus-visible, [data-focus-visible="true"]))
-    .resource-cover-actions
-    > .resource-cover-like {
+    .resource-cover-like {
     opacity: 0;
     pointer-events: none;
   }

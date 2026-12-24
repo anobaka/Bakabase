@@ -38,6 +38,7 @@ const mediaCacheOperations = new Set([
 
 const interactionLikeOperations = new Set([
   "incrementResourceLikeCount",
+  "decrementResourceLikeCount",
   "resetResourceLikeCount",
 ]);
 
@@ -127,6 +128,7 @@ const routes: readonly Route[] = [
   ["DELETE", "/resource/{id}/property-value-scope-preference", "resourceScopePreferencesDelete"],
   ["PUT", "/resource/{id}/pin", "resourcePin"],
   ["POST", "/resource/{id}/likes", "incrementResourceLikeCount"],
+  ["POST", "/resource/{id}/likes/decrement", "decrementResourceLikeCount"],
   ["DELETE", "/resource/{id}/likes", "resetResourceLikeCount"],
   ["PUT", "/resource/seen-in-list", "markResourcesSeenInList"],
   ["POST", "/resource/{id}/played-at", "resourceMarkPlayed"],

@@ -80,6 +80,7 @@ internal sealed class FakeResourceService : IResourceService
         => throw new NotImplementedException();
     public Task Pin(int id, bool pin) => throw new NotImplementedException();
     public Task<int?> ChangeLikeCount(int id, bool reset) => throw new NotImplementedException();
+    public Task<int?> DecrementLikeCount(int id) => throw new NotImplementedException();
     public Task MarkSeenInList(int[] ids, Guid? listSessionId = null) => throw new NotImplementedException();
     public Task Transfer(ResourceTransferInputModel model) => throw new NotImplementedException();
     public Task SaveCover(int id, byte[] imageBytes, CoverSaveMode mode) => throw new NotImplementedException();

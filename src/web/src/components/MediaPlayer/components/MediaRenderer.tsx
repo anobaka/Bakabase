@@ -1,26 +1,43 @@
 "use client";
 
 import type { MediaPlayerEntry, MediaPreviewState } from "../types";
+import type { ImageWheelMode } from "../imagePreferences";
 
-import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+
+import ImageStage, { type ImageStageRef, type ImageViewState } from "./ImageStage";
+import { ImageDecodeCache, resolveEntryMediaUrl } from "../imageCache";
 
 import { MediaType } from "@/sdk/constants";
 import { Spinner } from "@/components/bakaui";
 import TextReader from "@/components/TextReader";
-import envConfig from "@/config/env";
 import { DesktopPlaybackGuideButton } from "@/components/Resource/components/PlayControl/DesktopPlaybackGuide";
 import { trackAnalyticsEvent } from "@/services/Analytics";
 
 export interface MediaRendererRef {
   getImageRef: () => HTMLImageElement | null;
   getPlayerRef: () => HTMLMediaElement | null;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  resetFit: () => void;
+  zoomActualSize: () => void;
+  rotateLeft: () => void;
+  rotateRight: () => void;
 }
 interface MediaRendererProps {
   entry: MediaPlayerEntry;
   mediaType: MediaType;
   playing: boolean;
   currentInitialized: boolean;
+  imageCache?: ImageDecodeCache;
+  imageWheelMode?: ImageWheelMode;
+  canGoPrevious?: boolean;
+  canGoNext?: boolean;
+  onPrevEntry?: () => void;
+  onNextEntry?: () => void;
+  onImageViewStateChange?: (state: ImageViewState) => void;
+  onUserActivity?: () => void;
   onLoad: () => void;
   onVideoReady?: (width: number, height: number) => void;
   onVideoPlay?: () => void;
@@ -47,6 +64,14 @@ const MediaRenderer = forwardRef<MediaRendererRef, MediaRendererProps>((props, r
     entry,
     mediaType,
     playing,
+    imageCache,
+    imageWheelMode = "zoom",
+    canGoPrevious = false,
+    canGoNext = false,
+    onPrevEntry,
+    onNextEntry,
+    onImageViewStateChange,
+    onUserActivity,
     onLoad,
     onVideoReady,
     onVideoPlay,
@@ -60,7 +85,22 @@ const MediaRenderer = forwardRef<MediaRendererRef, MediaRendererProps>((props, r
     onOpenAlternative,
   } = props;
   const { t } = useTranslation();
-  const image = useRef<HTMLImageElement>(null);
+  const imageStageRef = useRef<ImageStageRef>(null);
+  const fallbackCacheRef = useRef<ImageDecodeCache | null>(null);
+
+  if (!imageCache && !fallbackCacheRef.current) {
+    fallbackCacheRef.current = new ImageDecodeCache(12, 1);
+  }
+  const activeCache = imageCache ?? fallbackCacheRef.current!;
+
+  useEffect(
+    () => () => {
+      fallbackCacheRef.current?.clear();
+      fallbackCacheRef.current = null;
+    },
+    [],
+  );
+
   const media = useRef<HTMLVideoElement | HTMLAudioElement>(null);
   const analyticsStarted = useRef(false);
   const analyticsRead = useRef(false);
@@ -74,20 +114,29 @@ const MediaRenderer = forwardRef<MediaRendererRef, MediaRendererProps>((props, r
   const isMedia = mediaType === MediaType.Video || mediaType === MediaType.Audio;
   const needsLoad = isMedia || mediaType === MediaType.Image;
   const supportsPreview = needsLoad || mediaType === MediaType.Text;
-  const source =
-    entry.mediaUrl ?? `${envConfig.apiEndpoint}/file/play?fullname=${encodeURIComponent(path)}`;
+  const source = resolveEntryMediaUrl(entry);
 
   useImperativeHandle(ref, () => ({
-    getImageRef: () => image.current,
+    getImageRef: () => imageStageRef.current?.getImageElement() ?? null,
     getPlayerRef: () => media.current,
+    zoomIn: () => imageStageRef.current?.zoomIn(),
+    zoomOut: () => imageStageRef.current?.zoomOut(),
+    resetFit: () => imageStageRef.current?.resetFit(),
+    zoomActualSize: () => imageStageRef.current?.zoomActualSize(),
+    rotateLeft: () => imageStageRef.current?.rotateLeft(),
+    rotateRight: () => imageStageRef.current?.rotateRight(),
   }));
 
   useEffect(() => {
     analyticsStarted.current = false;
-    setStatus("loading");
+    if (mediaType === MediaType.Image && attempt === 0 && activeCache.getReady(source)) {
+      setStatus("ready");
+    } else {
+      setStatus("loading");
+    }
     setAlternativeFailed(false);
     setMediaMetadataReceived(false);
-  }, [path, source, mediaType, attempt]);
+  }, [path, source, mediaType, attempt, activeCache]);
   useEffect(() => {
     onPreviewStateChange?.(
       path,
@@ -135,7 +184,7 @@ const MediaRenderer = forwardRef<MediaRendererRef, MediaRendererProps>((props, r
     };
   }, [playing, isMedia, status, path]);
 
-  const ready = () => {
+  const ready = useCallback(() => {
     if (!analyticsRead.current && (mediaType === MediaType.Image || mediaType === MediaType.Text)) {
       analyticsRead.current = true;
       trackAnalyticsEvent("reader_opened", {
@@ -149,8 +198,8 @@ const MediaRenderer = forwardRef<MediaRendererRef, MediaRendererProps>((props, r
 
     if (element instanceof HTMLVideoElement)
       onVideoReady?.(element.videoWidth, element.videoHeight);
-  };
-  const failed = () => {
+  }, [mediaType, isMedia, onLoad, onVideoReady]);
+  const failed = useCallback(() => {
     const code = media.current?.error?.code;
     const key =
       code === 2
@@ -164,7 +213,14 @@ const MediaRenderer = forwardRef<MediaRendererRef, MediaRendererProps>((props, r
     setErrorKey(key);
     setStatus("error");
     onPlayabilityError?.(t(key));
-  };
+  }, [onPlayabilityError, t]);
+  const handleImageLoadStart = useCallback(() => {
+    setStatus("loading");
+  }, []);
+  const handleImageLoadSuccess = useCallback(() => {
+    ready();
+  }, [ready]);
+  const noop = useCallback(() => {}, []);
   const events = {
     onLoadedMetadata: ready,
     onCanPlay: ready,
@@ -292,13 +348,22 @@ const MediaRenderer = forwardRef<MediaRendererRef, MediaRendererProps>((props, r
   return (
     <div className="media-renderer">
       {mediaType === MediaType.Image ? (
-        <img
-          key={`${path}:${attempt}`}
-          ref={image}
-          alt={entry.name}
-          src={source}
-          onError={failed}
-          onLoad={ready}
+        <ImageStage
+          ref={imageStageRef}
+          attempt={attempt}
+          cache={activeCache}
+          canGoNext={canGoNext}
+          canGoPrevious={canGoPrevious}
+          entry={entry}
+          sourceUrl={source}
+          wheelMode={imageWheelMode}
+          onLoadError={failed}
+          onLoadStart={handleImageLoadStart}
+          onLoadSuccess={handleImageLoadSuccess}
+          onNextEntry={onNextEntry ?? noop}
+          onPrevEntry={onPrevEntry ?? noop}
+          onUserActivity={onUserActivity}
+          onViewStateChange={onImageViewStateChange}
         />
       ) : mediaType === MediaType.Video ? (
         <video
@@ -326,7 +391,7 @@ const MediaRenderer = forwardRef<MediaRendererRef, MediaRendererProps>((props, r
           />
         </div>
       )}
-      {(status === "loading" || status === "buffering") && (
+      {mediaType !== MediaType.Image && (status === "loading" || status === "buffering") && (
         <div className="media-player-loading" role="status">
           <Spinner size="lg" />
           <span>

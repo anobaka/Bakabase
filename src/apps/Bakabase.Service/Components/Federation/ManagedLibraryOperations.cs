@@ -214,6 +214,7 @@ public static class ManagedLibraryOperations
             "bulkDeleteResources" => (HttpMethod.Post, "/resource/bulk-delete"),
             "markResourceAsNotPlayed" => (HttpMethod.Delete, $"/resource/{Id()}/played-at"),
             "incrementResourceLikeCount" => (HttpMethod.Post, $"/resource/{Id()}/likes"),
+            "decrementResourceLikeCount" => (HttpMethod.Post, $"/resource/{Id()}/likes/decrement"),
             "resetResourceLikeCount" => (HttpMethod.Delete, $"/resource/{Id()}/likes"),
             "markResourcesSeenInList" => (HttpMethod.Put, "/resource/seen-in-list" + ListSessionQuery()),
             "mergeResources" => (HttpMethod.Post, "/resource/merge"),
@@ -385,7 +386,7 @@ public static class ManagedLibraryOperations
                                p.Value<string>()!.Length > 4096))
                 throw Invalid("At most 100 file paths are allowed.");
         }
-        var noBody = request.Operation is "incrementResourceLikeCount" or "resourcePin" or "resourceMarkPlayed" or "refreshResourceCache" or
+        var noBody = request.Operation is "incrementResourceLikeCount" or "decrementResourceLikeCount" or "resourcePin" or "resourceMarkPlayed" or "refreshResourceCache" or
             "rebuildResourceCache" or "enhanceResourceByEnhancer" or "applyEnhancementContextDataForResourceByEnhancer" or
             "previewCustomPropertyTypeConversion" or "changeCustomPropertyType" or
             "setCollectionMemberIgnored" or "runSubscriptionCheck";

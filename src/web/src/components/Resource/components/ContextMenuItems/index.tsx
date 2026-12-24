@@ -47,6 +47,7 @@ import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContext
 import { useResourceApi } from "@/features/management/resourceContext";
 import BulkPropertyEditor from "@/components/Resource/components/BulkPropertyEditor";
 import DeleteResourceConfirmContent from "@/components/Resource/components/DeleteResourceConfirmContent";
+import ReviewedResourceDeleteModal from "@/components/Resource/components/ReviewedResourceDeleteModal";
 import { useUiOptionsStore } from "@/stores/options";
 import { useOpenResourceDirectory } from "@/hooks/useOpenResourceDirectory";
 
@@ -536,6 +537,14 @@ const ContextMenuItems = ({
         disabled={deleteDisabled}
         onClick={() => {
           if (onDeleteRequested) return onDeleteRequested(selectedResourceIds);
+          if (!isRemoteOwner) {
+            createPortal(ReviewedResourceDeleteModal, {
+              ids: selectedResourceIds,
+              onDeleted: (deletedIds: number[]) => onResourcesDeleted?.(deletedIds),
+            });
+
+            return;
+          }
           let deleteFiles = false;
 
           createPortal(Modal, {

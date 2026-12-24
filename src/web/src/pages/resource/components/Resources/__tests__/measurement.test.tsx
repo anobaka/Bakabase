@@ -392,4 +392,70 @@ describe("resource grid measurements", () => {
     });
     expect(onScrollToTop).toHaveBeenCalledTimes(2);
   });
+
+  it("keeps estimated total height stable on next-page append without rolling scrollTop upward", async () => {
+    const renderKeyed = (items: { key: number; height: number }[], columnCount = 2) => {
+      act(() => {
+        root.render(
+          <Resources
+            ref={resourcesRef}
+            cellCount={items.length}
+            columnCount={columnCount}
+            itemKeys={items.map((item) => item.key)}
+            renderCell={({ rowIndex, columnIndex, style }) => {
+              const index = rowIndex * columnCount + columnIndex;
+              const item = items[index];
+
+              if (!item) return null;
+
+              return (
+                <div data-cell-index={index} data-item-key={item.key} style={style}>
+                  <div data-card-height={item.height} />
+                </div>
+              );
+            }}
+          />,
+        );
+      });
+      flushFrames();
+    };
+
+    // Page 1: 8 rows x 2 cols, 240px per row = 1920px total.
+    const page1 = Array.from({ length: 16 }, (_, i) => ({ key: 100 + i, height: 240 }));
+    renderKeyed(page1);
+    resize();
+
+    const scroller = container.querySelector<HTMLElement>(".ReactVirtualized__Grid")!;
+    const inner = container.querySelector<HTMLElement>(
+      ".ReactVirtualized__Grid__innerScrollContainer",
+    )!;
+    const heightPage1 = Number.parseFloat(inner.style.height);
+
+    expect(heightPage1).toBe(1920);
+
+    // Scroll down near the bottom of Page 1.
+    act(() => {
+      scroller.scrollTop = 1200;
+      scroller.dispatchEvent(new Event("scroll"));
+    });
+
+    // Append Page 2: 8 more rows x 2 cols (varying 120px and 240px heights).
+    const page2 = Array.from({ length: 16 }, (_, i) => ({
+      key: 200 + i,
+      height: i < 4 ? 120 : 240,
+    }));
+    renderKeyed([...page1, ...page2]);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    flushFrames();
+
+    const heightAfterAppend = Number.parseFloat(inner.style.height);
+
+    // Unmeasured appended rows must use the measured row estimate (~240px), not react-virtualized's
+    // 30px default, so total height grows cleanly instead of collapsing on recompute.
+    expect(heightAfterAppend).toBeGreaterThanOrEqual(heightPage1 + 6 * 200);
+    // Downward scrolling + append must never roll scrollTop back upward.
+    expect(scroller.scrollTop).toBe(1200);
+  });
 });

@@ -1,4 +1,5 @@
 using Bakabase.Abstractions.Components.Events;
+using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Input;
 using Bakabase.Abstractions.Services;
@@ -8,6 +9,8 @@ using Bakabase.TestKit.Utils;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Serialization;
+using System.Text.Json;
 
 namespace Bakabase.Tests;
 
@@ -49,6 +52,70 @@ public class ResourceListInteractionTests
         Assert.AreEqual(firstSession, stored.FirstSeenInListSessionId);
         Assert.AreEqual(0, await resources.ChangeLikeCount(stale.Id, true));
         Assert.IsNull(await resources.ChangeLikeCount(stale.Id + 1000, false));
+    }
+
+    [TestMethod]
+    public async Task DecrementLikeCountClampsAtZeroAndPublishesChanges()
+    {
+        var provider = await TestServiceBuilder.BuildServiceProvider();
+        var resources = provider.GetRequiredService<IResourceService>();
+        var item = ResourceFactory.CreateWithoutIdentity("Likeable work");
+        await resources.AddOrPutRange([item]);
+
+        await resources.ChangeLikeCount(item.Id, false);
+        await resources.ChangeLikeCount(item.Id, false);
+
+        var patches = new List<int?>();
+        provider.GetRequiredService<IResourceDataChangeEvent>().OnResourceDataChanged += e =>
+        {
+            if (e.Patches != null && e.Patches.TryGetValue(item.Id, out var patch))
+                patches.Add(patch.LikeCount);
+        };
+
+        Assert.AreEqual(1, await resources.DecrementLikeCount(item.Id));
+        Assert.AreEqual(0, await resources.DecrementLikeCount(item.Id));
+        Assert.AreEqual(0, await resources.DecrementLikeCount(item.Id));
+        Assert.IsNull(await resources.DecrementLikeCount(item.Id + 9999));
+
+        var cached = await resources.Get(item.Id);
+        Assert.AreEqual(0, cached!.LikeCount);
+        var stored = await provider.GetRequiredService<BakabaseDbContext>().ResourcesV2.AsNoTracking().SingleAsync();
+        Assert.AreEqual(0, stored.LikeCount);
+        CollectionAssert.AreEqual(new int?[] { 1, 0, 0 }, patches);
+    }
+
+    [TestMethod]
+    public void PlayedAtSerializesAsExplicitUtcIsoInstantDespiteTimezoneFreeDateFormat()
+    {
+        var settings = new JsonSerializerSettings
+        {
+            ContractResolver = new CamelCasePropertyNamesContractResolver(),
+            DateFormatString = "yyyy-MM-dd HH:mm:ss.fff"
+        };
+        var localTime = new DateTime(2026, 12, 23, 22, 31, 45, 562, DateTimeKind.Local);
+        var unspecifiedFromSqlite = DateTime.SpecifyKind(localTime, DateTimeKind.Unspecified);
+        var alreadyUtc = localTime.ToUniversalTime();
+
+        foreach (var value in new[] { localTime, unspecifiedFromSqlite, alreadyUtc })
+        {
+            var resourceJson = JsonConvert.SerializeObject(new Resource { Id = 1, PlayedAt = value }, settings);
+            using var resourceDoc = JsonDocument.Parse(resourceJson);
+            var playedText = resourceDoc.RootElement.GetProperty("playedAt").GetString()!;
+            Assert.IsTrue(playedText.EndsWith('Z'), $"Resource.playedAt must end with Z, got: {playedText}");
+            Assert.AreEqual(alreadyUtc, resourceDoc.RootElement.GetProperty("playedAt").GetDateTime());
+
+            var historyJson = JsonConvert.SerializeObject(new PlayHistoryDbModel { Id = 1, ResourceId = 1, PlayedAt = value }, settings);
+            using var historyDoc = JsonDocument.Parse(historyJson);
+            var historyText = historyDoc.RootElement.GetProperty("playedAt").GetString()!;
+            Assert.IsTrue(historyText.EndsWith('Z'), $"PlayHistoryDbModel.playedAt must end with Z, got: {historyText}");
+            Assert.AreEqual(alreadyUtc, historyDoc.RootElement.GetProperty("playedAt").GetDateTime());
+        }
+
+        var nullResourceJson = JsonConvert.SerializeObject(new Resource { Id = 2, PlayedAt = null }, settings);
+        using var nullDoc = JsonDocument.Parse(nullResourceJson);
+        Assert.IsTrue(
+            !nullDoc.RootElement.TryGetProperty("playedAt", out var absent) ||
+            absent.ValueKind == JsonValueKind.Null);
     }
 
     [TestMethod]

@@ -161,7 +161,7 @@
   "resource.settings.card.markers": "卡片操作与标记",
   "resource.settings.card.likeButton": "点赞按钮",
   "resource.settings.card.likeCount": "点赞数量",
-  "resource.coverEngagement.addLike": "点赞（当前 {{count}}）",
+  "resource.coverEngagement.addLike": "点赞（当前 {{count}}），右键 -1",
   "resource.settings.card.border": "卡片边框",
   "resource.settings.card.health": "健康分",
   "resource.settings.playback.order": "此设备的播放顺序",

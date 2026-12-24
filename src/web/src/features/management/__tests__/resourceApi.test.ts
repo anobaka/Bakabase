@@ -50,14 +50,22 @@ describe("original resource UI owner-scoped SDK", () => {
     const unsub = subscribeResourceOwnerChanges(owner, changed);
     const listSessionId = "f2fb95d8-412b-4c34-9455-e35d519460b1";
     try {
-      request.mockResolvedValueOnce({ code: 0, data: 4 }).mockResolvedValueOnce({ code: 0, data: 0 });
+      request
+        .mockResolvedValueOnce({ code: 0, data: 4 })
+        .mockResolvedValueOnce({ code: 0, data: 3 })
+        .mockResolvedValueOnce({ code: 0, data: 0 });
       await api.resource.incrementResourceLikeCount(7);
+      await api.resource.decrementResourceLikeCount(7);
       await api.resource.resetResourceLikeCount(7);
       await api.resource.markResourcesSeenInList([7, 8], { listSessionId });
       expect(request.mock.calls.map(([r]) => [r.path, r.body])).toEqual([
         [
           "/federation/local/management/other/request",
           { libraryEpoch: owner.libraryEpoch, operation: "incrementResourceLikeCount", id: 7 },
+        ],
+        [
+          "/federation/local/management/other/request",
+          { libraryEpoch: owner.libraryEpoch, operation: "decrementResourceLikeCount", id: 7 },
         ],
         [
           "/federation/local/management/other/request",
@@ -75,6 +83,7 @@ describe("original resource UI owner-scoped SDK", () => {
       ]);
       expect(changed.mock.calls).toEqual([
         [[7], { scope: "interaction", patch: { likeCount: 4 } }],
+        [[7], { scope: "interaction", patch: { likeCount: 3 } }],
         [[7], { scope: "interaction", patch: { likeCount: 0 } }],
       ]);
     } finally {

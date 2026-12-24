@@ -75,6 +75,7 @@ public record Resource
     public List<PropertyValueScopePreference>? ScopePreferences { get; set; }
 
     public bool Pinned => Tags.Contains(ResourceTag.Pinned);
+    [Newtonsoft.Json.JsonConverter(typeof(Bakabase.Abstractions.Components.Json.ServerLocalUtcIsoDateTimeConverter))]
     public DateTime? PlayedAt { get; set; }
     public int LikeCount { get; set; }
     public bool IsLiked => LikeCount > 0;
