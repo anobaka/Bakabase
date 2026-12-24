@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/active_node.dart';
+import '../../core/app_updater.dart';
 import '../../core/connection.dart';
 import '../../core/preferences.dart';
 import '../../design/baka_resource_card.dart';
@@ -35,6 +36,12 @@ class DevicesAndSettingsPage extends ConsumerWidget {
     final prefs = ref.watch(mobilePreferencesProvider);
     final prefsCtrl = ref.read(mobilePreferencesProvider.notifier);
     final peerSharing = ref.watch(peerSharingProvider).state;
+    final updateState = ref.watch(appUpdateProvider);
+    if (updateState.currentVersion.isEmpty) {
+      Future.microtask(
+        () => ref.read(appUpdateProvider.notifier).ensureCurrentVersionLoaded(),
+      );
+    }
 
     final isLocalActive = activeNode?.isLocal == true;
 
@@ -397,7 +404,237 @@ class DevicesAndSettingsPage extends ConsumerWidget {
               MaterialPageRoute(builder: (_) => const UsageDataPage()),
             ),
           ),
+          const SizedBox(height: 10),
+          _AppUpdateCard(
+            updateState: updateState,
+            onCheck: () => _openUpdateSheet(
+              context,
+              ref,
+              forceRefresh: !updateState.hasUpdate,
+            ),
+            onLaunchUrl: (url) => launchUrl(
+              Uri.parse(url),
+              mode: LaunchMode.externalApplication,
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _openUpdateSheet(
+    BuildContext context,
+    WidgetRef ref, {
+    bool forceRefresh = true,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
+    final current = ref.read(appUpdateProvider);
+    if (forceRefresh || current.manifest == null) {
+      ref.read(appUpdateProvider.notifier).checkForUpdates(silent: false);
+    }
+
+    await showBakaSheet<void>(
+      context: context,
+      title: l10n.appUpdateTitle,
+      trailing: IconButton(
+        tooltip: l10n.appUpdateCheckNow,
+        icon: Icon(
+          LucideIcons.refreshCw,
+          size: 17,
+          color: BakaTokens.of(context).muted,
+        ),
+        onPressed: () =>
+            ref.read(appUpdateProvider.notifier).checkForUpdates(silent: false),
+      ),
+      builder: (sheetCtx) => Consumer(
+        builder: (ctx, sheetRef, _) {
+          final st = sheetRef.watch(appUpdateProvider);
+          final t = BakaTokens.of(ctx);
+          final manifest = st.manifest;
+          final preferred = manifest?.preferredFile();
+
+          return ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            children: [
+              if (st.currentVersion.isNotEmpty)
+                Text(
+                  l10n.appUpdateCurrentVersion(st.currentVersion),
+                  style: TextStyle(
+                    color: t.muted,
+                    fontSize: 12.5,
+                    fontFeatures: BakaTokens.tabularFigures,
+                  ),
+                ),
+              const SizedBox(height: 12),
+              if (st.checking)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: t.accent,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        l10n.appUpdateChecking,
+                        style: TextStyle(color: t.text, fontSize: 13.5),
+                      ),
+                    ],
+                  ),
+                )
+              else if (st.error != null) ...[
+                BakaSurface(
+                  borderColor: t.danger,
+                  padding: const EdgeInsets.all(14),
+                  child: Text(
+                    l10n.appUpdateCheckFailed,
+                    style: TextStyle(color: t.danger, fontSize: 13),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                BakaButton(
+                  label: l10n.retry,
+                  icon: LucideIcons.refreshCw,
+                  expanded: true,
+                  onPressed: () => sheetRef
+                      .read(appUpdateProvider.notifier)
+                      .checkForUpdates(silent: false),
+                ),
+              ] else if (manifest != null) ...[
+                BakaSurface(
+                  selected: st.hasUpdate,
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        st.hasUpdate
+                            ? l10n.appUpdateAvailableTitle(manifest.version)
+                            : l10n.appUpdateUpToDate,
+                        style: TextStyle(
+                          color: t.ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        st.hasUpdate
+                            ? l10n.appUpdateAvailableSubtitle
+                            : 'v${manifest.version}',
+                        style: TextStyle(color: t.muted, fontSize: 12.5),
+                      ),
+                      if (preferred != null) ...[
+                        const SizedBox(height: 14),
+                        BakaActionGroup(
+                          buttons: [
+                            if (preferred.cdnUrl.isNotEmpty)
+                              BakaButton(
+                                label: l10n.appUpdateDownloadCdn,
+                                icon: LucideIcons.download,
+                                size: BakaButtonSize.sm,
+                                onPressed: () => launchUrl(
+                                  Uri.parse(preferred.cdnUrl),
+                                  mode: LaunchMode.externalApplication,
+                                ),
+                              ),
+                            if (preferred.githubUrl.isNotEmpty)
+                              BakaButton(
+                                label: l10n.appUpdateDownloadMirror,
+                                icon: LucideIcons.externalLink,
+                                intent: BakaButtonIntent.secondary,
+                                size: BakaButtonSize.sm,
+                                onPressed: () => launchUrl(
+                                  Uri.parse(preferred.githubUrl),
+                                  mode: LaunchMode.externalApplication,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (manifest.files.length > 1) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    l10n.appUpdateAllPackages,
+                    style: TextStyle(
+                      color: t.muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final file in manifest.files) ...[
+                    BakaSurface(
+                      onTap: () {
+                        final target = file.cdnUrl.isNotEmpty
+                            ? file.cdnUrl
+                            : file.githubUrl;
+                        if (target.isNotEmpty) {
+                          launchUrl(
+                            Uri.parse(target),
+                            mode: LaunchMode.externalApplication,
+                          );
+                        }
+                      },
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            file.isIos
+                                ? LucideIcons.smartphone
+                                : LucideIcons.package,
+                            size: 16,
+                            color: t.violet,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  file.abiLabel,
+                                  style: TextStyle(
+                                    color: t.ink,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                if (file.formattedSize.isNotEmpty)
+                                  Text(
+                                    file.formattedSize,
+                                    style: TextStyle(
+                                      color: t.muted,
+                                      fontSize: 11.5,
+                                      fontFeatures: BakaTokens.tabularFigures,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Icon(LucideIcons.download, size: 16, color: t.muted),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                ],
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -774,6 +1011,95 @@ class _SettingsActionRow extends StatelessWidget {
           Icon(LucideIcons.chevronRight, size: 16, color: t.muted),
         ],
       ),
+    );
+  }
+}
+
+class _AppUpdateCard extends StatelessWidget {
+  const _AppUpdateCard({
+    required this.updateState,
+    required this.onCheck,
+    required this.onLaunchUrl,
+  });
+
+  final AppUpdateState updateState;
+  final VoidCallback onCheck;
+  final void Function(String url) onLaunchUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BakaTokens.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final manifest = updateState.manifest;
+    final preferred = manifest?.preferredFile();
+
+    if (updateState.hasUpdate && manifest != null) {
+      return BakaSurface(
+        selected: true,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(LucideIcons.sparkles, size: 18, color: t.accent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.appUpdateAvailableTitle(manifest.version),
+                        style: TextStyle(
+                          color: t.ink,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.appUpdateAvailableSubtitle,
+                        style: TextStyle(color: t.muted, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            BakaActionGroup(
+              buttons: [
+                if (preferred != null && preferred.cdnUrl.isNotEmpty)
+                  BakaButton(
+                    label: l10n.appUpdateDownloadCdn,
+                    icon: LucideIcons.download,
+                    size: BakaButtonSize.sm,
+                    onPressed: () => onLaunchUrl(preferred.cdnUrl),
+                  ),
+                BakaButton(
+                  label: l10n.appUpdateAllPackages,
+                  intent: BakaButtonIntent.secondary,
+                  size: BakaButtonSize.sm,
+                  onPressed: onCheck,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    final subtitle = updateState.checking
+        ? l10n.appUpdateChecking
+        : (updateState.currentVersion.isNotEmpty
+              ? l10n.appUpdateCurrentVersion(updateState.currentVersion)
+              : l10n.appUpdateCheckNow);
+
+    return _SettingsActionRow(
+      icon: LucideIcons.download,
+      title: l10n.appUpdateTitle,
+      subtitle: subtitle,
+      onTap: onCheck,
     );
   }
 }

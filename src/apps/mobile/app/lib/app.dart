@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/active_node.dart';
 import 'core/analytics.dart';
+import 'core/app_updater.dart';
 import 'core/connection.dart';
 import 'core/preferences.dart';
 import 'design/baka_tokens.dart';
@@ -42,6 +43,9 @@ class _BakabaseAppState extends ConsumerState<BakabaseApp>
     unawaited(ref.read(mobileAnalyticsProvider).initialize());
     _startAnalyticsRefresh();
     ref.read(connectionProvider.notifier).resumeLastServer();
+    Future.microtask(
+      () => ref.read(appUpdateProvider.notifier).checkForUpdates(silent: true),
+    );
   }
 
   @override

@@ -36,6 +36,11 @@ on:
         required: false
         type: number
         default: 90
+      include_ios:
+        description: "Whether to build the unsigned iOS IPA alongside Android APKs"
+        required: false
+        type: boolean
+        default: true
 
 env:
   FLUTTER_VERSION: "3.47.2"
@@ -64,7 +69,25 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Prepare Android release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.BAKABASE_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            KS_PATH="$RUNNER_TEMP/bakabase-mobile-release.jks"
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$KS_PATH"
+            chmod 600 "$KS_PATH"
+            echo "BAKABASE_ANDROID_KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
+            echo "Android release keystore configured."
+          else
+            echo "::warning::BAKABASE_ANDROID_KEYSTORE_BASE64 not set; falling back to debug signing."
+          fi
+
       - name: Build split APKs
+        env:
+          BAKABASE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.BAKABASE_ANDROID_KEYSTORE_PASSWORD }}
+          BAKABASE_ANDROID_KEY_ALIAS: ${{ secrets.BAKABASE_ANDROID_KEY_ALIAS }}
+          BAKABASE_ANDROID_KEY_PASSWORD: ${{ secrets.BAKABASE_ANDROID_KEY_PASSWORD }}
         run: |
           flutter build apk --release --split-per-abi \
             --build-name="${{ inputs.version }}" \
@@ -81,6 +104,21 @@ jobs:
           done
           ls -lh dist/
 
+      - name: Verify Android release signature
+        if: env.BAKABASE_ANDROID_KEYSTORE_PATH != ''
+        run: |
+          APK=$(ls dist/*-android-arm64-v8a.apk | head -1)
+          CERT=$(keytool -printcert -jarfile "$APK")
+          echo "$CERT" | grep -E "Owner:|SHA256:"
+          if echo "$CERT" | grep -q "Android Debug"; then
+            echo "::error::APK was signed with Android Debug certificate despite release keystore being present!"
+            exit 1
+          fi
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/bakabase-mobile-release.jks"
+
       - uses: actions/upload-artifact@v4
         with:
           name: mobile-android
@@ -88,7 +126,8 @@ jobs:
           retention-days: ${{ inputs.retention_days }}
 
   ios:
-    runs-on: macos-latest
+    if: ${{ inputs.include_ios }}
+    runs-on: macos-15-intel
     defaults:
       run:
         working-directory: src/apps/mobile/app

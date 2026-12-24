@@ -1855,6 +1855,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'My Phone'**
   String get defaultMobileDeviceName;
+
+  /// No description provided for @appUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App updates'**
+  String get appUpdateTitle;
+
+  /// No description provided for @appUpdateCurrentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version v{version}'**
+  String appUpdateCurrentVersion(String version);
+
+  /// No description provided for @appUpdateAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available: v{version}'**
+  String appUpdateAvailableTitle(String version);
+
+  /// No description provided for @appUpdateAvailableSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the signed release package directly to update in place.'**
+  String get appUpdateAvailableSubtitle;
+
+  /// No description provided for @appUpdateUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'You are on the latest version'**
+  String get appUpdateUpToDate;
+
+  /// No description provided for @appUpdateChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for updates…'**
+  String get appUpdateChecking;
+
+  /// No description provided for @appUpdateCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check for updates. Verify your internet connection and retry.'**
+  String get appUpdateCheckFailed;
+
+  /// No description provided for @appUpdateDownloadCdn.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast download'**
+  String get appUpdateDownloadCdn;
+
+  /// No description provided for @appUpdateDownloadMirror.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub mirror'**
+  String get appUpdateDownloadMirror;
+
+  /// No description provided for @appUpdateAllPackages.
+  ///
+  /// In en, this message translates to:
+  /// **'All packages'**
+  String get appUpdateAllPackages;
+
+  /// No description provided for @appUpdateCheckNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get appUpdateCheckNow;
 }
 
 class _AppLocalizationsDelegate

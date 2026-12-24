@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_updater.dart';
 import '../../design/baka_tokens.dart';
 import '../../design/baka_widgets.dart';
 import '../../l10n/app_localizations.dart';
@@ -37,6 +38,7 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
   Widget build(BuildContext context) {
     final t = BakaTokens.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final hasAppUpdate = ref.watch(appUpdateProvider).hasUpdate;
 
     final tabs = [
       ('world', l10n.tabOverview),
@@ -81,6 +83,7 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
                         pixelIcon: tabs[i].$1,
                         label: tabs[i].$2,
                         selected: _index == i,
+                        showBadge: i == 3 && hasAppUpdate,
                         onTap: () => setState(() => _index = i),
                       ),
                     ),
@@ -100,12 +103,14 @@ class _NavTabItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.showBadge = false,
   });
 
   final String pixelIcon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final bool showBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +131,25 @@ class _NavTabItem extends StatelessWidget {
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          BakaPixelIcon(pixelIcon, size: 22, dimmed: !selected),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              BakaPixelIcon(pixelIcon, size: 22, dimmed: !selected),
+              if (showBadge)
+                Positioned(
+                  top: -2,
+                  right: -4,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: t.accent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+            ],
+          ),
           const SizedBox(height: 3),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),

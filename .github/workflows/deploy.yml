@@ -163,6 +163,7 @@ jobs:
       version: ${{ needs.mobile-changes.outputs.version }}
       build_number: ${{ github.run_number }}
       ref: ${{ needs.prepare.outputs.sha }}
+    secrets: inherit
 
   # The updater must never see a new feed until its GitHub mirror is verified.
   # The mobile ancestor can legitimately be skipped, as in cdn-refresh below.

@@ -17,6 +17,11 @@ on:
         description: "Version to release (e.g. 0.1.0); must match an intent to tag mobile-v{version}"
         required: true
         type: string
+      include_ios:
+        description: "Build unsigned iOS IPA alongside Android APKs"
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -54,6 +59,8 @@ jobs:
     with:
       version: ${{ needs.prepare.outputs.version }}
       build_number: ${{ github.run_number }}
+      include_ios: ${{ github.event_name == 'push' || inputs.include_ios }}
+    secrets: inherit
 
   release:
     needs: [prepare, build]

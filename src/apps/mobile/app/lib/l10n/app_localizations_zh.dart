@@ -945,4 +945,41 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get defaultMobileDeviceName => '我的手机';
+
+  @override
+  String get appUpdateTitle => '检查应用更新';
+
+  @override
+  String appUpdateCurrentVersion(String version) {
+    return '当前版本 v$version';
+  }
+
+  @override
+  String appUpdateAvailableTitle(String version) {
+    return '发现新版本 v$version';
+  }
+
+  @override
+  String get appUpdateAvailableSubtitle => '通过公网直接下载新版安装包，保留本地数据覆盖升级。';
+
+  @override
+  String get appUpdateUpToDate => '当前已是最新版本';
+
+  @override
+  String get appUpdateChecking => '正在检查更新…';
+
+  @override
+  String get appUpdateCheckFailed => '检查更新失败，请确认网络连接后重试。';
+
+  @override
+  String get appUpdateDownloadCdn => '高速下载';
+
+  @override
+  String get appUpdateDownloadMirror => '备用下载';
+
+  @override
+  String get appUpdateAllPackages => '全部安装包';
+
+  @override
+  String get appUpdateCheckNow => '检查更新';
 }
