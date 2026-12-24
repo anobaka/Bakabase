@@ -460,5 +460,26 @@
   "likeAction": "喜欢",
   "stopAction": "停止",
   "platformOther": "其他设备",
-  "defaultMobileDeviceName": "我的手机"
+  "defaultMobileDeviceName": "我的手机",
+  "appUpdateTitle": "检查应用更新",
+  "appUpdateCurrentVersion": "当前版本 v{version}",
+  "@appUpdateCurrentVersion": {
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
+  "appUpdateAvailableTitle": "发现新版本 v{version}",
+  "@appUpdateAvailableTitle": {
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
+  "appUpdateAvailableSubtitle": "通过公网直接下载新版安装包，保留本地数据覆盖升级。",
+  "appUpdateUpToDate": "当前已是最新版本",
+  "appUpdateChecking": "正在检查更新…",
+  "appUpdateCheckFailed": "检查更新失败，请确认网络连接后重试。",
+  "appUpdateDownloadCdn": "高速下载",
+  "appUpdateDownloadMirror": "备用下载",
+  "appUpdateAllPackages": "全部安装包",
+  "appUpdateCheckNow": "检查更新"
 }

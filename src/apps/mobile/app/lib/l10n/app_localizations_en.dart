@@ -971,4 +971,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get defaultMobileDeviceName => 'My Phone';
+
+  @override
+  String get appUpdateTitle => 'App updates';
+
+  @override
+  String appUpdateCurrentVersion(String version) {
+    return 'Version v$version';
+  }
+
+  @override
+  String appUpdateAvailableTitle(String version) {
+    return 'Update available: v$version';
+  }
+
+  @override
+  String get appUpdateAvailableSubtitle =>
+      'Download the signed release package directly to update in place.';
+
+  @override
+  String get appUpdateUpToDate => 'You are on the latest version';
+
+  @override
+  String get appUpdateChecking => 'Checking for updates…';
+
+  @override
+  String get appUpdateCheckFailed =>
+      'Could not check for updates. Verify your internet connection and retry.';
+
+  @override
+  String get appUpdateDownloadCdn => 'Fast download';
+
+  @override
+  String get appUpdateDownloadMirror => 'GitHub mirror';
+
+  @override
+  String get appUpdateAllPackages => 'All packages';
+
+  @override
+  String get appUpdateCheckNow => 'Check now';
 }

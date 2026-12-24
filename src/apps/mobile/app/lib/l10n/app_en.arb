@@ -460,5 +460,26 @@
   "likeAction": "Like",
   "stopAction": "Stop",
   "platformOther": "Other device",
-  "defaultMobileDeviceName": "My Phone"
+  "defaultMobileDeviceName": "My Phone",
+  "appUpdateTitle": "App updates",
+  "appUpdateCurrentVersion": "Version v{version}",
+  "@appUpdateCurrentVersion": {
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
+  "appUpdateAvailableTitle": "Update available: v{version}",
+  "@appUpdateAvailableTitle": {
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
+  "appUpdateAvailableSubtitle": "Download the signed release package directly to update in place.",
+  "appUpdateUpToDate": "You are on the latest version",
+  "appUpdateChecking": "Checking for updates…",
+  "appUpdateCheckFailed": "Could not check for updates. Verify your internet connection and retry.",
+  "appUpdateDownloadCdn": "Fast download",
+  "appUpdateDownloadMirror": "GitHub mirror",
+  "appUpdateAllPackages": "All packages",
+  "appUpdateCheckNow": "Check now"
 }

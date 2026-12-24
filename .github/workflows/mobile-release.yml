@@ -54,6 +54,7 @@ jobs:
     with:
       version: ${{ needs.prepare.outputs.version }}
       build_number: ${{ github.run_number }}
+    secrets: inherit
 
   release:
     needs: [prepare, build]

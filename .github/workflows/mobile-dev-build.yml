@@ -41,6 +41,7 @@ jobs:
       build_number: ${{ github.run_number }}
       asset_suffix: ${{ needs.prepare.outputs.suffix }}
       retention_days: 14
+    secrets: inherit
 
   # Mirror the raw files to OSS so they are downloadable as plain files over
   # the Aliyun CDN — run artifacts are always zip-wrapped and need a GitHub
