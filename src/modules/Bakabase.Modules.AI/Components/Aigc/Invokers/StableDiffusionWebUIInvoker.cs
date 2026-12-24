@@ -38,23 +38,25 @@ public class StableDiffusionWebUIInvoker(IHttpClientFactory httpClientFactory, I
         if (string.IsNullOrEmpty(config.Endpoint))
             throw new InvalidOperationException("SD WebUI endpoint is not configured.");
 
+        var providerDefaults = AigcInvokerHelpers.ParseConfigDefaults(config.AigcConfigJson);
+
         var body = new JsonObject
         {
             ["prompt"] = request.Prompt ?? string.Empty,
             ["negative_prompt"] = request.NegativePrompt ?? string.Empty,
-            ["steps"] = request.Parameters.GetParam<int?>("steps") ?? 20,
-            ["cfg_scale"] = request.Parameters.GetParam<double?>("cfg_scale") ?? 7.0,
-            ["width"] = request.Parameters.GetParam<int?>("width") ?? 512,
-            ["height"] = request.Parameters.GetParam<int?>("height") ?? 512,
-            ["batch_size"] = request.Parameters.GetParam<int?>("batch_size") ?? 1,
-            ["n_iter"] = request.Parameters.GetParam<int?>("n_iter") ?? 1
+            ["steps"] = AigcInvokerHelpers.ResolveParam<int?>(request.Parameters, providerDefaults, "steps") ?? 20,
+            ["cfg_scale"] = AigcInvokerHelpers.ResolveParam<double?>(request.Parameters, providerDefaults, "cfg_scale") ?? 7.0,
+            ["width"] = AigcInvokerHelpers.ResolveParam<int?>(request.Parameters, providerDefaults, "width") ?? 512,
+            ["height"] = AigcInvokerHelpers.ResolveParam<int?>(request.Parameters, providerDefaults, "height") ?? 512,
+            ["batch_size"] = AigcInvokerHelpers.ResolveParam<int?>(request.Parameters, providerDefaults, "batch_size") ?? 1,
+            ["n_iter"] = AigcInvokerHelpers.ResolveParam<int?>(request.Parameters, providerDefaults, "n_iter") ?? 1
         };
 
-        var sampler = request.Parameters.GetParam<string?>("sampler_name");
+        var sampler = AigcInvokerHelpers.ResolveString(request.Parameters, providerDefaults, "sampler_name");
         if (!string.IsNullOrEmpty(sampler)) body["sampler_name"] = sampler;
-        var seed = request.Parameters.GetParam<long?>("seed");
+        var seed = AigcInvokerHelpers.ResolveParam<long?>(request.Parameters, providerDefaults, "seed");
         if (seed.HasValue) body["seed"] = seed.Value;
-        var modelName = request.Parameters.GetParam<string?>("model");
+        var modelName = AigcInvokerHelpers.ResolveString(request.Parameters, providerDefaults, "model", "defaultModel", "model");
         if (!string.IsNullOrEmpty(modelName))
         {
             body["override_settings"] = new JsonObject { ["sd_model_checkpoint"] = modelName };

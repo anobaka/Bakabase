@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Bakabase.Abstractions.Components.Localization;
+using Bakabase.Abstractions.Components.Tasks;
 using Bakabase.Modules.AI.Models.Db;
 using Bakabase.Modules.AI.Models.Domain;
 using Microsoft.Extensions.Logging;
@@ -10,8 +12,13 @@ namespace Bakabase.Modules.AI.Components.Aigc.Invokers;
 /// <summary>
 /// Google Gemini image generation a.k.a. "Nano Banana".
 /// POST {endpoint}/v1beta/models/{model}:generateContent?key={apiKey}
+/// Resolves <c>model</c> from generator <c>ParametersJson</c> with fallback to provider
+/// <c>AigcConfigJson["defaultModel"]</c> (no hardcoded model fallback).
 /// </summary>
-public class GeminiImageInvoker(IHttpClientFactory httpClientFactory, ILogger<GeminiImageInvoker> logger)
+public class GeminiImageInvoker(
+    IHttpClientFactory httpClientFactory,
+    ILogger<GeminiImageInvoker> logger,
+    IBakabaseLocalizer localizer)
     : IAigcProviderInvoker
 {
     public AiProviderKind Kind => AiProviderKind.Gemini;
@@ -41,7 +48,16 @@ public class GeminiImageInvoker(IHttpClientFactory httpClientFactory, ILogger<Ge
         if (string.IsNullOrEmpty(config.ApiKey))
             throw new InvalidOperationException("Gemini Image API key is not configured.");
 
-        var model = request.Parameters.GetParam<string?>("model") ?? "gemini-2.5-flash-image-preview";
+        var providerDefaults = AigcInvokerHelpers.ParseConfigDefaults(config.AigcConfigJson);
+        var model = AigcInvokerHelpers.ResolveString(request.Parameters, providerDefaults, "model", "defaultModel", "model");
+        if (string.IsNullOrEmpty(model))
+        {
+            var providerLabel = string.IsNullOrWhiteSpace(config.Name) ? config.Kind.ToString() : config.Name;
+            throw TaskError(
+                "BTask_Error_AigcModelMissing",
+                $"No image model configured for Gemini provider '{providerLabel}'. Set \"model\" in generator parameters or \"defaultModel\" in provider AIGC config.",
+                providerLabel);
+        }
         var promptText = request.Prompt ?? string.Empty;
         if (!string.IsNullOrEmpty(request.NegativePrompt))
             promptText += "\n\nNegative: " + request.NegativePrompt;
@@ -111,4 +127,7 @@ public class GeminiImageInvoker(IHttpClientFactory httpClientFactory, ILogger<Ge
         client.Timeout = TimeSpan.FromMinutes(5);
         return client;
     }
+
+    private BTaskException TaskError(string key, string detail, params object?[] arguments) =>
+        new(detail, detail) { BriefText = BTaskText.Localize(localizer, key, arguments) };
 }
