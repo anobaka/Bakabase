@@ -514,15 +514,31 @@ class DevicesAndSettingsPage extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        st.hasUpdate
-                            ? l10n.appUpdateAvailableTitle(manifest.version)
-                            : l10n.appUpdateUpToDate,
-                        style: TextStyle(
-                          color: t.ink,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      Row(
+                        children: [
+                          if (!st.hasUpdate) ...[
+                            Icon(
+                              LucideIcons.checkCircle2,
+                              size: 18,
+                              color: t.success,
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Expanded(
+                            child: Text(
+                              st.hasUpdate
+                                  ? l10n.appUpdateAvailableTitle(
+                                      manifest.version,
+                                    )
+                                  : l10n.appUpdateUpToDate,
+                              style: TextStyle(
+                                color: t.ink,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -531,7 +547,7 @@ class DevicesAndSettingsPage extends ConsumerWidget {
                             : 'v${manifest.version}',
                         style: TextStyle(color: t.muted, fontSize: 12.5),
                       ),
-                      if (preferred != null) ...[
+                      if (st.hasUpdate && preferred != null) ...[
                         const SizedBox(height: 14),
                         BakaActionGroup(
                           buttons: [
@@ -562,7 +578,7 @@ class DevicesAndSettingsPage extends ConsumerWidget {
                     ],
                   ),
                 ),
-                if (manifest.files.length > 1) ...[
+                if (st.hasUpdate && manifest.files.length > 1) ...[
                   const SizedBox(height: 14),
                   Text(
                     l10n.appUpdateAllPackages,

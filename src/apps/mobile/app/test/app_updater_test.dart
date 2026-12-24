@@ -225,5 +225,67 @@ void main() {
       expect(find.text('armeabi-v7a'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('hides download buttons and package list when already up to date', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final dio = Dio()
+        ..httpClientAdapter = _MockManifestAdapter(
+          (_) => _jsonResponse(_sampleManifestJson),
+        );
+      final ctrl = AppUpdateController(
+        dio: dio,
+        versionLoader: () async => '2.1.0',
+      );
+      await tester.runAsync(() => ctrl.checkForUpdates());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localDatabaseProvider.overrideWith((ref) async => db),
+            appUpdateProvider.overrideWith((ref) => ctrl),
+          ],
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: BakaTheme.dark(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.25),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            ),
+            home: const DevicesAndSettingsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('检查应用更新'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('检查应用更新'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('检查应用更新'));
+      await tester.runAsync(() async {});
+      await tester.pumpAndSettle();
+
+      expect(find.text('当前已是最新版本'), findsOneWidget);
+      expect(find.text('高速下载'), findsNothing);
+      expect(find.text('备用下载'), findsNothing);
+      expect(find.text('全部安装包'), findsNothing);
+      expect(find.text('arm64-v8a'), findsNothing);
+      expect(find.text('armeabi-v7a'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
