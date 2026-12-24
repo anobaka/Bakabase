@@ -25,6 +25,102 @@ internal static class AigcInvokerHelpers
         catch { return null; }
     }
 
+    public static JsonObject? ParseConfigDefaults(string? aigcConfigJson)
+    {
+        return ParseLenient(aigcConfigJson) as JsonObject;
+    }
+
+    public static bool TryGetPropertyIgnoreCase(this JsonObject obj, string key, out JsonNode? value)
+    {
+        if (obj.TryGetPropertyValue(key, out value)) return true;
+        foreach (var kv in obj)
+        {
+            if (string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase))
+            {
+                value = kv.Value;
+                return true;
+            }
+        }
+        value = null;
+        return false;
+    }
+
+    public static string? ResolveString(
+        IReadOnlyDictionary<string, object?> parameters,
+        JsonObject? providerDefaults,
+        string paramKey,
+        params string[] providerKeys)
+    {
+        var fromParam = parameters.GetParam<string?>(paramKey);
+        if (!string.IsNullOrWhiteSpace(fromParam)) return fromParam.Trim();
+
+        if (providerDefaults is not null)
+        {
+            var keys = providerKeys.Length > 0 ? providerKeys : [paramKey];
+            foreach (var key in keys)
+            {
+                if (!providerDefaults.TryGetPropertyIgnoreCase(key, out var node) || node is null) continue;
+                try
+                {
+                    var s = node.GetValue<string>();
+                    if (!string.IsNullOrWhiteSpace(s)) return s.Trim();
+                }
+                catch
+                {
+                    // Ignore non-string value
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public static T? ResolveParam<T>(
+        IReadOnlyDictionary<string, object?> parameters,
+        JsonObject? providerDefaults,
+        string paramKey,
+        params string[] providerKeys)
+    {
+        if (parameters.TryGetValue(paramKey, out var raw) && raw is not null &&
+            raw is not JsonElement { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined })
+        {
+            var converted = parameters.GetParam<T>(paramKey);
+            if (converted is not null) return converted;
+        }
+
+        if (providerDefaults is not null)
+        {
+            var keys = providerKeys.Length > 0 ? providerKeys : [paramKey];
+            foreach (var key in keys)
+            {
+                if (!providerDefaults.TryGetPropertyIgnoreCase(key, out var node) || node is null) continue;
+                try
+                {
+                    return node.Deserialize<T>();
+                }
+                catch
+                {
+                    // Ignore incompatible value
+                }
+            }
+        }
+
+        return default;
+    }
+
+    public static JsonNode? ToJsonNode(object? raw)
+    {
+        if (raw is null) return null;
+        return raw switch
+        {
+            JsonNode jn => jn.DeepClone(),
+            JsonElement je => je.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+                ? null
+                : JsonNode.Parse(je.GetRawText()),
+            _ => JsonSerializer.SerializeToNode(raw)
+        };
+    }
+
     public static T? GetParam<T>(this IReadOnlyDictionary<string, object?> parameters, string key, T? fallback = default)
     {
         if (!parameters.TryGetValue(key, out var raw) || raw is null) return fallback;

@@ -37,20 +37,23 @@ export const AigcProviderConfigSamples: Record<number, { header: string; body: s
   // OpenAI = 1 (image generation capability)
   1: {
     header:
-      `// OpenAI Image: optional defaults. Override per-generator via\n` +
-      `// parametersJson (model, size, quality, n).`,
+      `// OpenAI Image: defaults applied when a generator omits a field.\n` +
+      `// Set "defaultModel" here (or "model" per generator) to an image model ID\n` +
+      `// supported by your endpoint. Extra fields (e.g. "size", "quality",\n` +
+      `// "output_format", "response_format") are forwarded to /v1/images/generations.`,
     body: `{
-  "defaultModel": "dall-e-3",
+  "defaultModel": "",
   "defaultSize": "1024x1024"
 }`,
   },
   // Gemini = 5 (image generation capability, "Nano Banana")
   5: {
     header:
-      `// Gemini Image: optional defaults. Override the model per-generator via\n` +
-      `// parametersJson.model (e.g. "gemini-2.5-flash-image-preview").`,
+      `// Gemini Image: defaults applied when a generator omits a field.\n` +
+      `// Set "defaultModel" here (or "model" per generator) to an image-capable\n` +
+      `// Gemini model ID supported by your endpoint.`,
     body: `{
-  "defaultModel": "gemini-2.5-flash-image-preview"
+  "defaultModel": ""
 }`,
   },
   // HttpCustom = 199
@@ -108,19 +111,23 @@ export const AigcGeneratorParametersSamples: Record<number, { header: string; bo
   },
   // OpenAI (image)
   1: {
-    header: `// OpenAI Image parameters`,
+    header:
+      `// OpenAI Image parameters. Leave "model" empty or omit it to inherit\n` +
+      `// the provider's "defaultModel". Optional fields such as "size",\n` +
+      `// "quality", "output_format", or "response_format" are forwarded as-is.`,
     body: `{
-  "model": "dall-e-3",
+  "model": "",
   "size": "1024x1024",
-  "quality": "standard",
   "n": 1
 }`,
   },
   // Gemini (image)
   5: {
-    header: `// Gemini Image parameters`,
+    header:
+      `// Gemini Image parameters. Leave "model" empty or omit it to inherit\n` +
+      `// the provider's "defaultModel".`,
     body: `{
-  "model": "gemini-2.5-flash-image-preview"
+  "model": ""
 }`,
   },
   // HttpCustom
