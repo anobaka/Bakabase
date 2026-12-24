@@ -108,9 +108,14 @@ jobs:
         if: env.BAKABASE_ANDROID_KEYSTORE_PATH != ''
         run: |
           APK=$(ls dist/*-android-arm64-v8a.apk | head -1)
-          CERT=$(keytool -printcert -jarfile "$APK")
-          echo "$CERT" | grep -E "Owner:|SHA256:"
-          if echo "$CERT" | grep -q "Android Debug"; then
+          APKSIGNER=$(command -v apksigner || ls -1 "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            CERT=$("$APKSIGNER" verify --print-certs "$APK")
+          else
+            CERT=$(keytool -printcert -jarfile "$APK")
+          fi
+          echo "$CERT"
+          if echo "$CERT" | grep -qi "Android Debug"; then
             echo "::error::APK was signed with Android Debug certificate despite release keystore being present!"
             exit 1
           fi
