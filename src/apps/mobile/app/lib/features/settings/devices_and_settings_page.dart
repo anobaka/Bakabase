@@ -126,22 +126,19 @@ class DevicesAndSettingsPage extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: BakaButton(
-                        label: l10n.localManageAction,
-                        icon: LucideIcons.folderCog,
-                        size: BakaButtonSize.sm,
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const LocalLibraryManagerPage(),
-                          ),
+                BakaActionGroup(
+                  buttons: [
+                    BakaButton(
+                      label: l10n.localManageAction,
+                      icon: LucideIcons.folderCog,
+                      size: BakaButtonSize.sm,
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const LocalLibraryManagerPage(),
                         ),
                       ),
                     ),
-                    if (!isLocalActive) ...[
-                      const SizedBox(width: 10),
+                    if (!isLocalActive)
                       BakaButton(
                         label: l10n.nodeThisDevice,
                         intent: BakaButtonIntent.secondary,
@@ -151,7 +148,6 @@ class DevicesAndSettingsPage extends ConsumerWidget {
                               ActiveNodeTarget.local;
                         },
                       ),
-                    ],
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -561,31 +557,26 @@ class _ConnectedServerCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: BakaButton(
-                  label: l10n.switchServerTooltip,
-                  intent: BakaButtonIntent.secondary,
-                  size: BakaButtonSize.sm,
-                  icon: LucideIcons.arrowLeftRight,
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const ConnectPage(popOnConnect: true),
-                    ),
+          BakaActionGroup(
+            buttons: [
+              BakaButton(
+                label: l10n.switchServerTooltip,
+                intent: BakaButtonIntent.secondary,
+                size: BakaButtonSize.sm,
+                icon: LucideIcons.arrowLeftRight,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ConnectPage(popOnConnect: true),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: BakaButton(
-                  label: l10n.disconnectAction,
-                  intent: BakaButtonIntent.ghost,
-                  size: BakaButtonSize.sm,
-                  icon: LucideIcons.logOut,
-                  onPressed: () =>
-                      ref.read(connectionProvider.notifier).disconnect(),
-                ),
+              BakaButton(
+                label: l10n.disconnectAction,
+                intent: BakaButtonIntent.ghost,
+                size: BakaButtonSize.sm,
+                icon: LucideIcons.logOut,
+                onPressed: () =>
+                    ref.read(connectionProvider.notifier).disconnect(),
               ),
             ],
           ),
@@ -705,31 +696,25 @@ class _OfflineCatalogCacheCardState
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
+          BakaActionGroup(
+            buttons: [
               if (connected != null)
-                Expanded(
-                  child: BakaButton(
-                    label: l10n.collabOfflineCacheSyncAction,
-                    icon: LucideIcons.download,
-                    intent: BakaButtonIntent.secondary,
-                    size: BakaButtonSize.sm,
-                    loading: _syncing,
-                    onPressed: _syncing ? null : () => _cacheNow(connected),
-                  ),
+                BakaButton(
+                  label: l10n.collabOfflineCacheSyncAction,
+                  icon: LucideIcons.download,
+                  intent: BakaButtonIntent.secondary,
+                  size: BakaButtonSize.sm,
+                  loading: _syncing,
+                  onPressed: _syncing ? null : () => _cacheNow(connected),
                 ),
-              if (connected != null && primary != null)
-                const SizedBox(width: 10),
               if (primary != null)
-                Expanded(
-                  child: BakaButton(
-                    label: l10n.collabOfflineCacheBrowseAction,
-                    icon: LucideIcons.bookOpen,
-                    size: BakaButtonSize.sm,
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => OfflineCatalogPage(meta: primary),
-                      ),
+                BakaButton(
+                  label: l10n.collabOfflineCacheBrowseAction,
+                  icon: LucideIcons.bookOpen,
+                  size: BakaButtonSize.sm,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => OfflineCatalogPage(meta: primary),
                     ),
                   ),
                 ),

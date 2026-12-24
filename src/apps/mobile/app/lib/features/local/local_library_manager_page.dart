@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/active_node.dart';
+import '../../core/device_name.dart';
 import '../../core/generated/server_constants.dart';
 import '../../core/models.dart';
 import '../../design/baka_tokens.dart';
@@ -75,9 +76,24 @@ class _LocalLibraryManagerPageState
     });
   }
 
+  String _displayDeviceName(AppLocalizations l10n) {
+    final raw = _identity?.deviceName ?? '';
+    if (isPlaceholderDeviceName(raw) || raw == 'Bakabase Mobile') {
+      return l10n.defaultMobileDeviceName;
+    }
+    return raw;
+  }
+
+  String _layerTitle(AppLocalizations l10n, LocalPathMarkLayer layer) =>
+      switch (layer) {
+        LocalPathMarkLayer.children => l10n.localLayerChildren,
+        LocalPathMarkLayer.files => l10n.localLayerFiles,
+        LocalPathMarkLayer.self => l10n.localLayerSelf,
+      };
+
   Future<void> _renameDevice() async {
     final l10n = AppLocalizations.of(context)!;
-    final current = _identity?.deviceName ?? '';
+    final current = _displayDeviceName(l10n);
     final controller = TextEditingController(text: current);
     final next = await showBakaModal<String>(
       context: context,
@@ -278,6 +294,20 @@ class _LocalLibraryManagerPageState
               decoration: InputDecoration(
                 labelText: l10n.localPathInputLabel,
                 hintText: '/storage/emulated/0/Download',
+                suffixIcon: IconButton(
+                  tooltip: l10n.localPickFolderTooltip,
+                  icon: Icon(LucideIcons.folderOpen, size: 18, color: t.violet),
+                  onPressed: () async {
+                    try {
+                      final dir = await FilePicker.platform.getDirectoryPath();
+                      if (dir != null && dir.isNotEmpty) {
+                        pathCtrl.text = dir;
+                      }
+                    } on Object {
+                      // Ignore picker cancellation / unsupported platforms.
+                    }
+                  },
+                ),
               ),
             ),
             const SizedBox(height: 14),
@@ -290,13 +320,25 @@ class _LocalLibraryManagerPageState
               ),
             ),
             const SizedBox(height: 8),
-            BakaSegmentedControl<LocalPathMarkLayer>(
+            BakaRadioOptionList<LocalPathMarkLayer>(
               value: layer,
               onChanged: (v) => setSheetState(() => layer = v),
-              segments: [
-                (LocalPathMarkLayer.children, l10n.localLayerChildren),
-                (LocalPathMarkLayer.files, l10n.localLayerFiles),
-                (LocalPathMarkLayer.self, l10n.localLayerSelf),
+              options: [
+                BakaRadioOption(
+                  value: LocalPathMarkLayer.children,
+                  title: l10n.localLayerChildren,
+                  subtitle: l10n.localLayerChildrenDesc,
+                ),
+                BakaRadioOption(
+                  value: LocalPathMarkLayer.files,
+                  title: l10n.localLayerFiles,
+                  subtitle: l10n.localLayerFilesDesc,
+                ),
+                BakaRadioOption(
+                  value: LocalPathMarkLayer.self,
+                  title: l10n.localLayerSelf,
+                  subtitle: l10n.localLayerSelfDesc,
+                ),
               ],
             ),
             if (_libraries.isNotEmpty) ...[
@@ -518,7 +560,7 @@ class _LocalLibraryManagerPageState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _identity!.deviceName,
+                                _displayDeviceName(l10n),
                                 style: TextStyle(
                                   color: t.ink,
                                   fontSize: 15,
@@ -550,26 +592,21 @@ class _LocalLibraryManagerPageState
                   const SizedBox(height: 14),
                 ],
 
-                // Quick Import & PathMark CTAs
-                Row(
-                  children: [
-                    Expanded(
-                      child: BakaButton(
-                        label: l10n.localImportFilesAction,
-                        icon: LucideIcons.filePlus,
-                        size: BakaButtonSize.md,
-                        onPressed: _busy ? null : _importFiles,
-                      ),
+                // Quick Import & PathMark CTAs (auto-stack if narrow or long locale)
+                BakaActionGroup(
+                  buttons: [
+                    BakaButton(
+                      label: l10n.localImportFilesAction,
+                      icon: LucideIcons.filePlus,
+                      size: BakaButtonSize.md,
+                      onPressed: _busy ? null : _importFiles,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: BakaButton(
-                        label: l10n.localAddFolderAction,
-                        icon: LucideIcons.folderPlus,
-                        intent: BakaButtonIntent.secondary,
-                        size: BakaButtonSize.md,
-                        onPressed: _busy ? null : _addPathMark,
-                      ),
+                    BakaButton(
+                      label: l10n.localAddFolderAction,
+                      icon: LucideIcons.folderPlus,
+                      intent: BakaButtonIntent.secondary,
+                      size: BakaButtonSize.md,
+                      onPressed: _busy ? null : _addPathMark,
                     ),
                   ],
                 ),
@@ -683,7 +720,7 @@ class _LocalLibraryManagerPageState
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  mark.layer.wire,
+                                  _layerTitle(l10n, mark.layer),
                                   style: TextStyle(color: t.muted, fontSize: 11.5),
                                 ),
                               ],

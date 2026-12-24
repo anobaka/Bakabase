@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/api_client.dart';
+import '../core/device_name.dart';
 import '../core/generated/server_constants.dart';
 import '../core/list_string.dart';
 import '../core/models.dart';
@@ -273,15 +274,24 @@ class LocalLibraryDatabase {
 
   Future<void> _ensureIdentity() async {
     final existing = await _db.query('node_identity', where: 'id = 1');
-    if (existing.isNotEmpty) return;
-
-    String defaultName = 'Bakabase Mobile';
-    try {
-      final host = Platform.localHostname.trim();
-      if (host.isNotEmpty) defaultName = host;
-    } on Object {
-      // Keep fallback.
+    if (existing.isNotEmpty) {
+      final currentName = existing.first['device_name'] as String?;
+      if (isPlaceholderDeviceName(currentName)) {
+        final healed = resolveFriendlyDefaultDeviceName(
+          fallback: 'Bakabase Mobile',
+        );
+        await _db.update(
+          'node_identity',
+          {'device_name': healed},
+          where: 'id = 1',
+        );
+      }
+      return;
     }
+
+    final defaultName = resolveFriendlyDefaultDeviceName(
+      fallback: 'Bakabase Mobile',
+    );
 
     await _db.insert('node_identity', {
       'id': 1,

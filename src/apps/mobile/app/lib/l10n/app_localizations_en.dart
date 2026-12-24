@@ -634,13 +634,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTheme => 'Appearance';
 
   @override
-  String get themeDark => 'Dark (021-A)';
+  String get themeDark => 'Dark';
 
   @override
   String get themeLight => 'Light';
 
   @override
-  String get themeSystem => 'System';
+  String get themeSystem => 'Auto';
 
   @override
   String get settingsGridDensity => 'Card density';
@@ -649,20 +649,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLanguage => 'Language';
 
   @override
-  String get languageSystem => 'System';
+  String get languageSystem => 'Auto';
 
   @override
   String get settingsDefaultPlayer => 'Default player';
 
   @override
-  String get settingsLocalNodeTitle => 'This device (Local library)';
+  String get settingsLocalNodeTitle => 'Local library';
 
   @override
-  String get settingsLocalNodeBadge => 'Coming in Phase 2';
+  String get settingsLocalNodeBadge => 'Offline ready';
 
   @override
   String get settingsLocalNodeDesc =>
-      'Manage files directly on your phone and pair with PC/NAS nodes — coming next.';
+      'Manage local files on this phone and sync with paired PC or NAS nodes.';
 
   @override
   String get disconnectAction => 'Disconnect';
@@ -689,10 +689,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nodeActiveBadge => 'Active';
 
   @override
-  String get onboardingManageLocalCta => 'Manage files on this phone';
+  String get onboardingManageLocalCta => 'Manage local files';
 
   @override
-  String get localNodeManagerTitle => 'Local library manager';
+  String get localNodeManagerTitle => 'Local library';
 
   @override
   String get localIdentitySection => 'Device node identity';
@@ -703,10 +703,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get localImportFilesAction => 'Import files / CBZ';
+  String get localImportFilesAction => 'Import files';
 
   @override
-  String get localAddFolderAction => 'Add folder (PathMark)';
+  String get localAddFolderAction => 'Add PathMark';
 
   @override
   String get localCreateLibrary => 'New library';
@@ -715,11 +715,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localLibraryNameLabel => 'Library name';
 
   @override
-  String get localPathMarksSection => 'PathMarks (watched folders)';
+  String get localPathMarksSection => 'PathMarks';
 
   @override
   String get localPathMarksEmpty =>
-      'Add a folder to automatically discover videos, comics, and audio on this device.';
+      'Add a local folder to automatically index videos, comics, and audio offline.';
 
   @override
   String get localPathInputLabel => 'Folder path';
@@ -728,13 +728,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localPathMarkLayer => 'Discovery mode';
 
   @override
-  String get localLayerChildren => 'Each child item';
+  String get localLayerChildren => 'By child items';
 
   @override
   String get localLayerFiles => 'All media files';
 
   @override
   String get localLayerSelf => 'Whole folder as 1 item';
+
+  @override
+  String get localLayerChildrenDesc =>
+      'Each direct file or subfolder becomes a separate resource';
+
+  @override
+  String get localLayerFilesDesc =>
+      'Recursively index every video, image, comic, and audio file';
+
+  @override
+  String get localLayerSelfDesc =>
+      'Treat the selected folder itself as a single resource';
+
+  @override
+  String get localPickFolderTooltip => 'Choose folder';
 
   @override
   String get localScanNow => 'Scan';
@@ -789,24 +804,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localEmptySubtitle =>
-      'Import local videos, comics (.cbz/.zip), or add a folder PathMark — works 100% offline.';
+      'Import local videos, images, or comics, or add a PathMark to scan offline.';
 
   @override
-  String get localManageAction => 'Manage local library';
+  String get localManageAction => 'Manage local';
 
   @override
   String get localPhase3Hint =>
-      'Share this device on LAN so PC / NAS can pair and manage it.';
+      'Share this device on LAN so PC or NAS can pair and manage it.';
 
   @override
   String get peerSharingTitle => 'LAN peer sharing';
 
   @override
-  String get peerSharingToggleTitle => 'Allow PC / NAS to manage this device';
+  String get peerSharingToggleTitle => 'Allow server management';
 
   @override
   String get peerSharingToggleSubtitle =>
-      'Foreground LAN server with mDNS discovery, 6-digit pairing & MetadataSourceFeed.';
+      'Run a foreground LAN service so PCs or NAS devices on your network can discover, pair, and browse this device.';
 
   @override
   String get peerSharingLiveBadge => 'SHARING';
@@ -833,14 +848,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peerSharingPendingTitle => 'Pending manager requests';
 
   @override
-  String get peerSharingManagersTitle => 'Paired PC / NAS managers';
+  String get peerSharingManagersTitle => 'Paired managers';
 
   @override
   String get peerSharingNoManagers =>
-      'No paired PC or NAS yet. Start sharing and enter the 6-digit code on Bakabase Desktop / Web.';
+      'No paired PC or NAS yet. Start sharing and enter the 6-digit code on Bakabase Desktop or Web.';
 
   @override
-  String get peerSyncPropsTitle => 'Sync custom properties from PC / NAS';
+  String get peerSyncPropsTitle => 'Sync custom properties';
 
   @override
   String get peerSyncPropsSubtitle =>
@@ -861,20 +876,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get peerSharingStopAction => 'Stop sharing';
 
   @override
-  String get collabDownloadsTitle => 'Remote downloads & acquisition';
+  String get collabDownloadsTitle => 'Remote downloads';
 
   @override
   String get collabDownloadsSubtitle =>
-      'Monitor PC/NAS tasks, feed links, and resolve extraction passwords.';
+      'Monitor server tasks, feed links, and enter extraction passwords.';
 
   @override
-  String get collabFeedUrlTitle => 'Feed link to PC / NAS';
+  String get collabFeedUrlTitle => 'Send link to server';
 
   @override
-  String get collabFeedUrlHint => 'Paste webpage URL or magnet link...';
+  String get collabFeedUrlHint => 'Paste webpage URL or magnet link…';
 
   @override
-  String get collabFeedUrlSubmit => 'Send to server';
+  String get collabFeedUrlSubmit => 'Send';
 
   @override
   String get collabFeedUrlSuccess => 'Sent to server acquisition queue';
@@ -889,7 +904,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collabNeedsInputBadge => 'INPUT NEEDED';
 
   @override
-  String get collabSubmitPasswordAction => 'Provide password / resume';
+  String get collabSubmitPasswordAction => 'Enter password';
 
   @override
   String get collabPasswordLabel => 'Extraction password or input';
@@ -901,7 +916,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collabNoTasks => 'No active tasks on this server';
 
   @override
-  String get collabArchiveToServer => 'Archive to PC / NAS';
+  String get collabArchiveToServer => 'Archive to server';
 
   @override
   String get collabArchivePickLibrary => 'Choose target media library';
@@ -910,7 +925,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collabArchiveDefaultInbox => 'Default mobile inbox';
 
   @override
-  String get collabArchiveUploading => 'Archiving to server...';
+  String get collabArchiveUploading => 'Archiving…';
 
   @override
   String collabArchiveSuccess(int id) {
@@ -918,7 +933,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get collabOfflineCacheTitle => 'Offline remote catalog cache';
+  String get collabOfflineCacheTitle => 'Offline catalog cache';
 
   @override
   String collabOfflineCacheSubtitle(int count, String server) {
@@ -944,4 +959,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String collabOfflineBanner(String server) {
     return 'Offline cache · $server';
   }
+
+  @override
+  String get likeAction => 'Like';
+
+  @override
+  String get stopAction => 'Stop';
+
+  @override
+  String get platformOther => 'Other device';
+
+  @override
+  String get defaultMobileDeviceName => 'My Phone';
 }

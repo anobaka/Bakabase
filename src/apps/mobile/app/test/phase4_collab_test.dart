@@ -236,12 +236,12 @@ void main() {
 
     // 1. Feed URL.
     await tester.enterText(find.byType(TextField).first, 'https://example.com/item/1');
-    await tester.tap(find.text('Send to server'));
+    await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
     expect(received['POST /acquisition/from-url'], contains('https://example.com/item/1'));
 
     // 2. Submit extraction password for waiting task.
-    await tester.tap(find.text('Provide password / resume'));
+    await tester.tap(find.text('Enter password'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'baka123');
     await tester.tap(find.text('Save'));

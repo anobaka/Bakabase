@@ -795,11 +795,10 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
                 ],
               ),
             ),
-            SizedBox(
-              height: 42,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+              child: Row(
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(right: 8),

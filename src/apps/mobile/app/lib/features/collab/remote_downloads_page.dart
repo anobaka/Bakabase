@@ -171,9 +171,16 @@ class _RemoteDownloadsPageState extends State<RemoteDownloadsPage> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n.collabDownloadsTitle, style: const TextStyle(fontSize: 16)),
+            Text(
+              l10n.collabDownloadsTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16),
+            ),
             Text(
               widget.serverName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(color: t.muted, fontSize: 11.5),
             ),
           ],
@@ -441,7 +448,7 @@ class _RemoteDownloadsPageState extends State<RemoteDownloadsPage> {
                     },
                   ),
                   BakaButton(
-                    label: 'Stop',
+                    label: l10n.stopAction,
                     icon: LucideIcons.square,
                     intent: BakaButtonIntent.ghost,
                     size: BakaButtonSize.sm,

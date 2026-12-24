@@ -251,31 +251,26 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: BakaButton(
-                  label: l10n.devicesReject,
-                  intent: BakaButtonIntent.secondary,
-                  size: BakaButtonSize.sm,
-                  onPressed: _busy
-                      ? null
-                      : () => _act(
-                          () => widget.api.rejectPairingRequest(request.id),
-                        ),
-                ),
+          BakaActionGroup(
+            buttons: [
+              BakaButton(
+                label: l10n.devicesReject,
+                intent: BakaButtonIntent.secondary,
+                size: BakaButtonSize.sm,
+                onPressed: _busy
+                    ? null
+                    : () => _act(
+                        () => widget.api.rejectPairingRequest(request.id),
+                      ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: BakaButton(
-                  label: l10n.devicesApprove,
-                  size: BakaButtonSize.sm,
-                  onPressed: _busy
-                      ? null
-                      : () => _act(
-                          () => widget.api.approvePairingRequest(request.id),
-                        ),
-                ),
+              BakaButton(
+                label: l10n.devicesApprove,
+                size: BakaButtonSize.sm,
+                onPressed: _busy
+                    ? null
+                    : () => _act(
+                        () => widget.api.approvePairingRequest(request.id),
+                      ),
               ),
             ],
           ),

@@ -69,13 +69,14 @@ class _PeerSharingPageState extends ConsumerState<PeerSharingPage> {
     return raw;
   }
 
-  String _platformLabel(int platform) => switch (platform) {
+  String _platformLabel(AppLocalizations l10n, int platform) =>
+      switch (platform) {
         RemoteDevicePlatform.windows => 'Windows',
         RemoteDevicePlatform.macOS => 'macOS',
         RemoteDevicePlatform.linux => 'Linux',
         RemoteDevicePlatform.android => 'Android',
         RemoteDevicePlatform.ios => 'iOS',
-        _ => 'Peer',
+        _ => l10n.platformOther,
       };
 
   @override
@@ -228,28 +229,22 @@ class _PeerSharingPageState extends ConsumerState<PeerSharingPage> {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: BakaButton(
-                          label: l10n.peerSharingRefreshCode,
-                          icon: LucideIcons.refreshCw,
-                          intent: BakaButtonIntent.secondary,
-                          size: BakaButtonSize.sm,
-                          onPressed: ctrl.refreshPairingCode,
-                        ),
+                  BakaActionGroup(
+                    buttons: [
+                      BakaButton(
+                        label: l10n.peerSharingRefreshCode,
+                        icon: LucideIcons.refreshCw,
+                        intent: BakaButtonIntent.secondary,
+                        size: BakaButtonSize.sm,
+                        onPressed: ctrl.refreshPairingCode,
                       ),
-                      if (state.qrPayload != null) ...[
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: BakaButton(
-                            label: l10n.peerSharingCopyLink,
-                            icon: LucideIcons.copy,
-                            size: BakaButtonSize.sm,
-                            onPressed: () => _copy(state.qrPayload!),
-                          ),
+                      if (state.qrPayload != null)
+                        BakaButton(
+                          label: l10n.peerSharingCopyLink,
+                          icon: LucideIcons.copy,
+                          size: BakaButtonSize.sm,
+                          onPressed: () => _copy(state.qrPayload!),
                         ),
-                      ],
                     ],
                   ),
                 ],
@@ -317,7 +312,7 @@ class _PeerSharingPageState extends ConsumerState<PeerSharingPage> {
                                 ),
                               ),
                               Text(
-                                '${_platformLabel(req.platform)}${req.remoteAddress != null ? ' · ${req.remoteAddress}' : ''}',
+                                '${_platformLabel(l10n, req.platform)}${req.remoteAddress != null ? ' · ${req.remoteAddress}' : ''}',
                                 style: TextStyle(color: t.muted, fontSize: 12),
                               ),
                             ],
@@ -326,23 +321,18 @@ class _PeerSharingPageState extends ConsumerState<PeerSharingPage> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: BakaButton(
-                            label: l10n.devicesApprove,
-                            size: BakaButtonSize.sm,
-                            onPressed: () => ctrl.approveRequest(req.id),
-                          ),
+                    BakaActionGroup(
+                      buttons: [
+                        BakaButton(
+                          label: l10n.devicesApprove,
+                          size: BakaButtonSize.sm,
+                          onPressed: () => ctrl.approveRequest(req.id),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: BakaButton(
-                            label: l10n.devicesReject,
-                            intent: BakaButtonIntent.ghost,
-                            size: BakaButtonSize.sm,
-                            onPressed: () => ctrl.rejectRequest(req.id),
-                          ),
+                        BakaButton(
+                          label: l10n.devicesReject,
+                          intent: BakaButtonIntent.ghost,
+                          size: BakaButtonSize.sm,
+                          onPressed: () => ctrl.rejectRequest(req.id),
                         ),
                       ],
                     ),
@@ -388,7 +378,7 @@ class _PeerSharingPageState extends ConsumerState<PeerSharingPage> {
                             ),
                           ),
                           Text(
-                            _platformLabel(dev.platform),
+                            _platformLabel(l10n, dev.platform),
                             style: TextStyle(color: t.muted, fontSize: 12),
                           ),
                         ],
