@@ -474,6 +474,7 @@ const Window: React.FC<WindowProps> = (props) => {
           className="bakabase-lightbox-overlay fixed inset-0 flex flex-col bg-[#090c12] overflow-hidden"
           data-bakabase-window-id={windowIdRef.current}
           data-presentation="lightbox"
+          role="presentation"
           style={{ zIndex: windowState.zIndex }}
           onMouseDown={handleMouseDown}
         >
