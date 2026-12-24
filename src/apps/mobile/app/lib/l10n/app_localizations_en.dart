@@ -1006,8 +1006,5 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appUpdateDownloadMirror => 'GitHub mirror';
 
   @override
-  String get appUpdateAllPackages => 'All packages';
-
-  @override
   String get appUpdateCheckNow => 'Check now';
 }

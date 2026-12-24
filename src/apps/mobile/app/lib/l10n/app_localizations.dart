@@ -1910,12 +1910,6 @@ abstract class AppLocalizations {
   /// **'GitHub mirror'**
   String get appUpdateDownloadMirror;
 
-  /// No description provided for @appUpdateAllPackages.
-  ///
-  /// In en, this message translates to:
-  /// **'All packages'**
-  String get appUpdateAllPackages;
-
   /// No description provided for @appUpdateCheckNow.
   ///
   /// In en, this message translates to:
