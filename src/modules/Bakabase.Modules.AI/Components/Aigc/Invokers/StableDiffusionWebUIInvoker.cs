@@ -56,7 +56,7 @@ public class StableDiffusionWebUIInvoker(IHttpClientFactory httpClientFactory, I
         if (!string.IsNullOrEmpty(sampler)) body["sampler_name"] = sampler;
         var seed = AigcInvokerHelpers.ResolveParam<long?>(request.Parameters, providerDefaults, "seed");
         if (seed.HasValue) body["seed"] = seed.Value;
-        var modelName = AigcInvokerHelpers.ResolveString(request.Parameters, providerDefaults, "model", "defaultModel", "model");
+        var modelName = AigcInvokerHelpers.ResolveString(request.Parameters, providerDefaults, "model", "model", "defaultModel");
         if (!string.IsNullOrEmpty(modelName))
         {
             body["override_settings"] = new JsonObject { ["sd_model_checkpoint"] = modelName };

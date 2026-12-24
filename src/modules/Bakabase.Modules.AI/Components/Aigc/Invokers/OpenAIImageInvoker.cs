@@ -13,7 +13,7 @@ namespace Bakabase.Modules.AI.Components.Aigc.Invokers;
 /// <summary>
 /// OpenAI-compatible Images API: POST {endpoint}/v1/images/generations.
 /// Resolves request parameters from generator <c>ParametersJson</c> with fallback to provider
-/// <c>AigcConfigJson</c> (including <c>defaultModel</c>, <c>defaultSize</c>, etc.).
+/// <c>AigcConfigJson["defaults"]</c> (also accepting legacy flat/aliased keys such as <c>defaultModel</c>).
 /// Requires a configured model (no hardcoded model fallback). Handles both <c>b64_json</c> and <c>url</c> outputs.
 /// </summary>
 public class OpenAIImageInvoker(
@@ -72,7 +72,7 @@ public class OpenAIImageInvoker(
             var providerLabel = string.IsNullOrWhiteSpace(config.Name) ? config.Kind.ToString() : config.Name;
             throw TaskError(
                 "BTask_Error_AigcModelMissing",
-                $"No image model configured for OpenAI provider '{providerLabel}'. Set \"model\" in generator parameters or \"defaultModel\" in provider AIGC config.",
+                $"No image model configured for OpenAI provider '{providerLabel}'. Set \"model\" in generator parameters or \"defaults.model\" in provider AIGC config.",
                 providerLabel);
         }
 

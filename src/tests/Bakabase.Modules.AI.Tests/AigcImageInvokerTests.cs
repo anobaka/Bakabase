@@ -21,6 +21,129 @@ public sealed class AigcImageInvokerTests
     private static readonly byte[] SamplePngBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     [TestMethod]
+    public async Task OpenAI_UsesNestedDefaultsObjectAndIgnoresOuterProviderMetadata()
+    {
+        JsonNode? capturedBody = null;
+        var factory = new StubHttpClientFactory((_, req, _) =>
+        {
+            var raw = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            capturedBody = JsonNode.Parse(raw);
+            var payload = JsonSerializer.Serialize(new
+            {
+                data = new[] { new { b64_json = Convert.ToBase64String(SamplePngBytes) } }
+            });
+            return Task.FromResult(JsonResponse(payload));
+        });
+
+        var invoker = new OpenAIImageInvoker(factory, NullLogger<OpenAIImageInvoker>.Instance, CreateLocalizer());
+        var provider = new AiProviderDbModel
+        {
+            Kind = AiProviderKind.OpenAI,
+            Name = "OpenAI Nested",
+            ApiKey = "sk-test",
+            AigcConfigJson = """
+            {
+              "providerNote": "must-not-leak",
+              "defaults": {
+                "model": "gpt-image-nested",
+                "size": "1536x1024",
+                "quality": "high"
+              }
+            }
+            """
+        };
+        var request = new AigcInvocationRequest
+        {
+            Prompt = "mountains",
+            Parameters = new Dictionary<string, object?> { ["model"] = "" }
+        };
+
+        var result = await invoker.InvokeAsync(provider, request, CancellationToken.None);
+
+        Assert.IsNotNull(capturedBody);
+        Assert.AreEqual("gpt-image-nested", capturedBody["model"]?.GetValue<string>());
+        Assert.AreEqual("1536x1024", capturedBody["size"]?.GetValue<string>());
+        Assert.AreEqual("high", capturedBody["quality"]?.GetValue<string>());
+        Assert.IsNull(capturedBody["providerNote"], "Outer provider metadata outside defaults must not leak into request body");
+        Assert.IsNull(capturedBody["defaults"], "defaults wrapper must not be sent verbatim");
+        Assert.IsNull(capturedBody["response_format"]);
+        Assert.AreEqual(1, result.Outputs.Count);
+    }
+
+    [TestMethod]
+    public async Task GeminiAndSdWebUI_SupportNestedDefaultsObject()
+    {
+        string? geminiUrl = null;
+        JsonNode? sdBody = null;
+        var factory = new StubHttpClientFactory((name, req, _) =>
+        {
+            if (name == "aigc-gemini-image")
+            {
+                geminiUrl = req.RequestUri?.PathAndQuery;
+                var payload = JsonSerializer.Serialize(new
+                {
+                    candidates = new[]
+                    {
+                        new
+                        {
+                            content = new
+                            {
+                                parts = new[]
+                                {
+                                    new
+                                    {
+                                        inlineData = new
+                                        {
+                                            mimeType = "image/png",
+                                            data = Convert.ToBase64String(SamplePngBytes)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+                return Task.FromResult(JsonResponse(payload));
+            }
+
+            sdBody = JsonNode.Parse(req.Content!.ReadAsStringAsync().GetAwaiter().GetResult());
+            return Task.FromResult(JsonResponse(JsonSerializer.Serialize(new
+            {
+                images = new[] { Convert.ToBase64String(SamplePngBytes) }
+            })));
+        });
+
+        var gemini = new GeminiImageInvoker(factory, NullLogger<GeminiImageInvoker>.Instance, CreateLocalizer());
+        await gemini.InvokeAsync(
+            new AiProviderDbModel
+            {
+                Kind = AiProviderKind.Gemini,
+                Name = "Gemini",
+                ApiKey = "AIza-test",
+                AigcConfigJson = """{"defaults": {"model": "gemini-nested-image"}}"""
+            },
+            new AigcInvocationRequest { Prompt = "ocean" },
+            CancellationToken.None);
+        StringAssert.Contains(geminiUrl!, "/v1beta/models/gemini-nested-image:generateContent");
+
+        var sd = new StableDiffusionWebUIInvoker(factory, NullLogger<StableDiffusionWebUIInvoker>.Instance);
+        await sd.InvokeAsync(
+            new AiProviderDbModel
+            {
+                Kind = AiProviderKind.StableDiffusionWebUI,
+                Name = "SD",
+                Endpoint = "http://127.0.0.1:7860",
+                AigcConfigJson = """{"defaults": {"steps": 32, "width": 896, "model": "nested.safetensors"}}"""
+            },
+            new AigcInvocationRequest { Prompt = "forest" },
+            CancellationToken.None);
+        Assert.IsNotNull(sdBody);
+        Assert.AreEqual(32, sdBody["steps"]?.GetValue<int>());
+        Assert.AreEqual(896, sdBody["width"]?.GetValue<int>());
+        Assert.AreEqual("nested.safetensors", sdBody["override_settings"]?["sd_model_checkpoint"]?.GetValue<string>());
+    }
+
+    [TestMethod]
     public async Task OpenAI_UsesProviderDefaultModelAndOmitsResponseFormatByDefault()
     {
         JsonNode? capturedBody = null;

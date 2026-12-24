@@ -8,14 +8,17 @@ export const AigcProviderConfigSamples: Record<number, { header: string; body: s
   // StableDiffusionWebUI = 100
   100: {
     header:
-      `// Stable Diffusion WebUI: defaults are sent in the request body if not\n` +
-      `// overridden by the generator's parametersJson. All fields are optional.`,
+      `// Stable Diffusion WebUI: request defaults under "defaults" are sent in the\n` +
+      `// request body if not overridden by the generator's parametersJson. All fields\n` +
+      `// are optional.`,
     body: `{
-  "sampler_name": "DPM++ 2M Karras",
-  "cfg_scale": 7,
-  "steps": 20,
-  "width": 512,
-  "height": 512
+  "defaults": {
+    "sampler_name": "DPM++ 2M Karras",
+    "cfg_scale": 7,
+    "steps": 20,
+    "width": 512,
+    "height": 512
+  }
 }`,
   },
   // ComfyUI = 101
@@ -37,23 +40,28 @@ export const AigcProviderConfigSamples: Record<number, { header: string; body: s
   // OpenAI = 1 (image generation capability)
   1: {
     header:
-      `// OpenAI Image: defaults applied when a generator omits a field.\n` +
-      `// Set "defaultModel" here (or "model" per generator) to an image model ID\n` +
-      `// supported by your endpoint. Extra fields (e.g. "size", "quality",\n` +
-      `// "output_format", "response_format") are forwarded to /v1/images/generations.`,
+      `// OpenAI Image: request defaults under "defaults" are merged into\n` +
+      `// /v1/images/generations when a generator omits a field.\n` +
+      `// Set "defaults.model" here (or "model" per generator) to an image model ID\n` +
+      `// supported by your endpoint. Any OpenAI parameter (e.g. "size", "quality",\n` +
+      `// "output_format", "response_format") can be placed inside "defaults".`,
     body: `{
-  "defaultModel": "",
-  "defaultSize": "1024x1024"
+  "defaults": {
+    "model": "",
+    "size": "1024x1024"
+  }
 }`,
   },
   // Gemini = 5 (image generation capability, "Nano Banana")
   5: {
     header:
-      `// Gemini Image: defaults applied when a generator omits a field.\n` +
-      `// Set "defaultModel" here (or "model" per generator) to an image-capable\n` +
-      `// Gemini model ID supported by your endpoint.`,
+      `// Gemini Image: request defaults under "defaults" are applied when a\n` +
+      `// generator omits a field. Set "defaults.model" here (or "model" per\n` +
+      `// generator) to an image-capable Gemini model ID supported by your endpoint.`,
     body: `{
-  "defaultModel": ""
+  "defaults": {
+    "model": ""
+  }
 }`,
   },
   // HttpCustom = 199
@@ -113,7 +121,7 @@ export const AigcGeneratorParametersSamples: Record<number, { header: string; bo
   1: {
     header:
       `// OpenAI Image parameters. Leave "model" empty or omit it to inherit\n` +
-      `// the provider's "defaultModel". Optional fields such as "size",\n` +
+      `// the provider's "defaults.model". Optional fields such as "size",\n` +
       `// "quality", "output_format", or "response_format" are forwarded as-is.`,
     body: `{
   "model": "",
@@ -125,7 +133,7 @@ export const AigcGeneratorParametersSamples: Record<number, { header: string; bo
   5: {
     header:
       `// Gemini Image parameters. Leave "model" empty or omit it to inherit\n` +
-      `// the provider's "defaultModel".`,
+      `// the provider's "defaults.model".`,
     body: `{
   "model": ""
 }`,
