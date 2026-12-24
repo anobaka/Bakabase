@@ -173,6 +173,8 @@ class SyncMobileReleaseTests(unittest.TestCase):
 
             create_cmd = next(c for c in calls if c[:3] == ["gh", "release", "create"])
             self.assertIn("mobile-v2.0.0", create_cmd)
+            self.assertEqual(create_cmd[create_cmd.index("--title") + 1], "mobile-v2.0.0")
+            self.assertIn("--latest=false", create_cmd)
             self.assertIn("--target", create_cmd)
             curl_urls = [c[-1] for c in calls if c[0] == "curl"]
             self.assertEqual(

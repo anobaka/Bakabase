@@ -286,7 +286,8 @@ def sync_canonical_release(
             "--repo",
             repo,
             "--title",
-            f"Bakabase Mobile {version}",
+            tag,
+            "--latest=false",
             "--notes",
             notes,
         ]

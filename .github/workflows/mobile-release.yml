@@ -90,9 +90,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: mobile-v${{ needs.prepare.outputs.version }}
-          name: Bakabase Mobile ${{ needs.prepare.outputs.version }}
+          name: mobile-v${{ needs.prepare.outputs.version }}
           body_path: NOTES.md
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
+          make_latest: "false"
           files: dist/*
           fail_on_unmatched_files: true
         env:
