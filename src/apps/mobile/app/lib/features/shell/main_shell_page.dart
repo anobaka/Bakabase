@@ -69,20 +69,23 @@ class _MainShellPageState extends ConsumerState<MainShellPage> {
         ),
         child: SafeArea(
           top: false,
-          child: SizedBox(
-            height: 62,
-            child: Row(
-              children: [
-                for (var i = 0; i < tabs.length; i++)
-                  Expanded(
-                    child: _NavTabItem(
-                      pixelIcon: tabs[i].$1,
-                      label: tabs[i].$2,
-                      selected: _index == i,
-                      onTap: () => setState(() => _index = i),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 60),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  for (var i = 0; i < tabs.length; i++)
+                    Expanded(
+                      child: _NavTabItem(
+                        pixelIcon: tabs[i].$1,
+                        label: tabs[i].$2,
+                        selected: _index == i,
+                        onTap: () => setState(() => _index = i),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -110,6 +113,7 @@ class _NavTabItem extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           AnimatedContainer(
@@ -124,14 +128,20 @@ class _NavTabItem extends StatelessWidget {
           ),
           BakaPixelIcon(pixelIcon, size: 22, dimmed: !selected),
           const SizedBox(height: 3),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: selected ? t.ink : t.muted,
-              fontSize: 10.5,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  color: selected ? t.ink : t.muted,
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
             ),
           ),
         ],

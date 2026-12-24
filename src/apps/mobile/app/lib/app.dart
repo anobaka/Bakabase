@@ -138,6 +138,18 @@ class _BakabaseAppState extends ConsumerState<BakabaseApp>
       theme: BakaTheme.light(),
       darkTheme: BakaTheme.dark(),
       themeMode: prefs.themeMode,
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: media.textScaler.clamp(
+              minScaleFactor: 0.85,
+              maxScaleFactor: 1.30,
+            ),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: home,
     );
   }

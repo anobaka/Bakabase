@@ -91,9 +91,9 @@ class _BakaButtonState extends State<BakaButton> {
       BakaButtonSize.lg => 48.0,
     };
     final hPad = switch (widget.size) {
-      BakaButtonSize.sm => 12.0,
-      BakaButtonSize.md => 16.0,
-      BakaButtonSize.lg => 20.0,
+      BakaButtonSize.sm => 10.0,
+      BakaButtonSize.md => 14.0,
+      BakaButtonSize.lg => 18.0,
     };
     final fontSize = switch (widget.size) {
       BakaButtonSize.sm => 13.0,
@@ -121,19 +121,22 @@ class _BakaButtonState extends State<BakaButton> {
               valueColor: AlwaysStoppedAnimation<Color>(fg),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 7),
         ] else if (widget.icon != null) ...[
           Icon(widget.icon, size: fontSize + 2, color: fg),
-          const SizedBox(width: 7),
+          const SizedBox(width: 6),
         ],
         Flexible(
           child: Text(
             widget.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            maxLines: 2,
+            softWrap: true,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.fade,
             style: TextStyle(
               color: fg,
               fontSize: fontSize,
+              height: 1.2,
               fontWeight: widget.intent == BakaButtonIntent.primary
                   ? FontWeight.w700
                   : FontWeight.w600,
@@ -176,8 +179,10 @@ class _BakaButtonState extends State<BakaButton> {
                     ),
                   ),
                   padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 8),
-                  alignment: Alignment.center,
-                  child: content,
+                  alignment: widget.expanded ? Alignment.center : null,
+                  child: widget.expanded
+                      ? content
+                      : Center(widthFactor: 1, heightFactor: 1, child: content),
                 ),
               ),
             ),
@@ -207,11 +212,130 @@ class _BakaButtonState extends State<BakaButton> {
                   )
                 : null,
             padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 8),
-            alignment: Alignment.center,
-            child: content,
+            alignment: widget.expanded ? Alignment.center : null,
+            child: widget.expanded
+                ? content
+                : Center(widthFactor: 1, heightFactor: 1, child: content),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Adaptive multi-button container for mobile screens & multi-locale copy.
+///
+/// Measures every [BakaButton]'s natural single-line width using the active
+/// [MediaQuery.textScalerOf]. When all buttons fit comfortably side-by-side
+/// within the available width, renders an equal-width [Row]; otherwise stacks
+/// them full-width in a [Column] so labels are never truncated to `...` in any
+/// language or font scale.
+class BakaActionGroup extends StatelessWidget {
+  const BakaActionGroup({
+    super.key,
+    required this.buttons,
+    this.spacing = 10,
+  });
+
+  final List<BakaButton> buttons;
+  final double spacing;
+
+  double _measureSingleLineWidth(
+    BuildContext context,
+    BakaButton btn,
+    TextScaler textScaler,
+    TextDirection textDirection,
+  ) {
+    final hPad = switch (btn.size) {
+      BakaButtonSize.sm => 10.0,
+      BakaButtonSize.md => 14.0,
+      BakaButtonSize.lg => 18.0,
+    };
+    final fontSize = switch (btn.size) {
+      BakaButtonSize.sm => 13.0,
+      BakaButtonSize.md => 14.0,
+      BakaButtonSize.lg => 15.0,
+    };
+    final painter = TextPainter(
+      text: TextSpan(
+        text: btn.label,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: btn.intent == BakaButtonIntent.primary
+              ? FontWeight.w700
+              : FontWeight.w600,
+          letterSpacing: -0.1,
+        ),
+      ),
+      maxLines: 1,
+      textDirection: textDirection,
+      textScaler: textScaler,
+    )..layout();
+    final iconWidth = btn.loading
+        ? 15.0 + 7.0
+        : (btn.icon != null ? (fontSize + 2) + 6.0 : 0.0);
+    // Add 4dp safety margin for borders / font hinting differences across ROMs.
+    return painter.width + iconWidth + hPad * 2 + 4.0;
+  }
+
+  BakaButton _expandedCopy(BakaButton btn) => BakaButton(
+        key: btn.key,
+        label: btn.label,
+        onPressed: btn.onPressed,
+        intent: btn.intent,
+        size: btn.size,
+        icon: btn.icon,
+        loading: btn.loading,
+        expanded: true,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (buttons.isEmpty) return const SizedBox.shrink();
+    if (buttons.length == 1) return _expandedCopy(buttons.first);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScaler = MediaQuery.textScalerOf(context);
+        final textDirection = Directionality.of(context);
+        final avail = constraints.maxWidth;
+        final totalGap = spacing * (buttons.length - 1);
+        final slotWidth = (avail - totalGap) / buttons.length;
+        final fitsEqualRow = avail.isFinite &&
+            slotWidth > 0 &&
+            buttons.every(
+              (b) =>
+                  _measureSingleLineWidth(
+                    context,
+                    b,
+                    textScaler,
+                    textDirection,
+                  ) <=
+                  slotWidth,
+            );
+
+        if (fitsEqualRow) {
+          return Row(
+            children: [
+              for (var i = 0; i < buttons.length; i++) ...[
+                if (i > 0) SizedBox(width: spacing),
+                Expanded(child: _expandedCopy(buttons[i])),
+              ],
+            ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < buttons.length; i++) ...[
+              if (i > 0) SizedBox(height: spacing),
+              _expandedCopy(buttons[i]),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -319,12 +443,16 @@ class BakaChip extends StatelessWidget {
                 Icon(icon, size: 14, color: selected ? t.accent : t.muted),
                 const SizedBox(width: 5),
               ],
-              Text(
-                label,
-                style: TextStyle(
-                  color: fg,
-                  fontSize: 12.5,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
                 ),
               ),
               if (count != null) ...[
@@ -354,6 +482,11 @@ class BakaChip extends StatelessWidget {
 }
 
 /// Segmented tab control matching BakaUI Next workspace controls.
+///
+/// Automatically adapts to any locale and font scale:
+/// 1. Equal-width row when every label fits cleanly in equal slots.
+/// 2. Proportional flex row when all labels fit together without truncation.
+/// 3. Horizontally scrollable strip when labels exceed available width.
 class BakaSegmentedControl<T> extends StatelessWidget {
   const BakaSegmentedControl({
     super.key,
@@ -366,9 +499,70 @@ class BakaSegmentedControl<T> extends StatelessWidget {
   final T value;
   final ValueChanged<T> onChanged;
 
+  double _measureSegmentWidth(
+    String label,
+    TextScaler textScaler,
+    TextDirection textDirection,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      maxLines: 1,
+      textDirection: textDirection,
+      textScaler: textScaler,
+    )..layout();
+    // 16dp horizontal padding + 2dp border + 4dp safety slack.
+    return painter.width + 22.0;
+  }
+
+  Widget _buildSegment(
+    BuildContext context,
+    BakaTokens t,
+    T item,
+    String label, {
+    double hPad = 8,
+  }) {
+    final selected = item == value;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onChanged(item),
+      child: AnimatedContainer(
+        duration: BakaTokens.motion(context),
+        padding: EdgeInsets.symmetric(vertical: 8, horizontal: hPad),
+        decoration: BoxDecoration(
+          color: selected ? t.selected : Colors.transparent,
+          borderRadius: BorderRadius.circular(BakaTokens.radiusSm),
+          border: Border.all(
+            color: selected
+                ? t.accent.withValues(alpha: 0.7)
+                : Colors.transparent,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          style: TextStyle(
+            color: selected ? t.ink : t.muted,
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = BakaTokens.of(context);
+    if (segments.isEmpty) return const SizedBox.shrink();
+
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -376,43 +570,177 @@ class BakaSegmentedControl<T> extends StatelessWidget {
         borderRadius: BorderRadius.circular(BakaTokens.radiusMd),
         border: Border.all(color: t.line),
       ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final textScaler = MediaQuery.textScalerOf(context);
+          final textDirection = Directionality.of(context);
+          final avail = constraints.maxWidth;
+          final widths = [
+            for (final (_, label) in segments)
+              _measureSegmentWidth(label, textScaler, textDirection),
+          ];
+          final equalSlot = avail / segments.length;
+          final fitsEqual = avail.isFinite &&
+              widths.every((w) => w <= equalSlot);
+          if (fitsEqual) {
+            return Row(
+              children: [
+                for (final (item, label) in segments)
+                  Expanded(child: _buildSegment(context, t, item, label)),
+              ],
+            );
+          }
+
+          final totalWidth = widths.fold<double>(0, (a, b) => a + b);
+          if (avail.isFinite && totalWidth <= avail) {
+            return Row(
+              children: [
+                for (var i = 0; i < segments.length; i++)
+                  Expanded(
+                    flex: widths[i].ceil().clamp(1, 10000),
+                    child: _buildSegment(
+                      context,
+                      t,
+                      segments[i].$1,
+                      segments[i].$2,
+                    ),
+                  ),
+              ],
+            );
+          }
+
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (item, label) in segments)
+                  _buildSegment(context, t, item, label, hPad: 12),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A single descriptive radio option for [BakaRadioOptionList].
+class BakaRadioOption<T> {
+  const BakaRadioOption({
+    required this.value,
+    required this.title,
+    this.subtitle,
+  });
+
+  final T value;
+  final String title;
+  final String? subtitle;
+}
+
+/// Vertical selectable option cards for descriptive configuration choices
+/// (e.g. PathMark discovery modes) where a cramped horizontal segmented bar
+/// would truncate text across locales.
+class BakaRadioOptionList<T> extends StatelessWidget {
+  const BakaRadioOptionList({
+    super.key,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final List<BakaRadioOption<T>> options;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BakaTokens.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < options.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          _BakaRadioOptionCard<T>(
+            option: options[i],
+            selected: options[i].value == value,
+            tokens: t,
+            onTap: () => onChanged(options[i].value),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _BakaRadioOptionCard<T> extends StatelessWidget {
+  const _BakaRadioOptionCard({
+    required this.option,
+    required this.selected,
+    required this.tokens,
+    required this.onTap,
+  });
+
+  final BakaRadioOption<T> option;
+  final bool selected;
+  final BakaTokens tokens;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tokens;
+    return BakaSurface(
+      selected: selected,
+      radius: BakaTokens.radiusMd,
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final (item, label) in segments)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(item),
-                child: AnimatedContainer(
-                  duration: BakaTokens.motion(context),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 8,
-                    horizontal: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: item == value ? t.selected : Colors.transparent,
-                    borderRadius: BorderRadius.circular(BakaTokens.radiusSm),
-                    border: Border.all(
-                      color: item == value
-                          ? t.accent.withValues(alpha: 0.7)
-                          : Colors.transparent,
-                    ),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: item == value ? t.ink : t.muted,
-                      fontSize: 13,
-                      fontWeight: item == value
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                    ),
-                  ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected ? t.accent : t.muted,
+                  width: selected ? 5 : 1.5,
                 ),
               ),
             ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  option.title,
+                  style: TextStyle(
+                    color: t.ink,
+                    fontSize: 13.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    height: 1.25,
+                  ),
+                ),
+                if (option.subtitle != null &&
+                    option.subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    option.subtitle!,
+                    style: TextStyle(
+                      color: t.muted,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );

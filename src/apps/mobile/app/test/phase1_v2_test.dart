@@ -283,7 +283,7 @@ void main() {
 
       await tester.tap(find.text('Devices'));
       await tester.pumpAndSettle();
-      expect(find.text('Manage local library'), findsOneWidget);
+      expect(find.text('Manage local'), findsOneWidget);
       expect(find.text('LAN peer sharing'), findsOneWidget);
       await tester.drag(find.byType(ListView).first, const Offset(0, -400));
       await tester.pumpAndSettle();

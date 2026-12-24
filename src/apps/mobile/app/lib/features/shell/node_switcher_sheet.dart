@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/active_node.dart';
 import '../../core/connection.dart';
+import '../../core/device_name.dart';
 import '../../design/baka_tokens.dart';
 import '../../design/baka_widgets.dart';
 import '../../l10n/app_localizations.dart';
@@ -18,6 +19,14 @@ Future<void> showNodeSwitcherSheet(BuildContext context, WidgetRef ref) async {
   final active = ref.read(activeNodeClientProvider);
   final localClient = ref.read(localNodeClientProvider).valueOrNull;
 
+  final rawLocalName = localClient?.nodeName;
+  final localDisplayName =
+      rawLocalName == null ||
+          isPlaceholderDeviceName(rawLocalName) ||
+          rawLocalName == 'Bakabase Mobile'
+      ? l10n.defaultMobileDeviceName
+      : rawLocalName;
+
   await showBakaSheet<void>(
     context: context,
     title: l10n.nodeSwitchSheetTitle,
@@ -28,7 +37,7 @@ Future<void> showNodeSwitcherSheet(BuildContext context, WidgetRef ref) async {
         // Local Mobile Peer Node (always available offline)
         _NodeOptionCard(
           icon: LucideIcons.smartphone,
-          title: localClient?.nodeName ?? l10n.nodeThisDevice,
+          title: localDisplayName,
           subtitle: l10n.nodeLocalOfflineReady,
           dotColor: t.accent,
           selected: active?.isLocal == true,

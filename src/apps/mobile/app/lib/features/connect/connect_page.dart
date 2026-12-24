@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api_client.dart';
 import '../../core/connection.dart';
+import '../../core/device_name.dart';
 import '../../core/pairing.dart';
 import '../../core/pairing_qr.dart';
 import '../../core/server_profiles.dart';
@@ -55,13 +54,8 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     super.dispose();
   }
 
-  static String _defaultDeviceName() {
-    try {
-      return Platform.localHostname;
-    } on Object {
-      return 'Bakabase mobile';
-    }
-  }
+  String _defaultDeviceName(AppLocalizations l10n) =>
+      resolveFriendlyDefaultDeviceName(fallback: l10n.defaultMobileDeviceName);
 
   Future<void> _connect(String rawUrl) async {
     final trimmed = rawUrl.trim();
@@ -88,7 +82,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     setState(() => _qrBusy = true);
     final outcome = await ref
         .read(connectionProvider.notifier)
-        .connectWithQrPayload(qr, _defaultDeviceName());
+        .connectWithQrPayload(qr, _defaultDeviceName(AppLocalizations.of(context)!));
     if (!mounted) return;
     setState(() => _qrBusy = false);
 

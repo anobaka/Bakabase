@@ -1235,7 +1235,7 @@ abstract class AppLocalizations {
   /// No description provided for @themeDark.
   ///
   /// In en, this message translates to:
-  /// **'Dark (021-A)'**
+  /// **'Dark'**
   String get themeDark;
 
   /// No description provided for @themeLight.
@@ -1247,7 +1247,7 @@ abstract class AppLocalizations {
   /// No description provided for @themeSystem.
   ///
   /// In en, this message translates to:
-  /// **'System'**
+  /// **'Auto'**
   String get themeSystem;
 
   /// No description provided for @settingsGridDensity.
@@ -1265,7 +1265,7 @@ abstract class AppLocalizations {
   /// No description provided for @languageSystem.
   ///
   /// In en, this message translates to:
-  /// **'System'**
+  /// **'Auto'**
   String get languageSystem;
 
   /// No description provided for @settingsDefaultPlayer.
@@ -1277,19 +1277,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLocalNodeTitle.
   ///
   /// In en, this message translates to:
-  /// **'This device (Local library)'**
+  /// **'Local library'**
   String get settingsLocalNodeTitle;
 
   /// No description provided for @settingsLocalNodeBadge.
   ///
   /// In en, this message translates to:
-  /// **'Coming in Phase 2'**
+  /// **'Offline ready'**
   String get settingsLocalNodeBadge;
 
   /// No description provided for @settingsLocalNodeDesc.
   ///
   /// In en, this message translates to:
-  /// **'Manage files directly on your phone and pair with PC/NAS nodes — coming next.'**
+  /// **'Manage local files on this phone and sync with paired PC or NAS nodes.'**
   String get settingsLocalNodeDesc;
 
   /// No description provided for @disconnectAction.
@@ -1343,13 +1343,13 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingManageLocalCta.
   ///
   /// In en, this message translates to:
-  /// **'Manage files on this phone'**
+  /// **'Manage local files'**
   String get onboardingManageLocalCta;
 
   /// No description provided for @localNodeManagerTitle.
   ///
   /// In en, this message translates to:
-  /// **'Local library manager'**
+  /// **'Local library'**
   String get localNodeManagerTitle;
 
   /// No description provided for @localIdentitySection.
@@ -1367,13 +1367,13 @@ abstract class AppLocalizations {
   /// No description provided for @localImportFilesAction.
   ///
   /// In en, this message translates to:
-  /// **'Import files / CBZ'**
+  /// **'Import files'**
   String get localImportFilesAction;
 
   /// No description provided for @localAddFolderAction.
   ///
   /// In en, this message translates to:
-  /// **'Add folder (PathMark)'**
+  /// **'Add PathMark'**
   String get localAddFolderAction;
 
   /// No description provided for @localCreateLibrary.
@@ -1391,13 +1391,13 @@ abstract class AppLocalizations {
   /// No description provided for @localPathMarksSection.
   ///
   /// In en, this message translates to:
-  /// **'PathMarks (watched folders)'**
+  /// **'PathMarks'**
   String get localPathMarksSection;
 
   /// No description provided for @localPathMarksEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Add a folder to automatically discover videos, comics, and audio on this device.'**
+  /// **'Add a local folder to automatically index videos, comics, and audio offline.'**
   String get localPathMarksEmpty;
 
   /// No description provided for @localPathInputLabel.
@@ -1415,7 +1415,7 @@ abstract class AppLocalizations {
   /// No description provided for @localLayerChildren.
   ///
   /// In en, this message translates to:
-  /// **'Each child item'**
+  /// **'By child items'**
   String get localLayerChildren;
 
   /// No description provided for @localLayerFiles.
@@ -1429,6 +1429,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Whole folder as 1 item'**
   String get localLayerSelf;
+
+  /// No description provided for @localLayerChildrenDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Each direct file or subfolder becomes a separate resource'**
+  String get localLayerChildrenDesc;
+
+  /// No description provided for @localLayerFilesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Recursively index every video, image, comic, and audio file'**
+  String get localLayerFilesDesc;
+
+  /// No description provided for @localLayerSelfDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Treat the selected folder itself as a single resource'**
+  String get localLayerSelfDesc;
+
+  /// No description provided for @localPickFolderTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
+  String get localPickFolderTooltip;
 
   /// No description provided for @localScanNow.
   ///
@@ -1529,19 +1553,19 @@ abstract class AppLocalizations {
   /// No description provided for @localEmptySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Import local videos, comics (.cbz/.zip), or add a folder PathMark — works 100% offline.'**
+  /// **'Import local videos, images, or comics, or add a PathMark to scan offline.'**
   String get localEmptySubtitle;
 
   /// No description provided for @localManageAction.
   ///
   /// In en, this message translates to:
-  /// **'Manage local library'**
+  /// **'Manage local'**
   String get localManageAction;
 
   /// No description provided for @localPhase3Hint.
   ///
   /// In en, this message translates to:
-  /// **'Share this device on LAN so PC / NAS can pair and manage it.'**
+  /// **'Share this device on LAN so PC or NAS can pair and manage it.'**
   String get localPhase3Hint;
 
   /// No description provided for @peerSharingTitle.
@@ -1553,13 +1577,13 @@ abstract class AppLocalizations {
   /// No description provided for @peerSharingToggleTitle.
   ///
   /// In en, this message translates to:
-  /// **'Allow PC / NAS to manage this device'**
+  /// **'Allow server management'**
   String get peerSharingToggleTitle;
 
   /// No description provided for @peerSharingToggleSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Foreground LAN server with mDNS discovery, 6-digit pairing & MetadataSourceFeed.'**
+  /// **'Run a foreground LAN service so PCs or NAS devices on your network can discover, pair, and browse this device.'**
   String get peerSharingToggleSubtitle;
 
   /// No description provided for @peerSharingLiveBadge.
@@ -1613,19 +1637,19 @@ abstract class AppLocalizations {
   /// No description provided for @peerSharingManagersTitle.
   ///
   /// In en, this message translates to:
-  /// **'Paired PC / NAS managers'**
+  /// **'Paired managers'**
   String get peerSharingManagersTitle;
 
   /// No description provided for @peerSharingNoManagers.
   ///
   /// In en, this message translates to:
-  /// **'No paired PC or NAS yet. Start sharing and enter the 6-digit code on Bakabase Desktop / Web.'**
+  /// **'No paired PC or NAS yet. Start sharing and enter the 6-digit code on Bakabase Desktop or Web.'**
   String get peerSharingNoManagers;
 
   /// No description provided for @peerSyncPropsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Sync custom properties from PC / NAS'**
+  /// **'Sync custom properties'**
   String get peerSyncPropsTitle;
 
   /// No description provided for @peerSyncPropsSubtitle.
@@ -1661,31 +1685,31 @@ abstract class AppLocalizations {
   /// No description provided for @collabDownloadsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Remote downloads & acquisition'**
+  /// **'Remote downloads'**
   String get collabDownloadsTitle;
 
   /// No description provided for @collabDownloadsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Monitor PC/NAS tasks, feed links, and resolve extraction passwords.'**
+  /// **'Monitor server tasks, feed links, and enter extraction passwords.'**
   String get collabDownloadsSubtitle;
 
   /// No description provided for @collabFeedUrlTitle.
   ///
   /// In en, this message translates to:
-  /// **'Feed link to PC / NAS'**
+  /// **'Send link to server'**
   String get collabFeedUrlTitle;
 
   /// No description provided for @collabFeedUrlHint.
   ///
   /// In en, this message translates to:
-  /// **'Paste webpage URL or magnet link...'**
+  /// **'Paste webpage URL or magnet link…'**
   String get collabFeedUrlHint;
 
   /// No description provided for @collabFeedUrlSubmit.
   ///
   /// In en, this message translates to:
-  /// **'Send to server'**
+  /// **'Send'**
   String get collabFeedUrlSubmit;
 
   /// No description provided for @collabFeedUrlSuccess.
@@ -1715,7 +1739,7 @@ abstract class AppLocalizations {
   /// No description provided for @collabSubmitPasswordAction.
   ///
   /// In en, this message translates to:
-  /// **'Provide password / resume'**
+  /// **'Enter password'**
   String get collabSubmitPasswordAction;
 
   /// No description provided for @collabPasswordLabel.
@@ -1739,7 +1763,7 @@ abstract class AppLocalizations {
   /// No description provided for @collabArchiveToServer.
   ///
   /// In en, this message translates to:
-  /// **'Archive to PC / NAS'**
+  /// **'Archive to server'**
   String get collabArchiveToServer;
 
   /// No description provided for @collabArchivePickLibrary.
@@ -1757,7 +1781,7 @@ abstract class AppLocalizations {
   /// No description provided for @collabArchiveUploading.
   ///
   /// In en, this message translates to:
-  /// **'Archiving to server...'**
+  /// **'Archiving…'**
   String get collabArchiveUploading;
 
   /// No description provided for @collabArchiveSuccess.
@@ -1769,7 +1793,7 @@ abstract class AppLocalizations {
   /// No description provided for @collabOfflineCacheTitle.
   ///
   /// In en, this message translates to:
-  /// **'Offline remote catalog cache'**
+  /// **'Offline catalog cache'**
   String get collabOfflineCacheTitle;
 
   /// No description provided for @collabOfflineCacheSubtitle.
@@ -1807,6 +1831,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Offline cache · {server}'**
   String collabOfflineBanner(String server);
+
+  /// No description provided for @likeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Like'**
+  String get likeAction;
+
+  /// No description provided for @stopAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get stopAction;
+
+  /// No description provided for @platformOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other device'**
+  String get platformOther;
+
+  /// No description provided for @defaultMobileDeviceName.
+  ///
+  /// In en, this message translates to:
+  /// **'My Phone'**
+  String get defaultMobileDeviceName;
 }
 
 class _AppLocalizationsDelegate

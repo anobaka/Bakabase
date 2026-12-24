@@ -904,7 +904,9 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
           icon: _resource.isLiked
               ? Icons.favorite_rounded
               : Icons.favorite_border_rounded,
-          label: _resource.likeCount > 0 ? '${_resource.likeCount}' : 'Like',
+          label: _resource.likeCount > 0
+              ? '${_resource.likeCount}'
+              : l10n.likeAction,
           selected: _resource.isLiked,
           onTap: _toggleLike,
         ),

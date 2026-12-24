@@ -102,13 +102,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get switchServerTooltip => '切换服务器';
 
   @override
-  String get openWebUiTooltip => '打开完整 Web 界面';
+  String get openWebUiTooltip => '打开网页版界面';
 
   @override
   String get playHere => '在本机播放';
 
   @override
-  String get builtInPlayer => '内置播放器（mpv）';
+  String get builtInPlayer => '内置播放器';
 
   @override
   String get copyStreamLink => '复制流地址';
@@ -314,19 +314,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tabResources => '资源';
 
   @override
-  String get tabCollections => '合集与列表';
+  String get tabCollections => '片单';
 
   @override
-  String get tabDevices => '设备与设置';
+  String get tabDevices => '设备';
 
   @override
   String get onboardingHeadline => '口袋里的 Bakabase';
 
   @override
-  String get onboardingSubtitle => '直连 PC 或 NAS 上的媒体库，随时随地流畅看番、看漫画、打分与收藏，无需转码。';
+  String get onboardingSubtitle => '直连电脑或 NAS 上的媒体库，随时随地流畅看番、看漫画、打分与收藏，无需转码。';
 
   @override
-  String get onboardingConnectCta => '连接 PC / NAS';
+  String get onboardingConnectCta => '连接电脑 / NAS';
 
   @override
   String get onboardingExploreLater => '先逛逛再说';
@@ -478,7 +478,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ratingClear => '清除';
 
   @override
-  String get translateAction => 'AI 翻译';
+  String get translateAction => '智能翻译';
 
   @override
   String get translatingLabel => '翻译中…';
@@ -619,13 +619,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsTheme => '外观主题';
 
   @override
-  String get themeDark => '暗黑 (021-A)';
+  String get themeDark => '深色';
 
   @override
   String get themeLight => '浅色';
 
   @override
-  String get themeSystem => '跟随系统';
+  String get themeSystem => '自动';
 
   @override
   String get settingsGridDensity => '卡片密度';
@@ -634,19 +634,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsLanguage => '界面语言';
 
   @override
-  String get languageSystem => '跟随系统';
+  String get languageSystem => '自动';
 
   @override
   String get settingsDefaultPlayer => '默认播放器';
 
   @override
-  String get settingsLocalNodeTitle => '本机媒体库（手机节点）';
+  String get settingsLocalNodeTitle => '本机资料库';
 
   @override
-  String get settingsLocalNodeBadge => 'Phase 2 即将上线';
+  String get settingsLocalNodeBadge => '离线可用';
 
   @override
-  String get settingsLocalNodeDesc => '直接管理手机内的本地文件，并与 PC / NAS 节点双向配对同步。';
+  String get settingsLocalNodeDesc => '直接管理手机内的本地文件，并可与电脑或 NAS 双向配对同步。';
 
   @override
   String get disconnectAction => '断开连接';
@@ -673,7 +673,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nodeActiveBadge => '当前';
 
   @override
-  String get onboardingManageLocalCta => '管理手机本地文件';
+  String get onboardingManageLocalCta => '管理本机文件';
 
   @override
   String get localNodeManagerTitle => '本机资料库管理';
@@ -687,10 +687,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get localImportFilesAction => '导入文件 / CBZ 漫画';
+  String get localImportFilesAction => '导入文件';
 
   @override
-  String get localAddFolderAction => '添加目录规则 (PathMark)';
+  String get localAddFolderAction => '添加路径标记';
 
   @override
   String get localCreateLibrary => '新建媒体库';
@@ -699,11 +699,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localLibraryNameLabel => '媒体库名称';
 
   @override
-  String get localPathMarksSection => '路径标记 (PathMark)';
+  String get localPathMarksSection => '路径标记';
 
   @override
-  String get localPathMarksEmpty =>
-      '添加本机文件夹后，即可自动收录视频、漫画 (.cbz/.zip) 与音频，离线可用。';
+  String get localPathMarksEmpty => '添加本机文件夹后，将自动收录里面的视频、图集、漫画与音频，离线可用。';
 
   @override
   String get localPathInputLabel => '目录路径';
@@ -712,13 +711,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localPathMarkLayer => '收录方式';
 
   @override
-  String get localLayerChildren => '按子文件/子目录';
+  String get localLayerChildren => '按子项收录';
 
   @override
-  String get localLayerFiles => '递归所有媒体文件';
+  String get localLayerFiles => '按媒体文件收录';
 
   @override
   String get localLayerSelf => '整目录作为 1 项';
+
+  @override
+  String get localLayerChildrenDesc => '每个子文件或子文件夹各自作为 1 个资源';
+
+  @override
+  String get localLayerFilesDesc => '递归扫描目录内所有视频、图集、漫画与音频文件';
+
+  @override
+  String get localLayerSelfDesc => '将所选文件夹整体收录为单个资源（适合单部图集或合集）';
+
+  @override
+  String get localPickFolderTooltip => '选择文件夹';
 
   @override
   String get localScanNow => '扫描';
@@ -771,24 +782,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localEmptyTitle => '本机资料库还是空的';
 
   @override
-  String get localEmptySubtitle =>
-      '导入手机里的视频、漫画（.cbz/.zip）或添加目录 PathMark，无需网络即可独立管理。';
+  String get localEmptySubtitle => '导入手机里的视频、图集或漫画，或添加路径标记自动扫描，无需网络即可独立管理。';
 
   @override
-  String get localManageAction => '管理本机资料库';
+  String get localManageAction => '管理本机';
 
   @override
-  String get localPhase3Hint => '可按需开启局域网共享，让 PC / NAS 配对管理本机资料库。';
+  String get localPhase3Hint => '可按需开启局域网共享，让电脑或 NAS 配对管理本机资料库。';
 
   @override
   String get peerSharingTitle => '局域网共享与配对';
 
   @override
-  String get peerSharingToggleTitle => '允许 PC / NAS 管理本机';
+  String get peerSharingToggleTitle => '允许电脑 / NAS 管理本机';
 
   @override
   String get peerSharingToggleSubtitle =>
-      '开启轻量前台局域网服务，支持 mDNS 发现、6 位配对码与 MetadataSourceFeed 同步。';
+      '开启前台局域网共享后，同一网络内的电脑或 NAS 可自动发现、配对并同步浏览本机资料库。';
 
   @override
   String get peerSharingLiveBadge => '共享中';
@@ -815,17 +825,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get peerSharingPendingTitle => '待审批管理请求';
 
   @override
-  String get peerSharingManagersTitle => '已配对的 PC / NAS';
+  String get peerSharingManagersTitle => '已配对的管理设备';
 
   @override
   String get peerSharingNoManagers =>
-      '尚无已配对的 PC 或 NAS。开启共享后，在桌面端 / 网页端输入 6 位配对码即可接入管理。';
+      '尚无已配对的电脑或 NAS。开启共享后，在桌面端或网页端输入 6 位配对码即可接入管理。';
 
   @override
-  String get peerSyncPropsTitle => '从 PC / NAS 拉取自定义属性';
+  String get peerSyncPropsTitle => '从服务端拉取自定义属性';
 
   @override
-  String get peerSyncPropsSubtitle => '将当前已连接电脑 / NAS 的自定义属性与标签选项同步到本机。';
+  String get peerSyncPropsSubtitle => '将当前已连接电脑或 NAS 的自定义属性与标签选项同步到本机。';
 
   @override
   String get peerSyncPropsAction => '立即拉取';
@@ -845,17 +855,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collabDownloadsTitle => '远程下载与获取队列';
 
   @override
-  String get collabDownloadsSubtitle =>
-      '查看 PC / NAS 任务进度、远程投喂链接，或补填解压密码解锁卡住的任务。';
+  String get collabDownloadsSubtitle => '查看电脑或 NAS 任务进度、远程投喂链接，或补填解压密码恢复任务。';
 
   @override
-  String get collabFeedUrlTitle => '投喂链接给 PC / NAS';
+  String get collabFeedUrlTitle => '投喂链接给服务端';
 
   @override
-  String get collabFeedUrlHint => '粘贴网页链接或磁力链接...';
+  String get collabFeedUrlHint => '粘贴网页链接或磁力链接…';
 
   @override
-  String get collabFeedUrlSubmit => '推送到服务端';
+  String get collabFeedUrlSubmit => '推送';
 
   @override
   String get collabFeedUrlSuccess => '已推送至服务端获取队列';
@@ -870,7 +879,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collabNeedsInputBadge => '等待处理';
 
   @override
-  String get collabSubmitPasswordAction => '填写密码并继续';
+  String get collabSubmitPasswordAction => '补填密码';
 
   @override
   String get collabPasswordLabel => '解压密码或补充信息';
@@ -882,7 +891,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collabNoTasks => '服务端暂无相关任务';
 
   @override
-  String get collabArchiveToServer => '归档到 PC / NAS';
+  String get collabArchiveToServer => '归档到电脑/NAS';
 
   @override
   String get collabArchivePickLibrary => '选择目标媒体库';
@@ -891,7 +900,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collabArchiveDefaultInbox => '默认移动端收件箱';
 
   @override
-  String get collabArchiveUploading => '正在上传归档到服务端...';
+  String get collabArchiveUploading => '正在上传归档…';
 
   @override
   String collabArchiveSuccess(int id) {
@@ -924,4 +933,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String collabOfflineBanner(String server) {
     return '离线目录缓存 · $server';
   }
+
+  @override
+  String get likeAction => '喜欢';
+
+  @override
+  String get stopAction => '停止';
+
+  @override
+  String get platformOther => '其他设备';
+
+  @override
+  String get defaultMobileDeviceName => '我的手机';
 }

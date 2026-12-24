@@ -297,7 +297,13 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
             ),
             const SizedBox(height: 10),
             SizedBox(
-              height: 196,
+              height:
+                  196 +
+                  (MediaQuery.textScalerOf(context).scale(1.0) - 1.0).clamp(
+                        0.0,
+                        0.4,
+                      ) *
+                      40,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _continueItems.length,
@@ -368,11 +374,15 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                childAspectRatio: 2.15,
+                mainAxisExtent:
+                    80 *
+                    MediaQuery.textScalerOf(context)
+                        .scale(1.0)
+                        .clamp(1.0, 1.35),
               ),
               itemCount: _libraries.length,
               itemBuilder: (ctx, i) {
@@ -445,45 +455,48 @@ class _ActiveNodePill extends StatelessWidget {
         : (node!.isLocal ? l10n.nodeThisDevice : node!.nodeName);
     final dotColor = node?.isLocal == true ? t.accent : t.success;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: t.surface,
-            borderRadius: BorderRadius.circular(BakaTokens.radiusMd),
-            border: Border.all(color: t.line),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: dotColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: t.ink,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 164),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: t.surface,
+              borderRadius: BorderRadius.circular(BakaTokens.radiusMd),
+              border: Border.all(color: t.line),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
                   ),
                 ),
-              ),
-              const SizedBox(width: 3),
-              Icon(LucideIcons.chevronDown, size: 13, color: t.muted),
-            ],
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: t.ink,
+                      fontSize: 12,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Icon(LucideIcons.chevronDown, size: 13, color: t.muted),
+              ],
+            ),
           ),
         ),
       ),
@@ -546,13 +559,18 @@ class _StatTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            value,
-            style: TextStyle(
-              color: highlight ? t.accent : t.ink,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              fontFeatures: BakaTokens.tabularFigures,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                color: highlight ? t.accent : t.ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                fontFeatures: BakaTokens.tabularFigures,
+              ),
             ),
           ),
           const SizedBox(height: 2),

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/connection.dart';
+import '../../core/device_name.dart';
 import '../../core/pairing.dart';
 import '../../design/baka_tokens.dart';
 import '../../design/baka_widgets.dart';
@@ -28,20 +28,23 @@ class _PairPageState extends ConsumerState<PairPage> {
   late final TextEditingController _code = TextEditingController(
     text: widget.target.initialCode ?? '',
   );
-  late final TextEditingController _deviceName = TextEditingController(
-    text: _defaultDeviceName(),
-  );
+  late final TextEditingController _deviceName = TextEditingController();
+  bool _deviceNameInitialized = false;
 
   Timer? _polling;
   bool _busy = false;
   String? _error;
   bool _waitingForApproval = false;
 
-  static String _defaultDeviceName() {
-    try {
-      return Platform.localHostname;
-    } on Object {
-      return 'Bakabase mobile';
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_deviceNameInitialized) {
+      _deviceNameInitialized = true;
+      final l10n = AppLocalizations.of(context);
+      _deviceName.text = resolveFriendlyDefaultDeviceName(
+        fallback: l10n?.defaultMobileDeviceName ?? 'Bakabase Mobile',
+      );
     }
   }
 
