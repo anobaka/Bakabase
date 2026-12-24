@@ -978,8 +978,5 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appUpdateDownloadMirror => '备用下载';
 
   @override
-  String get appUpdateAllPackages => '全部安装包';
-
-  @override
   String get appUpdateCheckNow => '检查更新';
 }

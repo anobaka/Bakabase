@@ -101,21 +101,37 @@ void main() {
   });
 
   group('MobileReleaseManifest & AppUpdateController', () {
-    test('selects arm64-v8a on Android and IPA on iOS', () {
+    test('matches device ABI priority on Android and isolates iOS strictly', () {
       final manifest = MobileReleaseManifest.fromJson(_sampleManifestJson);
       expect(manifest.version, '2.1.0');
       expect(manifest.androidFiles, hasLength(2));
 
-      final androidPick = manifest.preferredFile(isIos: false);
-      expect(androidPick?.platform, 'android-arm64-v8a');
-      expect(androidPick?.cdnUrl, contains('cdn-public.anobaka.com'));
-      expect(androidPick?.formattedSize, '77.4 MB');
+      final arm64Pick = manifest.preferredFile(
+        isIos: false,
+        androidSupportedAbis: const ['arm64-v8a', 'armeabi-v7a'],
+      );
+      expect(arm64Pick?.platform, 'android-arm64-v8a');
+      expect(arm64Pick?.cdnUrl, contains('cdn-public.anobaka.com'));
+      expect(arm64Pick?.formattedSize, '77.4 MB');
+
+      final armv7Pick = manifest.preferredFile(
+        isIos: false,
+        androidSupportedAbis: const ['armeabi-v7a', 'armeabi'],
+      );
+      expect(armv7Pick?.platform, 'android-armeabi-v7a');
 
       final iosPick = manifest.preferredFile(isIos: true);
       expect(iosPick?.platform, 'ios');
+
+      // Android-only manifest must not match on iOS (never fall back to APK).
+      final androidOnly = MobileReleaseManifest.fromJson({
+        ..._sampleManifestJson,
+        'files': (_sampleManifestJson['files'] as List).take(2).toList(),
+      });
+      expect(androidOnly.preferredFile(isIos: true), isNull);
     });
 
-    test('detects newer version from public CDN manifest', () async {
+    test('detects newer version and matches device ABI from public CDN manifest', () async {
       final dio = Dio()
         ..httpClientAdapter = _MockManifestAdapter(
           (_) => _jsonResponse(_sampleManifestJson),
@@ -123,13 +139,36 @@ void main() {
       final ctrl = AppUpdateController(
         dio: dio,
         versionLoader: () async => '2.0.0',
+        abiLoader: () async => const ['armeabi-v7a'],
+        isIosOverride: false,
       );
       await ctrl.checkForUpdates();
 
       expect(ctrl.state.currentVersion, '2.0.0');
       expect(ctrl.state.manifest?.version, '2.1.0');
+      expect(ctrl.state.matchedFile?.platform, 'android-armeabi-v7a');
       expect(ctrl.state.hasUpdate, isTrue);
       expect(ctrl.state.error, isNull);
+    });
+
+    test('reports no update on iOS when manifest contains only Android APKs', () async {
+      final dio = Dio()
+        ..httpClientAdapter = _MockManifestAdapter(
+          (_) => _jsonResponse({
+            ..._sampleManifestJson,
+            'files': (_sampleManifestJson['files'] as List).take(2).toList(),
+          }),
+        );
+      final ctrl = AppUpdateController(
+        dio: dio,
+        versionLoader: () async => '2.0.0',
+        abiLoader: () async => const [],
+        isIosOverride: true,
+      );
+      await ctrl.checkForUpdates();
+
+      expect(ctrl.state.matchedFile, isNull);
+      expect(ctrl.state.hasUpdate, isFalse);
     });
 
     test('silent check swallows offline errors without setting error state', () async {
@@ -167,7 +206,7 @@ void main() {
       await db.close();
     });
 
-    testWidgets('shows update banner and opens multi-package sheet cleanly in zh', (
+    testWidgets('shows only the device-matched package on update banner and sheet', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
@@ -182,6 +221,8 @@ void main() {
       final ctrl = AppUpdateController(
         dio: dio,
         versionLoader: () async => '2.0.0',
+        abiLoader: () async => const ['armeabi-v7a'],
+        isIosOverride: false,
       );
       await tester.runAsync(() => ctrl.checkForUpdates());
 
@@ -209,20 +250,26 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text('全部安装包'),
+        find.text('发现新版本 v2.1.0'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.ensureVisible(find.text('全部安装包'));
+      await tester.ensureVisible(find.text('发现新版本 v2.1.0'));
       await tester.pumpAndSettle();
       expect(find.text('发现新版本 v2.1.0'), findsOneWidget);
+      expect(find.text('Android · armeabi-v7a · 68.7 MB'), findsOneWidget);
       expect(find.text('高速下载'), findsOneWidget);
+      expect(find.text('备用下载'), findsOneWidget);
+      expect(find.textContaining('arm64-v8a'), findsNothing);
+      expect(find.text('全部安装包'), findsNothing);
 
-      await tester.tap(find.text('全部安装包'));
+      // Tapping the banner opens the update sheet, which also shows only the matched ABI.
+      await tester.tap(find.text('发现新版本 v2.1.0'));
       await tester.pumpAndSettle();
 
-      expect(find.text('arm64-v8a'), findsOneWidget);
-      expect(find.text('armeabi-v7a'), findsOneWidget);
+      expect(find.text('Android · armeabi-v7a · 68.7 MB'), findsNWidgets(2));
+      expect(find.textContaining('arm64-v8a'), findsNothing);
+      expect(find.text('ios'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

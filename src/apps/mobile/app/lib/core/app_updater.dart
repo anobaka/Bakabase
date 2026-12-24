@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -67,24 +68,31 @@ class MobileReleaseManifest {
 
   MobileReleaseFile? preferredFile({
     bool? isIos,
-    String preferredAndroidAbi = 'arm64-v8a',
+    List<String> androidSupportedAbis = const [],
   }) {
     final targetIos = isIos ?? _defaultIsIos();
     if (targetIos) {
       for (final f in files) {
         if (f.isIos) return f;
       }
-      return files.firstOrNull;
+      return null;
     }
 
-    final exact = 'android-$preferredAndroidAbi';
+    for (final rawAbi in androidSupportedAbis) {
+      final abi = rawAbi.trim().toLowerCase();
+      if (abi.isEmpty) continue;
+      final exact = 'android-$abi';
+      for (final f in files) {
+        if (f.platform.toLowerCase() == exact) return f;
+      }
+    }
     for (final f in files) {
-      if (f.platform == exact) return f;
+      if (f.platform.toLowerCase() == 'android-arm64-v8a') return f;
     }
     for (final f in files) {
       if (f.isAndroid) return f;
     }
-    return files.firstOrNull;
+    return null;
   }
 
   static bool _defaultIsIos() {
@@ -197,6 +205,8 @@ class _ParsedVersion {
 class AppUpdateState {
   const AppUpdateState({
     this.currentVersion = '',
+    this.supportedAbis = const [],
+    this.isIosOverride,
     this.checking = false,
     this.manifest,
     this.error,
@@ -204,19 +214,28 @@ class AppUpdateState {
   });
 
   final String currentVersion;
+  final List<String> supportedAbis;
+  final bool? isIosOverride;
   final bool checking;
   final MobileReleaseManifest? manifest;
   final String? error;
   final DateTime? lastCheckedAt;
 
+  MobileReleaseFile? get matchedFile => manifest?.preferredFile(
+    isIos: isIosOverride,
+    androidSupportedAbis: supportedAbis,
+  );
+
   bool get hasUpdate =>
       manifest != null &&
       manifest!.version.isNotEmpty &&
       currentVersion.isNotEmpty &&
+      matchedFile != null &&
       compareMobileVersions(manifest!.version, currentVersion) > 0;
 
   AppUpdateState copyWith({
     String? currentVersion,
+    List<String>? supportedAbis,
     bool? checking,
     MobileReleaseManifest? manifest,
     String? error,
@@ -225,6 +244,8 @@ class AppUpdateState {
   }) {
     return AppUpdateState(
       currentVersion: currentVersion ?? this.currentVersion,
+      supportedAbis: supportedAbis ?? this.supportedAbis,
+      isIosOverride: isIosOverride,
       checking: checking ?? this.checking,
       manifest: manifest ?? this.manifest,
       error: clearError ? null : (error ?? this.error),
@@ -237,6 +258,8 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
   AppUpdateController({
     Dio? dio,
     Future<String> Function()? versionLoader,
+    Future<List<String>> Function()? abiLoader,
+    bool? isIosOverride,
     this.manifestUrl = kMobilePublicManifestUrl,
   }) : _dio =
            dio ??
@@ -248,11 +271,18 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
              ),
            ),
        _versionLoader = versionLoader ?? _defaultVersionLoader,
-       super(const AppUpdateState());
+       _abiLoader = abiLoader ?? _defaultAbiLoader,
+       super(AppUpdateState(isIosOverride: isIosOverride));
+
+  static const _deviceInfoChannel = MethodChannel(
+    'com.bakabase.mobile/device_info',
+  );
 
   final Dio _dio;
   final Future<String> Function() _versionLoader;
+  final Future<List<String>> Function() _abiLoader;
   final String manifestUrl;
+  bool _abisLoaded = false;
 
   static Future<String> _defaultVersionLoader() async {
     try {
@@ -263,11 +293,30 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
     }
   }
 
+  static Future<List<String>> _defaultAbiLoader() async {
+    try {
+      if (!Platform.isAndroid) return const [];
+      final abis = await _deviceInfoChannel.invokeListMethod<String>(
+        'supportedAbis',
+      );
+      return abis ?? const [];
+    } on Object {
+      return const [];
+    }
+  }
+
   Future<void> ensureCurrentVersionLoaded() async {
-    if (state.currentVersion.isNotEmpty) return;
-    final ver = await _versionLoader();
-    if (mounted) {
-      state = state.copyWith(currentVersion: ver);
+    String? ver;
+    List<String>? abis;
+    if (state.currentVersion.isEmpty) {
+      ver = await _versionLoader();
+    }
+    if (!_abisLoaded) {
+      abis = await _abiLoader();
+      _abisLoaded = true;
+    }
+    if (mounted && (ver != null || abis != null)) {
+      state = state.copyWith(currentVersion: ver, supportedAbis: abis);
     }
   }
 

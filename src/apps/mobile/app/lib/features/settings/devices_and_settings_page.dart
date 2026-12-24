@@ -451,7 +451,7 @@ class DevicesAndSettingsPage extends ConsumerWidget {
           final st = sheetRef.watch(appUpdateProvider);
           final t = BakaTokens.of(ctx);
           final manifest = st.manifest;
-          final preferred = manifest?.preferredFile();
+          final matched = st.matchedFile;
 
           return ListView(
             shrinkWrap: true,
@@ -547,28 +547,43 @@ class DevicesAndSettingsPage extends ConsumerWidget {
                             : 'v${manifest.version}',
                         style: TextStyle(color: t.muted, fontSize: 12.5),
                       ),
-                      if (st.hasUpdate && preferred != null) ...[
-                        const SizedBox(height: 14),
+                      if (st.hasUpdate && matched != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          [
+                            matched.isIos
+                                ? 'iOS'
+                                : 'Android · ${matched.abiLabel}',
+                            if (matched.formattedSize.isNotEmpty)
+                              matched.formattedSize,
+                          ].join(' · '),
+                          style: TextStyle(
+                            color: t.muted,
+                            fontSize: 12,
+                            fontFeatures: BakaTokens.tabularFigures,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         BakaActionGroup(
                           buttons: [
-                            if (preferred.cdnUrl.isNotEmpty)
+                            if (matched.cdnUrl.isNotEmpty)
                               BakaButton(
                                 label: l10n.appUpdateDownloadCdn,
                                 icon: LucideIcons.download,
                                 size: BakaButtonSize.sm,
                                 onPressed: () => launchUrl(
-                                  Uri.parse(preferred.cdnUrl),
+                                  Uri.parse(matched.cdnUrl),
                                   mode: LaunchMode.externalApplication,
                                 ),
                               ),
-                            if (preferred.githubUrl.isNotEmpty)
+                            if (matched.githubUrl.isNotEmpty)
                               BakaButton(
                                 label: l10n.appUpdateDownloadMirror,
                                 icon: LucideIcons.externalLink,
                                 intent: BakaButtonIntent.secondary,
                                 size: BakaButtonSize.sm,
                                 onPressed: () => launchUrl(
-                                  Uri.parse(preferred.githubUrl),
+                                  Uri.parse(matched.githubUrl),
                                   mode: LaunchMode.externalApplication,
                                 ),
                               ),
@@ -578,75 +593,6 @@ class DevicesAndSettingsPage extends ConsumerWidget {
                     ],
                   ),
                 ),
-                if (st.hasUpdate && manifest.files.length > 1) ...[
-                  const SizedBox(height: 14),
-                  Text(
-                    l10n.appUpdateAllPackages,
-                    style: TextStyle(
-                      color: t.muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final file in manifest.files) ...[
-                    BakaSurface(
-                      onTap: () {
-                        final target = file.cdnUrl.isNotEmpty
-                            ? file.cdnUrl
-                            : file.githubUrl;
-                        if (target.isNotEmpty) {
-                          launchUrl(
-                            Uri.parse(target),
-                            mode: LaunchMode.externalApplication,
-                          );
-                        }
-                      },
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            file.isIos
-                                ? LucideIcons.smartphone
-                                : LucideIcons.package,
-                            size: 16,
-                            color: t.violet,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  file.abiLabel,
-                                  style: TextStyle(
-                                    color: t.ink,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                if (file.formattedSize.isNotEmpty)
-                                  Text(
-                                    file.formattedSize,
-                                    style: TextStyle(
-                                      color: t.muted,
-                                      fontSize: 11.5,
-                                      fontFeatures: BakaTokens.tabularFigures,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          Icon(LucideIcons.download, size: 16, color: t.muted),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                  ],
-                ],
               ],
             ],
           );
@@ -1047,11 +993,17 @@ class _AppUpdateCard extends StatelessWidget {
     final t = BakaTokens.of(context);
     final l10n = AppLocalizations.of(context)!;
     final manifest = updateState.manifest;
-    final preferred = manifest?.preferredFile();
+    final matched = updateState.matchedFile;
 
-    if (updateState.hasUpdate && manifest != null) {
+    if (updateState.hasUpdate && manifest != null && matched != null) {
+      final packageMeta = [
+        matched.isIos ? 'iOS' : 'Android · ${matched.abiLabel}',
+        if (matched.formattedSize.isNotEmpty) matched.formattedSize,
+      ].join(' · ');
+
       return BakaSurface(
         selected: true,
+        onTap: onCheck,
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1074,8 +1026,12 @@ class _AppUpdateCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        l10n.appUpdateAvailableSubtitle,
-                        style: TextStyle(color: t.muted, fontSize: 12),
+                        packageMeta,
+                        style: TextStyle(
+                          color: t.muted,
+                          fontSize: 12,
+                          fontFeatures: BakaTokens.tabularFigures,
+                        ),
                       ),
                     ],
                   ),
@@ -1085,19 +1041,21 @@ class _AppUpdateCard extends StatelessWidget {
             const SizedBox(height: 12),
             BakaActionGroup(
               buttons: [
-                if (preferred != null && preferred.cdnUrl.isNotEmpty)
+                if (matched.cdnUrl.isNotEmpty)
                   BakaButton(
                     label: l10n.appUpdateDownloadCdn,
                     icon: LucideIcons.download,
                     size: BakaButtonSize.sm,
-                    onPressed: () => onLaunchUrl(preferred.cdnUrl),
+                    onPressed: () => onLaunchUrl(matched.cdnUrl),
                   ),
-                BakaButton(
-                  label: l10n.appUpdateAllPackages,
-                  intent: BakaButtonIntent.secondary,
-                  size: BakaButtonSize.sm,
-                  onPressed: onCheck,
-                ),
+                if (matched.githubUrl.isNotEmpty)
+                  BakaButton(
+                    label: l10n.appUpdateDownloadMirror,
+                    icon: LucideIcons.externalLink,
+                    intent: BakaButtonIntent.secondary,
+                    size: BakaButtonSize.sm,
+                    onPressed: () => onLaunchUrl(matched.githubUrl),
+                  ),
               ],
             ),
           ],

@@ -480,6 +480,5 @@
   "appUpdateCheckFailed": "Could not check for updates. Verify your internet connection and retry.",
   "appUpdateDownloadCdn": "Fast download",
   "appUpdateDownloadMirror": "GitHub mirror",
-  "appUpdateAllPackages": "All packages",
   "appUpdateCheckNow": "Check now"
 }
