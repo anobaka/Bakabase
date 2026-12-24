@@ -34,14 +34,21 @@ def build_manifest(releases: list) -> dict | None:
             continue
         assets = mobile_assets_of(release)
         if assets:
-            candidates.append((release.get("published_at") or release.get("created_at") or "", release, assets))
+            ver = assets[0][0]
+            canonical = release.get("tag_name") == f"mobile-v{ver}"
+            published_at = release.get("published_at") or release.get("created_at") or ""
+            candidates.append((published_at, 1 if canonical else 0, ver, release, assets))
 
     if not candidates:
         return None
 
-    candidates.sort(key=lambda c: c[0], reverse=True)
-    published_at, release, assets = candidates[0]
-    version = assets[0][0]
+    # Pick the newest published version; when the canonical `mobile-v{ver}`
+    # release exists for that same version, always prefer it so `releaseUrl`
+    # and every `githubUrl` match the regional CDN redirect target.
+    candidates.sort(key=lambda c: (c[0], c[1]), reverse=True)
+    newest_ver = candidates[0][2]
+    canonical_match = [c for c in candidates if c[2] == newest_ver and c[1] == 1]
+    published_at, _, version, release, assets = canonical_match[0] if canonical_match else candidates[0]
 
     return {
         "version": version,

@@ -66,46 +66,25 @@ jobs:
     needs: [prepare, build]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           pattern: mobile-*
           merge-multiple: true
           path: dist
 
-      # CDN links in the notes point at the archive path _mobile_distribute
-      # mirrors to right after this job.
-      - name: Compose release notes
+      # Generates the scannable Android arm64-v8a QR PNG in dist/ and writes
+      # bilingual release notes referencing both the Aliyun CDN regional archive
+      # and the canonical GitHub release assets.
+      - name: Compose release notes and QR code
         run: |
-          VERSION="${{ needs.prepare.outputs.version }}"
-          CDN="https://cdn-public.anobaka.com/app/bakabase-mobile/archives/$VERSION"
-          cat > NOTES.md <<EOF
-          ## Bakabase Mobile $VERSION
-
-          Requires a running Bakabase server with remote access enabled.
-          需要一台已开启远程访问的 Bakabase 主服务。
-
-          ### Android
-          Download the APK matching your device (arm64-v8a for most phones).
-          下载与设备匹配的 APK（大多数手机为 arm64-v8a）。
-
-          ### iOS (SideStore)
-          Add this source in SideStore, then install Bakabase Mobile from it —
-          the IPA is unsigned and gets signed on your device with your own
-          Apple ID:
-          在 SideStore 中添加以下源后安装（IPA 未签名，由 SideStore 在你的设备上用你自己的 Apple ID 签名）：
-
-              https://raw.githubusercontent.com/${{ github.repository }}/sidestore/source.json
-
-          Free Apple IDs are limited to 3 sideloaded apps and 7-day resigning
-          (SideStore refreshes automatically on the same Wi-Fi).
-          免费 Apple ID 有 3 个应用与 7 天重签限制（SideStore 可在同一 Wi-Fi 下自动续签）。
-
-          ### Downloads / 下载地址（Aliyun CDN）
-          EOF
-
-          for f in dist/*; do
-            echo "- [$(basename "$f")]($CDN/$(basename "$f"))" >> NOTES.md
-          done
+          python3 scripts/mobile/sync_mobile_release.py compose-notes \
+            --mode mobile \
+            --repo "$GITHUB_REPOSITORY" \
+            --version "${{ needs.prepare.outputs.version }}" \
+            --dist dist \
+            --out NOTES.md
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
@@ -122,4 +101,38 @@ jobs:
   distribute:
     needs: [prepare, release]
     uses: ./.github/workflows/_mobile_distribute.yml
+    with:
+      ref: ${{ github.sha }}
     secrets: inherit
+
+  notify-website:
+    name: Request website refresh
+    needs: [distribute]
+    if: >-
+      ${{ !cancelled() && needs.distribute.result == 'success' &&
+          github.repository == 'anobaka/Bakabase' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    environment: docs-dispatch
+    timeout-minutes: 2
+    continue-on-error: true
+    steps:
+      - name: Trigger Bakabase.Docs on main
+        env:
+          DOCS_DISPATCH_TOKEN: ${{ secrets.DOCS_DISPATCH_TOKEN }}
+        run: |
+          if [[ -z "$DOCS_DISPATCH_TOKEN" ]]; then
+            echo "::warning::DOCS_DISPATCH_TOKEN is missing. The scheduled website check will pick up this release."
+            exit 0
+          fi
+          if status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --retry 2 --retry-connrefused --retry-max-time 60 --connect-timeout 10 --max-time 20 \
+            --header @- --header 'Content-Type: application/json' \
+            --data '{"ref":"main","inputs":{"target":"changed"}}' \
+            https://api.github.com/repos/anobaka/Bakabase.Docs/actions/workflows/publish.yml/dispatches \
+            <<< "Authorization: Bearer $DOCS_DISPATCH_TOKEN") && [[ "$status" == 200 || "$status" == 204 ]]; then
+            echo "Website refresh requested."
+          else
+            echo "::warning::Website dispatch failed (HTTP $status). The scheduled website check will retry."
+            exit 1
+          fi
