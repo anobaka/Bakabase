@@ -53,7 +53,7 @@ jobs:
 
             const releases = await github.paginate(github.rest.repos.listReleases, { owner, repo, per_page: 100 });
             const allCandidates = releases
-              .filter(r => !r.draft && r.tag_name)
+              .filter(r => !r.draft && r.tag_name && !r.tag_name.startsWith('mobile-'))
               .map(r => {
                 const cleaned = semver.clean(r.tag_name) || semver.valid(semver.coerce(r.tag_name));
                 return { ...r, semver: cleaned };
@@ -433,14 +433,28 @@ jobs:
 
           # Mobile app packages, when this release carries a changed app
           if ls ./mobile-artifacts/* >/dev/null 2>&1; then
-            {
-              echo "#### Mobile App / 移动端"
-              echo ""
-              echo "This release includes updated mobile packages in the Assets below: Android APKs (pick your ABI, arm64-v8a for most phones) and an unsigned iOS IPA for SideStore."
-              echo ""
-              echo "本次发布包含更新的移动端安装包（见下方 Assets）：Android APK（大多数手机选 arm64-v8a）与供 SideStore 使用的未签名 iOS IPA。"
-              echo ""
-            } >> "$CHANGELOG"
+            FIRST_MOBILE=$(ls ./mobile-artifacts | head -1)
+            MOBILE_VER="${FIRST_MOBILE#bakabase-mobile-}"
+            MOBILE_VER="${MOBILE_VER%-android-*}"
+            MOBILE_VER="${MOBILE_VER%-ios-unsigned.ipa}"
+            if [ -n "$MOBILE_VER" ] && [ "$MOBILE_VER" != "$FIRST_MOBILE" ]; then
+              python3 scripts/mobile/sync_mobile_release.py compose-notes \
+                --mode desktop \
+                --repo "$GITHUB_REPOSITORY" \
+                --version "$MOBILE_VER" \
+                --dist ./mobile-artifacts \
+                --out /tmp/mobile-notes.md
+              cat /tmp/mobile-notes.md >> "$CHANGELOG"
+            else
+              {
+                echo "#### Mobile App / 移动端"
+                echo ""
+                echo "This release includes updated mobile packages in the Assets below: Android APKs (pick your ABI, arm64-v8a for most phones) and an unsigned iOS IPA for SideStore."
+                echo ""
+                echo "本次发布包含更新的移动端安装包（见下方 Assets）：Android APK（大多数手机选 arm64-v8a）与供 SideStore 使用的未签名 iOS IPA。"
+                echo ""
+              } >> "$CHANGELOG"
+            fi
           fi
 
           echo "--- Generated changelog with download links ---"

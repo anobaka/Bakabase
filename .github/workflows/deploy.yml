@@ -188,13 +188,15 @@ jobs:
       ref: ${{ needs.prepare.outputs.sha }}
     secrets: inherit
 
-  # Publish the site as soon as the release is public. The Docs workflow
-  # reads published releases itself and skips unchanged destinations.
+  # Publish the site as soon as the release (and any canonical mobile-v* release)
+  # is public. The Docs workflow reads published releases itself and skips
+  # unchanged destinations.
   notify-website:
     name: Request website refresh
-    needs: release
+    needs: [release, mobile-distribute]
     if: >-
       ${{ !cancelled() && needs.release.result == 'success' &&
+          (needs.mobile-distribute.result == 'success' || needs.mobile-distribute.result == 'skipped') &&
           github.repository == 'anobaka/Bakabase' &&
           (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
           (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/v')) }}
@@ -224,13 +226,14 @@ jobs:
             exit 1
           fi
 
-  # When this run built mobile packages, mirror them to OSS and refresh the
-  # SideStore source + download manifest — after the release exists, since
-  # both generators scan the releases API.
+  # When this run built mobile packages, ensure the canonical mobile-v{version}
+  # release exists, mirror them to OSS, and refresh SideStore + download manifest.
   mobile-distribute:
-    needs: [mobile, release]
+    needs: [prepare, mobile, release]
     if: ${{ !cancelled() && needs.mobile.result == 'success' && needs.release.result == 'success' }}
     uses: ./.github/workflows/_mobile_distribute.yml
+    with:
+      ref: ${{ needs.prepare.outputs.sha }}
     secrets: inherit
 
   cdn-refresh:

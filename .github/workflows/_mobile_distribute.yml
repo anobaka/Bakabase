@@ -6,7 +6,15 @@
 name: Mobile Distribute
 
 on:
-  workflow_call: {}
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: write
 
 jobs:
   distribute:
@@ -33,6 +41,26 @@ jobs:
           fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "Mobile version: $V"
+
+      # Ensure every mobile version has a canonical mobile-v{version} GitHub
+      # Release with identical assets and verified public downloads before
+      # mirroring to OSS. This guarantees a 1:1 path-to-tag mapping for Aliyun
+      # CDN overseas redirects regardless of whether deploy.yml or
+      # mobile-release.yml triggered the build.
+      - name: Sync canonical mobile-v{version} GitHub Release and QR code
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ARGS=(
+            sync
+            --repo "$GITHUB_REPOSITORY"
+            --version "${{ steps.version.outputs.version }}"
+            --dist dist
+          )
+          if [ -n "${{ inputs.ref }}" ]; then
+            ARGS+=(--target "${{ inputs.ref }}")
+          fi
+          python3 scripts/mobile/sync_mobile_release.py "${ARGS[@]}"
 
       - name: Install ossutil
         run: |
