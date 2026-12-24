@@ -60,19 +60,22 @@ const JsonEditor = ({
   // we only want the sample to seed the editor on first render.
 
   const [text, setText] = useState(initial);
-  const lastEmittedRef = useRef(initial);
+  const lastSyncedPropRef = useRef(value ?? "");
 
-  // Sync inbound value changes (e.g. when editing a different record)
+  // Sync inbound value changes (e.g. uploading JSON or switching records) without
+  // wiping the initial sample when `value` starts empty on mount.
   useEffect(() => {
-    if (value !== undefined && value !== null && value !== lastEmittedRef.current) {
-      setText(value);
-      lastEmittedRef.current = value;
+    const incoming = value ?? "";
+
+    if (incoming !== lastSyncedPropRef.current) {
+      setText(incoming);
+      lastSyncedPropRef.current = incoming;
     }
   }, [value]);
 
   const handleChange = (v: string) => {
     setText(v);
-    lastEmittedRef.current = v;
+    lastSyncedPropRef.current = v;
     onChange?.(v);
   };
 

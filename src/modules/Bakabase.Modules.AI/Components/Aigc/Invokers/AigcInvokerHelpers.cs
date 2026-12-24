@@ -25,9 +25,20 @@ internal static class AigcInvokerHelpers
         catch { return null; }
     }
 
+    /// <summary>
+    /// Parse provider-level AIGC request defaults from <c>AiProviderDbModel.AigcConfigJson</c>.
+    /// Prefers the canonical nested <c>{ "defaults": { ... } }</c> object so provider-level
+    /// settings outside <c>defaults</c> never leak into request payloads; falls back to the
+    /// root object for legacy flat/aliased configs.
+    /// </summary>
     public static JsonObject? ParseConfigDefaults(string? aigcConfigJson)
     {
-        return ParseLenient(aigcConfigJson) as JsonObject;
+        if (ParseLenient(aigcConfigJson) is not JsonObject root) return null;
+        if (root.TryGetPropertyIgnoreCase("defaults", out var nested) && nested is JsonObject defaultsObj)
+        {
+            return defaultsObj;
+        }
+        return root;
     }
 
     public static bool TryGetPropertyIgnoreCase(this JsonObject obj, string key, out JsonNode? value)

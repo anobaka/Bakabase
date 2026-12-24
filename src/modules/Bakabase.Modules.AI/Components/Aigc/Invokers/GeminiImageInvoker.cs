@@ -13,7 +13,7 @@ namespace Bakabase.Modules.AI.Components.Aigc.Invokers;
 /// Google Gemini image generation a.k.a. "Nano Banana".
 /// POST {endpoint}/v1beta/models/{model}:generateContent?key={apiKey}
 /// Resolves <c>model</c> from generator <c>ParametersJson</c> with fallback to provider
-/// <c>AigcConfigJson["defaultModel"]</c> (no hardcoded model fallback).
+/// <c>AigcConfigJson["defaults"]["model"]</c> (also accepting legacy <c>defaultModel</c>; no hardcoded model fallback).
 /// </summary>
 public class GeminiImageInvoker(
     IHttpClientFactory httpClientFactory,
@@ -49,13 +49,13 @@ public class GeminiImageInvoker(
             throw new InvalidOperationException("Gemini Image API key is not configured.");
 
         var providerDefaults = AigcInvokerHelpers.ParseConfigDefaults(config.AigcConfigJson);
-        var model = AigcInvokerHelpers.ResolveString(request.Parameters, providerDefaults, "model", "defaultModel", "model");
+        var model = AigcInvokerHelpers.ResolveString(request.Parameters, providerDefaults, "model", "model", "defaultModel");
         if (string.IsNullOrEmpty(model))
         {
             var providerLabel = string.IsNullOrWhiteSpace(config.Name) ? config.Kind.ToString() : config.Name;
             throw TaskError(
                 "BTask_Error_AigcModelMissing",
-                $"No image model configured for Gemini provider '{providerLabel}'. Set \"model\" in generator parameters or \"defaultModel\" in provider AIGC config.",
+                $"No image model configured for Gemini provider '{providerLabel}'. Set \"model\" in generator parameters or \"defaults.model\" in provider AIGC config.",
                 providerLabel);
         }
         var promptText = request.Prompt ?? string.Empty;
