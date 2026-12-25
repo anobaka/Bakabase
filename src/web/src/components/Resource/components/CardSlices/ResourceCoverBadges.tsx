@@ -15,16 +15,24 @@ import moment from "moment";
 
 import HealthScoreDiagnosisModal from "@/components/Resource/components/HealthScoreDiagnosisModal";
 import HealthScoreBadge from "@/components/HealthScoreBadge";
+import PreferenceDiagnosisModal from "@/components/Resource/components/PreferenceDiagnosisModal";
+import PreferenceBadge, { getPreferenceTierLabelKey } from "@/components/PreferenceBadge";
 import ResourceSourceIcon from "@/components/Resource/components/ResourceSourceIcon";
 import { getKnownMoveBlockReason } from "@/components/Resource/resourceMoveEligibility";
 import { useMoveReasonText } from "@/components/ResourceMovePanel/messages";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { Chip, Tooltip } from "@/components/bakaui";
-import { useResourceOwner } from "@/features/management/resourceContext";
-import { ResourceSource, ResourceStatus, ResourceTag } from "@/sdk/constants";
+import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
+import {
+  PreferenceFeedbackVerdict,
+  ResourceAdditionalItem,
+  ResourceSource,
+  ResourceStatus,
+  ResourceTag,
+} from "@/sdk/constants";
 import { useUiOptionsStore } from "@/stores/options";
 import { useResourceMovePanelStore } from "@/stores/resourceMovePanel";
-import { useResourceEntityShallowSlice } from "@/stores/resourceEntities";
+import { useResourceEntitiesStore, useResourceEntityShallowSlice } from "@/stores/resourceEntities";
 import {
   ResourceEngagementBadges,
   ResourceLikeActionButton,
@@ -51,6 +59,7 @@ const ResourceCoverBadges = React.memo(function ResourceCoverBadges({
 }: Props) {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
+  const api = useResourceApi();
   const owner = useResourceOwner();
   const isRemoteOwner = !!owner && !owner.isLocal;
   const moveReasonText = useMoveReasonText();
@@ -60,9 +69,12 @@ const ResourceCoverBadges = React.memo(function ResourceCoverBadges({
   );
   const displayResourceId = useUiOptionsStore((s) => s.data?.resource?.displayResourceId);
   const hideHealthScore = useUiOptionsStore((s) => s.data?.resource?.hideHealthScore);
+  const hidePreferenceBadge = useUiOptionsStore((s) => s.data?.resource?.hidePreferenceBadge);
 
   const slice = useResourceEntityShallowSlice(resourceKey, fallbackResource, (r) => ({
     id: r?.id,
+    displayName: r?.displayName,
+    fileName: r?.fileName,
     path: r?.path,
     hasLocalPath: r?.hasLocalPath,
     filesMissing: r?.filesMissing,
@@ -70,6 +82,9 @@ const ResourceCoverBadges = React.memo(function ResourceCoverBadges({
     tags: r?.tags,
     playedAt: r?.playedAt,
     healthScore: r?.healthScore,
+    preferenceScore: r?.preferenceScore,
+    preferenceTier: r?.preferenceTier,
+    preferenceDismissed: r?.preferenceDismissed,
     sourceLinks: r?.sourceLinks,
   }));
 
@@ -205,6 +220,76 @@ const ResourceCoverBadges = React.memo(function ResourceCoverBadges({
             }}
           />
         </Tooltip>
+      )}
+      {!hidePreferenceBadge && (slice.preferenceTier != null || slice.preferenceDismissed) && (
+        <PreferenceBadge
+          dismissed={!!slice.preferenceDismissed}
+          mode="tier"
+          score={slice.preferenceScore}
+          tier={slice.preferenceTier}
+          onClick={(e) => {
+            e.stopPropagation();
+            const labelKey = getPreferenceTierLabelKey(slice.preferenceTier, slice.preferenceDismissed);
+            void labelKey;
+            createPortal(PreferenceDiagnosisModal, {
+              resourceId: slice.id!,
+              resourceTitle: slice.displayName ?? slice.fileName,
+              onFeedbackChanged: async () => {
+                const refreshed = await api.resource.getResourcesByKeys({
+                  ids: [slice.id!],
+                  additionalItems: ResourceAdditionalItem.None,
+                });
+                const item = refreshed.data?.[0];
+                if (item) {
+                  useResourceEntitiesStore
+                    .getState()
+                    .upsertMany([owner ? { ...(item as ResourceModel), owner } : (item as ResourceModel)], {
+                      mode: "partial",
+                    });
+                }
+              },
+            });
+          }}
+        />
+      )}
+      {enableEngagement && !hidePreferenceBadge && slice.preferenceTier != null && (
+        <button
+          aria-label={t<string>(
+            slice.preferenceDismissed ? "preference.action.undo" : "preference.action.notInterested",
+          )}
+          className="resource-cover-badge cursor-pointer text-[11px] opacity-80 hover:opacity-100"
+          title={t<string>(
+            slice.preferenceDismissed ? "preference.action.undo" : "preference.action.notInterested",
+          )}
+          type="button"
+          onClick={async (e) => {
+            e.stopPropagation();
+            const nextDismissed = !slice.preferenceDismissed;
+            useResourceEntitiesStore.getState().patchOne(resourceKey, {
+              preferenceDismissed: nextDismissed,
+            });
+            try {
+              if (nextDismissed) {
+                await api.preference.recordPreferenceFeedback({
+                  resourceId: slice.id!,
+                  targetTitle: slice.displayName ?? slice.fileName,
+                  verdict: PreferenceFeedbackVerdict.Dislike,
+                  ignoreCoverStyle: false,
+                });
+              } else {
+                await api.preference.revokePreferenceFeedbackByTarget({ resourceId: slice.id! });
+              }
+            } catch {
+              useResourceEntitiesStore.getState().patchOne(resourceKey, {
+                preferenceDismissed: !nextDismissed,
+              });
+            }
+          }}
+        >
+          {t<string>(
+            slice.preferenceDismissed ? "preference.action.undo" : "preference.action.notInterested",
+          )}
+        </button>
       )}
       {externalSources.map((source) => (
         <span

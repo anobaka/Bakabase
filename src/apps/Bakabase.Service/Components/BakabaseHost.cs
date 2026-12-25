@@ -22,6 +22,7 @@ using Bakabase.Infrastructures.Resources;
 using Bakabase.InsideWorld.Business;
 using Bakabase.Modules.Acquisition.Models.Domain;
 using Bakabase.Modules.HealthScore.Abstractions.Components;
+using Bakabase.Modules.Preference.Abstractions;
 using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
 using Bakabase.InsideWorld.Business.Components.Dependency.Abstractions;
 using Bakabase.InsideWorld.Models.Configs;
@@ -216,6 +217,7 @@ namespace Bakabase.Service.Components
             // Must run here (post-migration) — not via IHostedService, which fires
             // during host start before MigrateDb has executed.
             await serviceProvider.GetRequiredService<IHealthScoreCacheWarmer>().WarmAsync();
+            await serviceProvider.GetRequiredService<IPreferenceCacheWarmer>().WarmAsync();
 
             // Resolved so it exists and has subscribed; it has no other job.
             serviceProvider.GetRequiredService<Components.Collections.CollectionRuleIndexInvalidator>();

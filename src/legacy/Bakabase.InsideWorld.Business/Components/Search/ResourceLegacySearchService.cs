@@ -196,6 +196,8 @@ namespace Bakabase.InsideWorld.Business.Components.Search
                             InternalProperty.Source => r => r.SourceLinks?
                                 .Select(link => ((int)link.Source).ToString()).Distinct().ToList(),
                             InternalProperty.HealthScore => r => r.HealthScore,
+                            InternalProperty.PreferenceScore => r => r.PreferenceScore,
+                            InternalProperty.PreferenceTier => r => r.PreferenceTier.HasValue ? ((int)r.PreferenceTier.Value).ToString() : null,
                             _ => null
                         });
                         context.PropertyValueMap[PropertyPool.Internal] = getValue.Where(x => x.Value != null)

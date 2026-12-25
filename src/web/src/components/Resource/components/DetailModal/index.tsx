@@ -38,6 +38,7 @@ import ResourceProfiles from "./ResourceProfiles";
 import ResourceHierarchy from "./ResourceHierarchy";
 import CustomPropertiesEmptyState from "./CustomPropertiesEmptyState";
 import DetailLikeCount from "./DetailLikeCount";
+import SimilarResourcesSection from "./SimilarResourcesSection";
 
 import AcquisitionPanel from "@/components/Resource/components/AcquisitionPanel";
 import ResourceCover from "@/components/Resource/components/ResourceCover";
@@ -1082,6 +1083,7 @@ const DetailModal = ({ id, initialResource, onRemoved, ...props }: Props) => {
             }
           >
             <MasonryViewer config={effectiveLayout} renderSection={renderSection} />
+            <SimilarResourcesSection resource={resource} />
           </div>
         )
       ) : null}

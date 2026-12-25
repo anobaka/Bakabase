@@ -12,4 +12,5 @@ public interface IPropertyLocalizer
     string PropertyPoolName(PropertyPool  pool);
     string UnavailablePropertyTypeForManuallySettingValue_DueTo_NoPropertyWithReferenceValueType();
     string ResourceSourceName(ResourceSource source);
+    string PreferenceTierName(PreferenceTier tier);
 }

@@ -97,6 +97,10 @@ internal static class PropertyInternals
                     (int) ResourceProperty.IsLiked, PropertyType.Boolean),
                 new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Internal,
                     (int) ResourceProperty.SeenInList, PropertyType.Boolean),
+                new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Internal,
+                    (int) ResourceProperty.PreferenceScore, PropertyType.Number),
+                new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Internal,
+                    (int) ResourceProperty.PreferenceTier, PropertyType.SingleChoice),
                 new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Reserved,
                     (int) ResourceProperty.Rating, PropertyType.Rating),
                 new Bakabase.Abstractions.Models.Domain.Property(PropertyPool.Reserved,
@@ -132,6 +136,8 @@ internal static class PropertyInternals
                 ResourceProperty.LikeCount,
                 ResourceProperty.IsLiked,
                 ResourceProperty.SeenInList,
+                ResourceProperty.PreferenceScore,
+                ResourceProperty.PreferenceTier,
             }.ToDictionary(d => d, d => BuiltinPropertyMap[d]));
 
     /// <summary>

@@ -50,6 +50,7 @@ import enClientPathMapping from "@/locales/en/pages/clientPathMapping.json";
 import enResourceSource from "@/locales/en/pages/resourceSource.json";
 import enDataCard from "@/locales/en/pages/dataCard.json";
 import enHealthScore from "@/locales/en/pages/healthScore.json";
+import enPreference from "@/locales/en/pages/preference.json";
 import enAvSources from "@/locales/en/pages/avSources.json";
 import enSubscription from "@/locales/en/pages/subscription.json";
 import enWorkflow from "@/locales/en/pages/workflow.json";
@@ -151,6 +152,7 @@ import cnClientPathMapping from "@/locales/cn/pages/clientPathMapping.json";
 import cnResourceSource from "@/locales/cn/pages/resourceSource.json";
 import cnDataCard from "@/locales/cn/pages/dataCard.json";
 import cnHealthScore from "@/locales/cn/pages/healthScore.json";
+import cnPreference from "@/locales/cn/pages/preference.json";
 import cnAvSources from "@/locales/cn/pages/avSources.json";
 import cnSubscription from "@/locales/cn/pages/subscription.json";
 import cnWorkflow from "@/locales/cn/pages/workflow.json";
@@ -252,6 +254,7 @@ const enResources = {
   ...enResourceSource,
   ...enDataCard,
   ...enHealthScore,
+  ...enPreference,
   ...enAvSources,
   ...enSubscription,
   ...enWorkflow,
@@ -353,6 +356,7 @@ const cnResources = {
   ...cnResourceSource,
   ...cnDataCard,
   ...cnHealthScore,
+  ...cnPreference,
   ...cnAvSources,
   ...cnSubscription,
   ...cnWorkflow,

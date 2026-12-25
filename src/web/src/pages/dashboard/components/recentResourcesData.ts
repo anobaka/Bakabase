@@ -1,6 +1,7 @@
 import type { BakabaseServiceModelsInputResourceSearchInputModel as ResourceSearch } from "@/sdk/Api";
 
 import {
+  PreferenceTier,
   PropertyPool,
   ResourceProperty,
   ResourceSearchSortableProperty,
@@ -9,7 +10,7 @@ import {
   SearchOperation,
 } from "@/sdk/constants";
 
-export type RecentResourceTab = "added" | "played" | "pinned";
+export type RecentResourceTab = "added" | "played" | "pinned" | "recommended";
 export const RECENT_RESOURCE_LIMIT = 12;
 
 /** The same criteria drive the dashboard preview and the full resource search. */
@@ -25,7 +26,9 @@ export function buildRecentResourceSearch(
         property:
           tab === "played"
             ? ResourceSearchSortableProperty.PlayedAt
-            : ResourceSearchSortableProperty.AddDt,
+            : tab === "recommended"
+              ? ResourceSearchSortableProperty.PreferenceScore
+              : ResourceSearchSortableProperty.AddDt,
         asc: false,
       },
     ],
@@ -39,6 +42,32 @@ export function buildRecentResourceSearch(
                 propertyPool: PropertyPool.Internal,
                 propertyId: ResourceProperty.PlayedAt,
                 operation: SearchOperation.IsNotNull,
+                disabled: false,
+              },
+            ],
+          },
+        }
+      : {}),
+    ...(tab === "recommended"
+      ? {
+          group: {
+            combinator: SearchCombinator.And,
+            disabled: false,
+            filters: [
+              {
+                propertyPool: PropertyPool.Internal,
+                propertyId: ResourceProperty.PlayedAt,
+                operation: SearchOperation.IsNull,
+                disabled: false,
+              },
+              {
+                propertyPool: PropertyPool.Internal,
+                propertyId: ResourceProperty.PreferenceTier,
+                operation: SearchOperation.In,
+                dbValue: JSON.stringify([
+                  String(PreferenceTier.StronglyRecommended),
+                  String(PreferenceTier.Recommended),
+                ]),
                 disabled: false,
               },
             ],

@@ -13,6 +13,7 @@ import {
   AiOutlinePushpin,
   AiOutlineReload,
 } from "react-icons/ai";
+import { LuSparkles } from "react-icons/lu";
 
 import { buildRecentResourceSearch } from "./recentResourcesData";
 import { useRecentResources } from "./useRecentResources";
@@ -44,6 +45,12 @@ const tabs = [
     label: "dashboard.tab.pinned",
     empty: "dashboard.empty.noPinned",
     icon: AiOutlinePushpin,
+  },
+  {
+    key: "recommended",
+    label: "dashboard.tab.recommended",
+    empty: "dashboard.empty.noRecommended",
+    icon: LuSparkles,
   },
 ] as const;
 
@@ -81,14 +88,26 @@ export default function RecentResources({
         <h2 className="text-base font-semibold" id="dashboard-recent-resources">
           {t<string>("dashboard.resources.title")}
         </h2>
-        <Button
-          endContent={<AiOutlineArrowRight className="text-base" />}
-          intent="ghost"
-          size="sm"
-          onPress={viewAll}
-        >
-          {t<string>("dashboard.action.viewAll")}
-        </Button>
+        <div className="flex items-center gap-1">
+          {activeTab === "recommended" && (
+            <Button
+              intent="ghost"
+              size="sm"
+              startContent={<AiOutlineReload className="text-sm" />}
+              onPress={retry}
+            >
+              {t<string>("dashboard.action.shuffle")}
+            </Button>
+          )}
+          <Button
+            endContent={<AiOutlineArrowRight className="text-base" />}
+            intent="ghost"
+            size="sm"
+            onPress={viewAll}
+          >
+            {t<string>("dashboard.action.viewAll")}
+          </Button>
+        </div>
       </div>
       {failedSources.length > 0 && (
         <div className="mb-2 flex items-center gap-2 text-xs text-warning-700" role="status">

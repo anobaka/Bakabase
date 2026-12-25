@@ -27,6 +27,7 @@
 		<ProjectReference Include="..\..\modules\Bakabase.Modules.Presets\Bakabase.Modules.Presets.csproj" />
 		<ProjectReference Include="..\..\modules\Bakabase.Modules.BulkModification\Bakabase.Modules.BulkModification.csproj" />
 		<ProjectReference Include="..\..\modules\Bakabase.Modules.HealthScore\Bakabase.Modules.HealthScore.csproj" />
+		<ProjectReference Include="..\..\modules\Bakabase.Modules.Preference\Bakabase.Modules.Preference.csproj" />
 		<ProjectReference Include="..\..\modules\Bakabase.Modules.Notification\Bakabase.Modules.Notification.csproj" />
 		<ProjectReference Include="..\..\modules\Bakabase.Modules.Subscription\Bakabase.Modules.Subscription.csproj" />
 		<ProjectReference Include="..\..\modules\Bakabase.Modules.Text\Bakabase.Modules.Text.csproj" />

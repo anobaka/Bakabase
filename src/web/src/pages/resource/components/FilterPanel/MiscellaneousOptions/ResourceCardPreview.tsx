@@ -10,6 +10,8 @@ import previewImage from "./resource-card-preview.jpg";
 import "@/components/Resource/index.css";
 import { Button, Chip, SegmentedControl } from "@/components/bakaui-next";
 import HealthScoreBadge from "@/components/HealthScoreBadge";
+import PreferenceBadge from "@/components/PreferenceBadge";
+import { PreferenceTier } from "@/sdk/constants";
 import { CoverLikeCountBadge, CoverLikeIcon } from "@/components/Resource/components/CoverEngagement";
 import ListAppearanceIndicator from "@/components/Resource/components/ListAppearanceIndicator";
 import NameCover from "@/components/Resource/components/ResourceCover/components/NameCover";
@@ -70,6 +72,11 @@ export default function ResourceCardPreview({
               {!options?.hideHealthScore && (
                 <span title={t<string>("healthScore.label.scoreTip", { score: 92 })}>
                   <HealthScoreBadge score={92} />
+                </span>
+              )}
+              {!options?.hidePreferenceBadge && (
+                <span>
+                  <PreferenceBadge mode="tier" tier={PreferenceTier.StronglyRecommended} />
                 </span>
               )}
               {!options?.hideCoverRating && (

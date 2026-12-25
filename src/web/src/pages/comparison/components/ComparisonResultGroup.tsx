@@ -9,6 +9,8 @@ import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContext
 import ResourceDetailModal from "@/components/Resource/components/DetailModal";
 import ResourceContextMenu from "@/components/Resource/components/ContextMenu";
 import ResourceCover from "@/components/Resource/components/ResourceCover";
+import HealthScoreBadge from "@/components/HealthScoreBadge";
+import PreferenceBadge from "@/components/PreferenceBadge";
 import PlayControl, { type PlayControlRef } from "@/components/Resource/components/PlayControl";
 import { ResourceCardPlaybackButton } from "@/components/Resource/components/PlayControl/PlaybackButtons";
 import ComparisonNetworkGraph from "./ComparisonNetworkGraph";
@@ -225,13 +227,31 @@ export default function ComparisonResultGroup({
                     {titleOf(id)}
                   </Button>
                   {item?.path && <span title={item.path}>{item.path}</span>}
-                  <small>
-                    {size == null ? t("comparison.review.sizeUnknown") : humanFileSize(size)}
-                    {member?.preferenceScore != null &&
-                      " · " +
-                        t("comparison.review.preferenceScore", {
-                          score: +member.preferenceScore.toFixed(1),
-                        })}
+                  <small className="flex flex-wrap items-center gap-1.5">
+                    <span>
+                      {size == null ? t("comparison.review.sizeUnknown") : humanFileSize(size)}
+                      {member?.preferenceScore != null &&
+                        " · " +
+                          t("comparison.review.preferenceScore", {
+                            score: +member.preferenceScore.toFixed(1),
+                          })}
+                    </span>
+                    {item?.healthScore != null && (
+                      <HealthScoreBadge score={item.healthScore} size="sm" />
+                    )}
+                    {item?.preferenceTier != null && (
+                      <PreferenceBadge
+                        dismissed={item.preferenceDismissed}
+                        mode="precise"
+                        score={item.preferenceScore}
+                        showLow
+                        size="sm"
+                        tier={item.preferenceTier}
+                      />
+                    )}
+                    {item?.preferenceInnerDivergence && (
+                      <span className="text-warning">{t("preference.badge.innerDivergence")}</span>
+                    )}
                   </small>
                 </div>
                 <div className="comparison-row-decisions">

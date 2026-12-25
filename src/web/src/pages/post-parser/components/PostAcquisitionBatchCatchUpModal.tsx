@@ -9,7 +9,9 @@ import { AiOutlineInfoCircle } from "react-icons/ai";
 import { Button, Checkbox, Modal, Pagination, Spinner } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import ExternalLink from "@/components/ExternalLink";
+import PreferenceBadge from "@/components/PreferenceBadge";
 import BApi from "@/sdk/BApi";
+import { PreferenceTier } from "@/sdk/constants";
 import TaskFilterScopeSummary from "./TaskFilterScopeSummary";
 import Tooltip from "./PostParserTooltip";
 import { catchUpSelectionKey, isValidCatchUpPreview, isValidCatchUpResult } from "../batchCatchUp";
@@ -49,6 +51,10 @@ export default function PostAcquisitionBatchCatchUpModal({
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [filter, setFilter] = useState<Status | "all">("all");
   const [page, setPage] = useState(1);
+  const [prefRatings, setPrefRatings] = useState<
+    Record<number, { score: number; tier: PreferenceTier; recommended: boolean }>
+  >({});
+  const [evaluatingPref, setEvaluatingPref] = useState(false);
   const frozenTaskIds = useRef<number[]>();
   const lastSnapshot = useRef<CatchUpPreview>();
   const attempted = useRef(new Set<string>());
@@ -365,7 +371,49 @@ export default function PostAcquisitionBatchCatchUpModal({
               >
                 {label("selectAll", { count: selectable.length })}
               </Checkbox>
-              <span className="text-default-500">{label("snapshot")}</span>
+              <div className="flex items-center gap-2">
+                <Button
+                  color="primary"
+                  isDisabled={busy || !selectable.length}
+                  isLoading={evaluatingPref}
+                  size="sm"
+                  variant="flat"
+                  onPress={async () => {
+                    setEvaluatingPref(true);
+                    try {
+                      const resp = await BApi.preference.evaluatePreferenceBatch({
+                        targetTier: PreferenceTier.Recommended,
+                        candidates: selectable.map((it) => ({
+                          key: String(it.taskId),
+                          title: it.title ?? "",
+                        })),
+                      });
+                      const map: Record<
+                        number,
+                        { score: number; tier: PreferenceTier; recommended: boolean }
+                      > = {};
+                      const nextSel = new Set<number>();
+                      for (const r of resp.data?.results ?? []) {
+                        const tid = Number(r.key);
+                        if (!Number.isFinite(tid)) continue;
+                        map[tid] = {
+                          score: r.score ?? 50,
+                          tier: (r.tier as PreferenceTier) ?? PreferenceTier.Recommended,
+                          recommended: !!r.recommended,
+                        };
+                        if (r.recommended) nextSel.add(tid);
+                      }
+                      setPrefRatings(map);
+                      changeSelection(nextSel);
+                    } finally {
+                      setEvaluatingPref(false);
+                    }
+                  }}
+                >
+                  {t("preference.action.selectRecommended")}
+                </Button>
+                <span className="text-default-500">{label("snapshot")}</span>
+              </div>
             </div>
           )}
           {!shown.length ? (
@@ -405,6 +453,17 @@ export default function PostAcquisitionBatchCatchUpModal({
                         <p className="break-words">
                           #{item.taskId} {item.title}
                         </p>
+                      )}
+                      {prefRatings[item.taskId] && (
+                        <div className="pt-0.5">
+                          <PreferenceBadge
+                            mode="precise"
+                            score={prefRatings[item.taskId].score}
+                            showLow
+                            size="sm"
+                            tier={prefRatings[item.taskId].tier}
+                          />
+                        </div>
                       )}
                       {status === "rejected" && (
                         <p className="text-xs text-warning">

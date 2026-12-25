@@ -2,6 +2,7 @@ import type { ManagementSource } from "@/features/management/api";
 import type {
   DataOrigin,
   DataStatus,
+  PreferenceTier,
   PropertyType,
   PropertyValueScope,
   ResourceDataType,
@@ -231,6 +232,11 @@ export type Resource = {
   seenInList?: boolean;
   /** Aggregated health score; null when no profile has scored this resource. */
   healthScore?: number;
+  /** Aggregated preference score (0..100) and calibrated recommendation tier. */
+  preferenceScore?: number;
+  preferenceTier?: PreferenceTier;
+  preferenceDismissed?: boolean;
+  preferenceInnerDivergence?: boolean;
   dataStates?: ResourceDataState[];
 
   /** Final resolved cover paths, populated by backend using priority-based selection */

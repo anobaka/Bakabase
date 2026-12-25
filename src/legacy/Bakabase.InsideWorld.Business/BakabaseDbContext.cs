@@ -11,6 +11,8 @@ using Bakabase.Modules.BulkModification.Models.Db;
 using Bakabase.Modules.Comparison.Components;
 using Bakabase.Modules.HealthScore.Components;
 using Bakabase.Modules.HealthScore.Models.Db;
+using Bakabase.Modules.Preference.Abstractions;
+using Bakabase.Modules.Preference.Models.Db;
 using Bakabase.Modules.AI.Models.Db;
 using Bakabase.Modules.Comparison.Models.Db;
 using Bakabase.Modules.DataCard.Abstractions.Models.Db;
@@ -27,7 +29,7 @@ using ReservedPropertyValue = Bakabase.Abstractions.Models.Db.ReservedPropertyVa
 
 namespace Bakabase.InsideWorld.Business
 {
-    public class BakabaseDbContext : DbContext, IBulkModificationDbContext, IComparisonDbContext, IHealthScoreDbContext
+    public class BakabaseDbContext : DbContext, IBulkModificationDbContext, IComparisonDbContext, IHealthScoreDbContext, IPreferenceDbContext
     {
         /// <summary>
         /// Dormant: only <c>TextSystemMigrator</c> still reads it, to copy the rows into
@@ -63,6 +65,12 @@ namespace Bakabase.InsideWorld.Business
         // HealthScore module tables
         public DbSet<HealthScoreProfileDbModel> HealthScoreProfiles { get; set; }
         public DbSet<ResourceHealthScoreDbModel> ResourceHealthScores { get; set; }
+
+        // Preference module tables
+        public DbSet<PreferenceProfileDbModel> PreferenceProfiles { get; set; }
+        public DbSet<ResourcePreferenceScoreDbModel> ResourcePreferenceScores { get; set; }
+        public DbSet<ResourcePreferenceFeatureCacheDbModel> ResourcePreferenceFeatureCaches { get; set; }
+        public DbSet<PreferenceFeedbackDbModel> PreferenceFeedbacks { get; set; }
 
         public DbSet<CustomPropertyDbModel> CustomProperties { get; set; }
         public DbSet<CustomPropertyValueDbModel> CustomPropertyValues { get; set; }
@@ -403,6 +411,22 @@ namespace Bakabase.InsideWorld.Business
                 t.HasKey(x => new { x.ResourceId, x.ProfileId });
                 t.HasIndex(x => new { x.ProfileId, x.ProfileHash });
                 t.HasIndex(x => x.ResourceId);
+            });
+
+            // Preference module tables
+            modelBuilder.Entity<PreferenceProfileDbModel>(t => { });
+            modelBuilder.Entity<ResourcePreferenceScoreDbModel>(t =>
+            {
+                t.HasKey(x => new { x.ResourceId, x.ProfileId });
+                t.HasIndex(x => x.ProfileId);
+                t.HasIndex(x => x.ResourceId);
+            });
+            modelBuilder.Entity<ResourcePreferenceFeatureCacheDbModel>(t => { });
+            modelBuilder.Entity<PreferenceFeedbackDbModel>(t =>
+            {
+                t.HasIndex(x => x.ResourceId);
+                t.HasIndex(x => x.ExternalTargetKey);
+                t.HasIndex(x => x.CreatedAt);
             });
 
             modelBuilder.Entity<PlayHistoryDbModel>(a =>

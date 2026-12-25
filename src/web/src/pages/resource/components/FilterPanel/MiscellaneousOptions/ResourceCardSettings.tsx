@@ -224,6 +224,8 @@ export default function ResourceCardSettings({ onClose }: { onClose?: () => void
                 onChange={enabled => void patch({ hideResourceBorder: !enabled })} />
               <Toggle label={t<string>("resource.settings.card.health")} selected={!options?.hideHealthScore}
                 onChange={enabled => void patch({ hideHealthScore: !enabled })} />
+              <Toggle label={t<string>("resource.settings.card.preference")} selected={!options?.hidePreferenceBadge}
+                onChange={enabled => void patch({ hidePreferenceBadge: !enabled })} />
               <Toggle label={t<string>("resource.label.resourceId")} selected={!!options?.displayResourceId}
                 onChange={enabled => void patch({ displayResourceId: enabled })} />
             </MoreOptions>

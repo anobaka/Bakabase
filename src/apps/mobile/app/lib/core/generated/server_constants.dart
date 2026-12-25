@@ -44,6 +44,8 @@ abstract final class InternalProperty {
   static const int likeCount = 33;
   static const int isLiked = 34;
   static const int seenInList = 35;
+  static const int preferenceScore = 36;
+  static const int preferenceTier = 37;
 }
 
 abstract final class ReservedProperty {
@@ -121,6 +123,7 @@ abstract final class ResourceSearchSortableProperty {
   static const int playedAt = 11;
   static const int healthScore = 12;
   static const int likeCount = 13;
+  static const int preferenceScore = 14;
 }
 
 abstract final class RemoteAccessMode {

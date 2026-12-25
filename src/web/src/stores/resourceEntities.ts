@@ -79,6 +79,10 @@ const PARTIAL_PRESERVED_FIELDS: ReadonlyArray<keyof Resource> = [
   "sourceLinks",
   "parent",
   "healthScore",
+  "preferenceScore",
+  "preferenceTier",
+  "preferenceDismissed",
+  "preferenceInnerDivergence",
   "hasChildren",
 ];
 

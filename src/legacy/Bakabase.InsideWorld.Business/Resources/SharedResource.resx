@@ -630,6 +630,12 @@ Downloads: https://www.ffmpeg.org/</value>
   <data name="BTask_Description_HealthScoring" xml:space="preserve">
     <value>Evaluate enabled scoring profiles against matching resources and persist their scores.</value>
   </data>
+  <data name="BTask_Name_PreferenceScoring" xml:space="preserve">
+    <value>Update resource preference recommendations</value>
+  </data>
+  <data name="BTask_Description_PreferenceScoring" xml:space="preserve">
+    <value>Extract visual and metadata features for new resources and refresh recommendation tiers across enabled preference profiles.</value>
+  </data>
   <data name="SearchIndex_LoadingResources" xml:space="preserve">
     <value>Loading resources...</value>
   </data>

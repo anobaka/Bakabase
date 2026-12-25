@@ -45,6 +45,7 @@ using Bakabase.Modules.AI.Extensions;
 using Bakabase.Modules.Alias.Extensions;
 using Bakabase.Modules.BulkModification.Extensions;
 using Bakabase.Modules.HealthScore.Extensions;
+using Bakabase.Modules.Preference.Extensions;
 using Bakabase.Modules.Notification.Abstractions.Components;
 using Bakabase.Modules.Notification.Extensions;
 using Bakabase.Modules.Player.Extensions;
@@ -180,6 +181,7 @@ namespace Bakabase.Service.Extensions
             services.AddComparison<BakabaseDbContext>();
             services.AddDataCard<BakabaseDbContext>();
             services.AddHealthScore<BakabaseDbContext>();
+            services.AddPreference<BakabaseDbContext>();
             services.AddNotification<BakabaseDbContext>();
             services.AddSingleton<INotificationPusher, NotificationPusher>();
             services.AddSubscription<BakabaseDbContext>();

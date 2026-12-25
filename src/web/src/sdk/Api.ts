@@ -896,6 +896,12 @@ export interface BakabaseAbstractionsModelsDomainResource {
   seenInList: boolean;
   /** @format double */
   healthScore?: number;
+  /** @format double */
+  preferenceScore?: number;
+  /** [1: Low, 2: Maybe, 3: Recommended, 4: StronglyRecommended] */
+  preferenceTier?: BakabaseInsideWorldModelsConstantsPreferenceTier;
+  preferenceDismissed: boolean;
+  preferenceInnerDivergence: boolean;
   covers?: string[];
   playableItems?: BakabaseAbstractionsModelsDomainPlayableItem[];
   dataStates?: BakabaseAbstractionsModelsDomainResourceDataState[];
@@ -1413,7 +1419,7 @@ export interface BakabaseAbstractionsModelsInputResourcePropertyValueScopePrefer
 }
 
 export interface BakabaseAbstractionsModelsInputResourceSearchOrderInputModel {
-  /** [1: FileCreateDt, 2: FileModifyDt, 3: Filename, 6: AddDt, 11: PlayedAt, 12: HealthScore, 13: LikeCount] */
+  /** [1: FileCreateDt, 2: FileModifyDt, 3: Filename, 6: AddDt, 11: PlayedAt, 12: HealthScore, 13: LikeCount, 14: PreferenceScore] */
   property: BakabaseInsideWorldModelsConstantsAosResourceSearchSortableProperty;
   asc: boolean;
 }
@@ -3847,6 +3853,7 @@ export interface BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions {
   showAggregateOperations?: boolean;
   hideResourceBorder: boolean;
   hideHealthScore: boolean;
+  hidePreferenceBadge: boolean;
   hideCoverRating: boolean;
   hideCoverLikeButton: boolean;
   hideCoverLikeCount: boolean;
@@ -3894,7 +3901,7 @@ export type BakabaseInsideWorldModelsConstantsAdditionalItemsResourceAdditionalI
 export type BakabaseInsideWorldModelsConstantsAosPasswordSearchOrder = 1 | 2;
 
 /**
- * [1: FileCreateDt, 2: FileModifyDt, 3: Filename, 6: AddDt, 11: PlayedAt, 12: HealthScore, 13: LikeCount]
+ * [1: FileCreateDt, 2: FileModifyDt, 3: Filename, 6: AddDt, 11: PlayedAt, 12: HealthScore, 13: LikeCount, 14: PreferenceScore]
  * @format int32
  */
 export type BakabaseInsideWorldModelsConstantsAosResourceSearchSortableProperty =
@@ -3904,7 +3911,8 @@ export type BakabaseInsideWorldModelsConstantsAosResourceSearchSortableProperty 
   | 6
   | 11
   | 12
-  | 13;
+  | 13
+  | 14;
 
 /**
  * [1: BiliBili, 2: ExHentai, 3: Pixiv, 4: Bangumi, 5: SoulPlus, 6: DLsite, 7: Fanbox, 8: Fantia, 9: Cien, 10: Patreon]
@@ -3951,6 +3959,18 @@ export type BakabaseInsideWorldModelsConstantsMediaType = 1 | 2 | 3 | 4 | 5 | 10
  * @format int32
  */
 export type BakabaseInsideWorldModelsConstantsPlaylistItemType = 1 | 2 | 3 | 4;
+
+/**
+ * [1: Like, -1: Dislike]
+ * @format int32
+ */
+export type BakabaseInsideWorldModelsConstantsPreferenceFeedbackVerdict = 1 | -1;
+
+/**
+ * [1: Low, 2: Maybe, 3: Recommended, 4: StronglyRecommended]
+ * @format int32
+ */
+export type BakabaseInsideWorldModelsConstantsPreferenceTier = 1 | 2 | 3 | 4;
 
 /**
  * [0: Default, 1: Resource]
@@ -7271,6 +7291,193 @@ export interface BakabaseModulesPostParserServicesPostContentEvidenceEquivalence
   canonicalFingerprint: string;
   /** @format date-time */
   createdAt: string;
+}
+
+export interface BakabaseModulesPreferenceModelsInputPreferenceBatchEvaluateInputModel {
+  /** @format int32 */
+  profileId?: number;
+  /** [1: Low, 2: Maybe, 3: Recommended, 4: StronglyRecommended] */
+  targetTier: BakabaseInsideWorldModelsConstantsPreferenceTier;
+  candidates: BakabaseModulesPreferenceModelsInputPreferenceCandidateInputModel[];
+}
+
+export interface BakabaseModulesPreferenceModelsInputPreferenceCandidateInputModel {
+  key: string;
+  title?: string;
+  uploader?: string;
+  coverDataOrPath?: string;
+  tags?: string[];
+  properties?: Record<string, string[]>;
+}
+
+export interface BakabaseModulesPreferenceModelsInputPreferenceFeedbackInputModel {
+  /** @format int32 */
+  resourceId?: number;
+  externalTargetKey?: string;
+  targetTitle?: string;
+  /** @format int32 */
+  profileId?: number;
+  /** [1: Like, -1: Dislike] */
+  verdict: BakabaseInsideWorldModelsConstantsPreferenceFeedbackVerdict;
+  ignoreCoverStyle: boolean;
+  uploader?: string;
+  tags?: string[];
+  properties?: Record<string, string[]>;
+  coverDataOrPath?: string;
+}
+
+export interface BakabaseModulesPreferenceModelsInputPreferenceProfilePatchInputModel {
+  name?: string;
+  enabled?: boolean;
+  /** @format int32 */
+  priority?: number;
+  updateMembershipFilter: boolean;
+  membershipFilter?: BakabaseModulesSearchModelsDbResourceSearchFilterGroupDbModel;
+  ignoredProperties?: string[];
+  enableInnerPageSampling?: boolean;
+  anchors?: BakabaseModulesPreferenceModelsPreferenceAnchorEntry[];
+}
+
+export interface BakabaseModulesPreferenceModelsInputPreferenceRevokeTargetInputModel {
+  /** @format int32 */
+  resourceId?: number;
+  externalTargetKey?: string;
+}
+
+export interface BakabaseModulesPreferenceModelsPreferenceAnchorEntry {
+  key: string;
+  displayLabel: string;
+  kind: string;
+  alwaysRecommend: boolean;
+  /** @format int32 */
+  positiveCount: number;
+  /** @format int32 */
+  negativeCount: number;
+  isManual: boolean;
+}
+
+export interface BakabaseModulesPreferenceModelsPreferenceReasonItem {
+  code: string;
+  label: string;
+  /** @format double */
+  delta: number;
+  kind: string;
+}
+
+export interface BakabaseModulesPreferenceModelsPreferenceThresholds {
+  /** @format double */
+  stronglyRecommended: number;
+  /** @format double */
+  recommended: number;
+  /** @format double */
+  maybe: number;
+}
+
+export interface BakabaseModulesPreferenceModelsViewPreferenceBatchEvaluateResponseViewModel {
+  /** @format int32 */
+  profileId?: number;
+  profileName?: string;
+  thresholds: BakabaseModulesPreferenceModelsPreferenceThresholds;
+  /** @format double */
+  activeThreshold: number;
+  /** @format int32 */
+  recommendedCount: number;
+  /** @format int32 */
+  borderlineCount: number;
+  results: BakabaseModulesPreferenceModelsViewPreferenceCandidateResultViewModel[];
+}
+
+export interface BakabaseModulesPreferenceModelsViewPreferenceCandidateResultViewModel {
+  key: string;
+  /** @format double */
+  score: number;
+  /** [1: Low, 2: Maybe, 3: Recommended, 4: StronglyRecommended] */
+  tier: BakabaseInsideWorldModelsConstantsPreferenceTier;
+  /** @format double */
+  threshold: number;
+  /** @format double */
+  marginToThreshold: number;
+  recommended: boolean;
+  borderline: boolean;
+  liked: boolean;
+  dismissed: boolean;
+  reasons: BakabaseModulesPreferenceModelsPreferenceReasonItem[];
+}
+
+export interface BakabaseModulesPreferenceModelsViewPreferenceFeedbackViewModel {
+  /** @format int32 */
+  id: number;
+  /** @format int32 */
+  profileId?: number;
+  /** @format int32 */
+  resourceId?: number;
+  externalTargetKey?: string;
+  targetTitle?: string;
+  /** [1: Like, -1: Dislike] */
+  verdict: BakabaseInsideWorldModelsConstantsPreferenceFeedbackVerdict;
+  ignoreCoverStyle: boolean;
+  revoked: boolean;
+  /** @format date-time */
+  createdAt: string;
+  /** @format date-time */
+  revokedAt?: string;
+}
+
+export interface BakabaseModulesPreferenceModelsViewPreferenceProfileViewModel {
+  /** @format int32 */
+  id: number;
+  name: string;
+  enabled: boolean;
+  /** @format int32 */
+  priority: number;
+  membershipFilter?: BakabaseModulesSearchModelsDbResourceSearchFilterGroupDbModel;
+  ignoredProperties: string[];
+  enableInnerPageSampling: boolean;
+  anchors: BakabaseModulesPreferenceModelsPreferenceAnchorEntry[];
+  thresholds: BakabaseModulesPreferenceModelsPreferenceThresholds;
+  /** @format int32 */
+  positiveSampleCount: number;
+  /** @format int32 */
+  negativeSampleCount: number;
+  /** @format int32 */
+  lastMatchedResourceCount?: number;
+  /** @format date-time */
+  createdAt: string;
+  /** @format date-time */
+  updatedAt?: string;
+}
+
+export interface BakabaseModulesPreferenceModelsViewResourcePreferenceDiagnosisViewModel {
+  /** @format int32 */
+  profileId: number;
+  profileName: string;
+  profileEnabled: boolean;
+  /** @format int32 */
+  priority: number;
+  /** @format double */
+  score: number;
+  /** [1: Low, 2: Maybe, 3: Recommended, 4: StronglyRecommended] */
+  tier: BakabaseInsideWorldModelsConstantsPreferenceTier;
+  innerDivergence: boolean;
+  thresholds: BakabaseModulesPreferenceModelsPreferenceThresholds;
+  /** [1: Like, -1: Dislike] */
+  feedbackVerdict?: BakabaseInsideWorldModelsConstantsPreferenceFeedbackVerdict;
+  ignoreCoverStyle: boolean;
+  reasons: BakabaseModulesPreferenceModelsPreferenceReasonItem[];
+  /** @format date-time */
+  evaluatedAt: string;
+}
+
+export interface BakabaseModulesPreferenceModelsViewSimilarResourceItemViewModel {
+  /** @format int32 */
+  resourceId: number;
+  /** @format double */
+  preferenceScore?: number;
+  /** [1: Low, 2: Maybe, 3: Recommended, 4: StronglyRecommended] */
+  preferenceTier?: BakabaseInsideWorldModelsConstantsPreferenceTier;
+  /** @format double */
+  similarity: number;
+  relationHint: string;
 }
 
 /**
@@ -13450,6 +13657,34 @@ export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesPlayer
   data?: BakabaseModulesPlayerAbstractionsModelsDomainBatchPlayCandidate[];
 }
 
+export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesPreferenceModelsViewPreferenceFeedbackViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPreferenceModelsViewPreferenceFeedbackViewModel[];
+}
+
+export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesPreferenceModelsViewPreferenceProfileViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPreferenceModelsViewPreferenceProfileViewModel[];
+}
+
+export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesPreferenceModelsViewResourcePreferenceDiagnosisViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPreferenceModelsViewResourcePreferenceDiagnosisViewModel[];
+}
+
+export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesPreferenceModelsViewSimilarResourceItemViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPreferenceModelsViewSimilarResourceItemViewModel[];
+}
+
 export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesPropertyModelsViewPropertyViewModel {
   /** @format int32 */
   code: number;
@@ -14969,6 +15204,27 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesP
   code: number;
   message?: string;
   data?: BakabaseModulesPlayerAbstractionsModelsDomainDevicePlaybackPreferences;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPreferenceModelsViewPreferenceBatchEvaluateResponseViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPreferenceModelsViewPreferenceBatchEvaluateResponseViewModel;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPreferenceModelsViewPreferenceFeedbackViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPreferenceModelsViewPreferenceFeedbackViewModel;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPreferenceModelsViewPreferenceProfileViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPreferenceModelsViewPreferenceProfileViewModel;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPresetsAbstractionsModelsMediaLibraryTemplatePresetDataPool {
@@ -42925,6 +43181,408 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
         format: "json",
         ...params,
       }),
+  };
+  preference = {
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name GetAllPreferenceProfiles
+     * @request GET:/preference/profiles
+     */
+    getAllPreferenceProfiles: (params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsListResponse1BakabaseModulesPreferenceModelsViewPreferenceProfileViewModel,
+        any
+      >({
+        path: `/preference/profiles`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getAllPreferenceProfiles
+     * @name getAllPreferenceProfilesUrl
+     */
+    getAllPreferenceProfilesUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/preference/profiles`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name AddPreferenceProfile
+     * @request POST:/preference/profiles
+     */
+    addPreferenceProfile: (params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPreferenceModelsViewPreferenceProfileViewModel,
+        any
+      >({
+        path: `/preference/profiles`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for addPreferenceProfile
+     * @name addPreferenceProfileUrl
+     */
+    addPreferenceProfileUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/preference/profiles`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name GetPreferenceProfile
+     * @request GET:/preference/profiles/{id}
+     */
+    getPreferenceProfile: (id: number, params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPreferenceModelsViewPreferenceProfileViewModel,
+        any
+      >({
+        path: `/preference/profiles/${id}`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name PatchPreferenceProfile
+     * @request PATCH:/preference/profiles/{id}
+     */
+    patchPreferenceProfile: (
+      id: number,
+      data: BakabaseModulesPreferenceModelsInputPreferenceProfilePatchInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/preference/profiles/${id}`,
+        method: "PATCH",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name DeletePreferenceProfile
+     * @request DELETE:/preference/profiles/{id}
+     */
+    deletePreferenceProfile: (id: number, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/preference/profiles/${id}`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name DuplicatePreferenceProfile
+     * @request POST:/preference/profiles/{id}/duplicate
+     */
+    duplicatePreferenceProfile: (id: number, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/preference/profiles/${id}/duplicate`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name ClearAllPreferenceCaches
+     * @request POST:/preference/clear-all-caches
+     */
+    clearAllPreferenceCaches: (params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/preference/clear-all-caches`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for clearAllPreferenceCaches
+     * @name clearAllPreferenceCachesUrl
+     */
+    clearAllPreferenceCachesUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/preference/clear-all-caches`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name RunPreferenceScoringNow
+     * @request POST:/preference/run
+     */
+    runPreferenceScoringNow: (params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/preference/run`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for runPreferenceScoringNow
+     * @name runPreferenceScoringNowUrl
+     */
+    runPreferenceScoringNowUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/preference/run`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name GetPreferenceDiagnosisForResource
+     * @request GET:/preference/resource/{resourceId}/diagnosis
+     */
+    getPreferenceDiagnosisForResource: (resourceId: number, params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsListResponse1BakabaseModulesPreferenceModelsViewResourcePreferenceDiagnosisViewModel,
+        any
+      >({
+        path: `/preference/resource/${resourceId}/diagnosis`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name GetSimilarResourcesForResource
+     * @request GET:/preference/resource/{resourceId}/similar
+     */
+    getSimilarResourcesForResource: (
+      resourceId: number,
+      query?: {
+        /**
+         * @format int32
+         * @default 12
+         */
+        count?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsListResponse1BakabaseModulesPreferenceModelsViewSimilarResourceItemViewModel,
+        any
+      >({
+        path: `/preference/resource/${resourceId}/similar`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name RecordPreferenceFeedback
+     * @request POST:/preference/feedback
+     */
+    recordPreferenceFeedback: (
+      data: BakabaseModulesPreferenceModelsInputPreferenceFeedbackInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPreferenceModelsViewPreferenceFeedbackViewModel,
+        any
+      >({
+        path: `/preference/feedback`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for recordPreferenceFeedback
+     * @name recordPreferenceFeedbackUrl
+     */
+    recordPreferenceFeedbackUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/preference/feedback`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name RevokePreferenceFeedbackById
+     * @request POST:/preference/feedback/{feedbackId}/revoke
+     */
+    revokePreferenceFeedbackById: (feedbackId: number, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/preference/feedback/${feedbackId}/revoke`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name RevokePreferenceFeedbackByTarget
+     * @request POST:/preference/feedback/revoke-target
+     */
+    revokePreferenceFeedbackByTarget: (
+      data: BakabaseModulesPreferenceModelsInputPreferenceRevokeTargetInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/preference/feedback/revoke-target`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for revokePreferenceFeedbackByTarget
+     * @name revokePreferenceFeedbackByTargetUrl
+     */
+    revokePreferenceFeedbackByTargetUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/preference/feedback/revoke-target`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name GetRecentPreferenceFeedbacks
+     * @request GET:/preference/feedbacks
+     */
+    getRecentPreferenceFeedbacks: (
+      query?: {
+        /**
+         * @format int32
+         * @default 50
+         */
+        limit?: number;
+        /** @default false */
+        includeRevoked?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsListResponse1BakabaseModulesPreferenceModelsViewPreferenceFeedbackViewModel,
+        any
+      >({
+        path: `/preference/feedbacks`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getRecentPreferenceFeedbacks
+     * @name getRecentPreferenceFeedbacksUrl
+     */
+    getRecentPreferenceFeedbacksUrl: (query?: {
+        /**
+         * @format int32
+         * @default 50
+         */
+        limit?: number;
+        /** @default false */
+        includeRevoked?: boolean;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/preference/feedbacks`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Preference
+     * @name EvaluatePreferenceBatch
+     * @request POST:/preference/evaluate-batch
+     */
+    evaluatePreferenceBatch: (
+      data: BakabaseModulesPreferenceModelsInputPreferenceBatchEvaluateInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPreferenceModelsViewPreferenceBatchEvaluateResponseViewModel,
+        any
+      >({
+        path: `/preference/evaluate-batch`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for evaluatePreferenceBatch
+     * @name evaluatePreferenceBatchUrl
+     */
+    evaluatePreferenceBatchUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/preference/evaluate-batch`;
+
+      return baseUrl + path;
+    },
   };
   processingPlans = {
     /**

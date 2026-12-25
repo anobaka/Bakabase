@@ -10217,6 +10217,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/preference/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAllPreferenceProfiles"];
+        put?: never;
+        post: operations["AddPreferenceProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preference/profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPreferenceProfile"];
+        put?: never;
+        post?: never;
+        delete: operations["DeletePreferenceProfile"];
+        options?: never;
+        head?: never;
+        patch: operations["PatchPreferenceProfile"];
+        trace?: never;
+    };
+    "/preference/profiles/{id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DuplicatePreferenceProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preference/clear-all-caches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ClearAllPreferenceCaches"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preference/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RunPreferenceScoringNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preference/resource/{resourceId}/diagnosis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPreferenceDiagnosisForResource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preference/resource/{resourceId}/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSimilarResourcesForResource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preference/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordPreferenceFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preference/feedback/{feedbackId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RevokePreferenceFeedbackById"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preference/feedback/revoke-target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RevokePreferenceFeedbackByTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preference/feedbacks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetRecentPreferenceFeedbacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preference/evaluate-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["EvaluatePreferenceBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/processing-plans/source/query": {
         parameters: {
             query?: never;
@@ -14446,6 +14638,11 @@ export interface components {
             seenInList: boolean;
             /** Format: double */
             healthScore?: number;
+            /** Format: double */
+            preferenceScore?: number;
+            preferenceTier?: components["schemas"]["Bakabase.InsideWorld.Models.Constants.PreferenceTier"];
+            preferenceDismissed: boolean;
+            preferenceInnerDivergence: boolean;
             covers?: string[];
             playableItems?: components["schemas"]["Bakabase.Abstractions.Models.Domain.PlayableItem"][];
             dataStates?: components["schemas"]["Bakabase.Abstractions.Models.Domain.ResourceDataState"][];
@@ -16967,6 +17164,7 @@ export interface components {
             showAggregateOperations?: boolean;
             hideResourceBorder: boolean;
             hideHealthScore: boolean;
+            hidePreferenceBadge: boolean;
             hideCoverRating: boolean;
             hideCoverLikeButton: boolean;
             hideCoverLikeCount: boolean;
@@ -17005,10 +17203,10 @@ export interface components {
         "Bakabase.InsideWorld.Models.Constants.Aos.PasswordSearchOrder": 1 | 2;
         /**
          * Format: int32
-         * @description [1: FileCreateDt, 2: FileModifyDt, 3: Filename, 6: AddDt, 11: PlayedAt, 12: HealthScore, 13: LikeCount]
+         * @description [1: FileCreateDt, 2: FileModifyDt, 3: Filename, 6: AddDt, 11: PlayedAt, 12: HealthScore, 13: LikeCount, 14: PreferenceScore]
          * @enum {integer}
          */
-        "Bakabase.InsideWorld.Models.Constants.Aos.ResourceSearchSortableProperty": 1 | 2 | 3 | 6 | 11 | 12 | 13;
+        "Bakabase.InsideWorld.Models.Constants.Aos.ResourceSearchSortableProperty": 1 | 2 | 3 | 6 | 11 | 12 | 13 | 14;
         /**
          * Format: int32
          * @description [1: BiliBili, 2: ExHentai, 3: Pixiv, 4: Bangumi, 5: SoulPlus, 6: DLsite, 7: Fanbox, 8: Fantia, 9: Cien, 10: Patreon]
@@ -17045,6 +17243,18 @@ export interface components {
          * @enum {integer}
          */
         "Bakabase.InsideWorld.Models.Constants.PlaylistItemType": 1 | 2 | 3 | 4;
+        /**
+         * Format: int32
+         * @description [1: Like, -1: Dislike]
+         * @enum {integer}
+         */
+        "Bakabase.InsideWorld.Models.Constants.PreferenceFeedbackVerdict": 1 | -1;
+        /**
+         * Format: int32
+         * @description [1: Low, 2: Maybe, 3: Recommended, 4: StronglyRecommended]
+         * @enum {integer}
+         */
+        "Bakabase.InsideWorld.Models.Constants.PreferenceTier": 1 | 2 | 3 | 4;
         /**
          * Format: int32
          * @description [0: Default, 1: Resource]
@@ -19833,6 +20043,176 @@ export interface components {
             canonicalFingerprint: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        "Bakabase.Modules.Preference.Models.Input.PreferenceBatchEvaluateInputModel": {
+            /** Format: int32 */
+            profileId?: number;
+            targetTier: components["schemas"]["Bakabase.InsideWorld.Models.Constants.PreferenceTier"];
+            candidates: components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceCandidateInputModel"][];
+        };
+        "Bakabase.Modules.Preference.Models.Input.PreferenceCandidateInputModel": {
+            key: string;
+            title?: string;
+            uploader?: string;
+            coverDataOrPath?: string;
+            tags?: string[];
+            properties?: {
+                [key: string]: string[];
+            };
+        };
+        "Bakabase.Modules.Preference.Models.Input.PreferenceFeedbackInputModel": {
+            /** Format: int32 */
+            resourceId?: number;
+            externalTargetKey?: string;
+            targetTitle?: string;
+            /** Format: int32 */
+            profileId?: number;
+            verdict: components["schemas"]["Bakabase.InsideWorld.Models.Constants.PreferenceFeedbackVerdict"];
+            ignoreCoverStyle: boolean;
+            uploader?: string;
+            tags?: string[];
+            properties?: {
+                [key: string]: string[];
+            };
+            coverDataOrPath?: string;
+        };
+        "Bakabase.Modules.Preference.Models.Input.PreferenceProfilePatchInputModel": {
+            name?: string;
+            enabled?: boolean;
+            /** Format: int32 */
+            priority?: number;
+            updateMembershipFilter: boolean;
+            membershipFilter?: components["schemas"]["Bakabase.Modules.Search.Models.Db.ResourceSearchFilterGroupDbModel"];
+            ignoredProperties?: string[];
+            enableInnerPageSampling?: boolean;
+            anchors?: components["schemas"]["Bakabase.Modules.Preference.Models.PreferenceAnchorEntry"][];
+        };
+        "Bakabase.Modules.Preference.Models.Input.PreferenceRevokeTargetInputModel": {
+            /** Format: int32 */
+            resourceId?: number;
+            externalTargetKey?: string;
+        };
+        "Bakabase.Modules.Preference.Models.PreferenceAnchorEntry": {
+            key: string;
+            displayLabel: string;
+            kind: string;
+            alwaysRecommend: boolean;
+            /** Format: int32 */
+            positiveCount: number;
+            /** Format: int32 */
+            negativeCount: number;
+            isManual: boolean;
+        };
+        "Bakabase.Modules.Preference.Models.PreferenceReasonItem": {
+            code: string;
+            label: string;
+            /** Format: double */
+            delta: number;
+            kind: string;
+        };
+        "Bakabase.Modules.Preference.Models.PreferenceThresholds": {
+            /** Format: double */
+            stronglyRecommended: number;
+            /** Format: double */
+            recommended: number;
+            /** Format: double */
+            maybe: number;
+        };
+        "Bakabase.Modules.Preference.Models.View.PreferenceBatchEvaluateResponseViewModel": {
+            /** Format: int32 */
+            profileId?: number;
+            profileName?: string;
+            thresholds: components["schemas"]["Bakabase.Modules.Preference.Models.PreferenceThresholds"];
+            /** Format: double */
+            activeThreshold: number;
+            /** Format: int32 */
+            recommendedCount: number;
+            /** Format: int32 */
+            borderlineCount: number;
+            results: components["schemas"]["Bakabase.Modules.Preference.Models.View.PreferenceCandidateResultViewModel"][];
+        };
+        "Bakabase.Modules.Preference.Models.View.PreferenceCandidateResultViewModel": {
+            key: string;
+            /** Format: double */
+            score: number;
+            tier: components["schemas"]["Bakabase.InsideWorld.Models.Constants.PreferenceTier"];
+            /** Format: double */
+            threshold: number;
+            /** Format: double */
+            marginToThreshold: number;
+            recommended: boolean;
+            borderline: boolean;
+            liked: boolean;
+            dismissed: boolean;
+            reasons: components["schemas"]["Bakabase.Modules.Preference.Models.PreferenceReasonItem"][];
+        };
+        "Bakabase.Modules.Preference.Models.View.PreferenceFeedbackViewModel": {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            profileId?: number;
+            /** Format: int32 */
+            resourceId?: number;
+            externalTargetKey?: string;
+            targetTitle?: string;
+            verdict: components["schemas"]["Bakabase.InsideWorld.Models.Constants.PreferenceFeedbackVerdict"];
+            ignoreCoverStyle: boolean;
+            revoked: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            revokedAt?: string;
+        };
+        "Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel": {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            enabled: boolean;
+            /** Format: int32 */
+            priority: number;
+            membershipFilter?: components["schemas"]["Bakabase.Modules.Search.Models.Db.ResourceSearchFilterGroupDbModel"];
+            ignoredProperties: string[];
+            enableInnerPageSampling: boolean;
+            anchors: components["schemas"]["Bakabase.Modules.Preference.Models.PreferenceAnchorEntry"][];
+            thresholds: components["schemas"]["Bakabase.Modules.Preference.Models.PreferenceThresholds"];
+            /** Format: int32 */
+            positiveSampleCount: number;
+            /** Format: int32 */
+            negativeSampleCount: number;
+            /** Format: int32 */
+            lastMatchedResourceCount?: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        "Bakabase.Modules.Preference.Models.View.ResourcePreferenceDiagnosisViewModel": {
+            /** Format: int32 */
+            profileId: number;
+            profileName: string;
+            profileEnabled: boolean;
+            /** Format: int32 */
+            priority: number;
+            /** Format: double */
+            score: number;
+            tier: components["schemas"]["Bakabase.InsideWorld.Models.Constants.PreferenceTier"];
+            innerDivergence: boolean;
+            thresholds: components["schemas"]["Bakabase.Modules.Preference.Models.PreferenceThresholds"];
+            feedbackVerdict?: components["schemas"]["Bakabase.InsideWorld.Models.Constants.PreferenceFeedbackVerdict"];
+            ignoreCoverStyle: boolean;
+            reasons: components["schemas"]["Bakabase.Modules.Preference.Models.PreferenceReasonItem"][];
+            /** Format: date-time */
+            evaluatedAt: string;
+        };
+        "Bakabase.Modules.Preference.Models.View.SimilarResourceItemViewModel": {
+            /** Format: int32 */
+            resourceId: number;
+            /** Format: double */
+            preferenceScore?: number;
+            preferenceTier?: components["schemas"]["Bakabase.InsideWorld.Models.Constants.PreferenceTier"];
+            /** Format: double */
+            similarity: number;
+            relationHint: string;
         };
         /**
          * Format: int32
@@ -25089,6 +25469,30 @@ export interface components {
             message?: string;
             data?: components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.BatchPlayCandidate"][];
         };
+        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceFeedbackViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.Preference.Models.View.PreferenceFeedbackViewModel"][];
+        };
+        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel"][];
+        };
+        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.ResourcePreferenceDiagnosisViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.Preference.Models.View.ResourcePreferenceDiagnosisViewModel"][];
+        };
+        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.SimilarResourceItemViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.Preference.Models.View.SimilarResourceItemViewModel"][];
+        };
         "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Property.Models.View.PropertyViewModel]": {
             /** Format: int32 */
             code: number;
@@ -26402,6 +26806,24 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackPreferences"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceBatchEvaluateResponseViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.Preference.Models.View.PreferenceBatchEvaluateResponseViewModel"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceFeedbackViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.Preference.Models.View.PreferenceFeedbackViewModel"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Presets.Abstractions.Models.MediaLibraryTemplatePresetDataPool]": {
             /** Format: int32 */
@@ -47913,6 +48335,383 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Components.PostSources.PostImageDecodeResult]"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Components.PostSources.PostImageDecodeResult]"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Components.PostSources.PostImageDecodeResult]"];
+                };
+            };
+        };
+    };
+    GetAllPreferenceProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel]"];
+                };
+            };
+        };
+    };
+    AddPreferenceProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel]"];
+                };
+            };
+        };
+    };
+    GetPreferenceProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceProfileViewModel]"];
+                };
+            };
+        };
+    };
+    DeletePreferenceProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    PatchPreferenceProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceProfilePatchInputModel"];
+                "application/json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceProfilePatchInputModel"];
+                "text/json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceProfilePatchInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceProfilePatchInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    DuplicatePreferenceProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    ClearAllPreferenceCaches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    RunPreferenceScoringNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    GetPreferenceDiagnosisForResource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resourceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.ResourcePreferenceDiagnosisViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.ResourcePreferenceDiagnosisViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.ResourcePreferenceDiagnosisViewModel]"];
+                };
+            };
+        };
+    };
+    GetSimilarResourcesForResource: {
+        parameters: {
+            query?: {
+                count?: number;
+            };
+            header?: never;
+            path: {
+                resourceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.SimilarResourceItemViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.SimilarResourceItemViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.SimilarResourceItemViewModel]"];
+                };
+            };
+        };
+    };
+    RecordPreferenceFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceFeedbackInputModel"];
+                "application/json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceFeedbackInputModel"];
+                "text/json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceFeedbackInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceFeedbackInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceFeedbackViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceFeedbackViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceFeedbackViewModel]"];
+                };
+            };
+        };
+    };
+    RevokePreferenceFeedbackById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feedbackId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    RevokePreferenceFeedbackByTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceRevokeTargetInputModel"];
+                "application/json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceRevokeTargetInputModel"];
+                "text/json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceRevokeTargetInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceRevokeTargetInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    GetRecentPreferenceFeedbacks: {
+        parameters: {
+            query?: {
+                limit?: number;
+                includeRevoked?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceFeedbackViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceFeedbackViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceFeedbackViewModel]"];
+                };
+            };
+        };
+    };
+    EvaluatePreferenceBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceBatchEvaluateInputModel"];
+                "application/json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceBatchEvaluateInputModel"];
+                "text/json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceBatchEvaluateInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Modules.Preference.Models.Input.PreferenceBatchEvaluateInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceBatchEvaluateResponseViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceBatchEvaluateResponseViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceBatchEvaluateResponseViewModel]"];
                 };
             };
         };

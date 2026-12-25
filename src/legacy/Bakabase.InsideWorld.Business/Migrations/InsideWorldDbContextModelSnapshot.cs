@@ -3776,6 +3776,161 @@ namespace Bakabase.InsideWorld.Business.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("Bakabase.Modules.Preference.Models.Db.PreferenceFeedbackDbModel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalTargetKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IgnoreCoverStyle")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ProfileId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ResourceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Revoked")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SnapshotFeaturesJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TargetTitle")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Verdict")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("ExternalTargetKey");
+
+                    b.HasIndex("ResourceId");
+
+                    b.ToTable("PreferenceFeedbacks");
+                });
+
+            modelBuilder.Entity("Bakabase.Modules.Preference.Models.Db.PreferenceProfileDbModel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AnchorsJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EnableInnerPageSampling")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("IgnoredPropertiesJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MembershipFilterJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ModelSnapshotJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ThresholdsJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PreferenceProfiles");
+                });
+
+            modelBuilder.Entity("Bakabase.Modules.Preference.Models.Db.ResourcePreferenceFeatureCacheDbModel", b =>
+                {
+                    b.Property<int>("ResourceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ContentSignature")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("CoverVectorBlob")
+                        .HasColumnType("BLOB");
+
+                    b.Property<DateTime>("ExtractedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExtractedTokensJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("InnerVectorBlob")
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("ResourceId");
+
+                    b.ToTable("ResourcePreferenceFeatureCaches");
+                });
+
+            modelBuilder.Entity("Bakabase.Modules.Preference.Models.Db.ResourcePreferenceScoreDbModel", b =>
+                {
+                    b.Property<int>("ResourceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ProfileId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("EvaluatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("InnerDivergence")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ModelVersion")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReasonsJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Score")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Tier")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ResourceId", "ProfileId");
+
+                    b.HasIndex("ProfileId");
+
+                    b.HasIndex("ResourceId");
+
+                    b.ToTable("ResourcePreferenceScores");
+                });
+
             modelBuilder.Entity("Bakabase.Modules.Property.Abstractions.Models.Db.CustomPropertyDbModel", b =>
                 {
                     b.Property<int>("Id")
