@@ -4,6 +4,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  formatCountdown,
+  formatElapsedDuration,
+  formatRemainingDuration,
+} from "../hooks/useTaskTimingSimulation";
+
 import { TaskTable } from "./TaskTable";
 
 import { BTaskResourceType, BTaskStatus, BTaskType } from "@/sdk/constants";
@@ -64,40 +70,134 @@ function show(tasks: BTask[]) {
   );
 }
 
-const row = (name: string) => within(screen.getByTitle(name).closest("tr")!);
+const taskItem = (id: string) =>
+  within(document.querySelector(`[data-task-id="${id}"]`) as HTMLElement);
+const pageRow = (name: string) => within(screen.getByTitle(name).closest("tr")!);
 const button = (name: string) => screen.getByRole("button", { name });
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
-afterEach(cleanup);
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
 
-describe("compact background tasks", () => {
-  it("keeps both filters independent, the original counts and task order", () => {
+describe("compact layered background tasks", () => {
+  it("groups focus cards above compact history/scheduled rows and keeps filters independent", () => {
     show([
       task("waiting", BTaskStatus.NotStarted),
-      task("active", BTaskStatus.Running, { percentage: 46, type: BTaskType.CopyFiles }),
+      task("active", BTaskStatus.Running, {
+        percentage: 46,
+        type: BTaskType.CopyFiles,
+        description: "Copying media",
+      }),
       task("done", BTaskStatus.Completed, { percentage: 100 }),
       task("aborted", BTaskStatus.Cancelled),
     ]);
-    expect(screen.getAllByRole("row")[1]).toHaveTextContent("aborted");
-    expect(row("active").getByRole("progressbar")).toHaveAttribute("aria-valuenow", "46");
-    expect(row("active").getByText("backgroundTask.status.running")).toHaveClass("bk-chip");
-    expect(row("done").getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+
+    expect(taskItem("active").getByRole("progressbar")).toHaveAttribute("aria-valuenow", "46");
+    expect(taskItem("active").getByText("backgroundTask.status.running")).toHaveClass("bk-chip");
+    expect(taskItem("active").getByText("Copying media")).toBeInTheDocument();
+    // Completed history renders as a compact row without a progress bar.
+    expect(taskItem("done").queryByRole("progressbar")).toBeNull();
+
     const copy = button("floatingAssistant.taskType.copyFiles");
 
     expect(copy).toHaveClass("bk-btn");
     fireEvent.click(copy);
     expect(copy).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(button("floatingAssistant.status.failed (1)"));
+    fireEvent.click(button("floatingAssistant.status.failed 1"));
     expect(screen.getByText("floatingAssistant.empty.noTasksMatchFilter")).toBeInTheDocument();
     fireEvent.click(button("floatingAssistant.taskType.all"));
     expect(screen.getByTitle("aborted")).toBeInTheDocument();
     expect(screen.queryByTitle("active")).not.toBeInTheDocument();
-    fireEvent.click(button("floatingAssistant.status.pending (1)"));
+    fireEvent.click(button("floatingAssistant.filter.active 2"));
+    expect(screen.getByTitle("active")).toBeInTheDocument();
     expect(screen.getByTitle("waiting")).toBeInTheDocument();
-    fireEvent.click(button("common.label.all (4)"));
-    expect(screen.getAllByRole("progressbar")).toHaveLength(4);
+    fireEvent.click(button("common.label.all 4"));
+    expect(screen.getByTitle("done")).toBeInTheDocument();
+  });
+
+  it("auto-collapses 7+ scheduled persistent tasks when active cards exist and expands on demand", () => {
+    const persistentTasks = Array.from({ length: 10 }, (_, idx) =>
+      task(`sched-${idx}`, BTaskStatus.NotStarted, {
+        isPersistent: true,
+        description: `Scheduled description ${idx}`,
+        nextTimeStartAt: `2026-12-31T08:${String(10 + idx).padStart(2, "0")}:00`,
+      }),
+    );
+
+    show([
+      task("live-job", BTaskStatus.Running, { percentage: 35, process: "Scanning files" }),
+      ...persistentTasks,
+    ]);
+
+    // Active focus card is visible while the 10 scheduled rows start collapsed.
+    expect(screen.getByTitle("live-job")).toBeInTheDocument();
+    expect(screen.queryByTitle("sched-0")).toBeNull();
+
+    // Expanding the scheduled section reveals all 10 compact rows.
+    const toggle = screen.getByRole("button", { name: /floatingAssistant\.section\.scheduled/ });
+
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTitle("sched-0")).toBeInTheDocument();
+    expect(screen.getByTitle("sched-9")).toBeInTheDocument();
+
+    // Clicking a compact row expands its inline description.
+    expect(screen.queryByText("Scheduled description 0")).toBeNull();
+    fireEvent.click(screen.getByTitle("sched-0"));
+    expect(screen.getByText("Scheduled description 0")).toBeInTheDocument();
+
+    // Quick search filters across tasks cleanly.
+    const search = screen.getByRole("searchbox");
+
+    fireEvent.change(search, { target: { value: "sched-7" } });
+    expect(screen.getByTitle("sched-7")).toBeInTheDocument();
+    expect(screen.queryByTitle("sched-0")).toBeNull();
+  });
+
+  it("ticks elapsed up and remaining down every second, including under 60s", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-25T15:00:00Z"));
+
+    show([
+      task("live", BTaskStatus.Running, {
+        percentage: 70,
+        startedAt: "2026-12-25T14:59:10Z",
+        elapsed: "00:00:50",
+        estimateRemainingTime: "00:00:12",
+      }),
+    ]);
+
+    expect(screen.getByText("00:50")).toBeInTheDocument();
+    expect(screen.getByText("~12s")).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+
+    expect(screen.getByText("00:53")).toBeInTheDocument();
+    expect(screen.getByText("~9s")).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(10000);
+    });
+
+    expect(screen.getByText("01:03")).toBeInTheDocument();
+    expect(screen.getByText("floatingAssistant.time.finishing")).toBeInTheDocument();
+  });
+
+  it("formats durations > 24h and countdowns accurately", () => {
+    expect(formatElapsedDuration(26 * 3600_000 + 4 * 60_000 + 9_000)).toBe("26h 04m 09s");
+    expect(formatRemainingDuration(45_000, "Finishing")).toBe("~45s");
+    expect(formatRemainingDuration(0, "Finishing")).toBe("Finishing");
+    const now = new Date("2026-12-25T15:00:00Z").getTime();
+
+    expect(formatCountdown("2026-12-25T15:14:18Z", now, "Due")).toBe("14m 18s");
+    expect(formatCountdown("2026-12-25T14:59:00Z", now, "Due")).toBe("Due");
   });
 
   it("retains the transition states without offering duplicate pause or resume actions", () => {
@@ -106,14 +206,14 @@ describe("compact background tasks", () => {
       task("resuming", BTaskStatus.Resuming),
       task("cancelling", BTaskStatus.Cancelling),
     ]);
-    fireEvent.click(button("floatingAssistant.status.running (3)"));
+    fireEvent.click(button("floatingAssistant.filter.active 3"));
     for (const id of ["pausing", "resuming", "cancelling"]) {
-      expect(row(id).getByText("backgroundTask.status." + id)).toBeInTheDocument();
-      expect(row(id).queryByRole("button", { name: "common.action.pause" })).toBeNull();
-      expect(row(id).queryByRole("button", { name: "common.action.resume" })).toBeNull();
+      expect(taskItem(id).getByText("backgroundTask.status." + id)).toBeInTheDocument();
+      expect(taskItem(id).queryByRole("button", { name: "common.action.pause" })).toBeNull();
+      expect(taskItem(id).queryByRole("button", { name: "common.action.resume" })).toBeNull();
     }
     expect(screen.getAllByRole("button", { name: "common.action.stop" })).toHaveLength(2);
-    expect(row("cancelling").queryByRole("button")).toBeNull();
+    expect(taskItem("cancelling").queryByRole("button")).toBeNull();
   });
 
   it("starts scheduled tasks, pauses and resumes with the correct ID", async () => {
@@ -158,7 +258,7 @@ describe("compact background tasks", () => {
         type: BTaskType.MoveResources,
       }),
     ]);
-    expect(screen.getByText("resourceMove.panel.waitingForInput")).toBeInTheDocument();
+    expect(screen.getAllByText("resourceMove.panel.waitingForInput").length).toBeGreaterThan(0);
     fireEvent.click(button("resourceMove.panel.open"));
     expect(effects.open).toHaveBeenCalledTimes(1);
     fireEvent.click(button("resourceMove.panel.stopAtBoundary"));
@@ -173,8 +273,8 @@ describe("compact background tasks", () => {
       task("failed", BTaskStatus.Error, { briefError: "Short", error: "Full details" }),
       task("kept", BTaskStatus.Completed, { isPersistent: true }),
     ]);
-    expect(row("failed").getByText("Short")).toBeInTheDocument();
-    fireEvent.click(button("backgroundTask.status.error"));
+    expect(taskItem("failed").getByText("Short")).toBeInTheDocument();
+    fireEvent.click(button("floatingAssistant.action.viewError"));
     render(effects.portal.mock.calls[0][1].children);
     expect(screen.getByText("Full details")).toBeInTheDocument();
     expect(button("common.action.copy")).toHaveClass("bk-btn");
@@ -183,7 +283,7 @@ describe("compact background tasks", () => {
     const fade = new Event("transitionend", { bubbles: true });
 
     Object.defineProperty(fade, "propertyName", { value: "opacity" });
-    fireEvent(screen.getByTitle("failed").closest("tr")!, fade);
+    fireEvent(document.querySelector('[data-task-id="failed"]')!, fade);
     expect(api.cleanBackgroundTask).toHaveBeenCalledWith("failed");
   });
 
@@ -196,7 +296,7 @@ describe("compact background tasks", () => {
       }),
     );
     show([task("first", BTaskStatus.Running), task("second", BTaskStatus.Running)]);
-    const pause = (id: string) => row(id).getByRole("button", { name: "common.action.pause" });
+    const pause = (id: string) => taskItem(id).getByRole("button", { name: "common.action.pause" });
 
     fireEvent.click(pause("first"));
     expect(pause("first")).toHaveAttribute("aria-busy", "true");
@@ -206,7 +306,10 @@ describe("compact background tasks", () => {
     expect(effects.danger).toHaveBeenCalledWith({ title: "first: cannot pause" });
   });
 
-  it("keeps a scheduled task's next-run hint separate from the progress fallback", () => {
+  it("shows a scheduled task's next-run time and expandable process details in compact view", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-31T08:00:00"));
+
     show([
       task("daily", BTaskStatus.NotStarted, {
         isPersistent: true,
@@ -214,26 +317,18 @@ describe("compact background tasks", () => {
         process: "Reading metadata",
       }),
     ]);
+
     expect(screen.getByText("08:15")).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle("daily"));
     expect(screen.getByText("Reading metadata")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
     expect(screen.queryByRole("group", { name: "common.label.type" })).toBeNull();
     expect(screen.getByRole("group", { name: "common.label.status" })).toBeInTheDocument();
-  });
-
-  it("keeps keyboard navigation on the selected row when tasks share columns", async () => {
-    show([task("one", BTaskStatus.Running), task("two", BTaskStatus.Paused)]);
-    const first = screen.getByTitle("one").closest("tr")!;
-
-    act(() => first.focus());
-    fireEvent.keyDown(first, { key: "ArrowRight", code: "ArrowRight" });
-    await waitFor(() => expect(first.querySelector("td")).toHaveFocus());
   });
 
   it("shows an empty task list without controls", () => {
     show([]);
     expect(screen.getByText("floatingAssistant.empty.noBackgroundTask")).toBeInTheDocument();
-    expect(screen.queryByRole("grid")).toBeNull();
+    expect(screen.queryByRole("group")).toBeNull();
   });
 
   it("leaves scheduling and running-first order with the full settings page", () => {
@@ -253,8 +348,8 @@ describe("compact background tasks", () => {
     expect(container.querySelector(".bk-task-table")).toBeNull();
     expect(container.querySelector(".background-task-table-scroll")).not.toBeNull();
     expect(screen.getAllByRole("row")[1]).toHaveTextContent("now");
-    expect(row("after").getByText("schedule-after")).toBeInTheDocument();
-    expect(row("after").queryByRole("progressbar")).toBeNull();
+    expect(pageRow("after").getByText("schedule-after")).toBeInTheDocument();
+    expect(pageRow("after").queryByRole("progressbar")).toBeNull();
     expect(screen.queryByRole("button", { name: "common.action.configure" })).toBeNull();
   });
 });

@@ -8,7 +8,7 @@
 .bk-root .bk-task-popover {
   display: flex;
   flex-direction: column;
-  width: min(820px, calc(100dvw - 44px));
+  width: min(740px, calc(100dvw - 44px));
   max-height: calc(100dvh - 40px);
   overflow: auto;
   overscroll-behavior: contain;
@@ -19,9 +19,9 @@
   font-size: var(--bk-body);
 }
 .bk-task-popover .bk-task-scroll {
-  max-height: min(600px, 65dvh);
+  max-height: min(560px, 65dvh);
   min-height: min(110px, 38dvh);
-  padding: var(--bk-step-3);
+  padding: var(--bk-step-3) var(--bk-step-4);
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -38,6 +38,11 @@
 }
 .bk-task-popover .bk-task-heading {
   border-bottom: 1px solid var(--bk-line);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bk-violet) 7%, transparent) 0%,
+    transparent 100%
+  );
 }
 .bk-task-popover .bk-task-heading h2 {
   display: flex;
@@ -47,12 +52,54 @@
   font-size: var(--bk-body);
   color: var(--bk-ink);
 }
-.bk-task-popover .bk-task-heading h2 svg {
-  font-size: var(--bk-title);
+.bk-task-popover .bk-task-title-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--bk-radius);
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bk-violet) 14%, transparent);
   color: var(--bk-violet);
+  font-size: 16px;
+  flex: none;
+}
+.bk-task-popover .bk-task-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--bk-accent) 13%, transparent);
+  color: var(--bk-accent);
+  font-variant-numeric: tabular-nums;
+}
+.bk-task-popover .bk-task-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bk-task-popover .bk-task-pulse-dot {
+    animation: bk-task-pulse 1.6s ease-in-out infinite;
+  }
+}
+@keyframes bk-task-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
 }
 .bk-task-popover .bk-task-footer {
-  background: color-mix(in srgb, var(--bk-raised) 60%, var(--bk-surface));
+  background: color-mix(in srgb, var(--bk-raised) 65%, var(--bk-surface));
   border-top: 1px solid var(--bk-line);
 }
 .bk-task-popover .bk-task-footer .bk-btn.bk-open-chat,
