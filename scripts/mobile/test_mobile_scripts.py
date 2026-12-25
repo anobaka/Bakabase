@@ -8,7 +8,9 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build_mobile_manifest
+import build_sidestore_source
 import generate_qr_png
+import mobile_changelog
 import sync_mobile_release
 
 
@@ -102,6 +104,73 @@ class BuildMobileManifestTests(unittest.TestCase):
             manifest["files"][0]["githubUrl"],
             f"https://github.com/anobaka/Bakabase/releases/download/mobile-v2.0.0/{apk_name}",
         )
+        self.assertNotIn("notes", manifest)
+
+    def test_extracts_bilingual_notes_into_manifest_and_sidestore_without_scraping_tables(self):
+        apk_name = "bakabase-mobile-2.1.0-android-arm64-v8a.apk"
+        ipa_name = "bakabase-mobile-2.1.0-ios-unsigned.ipa"
+        body = sync_mobile_release.compose_mobile_notes(
+            "anobaka/Bakabase",
+            "2.1.0",
+            [Path(apk_name), Path(ipa_name)],
+            changelog={
+                "zh": ["自动匹配设备架构下载对应安装包", "更新前可直接预览新版本功能"],
+                "en": ["Auto-match device ABI for downloads", "Preview release notes before updating"],
+            },
+        )
+        release = {
+            "tag_name": "mobile-v2.1.0",
+            "draft": False,
+            "published_at": "2026-12-25T08:00:00Z",
+            "html_url": "https://github.com/anobaka/Bakabase/releases/tag/mobile-v2.1.0",
+            "body": body,
+            "assets": [
+                {
+                    "name": apk_name,
+                    "size": 43400469,
+                    "browser_download_url": f"https://github.com/anobaka/Bakabase/releases/download/mobile-v2.1.0/{apk_name}",
+                },
+                {
+                    "name": ipa_name,
+                    "size": 31000000,
+                    "browser_download_url": f"https://github.com/anobaka/Bakabase/releases/download/mobile-v2.1.0/{ipa_name}",
+                },
+            ],
+        }
+        manifest = build_mobile_manifest.build_manifest([release])
+        self.assertIsNotNone(manifest)
+        self.assertEqual(
+            manifest["notes"],
+            {
+                "zh": ["自动匹配设备架构下载对应安装包", "更新前可直接预览新版本功能"],
+                "en": ["Auto-match device ABI for downloads", "Preview release notes before updating"],
+            },
+        )
+
+        versions = build_sidestore_source.build_versions([release])
+        self.assertEqual(len(versions), 1)
+        desc = versions[0]["localizedDescription"]
+        self.assertIn("Auto-match device ABI for downloads", desc)
+        self.assertIn("更新前可直接预览新版本功能", desc)
+        self.assertNotIn("Aliyun CDN", desc)
+
+    def test_resolve_mobile_changelog_reads_optional_release_notes_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            notes_dir = root / ".github" / "release-notes"
+            notes_dir.mkdir(parents=True)
+            (notes_dir / "mobile-2.2.0.md").write_text(
+                "## 中文\n- 支持离线缓存封面\n\n## English\n- Support offline cover caching\n",
+                encoding="utf-8",
+            )
+            parsed = mobile_changelog.resolve_mobile_changelog("2.2.0", repo_root=root)
+            self.assertEqual(
+                parsed,
+                {
+                    "zh": ["支持离线缓存封面"],
+                    "en": ["Support offline cover caching"],
+                },
+            )
 
 
 class SyncMobileReleaseTests(unittest.TestCase):

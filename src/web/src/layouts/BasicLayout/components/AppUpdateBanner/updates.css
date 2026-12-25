@@ -38,3 +38,15 @@
   color: var(--bk-muted);
   font-size: var(--bk-caption);
 }
+.bk-app-nav .bk-update-whatsnew {
+  width: 100%;
+  justify-content: flex-start;
+  color: var(--bk-muted);
+  font-size: var(--bk-caption);
+  min-height: 26px;
+  height: auto;
+  padding-block: 3px;
+}
+.bk-app-nav .bk-update-whatsnew:hover {
+  color: var(--bk-text);
+}

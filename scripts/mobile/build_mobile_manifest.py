@@ -18,6 +18,7 @@ import argparse
 import json
 import sys
 
+from mobile_changelog import extract_changelog_from_body
 from mobile_releases import (
     CDN_BASE,
     SIDESTORE_SOURCE_URL,
@@ -50,7 +51,7 @@ def build_manifest(releases: list) -> dict | None:
     canonical_match = [c for c in candidates if c[2] == newest_ver and c[1] == 1]
     published_at, _, version, release, assets = canonical_match[0] if canonical_match else candidates[0]
 
-    return {
+    manifest = {
         "version": version,
         "publishedAt": published_at,
         "releaseUrl": release.get("html_url"),
@@ -66,6 +67,12 @@ def build_manifest(releases: list) -> dict | None:
             for ver, asset in assets
         ],
     }
+
+    notes = extract_changelog_from_body(release.get("body"))
+    if notes["zh"] or notes["en"]:
+        manifest["notes"] = notes
+
+    return manifest
 
 
 def main() -> int:

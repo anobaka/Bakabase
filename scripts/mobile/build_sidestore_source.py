@@ -18,6 +18,7 @@ import argparse
 import json
 import sys
 
+from mobile_changelog import format_sidestore_notes
 from mobile_releases import fetch_releases, mobile_assets_of
 
 SOURCE_TEMPLATE = {
@@ -59,14 +60,18 @@ def build_versions(releases: list) -> list:
                 continue
             # Desktop release bodies describe the desktop app; only dedicated
             # mobile releases carry notes about this build.
-            notes = (release.get("body") or "").strip() if tag.startswith("mobile-v") else ""
+            description = (
+                format_sidestore_notes(release.get("body"), version)
+                if tag.startswith("mobile-v")
+                else f"Bakabase Mobile {version}"
+            )
             by_version[version] = {
                 "version": version,
                 "date": date,
                 "size": asset.get("size", 0),
                 "downloadURL": asset["browser_download_url"],
                 "minOSVersion": "15.0",
-                "localizedDescription": notes or f"Bakabase Mobile {version}",
+                "localizedDescription": description,
             }
 
     # SideStore treats versions[0] as the latest.

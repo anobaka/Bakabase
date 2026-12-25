@@ -452,6 +452,11 @@ class DevicesAndSettingsPage extends ConsumerWidget {
           final t = BakaTokens.of(ctx);
           final manifest = st.manifest;
           final matched = st.matchedFile;
+          final releaseNotes =
+              manifest?.notes.itemsForLanguageCode(
+                Localizations.localeOf(ctx).languageCode,
+              ) ??
+              const <String>[];
 
           return ListView(
             shrinkWrap: true,
@@ -547,6 +552,46 @@ class DevicesAndSettingsPage extends ConsumerWidget {
                             : 'v${manifest.version}',
                         style: TextStyle(color: t.muted, fontSize: 12.5),
                       ),
+                      if (st.hasUpdate && releaseNotes.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          l10n.appUpdateWhatsNew,
+                          style: TextStyle(
+                            color: t.ink,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        for (final item in releaseNotes) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '• ',
+                                  style: TextStyle(
+                                    color: t.accent,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    item,
+                                    style: TextStyle(
+                                      color: t.text,
+                                      fontSize: 12.5,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
                       if (st.hasUpdate && matched != null) ...[
                         const SizedBox(height: 8),
                         Text(
@@ -589,6 +634,40 @@ class DevicesAndSettingsPage extends ConsumerWidget {
                               ),
                           ],
                         ),
+                        if (manifest.releaseUrl.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () => launchUrl(
+                                Uri.parse(manifest.releaseUrl),
+                                mode: LaunchMode.externalApplication,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 2),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      LucideIcons.fileText,
+                                      size: 13,
+                                      color: t.muted,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      l10n.appUpdateViewReleaseNotes,
+                                      style: TextStyle(
+                                        color: t.muted,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ],
                   ),
@@ -1000,6 +1079,10 @@ class _AppUpdateCard extends StatelessWidget {
         matched.isIos ? 'iOS' : 'Android · ${matched.abiLabel}',
         if (matched.formattedSize.isNotEmpty) matched.formattedSize,
       ].join(' · ');
+      final previewNotes = manifest.notes
+          .itemsForLanguageCode(Localizations.localeOf(context).languageCode)
+          .take(2)
+          .toList(growable: false);
 
       return BakaSurface(
         selected: true,
@@ -1038,6 +1121,38 @@ class _AppUpdateCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (previewNotes.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              for (final item in previewNotes)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '• ',
+                        style: TextStyle(
+                          color: t.accent,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          item,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: t.text,
+                            fontSize: 12,
+                            height: 1.3,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
             const SizedBox(height: 12),
             BakaActionGroup(
               buttons: [

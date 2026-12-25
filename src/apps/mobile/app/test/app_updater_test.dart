@@ -131,6 +131,29 @@ void main() {
       expect(androidOnly.preferredFile(isIos: true), isNull);
     });
 
+    test('parses bilingual release notes with clean locale fallback', () {
+      final manifest = MobileReleaseManifest.fromJson({
+        ..._sampleManifestJson,
+        'notes': {
+          'zh': ['新增更新前新功能预览'],
+          'en': ['Preview release notes before updating'],
+        },
+      });
+      expect(manifest.notes.itemsForLanguageCode('zh'), ['新增更新前新功能预览']);
+      expect(manifest.notes.itemsForLanguageCode('en'), [
+        'Preview release notes before updating',
+      ]);
+
+      final enOnly = MobileReleaseManifest.fromJson({
+        ..._sampleManifestJson,
+        'notes': {
+          'zh': <String>[],
+          'en': ['Auto-match device ABI'],
+        },
+      });
+      expect(enOnly.notes.itemsForLanguageCode('zh'), ['Auto-match device ABI']);
+    });
+
     test('detects newer version and matches device ABI from public CDN manifest', () async {
       final dio = Dio()
         ..httpClientAdapter = _MockManifestAdapter(
@@ -270,6 +293,83 @@ void main() {
       expect(find.text('Android · armeabi-v7a · 68.7 MB'), findsNWidgets(2));
       expect(find.textContaining('arm64-v8a'), findsNothing);
       expect(find.text('ios'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('renders localized release notes in update banner and sheet before download', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final manifestWithNotes = <String, dynamic>{
+        ..._sampleManifestJson,
+        'notes': {
+          'zh': ['自动匹配设备架构下载对应安装包', '更新前可直接查看新功能说明', '优化窄屏布局与弱网提示'],
+          'en': [
+            'Auto-match device ABI for downloads',
+            'Preview release notes before updating',
+            'Improve narrow-screen layout',
+          ],
+        },
+      };
+      final dio = Dio()
+        ..httpClientAdapter = _MockManifestAdapter(
+          (_) => _jsonResponse(manifestWithNotes),
+        );
+      final ctrl = AppUpdateController(
+        dio: dio,
+        versionLoader: () async => '2.0.0',
+        abiLoader: () async => const ['arm64-v8a'],
+        isIosOverride: false,
+      );
+      await tester.runAsync(() => ctrl.checkForUpdates());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localDatabaseProvider.overrideWith((ref) async => db),
+            appUpdateProvider.overrideWith((ref) => ctrl),
+          ],
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: BakaTheme.dark(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.25),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            ),
+            home: const DevicesAndSettingsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('发现新版本 v2.1.0'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('发现新版本 v2.1.0'));
+      await tester.pumpAndSettle();
+
+      // Banner previews up to 2 bullets directly.
+      expect(find.text('自动匹配设备架构下载对应安装包'), findsOneWidget);
+      expect(find.text('更新前可直接查看新功能说明'), findsOneWidget);
+      expect(find.text('优化窄屏布局与弱网提示'), findsNothing);
+
+      // Opening the update sheet reveals the full What's New section and release page link.
+      await tester.tap(find.text('发现新版本 v2.1.0'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('更新内容'), findsOneWidget);
+      expect(find.text('优化窄屏布局与弱网提示'), findsOneWidget);
+      expect(find.text('查看发布页'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

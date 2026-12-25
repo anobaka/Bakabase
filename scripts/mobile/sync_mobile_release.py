@@ -29,6 +29,7 @@ import sys
 from pathlib import Path
 
 from generate_qr_png import write_qr_png
+from mobile_changelog import render_changelog_block, resolve_mobile_changelog
 from mobile_releases import ASSET_RE, CDN_BASE, SIDESTORE_SOURCE_URL
 
 VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:-(?:alpha|beta|rc)(?:\.[0-9]+)?)?$")
@@ -73,6 +74,7 @@ def compose_mobile_notes(
     files: list[Path],
     *,
     qr_file: Path | None = None,
+    changelog: dict[str, list[str]] | None = None,
 ) -> str:
     tag = f"mobile-v{version}"
     cdn_base = f"{CDN_BASE}/archives/{version}"
@@ -85,6 +87,10 @@ def compose_mobile_notes(
         "可作为独立移动端媒体库节点使用，也可与电脑或 NAS 上的 Bakabase 服务配对管理。",
         "",
     ]
+
+    changelog_block = render_changelog_block(changelog)
+    if changelog_block:
+        lines.extend([changelog_block, ""])
 
     if qr_file is not None:
         qr_url = f"{gh_base}/{qr_file.name}"
@@ -271,7 +277,8 @@ def sync_canonical_release(
     if qr_file is not None and qr_file.is_file():
         upload_candidates.append(qr_file)
 
-    notes = compose_mobile_notes(repo, version, package_files, qr_file=qr_file)
+    changelog = resolve_mobile_changelog(version, target_ref=target_commitish)
+    notes = compose_mobile_notes(repo, version, package_files, qr_file=qr_file, changelog=changelog)
     if notes_file is not None:
         notes_file.parent.mkdir(parents=True, exist_ok=True)
         notes_file.write_text(notes, encoding="utf-8")
@@ -343,10 +350,11 @@ def main() -> int:
             parser.error(f"Unsupported mobile version: {args.version}")
         qr_file = generate_dist_qr(dist_dir, args.version)
         files = sorted(p for p in dist_dir.iterdir() if p.is_file() and ASSET_RE.match(p.name))
+        changelog = resolve_mobile_changelog(args.version) if args.mode == "mobile" else None
         text = (
             compose_desktop_mobile_section(args.repo, args.version, files, qr_file=qr_file)
             if args.mode == "desktop"
-            else compose_mobile_notes(args.repo, args.version, files, qr_file=qr_file)
+            else compose_mobile_notes(args.repo, args.version, files, qr_file=qr_file, changelog=changelog)
         )
         Path(args.out).write_text(text, encoding="utf-8")
         print(f"wrote {args.out} (qr={qr_file.name if qr_file else 'none'})")

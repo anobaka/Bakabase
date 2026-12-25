@@ -1915,6 +1915,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check now'**
   String get appUpdateCheckNow;
+
+  /// No description provided for @appUpdateWhatsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new'**
+  String get appUpdateWhatsNew;
+
+  /// No description provided for @appUpdateViewReleaseNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Release page'**
+  String get appUpdateViewReleaseNotes;
 }
 
 class _AppLocalizationsDelegate

@@ -1,4 +1,4 @@
-import type { BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo } from "@/sdk/Api";
+import type { BakabaseServiceModelsViewAppVersionCheckViewModel } from "@/sdk/Api";
 import type { UpdateErrorMessageKey } from "@/utils/describeUpdateError";
 import type { ReactNode } from "react";
 import type { ComponentProps } from "react";
@@ -22,7 +22,7 @@ import { ChangelogButton } from "@/components/Changelog";
 import ExternalLink from "@/components/ExternalLink";
 import { UpdaterStatus } from "@/sdk/constants";
 
-type VersionInfo = BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo;
+type VersionInfo = BakabaseServiceModelsViewAppVersionCheckViewModel;
 
 // Forward the popover's trigger props and ref to the same button that owns its
 // tooltip, so both mouse and keyboard users can identify and open the menu.
@@ -128,8 +128,10 @@ const AppVersionPanel = ({
           ? UpdaterStatus.Idle
           : (status ?? UpdaterStatus.Idle);
   const checkFailed = !operational && !checking && Boolean(checkErrorKey);
+  const manualOnly = Boolean(newVersion?.manualUpdateOnly);
   const available =
     !checking && !checkFailed && effectiveStatus === UpdaterStatus.Idle && newVersion?.version;
+  const canAutoDownload = Boolean(available && !manualOnly);
   const updateFailed = !checking && !checkFailed && effectiveStatus === UpdaterStatus.Failed;
   const updateFrom = newVersion?.installedVersion ?? newVersion?.runningVersion;
   const installers = newVersion?.installers ?? [];
@@ -244,7 +246,7 @@ const AppVersionPanel = ({
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <CurrentVersionValue newVersion={newVersion} version={version}>
-          {available && (
+          {canAutoDownload && (
             <Tooltip content={updateLabel}>
               <Button
                 isIconOnly
@@ -293,7 +295,11 @@ const AppVersionPanel = ({
           </Button>
         )}
         {newVersion?.version && (
-          <ChangelogButton isIconOnly from={updateFrom} version={newVersion.version} />
+          <ChangelogButton
+            from={updateFrom}
+            isIconOnly={!manualOnly}
+            version={newVersion.version}
+          />
         )}
         <Tooltip content={checkLabel}>
           <Button
@@ -343,6 +349,11 @@ const AppVersionPanel = ({
           size="sm"
           value={percentage}
         />
+      )}
+      {available && manualOnly && (
+        <p className="text-xs text-foreground-500 break-words">
+          {t("configuration.appInfo.manualUpdateHint")}
+        </p>
       )}
       {errorKey && (
         <p className="text-xs text-danger break-words" role="alert">

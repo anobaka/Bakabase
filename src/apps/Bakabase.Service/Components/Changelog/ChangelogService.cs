@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Bakabase.Infrastructures.Components.App.Models.Constants;
 using Bakabase.Infrastructures.Components.App.Upgrade.Abstractions;
 using Bakabase.Service.Models.View;
 using Microsoft.Extensions.Logging;
@@ -168,6 +169,82 @@ namespace Bakabase.Service.Components.Changelog
             }
 
             return parsed.WithoutMetadata();
+        }
+
+        /// <summary>
+        /// Checks whether a newer release exists for a standalone/container server deployment
+        /// that cannot self-update via Velopack. Returns null when the changelog archive cannot
+        /// be reached so callers can treat it as a transient check error and retry later.
+        /// </summary>
+        public async Task<AppVersionCheckViewModel?> GetServerUpdateInfoAsync(string? runningVersion,
+            bool includePreRelease, CancellationToken ct)
+        {
+            var index = await GetIndexAsync(ct);
+
+            return index == null ? null : BuildServerUpdateInfo(index, runningVersion, includePreRelease);
+        }
+
+        /// <summary>
+        /// Pure half of <see cref="GetServerUpdateInfoAsync"/>: selects the newest release on
+        /// the requested channel using SemVer precedence and compares it against the running build.
+        /// </summary>
+        public static AppVersionCheckViewModel BuildServerUpdateInfo(ChangelogIndexViewModel index,
+            string? runningVersion, bool includePreRelease)
+        {
+            var running = ParseVersion(runningVersion);
+            if (running == null || running.Equals(AppConstants.InitialSemVersion))
+            {
+                return new AppVersionCheckViewModel
+                {
+                    RunningVersion = running?.ToString() ?? runningVersion,
+                    UpdateCheckUnavailable = true,
+                    ManualUpdateOnly = true
+                };
+            }
+
+            var channel = includePreRelease ? "beta" : "stable";
+            var latest = index.Releases
+                .Select(r => (Release: r, Version: ParseVersion(r.Version)))
+                .Where(x => x.Version != null &&
+                            (includePreRelease || (!x.Version.IsPrerelease && !x.Release.Prerelease)))
+                .Select(x => x.Version!)
+                .OrderByDescending(v => v, SemVersion.PrecedenceComparer)
+                .FirstOrDefault();
+
+            var runningText = running.ToString();
+            if (latest == null)
+            {
+                return new AppVersionCheckViewModel
+                {
+                    RunningVersion = runningText,
+                    InstalledVersion = runningText,
+                    Channel = channel,
+                    ManualUpdateOnly = true
+                };
+            }
+
+            var cmp = SemVersion.PrecedenceComparer.Compare(latest, running);
+            if (cmp > 0)
+            {
+                return new AppVersionCheckViewModel
+                {
+                    Version = latest.ToString(),
+                    RunningVersion = runningText,
+                    InstalledVersion = runningText,
+                    Channel = channel,
+                    ManualUpdateOnly = true
+                };
+            }
+
+            return new AppVersionCheckViewModel
+            {
+                RunningVersion = runningText,
+                InstalledVersion = runningText,
+                Channel = channel,
+                ChannelLatestVersion = latest.ToString(),
+                ChannelBehindInstalled = cmp < 0,
+                ManualUpdateOnly = true
+            };
         }
 
         /// <summary>

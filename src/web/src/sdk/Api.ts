@@ -1897,18 +1897,6 @@ export type BakabaseInfrastructuresComponentsAppRelocationDataPathValidatorTarge
  */
 export type BakabaseInfrastructuresComponentsAppRelocationRelocationMode = 1 | 3;
 
-export interface BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo {
-  version?: string;
-  installers: BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfoInstaller[];
-  changelog?: string;
-  runningVersion?: string;
-  installedVersion?: string;
-  channel?: string;
-  channelLatestVersion?: string;
-  channelBehindInstalled: boolean;
-  updateCheckUnavailable: boolean;
-}
-
 export interface BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfoInstaller {
   osPlatform?: SystemRuntimeInteropServicesOSPlatform;
   /** [0: X86, 1: X64, 2: Arm, 3: Arm64, 4: Wasm, 5: S390x, 6: LoongArch64, 7: Armv6, 8: Ppc64le, 9: RiscV64] */
@@ -12022,6 +12010,19 @@ export interface BakabaseServiceModelsViewAppStorageUsageViewModel {
   errorCount: number;
 }
 
+export interface BakabaseServiceModelsViewAppVersionCheckViewModel {
+  version?: string;
+  installers: BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfoInstaller[];
+  changelog?: string;
+  runningVersion?: string;
+  installedVersion?: string;
+  channel?: string;
+  channelLatestVersion?: string;
+  channelBehindInstalled: boolean;
+  updateCheckUnavailable: boolean;
+  manualUpdateOnly: boolean;
+}
+
 export interface BakabaseServiceModelsViewAvSourceHttpInteractionViewModel {
   method: string;
   url: string;
@@ -14256,13 +14257,6 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseInfrastr
   data?: BakabaseInfrastructuresComponentsAppModelsResponseModelsAppInfo;
 }
 
-export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo {
-  /** @format int32 */
-  code: number;
-  message?: string;
-  data?: BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo;
-}
-
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseInfrastructuresComponentsConfigurationsAppAppOptions {
   /** @format int32 */
   code: number;
@@ -15640,6 +15634,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceM
   code: number;
   message?: string;
   data?: BakabaseServiceModelsViewAppStorageUsageViewModel;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsViewAppVersionCheckViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseServiceModelsViewAppVersionCheckViewModel;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsViewBulkModificationViewModel {
@@ -46685,7 +46686,7 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      */
     getNewAppVersion: (params: RequestParams = {}) =>
       this.request<
-        BootstrapModelsResponseModelsSingletonResponse1BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo,
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsViewAppVersionCheckViewModel,
         any
       >({
         path: `/updater/app/new-version`,

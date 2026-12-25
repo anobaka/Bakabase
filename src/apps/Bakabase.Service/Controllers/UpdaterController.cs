@@ -1,12 +1,17 @@
 ﻿using System;
 using System.Threading.Tasks;
+using Bakabase.Infrastructures.Components.Configurations.App;
 using Bakabase.Infrastructures.Components.Gui;
+using Bakabase.Service.Components.Changelog;
 using Bakabase.Service.Components.Federation;
 using Bakabase.Modules.RemoteAccess.Abstractions.Components;
 using Bakabase.Modules.RemoteAccess.Components.Pairing;
 using Bakabase.Service.Components.RemoteAccess;
 using Bakabase.Infrastructures.Components.App.Upgrade.Abstractions;
+using Bakabase.Service.Models.View;
+using Bootstrap.Components.Configuration.Abstractions;
 using Bootstrap.Components.Miscellaneous.ResponseBuilders;
+using Bootstrap.Models.Constants;
 using Bootstrap.Models.ResponseModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting;
@@ -22,12 +27,21 @@ namespace Bakabase.Service.Controllers
         private readonly DesktopAppUpdater _appUpdater;
         private readonly IGuiAdapter _guiAdapter;
         private readonly IHostApplicationLifetime _lifetime;
+        private readonly ChangelogService? _changelogService;
+        private readonly IBOptionsManager<AppOptions>? _appOptionsManager;
 
-        public UpdaterController(DesktopAppUpdater appUpdater, IGuiAdapter guiAdapter, IHostApplicationLifetime lifetime)
+        public UpdaterController(
+            DesktopAppUpdater appUpdater,
+            IGuiAdapter guiAdapter,
+            IHostApplicationLifetime lifetime,
+            ChangelogService? changelogService = null,
+            IBOptionsManager<AppOptions>? appOptionsManager = null)
         {
             _appUpdater = appUpdater;
             _guiAdapter = guiAdapter;
             _lifetime = lifetime;
+            _changelogService = changelogService;
+            _appOptionsManager = appOptionsManager;
         }
 
         private bool IsSourceEditorLocal() => HttpContext.GetRemoteAccessContext() is { IsLoopback: true } &&
@@ -59,15 +73,38 @@ namespace Bakabase.Service.Controllers
 
         [HttpGet("app/new-version")]
         [SwaggerOperation(OperationId = "GetNewAppVersion")]
-        public async Task<SingletonResponse<AppVersionInfo>> CheckNewAppVersion()
+        public async Task<SingletonResponse<AppVersionCheckViewModel>> CheckNewAppVersion()
         {
             if (_guiAdapter is NullGuiAdapter)
-                return new SingletonResponse<AppVersionInfo>(new AppVersionInfo
+            {
+                if (_changelogService == null || _appOptionsManager == null)
                 {
-                    RunningVersion = ServerAppDataImport.RunningVersion.ToString(),
-                    UpdateCheckUnavailable = true
-                });
-            return new SingletonResponse<AppVersionInfo>(await _appUpdater.CheckNewVersion());
+                    return new SingletonResponse<AppVersionCheckViewModel>(new AppVersionCheckViewModel
+                    {
+                        RunningVersion = ServerAppDataImport.RunningVersion.ToString(),
+                        UpdateCheckUnavailable = true,
+                        ManualUpdateOnly = true
+                    });
+                }
+
+                var serverVersion = await _changelogService.GetServerUpdateInfoAsync(
+                    ServerAppDataImport.RunningVersion.ToString(),
+                    _appOptionsManager.Value.EnablePreReleaseChannel,
+                    HttpContext.RequestAborted);
+                if (serverVersion == null)
+                {
+                    return new SingletonResponse<AppVersionCheckViewModel>
+                    {
+                        Code = (int) ResponseCode.SystemError,
+                        Message = "Could not reach the release archive."
+                    };
+                }
+
+                return new SingletonResponse<AppVersionCheckViewModel>(serverVersion);
+            }
+
+            return new SingletonResponse<AppVersionCheckViewModel>(
+                AppVersionCheckViewModel.From(await _appUpdater.CheckNewVersion()));
         }
 
         [HttpPost("app/update")]
