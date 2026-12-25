@@ -480,5 +480,7 @@
   "appUpdateCheckFailed": "检查更新失败，请确认网络连接后重试。",
   "appUpdateDownloadCdn": "高速下载",
   "appUpdateDownloadMirror": "备用下载",
-  "appUpdateCheckNow": "检查更新"
+  "appUpdateCheckNow": "检查更新",
+  "appUpdateWhatsNew": "更新内容",
+  "appUpdateViewReleaseNotes": "查看发布页"
 }

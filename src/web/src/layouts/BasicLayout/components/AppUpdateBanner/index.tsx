@@ -8,6 +8,7 @@ import {
   PoweroffOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
+import { TbSparkles } from "react-icons/tb";
 
 import { describeUpdateError } from "@/utils/describeUpdateError";
 import { Progress, Spinner, Tooltip } from "@/components/bakaui";
@@ -23,6 +24,7 @@ import "./updates.css";
 
 export type AppUpdateBannerViewState =
   | { kind: "checking" }
+  | { kind: "available"; version: string }
   | { kind: "downloading"; version?: string; percentage?: number }
   | { kind: "pendingRestart"; version?: string }
   | { kind: "failed"; error?: string }
@@ -112,28 +114,85 @@ export const AppUpdateBannerView: React.FC<ViewProps> = ({
     );
   }
 
+  if (state.kind === "available") {
+    const availableLabel = t<string>("appUpdate.available", { version: state.version });
+
+    return (
+      <div className={wrapperClass}>
+        {actionRow(
+          <Tooltip content={availableLabel} isDisabled={!collapsed} placement="right">
+            <Button
+              aria-label={availableLabel}
+              className="bk-update-action"
+              iconOnly={collapsed}
+              intent="primary"
+              size="sm"
+              onPress={onShowChangelog}
+            >
+              <TbSparkles />
+              {!collapsed && <span className={labelClass}>{availableLabel}</span>}
+            </Button>
+          </Tooltip>,
+          <Tooltip content={t<string>("appUpdate.dismiss")} placement="right">
+            <Button
+              iconOnly
+              aria-label={t<string>("appUpdate.dismiss")}
+              intent="ghost"
+              size="sm"
+              onPress={onDismiss}
+            >
+              <CloseOutlined />
+            </Button>
+          </Tooltip>,
+        )}
+      </div>
+    );
+  }
+
   if (state.kind === "pendingRestart") {
     const restartLabel = t<string>(
       remoteRestarting ? "appUpdate.serverRestarting" : "appUpdate.restartToUpdate",
     );
+    const restartButton = (
+      <Tooltip content={restartLabel} isDisabled={!collapsed} placement="right">
+        <Button
+          aria-label={restartLabel}
+          className="bk-update-action"
+          iconOnly={collapsed}
+          intent="primary"
+          isDisabled={restarting}
+          size="sm"
+          onPress={onRestart}
+        >
+          {remoteRestarting ? <Spinner size="sm" /> : <PoweroffOutlined />}
+          {!collapsed && <span className={labelClass}>{restartLabel}</span>}
+        </Button>
+      </Tooltip>
+    );
+    const whatsNewText = state.version
+      ? t<string>("appUpdate.whatsNewVersion", { version: state.version })
+      : t<string>("appUpdate.whatsNew");
 
     return (
       <div className={wrapperClass}>
-        {withChangelog(
-          <Tooltip content={restartLabel} isDisabled={!collapsed} placement="right">
-            <Button
-              aria-label={restartLabel}
-              className="bk-update-action"
-              iconOnly={collapsed}
-              intent="primary"
-              isDisabled={restarting}
-              size="sm"
-              onPress={onRestart}
-            >
-              {remoteRestarting ? <Spinner size="sm" /> : <PoweroffOutlined />}
-              {!collapsed && <span className={labelClass}>{restartLabel}</span>}
-            </Button>
-          </Tooltip>,
+        {collapsed ? (
+          withChangelog(restartButton)
+        ) : (
+          <>
+            {restartButton}
+            {onShowChangelog && (
+              <Button
+                aria-label={t<string>("changelog.view")}
+                className="bk-update-whatsnew"
+                intent="ghost"
+                size="sm"
+                onPress={onShowChangelog}
+              >
+                <FileTextOutlined />
+                <span className={labelClass}>{whatsNewText}</span>
+              </Button>
+            )}
+          </>
         )}
         {restartUnconfirmed && !collapsed && (
           <span className="bk-update-delayed text-xs text-warning-500">
@@ -249,6 +308,24 @@ const AppUpdateBanner: React.FC<Props> = ({ collapsed }) => {
   );
 };
 
+const MANUAL_DISMISS_STORAGE_KEY = "bakabase.manual-update.dismissed";
+
+const readDismissedManualVersion = (): string | null => {
+  try {
+    return sessionStorage.getItem(MANUAL_DISMISS_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const writeDismissedManualVersion = (version: string) => {
+  try {
+    sessionStorage.setItem(MANUAL_DISMISS_STORAGE_KEY, version);
+  } catch {
+    // Storage is optional.
+  }
+};
+
 const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
   const { t } = useTranslation();
   const appUpdaterState = useAppUpdaterStateStore((s) => s);
@@ -268,6 +345,9 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
   );
   const autoStartedRef = useRef<string>();
   const [failedOffer, setFailedOffer] = useState<{ version: string; dismissed: boolean }>();
+  const [dismissedManualVersion, setDismissedManualVersion] = useState<string | null>(
+    readDismissedManualVersion,
+  );
   const { status, failureDismissed } = appUpdaterState;
 
   // Rechecking an available version can move the updater from Failed back to
@@ -299,11 +379,17 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
   }, [shouldDownload, newVersion, status, appUpdaterState.changingSource, t]);
 
   const hasNewVersion = shouldDownload && Boolean(newVersion?.version);
+  const manualOnly = Boolean(newVersion?.manualUpdateOnly);
 
   let viewState: AppUpdateBannerViewState;
 
   if (appUpdaterState.changingSource || checking) {
     viewState = { kind: "checking" };
+  } else if (manualOnly) {
+    viewState =
+      newVersion?.version && dismissedManualVersion !== newVersion.version
+        ? { kind: "available", version: newVersion.version }
+        : { kind: "hidden" };
   } else if (status === UpdaterStatus.PendingRestart) {
     viewState = { kind: "pendingRestart", version: newVersion?.version };
   } else if (
@@ -337,6 +423,12 @@ const ServerUpdateBanner: React.FC<Props> = ({ collapsed }) => {
       restarting={restarting}
       state={viewState}
       onDismiss={() => {
+        if (manualOnly && newVersion?.version) {
+          setDismissedManualVersion(newVersion.version);
+          writeDismissedManualVersion(newVersion.version);
+
+          return;
+        }
         setFailedOffer((offer) => offer && { ...offer, dismissed: true });
         appUpdaterState.dismissFailure();
       }}

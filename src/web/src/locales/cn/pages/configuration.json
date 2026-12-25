@@ -71,6 +71,7 @@
   "configuration.appInfo.upToDate": "暂无更新",
   "configuration.appInfo.updateCheckUnavailable": "无法检查更新",
   "configuration.appInfo.updateCheckUnavailable.tip": "当前部署方式不支持内置更新检查。Docker 请替换镜像；源码服务请重新构建或替换程序，两者都应保留原数据保存目录。桌面应用需要通过安装包安装，才能使用安装器提供的自动更新。",
+  "configuration.appInfo.manualUpdateHint": "当前部署方式不支持应用内自动更新。Docker 请拉取新镜像并重建容器，源码服务请重新构建；两种方式均请保留原数据保存目录。",
   "configuration.appInfo.channelBehind": "{{channel}} 通道最新为 {{latest}}，低于已安装的 {{installed}}",
   "configuration.appInfo.channelBehind.tip": "该通道能提供的最新版本比你已安装的版本还旧，因此这里永远不会提示有新版本。如果你正在使用测试版，请打开「接收测试版更新」。",
   "configuration.appInfo.runningVersionMismatch": "已安装版本为 {{installed}}",

@@ -979,4 +979,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appUpdateCheckNow => '检查更新';
+
+  @override
+  String get appUpdateWhatsNew => '更新内容';
+
+  @override
+  String get appUpdateViewReleaseNotes => '查看发布页';
 }

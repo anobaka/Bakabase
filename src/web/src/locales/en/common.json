@@ -1,6 +1,9 @@
 {
   "appUpdate.checking": "Checking for updates",
   "appUpdate.downloading": "Downloading",
+  "appUpdate.available": "New version {{version}}",
+  "appUpdate.whatsNew": "What's new",
+  "appUpdate.whatsNewVersion": "v{{version}} · What's new",
   "appUpdate.restartToUpdate": "Click to restart and update",
   "appUpdate.restarting": "Restarting to install the update",
   "appUpdate.restarting.detail": "Please wait; the app will reopen automatically after the update.",

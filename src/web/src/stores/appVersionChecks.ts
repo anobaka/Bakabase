@@ -1,4 +1,4 @@
-import type { BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo as VersionInfo } from "@/sdk/Api";
+import type { BakabaseServiceModelsViewAppVersionCheckViewModel as VersionInfo } from "@/sdk/Api";
 import type { UpdateErrorMessageKey } from "@/utils/describeUpdateError";
 
 import { useEffect, useState } from "react";
@@ -79,6 +79,7 @@ function remember(check: Check) {
     channelLatestVersion,
     channelBehindInstalled,
     updateCheckUnavailable,
+    manualUpdateOnly,
   } = check.data ?? {};
 
   try {
@@ -94,6 +95,7 @@ function remember(check: Check) {
           channelLatestVersion,
           channelBehindInstalled,
           updateCheckUnavailable,
+          manualUpdateOnly,
         },
       }),
     );
@@ -237,6 +239,8 @@ export function useAppVersionCheck(sourceRevision: number, periodic: boolean, bu
     newVersion: current?.data,
     checkErrorKey: current?.error,
     checkNow,
-    shouldDownload: Boolean(current && current === offer && current.data?.version),
+    shouldDownload: Boolean(
+      current && current === offer && current.data?.version && !current.data.manualUpdateOnly,
+    ),
   };
 }

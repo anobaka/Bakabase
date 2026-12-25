@@ -71,6 +71,7 @@
   "configuration.appInfo.upToDate": "Up to date",
   "configuration.appInfo.updateCheckUnavailable": "Update check unavailable",
   "configuration.appInfo.updateCheckUnavailable.tip": "This deployment does not support built-in update checks. For Docker, replace the image; for a source deployment, rebuild or replace the program. Keep the existing data directory in both cases. Desktop auto-updates require an app installed through the installer.",
+  "configuration.appInfo.manualUpdateHint": "This deployment does not support in-app auto-updates. For Docker, pull the new image and recreate the container; for a source deployment, rebuild the program. Keep the existing data directory in both cases.",
   "configuration.appInfo.channelBehind": "{{channel}} channel offers {{latest}}, older than the installed {{installed}}",
   "configuration.appInfo.channelBehind.tip": "The newest release this channel can offer is older than what you have installed, so it will never report a new version. If you are running a pre-release build, turn on \"Receive beta updates\".",
   "configuration.appInfo.runningVersionMismatch": "Installed version is {{installed}}",

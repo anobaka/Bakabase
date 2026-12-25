@@ -12,6 +12,7 @@ interface Case {
 
 const cases: Case[] = [
   { name: "checking", state: { kind: "checking" } },
+  { name: "available (server / manual)", state: { kind: "available", version: "10.0.0" } },
   {
     name: "downloading (indeterminate)",
     state: { kind: "downloading", version: "10.0.0" },

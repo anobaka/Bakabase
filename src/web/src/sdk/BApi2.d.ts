@@ -15259,17 +15259,6 @@ export interface components {
          * @enum {integer}
          */
         "Bakabase.Infrastructures.Components.App.Relocation.RelocationMode": 1 | 3;
-        "Bakabase.Infrastructures.Components.App.Upgrade.Abstractions.AppVersionInfo": {
-            version?: string;
-            installers: components["schemas"]["Bakabase.Infrastructures.Components.App.Upgrade.Abstractions.AppVersionInfo+Installer"][];
-            changelog?: string;
-            runningVersion?: string;
-            installedVersion?: string;
-            channel?: string;
-            channelLatestVersion?: string;
-            channelBehindInstalled: boolean;
-            updateCheckUnavailable: boolean;
-        };
         "Bakabase.Infrastructures.Components.App.Upgrade.Abstractions.AppVersionInfo+Installer": {
             osPlatform?: components["schemas"]["System.Runtime.InteropServices.OSPlatform"];
             osArchitecture: components["schemas"]["System.Runtime.InteropServices.Architecture"];
@@ -23850,6 +23839,18 @@ export interface components {
             /** Format: int64 */
             errorCount: number;
         };
+        "Bakabase.Service.Models.View.AppVersionCheckViewModel": {
+            version?: string;
+            installers: components["schemas"]["Bakabase.Infrastructures.Components.App.Upgrade.Abstractions.AppVersionInfo+Installer"][];
+            changelog?: string;
+            runningVersion?: string;
+            installedVersion?: string;
+            channel?: string;
+            channelLatestVersion?: string;
+            channelBehindInstalled: boolean;
+            updateCheckUnavailable: boolean;
+            manualUpdateOnly: boolean;
+        };
         "Bakabase.Service.Models.View.AvSourceHttpInteractionViewModel": {
             method: string;
             url: string;
@@ -25790,12 +25791,6 @@ export interface components {
             message?: string;
             data?: components["schemas"]["Bakabase.Infrastructures.Components.App.Models.ResponseModels.AppInfo"];
         };
-        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Infrastructures.Components.App.Upgrade.Abstractions.AppVersionInfo]": {
-            /** Format: int32 */
-            code: number;
-            message?: string;
-            data?: components["schemas"]["Bakabase.Infrastructures.Components.App.Upgrade.Abstractions.AppVersionInfo"];
-        };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Infrastructures.Components.Configurations.App.AppOptions]": {
             /** Format: int32 */
             code: number;
@@ -26977,6 +26972,12 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Service.Models.View.AppStorageUsageViewModel"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.AppVersionCheckViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Service.Models.View.AppVersionCheckViewModel"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.BulkModificationViewModel]": {
             /** Format: int32 */
@@ -53923,9 +53924,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Infrastructures.Components.App.Upgrade.Abstractions.AppVersionInfo]"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Infrastructures.Components.App.Upgrade.Abstractions.AppVersionInfo]"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Infrastructures.Components.App.Upgrade.Abstractions.AppVersionInfo]"];
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.AppVersionCheckViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.AppVersionCheckViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.AppVersionCheckViewModel]"];
                 };
             };
         };

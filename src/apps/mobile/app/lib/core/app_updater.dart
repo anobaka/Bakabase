@@ -47,6 +47,44 @@ class MobileReleaseFile {
   }
 }
 
+/// Bilingual release-note bullets published alongside a mobile manifest.
+class MobileReleaseNotes {
+  const MobileReleaseNotes({
+    this.zh = const [],
+    this.en = const [],
+  });
+
+  final List<String> zh;
+  final List<String> en;
+
+  bool get isEmpty => zh.isEmpty && en.isEmpty;
+  bool get isNotEmpty => !isEmpty;
+
+  /// Returns items matching [languageCode], falling back to the other language
+  /// when only one translation was published.
+  List<String> itemsForLanguageCode(String languageCode) {
+    final preferZh = languageCode.toLowerCase().startsWith('zh');
+    if (preferZh) return zh.isNotEmpty ? zh : en;
+    return en.isNotEmpty ? en : zh;
+  }
+
+  factory MobileReleaseNotes.fromJson(dynamic raw) {
+    if (raw is! Map) return const MobileReleaseNotes();
+    List<String> parseList(dynamic value) {
+      if (value is! List) return const [];
+      return value
+          .map((item) => item.toString().trim())
+          .where((item) => item.isNotEmpty)
+          .toList(growable: false);
+    }
+
+    return MobileReleaseNotes(
+      zh: parseList(raw['zh']),
+      en: parseList(raw['en']),
+    );
+  }
+}
+
 /// Parsed structure of `https://cdn-public.anobaka.com/app/bakabase-mobile/manifest.json`.
 class MobileReleaseManifest {
   const MobileReleaseManifest({
@@ -55,6 +93,7 @@ class MobileReleaseManifest {
     required this.releaseUrl,
     required this.sidestoreSourceUrl,
     required this.files,
+    this.notes = const MobileReleaseNotes(),
   });
 
   final String version;
@@ -62,6 +101,7 @@ class MobileReleaseManifest {
   final String releaseUrl;
   final String sidestoreSourceUrl;
   final List<MobileReleaseFile> files;
+  final MobileReleaseNotes notes;
 
   List<MobileReleaseFile> get androidFiles =>
       files.where((f) => f.isAndroid).toList(growable: false);
@@ -123,6 +163,7 @@ class MobileReleaseManifest {
       releaseUrl: (json['releaseUrl'] ?? '').toString(),
       sidestoreSourceUrl: (json['sidestoreSourceUrl'] ?? '').toString(),
       files: parsedFiles,
+      notes: MobileReleaseNotes.fromJson(json['notes']),
     );
   }
 }

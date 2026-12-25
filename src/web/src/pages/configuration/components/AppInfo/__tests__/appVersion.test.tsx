@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type * as InputComponent from "@/components/bakaui/components/Input";
-import type { BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo } from "@/sdk/Api";
+import type { BakabaseServiceModelsViewAppVersionCheckViewModel } from "@/sdk/Api";
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -19,7 +19,7 @@ import { invalidateVersionCheck } from "@/stores/appVersionChecks";
 import { useAppUpdaterStateStore } from "@/stores/appUpdaterState";
 import { normalizeQuery } from "@/pages/configuration/components/SettingsSection";
 
-type VersionInfo = BakabaseInfrastructuresComponentsAppUpgradeAbstractionsAppVersionInfo;
+type VersionInfo = BakabaseServiceModelsViewAppVersionCheckViewModel;
 type CheckResponse = { code: number; data?: VersionInfo; message?: string };
 
 const mocks = vi.hoisted(() => ({
@@ -203,6 +203,7 @@ const versionInfo = (overrides: Partial<VersionInfo> = {}): VersionInfo => ({
   installers: [],
   channelBehindInstalled: false,
   updateCheckUnavailable: false,
+  manualUpdateOnly: false,
   ...overrides,
 });
 const deferred = <T,>() => {
@@ -229,6 +230,7 @@ const fixture = (query = "") => (
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sessionStorage.clear();
   invalidateVersionCheck();
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 BakabaseDesktop/1.0");
   mocks.check.mockResolvedValue({ code: 0, data: versionInfo() });
@@ -467,6 +469,20 @@ describe("configuration app versions", () => {
       expect(screen.queryByText(key("upToDate"))).not.toBeInTheDocument();
     },
   );
+
+  it("shows manual-update guidance and changelog without auto-download for standalone servers", async () => {
+    mocks.check.mockResolvedValueOnce({
+      code: 0,
+      data: versionInfo({ manualUpdateOnly: true }),
+    });
+    render(fixture());
+    expect(await screen.findByText(key("updateAvailable"))).toBeVisible();
+    expect(screen.getByText("2.4.1")).toBeVisible();
+    expect(screen.getByText(key("manualUpdateHint"))).toBeVisible();
+    expect(screen.queryByRole("button", { name: key("upgradeToVersion") })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "notes 2.4.1" }));
+    expect(mocks.changelog).toHaveBeenCalledWith({ version: "2.4.1", from: "2.4.0" });
+  });
 
   it("keeps channel and installed-version warnings and the changelog's installed lower bound", async () => {
     mocks.check.mockResolvedValueOnce({
@@ -1138,5 +1154,44 @@ describe("automatic update schedule", () => {
     render(banner);
     await advance(interval * 3);
     expect(mocks.check).toHaveBeenCalledOnce();
+  });
+
+  it("announces manual-only server updates in the sidebar without auto-downloading and supports dismissal", async () => {
+    mocks.check.mockResolvedValue({
+      code: 0,
+      data: versionInfo({ version: "2.4.1", manualUpdateOnly: true }),
+    });
+    render(banner);
+    await advance(0);
+    expect(mocks.download).not.toHaveBeenCalled();
+
+    const availableBtn = screen.getByRole("button", { name: "appUpdate.available" });
+
+    expect(availableBtn).toBeVisible();
+    fireEvent.click(availableBtn);
+    expect(mocks.changelog).toHaveBeenCalledWith("2.4.1", { from: "2.4.0" });
+
+    fireEvent.click(screen.getByRole("button", { name: "appUpdate.dismiss" }));
+    expect(screen.queryByRole("button", { name: "appUpdate.available" })).toBeNull();
+
+    // A later release clears the dismissal automatically.
+    mocks.check.mockResolvedValue({
+      code: 0,
+      data: versionInfo({ version: "2.4.2", manualUpdateOnly: true }),
+    });
+    await advance(interval);
+    expect(screen.getByRole("button", { name: "appUpdate.available" })).toBeVisible();
+    expect(mocks.download).not.toHaveBeenCalled();
+  });
+
+  it("shows a labeled what's-new button below restart in the expanded desktop sidebar", async () => {
+    render(banner);
+    await advance(0);
+    act(() => useAppUpdaterStateStore.setState({ status: UpdaterStatus.PendingRestart }));
+    const notesBtn = screen.getByRole("button", { name: "changelog.view" });
+
+    expect(notesBtn).toHaveTextContent("appUpdate.whatsNewVersion");
+    fireEvent.click(notesBtn);
+    expect(mocks.changelog).toHaveBeenCalledWith("2.4.1", { from: "2.4.0" });
   });
 });

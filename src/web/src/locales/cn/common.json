@@ -1,6 +1,9 @@
 {
   "appUpdate.checking": "正在检查更新",
   "appUpdate.downloading": "下载中",
+  "appUpdate.available": "发现新版本 {{version}}",
+  "appUpdate.whatsNew": "查看新功能",
+  "appUpdate.whatsNewVersion": "v{{version}} · 查看新功能",
   "appUpdate.restartToUpdate": "点击重启更新",
   "appUpdate.restarting": "正在重启并安装更新",
   "appUpdate.restarting.detail": "请稍候，更新完成后应用会自动重新打开，无需手动启动。",

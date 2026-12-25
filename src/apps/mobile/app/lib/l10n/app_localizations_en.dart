@@ -1007,4 +1007,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appUpdateCheckNow => 'Check now';
+
+  @override
+  String get appUpdateWhatsNew => 'What\'s new';
+
+  @override
+  String get appUpdateViewReleaseNotes => 'Release page';
 }
