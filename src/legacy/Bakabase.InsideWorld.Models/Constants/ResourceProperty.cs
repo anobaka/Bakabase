@@ -72,5 +72,7 @@ namespace Bakabase.InsideWorld.Models.Constants
         LikeCount = 33,
         IsLiked = 34,
         SeenInList = 35,
+        PreferenceScore = 36,
+        PreferenceTier = 37,
     }
 }

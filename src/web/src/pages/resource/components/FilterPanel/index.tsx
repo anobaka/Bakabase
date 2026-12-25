@@ -32,6 +32,15 @@ import BApi from "@/sdk/BApi";
 import { PlaylistCollection } from "@/components/Playlist";
 import { Button, Modal, Popover, Tooltip, toast } from "@/components/bakaui";
 import { Button as ActionButton, Checkbox } from "@/components/bakaui-next/base";
+import {
+  PreferenceTier,
+  PropertyPool,
+  ResourceProperty,
+  ResourceSearchSortableProperty,
+  SearchCombinator,
+  SearchOperation,
+} from "@/sdk/constants";
+import { GroupCombinator } from "@/components/ResourceFilter/models";
 import { useResourceSources } from "@/features/management/resourceSourcesContext";
 import { MetadataSyncStatus } from "@/features/management/MetadataSyncStatus";
 import { normalizeQueryOwner, resolveQuerySources } from "@/features/management/resourceQuery";
@@ -370,6 +379,98 @@ const FilterPanel = (props: IProps) => {
             }}
           />
         </ReferenceValueSearchProvider>
+      </div>
+
+      {/* Quick Recommendation Tier Pills */}
+      <div className="flex shrink-0 flex-wrap items-center gap-1 px-0.5 py-1 text-xs">
+        <span className="text-default-500">{t<string>("preference.filter.label")}:</span>
+        {(
+          [
+            { key: "all", label: "preference.filter.all", tiers: null, unplayed: false },
+            {
+              key: "top",
+              label: "preference.filter.topOnly",
+              tiers: [PreferenceTier.StronglyRecommended],
+              unplayed: false,
+            },
+            {
+              key: "rec",
+              label: "preference.filter.recommendedUp",
+              tiers: [PreferenceTier.StronglyRecommended, PreferenceTier.Recommended],
+              unplayed: false,
+            },
+            {
+              key: "unplayedRec",
+              label: "preference.filter.unplayedRecommended",
+              tiers: [PreferenceTier.StronglyRecommended, PreferenceTier.Recommended],
+              unplayed: true,
+            },
+            {
+              key: "unplayedLow",
+              label: "preference.filter.unplayedLow",
+              tiers: [PreferenceTier.Low],
+              unplayed: true,
+            },
+          ] as const
+        ).map((preset) => (
+          <button
+            key={preset.key}
+            className="cursor-pointer rounded-full border border-default-200 px-2 py-0.5 text-[11px] transition-colors hover:border-primary hover:text-primary"
+            type="button"
+            onClick={() => {
+              const baseFilters = (visibleGroup?.filters ?? []).filter(
+                (f) =>
+                  !(
+                    f.pool === PropertyPool.Internal &&
+                    (f.id === ResourceProperty.PreferenceTier ||
+                      (preset.unplayed && f.id === ResourceProperty.PlayedAt))
+                  ),
+              );
+              const nextFilters = [...baseFilters];
+              if (preset.tiers) {
+                nextFilters.push({
+                  pool: PropertyPool.Internal,
+                  id: ResourceProperty.PreferenceTier,
+                  operation: SearchOperation.In,
+                  dbValue: JSON.stringify(preset.tiers.map(String)),
+                  disabled: false,
+                });
+              }
+              if (preset.unplayed) {
+                nextFilters.push({
+                  pool: PropertyPool.Internal,
+                  id: ResourceProperty.PlayedAt,
+                  operation: SearchOperation.IsNull,
+                  disabled: false,
+                });
+              }
+              const nextGroup = {
+                combinator: visibleGroup?.combinator ?? GroupCombinator.And,
+                disabled: false,
+                filters: nextFilters,
+                groups: visibleGroup?.groups ?? [],
+              };
+              const nf = {
+                ...searchForm,
+                page: 1,
+                group: nextGroup,
+                orders: preset.tiers
+                  ? [
+                      {
+                        property: ResourceSearchSortableProperty.PreferenceScore,
+                        asc: preset.key === "unplayedLow",
+                      },
+                    ]
+                  : searchForm.orders,
+              };
+              setSearchForm(nf);
+              cancelPendingAutoSearch();
+              void search(nf);
+            }}
+          >
+            {t<string>(preset.label)}
+          </button>
+        ))}
       </div>
 
       {/* Order Selector - Fixed */}

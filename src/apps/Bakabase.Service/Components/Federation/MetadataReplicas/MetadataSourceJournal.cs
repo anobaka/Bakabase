@@ -32,10 +32,10 @@ public sealed class MetadataSourceJournal(BakabaseDbContext db, MetadataSourceJo
     // Definition changes have a catalog revision; only changes that can invalidate existing
     // normalized postings also change the structural generation.
     private static readonly string[] GlobalTables = ["CustomProperties", "AliasesV2", "ExtensionGroups",
-        "MediaLibrariesV2", "Collections", "ResourceProfiles", "ResourceScopes", "HealthScoreProfiles", "SourceMetadataMappings"];
+        "MediaLibrariesV2", "Collections", "ResourceProfiles", "ResourceScopes", "HealthScoreProfiles", "PreferenceProfiles", "SourceMetadataMappings"];
     private static readonly string[] ResourceTables = ["CustomPropertyValues", "ReservedPropertyValues",
         "PropertyValueScopePreferences", "MediaLibraryResourceMappings", "CollectionResourceMappings",
-        "ResourceSourceLinks", "ResourceExternalIdentities", "ResourceHealthScores", "ResourceCaches",
+        "ResourceSourceLinks", "ResourceExternalIdentities", "ResourceHealthScores", "ResourcePreferenceScores", "ResourceCaches",
         "PlayHistories", "Enhancements", "EnhancementRecords", "PropertyMarkEffects", "SteamApps",
         "DLsiteWorks", "ExHentaiGalleries"];
 

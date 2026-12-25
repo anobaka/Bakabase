@@ -5,13 +5,14 @@ import BakaCharacter from '../../../../web/src/components/FloatingAssistantV2/co
 import { getStoredValue, setStoredValue } from '../api';
 import { pingNow, type ConnectionState } from '../heartbeat';
 import { isTaskSummaryVisible, setTaskSummaryVisible, isBrowsingHistoryChartVisible,
-  isBrowsingHistoryNewerVisible, isBrowsingHistoryOlderVisible, onSettingsChange } from '../settings';
+  isBrowsingHistoryNewerVisible, isBrowsingHistoryOlderVisible, isPreferenceTriageEnabled, onSettingsChange } from '../settings';
 import type { CoverOverlayConfig } from '../types';
 import type { TaskSummaryTarget } from '../taskSummary';
 import type { BrowsingPage } from '../browsingHistory';
 import { t } from '../i18n';
 import { TaskSummaryPanel } from './TaskSummaryPanel';
 import { BrowsingHistoryPanel } from './BrowsingHistoryPanel';
+import { PreferenceTriagePanel, type PreferencePageSnapshot } from './PreferenceTriagePanel';
 import { IconButton } from './Controls';
 import { Settings, type Section } from './Settings';
 import { useDock } from './useDock';
@@ -23,6 +24,10 @@ interface PanelProps {
   taskSummaryTarget?: TaskSummaryTarget;
   browsingPage?: BrowsingPage;
   connection: ConnectionState;
+  preferenceSnapshot?: PreferencePageSnapshot;
+  eligibleDownloadCount?: number;
+  batchDownloadBusy?: boolean;
+  onBatchDownload?: () => void;
 }
 
 function Character({ checking }: { checking: boolean }) {
@@ -35,7 +40,8 @@ function Character({ checking }: { checking: boolean }) {
   );
 }
 
-export function SettingsPanel({ siteKey, coverOverlay, taskSummaryTarget, browsingPage, connection }: PanelProps) {
+export function SettingsPanel({ siteKey, coverOverlay, taskSummaryTarget, browsingPage, connection,
+  preferenceSnapshot, eligibleDownloadCount, batchDownloadBusy, onBatchDownload }: PanelProps) {
   const { connected, error } = connection;
   const checking = !!connection.checking || (!connected && !error);
   const state = checking ? 'checking' : connected ? 'connected' : 'offline';
@@ -130,6 +136,15 @@ export function SettingsPanel({ siteKey, coverOverlay, taskSummaryTarget, browsi
               </div>
             ) : (
               <>
+                {siteKey && isPreferenceTriageEnabled(siteKey) && preferenceSnapshot && (
+                  <PreferenceTriagePanel
+                    siteKey={siteKey}
+                    snapshot={preferenceSnapshot}
+                    eligibleDownloadCount={eligibleDownloadCount}
+                    batchBusy={batchDownloadBusy}
+                    onBatchDownload={onBatchDownload}
+                  />
+                )}
                 {siteKey && taskSummaryTarget && showTasks && (
                   <TaskSummaryPanel siteKey={siteKey} target={taskSummaryTarget} connection={connection}
                     onClose={() => setTaskSummaryVisible(siteKey, false)} />

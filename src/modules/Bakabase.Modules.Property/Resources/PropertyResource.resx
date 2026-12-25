@@ -285,4 +285,22 @@
   <data name="ResourceSourceName_Pixiv" xml:space="preserve">
     <value>Pixiv</value>
   </data>
+  <data name="BuiltinPropertyName_PreferenceScore" xml:space="preserve">
+    <value>Preference score</value>
+  </data>
+  <data name="BuiltinPropertyName_PreferenceTier" xml:space="preserve">
+    <value>Recommendation tier</value>
+  </data>
+  <data name="PreferenceTierName_StronglyRecommended" xml:space="preserve">
+    <value>Top pick</value>
+  </data>
+  <data name="PreferenceTierName_Recommended" xml:space="preserve">
+    <value>Recommended</value>
+  </data>
+  <data name="PreferenceTierName_Maybe" xml:space="preserve">
+    <value>Might like</value>
+  </data>
+  <data name="PreferenceTierName_Low" xml:space="preserve">
+    <value>Low interest</value>
+  </data>
 </root>

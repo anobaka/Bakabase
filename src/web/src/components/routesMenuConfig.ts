@@ -82,6 +82,8 @@ import DLsiteWorksPage from "@/pages/dlsite-works";
 import ExHentaiGalleriesPage from "@/pages/exhentai-galleries";
 import DataCardPage from "@/pages/data-card";
 import HealthScorePage from "@/pages/health-score";
+import PreferencePage from "@/pages/preference";
+import { LuSparkles } from "react-icons/lu";
 import SubscriptionPage from "@/pages/subscription";
 import AcquisitionPage from "@/pages/acquisition";
 import CollectionPage from "@/pages/collection";
@@ -520,6 +522,14 @@ export const routesMenuConfig: RouteMenuItem[] = [
         path: "/health-score",
         component: HealthScorePage,
         icon: AiOutlineRadarChart,
+        layout: "basic",
+        menu: true,
+      },
+      {
+        name: "menu.preference",
+        path: "/preference",
+        component: PreferencePage,
+        icon: LuSparkles,
         layout: "basic",
         menu: true,
       },

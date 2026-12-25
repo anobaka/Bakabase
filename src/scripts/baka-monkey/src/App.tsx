@@ -9,8 +9,15 @@ import { ParseTaskButton } from './actions/ParseTaskButton';
 import { DownloadTaskButton } from './actions/DownloadTaskButton';
 import { ContentTrackerBadge } from './actions/ContentTrackerBadge';
 import { startHeartbeat, isConnected, getConnectionState, onConnectionChange } from './heartbeat';
-import { isCoverOverlayEnabled, onSettingsChange } from './settings';
+import { isCoverOverlayEnabled, isPreferenceTriageEnabled, getPreferenceTargetTier, onSettingsChange } from './settings';
 import { t } from './i18n';
+import { showToast } from './components/Toast';
+import {
+  getActiveCutoff,
+  isCandidatePicked,
+  type PreferenceCandidateEval,
+  type PreferencePageSnapshot,
+} from './components/PreferenceTriagePanel';
 import type { TaskSummaryTarget } from './taskSummary';
 import { applyQueriedContentStatus, buildBrowsingPage, canAutoMarkContent, validContentDate } from './browsingHistory';
 
@@ -83,6 +90,15 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
   const [connection, setConnection] = useState(getConnectionState);
   const { connected } = connection;
   const [coverOverlayEnabled, setCoverOverlayEnabled] = useState(false);
+  const [prefTriageOn, setPrefTriageOn] = useState(false);
+  const [prefTargetTier, setPrefTargetTier] = useState<2 | 3 | 4>(2);
+  const [prefSnapshot, setPrefSnapshot] = useState<PreferencePageSnapshot>({
+    thresholds: { stronglyRecommended: 68, recommended: 50, maybe: 32 },
+    items: new Map(),
+    loading: false,
+  });
+  const [batchDownloadBusy, setBatchDownloadBusy] = useState(false);
+  const evaluatedPrefKeysRef = useRef(new Set<string>());
   const statusMapRef = useRef(new Map<string, ContentStatus>());
   const statusBaseUrlRef = useRef(getApiBaseUrl());
   const statusGenerationRef = useRef(getApiAddressGeneration());
@@ -347,6 +363,146 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
       siteConfig.extractFilter(window.location.href), siteConfig.contentTimePrecision ?? 'minute')
     : undefined, [siteConfig, markers]);
 
+  // Sync per-site preference triage toggle & target tier from GM storage
+  useEffect(() => {
+    if (!siteConfig) return;
+    const sync = () => {
+      setPrefTriageOn(isPreferenceTriageEnabled(siteConfig.key));
+      setPrefTargetTier(getPreferenceTargetTier(siteConfig.key));
+    };
+    sync();
+    return onSettingsChange(sync);
+  }, [siteConfig]);
+
+  // Batch preference evaluation when enabled and connected
+  useEffect(() => {
+    if (!siteConfig || !connected || !prefTriageOn || markers.length === 0) return;
+    const pending = markers.filter((m) => !evaluatedPrefKeysRef.current.has(`${siteConfig.key}:${m.id}`));
+    if (pending.length === 0) return;
+
+    const candidates = pending.map((m) => {
+      const key = `${siteConfig.key}:${m.id}`;
+      evaluatedPrefKeysRef.current.add(key);
+      const titleEl =
+        m.element.querySelector('.glink') ??
+        m.element.querySelector('h3 a') ??
+        m.element.querySelector('.section-title a') ??
+        m.element.querySelector('a[href]');
+      const title = titleEl?.textContent?.trim() ?? '';
+      const tags = Array.from(m.element.querySelectorAll('.gt, .gtl'))
+        .map((el) => el.getAttribute('title') || el.textContent?.trim() || '')
+        .filter(Boolean);
+      return { key, title, tags };
+    });
+
+    setPrefSnapshot((prev) => ({ ...prev, loading: true }));
+    httpRequest<any>({
+      method: 'POST',
+      url: `${getApiBaseUrl()}/preference/evaluate-batch`,
+      data: { targetTier: prefTargetTier, candidates },
+      onSuccess: (resp) => {
+        const data = resp?.data;
+        if (!data) {
+          setPrefSnapshot((prev) => ({ ...prev, loading: false }));
+          return;
+        }
+        setPrefSnapshot((prev) => {
+          const nextMap = new Map(prev.items);
+          for (const r of data.results ?? []) {
+            nextMap.set(r.key, {
+              key: r.key,
+              score: Number(r.score ?? 50),
+              tier: Number(r.tier ?? 2),
+              liked: !!r.liked,
+              dismissed: !!r.dismissed,
+            });
+          }
+          return {
+            thresholds: data.thresholds ?? prev.thresholds,
+            items: nextMap,
+            loading: false,
+          };
+        });
+      },
+      onError: () => {
+        for (const c of candidates) evaluatedPrefKeysRef.current.delete(c.key);
+        setPrefSnapshot((prev) => ({ ...prev, loading: false }));
+      },
+    });
+  }, [siteConfig, connected, prefTriageOn, markers, prefTargetTier]);
+
+  const activePrefCutoff = useMemo(
+    () => getActiveCutoff(prefSnapshot.thresholds, prefTargetTier),
+    [prefSnapshot.thresholds, prefTargetTier],
+  );
+
+  const eligiblePrefDownloads = useMemo(() => {
+    if (!siteConfig?.downloadTask || !prefTriageOn) return [];
+    return markers.filter((m) => {
+      const ev = prefSnapshot.items.get(`${siteConfig.key}:${m.id}`);
+      if (!ev || !isCandidatePicked(ev, activePrefCutoff)) return false;
+      const alreadyQueuedOrDone =
+        (m.downloadState?.taskIds?.length ?? 0) > 0 || !!m.downloadState?.downloadedAt;
+      return !alreadyQueuedOrDone;
+    });
+  }, [siteConfig, prefTriageOn, markers, prefSnapshot.items, activePrefCutoff]);
+
+  const handleBatchPrefDownload = useCallback(async () => {
+    if (!siteConfig?.downloadTask || eligiblePrefDownloads.length === 0) return;
+    setBatchDownloadBusy(true);
+    let added = 0;
+    try {
+      for (const m of eligiblePrefDownloads) {
+        const url = siteConfig.downloadTask.extractUrl(m.element);
+        if (!url) continue;
+        try {
+          await siteConfig.downloadTask.createTask(url);
+          added++;
+          refreshDownloadState(m.element);
+        } catch {
+          // Continue remaining items
+        }
+      }
+      if (added > 0) showToast(t('preference.batchQueued', { count: added }));
+    } finally {
+      setBatchDownloadBusy(false);
+    }
+  }, [siteConfig, eligiblePrefDownloads, refreshDownloadState]);
+
+  const handleToggleItemDismiss = useCallback(
+    (m: MarkerEntry, currentEval: PreferenceCandidateEval) => {
+      if (!siteConfig) return;
+      const extKey = `${siteConfig.key}:${m.id}`;
+      const nextDismissed = !currentEval.dismissed;
+      const titleEl =
+        m.element.querySelector('.glink') ??
+        m.element.querySelector('h3 a') ??
+        m.element.querySelector('a[href]');
+      const targetTitle = titleEl?.textContent?.trim() || extKey;
+
+      setPrefSnapshot((prev) => {
+        const nextMap = new Map(prev.items);
+        nextMap.set(extKey, { ...currentEval, dismissed: nextDismissed, liked: false });
+        return { ...prev, items: nextMap };
+      });
+
+      if (nextDismissed) {
+        httpRequest({
+          method: 'POST',
+          url: `${getApiBaseUrl()}/preference/feedback`,
+          data: { externalTargetKey: extKey, targetTitle, verdict: -1, ignoreCoverStyle: false },
+        });
+      } else {
+        httpRequest({
+          method: 'POST',
+          url: `${getApiBaseUrl()}/preference/feedback/revoke-target`,
+          data: { externalTargetKey: extKey },
+        });
+      }
+    },
+    [siteConfig],
+  );
+
   // Initial scan + scroll listener
   useEffect(() => {
     if (!siteConfig) return;
@@ -440,16 +596,74 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
         taskSummaryTarget={taskSummaryTarget}
         browsingPage={browsingPage}
         connection={connection}
+        preferenceSnapshot={prefSnapshot}
+        eligibleDownloadCount={siteConfig?.downloadTask ? eligiblePrefDownloads.length : undefined}
+        batchDownloadBusy={batchDownloadBusy}
+        onBatchDownload={siteConfig?.downloadTask ? handleBatchPrefDownload : undefined}
       />
       {(connected || __DEV__) && siteConfig && markers.flatMap((m) => {
         // The overlay *is* the primary action for this item, so drop the chip that
         // would duplicate it. Items with no cover (list rows, minimal view) keep it.
         const coveredByOverlay = coverOverlayEnabled && m.coverContainer !== null;
+        const prefEval = prefTriageOn ? prefSnapshot.items.get(`${siteConfig.key}:${m.id}`) : undefined;
+        const prefPicked = prefEval ? isCandidatePicked(prefEval, activePrefCutoff) : false;
+        const prefTierLabel = prefEval
+          ? prefEval.dismissed
+            ? t('preference.notInterested')
+            : prefEval.tier >= 4
+              ? `${t('preference.tier.top')} · ${Math.round(prefEval.score)}%`
+              : prefEval.tier === 3
+                ? `${t('preference.tier.rec')} · ${Math.round(prefEval.score)}%`
+                : prefPicked
+                  ? `${t('preference.tier.maybe')} · ${Math.round(prefEval.score)}%`
+                  : `${Math.round(prefEval.score)}%`
+          : null;
         const portals = [
           createPortal(
             <Surface className="bm-actions">
               {/* Shared action buttons rendered from adapter declarations */}
               <ContentTrackerBadge status={m.status} />
+              {prefEval && prefTierLabel && (
+                <>
+                  <span
+                    className="bm-chip"
+                    style={{
+                      padding: '1px 6px',
+                      borderRadius: 5,
+                      fontSize: 11,
+                      fontWeight: 600,
+                      background: prefEval.dismissed
+                        ? 'rgba(220,38,38,0.85)'
+                        : prefPicked
+                          ? 'rgba(37,99,235,0.88)'
+                          : 'rgba(71,85,105,0.75)',
+                      color: '#fff',
+                    }}
+                  >
+                    {prefTierLabel}
+                  </span>
+                  <button
+                    type="button"
+                    className="bm-chip"
+                    style={{
+                      padding: '1px 5px',
+                      borderRadius: 5,
+                      fontSize: 11,
+                      cursor: 'pointer',
+                      background: 'rgba(15,23,42,0.75)',
+                      color: '#f8fafc',
+                      border: '1px solid rgba(255,255,255,0.2)',
+                    }}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleToggleItemDismiss(m, prefEval);
+                    }}
+                  >
+                    {t(prefEval.dismissed ? 'preference.undo' : 'preference.notInterested')}
+                  </button>
+                </>
+              )}
               {siteConfig.parseTask && !coveredByOverlay && (
                 <ParseTaskButton
                   adapter={siteConfig.parseTask}

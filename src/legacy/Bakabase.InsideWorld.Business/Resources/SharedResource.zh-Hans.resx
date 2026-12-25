@@ -630,6 +630,12 @@
   <data name="BTask_Description_HealthScoring" xml:space="preserve">
     <value>对启用中的评分档应用其规则，并将每个资源的得分写入数据库。</value>
   </data>
+  <data name="BTask_Name_PreferenceScoring" xml:space="preserve">
+    <value>更新资源偏好推荐等级</value>
+  </data>
+  <data name="BTask_Description_PreferenceScoring" xml:space="preserve">
+    <value>提取新增资源的封面与标题特征，基于当前偏好方案与反馈记录更新全库推荐等级。</value>
+  </data>
   <data name="SearchIndex_LoadingResources" xml:space="preserve">
     <value>加载资源中...</value>
   </data>

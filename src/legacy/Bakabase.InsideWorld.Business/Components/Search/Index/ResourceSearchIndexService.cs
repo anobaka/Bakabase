@@ -591,9 +591,11 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
                 .GetRequiredService<IReservedPropertyValueService>();
             var resourceOrm = scope.ServiceProvider
                 .GetRequiredService<IResourceService>();
-            // Optional: HealthScore reader is registered only when the HealthScore module is wired up.
+            // Optional: HealthScore and Preference readers are registered only when their modules are wired up.
             var healthScoreReader = scope.ServiceProvider
                 .GetService<IResourceHealthScoreReader>();
+            var preferenceReader = scope.ServiceProvider
+                .GetService<IResourcePreferenceReader>();
             var mediaLibraryResourceMappingService = scope.ServiceProvider
                 .GetRequiredService<IMediaLibraryResourceMappingService>();
 
@@ -661,6 +663,20 @@ public class ResourceSearchIndexService : IResourceSearchIndexService, IResource
                         resourceId, indexKeys);
                     AddToRangeIndex(PropertyPool.Internal, (int)InternalProperty.HealthScore,
                         hs.Value, resourceId, indexKeys);
+                }
+
+                // Index aggregated preference score and calibrated recommendation tier.
+                var pref = preferenceReader?.GetAggregatedPreference(resourceId);
+                if (pref.HasValue)
+                {
+                    AddToValueIndex(PropertyPool.Internal, (int)InternalProperty.PreferenceScore,
+                        pref.Value.Score.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        resourceId, indexKeys);
+                    AddToRangeIndex(PropertyPool.Internal, (int)InternalProperty.PreferenceScore,
+                        pref.Value.Score, resourceId, indexKeys);
+                    AddToValueIndex(PropertyPool.Internal, (int)InternalProperty.PreferenceTier,
+                        ((int)pref.Value.Tier).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        resourceId, indexKeys);
                 }
 
                 // Index reserved properties

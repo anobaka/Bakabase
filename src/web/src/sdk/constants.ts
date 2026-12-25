@@ -1566,7 +1566,9 @@ export enum InternalProperty {
   HasResourceMark = 32,
   LikeCount = 33,
   IsLiked = 34,
-  SeenInList = 35
+  SeenInList = 35,
+  PreferenceScore = 36,
+  PreferenceTier = 37
 }
 
 export const internalProperties = [
@@ -1589,7 +1591,9 @@ export const internalProperties = [
   { label: 'HasResourceMark', value: InternalProperty.HasResourceMark },
   { label: 'LikeCount', value: InternalProperty.LikeCount },
   { label: 'IsLiked', value: InternalProperty.IsLiked },
-  { label: 'SeenInList', value: InternalProperty.SeenInList }
+  { label: 'SeenInList', value: InternalProperty.SeenInList },
+  { label: 'PreferenceScore', value: InternalProperty.PreferenceScore },
+  { label: 'PreferenceTier', value: InternalProperty.PreferenceTier }
 ] as const;
 
 export const InternalPropertyLabel: Record<InternalProperty, string> = {
@@ -1612,7 +1616,9 @@ export const InternalPropertyLabel: Record<InternalProperty, string> = {
   [InternalProperty.HasResourceMark]: 'HasResourceMark',
   [InternalProperty.LikeCount]: 'LikeCount',
   [InternalProperty.IsLiked]: 'IsLiked',
-  [InternalProperty.SeenInList]: 'SeenInList'
+  [InternalProperty.SeenInList]: 'SeenInList',
+  [InternalProperty.PreferenceScore]: 'PreferenceScore',
+  [InternalProperty.PreferenceTier]: 'PreferenceTier'
 };
 
 export enum MediaLibraryTemplateAdditionalItem {
@@ -3241,6 +3247,42 @@ export const PlaylistItemTypeLabel: Record<PlaylistItemType, string> = {
   [PlaylistItemType.Audio]: 'Audio'
 };
 
+export enum PreferenceTier {
+  Low = 1,
+  Maybe = 2,
+  Recommended = 3,
+  StronglyRecommended = 4
+}
+
+export const preferenceTiers = [
+  { label: 'Low', value: PreferenceTier.Low },
+  { label: 'Maybe', value: PreferenceTier.Maybe },
+  { label: 'Recommended', value: PreferenceTier.Recommended },
+  { label: 'StronglyRecommended', value: PreferenceTier.StronglyRecommended }
+] as const;
+
+export const PreferenceTierLabel: Record<PreferenceTier, string> = {
+  [PreferenceTier.Low]: 'Low',
+  [PreferenceTier.Maybe]: 'Maybe',
+  [PreferenceTier.Recommended]: 'Recommended',
+  [PreferenceTier.StronglyRecommended]: 'StronglyRecommended'
+};
+
+export enum PreferenceFeedbackVerdict {
+  Dislike = -1,
+  Like = 1
+}
+
+export const preferenceFeedbackVerdicts = [
+  { label: 'Dislike', value: PreferenceFeedbackVerdict.Dislike },
+  { label: 'Like', value: PreferenceFeedbackVerdict.Like }
+] as const;
+
+export const PreferenceFeedbackVerdictLabel: Record<PreferenceFeedbackVerdict, string> = {
+  [PreferenceFeedbackVerdict.Dislike]: 'Dislike',
+  [PreferenceFeedbackVerdict.Like]: 'Like'
+};
+
 export enum ResourceProperty {
   RootPath = 1,
   ParentResource = 2,
@@ -3266,7 +3308,9 @@ export enum ResourceProperty {
   HasResourceMark = 32,
   LikeCount = 33,
   IsLiked = 34,
-  SeenInList = 35
+  SeenInList = 35,
+  PreferenceScore = 36,
+  PreferenceTier = 37
 }
 
 export const resourceProperties = [
@@ -3294,7 +3338,9 @@ export const resourceProperties = [
   { label: 'HasResourceMark', value: ResourceProperty.HasResourceMark },
   { label: 'LikeCount', value: ResourceProperty.LikeCount },
   { label: 'IsLiked', value: ResourceProperty.IsLiked },
-  { label: 'SeenInList', value: ResourceProperty.SeenInList }
+  { label: 'SeenInList', value: ResourceProperty.SeenInList },
+  { label: 'PreferenceScore', value: ResourceProperty.PreferenceScore },
+  { label: 'PreferenceTier', value: ResourceProperty.PreferenceTier }
 ] as const;
 
 export const ResourcePropertyLabel: Record<ResourceProperty, string> = {
@@ -3322,7 +3368,9 @@ export const ResourcePropertyLabel: Record<ResourceProperty, string> = {
   [ResourceProperty.HasResourceMark]: 'HasResourceMark',
   [ResourceProperty.LikeCount]: 'LikeCount',
   [ResourceProperty.IsLiked]: 'IsLiked',
-  [ResourceProperty.SeenInList]: 'SeenInList'
+  [ResourceProperty.SeenInList]: 'SeenInList',
+  [ResourceProperty.PreferenceScore]: 'PreferenceScore',
+  [ResourceProperty.PreferenceTier]: 'PreferenceTier'
 };
 
 export enum SearchableReservedProperty {
@@ -3344,7 +3392,9 @@ export enum SearchableReservedProperty {
   HasResourceMark = 32,
   LikeCount = 33,
   IsLiked = 34,
-  SeenInList = 35
+  SeenInList = 35,
+  PreferenceScore = 36,
+  PreferenceTier = 37
 }
 
 export const searchableReservedProperties = [
@@ -3366,7 +3416,9 @@ export const searchableReservedProperties = [
   { label: 'HasResourceMark', value: SearchableReservedProperty.HasResourceMark },
   { label: 'LikeCount', value: SearchableReservedProperty.LikeCount },
   { label: 'IsLiked', value: SearchableReservedProperty.IsLiked },
-  { label: 'SeenInList', value: SearchableReservedProperty.SeenInList }
+  { label: 'SeenInList', value: SearchableReservedProperty.SeenInList },
+  { label: 'PreferenceScore', value: SearchableReservedProperty.PreferenceScore },
+  { label: 'PreferenceTier', value: SearchableReservedProperty.PreferenceTier }
 ] as const;
 
 export const SearchableReservedPropertyLabel: Record<SearchableReservedProperty, string> = {
@@ -3388,7 +3440,9 @@ export const SearchableReservedPropertyLabel: Record<SearchableReservedProperty,
   [SearchableReservedProperty.HasResourceMark]: 'HasResourceMark',
   [SearchableReservedProperty.LikeCount]: 'LikeCount',
   [SearchableReservedProperty.IsLiked]: 'IsLiked',
-  [SearchableReservedProperty.SeenInList]: 'SeenInList'
+  [SearchableReservedProperty.SeenInList]: 'SeenInList',
+  [SearchableReservedProperty.PreferenceScore]: 'PreferenceScore',
+  [SearchableReservedProperty.PreferenceTier]: 'PreferenceTier'
 };
 
 export enum StartupPage {
@@ -3500,7 +3554,8 @@ export enum ResourceSearchSortableProperty {
   AddDt = 6,
   PlayedAt = 11,
   HealthScore = 12,
-  LikeCount = 13
+  LikeCount = 13,
+  PreferenceScore = 14
 }
 
 export const resourceSearchSortableProperties = [
@@ -3510,7 +3565,8 @@ export const resourceSearchSortableProperties = [
   { label: 'AddDt', value: ResourceSearchSortableProperty.AddDt },
   { label: 'PlayedAt', value: ResourceSearchSortableProperty.PlayedAt },
   { label: 'HealthScore', value: ResourceSearchSortableProperty.HealthScore },
-  { label: 'LikeCount', value: ResourceSearchSortableProperty.LikeCount }
+  { label: 'LikeCount', value: ResourceSearchSortableProperty.LikeCount },
+  { label: 'PreferenceScore', value: ResourceSearchSortableProperty.PreferenceScore }
 ] as const;
 
 export const ResourceSearchSortablePropertyLabel: Record<ResourceSearchSortableProperty, string> = {
@@ -3520,7 +3576,8 @@ export const ResourceSearchSortablePropertyLabel: Record<ResourceSearchSortableP
   [ResourceSearchSortableProperty.AddDt]: 'AddDt',
   [ResourceSearchSortableProperty.PlayedAt]: 'PlayedAt',
   [ResourceSearchSortableProperty.HealthScore]: 'HealthScore',
-  [ResourceSearchSortableProperty.LikeCount]: 'LikeCount'
+  [ResourceSearchSortableProperty.LikeCount]: 'LikeCount',
+  [ResourceSearchSortableProperty.PreferenceScore]: 'PreferenceScore'
 };
 
 export enum CustomPropertyAdditionalItem {

@@ -28,4 +28,6 @@ public enum SearchableReservedProperty
     LikeCount = ResourceProperty.LikeCount,
     IsLiked = ResourceProperty.IsLiked,
     SeenInList = ResourceProperty.SeenInList,
+    PreferenceScore = ResourceProperty.PreferenceScore,
+    PreferenceTier = ResourceProperty.PreferenceTier,
 }

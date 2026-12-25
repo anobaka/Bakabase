@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net9.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Bakabase.Modules.Property\Bakabase.Modules.Property.csproj" />
+		<ProjectReference Include="..\Bakabase.Modules.Search\Bakabase.Modules.Search.csproj" />
+		<ProjectReference Include="..\Bakabase.Modules.Alias\Bakabase.Modules.Alias.csproj" />
+		<ProjectReference Include="..\Bakabase.Modules.Text\Bakabase.Modules.Text.csproj" />
+	</ItemGroup>
+</Project>

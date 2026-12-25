@@ -290,7 +290,8 @@ namespace Bakabase.InsideWorld.Business.Services
                 }
 
                 var ordersForSearch = model.Orders.BuildForSearch(
-                    _serviceProvider.GetService<Abstractions.Services.IResourceHealthScoreReader>());
+                    _serviceProvider.GetService<Abstractions.Services.IResourceHealthScoreReader>(),
+                    _serviceProvider.GetService<Abstractions.Services.IResourcePreferenceReader>());
                 resources = await _orm.Search(exp?.Compile(), model.PageIndex, model.PageSize,
                     ordersForSearch,
                     asNoTracking);
@@ -413,6 +414,22 @@ namespace Bakabase.InsideWorld.Business.Services
                     foreach (var r in doList)
                     {
                         r.HealthScore = healthScoreReader.GetAggregatedScore(r.Id);
+                    }
+                }
+
+                var preferenceReader = _serviceProvider.GetService<Abstractions.Services.IResourcePreferenceReader>();
+                if (preferenceReader != null)
+                {
+                    foreach (var r in doList)
+                    {
+                        var pref = preferenceReader.GetAggregatedPreference(r.Id);
+                        if (pref.HasValue)
+                        {
+                            r.PreferenceScore = pref.Value.Score;
+                            r.PreferenceTier = pref.Value.Tier;
+                            r.PreferenceDismissed = pref.Value.Dismissed;
+                            r.PreferenceInnerDivergence = pref.Value.InnerDivergence;
+                        }
                     }
                 }
 

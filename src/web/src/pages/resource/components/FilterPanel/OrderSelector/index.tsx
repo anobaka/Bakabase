@@ -15,6 +15,7 @@ import {
   MdThumbUpOffAlt,
 } from "react-icons/md";
 import { AiOutlineRadarChart } from "react-icons/ai";
+import { LuSparkles } from "react-icons/lu";
 
 import { resourceSearchSortableProperties, ResourceSearchSortableProperty } from "@/sdk/constants";
 import { Button, ButtonGroup, Select, Tooltip } from "@/components/bakaui";
@@ -27,6 +28,7 @@ const sortPropertyIcons: Record<ResourceSearchSortableProperty, React.ReactNode>
   [ResourceSearchSortableProperty.PlayedAt]: <MdPlayCircleOutline className="text-base" />,
   [ResourceSearchSortableProperty.HealthScore]: <AiOutlineRadarChart className="text-base" />,
   [ResourceSearchSortableProperty.LikeCount]: <MdThumbUpOffAlt className="text-base" />,
+  [ResourceSearchSortableProperty.PreferenceScore]: <LuSparkles className="text-base" />,
 };
 
 interface IProps extends React.ComponentPropsWithoutRef<any> {

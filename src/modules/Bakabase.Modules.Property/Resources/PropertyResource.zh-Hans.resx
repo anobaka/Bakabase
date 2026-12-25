@@ -285,4 +285,22 @@
   <data name="ResourceSourceName_Pixiv" xml:space="preserve">
     <value>Pixiv</value>
   </data>
+  <data name="BuiltinPropertyName_PreferenceScore" xml:space="preserve">
+    <value>推荐得分</value>
+  </data>
+  <data name="BuiltinPropertyName_PreferenceTier" xml:space="preserve">
+    <value>推荐等级</value>
+  </data>
+  <data name="PreferenceTierName_StronglyRecommended" xml:space="preserve">
+    <value>强烈推荐</value>
+  </data>
+  <data name="PreferenceTierName_Recommended" xml:space="preserve">
+    <value>推荐</value>
+  </data>
+  <data name="PreferenceTierName_Maybe" xml:space="preserve">
+    <value>可能喜欢</value>
+  </data>
+  <data name="PreferenceTierName_Low" xml:space="preserve">
+    <value>暂不推荐</value>
+  </data>
 </root>

@@ -76,6 +76,12 @@ namespace Bakabase.Abstractions.Extensions
                 InternalProperty.LikeCount => ((decimal)resource.LikeCount, (decimal)resource.LikeCount),
                 InternalProperty.IsLiked => (resource.IsLiked, resource.IsLiked),
                 InternalProperty.SeenInList => (resource.SeenInList, resource.SeenInList),
+                InternalProperty.HealthScore => (resource.HealthScore, resource.HealthScore),
+                InternalProperty.PreferenceScore => (resource.PreferenceScore, resource.PreferenceScore),
+                InternalProperty.PreferenceTier => (
+                    resource.PreferenceTier.HasValue ? ((int)resource.PreferenceTier.Value).ToString() : null,
+                    resource.PreferenceTier?.ToString()
+                ),
                 InternalProperty.CollectionMulti => (
                     resource.Collections?.Select(c => c.Id.ToString()).ToList(),
                     resource.Collections?.Select(c => c.Name).ToList()
@@ -118,7 +124,8 @@ namespace Bakabase.Abstractions.Extensions
 
         public static (Func<ResourceDbModel, object> SelectKey, bool Asc, IComparer<object>? Comparer)[] BuildForSearch(
             this ResourceSearchOrderInputModel[]? orders,
-            IResourceHealthScoreReader? healthScoreReader = null)
+            IResourceHealthScoreReader? healthScoreReader = null,
+            IResourcePreferenceReader? preferenceReader = null)
         {
             var ordersForSearch =
                 new List<(Func<ResourceDbModel, object> SelectKey, bool Asc, IComparer<object>? Comparer)>();
@@ -163,6 +170,15 @@ namespace Bakabase.Abstractions.Extensions
                             var sentinel = a ? decimal.MaxValue : decimal.MinValue;
                             selectKey = x => healthScoreReader?.GetAggregatedScore(x.Id) ?? sentinel;
                             break;
+                        case ResourceSearchSortableProperty.PreferenceScore:
+                            var prefSentinel = a ? decimal.MaxValue : decimal.MinValue;
+                            selectKey = x =>
+                            {
+                                var pref = preferenceReader?.GetAggregatedPreference(x.Id);
+                                if (pref == null) return prefSentinel;
+                                return pref.Value.Dismissed ? pref.Value.Score - 1000m : pref.Value.Score;
+                            };
+                            break;
                         default:
                             throw new ArgumentOutOfRangeException();
                     }
@@ -175,7 +191,9 @@ namespace Bakabase.Abstractions.Extensions
                 ordersForSearch.Add((t => (t.Tags & ResourceTag.Pinned) == ResourceTag.Pinned, false, null));
                 ordersForSearch.Add((t => t.Id, false, null));
             }
-            else if (orders!.Any(order => order.Property == ResourceSearchSortableProperty.LikeCount))
+            else if (orders!.Any(order =>
+                         order.Property is ResourceSearchSortableProperty.LikeCount
+                             or ResourceSearchSortableProperty.PreferenceScore))
             {
                 // Many resources have the same count. Match the replica's tie-breaker across pages.
                 ordersForSearch.Add((t => t.Id, false, null));

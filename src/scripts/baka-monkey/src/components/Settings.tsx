@@ -7,7 +7,8 @@ import { t, describeRequestError, setLocale } from '../i18n';
 import { getOverlayRoot } from '../overlay';
 import { isCoverOverlayEnabled, setCoverOverlayEnabled, isTaskSummaryVisible, setTaskSummaryVisible,
   isBrowsingHistoryOlderVisible, setBrowsingHistoryOlderVisible, isBrowsingHistoryNewerVisible,
-  setBrowsingHistoryNewerVisible, isBrowsingHistoryChartVisible, setBrowsingHistoryChartVisible } from '../settings';
+  setBrowsingHistoryNewerVisible, isBrowsingHistoryChartVisible, setBrowsingHistoryChartVisible,
+  isPreferenceTriageEnabled, setPreferenceTriageEnabled } from '../settings';
 import { AUTO_TIMEZONE, getBrowserTimeZone, getSupportedTimeZones, getTimeZonePreference, setTimeZonePreference } from '../timezone';
 import type { CoverOverlayConfig } from '../types';
 import { usePreferences } from './Appearance';
@@ -211,6 +212,8 @@ export function Settings({ siteKey, coverOverlay, showTasks, connection, markers
                 onChange={value => setBrowsingHistoryOlderVisible(siteKey, value)} />
               <Toggle label={t('browsingHistory.showNewer')} checked={isBrowsingHistoryNewerVisible(siteKey)}
                 onChange={value => setBrowsingHistoryNewerVisible(siteKey, value)} />
+              <Toggle label={t('preference.enableTriage')} checked={isPreferenceTriageEnabled(siteKey)}
+                onChange={value => setPreferenceTriageEnabled(siteKey, value)} />
             </div>
           )}
           {siteKey === 'soulplus' && <PurchaseLimit key={connection.baseUrl} connection={connection} />}

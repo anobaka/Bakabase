@@ -44,6 +44,12 @@ function orderedValue(resource: Resource, property: ResourceSearchSortableProper
       return date(resource.playedAt);
     case ResourceSearchSortableProperty.HealthScore:
       return resource.healthScore;
+    case ResourceSearchSortableProperty.PreferenceScore:
+      return resource.preferenceScore == null
+        ? undefined
+        : resource.preferenceDismissed
+          ? resource.preferenceScore - 1000
+          : resource.preferenceScore;
     case ResourceSearchSortableProperty.LikeCount:
       return resource.likeCount ?? 0;
   }

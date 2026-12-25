@@ -359,6 +359,10 @@ public sealed partial class MetadataReplicaQuery(MetadataReplicaStore store)
                     terms.Add("coalesce(json_extract(r.json,'$.likeCount'),0)" + direction); break;
                 case ResourceSearchSortableProperty.HealthScore:
                     terms.Add("(r.health IS NULL) ASC"); terms.Add("r.health COLLATE replica_decimal" + direction); break;
+                case ResourceSearchSortableProperty.PreferenceScore:
+                    terms.Add("(json_extract(r.json,'$.preferenceScore') IS NULL) ASC");
+                    terms.Add("CAST(json_extract(r.json,'$.preferenceScore') AS REAL)" + direction);
+                    break;
                 default: throw new ArgumentException("Unknown resource sort order.");
             }
         }

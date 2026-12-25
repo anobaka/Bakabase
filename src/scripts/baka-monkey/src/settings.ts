@@ -70,3 +70,26 @@ export function setBrowsingHistoryChartVisible(siteKey: string, visible: boolean
   setStoredValue(browsingHistoryKey(siteKey, 'chart'), visible);
   notify();
 }
+
+const preferenceTriageKey = (siteKey: string) => `preference_triage_enabled.${siteKey}`;
+const preferenceTierKey = (siteKey: string) => `preference_target_tier.${siteKey}`;
+
+export function isPreferenceTriageEnabled(siteKey: string): boolean {
+  return getStoredValue(preferenceTriageKey(siteKey), false);
+}
+
+export function setPreferenceTriageEnabled(siteKey: string, enabled: boolean): void {
+  setStoredValue(preferenceTriageKey(siteKey), enabled);
+  notify();
+}
+
+/** 2 = Maybe (broad recall), 3 = Recommended, 4 = StronglyRecommended */
+export function getPreferenceTargetTier(siteKey: string): 2 | 3 | 4 {
+  const v = getStoredValue<number>(preferenceTierKey(siteKey), 2);
+  return v === 4 ? 4 : v === 3 ? 3 : 2;
+}
+
+export function setPreferenceTargetTier(siteKey: string, tier: 2 | 3 | 4): void {
+  setStoredValue(preferenceTierKey(siteKey), tier);
+  notify();
+}

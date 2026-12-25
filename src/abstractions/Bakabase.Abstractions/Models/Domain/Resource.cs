@@ -98,6 +98,15 @@ public record Resource
     public decimal? HealthScore { get; set; }
 
     /// <summary>
+    /// Aggregated preference score (0..100) and calibrated recommendation tier populated
+    /// by <see cref="Bakabase.Abstractions.Services.IResourcePreferenceReader"/>.
+    /// </summary>
+    public decimal? PreferenceScore { get; set; }
+    public PreferenceTier? PreferenceTier { get; set; }
+    public bool PreferenceDismissed { get; set; }
+    public bool PreferenceInnerDivergence { get; set; }
+
+    /// <summary>
     /// Final resolved cover paths for this resource, populated by service layer using priority:
     /// 1. User-set covers (ReservedProperty.Cover, scope=Manual)
     /// 2. External source local covers (SourceLink.LocalCoverPaths)

@@ -79,6 +79,26 @@ public class PropertyService(IServiceProvider serviceProvider, IPropertyLocalize
         };
     }
 
+    private SingleChoicePropertyOptions BuildOptionsForPreferenceTier()
+    {
+        var ordered = new[]
+        {
+            PreferenceTier.StronglyRecommended,
+            PreferenceTier.Recommended,
+            PreferenceTier.Maybe,
+            PreferenceTier.Low,
+        };
+        return new SingleChoicePropertyOptions
+        {
+            Choices = ordered.Select(t => new ChoiceOptions
+            {
+                Color = null,
+                Label = propertyLocalizer.PreferenceTierName(t),
+                Value = ((int)t).ToString()
+            }).ToList(),
+        };
+    }
+
     public async Task<Bakabase.Abstractions.Models.Domain.Property> GetProperty(PropertyPool pool, int id)
     {
         switch (pool)
@@ -119,6 +139,11 @@ public class PropertyService(IServiceProvider serviceProvider, IPropertyLocalize
                     case InternalProperty.CollectionMulti:
                     {
                         tmpProperty.Options = await BuildOptionsForCollections();
+                        break;
+                    }
+                    case InternalProperty.PreferenceTier:
+                    {
+                        tmpProperty.Options = BuildOptionsForPreferenceTier();
                         break;
                     }
                     case InternalProperty.RootPath:
@@ -213,6 +238,11 @@ public class PropertyService(IServiceProvider serviceProvider, IPropertyLocalize
                                     case InternalProperty.CollectionMulti:
                                     {
                                         tmpProperty.Options = collectionOptions;
+                                        break;
+                                    }
+                                    case InternalProperty.PreferenceTier:
+                                    {
+                                        tmpProperty.Options = BuildOptionsForPreferenceTier();
                                         break;
                                     }
                                     case InternalProperty.ParentResource:

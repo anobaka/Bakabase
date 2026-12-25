@@ -18,5 +18,6 @@
         PlayedAt = 11,
         HealthScore = 12,
         LikeCount = 13,
+        PreferenceScore = 14,
     }
 }

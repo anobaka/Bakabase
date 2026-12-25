@@ -41,4 +41,9 @@ internal class PropertyLocalizer(IStringLocalizer<PropertyResource> localizer) :
     {
         return localizer[$"{nameof(ResourceSourceName)}_{source}"];
     }
+
+    public string PreferenceTierName(PreferenceTier tier)
+    {
+        return localizer[$"{nameof(PreferenceTierName)}_{tier}"];
+    }
 }

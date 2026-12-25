@@ -35,7 +35,8 @@ public static class DataSyncDbSetClassification
         Add(DataSyncTableClass.Synced, SyncedReason, DataSyncKindIds.ExtensionGroup, "ExtensionGroups");
 
         Add(DataSyncTableClass.LibraryData, LibraryDataReason, null,
-            "Playlists", "BulkModificationDiffs", "ResourceHealthScores", "CustomPropertyValues", "Enhancements",
+            "Playlists", "BulkModificationDiffs", "ResourceHealthScores", "ResourcePreferenceScores",
+            "ResourcePreferenceFeatureCaches", "PreferenceFeedbacks", "CustomPropertyValues", "Enhancements",
             "EnhancementRecords", "ResourcesV2", "ReservedPropertyValues", "ResourceCaches", "PlayHistories",
             "ResourceConsumptionProgresses",
             "PropertyValueScopePreferences", "ThirdPartyContentTrackers", "MediaLibraryResourceMappings",
@@ -49,7 +50,7 @@ public static class DataSyncDbSetClassification
         Add(DataSyncTableClass.NeverSync, "Future kind (P4)", null,
             "MediaLibrariesV2", "ResourceProfiles", "ResourceScopes", "SourceMetadataMappings");
         Add(DataSyncTableClass.NeverSync, "Future kind (P5)", null,
-            "HealthScoreProfiles", "DataCardTypes", "ComparisonPlans", "ComparisonRules", "Collections");
+            "HealthScoreProfiles", "PreferenceProfiles", "DataCardTypes", "ComparisonPlans", "ComparisonRules", "Collections");
         Add(DataSyncTableClass.NeverSync, "Device paths (never)", null, "PathMarks");
         Add(DataSyncTableClass.NeverSync, "Secret (never)", null, "Passwords", "AiProviders");
         Add(DataSyncTableClass.NeverSync, "Active, would run on every device (never in MVP)", null,
