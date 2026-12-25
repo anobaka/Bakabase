@@ -1,6 +1,7 @@
 import type { BTask } from "@/core/models/BTask";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import dayjs from "dayjs";
 import moment from "moment";
 
 import { BTaskStatus } from "@/sdk/constants";
@@ -14,79 +15,168 @@ interface TimingRecord {
   lastRawRemainingMs?: number;
 }
 
+const isActivelyRunning = (status: number) =>
+  status === BTaskStatus.Running ||
+  status === BTaskStatus.Pausing ||
+  status === BTaskStatus.Resuming;
+
+const pad2 = (value: number) => String(Math.max(0, Math.floor(value))).padStart(2, "0");
+
+/** Formats an elapsed duration cleanly, including runs longer than 24 hours. */
+export function formatElapsedDuration(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (hours > 0) {
+    return `${hours}h ${pad2(minutes)}m ${pad2(seconds)}s`;
+  }
+
+  return `${pad2(minutes)}:${pad2(seconds)}`;
+}
+
+/** Formats remaining time with live second-by-second countdown even under one minute. */
+export function formatRemainingDuration(ms: number, finishingLabel: string): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+
+  if (totalSeconds === 0) {
+    return finishingLabel;
+  }
+
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (hours > 0) {
+    return `~${hours}h ${minutes}m`;
+  }
+
+  if (minutes > 0) {
+    return `~${minutes}m ${pad2(seconds)}s`;
+  }
+
+  return `~${seconds}s`;
+}
+
+/** Formats a future timestamp's countdown relative to `nowMs`. */
+export function formatCountdown(targetIso: string, nowMs: number, dueNowLabel: string): string {
+  const targetMs = dayjs(targetIso).valueOf();
+
+  if (Number.isNaN(targetMs)) return "";
+
+  const diffSeconds = Math.floor((targetMs - nowMs) / 1000);
+
+  if (diffSeconds <= 0) {
+    return dueNowLabel;
+  }
+
+  const days = Math.floor(diffSeconds / 86400);
+  const hours = Math.floor((diffSeconds % 86400) / 3600);
+  const minutes = Math.floor((diffSeconds % 3600) / 60);
+  const seconds = diffSeconds % 60;
+
+  if (days > 0) {
+    return `${days}d ${hours}h`;
+  }
+
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`;
+  }
+
+  if (minutes > 0) {
+    return `${minutes}m ${pad2(seconds)}s`;
+  }
+
+  return `${seconds}s`;
+}
+
+export function formatClockWithDay(iso: string, nowMs: number, includeSeconds: boolean): string {
+  const target = dayjs(iso);
+
+  if (!target.isValid()) return includeSeconds ? "--:--:--" : "--:--";
+  const sameDay = target.isSame(dayjs(nowMs), "day");
+  const timeFmt = includeSeconds ? "HH:mm:ss" : "HH:mm";
+
+  return sameDay ? target.format(timeFmt) : target.format(`MM-DD ${timeFmt}`);
+}
+
 export function useTaskTimingSimulation(tasks: BTask[]) {
   const simTimingRef = useRef<Map<string, TimingRecord>>(new Map());
+  const [now, setNow] = useState(() => Date.now());
 
-  // When tasks update from the store, (re)initialize or adjust simulation baselines
-  useEffect(() => {
-    const now = Date.now();
-    const map = simTimingRef.current;
-    const existingIds = new Set(map.keys());
+  // Synchronize incoming baselines before reading so the very first render has
+  // accurate elapsed/remaining values without flashing placeholders.
+  const syncNow = Date.now();
+  const map = simTimingRef.current;
+  const existingIds = new Set(map.keys());
 
-    tasks.forEach((task) => {
-      const rawElapsedMs = task.elapsed
-        ? moment.duration(task.elapsed).asMilliseconds()
-        : undefined;
-      const rawRemainingMs = task.estimateRemainingTime
-        ? moment.duration(task.estimateRemainingTime).asMilliseconds()
-        : undefined;
+  for (const task of tasks) {
+    const rawElapsedMs = task.elapsed ? moment.duration(task.elapsed).asMilliseconds() : undefined;
+    const rawRemainingMs = task.estimateRemainingTime
+      ? moment.duration(task.estimateRemainingTime).asMilliseconds()
+      : undefined;
 
-      const rec = map.get(task.id);
+    const rec = map.get(task.id);
 
-      if (!rec) {
-        map.set(task.id, {
-          baseElapsedMs: rawElapsedMs,
-          baseRemainingMs: rawRemainingMs,
-          lastSeenAt: now,
-          lastStatus: task.status,
-          lastRawElapsedMs: rawElapsedMs,
-          lastRawRemainingMs: rawRemainingMs,
-        });
-      } else {
-        const incomingChanged =
-          rec.lastRawElapsedMs !== rawElapsedMs || rec.lastRawRemainingMs !== rawRemainingMs;
+    if (!rec) {
+      map.set(task.id, {
+        baseElapsedMs: rawElapsedMs,
+        baseRemainingMs: rawRemainingMs,
+        lastSeenAt: syncNow,
+        lastStatus: task.status,
+        lastRawElapsedMs: rawElapsedMs,
+        lastRawRemainingMs: rawRemainingMs,
+      });
+    } else {
+      const incomingChanged =
+        rec.lastRawElapsedMs !== rawElapsedMs || rec.lastRawRemainingMs !== rawRemainingMs;
 
-        if (incomingChanged) {
-          // Override simulation with incoming backend updates
-          rec.baseElapsedMs = rawElapsedMs;
-          rec.baseRemainingMs = rawRemainingMs;
-          rec.lastSeenAt = now;
-          rec.lastRawElapsedMs = rawElapsedMs;
-          rec.lastRawRemainingMs = rawRemainingMs;
-          rec.lastStatus = task.status;
-        } else if (task.status !== rec.lastStatus) {
-          // Commit simulated delta on status change, then reset the baseline
-          const delta = Math.max(0, now - rec.lastSeenAt);
+      if (incomingChanged) {
+        rec.baseElapsedMs = rawElapsedMs;
+        rec.baseRemainingMs = rawRemainingMs;
+        rec.lastSeenAt = syncNow;
+        rec.lastRawElapsedMs = rawElapsedMs;
+        rec.lastRawRemainingMs = rawRemainingMs;
+        rec.lastStatus = task.status;
+      } else if (task.status !== rec.lastStatus) {
+        const delta = Math.max(0, syncNow - rec.lastSeenAt);
 
-          if (
-            rec.lastStatus === BTaskStatus.Running ||
-            rec.lastStatus === BTaskStatus.Pausing ||
-            rec.lastStatus === BTaskStatus.Resuming
-          ) {
-            rec.baseElapsedMs = (rec.baseElapsedMs ?? 0) + delta;
-            if (rec.baseRemainingMs != null) {
-              rec.baseRemainingMs = Math.max(0, rec.baseRemainingMs - delta);
-            }
+        if (isActivelyRunning(rec.lastStatus)) {
+          if (rec.baseElapsedMs != null) {
+            rec.baseElapsedMs += delta;
           }
-          rec.lastSeenAt = now;
-          rec.lastStatus = task.status;
+          if (rec.baseRemainingMs != null) {
+            rec.baseRemainingMs = Math.max(0, rec.baseRemainingMs - delta);
+          }
         }
+        rec.lastSeenAt = syncNow;
+        rec.lastStatus = task.status;
       }
+    }
 
-      existingIds.delete(task.id);
-    });
+    existingIds.delete(task.id);
+  }
 
-    // Cleanup records of tasks that no longer exist
-    existingIds.forEach((id) => map.delete(id));
-  }, [tasks]);
+  for (const id of existingIds) {
+    map.delete(id);
+  }
 
-  // Treat Pausing/Resuming as "still running" for elapsed/remaining display —
-  // the stopwatch on the backend is still ticking until OnPause actually
-  // fires, so the chip would otherwise look frozen mid-transition.
-  const isActivelyRunning = (status: number) =>
-    status === BTaskStatus.Running ||
-    status === BTaskStatus.Pausing ||
-    status === BTaskStatus.Resuming;
+  const needsTick = tasks.some(
+    (task) => isActivelyRunning(task.status) || Boolean(task.nextTimeStartAt),
+  );
+
+  useEffect(() => {
+    if (!needsTick) return;
+
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [needsTick]);
+
+  const effectiveNow = Math.max(now, syncNow);
 
   const computeDisplayElapsedMs = (task: BTask): number | undefined => {
     const rec = simTimingRef.current.get(task.id);
@@ -94,7 +184,7 @@ export function useTaskTimingSimulation(tasks: BTask[]) {
 
     if (baseMs == null) return undefined;
     if (isActivelyRunning(task.status)) {
-      return baseMs + Math.max(0, Date.now() - (rec?.lastSeenAt ?? Date.now()));
+      return baseMs + Math.max(0, effectiveNow - (rec?.lastSeenAt ?? effectiveNow));
     }
 
     return baseMs;
@@ -106,15 +196,14 @@ export function useTaskTimingSimulation(tasks: BTask[]) {
 
     if (baseMs == null) return undefined;
     if (isActivelyRunning(task.status)) {
-      const ms = baseMs - Math.max(0, Date.now() - (rec?.lastSeenAt ?? Date.now()));
-
-      return Math.max(0, ms);
+      return Math.max(0, baseMs - Math.max(0, effectiveNow - (rec?.lastSeenAt ?? effectiveNow)));
     }
 
     return baseMs;
   };
 
   return {
+    now: effectiveNow,
     computeDisplayElapsedMs,
     computeDisplayRemainingMs,
   };

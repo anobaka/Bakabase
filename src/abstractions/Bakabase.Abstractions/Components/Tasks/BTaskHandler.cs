@@ -56,6 +56,8 @@ public class BTaskHandler
     public readonly ConcurrentQueue<BTaskEvent<int>> PercentageEvents = [];
     public readonly ConcurrentQueue<BTaskEvent<string?>> ProcessEvents = [];
     private TimeSpan _elapsedOnLastPercentageChange = TimeSpan.Zero;
+    private TimeSpan? _estimatedTotalDuration;
+    private int _lastTrackedPercentage;
     public Stopwatch Sw { get; } = new();
     private ILogger _logger;
     private readonly TelemetryActor? _originActor;
@@ -89,29 +91,52 @@ public class BTaskHandler
     {
         get
         {
-            if (PercentageEvents.IsEmpty || _elapsedOnLastPercentageChange == TimeSpan.Zero)
-            {
-                return null;
-            }
-
             if (!Task.Status.CanBeStopped())
             {
                 return null;
             }
 
-            var lastEvent = PercentageEvents.Last();
-            if (lastEvent.Event is 0 or 100)
-            {
-                return null;
-            }
-
-            // Extrapolate from the live stopwatch so the estimate keeps refining
-            // every heartbeat instead of freezing at the last percentage step.
-            var elapsed = Sw.Elapsed > _elapsedOnLastPercentageChange
-                ? Sw.Elapsed
-                : _elapsedOnLastPercentageChange;
-            return elapsed / lastEvent.Event * (100 - lastEvent.Event);
+            return ComputeRemainingTime(_estimatedTotalDuration, Sw.Elapsed);
         }
+    }
+
+    internal static TimeSpan? ComputeUpdatedTotalDuration(
+        TimeSpan? previousEstimatedTotal,
+        int previousPercentage,
+        TimeSpan previousElapsed,
+        int currentPercentage,
+        TimeSpan currentElapsed)
+    {
+        if (currentPercentage is <= 0 or >= 100 || currentElapsed <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        var cumulativeTotalMs = currentElapsed.TotalMilliseconds / currentPercentage * 100.0;
+        var deltaP = currentPercentage - previousPercentage;
+        var deltaElapsed = currentElapsed - previousElapsed;
+
+        if (previousEstimatedTotal.HasValue && deltaP > 0 && deltaElapsed > TimeSpan.Zero)
+        {
+            var recentTotalMs = currentElapsed.TotalMilliseconds +
+                                deltaElapsed.TotalMilliseconds / deltaP * (100 - currentPercentage);
+            var sampleTotalMs = 0.65 * cumulativeTotalMs + 0.35 * recentTotalMs;
+            var smoothedMs = 0.6 * previousEstimatedTotal.Value.TotalMilliseconds + 0.4 * sampleTotalMs;
+            return TimeSpan.FromMilliseconds(smoothedMs);
+        }
+
+        return TimeSpan.FromMilliseconds(cumulativeTotalMs);
+    }
+
+    internal static TimeSpan? ComputeRemainingTime(TimeSpan? estimatedTotal, TimeSpan elapsed)
+    {
+        if (estimatedTotal == null || estimatedTotal.Value <= TimeSpan.Zero)
+        {
+            return null;
+        }
+
+        var remaining = estimatedTotal.Value - elapsed;
+        return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
     }
 
     public BTaskHandler(Func<BTaskArgs, Task> run, BTask task,
@@ -156,7 +181,15 @@ public class BTaskHandler
 
         if (prevPercentage != Task.Percentage)
         {
-            _elapsedOnLastPercentageChange = Sw.Elapsed;
+            var currentElapsed = Sw.Elapsed;
+            _estimatedTotalDuration = ComputeUpdatedTotalDuration(
+                _estimatedTotalDuration,
+                _lastTrackedPercentage,
+                _elapsedOnLastPercentageChange,
+                Task.Percentage,
+                currentElapsed);
+            _lastTrackedPercentage = Task.Percentage;
+            _elapsedOnLastPercentageChange = currentElapsed;
             PercentageEvents.Enqueue(new BTaskEvent<int>(Task.Percentage));
             if (_onPercentageChanged != null)
             {
@@ -242,6 +275,11 @@ public class BTaskHandler
             if (_execution != null) await _execution;
             _cts?.Dispose();
 
+            PercentageEvents.Clear();
+            ProcessEvents.Clear();
+            _elapsedOnLastPercentageChange = TimeSpan.Zero;
+            _estimatedTotalDuration = null;
+            _lastTrackedPercentage = 0;
             Sw.Restart();
             TelemetryActor? telemetryActor = null;
             try { telemetryActor = _rootServiceProvider.GetService<ITelemetryActorAccessor>()?.CurrentActor; }
@@ -281,8 +319,8 @@ public class BTaskHandler
                 try
                 {
                     if (Task.Status is not (BTaskStatus.Running or BTaskStatus.Pausing)) return;
-                    await UpdateTask(t => { t.Status = BTaskStatus.Paused; });
                     Sw.Stop();
+                    await UpdateTask(t => { t.Status = BTaskStatus.Paused; });
                 }
                 finally { _lifecycleGate.Release(); }
             };
@@ -292,8 +330,8 @@ public class BTaskHandler
                 try
                 {
                     if (Task.Status is not (BTaskStatus.Resuming or BTaskStatus.Paused or BTaskStatus.Pausing)) return;
-                    await UpdateTask(t => { t.Status = BTaskStatus.Running; });
                     Sw.Start();
+                    await UpdateTask(t => { t.Status = BTaskStatus.Running; });
                 }
                 finally { _lifecycleGate.Release(); }
             };

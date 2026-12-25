@@ -37,8 +37,16 @@ const TaskPopover: React.FC<Props> = ({ onOpenChat }) => {
     <section aria-label={t("floatingAssistant.label.taskList")} className="bk-task-popover">
       <header className="bk-task-heading">
         <h2>
-          <LuListChecks aria-hidden />
-          {t("menu.backgroundTask")}
+          <span aria-hidden className="bk-task-title-icon">
+            <LuListChecks />
+          </span>
+          <span>{t("menu.backgroundTask")}</span>
+          {runningTasks.length > 0 && (
+            <span className="bk-task-live-badge">
+              <span aria-hidden className="bk-task-pulse-dot" />
+              {t("floatingAssistant.badge.runningCount", { count: runningTasks.length })}
+            </span>
+          )}
         </h2>
         {(runningTasks.length > 0 || pausedTasks.length > 0 || clearableTasks.length > 0) && (
           <div className="bk-task-actions">
