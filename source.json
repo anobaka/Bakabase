@@ -1,0 +1,34 @@
+{
+  "name": "Bakabase Mobile",
+  "identifier": "com.bakabase.mobile-source",
+  "apps": [
+    {
+      "name": "Bakabase Mobile",
+      "bundleIdentifier": "com.bakabase.mobile",
+      "developerName": "anobaka",
+      "subtitle": "Browse and play your Bakabase library",
+      "localizedDescription": "Thin companion app for a Bakabase server on your local network: auto-discovers the server, browses your libraries, and plays media with on-device decoding.\n\nRequires a running Bakabase server with remote access enabled.",
+      "iconURL": "https://raw.githubusercontent.com/anobaka/Bakabase/main/src/web/src/assets/logo/bakabase.png",
+      "tintColor": "#0E7C6B",
+      "screenshotURLs": [],
+      "versions": [
+        {
+          "version": "2.0.0",
+          "date": "2026-12-25T17:37:57Z",
+          "size": 18519975,
+          "downloadURL": "https://github.com/anobaka/Bakabase/releases/download/v2.5.0-beta.173/bakabase-mobile-2.0.0-ios-unsigned.ipa",
+          "minOSVersion": "15.0",
+          "localizedDescription": "Bakabase Mobile 2.0.0"
+        },
+        {
+          "version": "0.1.0",
+          "date": "2026-12-21T02:27:09Z",
+          "size": 15073955,
+          "downloadURL": "https://github.com/anobaka/Bakabase/releases/download/v2.5.0-beta.117/bakabase-mobile-0.1.0-ios-unsigned.ipa",
+          "minOSVersion": "15.0",
+          "localizedDescription": "Bakabase Mobile 0.1.0"
+        }
+      ]
+    }
+  ]
+}
