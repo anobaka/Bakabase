@@ -8,6 +8,7 @@ using Bakabase.Modules.Federation.Security;
 using Bakabase.Service.Components.Federation;
 using Bakabase.Modules.Federation.Identity;
 using Bakabase.Modules.Property.Abstractions.Models.Db;
+using Bakabase.Modules.StandardValue.Extensions;
 using Bakabase.Service.Components.Federation.MetadataReplicas;
 using Bakabase.TestKit.Utils;
 using Microsoft.EntityFrameworkCore;
@@ -161,6 +162,145 @@ public sealed class MetadataSourceFeedTests
             Assert.AreEqual(0, (int)(await Page("acquisitionTaskSummaries"))["totalCount"]!);
             Assert.AreEqual(0, (int)(await Page("collectionMemoSummaries"))["totalCount"]!);
             Assert.AreEqual(0, (await store.ReadCatalogAllAsync(head.Identity, MetadataSummaryProjection.Ranges)).Count);
+        }
+        finally
+        {
+            if (provider is IAsyncDisposable disposable) await disposable.DisposeAsync();
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    [TestMethod]
+    public async Task Preference_catalog_scores_and_feedback_sync_into_replica_and_support_recommended_query()
+    {
+        var provider = await TestServiceBuilder.BuildServiceProvider(services =>
+        {
+            services.AddSingleton<INodeIdentityProvider>(new Identity());
+            services.AddSingleton<MetadataSourceJournalGate>();
+            services.AddScoped<MetadataSourceJournal>();
+            services.AddScoped<MetadataReplicaProjection>();
+            services.AddScoped<MetadataSourceFeed>();
+        });
+        var root = TestServiceBuilder.NewTestDirectory();
+        try
+        {
+            await using var scope = provider.CreateAsyncScope();
+            var sp = scope.ServiceProvider;
+            var db = sp.GetRequiredService<BakabaseDbContext>();
+            db.ResourcesV2.AddRange(
+                new ResourceDbModel {Id = 1, Path = "/r/1"},
+                new ResourceDbModel {Id = 2, Path = "/r/2"},
+                new ResourceDbModel {Id = 3, Path = "/r/3", PlayedAt = DateTime.UtcNow},
+                new ResourceDbModel {Id = 4, Path = "/r/4"});
+            var profile = new Bakabase.Modules.Preference.Models.Db.PreferenceProfileDbModel
+            {
+                Name = "Default", Enabled = true, Priority = 10, CreatedAt = DateTime.Now
+            };
+            db.PreferenceProfiles.Add(profile);
+            await db.SaveChangesAsync();
+
+            db.ResourcePreferenceScores.AddRange(
+                new Bakabase.Modules.Preference.Models.Db.ResourcePreferenceScoreDbModel
+                {
+                    ResourceId = 1, ProfileId = profile.Id, Score = 82m,
+                    Tier = Bakabase.InsideWorld.Models.Constants.PreferenceTier.StronglyRecommended,
+                    EvaluatedAt = DateTime.Now
+                },
+                new Bakabase.Modules.Preference.Models.Db.ResourcePreferenceScoreDbModel
+                {
+                    ResourceId = 2, ProfileId = profile.Id, Score = 61m,
+                    Tier = Bakabase.InsideWorld.Models.Constants.PreferenceTier.Recommended,
+                    EvaluatedAt = DateTime.Now
+                },
+                new Bakabase.Modules.Preference.Models.Db.ResourcePreferenceScoreDbModel
+                {
+                    ResourceId = 3, ProfileId = profile.Id, Score = 95m,
+                    Tier = Bakabase.InsideWorld.Models.Constants.PreferenceTier.StronglyRecommended,
+                    EvaluatedAt = DateTime.Now
+                });
+            // Resource 4 has no computed score row yet, only explicit Like feedback.
+            db.PreferenceFeedbacks.Add(new Bakabase.Modules.Preference.Models.Db.PreferenceFeedbackDbModel
+            {
+                ResourceId = 4,
+                Verdict = Bakabase.InsideWorld.Models.Constants.PreferenceFeedbackVerdict.Like,
+                CreatedAt = DateTime.Now
+            });
+            await db.SaveChangesAsync();
+
+            var feed = sp.GetRequiredService<MetadataSourceFeed>();
+            var head = await feed.ManifestAsync(default);
+            var store = new MetadataReplicaStore(root);
+            var cursor = await store.BeginSnapshotAsync(head.Identity, head.Start.Generation, head.Start.Sequence, head.Start.Cursor);
+            async Task CatchUp()
+            {
+                for (var i = 0; i < 300; i++)
+                {
+                    var batch = await feed.PageAsync(new(cursor, 20), default);
+                    await store.ApplyBatchAsync(head.Identity, batch);
+                    cursor = batch.Next;
+                    if (cursor.Complete && cursor.Cursor == null) return;
+                }
+                Assert.Fail("Metadata replica catch-up did not finish.");
+            }
+
+            await CatchUp();
+
+            var query = new MetadataReplicaQuery(store);
+            var recommendedQuery = new Bakabase.Service.Models.Input.ResourceSearchInputModel
+            {
+                Page = 1,
+                PageSize = 12,
+                Orders =
+                [
+                    new Bakabase.Abstractions.Models.Input.ResourceSearchOrderInputModel
+                    {
+                        Property = Bakabase.InsideWorld.Models.Constants.Aos.ResourceSearchSortableProperty.PreferenceScore,
+                        Asc = false
+                    }
+                ],
+                Group = new Bakabase.Service.Models.Input.ResourceSearchFilterGroupInputModel
+                {
+                    Combinator = SearchCombinator.And,
+                    Filters =
+                    [
+                        new Bakabase.Service.Models.Input.ResourceSearchFilterInputModel
+                        {
+                            PropertyPool = PropertyPool.Internal,
+                            PropertyId = (int)Bakabase.InsideWorld.Models.Constants.ResourceProperty.PlayedAt,
+                            Operation = SearchOperation.IsNull
+                        },
+                        new Bakabase.Service.Models.Input.ResourceSearchFilterInputModel
+                        {
+                            PropertyPool = PropertyPool.Internal,
+                            PropertyId = (int)Bakabase.InsideWorld.Models.Constants.ResourceProperty.PreferenceTier,
+                            Operation = SearchOperation.In,
+                            DbValue = new List<string>
+                            {
+                                ((int)Bakabase.InsideWorld.Models.Constants.PreferenceTier.StronglyRecommended).ToString(),
+                                ((int)Bakabase.InsideWorld.Models.Constants.PreferenceTier.Recommended).ToString()
+                            }.SerializeAsStandardValue(StandardValueType.ListString)
+                        }
+                    ]
+                }
+            };
+
+            var initialResult = await query.SearchAsync(head.Identity, recommendedQuery);
+            var initialIds = initialResult.ResourceJson.Select(j => (int)JObject.Parse(j)["id"]!).ToArray();
+            CollectionAssert.AreEqual(new[] {4, 1, 2}, initialIds);
+
+            // Disliking resource 1 should emit a journal delta and demote it out of Recommended in the replica.
+            db.PreferenceFeedbacks.Add(new Bakabase.Modules.Preference.Models.Db.PreferenceFeedbackDbModel
+            {
+                ResourceId = 1,
+                Verdict = Bakabase.InsideWorld.Models.Constants.PreferenceFeedbackVerdict.Dislike,
+                CreatedAt = DateTime.Now
+            });
+            await db.SaveChangesAsync();
+            await CatchUp();
+
+            var afterDislike = await query.SearchAsync(head.Identity, recommendedQuery);
+            var afterIds = afterDislike.ResourceJson.Select(j => (int)JObject.Parse(j)["id"]!).ToArray();
+            CollectionAssert.AreEqual(new[] {4, 2}, afterIds);
         }
         finally
         {

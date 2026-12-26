@@ -228,29 +228,24 @@ internal sealed class PreferenceAggregateReader<TDbContext>(
                 join profile in db.PreferenceProfiles.AsNoTracking() on row.ProfileId equals profile.Id
                 where row.ResourceId == resourceId && profile.Enabled
                 select new { profile.Priority, row.Score, row.Tier, row.InnerDivergence }).ToList();
-            if (scores.Count == 0) return null;
-            var top = scores.OrderByDescending(x => x.Priority).ThenByDescending(x => x.Score).First();
-            var dismissed = db.PreferenceFeedbacks.AsNoTracking()
+            var persistedVerdict = db.PreferenceFeedbacks.AsNoTracking()
                 .Where(f => !f.Revoked && f.ResourceId == resourceId)
                 .OrderByDescending(f => f.Id)
                 .Select(f => (PreferenceFeedbackVerdict?)f.Verdict)
-                .FirstOrDefault() == PreferenceFeedbackVerdict.Dislike;
-            return new ResourcePreferenceSnapshot(top.Score, top.Tier, dismissed, top.InnerDivergence);
+                .FirstOrDefault();
+            if (scores.Count == 0)
+            {
+                return AggregateWithoutScore(persistedVerdict);
+            }
+            var top = scores.OrderByDescending(x => x.Priority).ThenByDescending(x => x.Score).First();
+            return AggregateWithScore(top.Score, top.Tier, top.InnerDivergence, persistedVerdict);
         }
 
         var rows = orm.GetByResource(resourceId);
         var verdict = orm.GetResourceFeedback(resourceId);
         if (rows.Count == 0)
         {
-            if (verdict == PreferenceFeedbackVerdict.Dislike)
-            {
-                return new ResourcePreferenceSnapshot(5m, PreferenceTier.Low, true, false);
-            }
-            if (verdict == PreferenceFeedbackVerdict.Like)
-            {
-                return new ResourcePreferenceSnapshot(92m, PreferenceTier.StronglyRecommended, false, false);
-            }
-            return null;
+            return AggregateWithoutScore(verdict);
         }
 
         ResourcePreferenceScoreDbModel? best = null;
@@ -268,15 +263,36 @@ internal sealed class PreferenceAggregateReader<TDbContext>(
             }
         }
 
-        if (best is null) return null;
+        if (best is null)
+        {
+            return AggregateWithoutScore(verdict);
+        }
+
+        return AggregateWithScore(best.Score, best.Tier, best.InnerDivergence, verdict);
+    }
+
+    private static ResourcePreferenceSnapshot? AggregateWithoutScore(PreferenceFeedbackVerdict? verdict) =>
+        verdict switch
+        {
+            PreferenceFeedbackVerdict.Dislike => new ResourcePreferenceSnapshot(5m, PreferenceTier.Low, true, false),
+            PreferenceFeedbackVerdict.Like => new ResourcePreferenceSnapshot(92m, PreferenceTier.StronglyRecommended, false, false),
+            _ => null
+        };
+
+    private static ResourcePreferenceSnapshot AggregateWithScore(
+        decimal score,
+        PreferenceTier tier,
+        bool innerDivergence,
+        PreferenceFeedbackVerdict? verdict)
+    {
         var isDismissed = verdict == PreferenceFeedbackVerdict.Dislike;
         var finalTier = isDismissed
             ? PreferenceTier.Low
-            : verdict == PreferenceFeedbackVerdict.Like && best.Tier < PreferenceTier.Recommended
+            : verdict == PreferenceFeedbackVerdict.Like && tier < PreferenceTier.Recommended
                 ? PreferenceTier.StronglyRecommended
-                : best.Tier;
-        var finalScore = isDismissed ? Math.Min(best.Score, 10m) : best.Score;
-        return new ResourcePreferenceSnapshot(finalScore, finalTier, isDismissed, best.InnerDivergence);
+                : tier;
+        var finalScore = isDismissed ? Math.Min(score, 10m) : score;
+        return new ResourcePreferenceSnapshot(finalScore, finalTier, isDismissed, innerDivergence);
     }
 }
 

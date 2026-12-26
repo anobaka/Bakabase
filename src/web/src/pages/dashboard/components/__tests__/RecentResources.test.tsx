@@ -86,7 +86,7 @@ async function click(element: Element) {
   await act(async () => (element as HTMLElement).click());
 }
 
-function tab(label: "recentlyAdded" | "recentlyPlayed" | "pinned") {
+function tab(label: "recentlyAdded" | "recentlyPlayed" | "pinned" | "recommended") {
   return [...host.querySelectorAll('[role="tab"]')].find(
     (el) => el.textContent === `dashboard.tab.${label}`,
   )!;
@@ -340,5 +340,36 @@ describe("dashboard recent resources", () => {
     expect(button("dashboard.action.addResources")).toBeUndefined();
     await click(tab("pinned"));
     expect(host.textContent).toContain("dashboard.empty.noPinned");
+  });
+
+  it("gracefully skips older remote replicas that do not support recommended preference queries yet", async () => {
+    const local = {
+      serverId: "a",
+      libraryEpoch: "ea",
+      name: "Desktop",
+      isLocal: true,
+      available: true,
+      contractVersion: 1,
+    };
+    const oldPeer = { ...local, serverId: "b", name: "OldNAS", isLocal: false };
+    mocks.search.mockResolvedValueOnce(response([1])).mockResolvedValueOnce(response([10]));
+    mocks.remoteSearch
+      .mockResolvedValueOnce(response([2]))
+      .mockRejectedValueOnce({ error: { code: "MetadataQueryUnsupported" } });
+
+    await render(0, [local, oldPeer]);
+    await click(tab("recommended"));
+
+    expect(mocks.remoteSearch.mock.lastCall![2]).toMatchObject({ showErrorToast: false });
+    expect(mocks.search.mock.lastCall![0].group.filters[1].dbValue).toBe("4,3");
+    expect(resourceIds()).toEqual([10]);
+    expect(host.textContent).not.toContain("dashboard.resources.partial");
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+
+    // Even when viewing only an older remote source, show the empty state instead of an error alert.
+    mocks.remoteSearch.mockRejectedValueOnce({ error: { code: "MetadataQueryUnsupported" } });
+    await render(1, [oldPeer], oldPeer);
+    expect(host.textContent).toContain("dashboard.empty.noRecommended");
+    expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 });

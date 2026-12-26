@@ -32,6 +32,7 @@ import BApi from "@/sdk/BApi";
 import { PlaylistCollection } from "@/components/Playlist";
 import { Button, Modal, Popover, Tooltip, toast } from "@/components/bakaui";
 import { Button as ActionButton, Checkbox } from "@/components/bakaui-next/base";
+import { serializeStandardValue } from "@/components/StandardValue/helpers";
 import {
   PreferenceTier,
   PropertyPool,
@@ -39,6 +40,7 @@ import {
   ResourceSearchSortableProperty,
   SearchCombinator,
   SearchOperation,
+  StandardValueType,
 } from "@/sdk/constants";
 import { GroupCombinator } from "@/components/ResourceFilter/models";
 import { useResourceSources } from "@/features/management/resourceSourcesContext";
@@ -432,7 +434,10 @@ const FilterPanel = (props: IProps) => {
                   pool: PropertyPool.Internal,
                   id: ResourceProperty.PreferenceTier,
                   operation: SearchOperation.In,
-                  dbValue: JSON.stringify(preset.tiers.map(String)),
+                  dbValue: serializeStandardValue(
+                    preset.tiers.map(String),
+                    StandardValueType.ListString,
+                  ),
                   disabled: false,
                 });
               }

@@ -13,6 +13,7 @@ import ResourceCover from "@/components/Resource/components/ResourceCover";
 import DetailModal from "@/components/Resource/components/DetailModal";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
 import { catalogOwnerSearch } from "@/features/management/ownedCatalog";
+import { serializeStandardValue } from "@/components/StandardValue/helpers";
 import {
   PreferenceTier,
   PropertyPool,
@@ -21,6 +22,7 @@ import {
   ResourceSearchSortableProperty,
   SearchCombinator,
   SearchOperation,
+  StandardValueType,
 } from "@/sdk/constants";
 import { usePendingSearchStore } from "@/stores/pendingSearch";
 
@@ -144,10 +146,13 @@ export default function SimilarResourcesSection({
             propertyPool: PropertyPool.Internal,
             propertyId: ResourceProperty.PreferenceTier,
             operation: SearchOperation.In,
-            dbValue: JSON.stringify([
-              String(PreferenceTier.StronglyRecommended),
-              String(PreferenceTier.Recommended),
-            ]),
+            dbValue: serializeStandardValue(
+              [
+                String(PreferenceTier.StronglyRecommended),
+                String(PreferenceTier.Recommended),
+              ],
+              StandardValueType.ListString,
+            ),
             disabled: false,
           },
         ],
