@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { buildRecentResourceSearch, RECENT_RESOURCE_LIMIT } from "./recentResourcesData";
 
 import type { ManagementSource } from "@/features/management/api";
+import { extractFederationErrorCode } from "@/core/federationErrors";
 import {
   resourceSelectionKey,
   type ResourceSelectionKey,
@@ -31,6 +32,7 @@ async function loadRecentResources(
     signal.throwIfAborted();
     await Promise.all(
       owners.slice(offset, offset + 4).map(async (owner) => {
+        const isRemoteRecommended = tab === "recommended" && Boolean(owner && !owner.isLocal);
         try {
           const response = await createResourceApi(owner).resource.searchResources(
             search,
@@ -38,7 +40,7 @@ async function loadRecentResources(
               additionalItems: ResourceAdditionalItem.All,
               saveSearch: false,
             },
-            { signal },
+            isRemoteRecommended ? { signal, showErrorToast: false } : { signal },
           );
           if (response.code) throw new Error(response.message || String(response.code));
           const rows = (response.data ?? []).slice(0, RECENT_RESOURCE_LIMIT) as Resource[];
@@ -46,6 +48,12 @@ async function loadRecentResources(
           totalCount += response.totalCount ?? rows.length;
         } catch (error) {
           signal.throwIfAborted();
+          if (
+            isRemoteRecommended &&
+            extractFederationErrorCode(error) === "MetadataQueryUnsupported"
+          ) {
+            return;
+          }
           if (!owner || owners.length === 1) throw error;
           failedSources.push(owner.name);
         }

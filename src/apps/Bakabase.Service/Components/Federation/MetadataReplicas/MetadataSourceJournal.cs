@@ -35,7 +35,8 @@ public sealed class MetadataSourceJournal(BakabaseDbContext db, MetadataSourceJo
         "MediaLibrariesV2", "Collections", "ResourceProfiles", "ResourceScopes", "HealthScoreProfiles", "PreferenceProfiles", "SourceMetadataMappings"];
     private static readonly string[] ResourceTables = ["CustomPropertyValues", "ReservedPropertyValues",
         "PropertyValueScopePreferences", "MediaLibraryResourceMappings", "CollectionResourceMappings",
-        "ResourceSourceLinks", "ResourceExternalIdentities", "ResourceHealthScores", "ResourcePreferenceScores", "ResourceCaches",
+        "ResourceSourceLinks", "ResourceExternalIdentities", "ResourceHealthScores", "ResourcePreferenceScores",
+        "PreferenceFeedbacks", "ResourceCaches",
         "PlayHistories", "Enhancements", "EnhancementRecords", "PropertyMarkEffects", "SteamApps",
         "DLsiteWorks", "ExHentaiGalleries"];
 
@@ -120,8 +121,14 @@ public sealed class MetadataSourceJournal(BakabaseDbContext db, MetadataSourceJo
             var records = operation == "UPDATE" && column != null
                 ? new[] {$"OLD.\"{column}\"", $"NEW.\"{column}\""}
                 : new[] {column == null ? "0" : $"{(operation == "DELETE" ? "OLD" : "NEW")}.\"{column}\""};
-            var changes = string.Join("\n", records.Select(id =>
-                $"UPDATE MetadataSourceClocks SET Revision = Revision + 1 WHERE Id = 1;\nINSERT INTO MetadataSourceChanges (ResourceId, Revision) SELECT COALESCE({id}, 0), Revision FROM MetadataSourceClocks WHERE Id = 1 ON CONFLICT(ResourceId) DO UPDATE SET Revision = excluded.Revision;"));
+            var whenClause = column == null
+                ? ""
+                : operation == "UPDATE"
+                    ? $"\n                WHEN OLD.\"{column}\" IS NOT NULL OR NEW.\"{column}\" IS NOT NULL"
+                    : $"\n                WHEN {(operation == "DELETE" ? "OLD" : "NEW")}.\"{column}\" IS NOT NULL";
+            var changes = string.Join("\n", records.Select(id => column == null
+                ? $"UPDATE MetadataSourceClocks SET Revision = Revision + 1 WHERE Id = 1;\nINSERT INTO MetadataSourceChanges (ResourceId, Revision) SELECT {id}, Revision FROM MetadataSourceClocks WHERE Id = 1 ON CONFLICT(ResourceId) DO UPDATE SET Revision = excluded.Revision;"
+                : $"UPDATE MetadataSourceClocks SET Revision = Revision + 1 WHERE Id = 1 AND {id} IS NOT NULL;\nINSERT INTO MetadataSourceChanges (ResourceId, Revision) SELECT {id}, Revision FROM MetadataSourceClocks WHERE Id = 1 AND {id} IS NOT NULL ON CONFLICT(ResourceId) DO UPDATE SET Revision = excluded.Revision;"));
             if (column == null)
             {
                 // -1 is a structural watermark, 0 is the catalog watermark. Append-only
@@ -134,7 +141,7 @@ public sealed class MetadataSourceJournal(BakabaseDbContext db, MetadataSourceJo
             await db.Database.ExecuteSqlRawAsync($"""
                 DROP TRIGGER IF EXISTS "metadata_v1_{table}_{operation}";
                 DROP TRIGGER IF EXISTS "metadata_v2_{table}_{operation}";
-                CREATE TRIGGER "metadata_v2_{table}_{operation}" AFTER {operation} ON "{table}"
+                CREATE TRIGGER "metadata_v2_{table}_{operation}" AFTER {operation} ON "{table}"{whenClause}
                 BEGIN
                     {changes}
                 END;
@@ -171,7 +178,7 @@ public sealed class MetadataSourceJournal(BakabaseDbContext db, MetadataSourceJo
                 Catalog = db.MetadataSourceChanges.Where(r => r.ResourceId == 0).Select(r => (long?) r.Revision).FirstOrDefault() ?? 0,
                 Structure = db.MetadataSourceChanges.Where(r => r.ResourceId == -1).Select(r => (long?) r.Revision).FirstOrDefault() ?? 0})
             .SingleAsync(ct);
-        var generation = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"metadata-v6-resource-likes-and-list-views:{head.Generation}:{head.Structure}"))).ToLowerInvariant();
+        var generation = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"metadata-v7-resource-preferences:{head.Generation}:{head.Structure}"))).ToLowerInvariant();
         return new(generation, head.Revision, head.Catalog);
     }
 

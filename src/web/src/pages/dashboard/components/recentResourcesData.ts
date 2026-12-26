@@ -1,5 +1,6 @@
 import type { BakabaseServiceModelsInputResourceSearchInputModel as ResourceSearch } from "@/sdk/Api";
 
+import { serializeStandardValue } from "@/components/StandardValue/helpers";
 import {
   PreferenceTier,
   PropertyPool,
@@ -8,6 +9,7 @@ import {
   ResourceTag,
   SearchCombinator,
   SearchOperation,
+  StandardValueType,
 } from "@/sdk/constants";
 
 export type RecentResourceTab = "added" | "played" | "pinned" | "recommended";
@@ -64,10 +66,13 @@ export function buildRecentResourceSearch(
                 propertyPool: PropertyPool.Internal,
                 propertyId: ResourceProperty.PreferenceTier,
                 operation: SearchOperation.In,
-                dbValue: JSON.stringify([
-                  String(PreferenceTier.StronglyRecommended),
-                  String(PreferenceTier.Recommended),
-                ]),
+                dbValue: serializeStandardValue(
+                  [
+                    String(PreferenceTier.StronglyRecommended),
+                    String(PreferenceTier.Recommended),
+                  ],
+                  StandardValueType.ListString,
+                ),
                 disabled: false,
               },
             ],

@@ -179,4 +179,48 @@ public sealed class MetadataSourceJournalTests
             "Restoring a formerly missing placeholder also changes derived display names.");
     }
 
+    [TestMethod]
+    public async Task Preference_feedback_records_local_resource_changes_and_ignores_external_rows()
+    {
+        await _journal.EnsureAsync(default);
+        _db.ResourcesV2.Add(new ResourceDbModel {Id = 42, Path = "/local-42"});
+        await _db.SaveChangesAsync();
+        var baseline = await _journal.HeadAsync(default);
+
+        _db.PreferenceFeedbacks.Add(new Bakabase.Modules.Preference.Models.Db.PreferenceFeedbackDbModel
+        {
+            ExternalTargetKey = "exhentai:12345",
+            Verdict = Bakabase.InsideWorld.Models.Constants.PreferenceFeedbackVerdict.Dislike,
+            CreatedAt = DateTime.Now
+        });
+        await _db.SaveChangesAsync();
+        var afterExternal = await _journal.HeadAsync(default);
+        Assert.AreEqual(baseline.CatalogRevision, afterExternal.CatalogRevision,
+            "External preference feedback without a ResourceId must not pollute the catalog watermark.");
+        Assert.AreEqual(baseline.Revision, afterExternal.Revision);
+
+        var localFeedback = new Bakabase.Modules.Preference.Models.Db.PreferenceFeedbackDbModel
+        {
+            ResourceId = 42,
+            Verdict = Bakabase.InsideWorld.Models.Constants.PreferenceFeedbackVerdict.Dislike,
+            CreatedAt = DateTime.Now
+        };
+        _db.PreferenceFeedbacks.Add(localFeedback);
+        await _db.SaveChangesAsync();
+        var afterLocalInsert = await _journal.HeadAsync(default);
+        Assert.AreEqual(baseline.Generation, afterLocalInsert.Generation);
+        Assert.AreEqual(baseline.CatalogRevision, afterLocalInsert.CatalogRevision);
+        Assert.IsTrue(afterLocalInsert.Revision > baseline.Revision);
+        var changes = await _journal.ChangesAsync(baseline.Revision, afterLocalInsert.Revision, 100, default);
+        CollectionAssert.AreEqual(new[] {42}, changes.Select(c => c.ResourceId).ToArray());
+
+        localFeedback.Revoked = true;
+        localFeedback.RevokedAt = DateTime.Now;
+        await _db.SaveChangesAsync();
+        var afterRevoke = await _journal.HeadAsync(default);
+        Assert.IsTrue(afterRevoke.Revision > afterLocalInsert.Revision);
+        var revokeChanges = await _journal.ChangesAsync(afterLocalInsert.Revision, afterRevoke.Revision, 100, default);
+        CollectionAssert.AreEqual(new[] {42}, revokeChanges.Select(c => c.ResourceId).ToArray());
+    }
+
 }
