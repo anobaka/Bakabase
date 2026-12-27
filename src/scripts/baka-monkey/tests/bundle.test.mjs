@@ -33,7 +33,9 @@ function sandbox({ endpoint = baseUrl, locale = 'zh', transport, timers, storedV
 }
 
 test('production userscript keeps GM grants in one scope without remote require modules', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.match(source, /^\/\/ ==UserScript==/);
+  assert.match(source, new RegExp(`// @version\\s+${pkg.version.replaceAll('.', '\\.')}\\b`));
   for (const grant of ['GM_getValue', 'GM_setValue', 'GM_xmlhttpRequest']) assert.match(source, new RegExp(`// @grant\\s+${grant}`));
   assert.doesNotMatch(source, /\/\/ @require|System\.register/);
   assert.notEqual(instrumented, source);

@@ -319,6 +319,13 @@
 .bm-action:not(:disabled):hover { color: var(--bk-action-ink); background: var(--bk-action); }
 .bm-action[data-tone="danger"]:not(:disabled):hover { color: var(--bk-surface); background: var(--bk-danger); }
 .bm-actions .bm-action:disabled { pointer-events: auto; }
+.bm-actions .bm-chip {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  line-height: 1.4;
+}
 .bm-cover { position: absolute; inset: 0; container-type: size; }
 .bk-cover-overlay {
   pointer-events: auto;

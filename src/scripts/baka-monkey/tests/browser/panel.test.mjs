@@ -28,8 +28,10 @@ async function mount(t, { layout = 'gallery', width = 900, prefs = {}, offline =
       '<div class="section-intro"><table><tr><td>2026-10-01</td></tr></table></div></div></li></ul>',
     list: '<table><tr class="tr3 t_one"><td><h3><a href="/read.php?tid=1">Post</a></h3></td>' +
       '<td class="tal y-style"><span class="f10 gray2">2026-10-01</span></td></tr></table>',
-    gallery: '<div class="itg gld"><div class="gl1t"><div class="gl3t"><a href="/g/1/sample/"><img alt="" width="150" height="180"></a></div>' +
-      '<div id="posted_1">2026-10-01 10:00</div></div></div>',
+    gallery: '<div class="itg gld"><div class="gl1t"><div class="gl4t glname"><a href="/g/1/sample/"><span class="glink">[FavCircle] Sample Work</span></a></div>' +
+      '<div class="gl3t"><a href="/g/1/sample/"><img alt="" width="150" height="180" data-src="https://s.exhentai.org/t/01/cover.png"></a></div>' +
+      '<div class="gl5t"><div><a href="https://exhentai.org/uploader/Alice">Alice</a></div><div id="posted_1">2026-10-01 10:00</div></div>' +
+      '<div class="gt" title="artist:fav_artist">fav_artist</div></div></div>',
   }[layout];
   await context.route('**/*', route => route.request().isNavigationRequest()
     ? route.fulfill({ contentType: 'text/html', body: `<!doctype html><style>
@@ -52,7 +54,23 @@ async function mount(t, { layout = 'gallery', width = 900, prefs = {}, offline =
     };
     let queued = false;
     window.GM_xmlhttpRequest = request => {
-      const path = new URL(request.url).pathname;
+      const url = new URL(request.url);
+      const path = url.pathname;
+      if (request.responseType === 'blob') {
+        const timeout = setTimeout(() => {
+          if (window.offline) return request.onerror({ error: 'net::ERR_CONNECTION_REFUSED' });
+          const canvas = document.createElement('canvas');
+          canvas.width = 16;
+          canvas.height = 24;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#3366cc';
+          ctx.fillRect(0, 0, 16, 24);
+          canvas.toBlob(blob => {
+            request.onload({ status: 200, response: blob, responseText: '' });
+          }, 'image/png');
+        }, 10);
+        return { abort: () => clearTimeout(timeout) };
+      }
       const body = JSON.parse(request.data || '{}');
       window.calls.push({ path, method: request.method, body });
       const timeout = setTimeout(() => {
@@ -65,6 +83,10 @@ async function mount(t, { layout = 'gallery', width = 900, prefs = {}, offline =
           date: new Date(Date.parse(body.centerDay) + (i - 15) * 86400000).toISOString().slice(0, 10), count: i,
         })) };
         if (path.endsWith('/keys/query')) data = body.keys.map(key => ({ key, taskIds: queued ? [9] : [] }));
+        if (path.endsWith('/preference/evaluate-batch')) data = {
+          thresholds: { stronglyRecommended: 68, recommended: 50, maybe: 32 },
+          results: (body.candidates || []).map(c => ({ key: c.key, score: 88, tier: 4, recommended: true, liked: false, dismissed: false })),
+        };
         if (path.endsWith('/exhentai')) queued = true;
         if (request.method === 'DELETE') queued = false;
         if (path.endsWith('/soulplus')) data = { autoBuyThreshold: 5 };
@@ -227,4 +249,32 @@ test('North Plus list keeps its inline action and dismisses the narrow-screen qu
   await notice.waitFor({ state: 'detached', timeout: 5500 });
   await p.getByRole('button', { name: '取消解析任务' }).click();
   await action.waitFor();
+});
+
+test('preference triage sends title, uploader, tags and cover data URL and propagates dislike/undo feedback', async t => {
+  const p = await mount(t, { layout: 'gallery', prefs: { 'preference_triage_enabled.exhentai': true } });
+  await p.getByText('强烈推荐 · 88%').waitFor();
+  const evalCall = await p.evaluate(() => window.calls.find(c => c.path === '/preference/evaluate-batch'));
+  assert.ok(evalCall, 'evaluate-batch should be called when preference triage is enabled');
+  assert.equal(evalCall.body.candidates.length, 1);
+  assert.equal(evalCall.body.candidates[0].key, 'exhentai:1');
+  assert.equal(evalCall.body.candidates[0].title, '[FavCircle] Sample Work');
+  assert.equal(evalCall.body.candidates[0].uploader, 'Alice');
+  assert.deepEqual(evalCall.body.candidates[0].tags, ['artist:fav_artist']);
+  assert.match(evalCall.body.candidates[0].coverDataOrPath, /^data:image\/jpeg;base64,/);
+
+  await p.getByRole('button', { name: '不感兴趣' }).click();
+  await p.getByRole('button', { name: '撤销' }).waitFor();
+  const fbCall = await p.evaluate(() => window.calls.find(c => c.path === '/preference/feedback'));
+  assert.ok(fbCall, 'feedback should be sent when dismissing an item');
+  assert.equal(fbCall.body.externalTargetKey, 'exhentai:1');
+  assert.equal(fbCall.body.uploader, 'Alice');
+  assert.deepEqual(fbCall.body.tags, ['artist:fav_artist']);
+  assert.match(fbCall.body.coverDataOrPath, /^data:image\/jpeg;base64,/);
+  assert.equal(fbCall.body.verdict, -1);
+
+  await p.getByRole('button', { name: '撤销' }).click();
+  await p.getByRole('button', { name: '不感兴趣' }).waitFor();
+  const revokeCall = await p.evaluate(() => window.calls.find(c => c.path === '/preference/feedback/revoke-target'));
+  assert.deepEqual(revokeCall.body, { externalTargetKey: 'exhentai:1' });
 });

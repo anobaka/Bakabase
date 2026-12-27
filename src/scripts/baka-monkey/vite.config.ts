@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react-swc';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import monkey from 'vite-plugin-monkey';
+import pkg from './package.json';
 
 const cdnScriptUrl = 'https://cdn-public.anobaka.com/app/bakabase/scripts/bakabase.user.js';
 
@@ -41,7 +42,7 @@ export default defineConfig(({ command }) => {
         userscript: {
           name: 'Bakabase 集成脚本',
           namespace: 'http://tampermonkey.net/',
-          version: '2.2.0',
+          version: pkg.version,
           description: 'Bakabase 集成脚本',
           author: 'Bakabase',
           match: isDev ? ['*://*/*'] : prodMatch,

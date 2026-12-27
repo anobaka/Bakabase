@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CoverOverlayConfig, SiteConfig, ContentStatus, DownloadTaskState } from './types';
-import { getApiAddressGeneration, getApiBaseUrl, httpRequest } from './api';
+import { fetchBinaryBlob, getApiAddressGeneration, getApiBaseUrl, httpRequest } from './api';
 import { Surface } from './components/Appearance';
 import { surface } from './overlay';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -20,6 +20,11 @@ import {
 } from './components/PreferenceTriagePanel';
 import type { TaskSummaryTarget } from './taskSummary';
 import { applyQueriedContentStatus, buildBrowsingPage, canAutoMarkContent, validContentDate } from './browsingHistory';
+import {
+  enrichCandidatesWithCovers,
+  extractPreferenceCandidate,
+  resolveCoverDataUrl,
+} from './utils/preferenceCandidate';
 
 interface MarkerEntry {
   id: string;
@@ -374,62 +379,76 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
     return onSettingsChange(sync);
   }, [siteConfig]);
 
+  // Reset evaluated preference cache when the configured Bakabase server changes
+  useEffect(() => {
+    evaluatedPrefKeysRef.current.clear();
+    setPrefSnapshot((prev) => (prev.items.size > 0 || prev.loading ? { ...prev, items: new Map(), loading: false } : prev));
+  }, [connection.baseUrl]);
+
   // Batch preference evaluation when enabled and connected
   useEffect(() => {
     if (!siteConfig || !connected || !prefTriageOn || markers.length === 0) return;
     const pending = markers.filter((m) => !evaluatedPrefKeysRef.current.has(`${siteConfig.key}:${m.id}`));
     if (pending.length === 0) return;
 
-    const candidates = pending.map((m) => {
-      const key = `${siteConfig.key}:${m.id}`;
-      evaluatedPrefKeysRef.current.add(key);
-      const titleEl =
-        m.element.querySelector('.glink') ??
-        m.element.querySelector('h3 a') ??
-        m.element.querySelector('.section-title a') ??
-        m.element.querySelector('a[href]');
-      const title = titleEl?.textContent?.trim() ?? '';
-      const tags = Array.from(m.element.querySelectorAll('.gt, .gtl'))
-        .map((el) => el.getAttribute('title') || el.textContent?.trim() || '')
-        .filter(Boolean);
-      return { key, title, tags };
+    const extracted = pending.map((m) => {
+      const cand = extractPreferenceCandidate(m.element, siteConfig.key, m.id);
+      evaluatedPrefKeysRef.current.add(cand.key);
+      return cand;
     });
 
+    let cancelled = false;
+    const generation = getApiAddressGeneration();
+    const apiBaseUrl = getApiBaseUrl();
+
     setPrefSnapshot((prev) => ({ ...prev, loading: true }));
-    httpRequest<any>({
-      method: 'POST',
-      url: `${getApiBaseUrl()}/preference/evaluate-batch`,
-      data: { targetTier: prefTargetTier, candidates },
-      onSuccess: (resp) => {
-        const data = resp?.data;
-        if (!data) {
-          setPrefSnapshot((prev) => ({ ...prev, loading: false }));
-          return;
-        }
-        setPrefSnapshot((prev) => {
-          const nextMap = new Map(prev.items);
-          for (const r of data.results ?? []) {
-            nextMap.set(r.key, {
-              key: r.key,
-              score: Number(r.score ?? 50),
-              tier: Number(r.tier ?? 2),
-              liked: !!r.liked,
-              dismissed: !!r.dismissed,
-            });
+    void enrichCandidatesWithCovers(extracted, fetchBinaryBlob).then((candidates) => {
+      if (cancelled || generation !== getApiAddressGeneration()) {
+        for (const c of extracted) evaluatedPrefKeysRef.current.delete(c.key);
+        if (!cancelled) setPrefSnapshot((prev) => ({ ...prev, loading: false }));
+        return;
+      }
+
+      httpRequest<any>({
+        method: 'POST',
+        url: `${apiBaseUrl}/preference/evaluate-batch`,
+        data: { targetTier: prefTargetTier, candidates },
+        onSuccess: (resp) => {
+          if (cancelled || generation !== getApiAddressGeneration()) return;
+          const data = resp?.data;
+          if (!data) {
+            setPrefSnapshot((prev) => ({ ...prev, loading: false }));
+            return;
           }
-          return {
-            thresholds: data.thresholds ?? prev.thresholds,
-            items: nextMap,
-            loading: false,
-          };
-        });
-      },
-      onError: () => {
-        for (const c of candidates) evaluatedPrefKeysRef.current.delete(c.key);
-        setPrefSnapshot((prev) => ({ ...prev, loading: false }));
-      },
+          setPrefSnapshot((prev) => {
+            const nextMap = new Map(prev.items);
+            for (const r of data.results ?? []) {
+              nextMap.set(r.key, {
+                key: r.key,
+                score: Number(r.score ?? 50),
+                tier: Number(r.tier ?? 2),
+                liked: !!r.liked,
+                dismissed: !!r.dismissed,
+              });
+            }
+            return {
+              thresholds: data.thresholds ?? prev.thresholds,
+              items: nextMap,
+              loading: false,
+            };
+          });
+        },
+        onError: () => {
+          for (const c of extracted) evaluatedPrefKeysRef.current.delete(c.key);
+          if (!cancelled) setPrefSnapshot((prev) => ({ ...prev, loading: false }));
+        },
+      });
     });
-  }, [siteConfig, connected, prefTriageOn, markers, prefTargetTier]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [siteConfig, connected, prefTriageOn, markers, prefTargetTier, connection.baseUrl]);
 
   const activePrefCutoff = useMemo(
     () => getActiveCutoff(prefSnapshot.thresholds, prefTargetTier),
@@ -472,13 +491,11 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
   const handleToggleItemDismiss = useCallback(
     (m: MarkerEntry, currentEval: PreferenceCandidateEval) => {
       if (!siteConfig) return;
-      const extKey = `${siteConfig.key}:${m.id}`;
+      const cand = extractPreferenceCandidate(m.element, siteConfig.key, m.id);
+      const extKey = cand.key;
       const nextDismissed = !currentEval.dismissed;
-      const titleEl =
-        m.element.querySelector('.glink') ??
-        m.element.querySelector('h3 a') ??
-        m.element.querySelector('a[href]');
-      const targetTitle = titleEl?.textContent?.trim() || extKey;
+      const targetTitle = cand.title || extKey;
+      const apiBaseUrl = getApiBaseUrl();
 
       setPrefSnapshot((prev) => {
         const nextMap = new Map(prev.items);
@@ -487,15 +504,25 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
       });
 
       if (nextDismissed) {
-        httpRequest({
-          method: 'POST',
-          url: `${getApiBaseUrl()}/preference/feedback`,
-          data: { externalTargetKey: extKey, targetTitle, verdict: -1, ignoreCoverStyle: false },
+        void resolveCoverDataUrl(cand.coverUrl, cand.coverImg, fetchBinaryBlob).then((coverDataOrPath) => {
+          httpRequest({
+            method: 'POST',
+            url: `${apiBaseUrl}/preference/feedback`,
+            data: {
+              externalTargetKey: extKey,
+              targetTitle,
+              verdict: -1,
+              ignoreCoverStyle: false,
+              ...(cand.uploader ? { uploader: cand.uploader } : {}),
+              ...(cand.tags.length > 0 ? { tags: cand.tags } : {}),
+              ...(coverDataOrPath ? { coverDataOrPath } : {}),
+            },
+          });
         });
       } else {
         httpRequest({
           method: 'POST',
-          url: `${getApiBaseUrl()}/preference/feedback/revoke-target`,
+          url: `${apiBaseUrl}/preference/feedback/revoke-target`,
           data: { externalTargetKey: extKey },
         });
       }
