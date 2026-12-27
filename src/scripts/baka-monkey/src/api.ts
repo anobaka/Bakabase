@@ -48,3 +48,40 @@ export function addStyle(css: string): void {
 export function httpRequest<T = unknown>(options: RequestOptions<T>): void {
   sendRequest(GM_xmlhttpRequest, options);
 }
+
+export function fetchBinaryBlob(url: string, timeoutMs = 5_000): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    if (typeof GM_xmlhttpRequest !== 'function') {
+      resolve(null);
+      return;
+    }
+    let settled = false;
+    const finish = (value: Blob | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(watchdog);
+      resolve(value);
+    };
+    const watchdog = setTimeout(() => finish(null), timeoutMs);
+    try {
+      GM_xmlhttpRequest({
+        method: 'GET',
+        url,
+        responseType: 'blob',
+        timeout: timeoutMs,
+        onload(response) {
+          if (response.status >= 200 && response.status < 300 && response.response instanceof Blob) {
+            finish(response.response);
+          } else {
+            finish(null);
+          }
+        },
+        onerror: () => finish(null),
+        ontimeout: () => finish(null),
+        onabort: () => finish(null),
+      });
+    } catch {
+      finish(null);
+    }
+  });
+}
