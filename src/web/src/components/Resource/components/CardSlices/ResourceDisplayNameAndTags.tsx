@@ -8,8 +8,6 @@ import { useCaptionExpansion } from "./useCaptionExpansion";
 
 import { createScopePreferenceLookup, resolveScopedValue } from "@/core/models/Resource";
 import { Link } from "@/components/bakaui";
-import { useResourceOwner } from "@/features/management/resourceContext";
-import { useOwnerResourceDisplayOptions } from "@/features/management/useOwnerResourceDisplayOptions";
 import { PropertyPool, StandardValueType } from "@/sdk/constants";
 import { useUiOptionsStore } from "@/stores/options";
 import { useResourceEntityShallowSlice } from "@/stores/resourceEntities";
@@ -19,8 +17,6 @@ type Props = ResourceSliceProps & {
   highContrastBackground?: boolean;
   onTagClick?: (propertyId: number, value: TagValue) => any;
 };
-
-const EmptyDisplayProperties: { pool: PropertyPool; id: number }[] = [];
 
 /**
  * Display name & primary tag row slice. Subscribes only to `displayName`, custom properties,
@@ -32,23 +28,20 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
   highContrastBackground = false,
   onTagClick,
 }: Props) {
-  const owner = useResourceOwner();
-  const isRemoteOwner = !!owner && !owner.isLocal;
-  const ownerDisplayOptions = useOwnerResourceDisplayOptions();
-  const displayProperties = useUiOptionsStore((s) => s.data?.resource?.displayProperties);
+  const hideCaptionTags = useUiOptionsStore((s) => !!s.data?.resource?.hideCaptionTags);
   const { forProperty: priorityFor } = useValueScopePriority();
-
-  const displayPropertyKeys = isRemoteOwner
-    ? (ownerDisplayOptions.data?.uiResource?.displayProperties ?? EmptyDisplayProperties)
-    : (displayProperties ?? EmptyDisplayProperties);
 
   const slice = useResourceEntityShallowSlice(resourceKey, fallbackResource, (r) => ({
     displayName: r?.displayName,
-    customProperties: r?.properties?.[PropertyPool.Custom],
-    scopePreferences: r?.scopePreferences,
+    customProperties: hideCaptionTags ? undefined : r?.properties?.[PropertyPool.Custom],
+    scopePreferences: hideCaptionTags ? undefined : r?.scopePreferences,
   }));
 
   const { firstTagsValue, firstTagsValuePropertyId } = useMemo(() => {
+    if (hideCaptionTags) {
+      return { firstTagsValue: undefined, firstTagsValuePropertyId: undefined };
+    }
+
     const customPropertyValues = slice.customProperties || {};
     const preferenceFor = createScopePreferenceLookup(slice.scopePreferences);
 
@@ -70,11 +63,7 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
           | TagValue[]
           | undefined;
 
-        if (
-          tags &&
-          tags.length > 0 &&
-          displayPropertyKeys.some((dpk) => dpk.pool == PropertyPool.Custom && dpk.id == id)
-        ) {
+        if (tags && tags.length > 0) {
           tagsResult = tags.map((tag) => ({
             value: tag,
             ...tag,
@@ -89,12 +78,15 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
     });
 
     return { firstTagsValue: tagsResult, firstTagsValuePropertyId: propIdResult };
-  }, [slice.customProperties, slice.scopePreferences, priorityFor, displayPropertyKeys]);
+  }, [hideCaptionTags, slice.customProperties, slice.scopePreferences, priorityFor]);
 
   const { anchorProps, panelRef, fieldProps } = useCaptionExpansion(highContrastBackground);
   const rowClass = highContrastBackground
     ? "bg-default/70 backdrop-blur-sm text-default-700 px-1.5 py-0.5 rounded-md text-xs"
     : "text-[clamp(11px,5cqw,22px)]";
+  const tagsRowClass = highContrastBackground
+    ? "bg-default/70 backdrop-blur-sm text-default-700 px-1.5 py-0.5 rounded-md text-xs mt-1"
+    : "mt-0.5";
 
   return (
     <div {...anchorProps} className="resource-caption">
@@ -108,16 +100,16 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
           </div>
         </div>
         {firstTagsValue && firstTagsValue.length > 0 && (
-          <div className={`${rowClass} mt-1`}>
+          <div className={tagsRowClass}>
             <div
-              className="select-text resource-limited-content opacity-70 leading-4"
+              className="select-text resource-limited-content resource-caption-tags opacity-70"
               {...fieldProps("tags")}
             >
               {firstTagsValue.map((v, index) => (
                 <React.Fragment key={`${v.group}:${v.name}`}>
                   {index > 0 && " "}
                   <Link
-                    className="text-xs cursor-pointer"
+                    className="resource-caption-tag text-xs cursor-pointer"
                     color="foreground"
                     size="sm"
                     underline="none"

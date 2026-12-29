@@ -8,6 +8,11 @@ import ResourceDisplayNameAndTags from "./ResourceDisplayNameAndTags";
 
 import { PropertyPool, PropertyType, ResourceStatus, StandardValueType } from "@/sdk/constants";
 
+let uiResourceOptions: {
+  displayProperties?: { pool: PropertyPool; id: number }[];
+  hideCaptionTags?: boolean;
+} = {};
+
 vi.mock("@/components/bakaui", async () => ({
   Link: (await import("@/components/bakaui/components/Link")).default,
 }));
@@ -18,7 +23,8 @@ vi.mock("@/features/management/useOwnerResourceDisplayOptions", () => ({
   useOwnerResourceDisplayOptions: () => ({}),
 }));
 vi.mock("@/stores/options", () => ({
-  useUiOptionsStore: () => [{ pool: 4, id: 12 }],
+  useUiOptionsStore: (selector: (state: any) => any) =>
+    selector({ data: { resource: uiResourceOptions } }),
   useResourceOptionsStore: () => undefined,
 }));
 
@@ -88,6 +94,7 @@ const wait = (ms = 150) =>
   });
 
 beforeEach(() => {
+  uiResourceOptions = {};
   vi.useFakeTimers();
 });
 afterEach(() => {
@@ -206,4 +213,22 @@ it("cancels the delayed measurement when the grid recycles a card", () => {
   unmount();
   wait();
   expect(root.getBoundingClientRect).not.toHaveBeenCalled();
+});
+
+it("controls caption tags with hideCaptionTags independently of cover displayProperties", () => {
+  uiResourceOptions = { displayProperties: [], hideCaptionTags: false };
+  const first = render(<ResourceDisplayNameAndTags fallbackResource={resource} />);
+
+  expect(screen.getByText("#Genre:Fantasy")).toBeInTheDocument();
+  expect(screen.getByText("#Genre:Fantasy").closest(".resource-caption-tags")).toBeInTheDocument();
+  first.unmount();
+
+  uiResourceOptions = {
+    displayProperties: [{ pool: PropertyPool.Custom, id: 12 }],
+    hideCaptionTags: true,
+  };
+  render(<ResourceDisplayNameAndTags fallbackResource={resource} />);
+
+  expect(screen.getByText(resource.displayName!)).toBeInTheDocument();
+  expect(screen.queryByText("#Genre:Fantasy")).not.toBeInTheDocument();
 });

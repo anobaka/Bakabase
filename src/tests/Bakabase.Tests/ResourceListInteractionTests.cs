@@ -165,4 +165,20 @@ public class ResourceListInteractionTests
         Assert.IsFalse(roundTripped.Resource.HideCoverLikeButton);
         Assert.IsTrue(roundTripped.Resource.HideCoverLikeCount);
     }
+
+    [TestMethod]
+    public void CaptionTagsVisibilityDefaultsToVisibleAndSerializesIndependently()
+    {
+        var defaults = JsonConvert.DeserializeObject<UIOptions>("""{"Resource":{}}""")!;
+        Assert.IsFalse(defaults.Resource.HideCaptionTags);
+
+        var roundTripped = JsonConvert.DeserializeObject<UIOptions>(JsonConvert.SerializeObject(new UIOptions
+        {
+            Resource = new UIOptions.UIResourceOptions
+            {
+                HideCaptionTags = true
+            }
+        }))!;
+        Assert.IsTrue(roundTripped.Resource.HideCaptionTags);
+    }
 }

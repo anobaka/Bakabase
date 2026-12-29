@@ -214,6 +214,7 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   const configuredColCount = useUiOptionsStore((s) => s.data?.resource?.colCount);
   const inlineDisplayName = useUiOptionsStore((s) => s.data?.resource?.inlineDisplayName);
   const hideResourceBorder = useUiOptionsStore((s) => s.data?.resource?.hideResourceBorder);
+  const hideCaptionTags = useUiOptionsStore((s) => s.data?.resource?.hideCaptionTags);
   const displayProperties = useUiOptionsStore((s) => s.data?.resource?.displayProperties);
   const resourceOptionsInitialized = useResourceOptionsStore((s) => s.initialized);
   const resourceOptionsInitializedRef = useRef(false);
@@ -308,8 +309,8 @@ const ResourceTabContent = React.forwardRef<ResourceTabContentRef, Props>((props
   // Settings can open from any card or the toolbar. Invalidate cached row heights
   // after the new layout is rendered, regardless of which entry opened the modal.
   const cardLayout = useMemo(
-    () => JSON.stringify([inlineDisplayName, hideResourceBorder, displayProperties]),
-    [inlineDisplayName, hideResourceBorder, displayProperties],
+    () => JSON.stringify([inlineDisplayName, hideResourceBorder, hideCaptionTags, displayProperties]),
+    [inlineDisplayName, hideResourceBorder, hideCaptionTags, displayProperties],
   );
   useEffect(() => {
     resourcesComponentRef.current?.rearrange();
