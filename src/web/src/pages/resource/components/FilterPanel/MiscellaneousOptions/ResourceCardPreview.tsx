@@ -37,6 +37,7 @@ export default function ResourceCardPreview({
   const { t } = useTranslation();
   const previewId = useId();
   const title = t<string>("resource.settings.card.sampleTitle");
+  const sampleTags = t<string>("resource.settings.card.sampleTags");
   const previewTitle = t<string>("resource.settings.card.preview");
   const hasImageText = t<string>("resource.settings.card.hasImage");
   const noImageText = t<string>("resource.settings.card.noImage");
@@ -106,7 +107,14 @@ export default function ResourceCardPreview({
                     {p.sample}
                   </span>
                 ))}
-                {options?.inlineDisplayName && <strong className="resource-card-settings__inline-title">{title}</strong>}
+                {options?.inlineDisplayName && (
+                  <>
+                    <strong className="resource-card-settings__inline-title">{title}</strong>
+                    {!options?.hideCaptionTags && (
+                      <span className="resource-card-settings__inline-tags">{sampleTags}</span>
+                    )}
+                  </>
+                )}
               </div>
               <div className="resource-cover-actions">
                 <span aria-hidden className="resource-cover-playback">
@@ -117,7 +125,14 @@ export default function ResourceCardPreview({
               </div>
             </div>
           </div>
-          {!options?.inlineDisplayName && <div className="resource-card-settings__caption"><strong>{title}</strong></div>}
+          {!options?.inlineDisplayName && (
+            <div className="resource-card-settings__caption">
+              <strong>{title}</strong>
+              {!options?.hideCaptionTags && (
+                <div className="resource-card-settings__sample-tags">{sampleTags}</div>
+              )}
+            </div>
+          )}
         </article>
         <SegmentedControl
           className="resource-card-settings__sample-selector"

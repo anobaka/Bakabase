@@ -3848,6 +3848,7 @@ export interface BakabaseInsideWorldModelsConfigsUIOptionsUIResourceOptions {
   hideResourceTimeInfo: boolean;
   displayProperties: BakabaseInsideWorldModelsConfigsUIOptionsPropertyKey[];
   inlineDisplayName: boolean;
+  hideCaptionTags: boolean;
   autoSelectFirstPlayableFile: boolean;
   displayOperations: string[];
   showAggregateOperations?: boolean;

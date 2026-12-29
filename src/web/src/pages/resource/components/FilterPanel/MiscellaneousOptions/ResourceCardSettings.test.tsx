@@ -93,3 +93,28 @@ it("saves each cover control independently and reflects the choice in the previe
     "true",
   );
 });
+
+it("toggles caption tags independently of cover display properties and updates the preview", async () => {
+  const resource = { colCount: 5, displayProperties: [] } as unknown as ResourceOptions;
+  useUiOptionsStore.getState().update({ resource });
+  const save = vi.spyOn(BApi.options, "patchUiOptions").mockResolvedValue({ code: 0 });
+  render(<MemoryRouter><ResourceCardSettings /></MemoryRouter>);
+
+  const card = within(screen.getByRole("article", { name: "resource.settings.card.sampleTitle" }));
+  expect(card.getByText("resource.settings.card.sampleTags")).toBeInTheDocument();
+
+  const toggle = screen.getByRole("switch", { name: "resource.settings.card.captionTags" });
+  expect(toggle).toBeChecked();
+
+  fireEvent.click(toggle);
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith({ resource: { ...resource, hideCaptionTags: true } }),
+  );
+  expect(card.queryByText("resource.settings.card.sampleTags")).toBeNull();
+
+  fireEvent.click(toggle);
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith({ resource: { ...resource, hideCaptionTags: false } }),
+  );
+  expect(card.getByText("resource.settings.card.sampleTags")).toBeInTheDocument();
+});

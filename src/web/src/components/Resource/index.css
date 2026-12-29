@@ -231,6 +231,16 @@
   overflow-wrap: anywhere;
 }
 
+.resource-limited-content.resource-caption-tags {
+  font-size: var(--bk-caption, 12px);
+  line-height: 1.3;
+}
+
+.resource-caption-tags a.resource-caption-tag {
+  font-size: inherit;
+  line-height: inherit;
+}
+
 /* Raise the whole card above adjacent cells, including their cover controls. */
 .resource:has(.resource-caption[data-open]) {
   z-index: 31;
@@ -387,6 +397,11 @@
   font-size: clamp(var(--bk-caption), 8cqw, var(--bk-title));
   font-weight: 600;
   line-height: 1.5;
+}
+
+:is(.bk-resource-page, .bk-recent-resources) .resource-grid-card:not([data-inline-name]) .resource-limited-content.resource-caption-tags {
+  font-size: var(--bk-caption);
+  line-height: 1.3;
 }
 
 :is(.bk-resource-page, .bk-recent-resources) .resource-grid-card:not([data-inline-name]) .resource-limited-content a {

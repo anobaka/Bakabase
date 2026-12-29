@@ -17159,6 +17159,7 @@ export interface components {
             hideResourceTimeInfo: boolean;
             displayProperties: components["schemas"]["Bakabase.InsideWorld.Models.Configs.UIOptions+PropertyKey"][];
             inlineDisplayName: boolean;
+            hideCaptionTags: boolean;
             autoSelectFirstPlayableFile: boolean;
             displayOperations: string[];
             showAggregateOperations?: boolean;

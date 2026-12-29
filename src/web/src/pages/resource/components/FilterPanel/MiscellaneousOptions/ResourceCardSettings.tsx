@@ -200,6 +200,13 @@ export default function ResourceCardSettings({ onClose }: { onClose?: () => void
                 <output>{font.size} px</output>
               </div>
             </Row>
+            <Toggle label={t<string>("resource.settings.card.captionTags")}
+              description={t<string>("resource.settings.card.captionTagsDesc")}
+              selected={!options?.hideCaptionTags}
+              onChange={enabled => {
+                setShowHoverActions(false);
+                void patch({ hideCaptionTags: !enabled });
+              }} />
             <Toggle label={t<string>("resource.display.inlineNameTags")} selected={!!options?.inlineDisplayName}
               description={!selection.length ? t<string>("resource.display.inlineNameTagsDesc") : undefined}
               disabled={!selection.length && !options?.inlineDisplayName}
