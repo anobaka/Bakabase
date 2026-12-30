@@ -894,6 +894,284 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
     }
   }
 
+  Future<void> _openPlaylistManagerSheet() async {
+    final l10n = AppLocalizations.of(context)!;
+    List<PlaylistSummary> playlists;
+    List<ResourceCollectionItem> collections = const [];
+    Set<int> memberCollectionIds = <int>{};
+    try {
+      playlists = await widget.node.playlists();
+      if (widget.node.supportsCollectionMembershipEdit) {
+        collections = await widget.node.collections();
+        memberCollectionIds = await widget.node.collectionIdsForResource(
+          _resource.id,
+        );
+      }
+    } on ApiException catch (e) {
+      _showSnack(e.message);
+      return;
+    }
+    if (!mounted) return;
+
+    var collectionsDirty = false;
+    var busy = false;
+
+    await showBakaSheet<void>(
+      context: context,
+      title: l10n.managePlaylistsTitle,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final t = BakaTokens.of(ctx);
+
+          Future<void> togglePlaylist(PlaylistSummary pl) async {
+            if (busy) return;
+            setSheetState(() => busy = true);
+            final inList = pl.containsResource(_resource.id);
+            try {
+              if (inList) {
+                await widget.node.removeResourceFromPlaylist(
+                  pl.id,
+                  _resource.id,
+                );
+              } else {
+                await widget.node.addResourceToPlaylist(pl.id, _resource.id);
+              }
+              final refreshed = await widget.node.playlists();
+              if (ctx.mounted) {
+                setSheetState(() {
+                  playlists = refreshed;
+                  busy = false;
+                });
+              }
+              _showSnack(
+                inList
+                    ? l10n.removedFromPlaylistToast(pl.name)
+                    : l10n.addedToPlaylistToast(pl.name),
+              );
+            } on ApiException catch (e) {
+              if (ctx.mounted) setSheetState(() => busy = false);
+              _showSnack(e.message);
+            }
+          }
+
+          Future<void> createPlaylistAndAdd() async {
+            if (busy) return;
+            var draft = '';
+            final name = await showBakaModal<String>(
+              context: ctx,
+              title: l10n.createAndAddPlaylistAction,
+              content: TextField(
+                autofocus: true,
+                onChanged: (v) => draft = v,
+                decoration: InputDecoration(labelText: l10n.playlistNameLabel),
+                onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+              ),
+              actions: [
+                BakaButton(
+                  label: l10n.cancel,
+                  intent: BakaButtonIntent.ghost,
+                  size: BakaButtonSize.sm,
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
+                BakaButton(
+                  label: l10n.save,
+                  size: BakaButtonSize.sm,
+                  onPressed: () => Navigator.of(ctx).pop(draft.trim()),
+                ),
+              ],
+            );
+            if (name == null || name.isEmpty || !ctx.mounted) return;
+
+            setSheetState(() => busy = true);
+            try {
+              await widget.node.addPlaylist(name, resourceIds: [_resource.id]);
+              final refreshed = await widget.node.playlists();
+              if (ctx.mounted) {
+                setSheetState(() {
+                  playlists = refreshed;
+                  busy = false;
+                });
+              }
+              _showSnack(l10n.addedToPlaylistToast(name));
+            } on ApiException catch (e) {
+              if (ctx.mounted) setSheetState(() => busy = false);
+              _showSnack(e.message);
+            }
+          }
+
+          Future<void> toggleCollection(ResourceCollectionItem col) async {
+            if (busy) return;
+            setSheetState(() => busy = true);
+            final inCol = memberCollectionIds.contains(col.id);
+            try {
+              if (inCol) {
+                await widget.node.removeResourceFromCollection(
+                  col.id,
+                  _resource.id,
+                );
+              } else {
+                await widget.node.addResourceToCollection(col.id, _resource.id);
+              }
+              collectionsDirty = true;
+              final refreshedIds = await widget.node.collectionIdsForResource(
+                _resource.id,
+              );
+              if (ctx.mounted) {
+                setSheetState(() {
+                  memberCollectionIds = refreshedIds;
+                  busy = false;
+                });
+              }
+              _showSnack(
+                inCol
+                    ? l10n.removedFromCollectionToast(col.name)
+                    : l10n.addedToCollectionToast(col.name),
+              );
+            } on ApiException catch (e) {
+              if (ctx.mounted) setSheetState(() => busy = false);
+              _showSnack(e.message);
+            }
+          }
+
+          return ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
+            children: [
+              if (busy) ...[
+                const LinearProgressIndicator(),
+                const SizedBox(height: 10),
+              ],
+              if (playlists.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    l10n.managePlaylistsEmpty,
+                    style: TextStyle(color: t.muted, fontSize: 13),
+                  ),
+                )
+              else
+                for (final pl in playlists) ...[
+                  Builder(
+                    builder: (_) {
+                      final inList = pl.containsResource(_resource.id);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: BakaSurface(
+                          selected: inList,
+                          onTap: busy ? null : () => togglePlaylist(pl),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 11,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                inList
+                                    ? LucideIcons.circleCheck
+                                    : LucideIcons.listVideo,
+                                size: 18,
+                                color: inList ? t.accent : t.violet,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  pl.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: t.ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${pl.items.length}',
+                                style: TextStyle(
+                                  color: t.muted,
+                                  fontSize: 12,
+                                  fontFeatures: BakaTokens.tabularFigures,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              const SizedBox(height: 4),
+              BakaButton(
+                label: l10n.createAndAddPlaylistAction,
+                icon: LucideIcons.plus,
+                intent: BakaButtonIntent.secondary,
+                size: BakaButtonSize.sm,
+                expanded: true,
+                onPressed: busy ? null : createPlaylistAndAdd,
+              ),
+              if (widget.node.supportsCollectionMembershipEdit &&
+                  collections.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                BakaSectionHeader(
+                  title: l10n.manageCollectionsSection,
+                  count: collections.length,
+                ),
+                const SizedBox(height: 8),
+                for (final col in collections) ...[
+                  Builder(
+                    builder: (_) {
+                      final inCol = memberCollectionIds.contains(col.id);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: BakaSurface(
+                          selected: inCol,
+                          onTap: busy ? null : () => toggleCollection(col),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 11,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                inCol
+                                    ? LucideIcons.circleCheck
+                                    : LucideIcons.folderHeart,
+                                size: 18,
+                                color: inCol ? t.accent : t.violet,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  col.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: t.ink,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ],
+          );
+        },
+      ),
+    );
+
+    if (collectionsDirty && mounted) {
+      await _loadAll();
+    }
+  }
+
   Widget _buildQuickActionsRow(BakaTokens t, AppLocalizations l10n) {
     final connection = ref.watch(connectionProvider);
     return Wrap(
@@ -909,6 +1187,11 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
               : l10n.likeAction,
           selected: _resource.isLiked,
           onTap: _toggleLike,
+        ),
+        BakaChip(
+          icon: LucideIcons.listPlus,
+          label: l10n.addToPlaylistAction,
+          onTap: _openPlaylistManagerSheet,
         ),
         if (widget.node.isLocal &&
             _resource.hasLocalPath &&

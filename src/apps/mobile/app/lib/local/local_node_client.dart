@@ -39,6 +39,9 @@ class LocalNodeClient extends BakabaseNodeClient {
   bool get supportsExternalStreamUrl => false;
 
   @override
+  bool get supportsCollectionMembershipEdit => true;
+
+  @override
   String? get webUiBaseUrl => null;
 
   @override
@@ -240,6 +243,14 @@ class LocalNodeClient extends BakabaseNodeClient {
       db.addPlaylist(name, resourceIds: resourceIds);
 
   @override
+  Future<void> addResourceToPlaylist(int playlistId, int resourceId) =>
+      db.addResourceToPlaylist(playlistId, resourceId);
+
+  @override
+  Future<void> removeResourceFromPlaylist(int playlistId, int resourceId) =>
+      db.removeResourceFromPlaylist(playlistId, resourceId);
+
+  @override
   Future<void> deletePlaylist(int id) => db.deletePlaylist(id);
 
   @override
@@ -248,6 +259,18 @@ class LocalNodeClient extends BakabaseNodeClient {
 
   @override
   Future<List<ResourceCollectionItem>> collections() => db.getCollections();
+
+  @override
+  Future<Set<int>> collectionIdsForResource(int resourceId) =>
+      db.getCollectionIdsForResource(resourceId);
+
+  @override
+  Future<void> addResourceToCollection(int collectionId, int resourceId) =>
+      db.addCollectionMembers(collectionId, [resourceId]);
+
+  @override
+  Future<void> removeResourceFromCollection(int collectionId, int resourceId) =>
+      db.removeCollectionMembers(collectionId, [resourceId]);
 
   @override
   Future<CollectionMemberPageModel> collectionMembers(

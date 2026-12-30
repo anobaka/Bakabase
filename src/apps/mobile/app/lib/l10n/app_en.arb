@@ -482,5 +482,92 @@
   "appUpdateDownloadMirror": "GitHub mirror",
   "appUpdateCheckNow": "Check now",
   "appUpdateWhatsNew": "What's new",
-  "appUpdateViewReleaseNotes": "Release page"
+  "appUpdateViewReleaseNotes": "Release page",
+  "playerFullscreen": "Fullscreen",
+  "playerExitFullscreen": "Exit fullscreen",
+  "playerRotateScreen": "Rotate screen",
+  "playerLockControls": "Lock screen",
+  "playerUnlockControls": "Tap to unlock",
+  "playerLockedHint": "Touch controls locked",
+  "playerBrightness": "Brightness",
+  "playerVolume": "Volume",
+  "playerBoostSpeed": "{rate}x speed boost",
+  "@playerBoostSpeed": {
+    "placeholders": {
+      "rate": { "type": "String" }
+    }
+  },
+  "playerBackgroundAudioBadge": "Background playback & lock-screen controls active",
+  "localStoragePermissionTitle": "Storage access required",
+  "localStoragePermissionBody": "Grant All Files Access so Bakabase can scan local folders including CBZ/ZIP archives, videos, and subtitles.",
+  "localStoragePermissionAction": "Grant access",
+  "localStoragePermissionGranted": "Local storage access granted",
+  "localScanPermissionHint": "No new items found. On Android 11+, grant All Files Access to scan shared storage folders.",
+  "addToPlaylistAction": "Playlists",
+  "managePlaylistsTitle": "Playlists & Collections",
+  "managePlaylistsEmpty": "No playlists yet. Create one below.",
+  "createAndAddPlaylistAction": "New playlist & add",
+  "addedToPlaylistToast": "Added to \"{name}\"",
+  "@addedToPlaylistToast": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "removedFromPlaylistToast": "Removed from \"{name}\"",
+  "@removedFromPlaylistToast": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "manageCollectionsSection": "Local collections",
+  "addedToCollectionToast": "Added to collection \"{name}\"",
+  "@addedToCollectionToast": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "removedFromCollectionToast": "Removed from collection \"{name}\"",
+  "@removedFromCollectionToast": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "shareReceiveTitle": "Send to remote acquisition",
+  "shareReceiveSubtitle": "Detected a shared link. Submit it directly to your connected Bakabase server.",
+  "shareReceiveUrlLabel": "Shared URL",
+  "shareReceiveTargetServer": "Target server: {server}",
+  "@shareReceiveTargetServer": {
+    "placeholders": {
+      "server": { "type": "String" }
+    }
+  },
+  "shareReceiveSubmit": "Send now",
+  "shareReceiveDisconnected": "Not connected to a server yet. Connect to your PC/NAS and this shared link will pop up automatically.",
+  "shareReceiveConnectAction": "Connect server",
+  "shareReceiveNoUrl": "No valid URL was detected in the shared text. You can edit it below before submitting.",
+  "serverEndpointsTitle": "Multi-address failover",
+  "serverEndpointsHint": "Configure LAN and public/VPN addresses for the same server. Bakabase prefers LAN at home and automatically fails over when away.",
+  "serverEndpointsPrimary": "Primary address",
+  "serverEndpointsBackupCount": "+{count} fallback",
+  "@serverEndpointsBackupCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "serverEndpointsAddLabel": "Add fallback URL (e.g. https://home.example.com)",
+  "serverEndpointsAddAction": "Add",
+  "serverEndpointsEmpty": "No fallback addresses configured",
+  "serverEndpointsManageAction": "Addresses",
+  "serverEndpointsSaved": "Server addresses updated",
+  "appUpdateDownloading": "Downloading update… {percent}%",
+  "@appUpdateDownloading": {
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "appUpdateDownloadFailed": "Download failed. Retry or use the mirror.",
+  "appUpdateInstallNow": "Install now",
+  "appUpdateNeedInstallPermission": "Allow Bakabase to install updates in system settings, then return and tap Install now.",
+  "appUpdateOpenInstallSettings": "Allow installs",
+  "appUpdateOpenInBrowser": "Browser"
 }

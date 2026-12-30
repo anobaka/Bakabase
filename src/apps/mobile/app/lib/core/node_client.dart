@@ -16,6 +16,7 @@ abstract class BakabaseNodeClient {
   bool get supportsWebUi;
   bool get supportsNotifications;
   bool get supportsExternalStreamUrl;
+  bool get supportsCollectionMembershipEdit;
   String? get webUiBaseUrl;
   AnalyticsBinding? get analytics;
   Map<String, String>? get mediaHeaders;
@@ -91,10 +92,15 @@ abstract class BakabaseNodeClient {
 
   Future<List<PlaylistSummary>> playlists();
   Future<void> addPlaylist(String name, {List<int> resourceIds = const []});
+  Future<void> addResourceToPlaylist(int playlistId, int resourceId);
+  Future<void> removeResourceFromPlaylist(int playlistId, int resourceId);
   Future<void> deletePlaylist(int id);
   Future<BatchPlayPlaylistSnapshot?> playlistBatchSnapshot(int playlistId);
 
   Future<List<ResourceCollectionItem>> collections();
+  Future<Set<int>> collectionIdsForResource(int resourceId);
+  Future<void> addResourceToCollection(int collectionId, int resourceId);
+  Future<void> removeResourceFromCollection(int collectionId, int resourceId);
   Future<CollectionMemberPageModel> collectionMembers(
     int collectionId, {
     int filter = 0,
@@ -142,6 +148,9 @@ class RemoteNodeClient extends BakabaseNodeClient {
 
   @override
   bool get supportsExternalStreamUrl => true;
+
+  @override
+  bool get supportsCollectionMembershipEdit => false;
 
   @override
   String? get webUiBaseUrl => api.baseUrl;
@@ -330,6 +339,14 @@ class RemoteNodeClient extends BakabaseNodeClient {
       api.addPlaylist(name, resourceIds: resourceIds);
 
   @override
+  Future<void> addResourceToPlaylist(int playlistId, int resourceId) =>
+      api.addResourceToPlaylist(playlistId, resourceId);
+
+  @override
+  Future<void> removeResourceFromPlaylist(int playlistId, int resourceId) =>
+      api.removeResourceFromPlaylist(playlistId, resourceId);
+
+  @override
   Future<void> deletePlaylist(int id) => api.deletePlaylist(id);
 
   @override
@@ -338,6 +355,18 @@ class RemoteNodeClient extends BakabaseNodeClient {
 
   @override
   Future<List<ResourceCollectionItem>> collections() => api.collections();
+
+  @override
+  Future<Set<int>> collectionIdsForResource(int resourceId) async => const {};
+
+  @override
+  Future<void> addResourceToCollection(int collectionId, int resourceId) async {}
+
+  @override
+  Future<void> removeResourceFromCollection(
+    int collectionId,
+    int resourceId,
+  ) async {}
 
   @override
   Future<CollectionMemberPageModel> collectionMembers(

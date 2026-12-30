@@ -7,6 +7,7 @@ import '../../core/active_node.dart';
 import '../../core/app_updater.dart';
 import '../../core/connection.dart';
 import '../../core/preferences.dart';
+import '../../core/server_profiles.dart';
 import '../../design/baka_resource_card.dart';
 import '../../design/baka_tokens.dart';
 import '../../design/baka_widgets.dart';
@@ -16,6 +17,7 @@ import '../collab/offline_catalog_page.dart';
 import '../collab/remote_downloads_page.dart';
 import '../connect/connect_page.dart';
 import '../connect/devices_page.dart';
+import '../connect/server_endpoints_sheet.dart';
 import '../connect/usage_data_page.dart';
 import '../local/local_library_manager_page.dart';
 import '../local/peer_sharing_page.dart';
@@ -407,15 +409,36 @@ class DevicesAndSettingsPage extends ConsumerWidget {
           const SizedBox(height: 10),
           _AppUpdateCard(
             updateState: updateState,
+            supportsInAppInstall: ref
+                .read(appUpdateProvider.notifier)
+                .supportsInAppInstall,
             onCheck: () => _openUpdateSheet(
               context,
               ref,
               forceRefresh: !updateState.hasUpdate,
             ),
-            onLaunchUrl: (url) => launchUrl(
-              Uri.parse(url),
-              mode: LaunchMode.externalApplication,
-            ),
+            onDownload: (useMirror) {
+              final ctrl = ref.read(appUpdateProvider.notifier);
+              if (ctrl.supportsInAppInstall) {
+                ctrl.downloadAndInstall(useMirror: useMirror);
+              } else {
+                final file = updateState.matchedFile;
+                final url = useMirror ? file?.githubUrl : file?.cdnUrl;
+                if (url != null && url.isNotEmpty) {
+                  launchUrl(
+                    Uri.parse(url),
+                    mode: LaunchMode.externalApplication,
+                  );
+                }
+              }
+            },
+            onCancelDownload: () =>
+                ref.read(appUpdateProvider.notifier).cancelDownload(),
+            onInstallDownloaded: () =>
+                ref.read(appUpdateProvider.notifier).installDownloadedApk(),
+            onOpenInstallSettings: () => ref
+                .read(appUpdateProvider.notifier)
+                .openInstallPermissionSettings(),
           ),
         ],
       ),
@@ -609,30 +632,43 @@ class DevicesAndSettingsPage extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        BakaActionGroup(
-                          buttons: [
-                            if (matched.cdnUrl.isNotEmpty)
-                              BakaButton(
-                                label: l10n.appUpdateDownloadCdn,
-                                icon: LucideIcons.download,
-                                size: BakaButtonSize.sm,
-                                onPressed: () => launchUrl(
-                                  Uri.parse(matched.cdnUrl),
+                        _UpdateActionControls(
+                          state: st,
+                          matched: matched,
+                          supportsInAppInstall: sheetRef
+                              .read(appUpdateProvider.notifier)
+                              .supportsInAppInstall,
+                          onDownload: (useMirror) {
+                            final ctrl = sheetRef.read(
+                              appUpdateProvider.notifier,
+                            );
+                            if (ctrl.supportsInAppInstall) {
+                              ctrl.downloadAndInstall(useMirror: useMirror);
+                            } else {
+                              final url = useMirror
+                                  ? matched.githubUrl
+                                  : matched.cdnUrl;
+                              if (url.isNotEmpty) {
+                                launchUrl(
+                                  Uri.parse(url),
                                   mode: LaunchMode.externalApplication,
-                                ),
-                              ),
-                            if (matched.githubUrl.isNotEmpty)
-                              BakaButton(
-                                label: l10n.appUpdateDownloadMirror,
-                                icon: LucideIcons.externalLink,
-                                intent: BakaButtonIntent.secondary,
-                                size: BakaButtonSize.sm,
-                                onPressed: () => launchUrl(
-                                  Uri.parse(matched.githubUrl),
-                                  mode: LaunchMode.externalApplication,
-                                ),
-                              ),
-                          ],
+                                );
+                              }
+                            }
+                          },
+                          onCancelDownload: () => sheetRef
+                              .read(appUpdateProvider.notifier)
+                              .cancelDownload(),
+                          onInstallDownloaded: () => sheetRef
+                              .read(appUpdateProvider.notifier)
+                              .installDownloadedApk(),
+                          onOpenInstallSettings: () => sheetRef
+                              .read(appUpdateProvider.notifier)
+                              .openInstallPermissionSettings(),
+                          onOpenBrowserFallback: (url) => launchUrl(
+                            Uri.parse(url),
+                            mode: LaunchMode.externalApplication,
+                          ),
                         ),
                         if (manifest.releaseUrl.isNotEmpty) ...[
                           const SizedBox(height: 10),
@@ -756,6 +792,16 @@ class _ConnectedServerCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = BakaTokens.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final profiles = ref.watch(serverProfilesProvider).valueOrNull ?? const [];
+    final matchedProfile =
+        profiles.where((p) => p.id == connected.server.id).firstOrNull ??
+        ServerProfile(
+          id: connected.server.id,
+          name: connected.server.name,
+          baseUrl: connected.api.baseUrl,
+          lastConnectedAt: DateTime.now(),
+          paired: connected.api.isPaired,
+        );
 
     final badgeText = connected.api.isPaired
         ? l10n.pairedBadge
@@ -824,7 +870,9 @@ class _ConnectedServerCard extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${connected.api.baseUrl} · v${connected.server.appVersion}',
+                      matchedProfile.alternateUrls.isEmpty
+                          ? '${connected.api.baseUrl} · v${connected.server.appVersion}'
+                          : '${connected.api.baseUrl} · ${l10n.serverEndpointsBackupCount(matchedProfile.alternateUrls.length)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: t.muted, fontSize: 12),
@@ -837,6 +885,17 @@ class _ConnectedServerCard extends ConsumerWidget {
           const SizedBox(height: 14),
           BakaActionGroup(
             buttons: [
+              BakaButton(
+                label: l10n.serverEndpointsManageAction,
+                intent: BakaButtonIntent.secondary,
+                size: BakaButtonSize.sm,
+                icon: LucideIcons.network,
+                onPressed: () => showServerEndpointsSheet(
+                  context: context,
+                  ref: ref,
+                  profile: matchedProfile,
+                ),
+              ),
               BakaButton(
                 label: l10n.switchServerTooltip,
                 intent: BakaButtonIntent.secondary,
@@ -1059,13 +1118,21 @@ class _SettingsActionRow extends StatelessWidget {
 class _AppUpdateCard extends StatelessWidget {
   const _AppUpdateCard({
     required this.updateState,
+    required this.supportsInAppInstall,
     required this.onCheck,
-    required this.onLaunchUrl,
+    required this.onDownload,
+    required this.onCancelDownload,
+    required this.onInstallDownloaded,
+    required this.onOpenInstallSettings,
   });
 
   final AppUpdateState updateState;
+  final bool supportsInAppInstall;
   final VoidCallback onCheck;
-  final void Function(String url) onLaunchUrl;
+  final void Function(bool useMirror) onDownload;
+  final VoidCallback onCancelDownload;
+  final VoidCallback onInstallDownloaded;
+  final VoidCallback onOpenInstallSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -1154,24 +1221,18 @@ class _AppUpdateCard extends StatelessWidget {
                 ),
             ],
             const SizedBox(height: 12),
-            BakaActionGroup(
-              buttons: [
-                if (matched.cdnUrl.isNotEmpty)
-                  BakaButton(
-                    label: l10n.appUpdateDownloadCdn,
-                    icon: LucideIcons.download,
-                    size: BakaButtonSize.sm,
-                    onPressed: () => onLaunchUrl(matched.cdnUrl),
-                  ),
-                if (matched.githubUrl.isNotEmpty)
-                  BakaButton(
-                    label: l10n.appUpdateDownloadMirror,
-                    icon: LucideIcons.externalLink,
-                    intent: BakaButtonIntent.secondary,
-                    size: BakaButtonSize.sm,
-                    onPressed: () => onLaunchUrl(matched.githubUrl),
-                  ),
-              ],
+            _UpdateActionControls(
+              state: updateState,
+              matched: matched,
+              supportsInAppInstall: supportsInAppInstall,
+              onDownload: onDownload,
+              onCancelDownload: onCancelDownload,
+              onInstallDownloaded: onInstallDownloaded,
+              onOpenInstallSettings: onOpenInstallSettings,
+              onOpenBrowserFallback: (url) => launchUrl(
+                Uri.parse(url),
+                mode: LaunchMode.externalApplication,
+              ),
             ),
           ],
         ),
@@ -1189,6 +1250,157 @@ class _AppUpdateCard extends StatelessWidget {
       title: l10n.appUpdateTitle,
       subtitle: subtitle,
       onTap: onCheck,
+    );
+  }
+}
+
+class _UpdateActionControls extends StatelessWidget {
+  const _UpdateActionControls({
+    required this.state,
+    required this.matched,
+    required this.supportsInAppInstall,
+    required this.onDownload,
+    required this.onCancelDownload,
+    required this.onInstallDownloaded,
+    required this.onOpenInstallSettings,
+    required this.onOpenBrowserFallback,
+  });
+
+  final AppUpdateState state;
+  final MobileReleaseFile matched;
+  final bool supportsInAppInstall;
+  final void Function(bool useMirror) onDownload;
+  final VoidCallback onCancelDownload;
+  final VoidCallback onInstallDownloaded;
+  final VoidCallback onOpenInstallSettings;
+  final void Function(String url) onOpenBrowserFallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BakaTokens.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    if (state.downloading) {
+      final progress = (state.downloadProgress ?? 0.0).clamp(0.0, 1.0);
+      final pct = (progress * 100).round();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.appUpdateDownloading(pct),
+                  style: TextStyle(
+                    color: t.ink,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: BakaTokens.tabularFigures,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: onCancelDownload,
+                style: TextButton.styleFrom(
+                  foregroundColor: t.muted,
+                  minimumSize: const Size(0, 30),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: Text(l10n.cancel),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          BakaProgressBar(value: progress),
+        ],
+      );
+    }
+
+    if (supportsInAppInstall && state.downloadedFilePath != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (state.needsInstallPermission) ...[
+            Text(
+              l10n.appUpdateNeedInstallPermission,
+              style: TextStyle(color: t.warning, fontSize: 12, height: 1.35),
+            ),
+            const SizedBox(height: 8),
+          ],
+          BakaActionGroup(
+            buttons: [
+              if (state.needsInstallPermission)
+                BakaButton(
+                  label: l10n.appUpdateOpenInstallSettings,
+                  icon: LucideIcons.shieldCheck,
+                  size: BakaButtonSize.sm,
+                  onPressed: onOpenInstallSettings,
+                ),
+              BakaButton(
+                label: l10n.appUpdateInstallNow,
+                icon: LucideIcons.packageCheck,
+                intent: state.needsInstallPermission
+                    ? BakaButtonIntent.secondary
+                    : BakaButtonIntent.primary,
+                size: BakaButtonSize.sm,
+                onPressed: onInstallDownloaded,
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    final fallbackUrl = matched.cdnUrl.isNotEmpty
+        ? matched.cdnUrl
+        : matched.githubUrl;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (state.downloadError != null) ...[
+          Text(
+            l10n.appUpdateDownloadFailed,
+            style: TextStyle(color: t.danger, fontSize: 12, height: 1.35),
+          ),
+          const SizedBox(height: 8),
+        ],
+        BakaActionGroup(
+          buttons: [
+            if (matched.cdnUrl.isNotEmpty)
+              BakaButton(
+                label: l10n.appUpdateDownloadCdn,
+                icon: LucideIcons.download,
+                size: BakaButtonSize.sm,
+                onPressed: () => onDownload(false),
+              ),
+            if (matched.githubUrl.isNotEmpty)
+              BakaButton(
+                label: l10n.appUpdateDownloadMirror,
+                icon: LucideIcons.externalLink,
+                intent: BakaButtonIntent.secondary,
+                size: BakaButtonSize.sm,
+                onPressed: () => onDownload(true),
+              ),
+          ],
+        ),
+        if (state.downloadError != null && fallbackUrl.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => onOpenBrowserFallback(fallbackUrl),
+              icon: const Icon(LucideIcons.globe, size: 13),
+              label: Text(l10n.appUpdateOpenInBrowser),
+              style: TextButton.styleFrom(
+                foregroundColor: t.muted,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 28),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

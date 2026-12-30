@@ -4,6 +4,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import 'native_platform.dart';
 
 /// Public Aliyun CDN manifest refreshed automatically by `_mobile_distribute.yml`.
 const String kMobilePublicManifestUrl =
@@ -28,7 +32,8 @@ class MobileReleaseFile {
   bool get isAndroid => platform.startsWith('android-');
   bool get isIos => platform == 'ios';
 
-  String get abiLabel => isAndroid ? platform.substring('android-'.length) : platform;
+  String get abiLabel =>
+      isAndroid ? platform.substring('android-'.length) : platform;
 
   String get formattedSize {
     if (size <= 0) return '';
@@ -252,6 +257,11 @@ class AppUpdateState {
     this.manifest,
     this.error,
     this.lastCheckedAt,
+    this.downloading = false,
+    this.downloadProgress,
+    this.downloadedFilePath,
+    this.downloadError,
+    this.needsInstallPermission = false,
   });
 
   final String currentVersion;
@@ -261,6 +271,11 @@ class AppUpdateState {
   final MobileReleaseManifest? manifest;
   final String? error;
   final DateTime? lastCheckedAt;
+  final bool downloading;
+  final double? downloadProgress;
+  final String? downloadedFilePath;
+  final String? downloadError;
+  final bool needsInstallPermission;
 
   MobileReleaseFile? get matchedFile => manifest?.preferredFile(
     isIos: isIosOverride,
@@ -282,6 +297,14 @@ class AppUpdateState {
     String? error,
     bool clearError = false,
     DateTime? lastCheckedAt,
+    bool? downloading,
+    double? downloadProgress,
+    bool clearDownloadProgress = false,
+    String? downloadedFilePath,
+    bool clearDownloadedFilePath = false,
+    String? downloadError,
+    bool clearDownloadError = false,
+    bool? needsInstallPermission,
   }) {
     return AppUpdateState(
       currentVersion: currentVersion ?? this.currentVersion,
@@ -291,6 +314,18 @@ class AppUpdateState {
       manifest: manifest ?? this.manifest,
       error: clearError ? null : (error ?? this.error),
       lastCheckedAt: lastCheckedAt ?? this.lastCheckedAt,
+      downloading: downloading ?? this.downloading,
+      downloadProgress: clearDownloadProgress
+          ? null
+          : (downloadProgress ?? this.downloadProgress),
+      downloadedFilePath: clearDownloadedFilePath
+          ? null
+          : (downloadedFilePath ?? this.downloadedFilePath),
+      downloadError: clearDownloadError
+          ? null
+          : (downloadError ?? this.downloadError),
+      needsInstallPermission:
+          needsInstallPermission ?? this.needsInstallPermission,
     );
   }
 }
@@ -300,6 +335,8 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
     Dio? dio,
     Future<String> Function()? versionLoader,
     Future<List<String>> Function()? abiLoader,
+    NativePlatformBridge? platform,
+    Future<Directory> Function()? tempDirLoader,
     bool? isIosOverride,
     this.manifestUrl = kMobilePublicManifestUrl,
   }) : _dio =
@@ -311,8 +348,11 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
                responseType: ResponseType.json,
              ),
            ),
+       _customDioProvided = dio != null,
        _versionLoader = versionLoader ?? _defaultVersionLoader,
        _abiLoader = abiLoader ?? _defaultAbiLoader,
+       _platform = platform,
+       _tempDirLoader = tempDirLoader ?? getTemporaryDirectory,
        super(AppUpdateState(isIosOverride: isIosOverride));
 
   static const _deviceInfoChannel = MethodChannel(
@@ -320,10 +360,23 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
   );
 
   final Dio _dio;
+  final bool _customDioProvided;
   final Future<String> Function() _versionLoader;
   final Future<List<String>> Function() _abiLoader;
+  final NativePlatformBridge? _platform;
+  final Future<Directory> Function() _tempDirLoader;
   final String manifestUrl;
   bool _abisLoaded = false;
+  CancelToken? _downloadCancel;
+
+  NativePlatformBridge get _nativePlatform =>
+      _platform ?? NativePlatformBridge.instance;
+
+  bool get supportsInAppInstall {
+    final file = state.matchedFile;
+    if (file == null || file.isIos) return false;
+    return _nativePlatform.isAndroid;
+  }
 
   static Future<String> _defaultVersionLoader() async {
     try {
@@ -393,6 +446,153 @@ class AppUpdateController extends StateNotifier<AppUpdateState> {
         clearError: silent,
       );
     }
+  }
+
+  /// Downloads the matched Android APK into `<cacheDir>/updates/` with live
+  /// progress reporting and immediately hands it to Android's PackageInstaller.
+  Future<bool> downloadAndInstall({bool useMirror = false}) async {
+    final file = state.matchedFile;
+    if (file == null || state.downloading) return false;
+
+    final primary = useMirror ? file.githubUrl : file.cdnUrl;
+    final fallback = useMirror ? file.cdnUrl : file.githubUrl;
+    final url = primary.isNotEmpty ? primary : fallback;
+    if (url.isEmpty) return false;
+
+    final cancelToken = CancelToken();
+    _downloadCancel = cancelToken;
+
+    state = state.copyWith(
+      downloading: true,
+      downloadProgress: 0.0,
+      clearDownloadError: true,
+      clearDownloadedFilePath: true,
+      needsInstallPermission: false,
+    );
+
+    try {
+      final tempDir = await _tempDirLoader();
+      final updatesDir = Directory(p.join(tempDir.path, 'updates'));
+      if (!updatesDir.existsSync()) {
+        await updatesDir.create(recursive: true);
+      }
+
+      final safeName = p.basename(
+        file.name.isNotEmpty ? file.name : 'bakabase-update.apk',
+      );
+      final destPath = p.join(updatesDir.path, safeName);
+      final tmpPath = '$destPath.part';
+
+      final downloadDio = _customDioProvided
+          ? _dio
+          : Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 15),
+                receiveTimeout: const Duration(minutes: 5),
+                followRedirects: true,
+              ),
+            );
+
+      final expectedSize = file.size;
+      var lastReportedPct = -1;
+
+      await downloadDio.download(
+        url,
+        tmpPath,
+        cancelToken: cancelToken,
+        deleteOnError: true,
+        onReceiveProgress: (received, total) {
+          if (!mounted) return;
+          final effectiveTotal = total > 0 ? total : expectedSize;
+          if (effectiveTotal <= 0) return;
+          final ratio = (received / effectiveTotal).clamp(0.0, 1.0);
+          final pct = (ratio * 100).floor();
+          if (pct != lastReportedPct) {
+            lastReportedPct = pct;
+            state = state.copyWith(downloadProgress: ratio);
+          }
+        },
+      );
+
+      final tmpFile = File(tmpPath);
+      final destFile = File(destPath);
+      if (destFile.existsSync()) {
+        await destFile.delete();
+      }
+      await tmpFile.rename(destPath);
+
+      if (!mounted) return false;
+      state = state.copyWith(
+        downloading: false,
+        downloadProgress: 1.0,
+        downloadedFilePath: destPath,
+        clearDownloadError: true,
+      );
+      return await installDownloadedApk();
+    } on DioException catch (e) {
+      if (!mounted) return false;
+      final cancelled = CancelToken.isCancel(e);
+      state = state.copyWith(
+        downloading: false,
+        clearDownloadProgress: true,
+        downloadError: cancelled ? null : (e.message ?? e.toString()),
+        clearDownloadError: cancelled,
+      );
+      return false;
+    } on Object catch (e) {
+      if (!mounted) return false;
+      state = state.copyWith(
+        downloading: false,
+        clearDownloadProgress: true,
+        downloadError: e.toString(),
+      );
+      return false;
+    } finally {
+      if (identical(_downloadCancel, cancelToken)) {
+        _downloadCancel = null;
+      }
+    }
+  }
+
+  void cancelDownload() {
+    _downloadCancel?.cancel('user_cancelled');
+    _downloadCancel = null;
+    if (mounted && state.downloading) {
+      state = state.copyWith(
+        downloading: false,
+        clearDownloadProgress: true,
+        clearDownloadError: true,
+      );
+    }
+  }
+
+  /// Launches Android's system PackageInstaller for the already-downloaded APK,
+  /// surfacing an inline permission guide when unknown-source installs are off.
+  Future<bool> installDownloadedApk() async {
+    final path = state.downloadedFilePath;
+    if (path == null || path.isEmpty) return false;
+
+    final allowed = await _nativePlatform.canInstallPackages();
+    if (!allowed) {
+      if (mounted) {
+        state = state.copyWith(needsInstallPermission: true);
+      }
+      return false;
+    }
+
+    if (mounted && state.needsInstallPermission) {
+      state = state.copyWith(needsInstallPermission: false);
+    }
+    return _nativePlatform.installApk(path);
+  }
+
+  Future<void> openInstallPermissionSettings() =>
+      _nativePlatform.openInstallPermissionSettings();
+
+  @override
+  void dispose() {
+    _downloadCancel?.cancel('disposed');
+    super.dispose();
   }
 }
 
