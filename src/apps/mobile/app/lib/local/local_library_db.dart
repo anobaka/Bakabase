@@ -1653,6 +1653,24 @@ class LocalLibraryDatabase {
     return SavedSearchItem(id: id, name: name.trim(), color: color, search: search);
   }
 
+  Future<void> renameSavedSearch(String id, String name) async {
+    await _db.update(
+      'saved_searches',
+      {'name': name.trim()},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> recolorSavedSearch(String id, String? color) async {
+    await _db.update(
+      'saved_searches',
+      {'color': color},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<void> deleteSavedSearch(String id) async {
     await _db.delete('saved_searches', where: 'id = ?', whereArgs: [id]);
   }
@@ -1739,6 +1757,27 @@ class LocalLibraryDatabase {
       {'items_json': jsonEncode(list)},
       where: 'id = ?',
       whereArgs: [playlistId],
+    );
+  }
+
+  Future<void> renamePlaylist(int id, String name) async {
+    await _db.update(
+      'playlists',
+      {'name': name.trim()},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<void> updatePlaylistItems(
+    int id,
+    List<PlaylistItemModel> items,
+  ) async {
+    await _db.update(
+      'playlists',
+      {'items_json': jsonEncode([for (final i in items) i.toJson()])},
+      where: 'id = ?',
+      whereArgs: [id],
     );
   }
 
@@ -1835,6 +1874,49 @@ class LocalLibraryDatabase {
     });
     await _bumpCatalogRevision();
     return id;
+  }
+
+  Future<void> updateCollection(
+    int id, {
+    required String name,
+    String? description,
+    String? color,
+  }) async {
+    await _db.update(
+      'collections',
+      {
+        'name': name.trim(),
+        'description': description,
+        'color': color,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    await _bumpCatalogRevision();
+  }
+
+  Future<void> deleteCollection(int id) async {
+    await _db.delete(
+      'collection_members',
+      where: 'collection_id = ?',
+      whereArgs: [id],
+    );
+    await _db.delete('collections', where: 'id = ?', whereArgs: [id]);
+    await _bumpCatalogRevision();
+  }
+
+  Future<void> setCollectionMemberIgnored(
+    int collectionId,
+    int resourceId,
+    bool ignored,
+  ) async {
+    await _db.update(
+      'collection_members',
+      {'is_ignored': ignored ? 1 : 0},
+      where: 'collection_id = ? AND resource_id = ?',
+      whereArgs: [collectionId, resourceId],
+    );
+    await _bumpCatalogRevision();
   }
 
   Future<void> addCollectionMembers(

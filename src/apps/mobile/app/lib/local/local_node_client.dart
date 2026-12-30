@@ -42,6 +42,12 @@ class LocalNodeClient extends BakabaseNodeClient {
   bool get supportsCollectionMembershipEdit => true;
 
   @override
+  bool get supportsCollectionEdit => true;
+
+  @override
+  bool get supportsSavedSearchEdit => true;
+
+  @override
   bool get supportsPreferenceEngine => false;
 
   @override
@@ -49,6 +55,12 @@ class LocalNodeClient extends BakabaseNodeClient {
 
   @override
   bool get supportsReEnhance => false;
+
+  @override
+  bool get supportsRemoteSync => false;
+
+  @override
+  bool get supportsStorageUsage => false;
 
   @override
   String? get webUiBaseUrl => null;
@@ -97,6 +109,24 @@ class LocalNodeClient extends BakabaseNodeClient {
 
   @override
   Future<List<SavedSearchItem>> savedSearches() => db.getSavedSearches();
+
+  @override
+  Future<SavedSearchItem?> saveNewSearch({
+    required Map<String, dynamic> search,
+    required String name,
+    String? color,
+  }) => db.saveSavedSearch(name: name, color: color, search: search);
+
+  @override
+  Future<void> renameSavedSearch(String id, String name) =>
+      db.renameSavedSearch(id, name);
+
+  @override
+  Future<void> recolorSavedSearch(String id, String? color) =>
+      db.recolorSavedSearch(id, color);
+
+  @override
+  Future<void> deleteSavedSearch(String id) => db.deleteSavedSearch(id);
 
   @override
   Future<SearchResult> search({
@@ -252,6 +282,14 @@ class LocalNodeClient extends BakabaseNodeClient {
       db.addPlaylist(name, resourceIds: resourceIds);
 
   @override
+  Future<void> renamePlaylist(int id, String name) =>
+      db.renamePlaylist(id, name);
+
+  @override
+  Future<void> updatePlaylistItems(int id, List<PlaylistItemModel> items) =>
+      db.updatePlaylistItems(id, items);
+
+  @override
   Future<void> addResourceToPlaylist(int playlistId, int resourceId) =>
       db.addResourceToPlaylist(playlistId, resourceId);
 
@@ -270,6 +308,29 @@ class LocalNodeClient extends BakabaseNodeClient {
   Future<List<ResourceCollectionItem>> collections() => db.getCollections();
 
   @override
+  Future<void> createCollection({
+    required String name,
+    String? description,
+    String? color,
+  }) => db.createCollection(name, description: description, color: color);
+
+  @override
+  Future<void> updateCollection(
+    int id, {
+    required String name,
+    String? description,
+    String? color,
+  }) => db.updateCollection(
+    id,
+    name: name,
+    description: description,
+    color: color,
+  );
+
+  @override
+  Future<void> deleteCollection(int id) => db.deleteCollection(id);
+
+  @override
   Future<Set<int>> collectionIdsForResource(int resourceId) =>
       db.getCollectionIdsForResource(resourceId);
 
@@ -280,6 +341,13 @@ class LocalNodeClient extends BakabaseNodeClient {
   @override
   Future<void> removeResourceFromCollection(int collectionId, int resourceId) =>
       db.removeCollectionMembers(collectionId, [resourceId]);
+
+  @override
+  Future<void> setCollectionMemberIgnored(
+    int collectionId,
+    int resourceId,
+    bool ignored,
+  ) => db.setCollectionMemberIgnored(collectionId, resourceId, ignored);
 
   @override
   Future<CollectionMemberPageModel> collectionMembers(
@@ -351,4 +419,18 @@ class LocalNodeClient extends BakabaseNodeClient {
 
   @override
   Future<void> revokePreferenceFeedback(int resourceId) async {}
+
+  @override
+  Future<PathMarkSyncStatusModel?> pathMarkSyncStatus() async => null;
+
+  @override
+  Future<void> startPathMarkSyncAll() async {}
+
+  @override
+  Future<void> forceResyncAllPathMarks() async {}
+
+  @override
+  Future<AppStorageUsageModel?> appStorageUsage({
+    bool forceRefresh = false,
+  }) async => null;
 }

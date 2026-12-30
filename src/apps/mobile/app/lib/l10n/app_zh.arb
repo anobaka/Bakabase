@@ -660,5 +660,112 @@
   "peerSharingBackgroundHint": "Android 前台服务与 Wi-Fi 锁已开启，息屏或切后台时电脑仍可稳定连接。",
   "federatedAllNodes": "全部节点",
   "federatedLocalBadge": "本机",
-  "federatedToggleTooltip": "跨节点联合搜索"
+  "federatedToggleTooltip": "跨节点联合搜索",
+  "playerSleepTimer": "定时关闭",
+  "playerSleepOff": "关闭定时",
+  "playerSleepMinutes": "{minutes} 分钟后",
+  "@playerSleepMinutes": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "playerSleepEndOfTrack": "播完本集后",
+  "playerSleepActiveBadge": "{remaining} 后暂停",
+  "@playerSleepActiveBadge": {
+    "placeholders": {
+      "remaining": { "type": "String" }
+    }
+  },
+  "playerSleepStoppedToast": "定时关闭已生效，已暂停播放",
+  "playerRepeatOff": "顺序播放",
+  "playerRepeatAll": "列表循环",
+  "playerRepeatOne": "单集循环",
+  "playerRepeatShuffle": "随机播放",
+  "playerQueueTitle": "播放队列",
+  "playerPipTooltip": "画中画",
+  "playerPipUnsupported": "当前设备不支持画中画模式",
+  "privacySectionTitle": "隐私与安全",
+  "privacyLockTitle": "应用隐私锁",
+  "privacyLockSubtitle": "启动或从后台返回时需要输入 PIN 或系统生物识别解锁。",
+  "privacyLockSetPinTitle": "设置 4 位解锁 PIN",
+  "privacyLockConfirmPinTitle": "再次输入 PIN 确认",
+  "privacyLockEnterPinTitle": "输入 PIN 解锁 Bakabase",
+  "privacyLockPinMismatch": "两次输入的 PIN 不一致，请重试",
+  "privacyLockPinInvalid": "PIN 不正确，请重试",
+  "privacyLockEnabledToast": "已开启应用隐私锁",
+  "privacyLockDisabledToast": "已关闭应用隐私锁",
+  "privacyLockChangePin": "修改 PIN",
+  "privacyLockBiometricTitle": "允许系统生物识别/锁屏密码解锁",
+  "privacyLockBiometricSubtitle": "解锁时优先调用指纹、面容或系统锁屏凭证。",
+  "privacyLockBiometricAction": "系统验证解锁",
+  "privacyLockCurtainTitle": "切后台隐私遮罩",
+  "privacyLockCurtainSubtitle": "切换任务或截屏时自动隐藏资料库画面与缩略图。",
+  "privacyLockSubtitleLocked": "已锁定以保护你的资料库隐私",
+  "savedSearchSaveAction": "保存视图",
+  "savedSearchSaveTitle": "保存为搜索视图",
+  "savedSearchNameLabel": "视图名称",
+  "savedSearchRenameTitle": "重命名视图",
+  "savedSearchColorTitle": "视图标签颜色",
+  "savedSearchDeleteAction": "删除视图",
+  "savedSearchSavedToast": "已保存搜索视图",
+  "savedSearchDeletedToast": "已删除搜索视图",
+  "playlistManageAction": "管理条目",
+  "playlistRenameAction": "重命名片单",
+  "playlistEmptyItems": "此片单暂无作品条目。",
+  "playlistItemRemovedToast": "已从片单移出",
+  "playlistPlayFromHere": "从此处播放",
+  "collectionCreateAction": "新建合集",
+  "collectionEditTitle": "编辑合集",
+  "collectionNameLabel": "合集名称",
+  "collectionDescLabel": "合集说明（可选）",
+  "collectionDeleteAction": "删除合集",
+  "collectionDeleteConfirm": "删除合集「{name}」？不会删除其中的作品文件。",
+  "@collectionDeleteConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "collectionManageAction": "管理合集",
+  "collectionMemberRemovedToast": "已从合集移除",
+  "collectionMemberIgnored": "已忽略",
+  "collectionToggleIgnore": "切换忽略状态",
+  "serverSyncTitle": "资料库同步",
+  "serverSyncNowAction": "立即同步",
+  "serverSyncForceAction": "强制全量重扫",
+  "serverSyncStatusIdle": "目录规则均已同步",
+  "serverSyncStatusBusy": "待同步 {pending} · 同步中 {syncing} · 失败 {failed}",
+  "@serverSyncStatusBusy": {
+    "placeholders": {
+      "pending": { "type": "int" },
+      "syncing": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  },
+  "serverSyncTriggeredToast": "已触发远端资料库同步",
+  "serverStorageTitle": "服务端存储占用",
+  "serverStorageAction": "存储占用",
+  "serverStorageTotal": "总占用 {size} · {files} 个文件",
+  "@serverStorageTotal": {
+    "placeholders": {
+      "size": { "type": "String" },
+      "files": { "type": "int" }
+    }
+  },
+  "serverStorageRefresh": "重新统计",
+  "bulkUploadAction": "归档",
+  "bulkUploadProgressTitle": "正在批量归档上传",
+  "bulkUploadProgressBody": "已处理 {done} / {total} 项",
+  "@bulkUploadProgressBody": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "bulkUploadDoneToast": "归档上传完成：成功 {succeeded} 项，失败 {failed} 项",
+  "@bulkUploadDoneToast": {
+    "placeholders": {
+      "succeeded": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  }
 }

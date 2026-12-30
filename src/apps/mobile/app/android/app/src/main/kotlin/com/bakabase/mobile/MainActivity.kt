@@ -1,9 +1,13 @@
 package com.bakabase.mobile
 
 import android.Manifest
+import android.app.Activity
+import android.app.KeyguardManager
+import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -12,6 +16,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Rational
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.core.content.FileProvider
@@ -26,12 +31,15 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val REQ_STORAGE_PERMISSION = 4101
         private const val REQ_NOTIFICATION_PERMISSION = 4102
+        private const val REQ_DEVICE_CREDENTIAL = 4103
     }
 
     private var pendingStoragePermissionResult: MethodChannel.Result? = null
+    private var pendingDeviceAuthResult: MethodChannel.Result? = null
     private var pendingSharedText: String? = null
     private var shareEventSink: EventChannel.EventSink? = null
     private var volumeKeyEventSink: EventChannel.EventSink? = null
+    private var pipEventSink: EventChannel.EventSink? = null
     private var volumeKeyPagingEnabled = false
     private var audioSessionChannel: MethodChannel? = null
     private var peerServiceChannel: MethodChannel? = null
@@ -53,6 +61,26 @@ class MainActivity : FlutterActivity() {
         BakabaseAudioService.onMediaCommand = null
         BakabasePeerService.onStopRequested = null
         super.onDestroy()
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        mainHandler.post {
+            pipEventSink?.success(isInPictureInPictureMode)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQ_DEVICE_CREDENTIAL) {
+            pendingDeviceAuthResult?.success(resultCode == Activity.RESULT_OK)
+            pendingDeviceAuthResult = null
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -209,6 +237,51 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
 
+                    "enterPipMode" -> {
+                        val w = (call.argument<Number>("aspectWidth")?.toInt() ?: 16).coerceIn(1, 100)
+                        val h = (call.argument<Number>("aspectHeight")?.toInt() ?: 9).coerceIn(1, 100)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+                        ) {
+                            runOnUiThread {
+                                try {
+                                    val params = PictureInPictureParams.Builder()
+                                        .setAspectRatio(Rational(w, h))
+                                        .build()
+                                    val entered = enterPictureInPictureMode(params)
+                                    result.success(entered)
+                                } catch (_: Throwable) {
+                                    result.success(false)
+                                }
+                            }
+                        } else {
+                            result.success(false)
+                        }
+                    }
+
+                    "setSecureScreen" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        runOnUiThread {
+                            if (enabled) {
+                                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            } else {
+                                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            }
+                            result.success(null)
+                        }
+                    }
+
+                    "canAuthenticateDeviceCredential" -> {
+                        val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                        result.success(km?.isDeviceSecure == true)
+                    }
+
+                    "authenticateDeviceCredential" -> {
+                        val title = call.argument<String>("title") ?: "Bakabase"
+                        val description = call.argument<String>("description") ?: ""
+                        launchDeviceCredentialAuth(title, description, result)
+                    }
+
                     else -> result.notImplemented()
                 }
             }
@@ -232,6 +305,17 @@ class MainActivity : FlutterActivity() {
 
                 override fun onCancel(arguments: Any?) {
                     volumeKeyEventSink = null
+                }
+            })
+
+        EventChannel(messenger, "com.bakabase.mobile/pip_events")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    pipEventSink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    pipEventSink = null
                 }
             })
 
@@ -479,6 +563,32 @@ class MainActivity : FlutterActivity() {
             startActivity(intent)
         } catch (_: Throwable) {
             // Ignore on devices without a settings handler.
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun launchDeviceCredentialAuth(
+        title: String,
+        description: String,
+        result: MethodChannel.Result
+    ) {
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        if (km == null || !km.isDeviceSecure) {
+            result.success(false)
+            return
+        }
+        val intent = km.createConfirmDeviceCredentialIntent(title, description)
+        if (intent == null) {
+            result.success(false)
+            return
+        }
+        pendingDeviceAuthResult?.success(false)
+        pendingDeviceAuthResult = result
+        try {
+            startActivityForResult(intent, REQ_DEVICE_CREDENTIAL)
+        } catch (_: Throwable) {
+            pendingDeviceAuthResult = null
+            result.success(false)
         }
     }
 

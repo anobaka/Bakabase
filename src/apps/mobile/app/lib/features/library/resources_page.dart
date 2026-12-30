@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -274,25 +275,25 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
     _loadResources(reset: true, searchKind: 'manual');
   }
 
-  Future<void> _saveLocalSearchTab() async {
+  Future<void> _saveSearchView(BakabaseNodeClient node) async {
+    if (!node.supportsSavedSearchEdit) return;
     final l10n = AppLocalizations.of(context)!;
-    final ctrl = TextEditingController();
+    var draftName = '';
     var color = _presetTabColors.first;
 
     final ok = await showBakaModal<bool>(
       context: context,
-      title: l10n.localSaveSearchTooltip,
+      title: l10n.savedSearchSaveTitle,
       content: StatefulBuilder(
         builder: (ctx, setModalState) => Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextField(
-              controller: ctrl,
               autofocus: true,
-              decoration: InputDecoration(
-                labelText: l10n.localSavedSearchNameLabel,
-              ),
+              onChanged: (v) => draftName = v,
+              onSubmitted: (_) => Navigator.of(context).pop(true),
+              decoration: InputDecoration(labelText: l10n.savedSearchNameLabel),
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -333,24 +334,176 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
         ),
       ],
     );
-    final name = ctrl.text.trim();
-    ctrl.dispose();
+    final name = draftName.trim();
     if (ok != true || name.isEmpty || !mounted) return;
 
-    final db = await ref.read(localDatabaseProvider.future);
-    await db.saveSavedSearch(
-      name: name,
-      color: color,
-      search: {
-        if (_searchController.text.trim().isNotEmpty)
-          'keyword': _searchController.text.trim(),
-        if (_selectedLibraryId != null) 'mediaLibraryId': _selectedLibraryId,
-        if (_likedOnly) 'likedOnly': true,
-        if (_unplayedOnly) 'unplayedOnly': true,
-        if (_minRating != null) 'minRating': _minRating,
-      },
+    final kw = _searchController.text.trim();
+    final Map<String, dynamic> searchPayload = node.isLocal
+        ? {
+            if (kw.isNotEmpty) 'keyword': kw,
+            if (_selectedLibraryId != null)
+              'mediaLibraryId': _selectedLibraryId,
+            if (_likedOnly) 'likedOnly': true,
+            if (_unplayedOnly) 'unplayedOnly': true,
+            if (_minRating != null) 'minRating': _minRating,
+          }
+        : BakabaseApiClient.buildSearchBody(
+            keyword: kw.isEmpty ? null : kw,
+            mediaLibraryId: _selectedLibraryId,
+            likedOnly: _likedOnly,
+            unplayedOnly: _unplayedOnly,
+            minRating: _minRating,
+            propertyFilters: _propertyFilters.values.toList(),
+            savedSearch: _selectedSavedSearch?.search,
+            sortProperty: _sortProperty,
+            sortAsc: _sortAsc,
+          );
+
+    try {
+      await node.saveNewSearch(
+        search: searchPayload,
+        name: name,
+        color: color,
+      );
+      if (!mounted) return;
+      if (node.isLocal) {
+        ref.read(localDataVersionProvider.notifier).state++;
+      } else {
+        final refreshed = await node.savedSearches().catchError(
+          (_) => _savedSearches,
+        );
+        if (mounted) setState(() => _savedSearches = refreshed);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.savedSearchSavedToast)),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  Future<void> _manageSavedSearch(
+    BakabaseNodeClient node,
+    SavedSearchItem ss,
+  ) async {
+    if (!node.supportsSavedSearchEdit) return;
+    final l10n = AppLocalizations.of(context)!;
+    final t = BakaTokens.of(context);
+    var draftName = ss.name;
+    var selectedColor = ss.color ?? _presetTabColors.first;
+
+    final action = await showBakaSheet<String>(
+      context: context,
+      title: ss.name.isEmpty ? '#${ss.id}' : ss.name,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          children: [
+            TextFormField(
+              initialValue: draftName,
+              onChanged: (v) => draftName = v,
+              decoration: InputDecoration(labelText: l10n.savedSearchRenameTitle),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              l10n.savedSearchColorTitle,
+              style: TextStyle(
+                color: t.muted,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 10,
+              children: [
+                for (final hex in _presetTabColors)
+                  GestureDetector(
+                    onTap: () => setSheetState(() => selectedColor = hex),
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: parseHexColor(hex),
+                        borderRadius: BorderRadius.circular(BakaTokens.radiusSm),
+                        border: Border.all(
+                          color: selectedColor == hex
+                              ? Colors.white
+                              : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            BakaButton(
+              label: l10n.save,
+              expanded: true,
+              onPressed: () => Navigator.of(sheetCtx).pop('save'),
+            ),
+            const SizedBox(height: 8),
+            BakaButton(
+              label: l10n.savedSearchDeleteAction,
+              icon: LucideIcons.trash2,
+              intent: BakaButtonIntent.danger,
+              expanded: true,
+              onPressed: () => Navigator.of(sheetCtx).pop('delete'),
+            ),
+          ],
+        ),
+      ),
     );
-    ref.read(localDataVersionProvider.notifier).state++;
+    if (action == null || !mounted) return;
+    try {
+      if (action == 'delete') {
+        await node.deleteSavedSearch(ss.id);
+        if (_selectedSavedSearch?.id == ss.id && mounted) {
+          setState(() => _selectedSavedSearch = null);
+          unawaited(_loadResources(reset: true, searchKind: 'manual'));
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.savedSearchDeletedToast)),
+          );
+        }
+      } else if (action == 'save') {
+        final trimmed = draftName.trim();
+        if (trimmed.isNotEmpty && trimmed != ss.name) {
+          await node.renameSavedSearch(ss.id, trimmed);
+        }
+        if (selectedColor != ss.color) {
+          await node.recolorSavedSearch(ss.id, selectedColor);
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.savedSearchSavedToast)),
+          );
+        }
+      }
+      if (node.isLocal) {
+        ref.read(localDataVersionProvider.notifier).state++;
+      } else {
+        final refreshed = await node.savedSearches().catchError(
+          (_) => _savedSearches,
+        );
+        if (mounted) setState(() => _savedSearches = refreshed);
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
   }
 
   Future<void> _toggleCardLike(BakabaseNodeClient node, int index) async {
@@ -780,6 +933,69 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
     }
   }
 
+  Future<void> _bulkArchiveUpload(Connected connected) async {
+    final l10n = AppLocalizations.of(context)!;
+    final selectedItems = _resources
+        .where((r) => _selectedIds.contains(r.id) && r.path.isNotEmpty)
+        .toList();
+    if (selectedItems.isEmpty || _bulkBusy) return;
+
+    setState(() => _bulkBusy = true);
+    final progress = ValueNotifier<int>(0);
+    var dialogOpen = true;
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: Text(l10n.bulkUploadProgressTitle),
+          content: ValueListenableBuilder<int>(
+            valueListenable: progress,
+            builder: (ctx, done, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.bulkUploadProgressBody(done, selectedItems.length)),
+                const SizedBox(height: 12),
+                LinearProgressIndicator(
+                  value: selectedItems.isEmpty
+                      ? 0
+                      : done / selectedItems.length,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ).whenComplete(() => dialogOpen = false),
+    );
+
+    var succeeded = 0;
+    var failed = 0;
+    try {
+      for (final item in selectedItems) {
+        try {
+          await connected.api.archiveUploadLocalFile(File(item.path));
+          succeeded++;
+        } on Object {
+          failed++;
+        }
+        progress.value = succeeded + failed;
+      }
+    } finally {
+      if (dialogOpen && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+      progress.dispose();
+      if (mounted) {
+        setState(() => _bulkBusy = false);
+        _clearSelection();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.bulkUploadDoneToast(succeeded, failed))),
+        );
+      }
+    }
+  }
+
   Future<void> _openSortSheet() async {
     final l10n = AppLocalizations.of(context)!;
     final t = BakaTokens.of(context);
@@ -1104,6 +1320,8 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
       ResourceGridDensity.comfortable => 0.72,
     };
 
+    final conn = ref.watch(connectionProvider);
+
     return Scaffold(
       backgroundColor: t.bg,
       body: SafeArea(
@@ -1274,17 +1492,22 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
                   for (final ss in _savedSearches)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: BakaChip(
-                        label: ss.name.isEmpty ? '#${ss.id}' : ss.name,
-                        dotColor: parseHexColor(ss.color) ?? t.violet,
-                        selected: _selectedSavedSearch?.id == ss.id,
-                        onTap: () {
-                          setState(() {
-                            _selectedSavedSearch = ss;
-                            _selectedLibraryId = null;
-                          });
-                          _loadResources(reset: true, searchKind: 'manual');
-                        },
+                      child: GestureDetector(
+                        onLongPress: node.supportsSavedSearchEdit
+                            ? () => _manageSavedSearch(node, ss)
+                            : null,
+                        child: BakaChip(
+                          label: ss.name.isEmpty ? '#${ss.id}' : ss.name,
+                          dotColor: parseHexColor(ss.color) ?? t.violet,
+                          selected: _selectedSavedSearch?.id == ss.id,
+                          onTap: () {
+                            setState(() {
+                              _selectedSavedSearch = ss;
+                              _selectedLibraryId = null;
+                            });
+                            _loadResources(reset: true, searchKind: 'manual');
+                          },
+                        ),
                       ),
                     ),
                   for (final lib in _libraries)
@@ -1303,13 +1526,13 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
                         },
                       ),
                     ),
-                  if (node.isLocal)
+                  if (node.supportsSavedSearchEdit)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: BakaChip(
                         icon: LucideIcons.bookmarkPlus,
-                        label: l10n.localSaveSearchTooltip,
-                        onTap: _saveLocalSearchTab,
+                        label: l10n.savedSearchSaveAction,
+                        onTap: () => _saveSearchView(node),
                       ),
                     ),
                 ],
@@ -1427,6 +1650,16 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
                           onTap: _bulkBusy ? null : () => _bulkMarkPlayed(node),
                         ),
                       ),
+                      if (node.isLocal && conn is Connected)
+                        Expanded(
+                          child: _BulkActionButton(
+                            icon: LucideIcons.uploadCloud,
+                            label: l10n.bulkUploadAction,
+                            onTap: _bulkBusy
+                                ? null
+                                : () => _bulkArchiveUpload(conn),
+                          ),
+                        ),
                       if (node.supportsResourceDelete)
                         Expanded(
                           child: _BulkActionButton(

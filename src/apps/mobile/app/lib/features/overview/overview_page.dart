@@ -42,6 +42,8 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
   List<MediaLibrary> _libraries = const [];
   List<(ConsumptionProgress, ResourceSummary)> _continueItems = const [];
   int _unreadNotifications = 0;
+  PathMarkSyncStatusModel? _syncStatus;
+  bool _syncingNow = false;
 
   Future<void> _load(BakabaseNodeClient node) async {
     setState(() {
@@ -63,6 +65,9 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
         node.supportsNotifications
             ? node.unreadNotificationCount().catchError((_) => 0)
             : Future.value(0),
+        node.supportsRemoteSync
+            ? node.pathMarkSyncStatus().catchError((_) => null)
+            : Future.value(null),
       ]);
 
       final inProgress = results[3] as List<ConsumptionProgress>;
@@ -86,6 +91,7 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
         _libraries = results[2] as List<MediaLibrary>;
         _continueItems = continuePairs;
         _unreadNotifications = results[4] as int;
+        _syncStatus = results[5] as PathMarkSyncStatusModel?;
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -292,6 +298,74 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
             const SizedBox(height: 16),
           ],
           if (node is RemoteNodeClient) ...[
+            if (node.supportsRemoteSync) ...[
+              BakaSurface(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.refreshCw, size: 17, color: t.accent),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.serverSyncTitle,
+                            style: TextStyle(
+                              color: t.ink,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            (_syncStatus == null || !_syncStatus!.isBusy)
+                                ? l10n.serverSyncStatusIdle
+                                : l10n.serverSyncStatusBusy(
+                                    _syncStatus!.pendingCount,
+                                    _syncStatus!.syncingCount,
+                                    _syncStatus!.failedCount,
+                                  ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: t.muted, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    BakaButton(
+                      label: l10n.serverSyncNowAction,
+                      size: BakaButtonSize.sm,
+                      loading: _syncingNow,
+                      onPressed: () async {
+                        if (_syncingNow) return;
+                        setState(() => _syncingNow = true);
+                        try {
+                          await node.startPathMarkSyncAll();
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(l10n.serverSyncTriggeredToast),
+                            ),
+                          );
+                          await _load(node);
+                        } on ApiException catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(e.message)),
+                            );
+                          }
+                        } finally {
+                          if (mounted) setState(() => _syncingNow = false);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             BakaSurface(
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(

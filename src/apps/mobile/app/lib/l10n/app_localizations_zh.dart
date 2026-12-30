@@ -1310,4 +1310,219 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get federatedToggleTooltip => '跨节点联合搜索';
+
+  @override
+  String get playerSleepTimer => '定时关闭';
+
+  @override
+  String get playerSleepOff => '关闭定时';
+
+  @override
+  String playerSleepMinutes(int minutes) {
+    return '$minutes 分钟后';
+  }
+
+  @override
+  String get playerSleepEndOfTrack => '播完本集后';
+
+  @override
+  String playerSleepActiveBadge(String remaining) {
+    return '$remaining 后暂停';
+  }
+
+  @override
+  String get playerSleepStoppedToast => '定时关闭已生效，已暂停播放';
+
+  @override
+  String get playerRepeatOff => '顺序播放';
+
+  @override
+  String get playerRepeatAll => '列表循环';
+
+  @override
+  String get playerRepeatOne => '单集循环';
+
+  @override
+  String get playerRepeatShuffle => '随机播放';
+
+  @override
+  String get playerQueueTitle => '播放队列';
+
+  @override
+  String get playerPipTooltip => '画中画';
+
+  @override
+  String get playerPipUnsupported => '当前设备不支持画中画模式';
+
+  @override
+  String get privacySectionTitle => '隐私与安全';
+
+  @override
+  String get privacyLockTitle => '应用隐私锁';
+
+  @override
+  String get privacyLockSubtitle => '启动或从后台返回时需要输入 PIN 或系统生物识别解锁。';
+
+  @override
+  String get privacyLockSetPinTitle => '设置 4 位解锁 PIN';
+
+  @override
+  String get privacyLockConfirmPinTitle => '再次输入 PIN 确认';
+
+  @override
+  String get privacyLockEnterPinTitle => '输入 PIN 解锁 Bakabase';
+
+  @override
+  String get privacyLockPinMismatch => '两次输入的 PIN 不一致，请重试';
+
+  @override
+  String get privacyLockPinInvalid => 'PIN 不正确，请重试';
+
+  @override
+  String get privacyLockEnabledToast => '已开启应用隐私锁';
+
+  @override
+  String get privacyLockDisabledToast => '已关闭应用隐私锁';
+
+  @override
+  String get privacyLockChangePin => '修改 PIN';
+
+  @override
+  String get privacyLockBiometricTitle => '允许系统生物识别/锁屏密码解锁';
+
+  @override
+  String get privacyLockBiometricSubtitle => '解锁时优先调用指纹、面容或系统锁屏凭证。';
+
+  @override
+  String get privacyLockBiometricAction => '系统验证解锁';
+
+  @override
+  String get privacyLockCurtainTitle => '切后台隐私遮罩';
+
+  @override
+  String get privacyLockCurtainSubtitle => '切换任务或截屏时自动隐藏资料库画面与缩略图。';
+
+  @override
+  String get privacyLockSubtitleLocked => '已锁定以保护你的资料库隐私';
+
+  @override
+  String get savedSearchSaveAction => '保存视图';
+
+  @override
+  String get savedSearchSaveTitle => '保存为搜索视图';
+
+  @override
+  String get savedSearchNameLabel => '视图名称';
+
+  @override
+  String get savedSearchRenameTitle => '重命名视图';
+
+  @override
+  String get savedSearchColorTitle => '视图标签颜色';
+
+  @override
+  String get savedSearchDeleteAction => '删除视图';
+
+  @override
+  String get savedSearchSavedToast => '已保存搜索视图';
+
+  @override
+  String get savedSearchDeletedToast => '已删除搜索视图';
+
+  @override
+  String get playlistManageAction => '管理条目';
+
+  @override
+  String get playlistRenameAction => '重命名片单';
+
+  @override
+  String get playlistEmptyItems => '此片单暂无作品条目。';
+
+  @override
+  String get playlistItemRemovedToast => '已从片单移出';
+
+  @override
+  String get playlistPlayFromHere => '从此处播放';
+
+  @override
+  String get collectionCreateAction => '新建合集';
+
+  @override
+  String get collectionEditTitle => '编辑合集';
+
+  @override
+  String get collectionNameLabel => '合集名称';
+
+  @override
+  String get collectionDescLabel => '合集说明（可选）';
+
+  @override
+  String get collectionDeleteAction => '删除合集';
+
+  @override
+  String collectionDeleteConfirm(String name) {
+    return '删除合集「$name」？不会删除其中的作品文件。';
+  }
+
+  @override
+  String get collectionManageAction => '管理合集';
+
+  @override
+  String get collectionMemberRemovedToast => '已从合集移除';
+
+  @override
+  String get collectionMemberIgnored => '已忽略';
+
+  @override
+  String get collectionToggleIgnore => '切换忽略状态';
+
+  @override
+  String get serverSyncTitle => '资料库同步';
+
+  @override
+  String get serverSyncNowAction => '立即同步';
+
+  @override
+  String get serverSyncForceAction => '强制全量重扫';
+
+  @override
+  String get serverSyncStatusIdle => '目录规则均已同步';
+
+  @override
+  String serverSyncStatusBusy(int pending, int syncing, int failed) {
+    return '待同步 $pending · 同步中 $syncing · 失败 $failed';
+  }
+
+  @override
+  String get serverSyncTriggeredToast => '已触发远端资料库同步';
+
+  @override
+  String get serverStorageTitle => '服务端存储占用';
+
+  @override
+  String get serverStorageAction => '存储占用';
+
+  @override
+  String serverStorageTotal(String size, int files) {
+    return '总占用 $size · $files 个文件';
+  }
+
+  @override
+  String get serverStorageRefresh => '重新统计';
+
+  @override
+  String get bulkUploadAction => '归档';
+
+  @override
+  String get bulkUploadProgressTitle => '正在批量归档上传';
+
+  @override
+  String bulkUploadProgressBody(int done, int total) {
+    return '已处理 $done / $total 项';
+  }
+
+  @override
+  String bulkUploadDoneToast(int succeeded, int failed) {
+    return '归档上传完成：成功 $succeeded 项，失败 $failed 项';
+  }
 }

@@ -2503,6 +2503,408 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Federated search across nodes'**
   String get federatedToggleTooltip;
+
+  /// No description provided for @playerSleepTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer'**
+  String get playerSleepTimer;
+
+  /// No description provided for @playerSleepOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Timer off'**
+  String get playerSleepOff;
+
+  /// No description provided for @playerSleepMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'In {minutes} min'**
+  String playerSleepMinutes(int minutes);
+
+  /// No description provided for @playerSleepEndOfTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'End of track'**
+  String get playerSleepEndOfTrack;
+
+  /// No description provided for @playerSleepActiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop in {remaining}'**
+  String playerSleepActiveBadge(String remaining);
+
+  /// No description provided for @playerSleepStoppedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer paused playback'**
+  String get playerSleepStoppedToast;
+
+  /// No description provided for @playerRepeatOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Sequential'**
+  String get playerRepeatOff;
+
+  /// No description provided for @playerRepeatAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat all'**
+  String get playerRepeatAll;
+
+  /// No description provided for @playerRepeatOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat one'**
+  String get playerRepeatOne;
+
+  /// No description provided for @playerRepeatShuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle'**
+  String get playerRepeatShuffle;
+
+  /// No description provided for @playerQueueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback queue'**
+  String get playerQueueTitle;
+
+  /// No description provided for @playerPipTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture-in-Picture'**
+  String get playerPipTooltip;
+
+  /// No description provided for @playerPipUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture-in-Picture is not supported on this device'**
+  String get playerPipUnsupported;
+
+  /// No description provided for @privacySectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy & security'**
+  String get privacySectionTitle;
+
+  /// No description provided for @privacyLockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App privacy lock'**
+  String get privacyLockTitle;
+
+  /// No description provided for @privacyLockSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Require a PIN or system biometrics when opening or resuming the app.'**
+  String get privacyLockSubtitle;
+
+  /// No description provided for @privacyLockSetPinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set 4-digit PIN'**
+  String get privacyLockSetPinTitle;
+
+  /// No description provided for @privacyLockConfirmPinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your PIN'**
+  String get privacyLockConfirmPinTitle;
+
+  /// No description provided for @privacyLockEnterPinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter PIN to unlock Bakabase'**
+  String get privacyLockEnterPinTitle;
+
+  /// No description provided for @privacyLockPinMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'PINs do not match, please try again'**
+  String get privacyLockPinMismatch;
+
+  /// No description provided for @privacyLockPinInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect PIN, please try again'**
+  String get privacyLockPinInvalid;
+
+  /// No description provided for @privacyLockEnabledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'App privacy lock enabled'**
+  String get privacyLockEnabledToast;
+
+  /// No description provided for @privacyLockDisabledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'App privacy lock disabled'**
+  String get privacyLockDisabledToast;
+
+  /// No description provided for @privacyLockChangePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Change PIN'**
+  String get privacyLockChangePin;
+
+  /// No description provided for @privacyLockBiometricTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with system biometrics / credential'**
+  String get privacyLockBiometricTitle;
+
+  /// No description provided for @privacyLockBiometricSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use fingerprint, face, or device lock screen to unlock quickly.'**
+  String get privacyLockBiometricSubtitle;
+
+  /// No description provided for @privacyLockBiometricAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Device unlock'**
+  String get privacyLockBiometricAction;
+
+  /// No description provided for @privacyLockCurtainTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background privacy curtain'**
+  String get privacyLockCurtainTitle;
+
+  /// No description provided for @privacyLockCurtainSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide library content in the app switcher and block screenshots.'**
+  String get privacyLockCurtainSubtitle;
+
+  /// No description provided for @privacyLockSubtitleLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked to protect your library privacy'**
+  String get privacyLockSubtitleLocked;
+
+  /// No description provided for @savedSearchSaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save view'**
+  String get savedSearchSaveAction;
+
+  /// No description provided for @savedSearchSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save search view'**
+  String get savedSearchSaveTitle;
+
+  /// No description provided for @savedSearchNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'View name'**
+  String get savedSearchNameLabel;
+
+  /// No description provided for @savedSearchRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename view'**
+  String get savedSearchRenameTitle;
+
+  /// No description provided for @savedSearchColorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'View badge color'**
+  String get savedSearchColorTitle;
+
+  /// No description provided for @savedSearchDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete view'**
+  String get savedSearchDeleteAction;
+
+  /// No description provided for @savedSearchSavedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Search view saved'**
+  String get savedSearchSavedToast;
+
+  /// No description provided for @savedSearchDeletedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Search view deleted'**
+  String get savedSearchDeletedToast;
+
+  /// No description provided for @playlistManageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage items'**
+  String get playlistManageAction;
+
+  /// No description provided for @playlistRenameAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename playlist'**
+  String get playlistRenameAction;
+
+  /// No description provided for @playlistEmptyItems.
+  ///
+  /// In en, this message translates to:
+  /// **'No items in this playlist yet.'**
+  String get playlistEmptyItems;
+
+  /// No description provided for @playlistItemRemovedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from playlist'**
+  String get playlistItemRemovedToast;
+
+  /// No description provided for @playlistPlayFromHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Play from here'**
+  String get playlistPlayFromHere;
+
+  /// No description provided for @collectionCreateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'New collection'**
+  String get collectionCreateAction;
+
+  /// No description provided for @collectionEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit collection'**
+  String get collectionEditTitle;
+
+  /// No description provided for @collectionNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Collection name'**
+  String get collectionNameLabel;
+
+  /// No description provided for @collectionDescLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Description (optional)'**
+  String get collectionDescLabel;
+
+  /// No description provided for @collectionDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete collection'**
+  String get collectionDeleteAction;
+
+  /// No description provided for @collectionDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete collection \"{name}\"? Media files will not be deleted.'**
+  String collectionDeleteConfirm(String name);
+
+  /// No description provided for @collectionManageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Collections'**
+  String get collectionManageAction;
+
+  /// No description provided for @collectionMemberRemovedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from collection'**
+  String get collectionMemberRemovedToast;
+
+  /// No description provided for @collectionMemberIgnored.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignored'**
+  String get collectionMemberIgnored;
+
+  /// No description provided for @collectionToggleIgnore.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle ignored'**
+  String get collectionToggleIgnore;
+
+  /// No description provided for @serverSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Library sync'**
+  String get serverSyncTitle;
+
+  /// No description provided for @serverSyncNowAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get serverSyncNowAction;
+
+  /// No description provided for @serverSyncForceAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Force full rescan'**
+  String get serverSyncForceAction;
+
+  /// No description provided for @serverSyncStatusIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'All path rules are synced'**
+  String get serverSyncStatusIdle;
+
+  /// No description provided for @serverSyncStatusBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending {pending} · Syncing {syncing} · Failed {failed}'**
+  String serverSyncStatusBusy(int pending, int syncing, int failed);
+
+  /// No description provided for @serverSyncTriggeredToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote library sync triggered'**
+  String get serverSyncTriggeredToast;
+
+  /// No description provided for @serverStorageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Server storage usage'**
+  String get serverStorageTitle;
+
+  /// No description provided for @serverStorageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get serverStorageAction;
+
+  /// No description provided for @serverStorageTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} total · {files} files'**
+  String serverStorageTotal(String size, int files);
+
+  /// No description provided for @serverStorageRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan'**
+  String get serverStorageRefresh;
+
+  /// No description provided for @bulkUploadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get bulkUploadAction;
+
+  /// No description provided for @bulkUploadProgressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading to server'**
+  String get bulkUploadProgressTitle;
+
+  /// No description provided for @bulkUploadProgressBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Processed {done} / {total} items'**
+  String bulkUploadProgressBody(int done, int total);
+
+  /// No description provided for @bulkUploadDoneToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive upload complete: {succeeded} succeeded, {failed} failed'**
+  String bulkUploadDoneToast(int succeeded, int failed);
 }
 
 class _AppLocalizationsDelegate

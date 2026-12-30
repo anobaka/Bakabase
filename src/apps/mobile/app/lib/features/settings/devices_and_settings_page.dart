@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/active_node.dart';
+import '../../core/api_client.dart';
 import '../../core/app_updater.dart';
 import '../../core/connection.dart';
 import '../../core/offline_media_manager.dart';
 import '../../core/preferences.dart';
+import '../../core/privacy_lock.dart';
 import '../../core/server_profiles.dart';
 import '../../design/baka_resource_card.dart';
 import '../../design/baka_tokens.dart';
@@ -25,6 +29,7 @@ import '../local/local_library_manager_page.dart';
 import '../local/peer_sharing_page.dart';
 import '../../core/models.dart';
 import '../../peer/peer_sharing_controller.dart';
+import 'privacy_lock_screen.dart';
 
 /// Tab 4 — First-Class Peer Node hub: Local Device Node, Remote PC/NAS Servers,
 /// Pairing Approvals & App Preferences.
@@ -223,6 +228,8 @@ class DevicesAndSettingsPage extends ConsumerWidget {
             ],
             const SizedBox(height: 10),
             if (connected.api.isPaired || connected.server.isUnrestricted) ...[
+              _RemoteServerSyncCard(api: connected.api),
+              const SizedBox(height: 8),
               _SettingsActionRow(
                 icon: LucideIcons.downloadCloud,
                 title: l10n.collabDownloadsTitle,
@@ -253,6 +260,12 @@ class DevicesAndSettingsPage extends ConsumerWidget {
               ),
               const SizedBox(height: 8),
             ],
+            _SettingsActionRow(
+              icon: LucideIcons.hardDrive,
+              title: l10n.serverStorageTitle,
+              onTap: () => _openServerStorageSheet(context, connected.api),
+            ),
+            const SizedBox(height: 8),
             _SettingsActionRow(
               icon: LucideIcons.globe,
               title: l10n.openWebUiTooltip,
@@ -391,6 +404,8 @@ class DevicesAndSettingsPage extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: 10),
+          const _PrivacySecurityCard(),
           const SizedBox(height: 10),
 
           _SettingsActionRow(
@@ -1086,6 +1101,419 @@ class _OfflineMediaEntryCard extends ConsumerWidget {
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const OfflineMediaPage()),
       ),
+    );
+  }
+}
+
+class _PrivacySecurityCard extends ConsumerWidget {
+  const _PrivacySecurityCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = BakaTokens.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final lockState = ref.watch(appPrivacyLockProvider);
+    final lockCtrl = ref.read(appPrivacyLockProvider.notifier);
+
+    return BakaSurface(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(LucideIcons.lockKeyhole, size: 17, color: t.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.privacySectionTitle,
+                  style: TextStyle(
+                    color: t.ink,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              l10n.privacyLockTitle,
+              style: TextStyle(
+                color: t.ink,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text(
+              l10n.privacyLockSubtitle,
+              style: TextStyle(color: t.muted, fontSize: 12),
+            ),
+            value: lockState.lockEnabled,
+            onChanged: (next) async {
+              if (next) {
+                final pin = await showSetPrivacyPinSheet(context);
+                if (pin != null) {
+                  await lockCtrl.enableWithPin(pin);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.privacyLockEnabledToast)),
+                    );
+                  }
+                }
+              } else {
+                await lockCtrl.disableLock();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.privacyLockDisabledToast)),
+                  );
+                }
+              }
+            },
+          ),
+          if (lockState.lockEnabled) ...[
+            if (lockState.deviceAuthAvailable)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  l10n.privacyLockBiometricTitle,
+                  style: TextStyle(
+                    color: t.ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  l10n.privacyLockBiometricSubtitle,
+                  style: TextStyle(color: t.muted, fontSize: 11.5),
+                ),
+                value: lockState.biometricEnabled,
+                onChanged: lockCtrl.setBiometricEnabled,
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: BakaButton(
+                label: l10n.privacyLockChangePin,
+                icon: LucideIcons.keyRound,
+                intent: BakaButtonIntent.secondary,
+                size: BakaButtonSize.sm,
+                onPressed: () async {
+                  final pin = await showSetPrivacyPinSheet(context);
+                  if (pin != null) {
+                    await lockCtrl.enableWithPin(pin);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.privacyLockEnabledToast)),
+                      );
+                    }
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              l10n.privacyLockCurtainTitle,
+              style: TextStyle(
+                color: t.ink,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text(
+              l10n.privacyLockCurtainSubtitle,
+              style: TextStyle(color: t.muted, fontSize: 12),
+            ),
+            value: lockState.privacyCurtainEnabled,
+            onChanged: lockCtrl.setPrivacyCurtainEnabled,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RemoteServerSyncCard extends StatefulWidget {
+  const _RemoteServerSyncCard({required this.api});
+
+  final BakabaseApiClient api;
+
+  @override
+  State<_RemoteServerSyncCard> createState() => _RemoteServerSyncCardState();
+}
+
+class _RemoteServerSyncCardState extends State<_RemoteServerSyncCard> {
+  PathMarkSyncStatusModel? _status;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final st = await widget.api.pathMarkSyncStatus();
+      if (mounted) setState(() => _status = st);
+    } on Object {
+      // Optional status fetch.
+    }
+  }
+
+  Future<void> _triggerSync({required bool force}) async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _busy = true);
+    try {
+      if (force) {
+        await widget.api.forceResyncAllPathMarks();
+      } else {
+        await widget.api.startPathMarkSyncAll();
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.serverSyncTriggeredToast)),
+      );
+      await _refresh();
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BakaTokens.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final st = _status;
+    final statusText = st == null || !st.isBusy
+        ? l10n.serverSyncStatusIdle
+        : l10n.serverSyncStatusBusy(
+            st.pendingCount,
+            st.syncingCount,
+            st.failedCount,
+          );
+
+    return BakaSurface(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(LucideIcons.refreshCw, size: 17, color: t.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.serverSyncTitle,
+                      style: TextStyle(
+                        color: t.ink,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      statusText,
+                      style: TextStyle(color: t.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              BakaButton(
+                label: l10n.serverSyncNowAction,
+                icon: LucideIcons.play,
+                size: BakaButtonSize.sm,
+                loading: _busy,
+                onPressed: () => _triggerSync(force: false),
+              ),
+              BakaButton(
+                label: l10n.serverSyncForceAction,
+                icon: LucideIcons.rotateCcw,
+                intent: BakaButtonIntent.secondary,
+                size: BakaButtonSize.sm,
+                onPressed: _busy ? null : () => _triggerSync(force: true),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _openServerStorageSheet(
+  BuildContext context,
+  BakabaseApiClient api,
+) {
+  final l10n = AppLocalizations.of(context)!;
+  return showBakaSheet<void>(
+    context: context,
+    title: l10n.serverStorageTitle,
+    builder: (sheetCtx) => _ServerStorageSheetBody(api: api),
+  );
+}
+
+class _ServerStorageSheetBody extends StatefulWidget {
+  const _ServerStorageSheetBody({required this.api});
+
+  final BakabaseApiClient api;
+
+  @override
+  State<_ServerStorageSheetBody> createState() =>
+      _ServerStorageSheetBodyState();
+}
+
+class _ServerStorageSheetBodyState extends State<_ServerStorageSheetBody> {
+  AppStorageUsageModel? _usage;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load(forceRefresh: false));
+  }
+
+  Future<void> _load({required bool forceRefresh}) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.api.appStorageUsage(forceRefresh: forceRefresh);
+      if (!mounted) return;
+      setState(() {
+        _usage = res;
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.message;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BakaTokens.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_error != null || _usage == null) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: BakaEmptyState(
+          icon: LucideIcons.hardDrive,
+          title: _error ?? l10n.serverStorageTitle,
+          actionLabel: l10n.retry,
+          onAction: () => _load(forceRefresh: true),
+        ),
+      );
+    }
+
+    final usage = _usage!;
+    final total = usage.totalBytes <= 0 ? 1 : usage.totalBytes;
+
+    return ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.serverStorageTotal(
+                  OfflineMediaPackage.formatBytes(usage.totalBytes),
+                  usage.fileCount,
+                ),
+                style: TextStyle(
+                  color: t.ink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: BakaTokens.tabularFigures,
+                ),
+              ),
+            ),
+            BakaButton(
+              label: l10n.serverStorageRefresh,
+              icon: LucideIcons.refreshCw,
+              intent: BakaButtonIntent.secondary,
+              size: BakaButtonSize.sm,
+              onPressed: () => _load(forceRefresh: true),
+            ),
+          ],
+        ),
+        if (usage.rootPath.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            usage.rootPath,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: t.muted, fontSize: 11.5),
+          ),
+        ],
+        const SizedBox(height: 14),
+        for (final cat in usage.categories) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  cat.id,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: t.ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Text(
+                OfflineMediaPackage.formatBytes(cat.bytes),
+                style: TextStyle(
+                  color: t.muted,
+                  fontSize: 12,
+                  fontFeatures: BakaTokens.tabularFigures,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          BakaProgressBar(
+            value: (cat.bytes / total).clamp(0.0, 1.0),
+            color: t.violet,
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
     );
   }
 }

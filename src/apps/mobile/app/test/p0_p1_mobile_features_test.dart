@@ -138,6 +138,27 @@ class _FakeNativePlatformBridge implements NativePlatformBridge {
   @override
   Stream<void> get peerStopRequests => const Stream<void>.empty();
 
+  @override
+  Future<bool> enterPictureInPicture({
+    int aspectWidth = 16,
+    int aspectHeight = 9,
+  }) async => false;
+
+  @override
+  Stream<bool> get pipModeEvents => const Stream<bool>.empty();
+
+  @override
+  Future<void> setSecureScreen(bool enabled) async {}
+
+  @override
+  Future<bool> canAuthenticateDeviceCredential() async => false;
+
+  @override
+  Future<bool> authenticateDeviceCredential({
+    required String title,
+    required String description,
+  }) async => false;
+
   void dispose() {
     _shareCtrl.close();
     _audioCmdCtrl.close();

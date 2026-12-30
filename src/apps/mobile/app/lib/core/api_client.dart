@@ -987,6 +987,173 @@ class BakabaseApiClient {
   );
 
   // ---------------------------------------------------------------------------
+  // P3: Saved Search CRUD, Playlist/Collection Management, Sync & Storage
+  // ---------------------------------------------------------------------------
+
+  Future<SavedSearchItem?> saveNewSearch({
+    required Map<String, dynamic> search,
+    String? name,
+    String? color,
+  }) async {
+    final created = await _request(
+      'POST',
+      '/resource/saved-search',
+      body: {'search': search, 'color': ?color},
+    );
+    final raw = created['data'];
+    if (raw is! Map<String, dynamic>) return null;
+    final item = SavedSearchItem.fromJson(raw);
+    final trimmedName = name?.trim();
+    if (trimmedName != null && trimmedName.isNotEmpty) {
+      await renameSavedSearch(item.id, trimmedName);
+      return SavedSearchItem(
+        id: item.id,
+        name: trimmedName,
+        color: item.color,
+        search: item.search,
+      );
+    }
+    return item;
+  }
+
+  Future<void> renameSavedSearch(String id, String name) => _request(
+    'PUT',
+    '/resource/saved-search',
+    queryParameters: {'id': id},
+    body: jsonEncode(name.trim()),
+  );
+
+  Future<void> recolorSavedSearch(String id, String? color) => _request(
+    'PUT',
+    '/resource/saved-search/color',
+    queryParameters: {'id': id},
+    body: jsonEncode(color),
+  );
+
+  Future<void> deleteSavedSearch(String id) => _request(
+    'DELETE',
+    '/resource/saved-search',
+    queryParameters: {'id': id},
+  );
+
+  Future<void> renamePlaylist(int id, String name) => _request(
+    'PATCH',
+    '/playlist/$id',
+    body: {'name': name.trim()},
+  );
+
+  Future<void> updatePlaylistItems(int id, List<PlaylistItemModel> items) =>
+      _request(
+        'PATCH',
+        '/playlist/$id',
+        body: {'items': [for (final i in items) i.toJson()]},
+      );
+
+  Future<ResourceCollectionItem?> createCollection({
+    required String name,
+    String? description,
+    String? color,
+  }) async {
+    final res = await _request(
+      'POST',
+      '/collection',
+      body: {
+        'name': name.trim(),
+        'description': ?description,
+        'color': ?color,
+      },
+    );
+    final data = res['data'];
+    return data is Map<String, dynamic>
+        ? ResourceCollectionItem.fromJson(data)
+        : null;
+  }
+
+  Future<ResourceCollectionItem?> updateCollection(
+    int id, {
+    required String name,
+    String? description,
+    String? color,
+  }) async {
+    final res = await _request(
+      'PUT',
+      '/collection/$id',
+      body: {
+        'name': name.trim(),
+        'description': description,
+        'color': color,
+      },
+    );
+    final data = res['data'];
+    return data is Map<String, dynamic>
+        ? ResourceCollectionItem.fromJson(data)
+        : null;
+  }
+
+  Future<void> deleteCollection(int id) => _request('DELETE', '/collection/$id');
+
+  Future<Set<int>> collectionIdsForResource(int resourceId) async {
+    final res = await _request(
+      'GET',
+      '/resource/collections',
+      queryParameters: {'resourceIds': [resourceId]},
+    );
+    final data = res['data'];
+    if (data is Map) {
+      final list = data['$resourceId'] ?? data[resourceId];
+      if (list is List) {
+        return list.whereType<num>().map((e) => e.toInt()).toSet();
+      }
+    }
+    return const {};
+  }
+
+  Future<void> addCollectionMembers(int collectionId, List<int> resourceIds) =>
+      _request(
+        'POST',
+        '/collection/$collectionId/members',
+        body: {'resourceIds': resourceIds},
+      );
+
+  Future<void> removeCollectionMembers(
+    int collectionId,
+    List<int> resourceIds,
+  ) => _request(
+    'DELETE',
+    '/collection/$collectionId/members',
+    body: {'resourceIds': resourceIds},
+  );
+
+  Future<void> setCollectionMemberIgnored(
+    int collectionId,
+    int resourceId,
+    bool ignored,
+  ) => _request(
+    'PUT',
+    '/collection/$collectionId/members/$resourceId/ignored',
+    queryParameters: {'ignored': ignored},
+  );
+
+  Future<PathMarkSyncStatusModel> pathMarkSyncStatus() async {
+    final res = await _get('/path-mark/sync-status');
+    return PathMarkSyncStatusModel.fromJson(_dataOf(res));
+  }
+
+  Future<void> startPathMarkSyncAll() => _request('POST', '/path-mark/sync/start-all');
+
+  Future<void> forceResyncAllPathMarks() =>
+      _request('POST', '/path-mark/sync/force-all');
+
+  Future<AppStorageUsageModel> appStorageUsage({bool forceRefresh = false}) async {
+    final res = await _request(
+      'GET',
+      '/app/storage-usage',
+      queryParameters: {'forceRefresh': forceRefresh},
+    );
+    return AppStorageUsageModel.fromJson(_dataOf(res));
+  }
+
+  // ---------------------------------------------------------------------------
   // Internal HTTP plumbing
   // ---------------------------------------------------------------------------
 

@@ -1349,4 +1349,225 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get federatedToggleTooltip => 'Federated search across nodes';
+
+  @override
+  String get playerSleepTimer => 'Sleep timer';
+
+  @override
+  String get playerSleepOff => 'Timer off';
+
+  @override
+  String playerSleepMinutes(int minutes) {
+    return 'In $minutes min';
+  }
+
+  @override
+  String get playerSleepEndOfTrack => 'End of track';
+
+  @override
+  String playerSleepActiveBadge(String remaining) {
+    return 'Stop in $remaining';
+  }
+
+  @override
+  String get playerSleepStoppedToast => 'Sleep timer paused playback';
+
+  @override
+  String get playerRepeatOff => 'Sequential';
+
+  @override
+  String get playerRepeatAll => 'Repeat all';
+
+  @override
+  String get playerRepeatOne => 'Repeat one';
+
+  @override
+  String get playerRepeatShuffle => 'Shuffle';
+
+  @override
+  String get playerQueueTitle => 'Playback queue';
+
+  @override
+  String get playerPipTooltip => 'Picture-in-Picture';
+
+  @override
+  String get playerPipUnsupported =>
+      'Picture-in-Picture is not supported on this device';
+
+  @override
+  String get privacySectionTitle => 'Privacy & security';
+
+  @override
+  String get privacyLockTitle => 'App privacy lock';
+
+  @override
+  String get privacyLockSubtitle =>
+      'Require a PIN or system biometrics when opening or resuming the app.';
+
+  @override
+  String get privacyLockSetPinTitle => 'Set 4-digit PIN';
+
+  @override
+  String get privacyLockConfirmPinTitle => 'Confirm your PIN';
+
+  @override
+  String get privacyLockEnterPinTitle => 'Enter PIN to unlock Bakabase';
+
+  @override
+  String get privacyLockPinMismatch => 'PINs do not match, please try again';
+
+  @override
+  String get privacyLockPinInvalid => 'Incorrect PIN, please try again';
+
+  @override
+  String get privacyLockEnabledToast => 'App privacy lock enabled';
+
+  @override
+  String get privacyLockDisabledToast => 'App privacy lock disabled';
+
+  @override
+  String get privacyLockChangePin => 'Change PIN';
+
+  @override
+  String get privacyLockBiometricTitle =>
+      'Unlock with system biometrics / credential';
+
+  @override
+  String get privacyLockBiometricSubtitle =>
+      'Use fingerprint, face, or device lock screen to unlock quickly.';
+
+  @override
+  String get privacyLockBiometricAction => 'Device unlock';
+
+  @override
+  String get privacyLockCurtainTitle => 'Background privacy curtain';
+
+  @override
+  String get privacyLockCurtainSubtitle =>
+      'Hide library content in the app switcher and block screenshots.';
+
+  @override
+  String get privacyLockSubtitleLocked =>
+      'Locked to protect your library privacy';
+
+  @override
+  String get savedSearchSaveAction => 'Save view';
+
+  @override
+  String get savedSearchSaveTitle => 'Save search view';
+
+  @override
+  String get savedSearchNameLabel => 'View name';
+
+  @override
+  String get savedSearchRenameTitle => 'Rename view';
+
+  @override
+  String get savedSearchColorTitle => 'View badge color';
+
+  @override
+  String get savedSearchDeleteAction => 'Delete view';
+
+  @override
+  String get savedSearchSavedToast => 'Search view saved';
+
+  @override
+  String get savedSearchDeletedToast => 'Search view deleted';
+
+  @override
+  String get playlistManageAction => 'Manage items';
+
+  @override
+  String get playlistRenameAction => 'Rename playlist';
+
+  @override
+  String get playlistEmptyItems => 'No items in this playlist yet.';
+
+  @override
+  String get playlistItemRemovedToast => 'Removed from playlist';
+
+  @override
+  String get playlistPlayFromHere => 'Play from here';
+
+  @override
+  String get collectionCreateAction => 'New collection';
+
+  @override
+  String get collectionEditTitle => 'Edit collection';
+
+  @override
+  String get collectionNameLabel => 'Collection name';
+
+  @override
+  String get collectionDescLabel => 'Description (optional)';
+
+  @override
+  String get collectionDeleteAction => 'Delete collection';
+
+  @override
+  String collectionDeleteConfirm(String name) {
+    return 'Delete collection \"$name\"? Media files will not be deleted.';
+  }
+
+  @override
+  String get collectionManageAction => 'Collections';
+
+  @override
+  String get collectionMemberRemovedToast => 'Removed from collection';
+
+  @override
+  String get collectionMemberIgnored => 'Ignored';
+
+  @override
+  String get collectionToggleIgnore => 'Toggle ignored';
+
+  @override
+  String get serverSyncTitle => 'Library sync';
+
+  @override
+  String get serverSyncNowAction => 'Sync now';
+
+  @override
+  String get serverSyncForceAction => 'Force full rescan';
+
+  @override
+  String get serverSyncStatusIdle => 'All path rules are synced';
+
+  @override
+  String serverSyncStatusBusy(int pending, int syncing, int failed) {
+    return 'Pending $pending · Syncing $syncing · Failed $failed';
+  }
+
+  @override
+  String get serverSyncTriggeredToast => 'Remote library sync triggered';
+
+  @override
+  String get serverStorageTitle => 'Server storage usage';
+
+  @override
+  String get serverStorageAction => 'Storage';
+
+  @override
+  String serverStorageTotal(String size, int files) {
+    return '$size total · $files files';
+  }
+
+  @override
+  String get serverStorageRefresh => 'Rescan';
+
+  @override
+  String get bulkUploadAction => 'Archive';
+
+  @override
+  String get bulkUploadProgressTitle => 'Uploading to server';
+
+  @override
+  String bulkUploadProgressBody(int done, int total) {
+    return 'Processed $done / $total items';
+  }
+
+  @override
+  String bulkUploadDoneToast(int succeeded, int failed) {
+    return 'Archive upload complete: $succeeded succeeded, $failed failed';
+  }
 }

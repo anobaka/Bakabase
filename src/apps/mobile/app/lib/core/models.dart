@@ -1520,3 +1520,83 @@ class SimilarResourceItem {
         relationHint: json['relationHint'] as String? ?? '',
       );
 }
+
+class PathMarkSyncStatusModel {
+  const PathMarkSyncStatusModel({
+    this.pendingCount = 0,
+    this.syncingCount = 0,
+    this.failedCount = 0,
+  });
+
+  final int pendingCount;
+  final int syncingCount;
+  final int failedCount;
+
+  bool get isBusy => pendingCount > 0 || syncingCount > 0 || failedCount > 0;
+
+  static PathMarkSyncStatusModel fromJson(Map<String, dynamic> json) =>
+      PathMarkSyncStatusModel(
+        pendingCount: (json['pendingCount'] as num?)?.toInt() ?? 0,
+        syncingCount: (json['syncingCount'] as num?)?.toInt() ?? 0,
+        failedCount: (json['failedCount'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class AppStorageCategoryModel {
+  const AppStorageCategoryModel({
+    required this.id,
+    required this.bytes,
+    required this.fileCount,
+    this.path,
+    this.partial = false,
+  });
+
+  final String id;
+  final int bytes;
+  final int fileCount;
+  final String? path;
+  final bool partial;
+
+  static AppStorageCategoryModel fromJson(Map<String, dynamic> json) =>
+      AppStorageCategoryModel(
+        id: json['id'] as String? ?? '',
+        bytes: (json['bytes'] as num?)?.toInt() ?? 0,
+        fileCount: (json['fileCount'] as num?)?.toInt() ?? 0,
+        path: json['path'] as String?,
+        partial: json['partial'] as bool? ?? false,
+      );
+}
+
+class AppStorageUsageModel {
+  const AppStorageUsageModel({
+    required this.rootPath,
+    required this.totalBytes,
+    required this.fileCount,
+    this.scannedAt,
+    this.fromCache = false,
+    this.partial = false,
+    this.categories = const [],
+  });
+
+  final String rootPath;
+  final int totalBytes;
+  final int fileCount;
+  final DateTime? scannedAt;
+  final bool fromCache;
+  final bool partial;
+  final List<AppStorageCategoryModel> categories;
+
+  static AppStorageUsageModel fromJson(Map<String, dynamic> json) =>
+      AppStorageUsageModel(
+        rootPath: json['rootPath'] as String? ?? '',
+        totalBytes: (json['totalBytes'] as num?)?.toInt() ?? 0,
+        fileCount: (json['fileCount'] as num?)?.toInt() ?? 0,
+        scannedAt: ServerInfo.parseServerTime(json['scannedAt'] as String?),
+        fromCache: json['fromCache'] as bool? ?? false,
+        partial: json['partial'] as bool? ?? false,
+        categories: (json['categories'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(AppStorageCategoryModel.fromJson)
+            .toList(),
+      );
+}

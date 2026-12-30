@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 
@@ -149,6 +150,63 @@ class PlayerGestureMath {
 
 enum VolumeKeyDirection { up, down }
 
+/// Queue playback loop & shuffle mode shared by video and audio [PlayerPage].
+enum PlaybackRepeatMode { off, all, one, shuffle }
+
+/// Pure index navigation helper for multi-item playback queues.
+class PlaybackQueueNavigator {
+  static PlaybackRepeatMode cycle(PlaybackRepeatMode current) => switch (current) {
+    PlaybackRepeatMode.off => PlaybackRepeatMode.all,
+    PlaybackRepeatMode.all => PlaybackRepeatMode.one,
+    PlaybackRepeatMode.one => PlaybackRepeatMode.shuffle,
+    PlaybackRepeatMode.shuffle => PlaybackRepeatMode.off,
+  };
+
+  /// Computes the next index when an item finishes or the user taps Next.
+  /// Returns `null` when playback should stop at the end of the queue.
+  static int? nextIndex({
+    required int currentIndex,
+    required int length,
+    required PlaybackRepeatMode mode,
+    required bool userInitiated,
+    Random? random,
+  }) {
+    if (length <= 0) return null;
+    if (!userInitiated && mode == PlaybackRepeatMode.one) {
+      return currentIndex.clamp(0, length - 1);
+    }
+    if (mode == PlaybackRepeatMode.shuffle && length > 1) {
+      final rng = random ?? Random();
+      var candidate = rng.nextInt(length);
+      if (candidate == currentIndex) {
+        candidate = (currentIndex + 1) % length;
+      }
+      return candidate;
+    }
+    if (currentIndex + 1 < length) {
+      return currentIndex + 1;
+    }
+    if (mode == PlaybackRepeatMode.all || (userInitiated && mode == PlaybackRepeatMode.one)) {
+      return 0;
+    }
+    return null;
+  }
+
+  /// Computes the previous index when the user taps Previous.
+  static int? previousIndex({
+    required int currentIndex,
+    required int length,
+    required PlaybackRepeatMode mode,
+  }) {
+    if (length <= 0) return null;
+    if (currentIndex > 0) return currentIndex - 1;
+    if (mode == PlaybackRepeatMode.all || mode == PlaybackRepeatMode.shuffle) {
+      return length - 1;
+    }
+    return null;
+  }
+}
+
 /// Pure double-page spread layout builder for [ReaderPage].
 class ReaderSpreadLayout {
   /// Groups `0..pageCount-1` into single-page or double-page spreads.
@@ -230,6 +288,19 @@ abstract class NativePlatformBridge {
   });
   Future<void> stopPeerKeepAlive();
   Stream<void> get peerStopRequests;
+
+  Future<bool> enterPictureInPicture({
+    int aspectWidth = 16,
+    int aspectHeight = 9,
+  });
+  Stream<bool> get pipModeEvents;
+
+  Future<void> setSecureScreen(bool enabled);
+  Future<bool> canAuthenticateDeviceCredential();
+  Future<bool> authenticateDeviceCredential({
+    required String title,
+    required String description,
+  });
 }
 
 class MethodChannelNativePlatformBridge implements NativePlatformBridge {
@@ -245,6 +316,9 @@ class MethodChannelNativePlatformBridge implements NativePlatformBridge {
   static const _volumeKeyEventChannel = EventChannel(
     'com.bakabase.mobile/volume_keys',
   );
+  static const _pipEventChannel = EventChannel(
+    'com.bakabase.mobile/pip_events',
+  );
   static const _audioChannel = MethodChannel(
     'com.bakabase.mobile/audio_session',
   );
@@ -258,6 +332,7 @@ class MethodChannelNativePlatformBridge implements NativePlatformBridge {
       StreamController<void>.broadcast();
   Stream<String>? _cachedShareStream;
   Stream<VolumeKeyDirection>? _cachedVolumeStream;
+  Stream<bool>? _cachedPipStream;
 
   @override
   bool get isAndroid {
@@ -542,4 +617,73 @@ class MethodChannelNativePlatformBridge implements NativePlatformBridge {
 
   @override
   Stream<void> get peerStopRequests => _peerStopCtrl.stream;
+
+  @override
+  Future<bool> enterPictureInPicture({
+    int aspectWidth = 16,
+    int aspectHeight = 9,
+  }) async {
+    if (!isAndroid) return false;
+    try {
+      return await _platformChannel.invokeMethod<bool>('enterPipMode', {
+            'aspectWidth': aspectWidth,
+            'aspectHeight': aspectHeight,
+          }) ??
+          false;
+    } on Object {
+      return false;
+    }
+  }
+
+  @override
+  Stream<bool> get pipModeEvents {
+    if (!isAndroid) return const Stream<bool>.empty();
+    _cachedPipStream ??= _pipEventChannel
+        .receiveBroadcastStream()
+        .map((event) => event == true)
+        .handleError((_) {});
+    return _cachedPipStream!;
+  }
+
+  @override
+  Future<void> setSecureScreen(bool enabled) async {
+    if (!isAndroid) return;
+    try {
+      await _platformChannel.invokeMethod<void>('setSecureScreen', {
+        'enabled': enabled,
+      });
+    } on Object {
+      // Ignore on unsupported hosts.
+    }
+  }
+
+  @override
+  Future<bool> canAuthenticateDeviceCredential() async {
+    if (!isAndroid) return false;
+    try {
+      return await _platformChannel.invokeMethod<bool>(
+            'canAuthenticateDeviceCredential',
+          ) ??
+          false;
+    } on Object {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> authenticateDeviceCredential({
+    required String title,
+    required String description,
+  }) async {
+    if (!isAndroid) return false;
+    try {
+      return await _platformChannel.invokeMethod<bool>(
+            'authenticateDeviceCredential',
+            {'title': title, 'description': description},
+          ) ??
+          false;
+    } on Object {
+      return false;
+    }
+  }
 }
