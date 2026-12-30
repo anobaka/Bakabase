@@ -80,6 +80,10 @@ class _PlayerPageState extends State<PlayerPage> {
   bool _isFullscreen = false;
   bool _isLandscape = false;
   bool _boosting = false;
+  bool _inPipMode = false;
+  PlaybackRepeatMode _repeatMode = PlaybackRepeatMode.off;
+  Duration? _sleepRemaining;
+  bool _sleepEndOfTrack = false;
   Duration? _sliderPreviewPosition;
 
   _VideoGestureKind _activeGesture = _VideoGestureKind.none;
@@ -104,7 +108,9 @@ class _PlayerPageState extends State<PlayerPage> {
   StreamSubscription<String>? _errSub;
   StreamSubscription<bool>? _completedSub;
   StreamSubscription<AudioRemoteCommand>? _audioCmdSub;
+  StreamSubscription<bool>? _pipSub;
   Timer? _progressTimer;
+  Timer? _sleepTimer;
 
   ResourceMediaItem get _current => widget.items[_index];
 
@@ -116,6 +122,15 @@ class _PlayerPageState extends State<PlayerPage> {
     _audioCmdSub = NativePlatformBridge.instance.audioRemoteCommands.listen(
       _handleAudioRemoteCommand,
     );
+    _pipSub = NativePlatformBridge.instance.pipModeEvents.listen((inPip) {
+      if (!mounted) return;
+      setState(() {
+        _inPipMode = inPip;
+        if (inPip) {
+          _showControls = false;
+        }
+      });
+    });
 
     _posSub = _player.stream.position.listen((position) {
       if (mounted) setState(() => _position = position);
@@ -172,8 +187,36 @@ class _PlayerPageState extends State<PlayerPage> {
     _completedSub = _player.stream.completed.listen((completed) {
       if (completed) {
         _persistProgress(completed: true);
-        if (_index + 1 < widget.items.length) {
-          _openIndex(_index + 1);
+        if (_sleepEndOfTrack) {
+          _cancelSleepTimer();
+          _player.pause();
+          if (widget.items.isNotEmpty && _current.isAudio) {
+            _syncAudioSession(forcePlaying: false);
+          }
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppLocalizations.of(context)!.playerSleepStoppedToast,
+                ),
+              ),
+            );
+          }
+          return;
+        }
+        final next = PlaybackQueueNavigator.nextIndex(
+          currentIndex: _index,
+          length: widget.items.length,
+          mode: _repeatMode,
+          userInitiated: false,
+        );
+        if (next != null) {
+          if (next == _index) {
+            _player.seek(Duration.zero);
+            _player.play();
+          } else {
+            _openIndex(next);
+          }
         } else if (widget.items.isNotEmpty && _current.isAudio) {
           _syncAudioSession(forcePlaying: false);
         }
@@ -210,6 +253,7 @@ class _PlayerPageState extends State<PlayerPage> {
     _hideUnlockTimer?.cancel();
     _tapFeedbackTimer?.cancel();
     _progressTimer?.cancel();
+    _sleepTimer?.cancel();
     _persistProgress();
     _posSub?.cancel();
     _durSub?.cancel();
@@ -217,6 +261,7 @@ class _PlayerPageState extends State<PlayerPage> {
     _errSub?.cancel();
     _completedSub?.cancel();
     _audioCmdSub?.cancel();
+    _pipSub?.cancel();
     _restoreSystemUi();
     unawaited(NativePlatformBridge.instance.setWakelock(false));
     unawaited(NativePlatformBridge.instance.resetBrightness());
@@ -261,14 +306,25 @@ class _PlayerPageState extends State<PlayerPage> {
       case AudioRemoteAction.pause:
         _player.pause();
       case AudioRemoteAction.next:
-        if (_index + 1 < widget.items.length) {
-          _openIndex(_index + 1);
+        final next = PlaybackQueueNavigator.nextIndex(
+          currentIndex: _index,
+          length: widget.items.length,
+          mode: _repeatMode,
+          userInitiated: true,
+        );
+        if (next != null) {
+          _openIndex(next);
         }
       case AudioRemoteAction.previous:
-        if (_position > const Duration(seconds: 4) || _index == 0) {
+        final prev = PlaybackQueueNavigator.previousIndex(
+          currentIndex: _index,
+          length: widget.items.length,
+          mode: _repeatMode,
+        );
+        if (_position > const Duration(seconds: 4) || prev == null) {
           _player.seek(Duration.zero);
         } else {
-          _openIndex(_index - 1);
+          _openIndex(prev);
         }
       case AudioRemoteAction.seek:
         if (cmd.positionMs != null) {
@@ -440,6 +496,209 @@ class _PlayerPageState extends State<PlayerPage> {
     unawaited(
       widget.node.saveConsumptionProgress(progress).catchError((_) => progress),
     );
+  }
+
+  void _cancelSleepTimer() {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    if (mounted) {
+      setState(() {
+        _sleepRemaining = null;
+        _sleepEndOfTrack = false;
+      });
+    }
+  }
+
+  void _startSleepCountdown(Duration duration) {
+    _sleepTimer?.cancel();
+    setState(() {
+      _sleepEndOfTrack = false;
+      _sleepRemaining = duration;
+    });
+    _sleepTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final rem = _sleepRemaining;
+      if (rem == null) {
+        timer.cancel();
+        return;
+      }
+      final next = rem - const Duration(seconds: 1);
+      if (next <= Duration.zero) {
+        timer.cancel();
+        _sleepTimer = null;
+        setState(() => _sleepRemaining = null);
+        _player.pause();
+        if (widget.items.isNotEmpty && _current.isAudio) {
+          _syncAudioSession(forcePlaying: false);
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.playerSleepStoppedToast),
+          ),
+        );
+      } else {
+        setState(() => _sleepRemaining = next);
+      }
+    });
+  }
+
+  String _formatSleepBadge(AppLocalizations l10n) {
+    if (_sleepEndOfTrack) return l10n.playerSleepEndOfTrack;
+    final rem = _sleepRemaining;
+    if (rem == null) return '';
+    final m = rem.inMinutes;
+    final s = rem.inSeconds % 60;
+    return l10n.playerSleepActiveBadge(
+      '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}',
+    );
+  }
+
+  IconData _repeatIcon() => switch (_repeatMode) {
+    PlaybackRepeatMode.off => LucideIcons.arrowRight,
+    PlaybackRepeatMode.all => LucideIcons.repeat,
+    PlaybackRepeatMode.one => LucideIcons.repeat1,
+    PlaybackRepeatMode.shuffle => LucideIcons.shuffle,
+  };
+
+  String _repeatLabel(AppLocalizations l10n) => switch (_repeatMode) {
+    PlaybackRepeatMode.off => l10n.playerRepeatOff,
+    PlaybackRepeatMode.all => l10n.playerRepeatAll,
+    PlaybackRepeatMode.one => l10n.playerRepeatOne,
+    PlaybackRepeatMode.shuffle => l10n.playerRepeatShuffle,
+  };
+
+  void _cycleRepeatMode() {
+    final next = PlaybackQueueNavigator.cycle(_repeatMode);
+    setState(() => _repeatMode = next);
+    _showTapFeedback(_repeatLabel(AppLocalizations.of(context)!));
+    _scheduleAutoHideControls();
+  }
+
+  Future<void> _enterPip() async {
+    final l10n = AppLocalizations.of(context)!;
+    final ok = await NativePlatformBridge.instance.enterPictureInPicture();
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.playerPipUnsupported)));
+    }
+  }
+
+  Future<void> _pickSleepTimer() async {
+    final l10n = AppLocalizations.of(context)!;
+    final t = BakaTokens.of(context);
+    _hideControlsTimer?.cancel();
+    await showBakaSheet<void>(
+      context: context,
+      title: l10n.playerSleepTimer,
+      builder: (sheetCtx) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        children: [
+          ListTile(
+            title: Text(l10n.playerSleepOff, style: TextStyle(color: t.ink)),
+            trailing: (_sleepRemaining == null && !_sleepEndOfTrack)
+                ? Icon(LucideIcons.check, size: 18, color: t.accent)
+                : null,
+            onTap: () {
+              _cancelSleepTimer();
+              Navigator.of(sheetCtx).pop();
+            },
+          ),
+          for (final mins in [15, 30, 45, 60])
+            ListTile(
+              title: Text(
+                l10n.playerSleepMinutes(mins),
+                style: TextStyle(color: t.ink),
+              ),
+              onTap: () {
+                _startSleepCountdown(Duration(minutes: mins));
+                Navigator.of(sheetCtx).pop();
+              },
+            ),
+          ListTile(
+            title: Text(
+              l10n.playerSleepEndOfTrack,
+              style: TextStyle(color: t.ink),
+            ),
+            trailing: _sleepEndOfTrack
+                ? Icon(LucideIcons.check, size: 18, color: t.accent)
+                : null,
+            onTap: () {
+              _sleepTimer?.cancel();
+              _sleepTimer = null;
+              setState(() {
+                _sleepRemaining = null;
+                _sleepEndOfTrack = true;
+              });
+              Navigator.of(sheetCtx).pop();
+            },
+          ),
+        ],
+      ),
+    );
+    _scheduleAutoHideControls();
+  }
+
+  Future<void> _openQueueDrawer() async {
+    final l10n = AppLocalizations.of(context)!;
+    final t = BakaTokens.of(context);
+    _hideControlsTimer?.cancel();
+    await showBakaSheet<void>(
+      context: context,
+      title: '${l10n.playerQueueTitle} (${widget.items.length})',
+      builder: (sheetCtx) => ListView.separated(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(12),
+        itemCount: widget.items.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 4),
+        itemBuilder: (ctx, i) {
+          final item = widget.items[i];
+          final active = i == _index;
+          return BakaSurface(
+            selected: active,
+            onTap: () {
+              Navigator.of(sheetCtx).pop();
+              if (i != _index) {
+                unawaited(_openIndex(i));
+              }
+            },
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Text(
+                  '${i + 1}'.padLeft(2, '0'),
+                  style: TextStyle(
+                    color: active ? t.accent : t.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: BakaTokens.tabularFigures,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    item.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active ? t.ink : t.text,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                ),
+                if (active) Icon(LucideIcons.volume2, size: 16, color: t.accent),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    _scheduleAutoHideControls();
   }
 
   Future<void> _pickSpeed() async {
@@ -884,8 +1143,8 @@ class _PlayerPageState extends State<PlayerPage> {
                 ),
               ),
 
-            // Top & bottom video HUD overlay (hidden while locked)
-            if (!_locked && _showControls) ...[
+            // Top & bottom video HUD overlay (hidden while locked or in PiP)
+            if (!_inPipMode && !_locked && _showControls) ...[
               // Top bar
               Positioned(
                 top: 0,
@@ -964,6 +1223,31 @@ class _PlayerPageState extends State<PlayerPage> {
                               ),
                             ),
                           ),
+                          if (widget.items.length > 1)
+                            IconButton(
+                              tooltip: l10n.playerQueueTitle,
+                              color: Colors.white,
+                              icon: const Icon(LucideIcons.listVideo, size: 19),
+                              onPressed: _openQueueDrawer,
+                            ),
+                          IconButton(
+                            tooltip: l10n.playerSleepTimer,
+                            color: (_sleepRemaining != null || _sleepEndOfTrack)
+                                ? t.primaryCtaBg
+                                : Colors.white,
+                            icon: const Icon(LucideIcons.timer, size: 19),
+                            onPressed: _pickSleepTimer,
+                          ),
+                          if (NativePlatformBridge.instance.isAndroid)
+                            IconButton(
+                              tooltip: l10n.playerPipTooltip,
+                              color: Colors.white,
+                              icon: const Icon(
+                                LucideIcons.pictureInPicture2,
+                                size: 19,
+                              ),
+                              onPressed: _enterPip,
+                            ),
                           IconButton(
                             tooltip: l10n.playerSubtitles,
                             color: Colors.white,
@@ -1114,6 +1398,15 @@ class _PlayerPageState extends State<PlayerPage> {
                                 ),
                               ),
                               IconButton(
+                                tooltip: _repeatLabel(l10n),
+                                color: _repeatMode == PlaybackRepeatMode.off
+                                    ? Colors.white70
+                                    : t.primaryCtaBg,
+                                visualDensity: VisualDensity.compact,
+                                icon: Icon(_repeatIcon(), size: 18),
+                                onPressed: _cycleRepeatMode,
+                              ),
+                              IconButton(
                                 tooltip: l10n.playerRotateScreen,
                                 color: Colors.white,
                                 visualDensity: VisualDensity.compact,
@@ -1148,7 +1441,7 @@ class _PlayerPageState extends State<PlayerPage> {
             ],
 
             // Unlock pill while screen is locked
-            if (_locked && _showUnlockButton)
+            if (!_inPipMode && _locked && _showUnlockButton)
               Positioned(
                 left: 14,
                 top: 0,
@@ -1305,6 +1598,20 @@ class _PlayerPageState extends State<PlayerPage> {
           ],
         ),
         actions: [
+          if (widget.items.length > 1)
+            IconButton(
+              tooltip: l10n.playerQueueTitle,
+              icon: const Icon(LucideIcons.listMusic, size: 19),
+              onPressed: _openQueueDrawer,
+            ),
+          IconButton(
+            tooltip: l10n.playerSleepTimer,
+            color: (_sleepRemaining != null || _sleepEndOfTrack)
+                ? t.primaryCtaBg
+                : null,
+            icon: const Icon(LucideIcons.timer, size: 19),
+            onPressed: _pickSleepTimer,
+          ),
           TextButton(
             onPressed: _pickSpeed,
             child: Text(
@@ -1405,31 +1712,76 @@ class _PlayerPageState extends State<PlayerPage> {
               style: TextStyle(color: t.muted, fontSize: 13.5),
             ),
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: t.tint,
-                borderRadius: BorderRadius.circular(BakaTokens.radiusSm),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(LucideIcons.headphones, size: 13, color: t.violet),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      l10n.playerBackgroundAudioBadge,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: t.muted,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.tint,
+                    borderRadius: BorderRadius.circular(BakaTokens.radiusSm),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.headphones, size: 13, color: t.violet),
+                      const SizedBox(width: 6),
+                      Text(
+                        l10n.playerBackgroundAudioBadge,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: t.muted,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_sleepRemaining != null || _sleepEndOfTrack)
+                  GestureDetector(
+                    onTap: _pickSleepTimer,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.primaryCtaBg.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(BakaTokens.radiusSm),
+                        border: Border.all(
+                          color: t.primaryCtaBg.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.timer,
+                            size: 13,
+                            color: t.primaryCtaBg,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            _formatSleepBadge(l10n),
+                            style: TextStyle(
+                              color: t.primaryCtaBg,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: BakaTokens.tabularFigures,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
             const SizedBox(height: 20),
             Slider(
@@ -1539,6 +1891,26 @@ class _PlayerPageState extends State<PlayerPage> {
                   icon: const Icon(LucideIcons.skipForward),
                   onPressed: hasNext ? () => _openIndex(_index + 1) : null,
                 ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                BakaChip(
+                  label: _repeatLabel(l10n),
+                  icon: _repeatIcon(),
+                  selected: _repeatMode != PlaybackRepeatMode.off,
+                  onTap: _cycleRepeatMode,
+                ),
+                if (widget.items.length > 1) ...[
+                  const SizedBox(width: 8),
+                  BakaChip(
+                    label: '${l10n.playerQueueTitle} (${widget.items.length})',
+                    icon: LucideIcons.listMusic,
+                    onTap: _openQueueDrawer,
+                  ),
+                ],
               ],
             ),
             const Spacer(),

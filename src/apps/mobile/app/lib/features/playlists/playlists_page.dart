@@ -115,44 +115,182 @@ class _PlaylistsHubPageState extends ConsumerState<PlaylistsHubPage> {
     }
   }
 
-  Future<void> _createLocalCollection(BakabaseNodeClient node) async {
+  static const _collectionColors = [
+    '#BC9BFF',
+    '#BAF600',
+    '#58E4BD',
+    '#FFCF66',
+    '#FF8FA6',
+  ];
+
+  Future<void> _createOrEditCollection(
+    BakabaseNodeClient node, {
+    ResourceCollectionItem? existing,
+  }) async {
     final l10n = AppLocalizations.of(context)!;
-    final controller = TextEditingController();
-    final name = await showBakaModal<String>(
+    var draftName = existing?.name ?? '';
+    var draftDesc = existing?.description ?? '';
+    var selectedColor = existing?.color ?? _collectionColors.first;
+
+    final ok = await showBakaModal<bool>(
       context: context,
-      title: l10n.localCreateCollection,
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        decoration: InputDecoration(labelText: l10n.localCollectionNameLabel),
-        onSubmitted: (v) => Navigator.of(context).pop(v.trim()),
+      title: existing == null
+          ? l10n.collectionCreateAction
+          : l10n.collectionEditTitle,
+      content: StatefulBuilder(
+        builder: (ctx, setModalState) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextFormField(
+              initialValue: draftName,
+              autofocus: true,
+              onChanged: (v) => draftName = v,
+              decoration: InputDecoration(labelText: l10n.collectionNameLabel),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              initialValue: draftDesc,
+              onChanged: (v) => draftDesc = v,
+              maxLines: 2,
+              decoration: InputDecoration(labelText: l10n.collectionDescLabel),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              children: [
+                for (final hex in _collectionColors)
+                  GestureDetector(
+                    onTap: () => setModalState(() => selectedColor = hex),
+                    child: Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: parseHexColor(hex),
+                        borderRadius: BorderRadius.circular(BakaTokens.radiusSm),
+                        border: Border.all(
+                          color: selectedColor == hex
+                              ? Colors.white
+                              : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
       actions: [
         BakaButton(
           label: l10n.cancel,
           intent: BakaButtonIntent.ghost,
           size: BakaButtonSize.sm,
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => Navigator.of(context).pop(false),
         ),
         BakaButton(
           label: l10n.save,
           size: BakaButtonSize.sm,
-          onPressed: () => Navigator.of(context).pop(controller.text.trim()),
+          onPressed: () => Navigator.of(context).pop(true),
         ),
       ],
     );
-    controller.dispose();
-    if (name == null || name.isEmpty || !mounted) return;
-    final db = await ref.read(localDatabaseProvider.future);
-    await db.createCollection(name, color: '#BC9BFF');
-    ref.read(localDataVersionProvider.notifier).state++;
-    await _load(node);
+    final name = draftName.trim();
+    if (ok != true || name.isEmpty || !mounted) return;
+    final desc = draftDesc.trim().isEmpty ? null : draftDesc.trim();
+    try {
+      if (existing == null) {
+        await node.createCollection(
+          name: name,
+          description: desc,
+          color: selectedColor,
+        );
+      } else {
+        await node.updateCollection(
+          existing.id,
+          name: name,
+          description: desc,
+          color: selectedColor,
+        );
+      }
+      if (node.isLocal) {
+        ref.read(localDataVersionProvider.notifier).state++;
+      }
+      if (mounted) await _load(node);
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  Future<void> _deleteCollection(
+    BakabaseNodeClient node,
+    ResourceCollectionItem col,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final ok = await showBakaModal<bool>(
+      context: context,
+      title: l10n.collectionDeleteAction,
+      content: Text(l10n.collectionDeleteConfirm(col.name)),
+      actions: [
+        BakaButton(
+          label: l10n.cancel,
+          intent: BakaButtonIntent.ghost,
+          size: BakaButtonSize.sm,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        BakaButton(
+          label: l10n.bulkDeleteAction,
+          intent: BakaButtonIntent.danger,
+          size: BakaButtonSize.sm,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await node.deleteCollection(col.id);
+      if (node.isLocal) {
+        ref.read(localDataVersionProvider.notifier).state++;
+      }
+      if (mounted) await _load(node);
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  Future<void> _openPlaylistDetail(
+    BakabaseNodeClient node,
+    PlaylistSummary playlist,
+  ) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => _PlaylistDetailPage(
+          node: node,
+          playlist: playlist,
+          onPlayPlaylist: (startIdx) =>
+              _playPlaylist(node, playlist, initialIndex: startIdx),
+        ),
+      ),
+    );
+    if (changed == true && mounted) {
+      await _load(node);
+    }
   }
 
   Future<void> _playPlaylist(
     BakabaseNodeClient node,
-    PlaylistSummary playlist,
-  ) async {
+    PlaylistSummary playlist, {
+    int initialIndex = 0,
+  }) async {
     final l10n = AppLocalizations.of(context)!;
     try {
       final snapshot = await node.playlistBatchSnapshot(playlist.id);
@@ -184,6 +322,7 @@ class _PlaylistsHubPageState extends ConsumerState<PlaylistsHubPage> {
             resourceId: snapshot.entries.first.resourceId ?? 0,
             resourceTitle: snapshot.name,
             items: items,
+            initialIndex: initialIndex.clamp(0, items.length - 1),
           ),
         ),
       );
@@ -248,11 +387,12 @@ class _PlaylistsHubPageState extends ConsumerState<PlaylistsHubPage> {
               icon: const Icon(LucideIcons.plus, size: 20),
               onPressed: () => _createPlaylist(node),
             )
-          else if (_segment == _HubSegment.collections && node.isLocal)
+          else if (_segment == _HubSegment.collections &&
+              node.supportsCollectionEdit)
             IconButton(
-              tooltip: l10n.localCreateCollection,
+              tooltip: l10n.collectionCreateAction,
               icon: const Icon(LucideIcons.plus, size: 20),
-              onPressed: () => _createLocalCollection(node),
+              onPressed: () => _createOrEditCollection(node),
             ),
         ],
       ),
@@ -323,7 +463,7 @@ class _PlaylistsHubPageState extends ConsumerState<PlaylistsHubPage> {
       itemBuilder: (ctx, i) {
         final pl = _playlists[i];
         return BakaSurface(
-          onTap: () => _playPlaylist(node, pl),
+          onTap: () => _openPlaylistDetail(node, pl),
           padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
           child: Row(
             children: [
@@ -364,8 +504,14 @@ class _PlaylistsHubPageState extends ConsumerState<PlaylistsHubPage> {
                 ),
               ),
               IconButton(
+                tooltip: l10n.playHere,
                 icon: Icon(LucideIcons.play, size: 18, color: t.accent),
                 onPressed: () => _playPlaylist(node, pl),
+              ),
+              IconButton(
+                tooltip: l10n.playlistManageAction,
+                icon: Icon(LucideIcons.slidersHorizontal, size: 16, color: t.muted),
+                onPressed: () => _openPlaylistDetail(node, pl),
               ),
               IconButton(
                 icon: Icon(LucideIcons.trash2, size: 16, color: t.muted),
@@ -392,8 +538,12 @@ class _PlaylistsHubPageState extends ConsumerState<PlaylistsHubPage> {
           const SizedBox(height: 60),
           BakaEmptyState(
             title: l10n.collectionsEmpty,
-            actionLabel: node.isLocal ? l10n.localCreateCollection : null,
-            onAction: node.isLocal ? () => _createLocalCollection(node) : null,
+            actionLabel: node.supportsCollectionEdit
+                ? l10n.collectionCreateAction
+                : null,
+            onAction: node.supportsCollectionEdit
+                ? () => _createOrEditCollection(node)
+                : null,
           ),
         ],
       );
@@ -446,6 +596,35 @@ class _PlaylistsHubPageState extends ConsumerState<PlaylistsHubPage> {
                         fontWeight: FontWeight.w600,
                         fontFeatures: BakaTokens.tabularFigures,
                       ),
+                    ),
+                  if (node.supportsCollectionEdit)
+                    PopupMenuButton<String>(
+                      padding: EdgeInsets.zero,
+                      icon: Icon(
+                        LucideIcons.ellipsisVertical,
+                        size: 16,
+                        color: t.muted,
+                      ),
+                      onSelected: (v) {
+                        if (v == 'edit') {
+                          _createOrEditCollection(node, existing: col);
+                        } else if (v == 'delete') {
+                          _deleteCollection(node, col);
+                        }
+                      },
+                      itemBuilder: (ctx) => [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Text(l10n.collectionEditTitle),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(
+                            l10n.collectionDeleteAction,
+                            style: TextStyle(color: t.danger),
+                          ),
+                        ),
+                      ],
                     ),
                 ],
               ),
@@ -718,6 +897,67 @@ class _CollectionDetailPageState extends State<_CollectionDetailPage> {
                                 ],
                               ),
                             ),
+                            if (widget.node.supportsCollectionMembershipEdit)
+                              PopupMenuButton<String>(
+                                icon: Icon(
+                                  LucideIcons.ellipsisVertical,
+                                  size: 16,
+                                  color: t.muted,
+                                ),
+                                onSelected: (action) async {
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
+                                  try {
+                                    if (action == 'ignore') {
+                                      final nextIgnored =
+                                          _filter != CollectionMemberFilter.ignored;
+                                      await widget.node
+                                          .setCollectionMemberIgnored(
+                                            widget.collection.id,
+                                            r.id,
+                                            nextIgnored,
+                                          );
+                                      await _load();
+                                    } else if (action == 'remove') {
+                                      await widget.node
+                                          .removeResourceFromCollection(
+                                            widget.collection.id,
+                                            r.id,
+                                          );
+                                      if (mounted) {
+                                        messenger.showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              l10n.collectionMemberRemovedToast,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      await _load();
+                                    }
+                                  } on ApiException catch (e) {
+                                    if (mounted) {
+                                      messenger.showSnackBar(
+                                        SnackBar(content: Text(e.message)),
+                                      );
+                                    }
+                                  }
+                                },
+                                itemBuilder: (ctx) => [
+                                  PopupMenuItem(
+                                    value: 'ignore',
+                                    child: Text(l10n.collectionToggleIgnore),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'remove',
+                                    child: Text(
+                                      l10n.bulkDeleteAction,
+                                      style: TextStyle(color: t.danger),
+                                    ),
+                                  ),
+                                ],
+                              ),
                           ],
                         ),
                       );
@@ -725,6 +965,252 @@ class _CollectionDetailPageState extends State<_CollectionDetailPage> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PlaylistDetailPage extends StatefulWidget {
+  const _PlaylistDetailPage({
+    required this.node,
+    required this.playlist,
+    required this.onPlayPlaylist,
+  });
+
+  final BakabaseNodeClient node;
+  final PlaylistSummary playlist;
+  final Future<void> Function(int startIndex) onPlayPlaylist;
+
+  @override
+  State<_PlaylistDetailPage> createState() => _PlaylistDetailPageState();
+}
+
+class _PlaylistDetailPageState extends State<_PlaylistDetailPage> {
+  late String _name = widget.playlist.name;
+  late List<PlaylistItemModel> _items = List<PlaylistItemModel>.of(
+    widget.playlist.items,
+  );
+  Map<int, ResourceSummary> _resourcesById = const {};
+  bool _loading = true;
+  bool _dirty = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadResources();
+  }
+
+  Future<void> _loadResources() async {
+    setState(() => _loading = true);
+    final ids = _items
+        .map((e) => e.resourceId)
+        .whereType<int>()
+        .toSet()
+        .toList();
+    if (ids.isEmpty) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    try {
+      final list = await widget.node.resourcesByIds(ids);
+      if (mounted) {
+        setState(() {
+          _resourcesById = {for (final r in list) r.id: r};
+          _loading = false;
+        });
+      }
+    } on Object {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _rename() async {
+    final l10n = AppLocalizations.of(context)!;
+    var draft = _name;
+    final ok = await showBakaModal<bool>(
+      context: context,
+      title: l10n.playlistRenameAction,
+      content: TextFormField(
+        initialValue: draft,
+        autofocus: true,
+        onChanged: (v) => draft = v,
+        onFieldSubmitted: (_) => Navigator.of(context).pop(true),
+        decoration: InputDecoration(labelText: l10n.playlistNameLabel),
+      ),
+      actions: [
+        BakaButton(
+          label: l10n.cancel,
+          intent: BakaButtonIntent.ghost,
+          size: BakaButtonSize.sm,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        BakaButton(
+          label: l10n.save,
+          size: BakaButtonSize.sm,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
+    );
+    final trimmed = draft.trim();
+    if (ok != true || trimmed.isEmpty || trimmed == _name || !mounted) return;
+    try {
+      await widget.node.renamePlaylist(widget.playlist.id, trimmed);
+      if (mounted) {
+        setState(() {
+          _name = trimmed;
+          _dirty = true;
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  Future<void> _saveItems(List<PlaylistItemModel> next) async {
+    final prev = _items;
+    setState(() {
+      _items = next;
+      _dirty = true;
+    });
+    try {
+      await widget.node.updatePlaylistItems(widget.playlist.id, next);
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() => _items = prev);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BakaTokens.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_dirty);
+      },
+      child: Scaffold(
+        backgroundColor: t.bg,
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(LucideIcons.arrowLeft),
+            onPressed: () => Navigator.of(context).pop(_dirty),
+          ),
+          title: Text(_name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          actions: [
+            IconButton(
+              tooltip: l10n.playlistRenameAction,
+              icon: const Icon(LucideIcons.pencil, size: 18),
+              onPressed: _rename,
+            ),
+            if (_items.isNotEmpty)
+              IconButton(
+                tooltip: l10n.playHere,
+                icon: Icon(LucideIcons.play, size: 19, color: t.accent),
+                onPressed: () => widget.onPlayPlaylist(0),
+              ),
+          ],
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _items.isEmpty
+            ? BakaEmptyState(title: l10n.playlistEmptyItems)
+            : ReorderableListView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                itemCount: _items.length,
+                onReorderItem: (oldIndex, newIndex) {
+                  final next = List<PlaylistItemModel>.of(_items);
+                  final moved = next.removeAt(oldIndex);
+                  next.insert(newIndex, moved);
+                  _saveItems(next);
+                },
+                itemBuilder: (ctx, i) {
+                  final item = _items[i];
+                  final res = item.resourceId != null
+                      ? _resourcesById[item.resourceId!]
+                      : null;
+                  final title = res?.title ??
+                      (item.file?.split(RegExp(r'[/\\]')).last ??
+                          '#${item.resourceId ?? i + 1}');
+                  return Padding(
+                    key: ValueKey('pl_item_${i}_${item.resourceId}_${item.file}'),
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: BakaSurface(
+                      onTap: res != null
+                          ? () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ResourcePage(
+                                  node: widget.node,
+                                  resource: res,
+                                ),
+                              ),
+                            )
+                          : () => widget.onPlayPlaylist(i),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            LucideIcons.gripVertical,
+                            size: 16,
+                            color: t.muted,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: t.ink,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: l10n.playlistPlayFromHere,
+                            icon: Icon(
+                              LucideIcons.play,
+                              size: 16,
+                              color: t.accent,
+                            ),
+                            onPressed: () => widget.onPlayPlaylist(i),
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              LucideIcons.x,
+                              size: 16,
+                              color: t.muted,
+                            ),
+                            onPressed: () {
+                              final next = List<PlaylistItemModel>.of(_items)
+                                ..removeAt(i);
+                              _saveItems(next);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(l10n.playlistItemRemovedToast),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
       ),
     );
   }

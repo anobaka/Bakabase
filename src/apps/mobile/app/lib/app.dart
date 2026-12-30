@@ -10,6 +10,7 @@ import 'core/connection.dart';
 import 'core/native_platform.dart';
 import 'core/offline_media_manager.dart';
 import 'core/preferences.dart';
+import 'core/privacy_lock.dart';
 import 'design/baka_tokens.dart';
 import 'features/collab/share_receive_sheet.dart';
 import 'features/connect/connect_page.dart';
@@ -17,6 +18,7 @@ import 'features/connect/pair_page.dart';
 import 'features/connect/password_unlock_page.dart';
 import 'features/local/local_library_manager_page.dart';
 import 'features/onboarding/onboarding_page.dart';
+import 'features/settings/privacy_lock_screen.dart';
 import 'features/shell/main_shell_page.dart';
 import 'l10n/app_localizations.dart';
 
@@ -47,6 +49,7 @@ class _BakabaseAppState extends ConsumerState<BakabaseApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(ref.read(mobileAnalyticsProvider).initialize());
+    unawaited(ref.read(appPrivacyLockProvider.notifier).initialize());
     _startAnalyticsRefresh();
     ref.read(connectionProvider.notifier).resumeLastServer();
     Future.microtask(
@@ -97,15 +100,20 @@ class _BakabaseAppState extends ConsumerState<BakabaseApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final privacy = ref.read(appPrivacyLockProvider.notifier);
     if (state == AppLifecycleState.resumed) {
+      privacy.handleLifecycleResumed();
       _startAnalyticsRefresh();
       unawaited(
         ref
             .read(connectionProvider.notifier)
             .refreshAnalytics(newSession: true),
       );
+    } else if (state == AppLifecycleState.inactive) {
+      privacy.handleLifecycleInactiveOrPaused(paused: false);
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
+      privacy.handleLifecycleInactiveOrPaused(paused: true);
       _analyticsRefresh?.cancel();
       ref.read(connectionProvider.notifier).suspendAnalytics();
     }
@@ -147,6 +155,7 @@ class _BakabaseAppState extends ConsumerState<BakabaseApp>
 
     final connection = ref.watch(connectionProvider);
     final prefs = ref.watch(mobilePreferencesProvider);
+    final privacyState = ref.watch(appPrivacyLockProvider);
     ref.watch(mobileAnalyticsProvider);
 
     if (connection is Connected) {
@@ -203,7 +212,7 @@ class _BakabaseAppState extends ConsumerState<BakabaseApp>
       themeMode: prefs.themeMode,
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        return MediaQuery(
+        final scaled = MediaQuery(
           data: media.copyWith(
             textScaler: media.textScaler.clamp(
               minScaleFactor: 0.85,
@@ -211,6 +220,19 @@ class _BakabaseAppState extends ConsumerState<BakabaseApp>
             ),
           ),
           child: child ?? const SizedBox.shrink(),
+        );
+        if (!privacyState.isLocked && !privacyState.isCurtainVisible) {
+          return scaled;
+        }
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            scaled,
+            if (privacyState.isLocked)
+              const PrivacyLockOverlay()
+            else if (privacyState.isCurtainVisible)
+              const PrivacyCurtainOverlay(),
+          ],
         );
       },
       home: home,

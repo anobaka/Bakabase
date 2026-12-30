@@ -17,9 +17,13 @@ abstract class BakabaseNodeClient {
   bool get supportsNotifications;
   bool get supportsExternalStreamUrl;
   bool get supportsCollectionMembershipEdit;
+  bool get supportsCollectionEdit;
+  bool get supportsSavedSearchEdit;
   bool get supportsPreferenceEngine;
   bool get supportsResourceDelete;
   bool get supportsReEnhance;
+  bool get supportsRemoteSync;
+  bool get supportsStorageUsage;
   String? get webUiBaseUrl;
   AnalyticsBinding? get analytics;
   Map<String, String>? get mediaHeaders;
@@ -32,6 +36,14 @@ abstract class BakabaseNodeClient {
   Future<DashboardOverview> dashboardOverview();
   Future<List<MediaLibrary>> mediaLibraries();
   Future<List<SavedSearchItem>> savedSearches();
+  Future<SavedSearchItem?> saveNewSearch({
+    required Map<String, dynamic> search,
+    required String name,
+    String? color,
+  });
+  Future<void> renameSavedSearch(String id, String name);
+  Future<void> recolorSavedSearch(String id, String? color);
+  Future<void> deleteSavedSearch(String id);
 
   Future<SearchResult> search({
     String? keyword,
@@ -95,15 +107,34 @@ abstract class BakabaseNodeClient {
 
   Future<List<PlaylistSummary>> playlists();
   Future<void> addPlaylist(String name, {List<int> resourceIds = const []});
+  Future<void> renamePlaylist(int id, String name);
+  Future<void> updatePlaylistItems(int id, List<PlaylistItemModel> items);
   Future<void> addResourceToPlaylist(int playlistId, int resourceId);
   Future<void> removeResourceFromPlaylist(int playlistId, int resourceId);
   Future<void> deletePlaylist(int id);
   Future<BatchPlayPlaylistSnapshot?> playlistBatchSnapshot(int playlistId);
 
   Future<List<ResourceCollectionItem>> collections();
+  Future<void> createCollection({
+    required String name,
+    String? description,
+    String? color,
+  });
+  Future<void> updateCollection(
+    int id, {
+    required String name,
+    String? description,
+    String? color,
+  });
+  Future<void> deleteCollection(int id);
   Future<Set<int>> collectionIdsForResource(int resourceId);
   Future<void> addResourceToCollection(int collectionId, int resourceId);
   Future<void> removeResourceFromCollection(int collectionId, int resourceId);
+  Future<void> setCollectionMemberIgnored(
+    int collectionId,
+    int resourceId,
+    bool ignored,
+  );
   Future<CollectionMemberPageModel> collectionMembers(
     int collectionId, {
     int filter = 0,
@@ -142,6 +173,11 @@ abstract class BakabaseNodeClient {
     required int verdict,
   });
   Future<void> revokePreferenceFeedback(int resourceId);
+
+  Future<PathMarkSyncStatusModel?> pathMarkSyncStatus();
+  Future<void> startPathMarkSyncAll();
+  Future<void> forceResyncAllPathMarks();
+  Future<AppStorageUsageModel?> appStorageUsage({bool forceRefresh = false});
 }
 
 /// [BakabaseNodeClient] backed by a connected remote PC/NAS [BakabaseApiClient].
@@ -173,7 +209,14 @@ class RemoteNodeClient extends BakabaseNodeClient {
   bool get supportsExternalStreamUrl => true;
 
   @override
-  bool get supportsCollectionMembershipEdit => false;
+  bool get supportsCollectionMembershipEdit =>
+      api.isPaired || server.isUnrestricted;
+
+  @override
+  bool get supportsCollectionEdit => api.isPaired || server.isUnrestricted;
+
+  @override
+  bool get supportsSavedSearchEdit => api.isPaired || server.isUnrestricted;
 
   @override
   bool get supportsPreferenceEngine => true;
@@ -183,6 +226,12 @@ class RemoteNodeClient extends BakabaseNodeClient {
 
   @override
   bool get supportsReEnhance => api.isPaired || server.isUnrestricted;
+
+  @override
+  bool get supportsRemoteSync => api.isPaired || server.isUnrestricted;
+
+  @override
+  bool get supportsStorageUsage => true;
 
   @override
   String? get webUiBaseUrl => api.baseUrl;
@@ -224,6 +273,24 @@ class RemoteNodeClient extends BakabaseNodeClient {
 
   @override
   Future<List<SavedSearchItem>> savedSearches() => api.savedSearches();
+
+  @override
+  Future<SavedSearchItem?> saveNewSearch({
+    required Map<String, dynamic> search,
+    required String name,
+    String? color,
+  }) => api.saveNewSearch(search: search, name: name, color: color);
+
+  @override
+  Future<void> renameSavedSearch(String id, String name) =>
+      api.renameSavedSearch(id, name);
+
+  @override
+  Future<void> recolorSavedSearch(String id, String? color) =>
+      api.recolorSavedSearch(id, color);
+
+  @override
+  Future<void> deleteSavedSearch(String id) => api.deleteSavedSearch(id);
 
   @override
   Future<SearchResult> search({
@@ -371,6 +438,14 @@ class RemoteNodeClient extends BakabaseNodeClient {
       api.addPlaylist(name, resourceIds: resourceIds);
 
   @override
+  Future<void> renamePlaylist(int id, String name) =>
+      api.renamePlaylist(id, name);
+
+  @override
+  Future<void> updatePlaylistItems(int id, List<PlaylistItemModel> items) =>
+      api.updatePlaylistItems(id, items);
+
+  @override
   Future<void> addResourceToPlaylist(int playlistId, int resourceId) =>
       api.addResourceToPlaylist(playlistId, resourceId);
 
@@ -389,16 +464,52 @@ class RemoteNodeClient extends BakabaseNodeClient {
   Future<List<ResourceCollectionItem>> collections() => api.collections();
 
   @override
-  Future<Set<int>> collectionIdsForResource(int resourceId) async => const {};
+  Future<void> createCollection({
+    required String name,
+    String? description,
+    String? color,
+  }) => api.createCollection(
+    name: name,
+    description: description,
+    color: color,
+  );
 
   @override
-  Future<void> addResourceToCollection(int collectionId, int resourceId) async {}
+  Future<void> updateCollection(
+    int id, {
+    required String name,
+    String? description,
+    String? color,
+  }) => api.updateCollection(
+    id,
+    name: name,
+    description: description,
+    color: color,
+  );
+
+  @override
+  Future<void> deleteCollection(int id) => api.deleteCollection(id);
+
+  @override
+  Future<Set<int>> collectionIdsForResource(int resourceId) =>
+      api.collectionIdsForResource(resourceId);
+
+  @override
+  Future<void> addResourceToCollection(int collectionId, int resourceId) =>
+      api.addCollectionMembers(collectionId, [resourceId]);
 
   @override
   Future<void> removeResourceFromCollection(
     int collectionId,
     int resourceId,
-  ) async {}
+  ) => api.removeCollectionMembers(collectionId, [resourceId]);
+
+  @override
+  Future<void> setCollectionMemberIgnored(
+    int collectionId,
+    int resourceId,
+    bool ignored,
+  ) => api.setCollectionMemberIgnored(collectionId, resourceId, ignored);
 
   @override
   Future<CollectionMemberPageModel> collectionMembers(
@@ -473,4 +584,18 @@ class RemoteNodeClient extends BakabaseNodeClient {
   @override
   Future<void> revokePreferenceFeedback(int resourceId) =>
       api.revokePreferenceFeedback(resourceId);
+
+  @override
+  Future<PathMarkSyncStatusModel?> pathMarkSyncStatus() =>
+      api.pathMarkSyncStatus();
+
+  @override
+  Future<void> startPathMarkSyncAll() => api.startPathMarkSyncAll();
+
+  @override
+  Future<void> forceResyncAllPathMarks() => api.forceResyncAllPathMarks();
+
+  @override
+  Future<AppStorageUsageModel?> appStorageUsage({bool forceRefresh = false}) =>
+      api.appStorageUsage(forceRefresh: forceRefresh);
 }

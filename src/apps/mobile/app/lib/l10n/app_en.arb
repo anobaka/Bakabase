@@ -660,5 +660,112 @@
   "peerSharingBackgroundHint": "Android foreground service & Wi-Fi lock keep this phone reachable even when backgrounded.",
   "federatedAllNodes": "All nodes",
   "federatedLocalBadge": "Local",
-  "federatedToggleTooltip": "Federated search across nodes"
+  "federatedToggleTooltip": "Federated search across nodes",
+  "playerSleepTimer": "Sleep timer",
+  "playerSleepOff": "Timer off",
+  "playerSleepMinutes": "In {minutes} min",
+  "@playerSleepMinutes": {
+    "placeholders": {
+      "minutes": { "type": "int" }
+    }
+  },
+  "playerSleepEndOfTrack": "End of track",
+  "playerSleepActiveBadge": "Stop in {remaining}",
+  "@playerSleepActiveBadge": {
+    "placeholders": {
+      "remaining": { "type": "String" }
+    }
+  },
+  "playerSleepStoppedToast": "Sleep timer paused playback",
+  "playerRepeatOff": "Sequential",
+  "playerRepeatAll": "Repeat all",
+  "playerRepeatOne": "Repeat one",
+  "playerRepeatShuffle": "Shuffle",
+  "playerQueueTitle": "Playback queue",
+  "playerPipTooltip": "Picture-in-Picture",
+  "playerPipUnsupported": "Picture-in-Picture is not supported on this device",
+  "privacySectionTitle": "Privacy & security",
+  "privacyLockTitle": "App privacy lock",
+  "privacyLockSubtitle": "Require a PIN or system biometrics when opening or resuming the app.",
+  "privacyLockSetPinTitle": "Set 4-digit PIN",
+  "privacyLockConfirmPinTitle": "Confirm your PIN",
+  "privacyLockEnterPinTitle": "Enter PIN to unlock Bakabase",
+  "privacyLockPinMismatch": "PINs do not match, please try again",
+  "privacyLockPinInvalid": "Incorrect PIN, please try again",
+  "privacyLockEnabledToast": "App privacy lock enabled",
+  "privacyLockDisabledToast": "App privacy lock disabled",
+  "privacyLockChangePin": "Change PIN",
+  "privacyLockBiometricTitle": "Unlock with system biometrics / credential",
+  "privacyLockBiometricSubtitle": "Use fingerprint, face, or device lock screen to unlock quickly.",
+  "privacyLockBiometricAction": "Device unlock",
+  "privacyLockCurtainTitle": "Background privacy curtain",
+  "privacyLockCurtainSubtitle": "Hide library content in the app switcher and block screenshots.",
+  "privacyLockSubtitleLocked": "Locked to protect your library privacy",
+  "savedSearchSaveAction": "Save view",
+  "savedSearchSaveTitle": "Save search view",
+  "savedSearchNameLabel": "View name",
+  "savedSearchRenameTitle": "Rename view",
+  "savedSearchColorTitle": "View badge color",
+  "savedSearchDeleteAction": "Delete view",
+  "savedSearchSavedToast": "Search view saved",
+  "savedSearchDeletedToast": "Search view deleted",
+  "playlistManageAction": "Manage items",
+  "playlistRenameAction": "Rename playlist",
+  "playlistEmptyItems": "No items in this playlist yet.",
+  "playlistItemRemovedToast": "Removed from playlist",
+  "playlistPlayFromHere": "Play from here",
+  "collectionCreateAction": "New collection",
+  "collectionEditTitle": "Edit collection",
+  "collectionNameLabel": "Collection name",
+  "collectionDescLabel": "Description (optional)",
+  "collectionDeleteAction": "Delete collection",
+  "collectionDeleteConfirm": "Delete collection \"{name}\"? Media files will not be deleted.",
+  "@collectionDeleteConfirm": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "collectionManageAction": "Collections",
+  "collectionMemberRemovedToast": "Removed from collection",
+  "collectionMemberIgnored": "Ignored",
+  "collectionToggleIgnore": "Toggle ignored",
+  "serverSyncTitle": "Library sync",
+  "serverSyncNowAction": "Sync now",
+  "serverSyncForceAction": "Force full rescan",
+  "serverSyncStatusIdle": "All path rules are synced",
+  "serverSyncStatusBusy": "Pending {pending} · Syncing {syncing} · Failed {failed}",
+  "@serverSyncStatusBusy": {
+    "placeholders": {
+      "pending": { "type": "int" },
+      "syncing": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  },
+  "serverSyncTriggeredToast": "Remote library sync triggered",
+  "serverStorageTitle": "Server storage usage",
+  "serverStorageAction": "Storage",
+  "serverStorageTotal": "{size} total · {files} files",
+  "@serverStorageTotal": {
+    "placeholders": {
+      "size": { "type": "String" },
+      "files": { "type": "int" }
+    }
+  },
+  "serverStorageRefresh": "Rescan",
+  "bulkUploadAction": "Archive",
+  "bulkUploadProgressTitle": "Uploading to server",
+  "bulkUploadProgressBody": "Processed {done} / {total} items",
+  "@bulkUploadProgressBody": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "bulkUploadDoneToast": "Archive upload complete: {succeeded} succeeded, {failed} failed",
+  "@bulkUploadDoneToast": {
+    "placeholders": {
+      "succeeded": { "type": "int" },
+      "failed": { "type": "int" }
+    }
+  }
 }

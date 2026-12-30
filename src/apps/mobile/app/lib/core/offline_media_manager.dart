@@ -482,6 +482,12 @@ class OfflineCachedNodeClient extends BakabaseNodeClient {
   bool get supportsCollectionMembershipEdit => false;
 
   @override
+  bool get supportsCollectionEdit => false;
+
+  @override
+  bool get supportsSavedSearchEdit => false;
+
+  @override
   bool get supportsPreferenceEngine => false;
 
   @override
@@ -489,6 +495,12 @@ class OfflineCachedNodeClient extends BakabaseNodeClient {
 
   @override
   bool get supportsReEnhance => false;
+
+  @override
+  bool get supportsRemoteSync => false;
+
+  @override
+  bool get supportsStorageUsage => false;
 
   @override
   String? get webUiBaseUrl => null;
@@ -563,6 +575,22 @@ class OfflineCachedNodeClient extends BakabaseNodeClient {
 
   @override
   Future<List<SavedSearchItem>> savedSearches() async => const [];
+
+  @override
+  Future<SavedSearchItem?> saveNewSearch({
+    required Map<String, dynamic> search,
+    required String name,
+    String? color,
+  }) async => null;
+
+  @override
+  Future<void> renameSavedSearch(String id, String name) async {}
+
+  @override
+  Future<void> recolorSavedSearch(String id, String? color) async {}
+
+  @override
+  Future<void> deleteSavedSearch(String id) async {}
 
   @override
   Future<SearchResult> search({
@@ -660,6 +688,12 @@ class OfflineCachedNodeClient extends BakabaseNodeClient {
   Future<void> addPlaylist(String name, {List<int> resourceIds = const []}) async {}
 
   @override
+  Future<void> renamePlaylist(int id, String name) async {}
+
+  @override
+  Future<void> updatePlaylistItems(int id, List<PlaylistItemModel> items) async {}
+
+  @override
   Future<void> addResourceToPlaylist(int playlistId, int resourceId) async {}
 
   @override
@@ -676,6 +710,24 @@ class OfflineCachedNodeClient extends BakabaseNodeClient {
   Future<List<ResourceCollectionItem>> collections() async => const [];
 
   @override
+  Future<void> createCollection({
+    required String name,
+    String? description,
+    String? color,
+  }) async {}
+
+  @override
+  Future<void> updateCollection(
+    int id, {
+    required String name,
+    String? description,
+    String? color,
+  }) async {}
+
+  @override
+  Future<void> deleteCollection(int id) async {}
+
+  @override
   Future<Set<int>> collectionIdsForResource(int resourceId) async => const {};
 
   @override
@@ -685,6 +737,13 @@ class OfflineCachedNodeClient extends BakabaseNodeClient {
   Future<void> removeResourceFromCollection(
     int collectionId,
     int resourceId,
+  ) async {}
+
+  @override
+  Future<void> setCollectionMemberIgnored(
+    int collectionId,
+    int resourceId,
+    bool ignored,
   ) async {}
 
   @override
@@ -751,6 +810,20 @@ class OfflineCachedNodeClient extends BakabaseNodeClient {
 
   @override
   Future<void> revokePreferenceFeedback(int resourceId) async {}
+
+  @override
+  Future<PathMarkSyncStatusModel?> pathMarkSyncStatus() async => null;
+
+  @override
+  Future<void> startPathMarkSyncAll() async {}
+
+  @override
+  Future<void> forceResyncAllPathMarks() async {}
+
+  @override
+  Future<AppStorageUsageModel?> appStorageUsage({
+    bool forceRefresh = false,
+  }) async => null;
 }
 
 final offlineMediaProvider =
