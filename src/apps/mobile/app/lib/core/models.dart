@@ -897,17 +897,38 @@ class PropertyDefinition {
 }
 
 class PlaylistItemModel {
-  const PlaylistItemModel({required this.type, this.resourceId, this.file});
+  const PlaylistItemModel({
+    required this.type,
+    this.resourceId,
+    this.file,
+    this.startTime,
+    this.endTime,
+  });
 
   final int type;
   final int? resourceId;
   final String? file;
+  final String? startTime;
+  final String? endTime;
+
+  bool matchesResource(int id) =>
+      resourceId == id && (file == null || file!.isEmpty);
+
+  Map<String, dynamic> toJson() => {
+    'type': type,
+    if (resourceId != null) 'resourceId': resourceId,
+    if (file != null) 'file': file,
+    if (startTime != null) 'startTime': startTime,
+    if (endTime != null) 'endTime': endTime,
+  };
 
   static PlaylistItemModel fromJson(Map<String, dynamic> json) =>
       PlaylistItemModel(
         type: (json['type'] as num?)?.toInt() ?? 1,
         resourceId: (json['resourceId'] as num?)?.toInt(),
         file: json['file'] as String?,
+        startTime: json['startTime'] as String?,
+        endTime: json['endTime'] as String?,
       );
 }
 
@@ -923,6 +944,9 @@ class PlaylistSummary {
   final String name;
   final List<PlaylistItemModel> items;
   final int order;
+
+  bool containsResource(int resourceId) =>
+      items.any((item) => item.matchesResource(resourceId));
 
   static PlaylistSummary fromJson(Map<String, dynamic> json) => PlaylistSummary(
         id: (json['id'] as num).toInt(),

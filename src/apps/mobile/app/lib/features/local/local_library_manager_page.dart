@@ -7,6 +7,7 @@ import '../../core/active_node.dart';
 import '../../core/device_name.dart';
 import '../../core/generated/server_constants.dart';
 import '../../core/models.dart';
+import '../../core/native_platform.dart';
 import '../../design/baka_tokens.dart';
 import '../../design/baka_widgets.dart';
 import '../../l10n/app_localizations.dart';
@@ -29,7 +30,8 @@ class LocalLibraryManagerPage extends ConsumerStatefulWidget {
 }
 
 class _LocalLibraryManagerPageState
-    extends ConsumerState<LocalLibraryManagerPage> {
+    extends ConsumerState<LocalLibraryManagerPage>
+    with WidgetsBindingObserver {
   static const _presetColors = [
     '#BC9BFF',
     '#BAF600',
@@ -43,13 +45,50 @@ class _LocalLibraryManagerPageState
   List<MediaLibrary> _libraries = const [];
   List<LocalPathMark> _pathMarks = const [];
   List<PropertyDefinition> _properties = const [];
+  StoragePermissionStatus _storagePermission =
+      StoragePermissionStatus.notRequired;
   bool _loading = true;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+    _refreshStoragePermission();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshStoragePermission();
+    }
+  }
+
+  Future<void> _refreshStoragePermission() async {
+    final status = await NativePlatformBridge.instance.checkStoragePermission();
+    if (mounted && status != _storagePermission) {
+      setState(() => _storagePermission = status);
+    }
+  }
+
+  Future<void> _requestStoragePermission() async {
+    final l10n = AppLocalizations.of(context)!;
+    final status =
+        await NativePlatformBridge.instance.requestStoragePermission();
+    if (!mounted) return;
+    setState(() => _storagePermission = status);
+    if (status == StoragePermissionStatus.granted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.localStoragePermissionGranted)),
+      );
+    }
   }
 
   Future<LocalLibraryDatabase> _db() => ref.read(localDatabaseProvider.future);
@@ -394,9 +433,7 @@ class _LocalLibraryManagerPageState
     setState(() => _busy = false);
     await _load();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.localScanDone(scan.added, scan.updated))),
-      );
+      _showScanResultSnack(l10n, scan.added, scan.updated);
     }
   }
 
@@ -410,10 +447,30 @@ class _LocalLibraryManagerPageState
     setState(() => _busy = false);
     await _load();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.localScanDone(scan.added, scan.updated))),
-      );
+      _showScanResultSnack(l10n, scan.added, scan.updated);
     }
+  }
+
+  void _showScanResultSnack(AppLocalizations l10n, int added, int updated) {
+    final needsPermHint =
+        added == 0 &&
+        updated == 0 &&
+        _storagePermission == StoragePermissionStatus.denied;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          needsPermHint
+              ? l10n.localScanPermissionHint
+              : l10n.localScanDone(added, updated),
+        ),
+        action: needsPermHint
+            ? SnackBarAction(
+                label: l10n.localStoragePermissionAction,
+                onPressed: _requestStoragePermission,
+              )
+            : null,
+      ),
+    );
   }
 
   Future<void> _createProperty() async {
@@ -585,6 +642,63 @@ class _LocalLibraryManagerPageState
                         IconButton(
                           icon: Icon(LucideIcons.pencil, size: 17, color: t.muted),
                           onPressed: _renameDevice,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
+                // Android 11-15 All-Files storage permission banner
+                if (_storagePermission == StoragePermissionStatus.denied) ...[
+                  BakaSurface(
+                    borderColor: t.warning,
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              LucideIcons.folderLock,
+                              size: 19,
+                              color: t.warning,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    l10n.localStoragePermissionTitle,
+                                    style: TextStyle(
+                                      color: t.ink,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    l10n.localStoragePermissionBody,
+                                    style: TextStyle(
+                                      color: t.muted,
+                                      fontSize: 12.5,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        BakaButton(
+                          label: l10n.localStoragePermissionAction,
+                          icon: LucideIcons.shieldCheck,
+                          size: BakaButtonSize.sm,
+                          expanded: true,
+                          onPressed: _requestStoragePermission,
                         ),
                       ],
                     ),

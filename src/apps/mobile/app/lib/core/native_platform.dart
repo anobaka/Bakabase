@@ -1,0 +1,419 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+/// Android local file-access status for on-device PathMark folder scanning.
+enum StoragePermissionStatus { granted, denied, notRequired }
+
+/// Metadata & transport state published to Android's Foreground Audio Service
+/// and MediaSession for lock-screen / notification / headset controls.
+class AudioSessionState {
+  const AudioSessionState({
+    required this.title,
+    required this.subtitle,
+    required this.playing,
+    required this.positionMs,
+    required this.durationMs,
+    this.hasPrev = false,
+    this.hasNext = false,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool playing;
+  final int positionMs;
+  final int durationMs;
+  final bool hasPrev;
+  final bool hasNext;
+
+  Map<String, dynamic> toMap() => {
+    'title': title,
+    'subtitle': subtitle,
+    'playing': playing,
+    'positionMs': positionMs,
+    'durationMs': durationMs,
+    'hasPrev': hasPrev,
+    'hasNext': hasNext,
+  };
+}
+
+enum AudioRemoteAction { play, pause, next, previous, stop, seek }
+
+class AudioRemoteCommand {
+  const AudioRemoteCommand(this.action, {this.positionMs});
+
+  final AudioRemoteAction action;
+  final int? positionMs;
+
+  static AudioRemoteCommand? fromMap(Map<dynamic, dynamic> map) {
+    final raw = map['action']?.toString();
+    final pos = (map['positionMs'] as num?)?.toInt();
+    return switch (raw) {
+      'play' => const AudioRemoteCommand(AudioRemoteAction.play),
+      'pause' => const AudioRemoteCommand(AudioRemoteAction.pause),
+      'next' => const AudioRemoteCommand(AudioRemoteAction.next),
+      'previous' => const AudioRemoteCommand(AudioRemoteAction.previous),
+      'stop' => const AudioRemoteCommand(AudioRemoteAction.stop),
+      'seek' => AudioRemoteCommand(AudioRemoteAction.seek, positionMs: pos),
+      _ => null,
+    };
+  }
+}
+
+/// Pure helper to pull clean HTTP(S) URLs out of noisy Android Share Sheet text
+/// (e.g., Chrome/X/Pixiv/Bilibili shares containing titles and trailing
+/// Chinese/English punctuation).
+List<String> extractSharedUrls(String rawText) {
+  final matches = RegExp(
+    r'https?://[^\s<>"\u3000]+',
+    caseSensitive: false,
+  ).allMatches(rawText);
+
+  final seen = <String>{};
+  final urls = <String>[];
+  const trailingJunk = '.,;:!?)]}》」』】）”。，；！？\'"';
+
+  for (final match in matches) {
+    var candidate = match.group(0) ?? '';
+    while (candidate.isNotEmpty &&
+        trailingJunk.contains(candidate[candidate.length - 1])) {
+      // Keep balanced closing parens/brackets inside URLs (e.g. Wikipedia).
+      final last = candidate[candidate.length - 1];
+      if (last == ')' &&
+          '('.allMatches(candidate).length >=
+              ')'.allMatches(candidate).length) {
+        break;
+      }
+      if (last == ']' &&
+          '['.allMatches(candidate).length >=
+              ']'.allMatches(candidate).length) {
+        break;
+      }
+      candidate = candidate.substring(0, candidate.length - 1);
+    }
+    final uri = Uri.tryParse(candidate);
+    if (uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty &&
+        seen.add(candidate)) {
+      urls.add(candidate);
+    }
+  }
+  return urls;
+}
+
+/// Pure gesture math for mobile video playback (brightness, volume, seek).
+class PlayerGestureMath {
+  static double applyVerticalDelta({
+    required double startValue,
+    required double totalDy,
+    required double surfaceHeight,
+    double min = 0.0,
+    double max = 1.0,
+  }) {
+    final effectiveHeight = (surfaceHeight * 0.65).clamp(120.0, 1200.0);
+    // Dragging upward (negative dy) increases brightness/volume.
+    final delta = -totalDy / effectiveHeight;
+    return (startValue + delta).clamp(min, max);
+  }
+
+  static Duration computeSeekTarget({
+    required Duration startPosition,
+    required Duration duration,
+    required double totalDx,
+    required double surfaceWidth,
+  }) {
+    final effectiveWidth = surfaceWidth.clamp(200.0, 1600.0);
+    // A full-width swipe covers up to 180s (or half the clip if shorter,
+    // floor 60s for comfortable fine seeking).
+    final maxSpanSec = duration.inSeconds > 0
+        ? (duration.inSeconds * 0.5).clamp(30.0, 180.0)
+        : 90.0;
+    final deltaSec = (totalDx / effectiveWidth) * maxSpanSec;
+    final rawMs = startPosition.inMilliseconds + (deltaSec * 1000).round();
+    final maxMs = duration.inMilliseconds > 0
+        ? duration.inMilliseconds
+        : (startPosition.inMilliseconds + 180000);
+    return Duration(milliseconds: rawMs.clamp(0, maxMs));
+  }
+
+  static String formatSignedDelta(Duration delta) {
+    final sign = delta.isNegative ? '-' : '+';
+    final absSec = delta.inSeconds.abs();
+    final m = absSec ~/ 60;
+    final s = absSec % 60;
+    return '$sign${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+}
+
+/// Abstraction over platform-native Android/iOS capabilities so every feature
+/// degrades safely on non-mobile targets and can be unit-tested cleanly.
+abstract class NativePlatformBridge {
+  static NativePlatformBridge instance = MethodChannelNativePlatformBridge();
+
+  bool get isAndroid;
+
+  Future<void> setWakelock(bool enabled);
+  Future<double?> getBrightness();
+  Future<void> setBrightness(double value);
+  Future<void> resetBrightness();
+  Future<double?> getVolume();
+  Future<void> setVolume(double value);
+
+  Future<StoragePermissionStatus> checkStoragePermission();
+  Future<StoragePermissionStatus> requestStoragePermission();
+  Future<void> openAllFilesAccessSettings();
+
+  Future<String?> getInitialSharedText();
+  Stream<String> get sharedTextStream;
+
+  Future<bool> canInstallPackages();
+  Future<void> openInstallPermissionSettings();
+  Future<bool> installApk(String filePath);
+
+  Future<void> updateAudioSession(AudioSessionState state);
+  Future<void> stopAudioSession();
+  Stream<AudioRemoteCommand> get audioRemoteCommands;
+}
+
+class MethodChannelNativePlatformBridge implements NativePlatformBridge {
+  MethodChannelNativePlatformBridge() {
+    _audioChannel.setMethodCallHandler(_handleAudioCall);
+  }
+
+  static const _platformChannel = MethodChannel('com.bakabase.mobile/platform');
+  static const _shareEventChannel = EventChannel(
+    'com.bakabase.mobile/share_events',
+  );
+  static const _audioChannel = MethodChannel(
+    'com.bakabase.mobile/audio_session',
+  );
+
+  final StreamController<AudioRemoteCommand> _audioCommandsCtrl =
+      StreamController<AudioRemoteCommand>.broadcast();
+  Stream<String>? _cachedShareStream;
+
+  @override
+  bool get isAndroid {
+    try {
+      return Platform.isAndroid;
+    } on Object {
+      return false;
+    }
+  }
+
+  bool get _isMobile {
+    try {
+      return Platform.isAndroid || Platform.isIOS;
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<dynamic> _handleAudioCall(MethodCall call) async {
+    if (call.method == 'onAction' && call.arguments is Map) {
+      final cmd = AudioRemoteCommand.fromMap(
+        call.arguments as Map<dynamic, dynamic>,
+      );
+      if (cmd != null) {
+        _audioCommandsCtrl.add(cmd);
+      }
+    }
+  }
+
+  @override
+  Future<void> setWakelock(bool enabled) async {
+    if (!_isMobile) return;
+    try {
+      await _platformChannel.invokeMethod<void>('setWakelock', {
+        'enabled': enabled,
+      });
+    } on Object {
+      // Ignore on unsupported hosts / unit test bindings.
+    }
+  }
+
+  @override
+  Future<double?> getBrightness() async {
+    if (!_isMobile) return null;
+    try {
+      final value = await _platformChannel.invokeMethod<num>('getBrightness');
+      return value?.toDouble().clamp(0.0, 1.0);
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setBrightness(double value) async {
+    if (!_isMobile) return;
+    try {
+      await _platformChannel.invokeMethod<void>('setBrightness', {
+        'value': value.clamp(0.01, 1.0),
+      });
+    } on Object {
+      // Ignore.
+    }
+  }
+
+  @override
+  Future<void> resetBrightness() async {
+    if (!_isMobile) return;
+    try {
+      await _platformChannel.invokeMethod<void>('resetBrightness');
+    } on Object {
+      // Ignore.
+    }
+  }
+
+  @override
+  Future<double?> getVolume() async {
+    if (!isAndroid) return null;
+    try {
+      final value = await _platformChannel.invokeMethod<num>('getVolume');
+      return value?.toDouble().clamp(0.0, 1.0);
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setVolume(double value) async {
+    if (!isAndroid) return;
+    try {
+      await _platformChannel.invokeMethod<void>('setVolume', {
+        'value': value.clamp(0.0, 1.0),
+      });
+    } on Object {
+      // Ignore.
+    }
+  }
+
+  static StoragePermissionStatus _parsePermissionStatus(String? raw) =>
+      switch (raw) {
+        'granted' => StoragePermissionStatus.granted,
+        'denied' => StoragePermissionStatus.denied,
+        _ => StoragePermissionStatus.notRequired,
+      };
+
+  @override
+  Future<StoragePermissionStatus> checkStoragePermission() async {
+    if (!isAndroid) return StoragePermissionStatus.notRequired;
+    try {
+      final raw = await _platformChannel.invokeMethod<String>(
+        'checkStoragePermission',
+      );
+      return _parsePermissionStatus(raw);
+    } on Object {
+      return StoragePermissionStatus.notRequired;
+    }
+  }
+
+  @override
+  Future<StoragePermissionStatus> requestStoragePermission() async {
+    if (!isAndroid) return StoragePermissionStatus.notRequired;
+    try {
+      final raw = await _platformChannel.invokeMethod<String>(
+        'requestStoragePermission',
+      );
+      return _parsePermissionStatus(raw);
+    } on Object {
+      return StoragePermissionStatus.notRequired;
+    }
+  }
+
+  @override
+  Future<void> openAllFilesAccessSettings() async {
+    if (!isAndroid) return;
+    try {
+      await _platformChannel.invokeMethod<void>('openAllFilesAccessSettings');
+    } on Object {
+      // Ignore.
+    }
+  }
+
+  @override
+  Future<String?> getInitialSharedText() async {
+    if (!isAndroid) return null;
+    try {
+      final raw = await _platformChannel.invokeMethod<String>(
+        'getInitialSharedText',
+      );
+      return raw?.trim().isNotEmpty == true ? raw!.trim() : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Stream<String> get sharedTextStream {
+    if (!isAndroid) return const Stream<String>.empty();
+    _cachedShareStream ??= _shareEventChannel
+        .receiveBroadcastStream()
+        .where((event) => event is String && event.trim().isNotEmpty)
+        .map((event) => (event as String).trim())
+        .handleError((_) {});
+    return _cachedShareStream!;
+  }
+
+  @override
+  Future<bool> canInstallPackages() async {
+    if (!isAndroid) return false;
+    try {
+      return await _platformChannel.invokeMethod<bool>('canInstallPackages') ??
+          false;
+    } on Object {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> openInstallPermissionSettings() async {
+    if (!isAndroid) return;
+    try {
+      await _platformChannel.invokeMethod<void>(
+        'openInstallPermissionSettings',
+      );
+    } on Object {
+      // Ignore.
+    }
+  }
+
+  @override
+  Future<bool> installApk(String filePath) async {
+    if (!isAndroid) return false;
+    try {
+      return await _platformChannel.invokeMethod<bool>('installApk', {
+            'filePath': filePath,
+          }) ??
+          false;
+    } on Object {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> updateAudioSession(AudioSessionState state) async {
+    if (!isAndroid) return;
+    try {
+      await _audioChannel.invokeMethod<void>('startOrUpdate', state.toMap());
+    } on Object {
+      // Ignore on unsupported hosts.
+    }
+  }
+
+  @override
+  Future<void> stopAudioSession() async {
+    if (!isAndroid) return;
+    try {
+      await _audioChannel.invokeMethod<void>('stop');
+    } on Object {
+      // Ignore.
+    }
+  }
+
+  @override
+  Stream<AudioRemoteCommand> get audioRemoteCommands =>
+      _audioCommandsCtrl.stream;
+}

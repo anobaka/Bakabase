@@ -1660,9 +1660,43 @@ class LocalLibraryDatabase {
     if (rows.isEmpty) return;
     final list = (jsonDecode(rows.first['items_json'] as String? ?? '[]')
             as List<dynamic>)
-        .cast<Map<String, dynamic>>()
+        .whereType<Map<String, dynamic>>()
         .toList();
+    final exists = list.any(
+      (item) =>
+          (item['resourceId'] as num?)?.toInt() == resourceId &&
+          ((item['file'] as String?)?.isEmpty ?? true),
+    );
+    if (exists) return;
     list.add({'type': 1, 'resourceId': resourceId});
+    await _db.update(
+      'playlists',
+      {'items_json': jsonEncode(list)},
+      where: 'id = ?',
+      whereArgs: [playlistId],
+    );
+  }
+
+  Future<void> removeResourceFromPlaylist(
+    int playlistId,
+    int resourceId,
+  ) async {
+    final rows = await _db.query(
+      'playlists',
+      where: 'id = ?',
+      whereArgs: [playlistId],
+    );
+    if (rows.isEmpty) return;
+    final list = (jsonDecode(rows.first['items_json'] as String? ?? '[]')
+            as List<dynamic>)
+        .whereType<Map<String, dynamic>>()
+        .where(
+          (item) => !(
+            (item['resourceId'] as num?)?.toInt() == resourceId &&
+            ((item['file'] as String?)?.isEmpty ?? true)
+          ),
+        )
+        .toList();
     await _db.update(
       'playlists',
       {'items_json': jsonEncode(list)},
@@ -1778,6 +1812,30 @@ class LocalLibraryDatabase {
       );
     }
     await _bumpCatalogRevision();
+  }
+
+  Future<void> removeCollectionMembers(
+    int collectionId,
+    List<int> resourceIds,
+  ) async {
+    if (resourceIds.isEmpty) return;
+    final placeholders = List.filled(resourceIds.length, '?').join(',');
+    await _db.delete(
+      'collection_members',
+      where: 'collection_id = ? AND resource_id IN ($placeholders)',
+      whereArgs: [collectionId, ...resourceIds],
+    );
+    await _bumpCatalogRevision();
+  }
+
+  Future<Set<int>> getCollectionIdsForResource(int resourceId) async {
+    final rows = await _db.query(
+      'collection_members',
+      columns: ['collection_id'],
+      where: 'resource_id = ? AND is_ignored = 0',
+      whereArgs: [resourceId],
+    );
+    return rows.map((r) => (r['collection_id'] as num).toInt()).toSet();
   }
 
   Future<CollectionMemberPageModel> getCollectionMembers(

@@ -985,4 +985,165 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appUpdateViewReleaseNotes => '查看发布页';
+
+  @override
+  String get playerFullscreen => '全屏';
+
+  @override
+  String get playerExitFullscreen => '退出全屏';
+
+  @override
+  String get playerRotateScreen => '旋转屏幕';
+
+  @override
+  String get playerLockControls => '锁定屏幕';
+
+  @override
+  String get playerUnlockControls => '点击解锁';
+
+  @override
+  String get playerLockedHint => '已锁定防误触';
+
+  @override
+  String get playerBrightness => '亮度';
+
+  @override
+  String get playerVolume => '音量';
+
+  @override
+  String playerBoostSpeed(String rate) {
+    return '倍速快进 ${rate}x';
+  }
+
+  @override
+  String get playerBackgroundAudioBadge => '支持后台播放与锁屏控制';
+
+  @override
+  String get localStoragePermissionTitle => '需要本地文件访问权限';
+
+  @override
+  String get localStoragePermissionBody =>
+      '扫描手机目录（含漫画压缩包、视频与字幕）需要开启「所有文件访问」权限。';
+
+  @override
+  String get localStoragePermissionAction => '立即授权';
+
+  @override
+  String get localStoragePermissionGranted => '已开启本地文件访问权限';
+
+  @override
+  String get localScanPermissionHint =>
+      '未发现新文件。若目录在 Android 11+ 系统受限路径下，请先开启「所有文件访问」权限。';
+
+  @override
+  String get addToPlaylistAction => '加入片单';
+
+  @override
+  String get managePlaylistsTitle => '片单与合集';
+
+  @override
+  String get managePlaylistsEmpty => '还没有片单，点下方按钮新建一个吧。';
+
+  @override
+  String get createAndAddPlaylistAction => '新建片单并加入';
+
+  @override
+  String addedToPlaylistToast(String name) {
+    return '已加入「$name」';
+  }
+
+  @override
+  String removedFromPlaylistToast(String name) {
+    return '已从「$name」移出';
+  }
+
+  @override
+  String get manageCollectionsSection => '本地合集';
+
+  @override
+  String addedToCollectionToast(String name) {
+    return '已加入合集「$name」';
+  }
+
+  @override
+  String removedFromCollectionToast(String name) {
+    return '已从合集「$name」移出';
+  }
+
+  @override
+  String get shareReceiveTitle => '推送到远程获取';
+
+  @override
+  String get shareReceiveSubtitle => '已识别到系统分享的链接，可直接提交到已连接的 Bakabase 服务端下载整理。';
+
+  @override
+  String get shareReceiveUrlLabel => '分享链接';
+
+  @override
+  String shareReceiveTargetServer(String server) {
+    return '目标服务端：$server';
+  }
+
+  @override
+  String get shareReceiveSubmit => '立即推送';
+
+  @override
+  String get shareReceiveDisconnected => '尚未连接到服务端。请先连接电脑/NAS，连接成功后将自动弹出此任务。';
+
+  @override
+  String get shareReceiveConnectAction => '去连接服务端';
+
+  @override
+  String get shareReceiveNoUrl => '分享文本中未自动识别出链接，你可以手动编辑后再提交。';
+
+  @override
+  String get serverEndpointsTitle => '多地址自动切换';
+
+  @override
+  String get serverEndpointsHint =>
+      '为同一台服务端配置局域网与公网/VPN 地址。优先直连局域网，外出自动切换备用地址。';
+
+  @override
+  String get serverEndpointsPrimary => '当前主地址';
+
+  @override
+  String serverEndpointsBackupCount(int count) {
+    return '含 $count 个备用地址';
+  }
+
+  @override
+  String get serverEndpointsAddLabel => '添加备用地址（如 https://home.example.com）';
+
+  @override
+  String get serverEndpointsAddAction => '添加';
+
+  @override
+  String get serverEndpointsEmpty => '暂未配置备用地址';
+
+  @override
+  String get serverEndpointsManageAction => '多地址';
+
+  @override
+  String get serverEndpointsSaved => '已更新服务端访问地址';
+
+  @override
+  String appUpdateDownloading(int percent) {
+    return '正在下载安装包… $percent%';
+  }
+
+  @override
+  String get appUpdateDownloadFailed => '安装包下载失败，请重试或切换备用线路。';
+
+  @override
+  String get appUpdateInstallNow => '立即安装';
+
+  @override
+  String get appUpdateNeedInstallPermission =>
+      '请在系统设置中允许 Bakabase 安装更新包，返回后点击「立即安装」。';
+
+  @override
+  String get appUpdateOpenInstallSettings => '开启安装权限';
+
+  @override
+  String get appUpdateOpenInBrowser => '浏览器下载';
 }

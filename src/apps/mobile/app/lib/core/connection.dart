@@ -81,6 +81,37 @@ class ConnectionFailed extends ServerConnectionState {
   final RemoteAccessDenial? denial;
 }
 
+typedef ApiClientFactory =
+    BakabaseApiClient Function(
+      String baseUrl, {
+      DeviceCredentials? credentials,
+      Duration clockOffset,
+      String? accessSessionCookie,
+      void Function(RemoteAccessDenial denial)? onDenied,
+      Duration connectTimeout,
+    });
+
+BakabaseApiClient _defaultApiClientFactory(
+  String baseUrl, {
+  DeviceCredentials? credentials,
+  Duration clockOffset = Duration.zero,
+  String? accessSessionCookie,
+  void Function(RemoteAccessDenial denial)? onDenied,
+  Duration connectTimeout = const Duration(seconds: 6),
+}) => BakabaseApiClient(
+  baseUrl,
+  credentials: credentials,
+  clockOffset: clockOffset,
+  accessSessionCookie: accessSessionCookie,
+  onDenied: onDenied,
+  connectTimeout: connectTimeout,
+);
+
+/// Overrideable API client builder for testing failover without live sockets.
+final apiClientFactoryProvider = Provider<ApiClientFactory>(
+  (_) => _defaultApiClientFactory,
+);
+
 class ConnectionController extends Notifier<ServerConnectionState> {
   final ServerProfileStore _profiles = ServerProfileStore();
   final CredentialStore _credentials = CredentialStore();
@@ -88,6 +119,23 @@ class ConnectionController extends Notifier<ServerConnectionState> {
   int _recoveryAttempts = 0;
 
   static const int _maxRecoveryAttempts = 2;
+  static const Duration _lanProbeTimeout = Duration(milliseconds: 2200);
+
+  BakabaseApiClient _createClient(
+    String baseUrl, {
+    DeviceCredentials? credentials,
+    Duration clockOffset = Duration.zero,
+    String? accessSessionCookie,
+    void Function(RemoteAccessDenial denial)? onDenied,
+    Duration connectTimeout = const Duration(seconds: 6),
+  }) => ref.read(apiClientFactoryProvider)(
+    baseUrl,
+    credentials: credentials,
+    clockOffset: clockOffset,
+    accessSessionCookie: accessSessionCookie,
+    onDenied: onDenied,
+    connectTimeout: connectTimeout,
+  );
 
   @override
   ServerConnectionState build() => const Disconnected();
@@ -138,7 +186,83 @@ class ConnectionController extends Notifier<ServerConnectionState> {
     if (state is! Disconnected) return;
     final profiles = await _profiles.load();
     if (profiles.isEmpty || state is! Disconnected) return;
-    await connect(profiles.first.baseUrl);
+    await connectProfile(profiles.first, userInitiated: false);
+  }
+
+  /// Connects to a remembered [ServerProfile], trying its LAN endpoint(s)
+  /// first with a short timeout and automatically failing over to configured
+  /// public/VPN fallback addresses when away from home.
+  Future<void> connectProfile(
+    ServerProfile profile, {
+    bool userInitiated = true,
+  }) async {
+    final candidates = profile.failoverOrder;
+    if (candidates.length <= 1) {
+      await connect(profile.baseUrl, userInitiated: userInitiated);
+      return;
+    }
+
+    suspendAnalytics();
+    if (userInitiated) {
+      _recoveryAttempts = 0;
+    }
+
+    ApiException? lastError;
+    String lastUrl = candidates.first;
+
+    for (var i = 0; i < candidates.length; i++) {
+      final candidate = candidates[i];
+      lastUrl = candidate;
+      state = Connecting(candidate);
+
+      final isLast = i == candidates.length - 1;
+      final timeout = !isLast && ServerProfile.isLikelyLanUrl(candidate)
+          ? _lanProbeTimeout
+          : const Duration(seconds: 6);
+      final sentAt = DateTime.now().toUtc();
+      ServerInfo info;
+      try {
+        info = await _createClient(
+          candidate,
+          connectTimeout: timeout,
+        ).serverInfo();
+      } on ApiException catch (e) {
+        lastError = e;
+        continue;
+      }
+
+      // Guard against another server reusing an old LAN IP.
+      if (info.id != profile.id) {
+        lastError = ApiException(
+          'Reached a different server (${info.name}) at $candidate.',
+        );
+        continue;
+      }
+
+      await _finishConnect(
+        normalized: candidate,
+        info: info,
+        sentAt: sentAt,
+      );
+      return;
+    }
+
+    state = ConnectionFailed(
+      lastUrl,
+      ConnectionFailureKind.network,
+      lastError?.message ?? 'Could not reach any configured address.',
+      denial: lastError?.denial,
+    );
+  }
+
+  /// Updates the fallback addresses for a remembered server and refreshes
+  /// [serverProfilesProvider].
+  Future<void> updateProfileAlternateUrls(
+    String serverId,
+    List<String> alternateUrls,
+  ) async {
+    await _profiles.setAlternateUrls(serverId, alternateUrls);
+    ref.read(serverProfilesRevisionProvider.notifier).state++;
   }
 
   /// Connects and immediately pairs using a scanned/pasted QR URI payload.
@@ -231,7 +355,7 @@ class ConnectionController extends Notifier<ServerConnectionState> {
     final sentAt = DateTime.now().toUtc();
     final ServerInfo info;
     try {
-      info = await BakabaseApiClient(normalized).serverInfo();
+      info = await _createClient(normalized).serverInfo();
     } on ApiException catch (e) {
       state = ConnectionFailed(
         normalized,
@@ -242,6 +366,20 @@ class ConnectionController extends Notifier<ServerConnectionState> {
       return;
     }
 
+    await _finishConnect(
+      normalized: normalized,
+      info: info,
+      sentAt: sentAt,
+      accessSessionCookie: accessSessionCookie,
+    );
+  }
+
+  Future<void> _finishConnect({
+    required String normalized,
+    required ServerInfo info,
+    required DateTime sentAt,
+    String? accessSessionCookie,
+  }) async {
     if (info.protocolVersion > maxSupportedProtocol) {
       state = ConnectionFailed(
         normalized,
@@ -271,8 +409,9 @@ class ConnectionController extends Notifier<ServerConnectionState> {
         paired: credentials != null,
       ),
     );
+    ref.read(serverProfilesRevisionProvider.notifier).state++;
 
-    final api = BakabaseApiClient(
+    final api = _createClient(
       normalized,
       credentials: credentials,
       clockOffset: offset,
@@ -491,7 +630,10 @@ final connectionProvider =
       ConnectionController.new,
     );
 
+final serverProfilesRevisionProvider = StateProvider<int>((_) => 0);
+
 final serverProfilesProvider = FutureProvider<List<ServerProfile>>((ref) {
   ref.watch(connectionProvider);
+  ref.watch(serverProfilesRevisionProvider);
   return ServerProfileStore().load();
 });

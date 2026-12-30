@@ -14,6 +14,7 @@ import '../../discovery/discovered_server.dart';
 import '../../discovery/discovery_service.dart';
 import '../../l10n/app_localizations.dart';
 import 'qr_scanner_page.dart';
+import 'server_endpoints_sheet.dart';
 import 'usage_data_page.dart';
 
 /// Server picker & QR pairing screen. Can be pushed as a route from anywhere
@@ -63,6 +64,18 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
     final withScheme = trimmed.contains('://') ? trimmed : 'http://$trimmed';
     final normalized = withScheme.replaceFirst(RegExp(r'/+$'), '');
     await ref.read(connectionProvider.notifier).connect(normalized);
+    if (!mounted) return;
+    final current = ref.read(connectionProvider);
+    if (widget.popOnConnect &&
+        (current is Connected ||
+            current is NeedsPairing ||
+            current is NeedsPassword)) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _connectProfile(ServerProfile profile) async {
+    await ref.read(connectionProvider.notifier).connectProfile(profile);
     if (!mounted) return;
     final current = ref.read(connectionProvider);
     if (widget.popOnConnect &&
@@ -293,7 +306,7 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
                 children: [
                   for (final profile in list) ...[
                     BakaSurface(
-                      onTap: connecting ? null : () => _connect(profile.baseUrl),
+                      onTap: connecting ? null : () => _connectProfile(profile),
                       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
                       child: Row(
                         children: [
@@ -332,7 +345,11 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  profile.baseUrl,
+                                  profile.alternateUrls.isEmpty
+                                      ? profile.baseUrl
+                                      : '${profile.baseUrl} · ${l10n.serverEndpointsBackupCount(profile.alternateUrls.length)}',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: t.muted,
                                     fontSize: 12,
@@ -340,6 +357,23 @@ class _ConnectPageState extends ConsumerState<ConnectPage> {
                                 ),
                               ],
                             ),
+                          ),
+                          IconButton(
+                            tooltip: l10n.serverEndpointsTitle,
+                            icon: Icon(
+                              LucideIcons.network,
+                              size: 17,
+                              color: profile.alternateUrls.isNotEmpty
+                                  ? t.violet
+                                  : t.muted,
+                            ),
+                            onPressed: connecting
+                                ? null
+                                : () => showServerEndpointsSheet(
+                                      context: context,
+                                      ref: ref,
+                                      profile: profile,
+                                    ),
                           ),
                           IconButton(
                             tooltip: l10n.forgetServer,

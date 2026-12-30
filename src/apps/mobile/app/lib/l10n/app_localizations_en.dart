@@ -1013,4 +1013,171 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appUpdateViewReleaseNotes => 'Release page';
+
+  @override
+  String get playerFullscreen => 'Fullscreen';
+
+  @override
+  String get playerExitFullscreen => 'Exit fullscreen';
+
+  @override
+  String get playerRotateScreen => 'Rotate screen';
+
+  @override
+  String get playerLockControls => 'Lock screen';
+
+  @override
+  String get playerUnlockControls => 'Tap to unlock';
+
+  @override
+  String get playerLockedHint => 'Touch controls locked';
+
+  @override
+  String get playerBrightness => 'Brightness';
+
+  @override
+  String get playerVolume => 'Volume';
+
+  @override
+  String playerBoostSpeed(String rate) {
+    return '${rate}x speed boost';
+  }
+
+  @override
+  String get playerBackgroundAudioBadge =>
+      'Background playback & lock-screen controls active';
+
+  @override
+  String get localStoragePermissionTitle => 'Storage access required';
+
+  @override
+  String get localStoragePermissionBody =>
+      'Grant All Files Access so Bakabase can scan local folders including CBZ/ZIP archives, videos, and subtitles.';
+
+  @override
+  String get localStoragePermissionAction => 'Grant access';
+
+  @override
+  String get localStoragePermissionGranted => 'Local storage access granted';
+
+  @override
+  String get localScanPermissionHint =>
+      'No new items found. On Android 11+, grant All Files Access to scan shared storage folders.';
+
+  @override
+  String get addToPlaylistAction => 'Playlists';
+
+  @override
+  String get managePlaylistsTitle => 'Playlists & Collections';
+
+  @override
+  String get managePlaylistsEmpty => 'No playlists yet. Create one below.';
+
+  @override
+  String get createAndAddPlaylistAction => 'New playlist & add';
+
+  @override
+  String addedToPlaylistToast(String name) {
+    return 'Added to \"$name\"';
+  }
+
+  @override
+  String removedFromPlaylistToast(String name) {
+    return 'Removed from \"$name\"';
+  }
+
+  @override
+  String get manageCollectionsSection => 'Local collections';
+
+  @override
+  String addedToCollectionToast(String name) {
+    return 'Added to collection \"$name\"';
+  }
+
+  @override
+  String removedFromCollectionToast(String name) {
+    return 'Removed from collection \"$name\"';
+  }
+
+  @override
+  String get shareReceiveTitle => 'Send to remote acquisition';
+
+  @override
+  String get shareReceiveSubtitle =>
+      'Detected a shared link. Submit it directly to your connected Bakabase server.';
+
+  @override
+  String get shareReceiveUrlLabel => 'Shared URL';
+
+  @override
+  String shareReceiveTargetServer(String server) {
+    return 'Target server: $server';
+  }
+
+  @override
+  String get shareReceiveSubmit => 'Send now';
+
+  @override
+  String get shareReceiveDisconnected =>
+      'Not connected to a server yet. Connect to your PC/NAS and this shared link will pop up automatically.';
+
+  @override
+  String get shareReceiveConnectAction => 'Connect server';
+
+  @override
+  String get shareReceiveNoUrl =>
+      'No valid URL was detected in the shared text. You can edit it below before submitting.';
+
+  @override
+  String get serverEndpointsTitle => 'Multi-address failover';
+
+  @override
+  String get serverEndpointsHint =>
+      'Configure LAN and public/VPN addresses for the same server. Bakabase prefers LAN at home and automatically fails over when away.';
+
+  @override
+  String get serverEndpointsPrimary => 'Primary address';
+
+  @override
+  String serverEndpointsBackupCount(int count) {
+    return '+$count fallback';
+  }
+
+  @override
+  String get serverEndpointsAddLabel =>
+      'Add fallback URL (e.g. https://home.example.com)';
+
+  @override
+  String get serverEndpointsAddAction => 'Add';
+
+  @override
+  String get serverEndpointsEmpty => 'No fallback addresses configured';
+
+  @override
+  String get serverEndpointsManageAction => 'Addresses';
+
+  @override
+  String get serverEndpointsSaved => 'Server addresses updated';
+
+  @override
+  String appUpdateDownloading(int percent) {
+    return 'Downloading update… $percent%';
+  }
+
+  @override
+  String get appUpdateDownloadFailed =>
+      'Download failed. Retry or use the mirror.';
+
+  @override
+  String get appUpdateInstallNow => 'Install now';
+
+  @override
+  String get appUpdateNeedInstallPermission =>
+      'Allow Bakabase to install updates in system settings, then return and tap Install now.';
+
+  @override
+  String get appUpdateOpenInstallSettings => 'Allow installs';
+
+  @override
+  String get appUpdateOpenInBrowser => 'Browser';
 }

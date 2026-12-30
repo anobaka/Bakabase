@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../core/generated/server_constants.dart';
 import '../../core/models.dart';
+import '../../core/native_platform.dart';
 import '../../core/node_client.dart';
 import '../../design/baka_media_image.dart';
 import '../../design/baka_tokens.dart';
@@ -14,8 +16,18 @@ import '../../design/baka_widgets.dart';
 import '../../l10n/app_localizations.dart';
 import '../../playback/playback_launcher.dart';
 
+enum _VideoGestureKind { none, brightness, volume, seek }
+
 /// In-app video & dedicated audio player backed by libmpv (`media_kit`).
-/// Works seamlessly for both remote HTTP streams and local offline files.
+///
+/// Video mode provides a mobile-native gesture & HUD layer (fullscreen,
+/// orientation toggle, screen wakelock, anti-accidental-touch lock, left/right
+/// brightness & volume swipes, horizontal scrub seek, double-tap ±10s, and
+/// long-press 2x speed boost).
+///
+/// Audio mode binds to the native Android Foreground Service + MediaSession
+/// (and iOS `UIBackgroundModes: audio`) for lock-screen, notification-shade,
+/// and headset transport controls.
 class PlayerPage extends StatefulWidget {
   const PlayerPage({
     super.key,
@@ -61,11 +73,37 @@ class _PlayerPageState extends State<PlayerPage> {
   Duration _duration = Duration.zero;
   bool _playing = false;
 
+  // Video HUD, fullscreen, lock & gesture states
+  bool _showControls = true;
+  bool _locked = false;
+  bool _showUnlockButton = false;
+  bool _isFullscreen = false;
+  bool _isLandscape = false;
+  bool _boosting = false;
+  Duration? _sliderPreviewPosition;
+
+  _VideoGestureKind _activeGesture = _VideoGestureKind.none;
+  double _gestureStartValue = 0.5;
+  double _gestureCurrentValue = 0.5;
+  double _gestureTotalDy = 0.0;
+  double _gestureTotalDx = 0.0;
+  Duration _seekStartPosition = Duration.zero;
+  Duration _seekTargetPosition = Duration.zero;
+  double _lastBrightness = 0.5;
+  double _lastVolume = 0.5;
+  double? _lastDoubleTapDx;
+  String? _tapFeedbackBadge;
+
+  Timer? _hideControlsTimer;
+  Timer? _hideUnlockTimer;
+  Timer? _tapFeedbackTimer;
+
   StreamSubscription<Duration>? _posSub;
   StreamSubscription<Duration>? _durSub;
   StreamSubscription<bool>? _playSub;
   StreamSubscription<String>? _errSub;
   StreamSubscription<bool>? _completedSub;
+  StreamSubscription<AudioRemoteCommand>? _audioCmdSub;
   Timer? _progressTimer;
 
   ResourceMediaItem get _current => widget.items[_index];
@@ -73,6 +111,12 @@ class _PlayerPageState extends State<PlayerPage> {
   @override
   void initState() {
     super.initState();
+    _initNativeValues();
+
+    _audioCmdSub = NativePlatformBridge.instance.audioRemoteCommands.listen(
+      _handleAudioRemoteCommand,
+    );
+
     _posSub = _player.stream.position.listen((position) {
       if (mounted) setState(() => _position = position);
       if (!_started && position > Duration.zero && _player.state.playing) {
@@ -103,10 +147,19 @@ class _PlayerPageState extends State<PlayerPage> {
           _player.seek(target);
         }
       }
+      if (widget.items.isNotEmpty && _current.isAudio) {
+        _syncAudioSession();
+      }
     });
 
     _playSub = _player.stream.playing.listen((playing) {
       if (mounted) setState(() => _playing = playing);
+      _syncWakelock();
+      if (widget.items.isNotEmpty && _current.isAudio) {
+        _syncAudioSession();
+      } else if (playing && _showControls) {
+        _scheduleAutoHideControls();
+      }
       if (!playing) _persistProgress();
     });
 
@@ -121,22 +174,41 @@ class _PlayerPageState extends State<PlayerPage> {
         _persistProgress(completed: true);
         if (_index + 1 < widget.items.length) {
           _openIndex(_index + 1);
+        } else if (widget.items.isNotEmpty && _current.isAudio) {
+          _syncAudioSession(forcePlaying: false);
         }
       }
     });
 
-    _progressTimer = Timer.periodic(
-      const Duration(seconds: 10),
-      (_) => _persistProgress(),
-    );
+    _progressTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      _persistProgress();
+      if (widget.items.isNotEmpty && _current.isAudio && _playing) {
+        _syncAudioSession();
+      }
+    });
 
     if (widget.items.isNotEmpty) {
       _openIndex(_index);
     }
   }
 
+  Future<void> _initNativeValues() async {
+    final brightness = await NativePlatformBridge.instance.getBrightness();
+    final volume = await NativePlatformBridge.instance.getVolume();
+    if (!mounted) return;
+    if (brightness != null) _lastBrightness = brightness;
+    if (volume != null) {
+      _lastVolume = volume;
+    } else {
+      _lastVolume = (_player.state.volume / 100.0).clamp(0.0, 1.0);
+    }
+  }
+
   @override
   void dispose() {
+    _hideControlsTimer?.cancel();
+    _hideUnlockTimer?.cancel();
+    _tapFeedbackTimer?.cancel();
     _progressTimer?.cancel();
     _persistProgress();
     _posSub?.cancel();
@@ -144,8 +216,165 @@ class _PlayerPageState extends State<PlayerPage> {
     _playSub?.cancel();
     _errSub?.cancel();
     _completedSub?.cancel();
+    _audioCmdSub?.cancel();
+    _restoreSystemUi();
+    unawaited(NativePlatformBridge.instance.setWakelock(false));
+    unawaited(NativePlatformBridge.instance.resetBrightness());
+    unawaited(NativePlatformBridge.instance.stopAudioSession());
     _player.dispose();
     super.dispose();
+  }
+
+  void _restoreSystemUi() {
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    unawaited(SystemChrome.setPreferredOrientations(const []));
+  }
+
+  void _syncWakelock() {
+    final keepAwake =
+        widget.items.isNotEmpty && !_current.isAudio && _playing;
+    unawaited(NativePlatformBridge.instance.setWakelock(keepAwake));
+  }
+
+  void _syncAudioSession({bool? forcePlaying}) {
+    if (widget.items.isEmpty || !_current.isAudio) return;
+    unawaited(
+      NativePlatformBridge.instance.updateAudioSession(
+        AudioSessionState(
+          title: _current.displayName,
+          subtitle: widget.resourceTitle,
+          playing: forcePlaying ?? _playing,
+          positionMs: _position.inMilliseconds,
+          durationMs: _duration.inMilliseconds,
+          hasPrev: _index > 0,
+          hasNext: _index + 1 < widget.items.length,
+        ),
+      ),
+    );
+  }
+
+  void _handleAudioRemoteCommand(AudioRemoteCommand cmd) {
+    if (!mounted || widget.items.isEmpty || !_current.isAudio) return;
+    switch (cmd.action) {
+      case AudioRemoteAction.play:
+        _player.play();
+      case AudioRemoteAction.pause:
+        _player.pause();
+      case AudioRemoteAction.next:
+        if (_index + 1 < widget.items.length) {
+          _openIndex(_index + 1);
+        }
+      case AudioRemoteAction.previous:
+        if (_position > const Duration(seconds: 4) || _index == 0) {
+          _player.seek(Duration.zero);
+        } else {
+          _openIndex(_index - 1);
+        }
+      case AudioRemoteAction.seek:
+        if (cmd.positionMs != null) {
+          final clamped = Duration(
+            milliseconds: cmd.positionMs!.clamp(
+              0,
+              _duration.inMilliseconds > 0
+                  ? _duration.inMilliseconds
+                  : cmd.positionMs!,
+            ),
+          );
+          _player.seek(clamped);
+          _syncAudioSession();
+        }
+      case AudioRemoteAction.stop:
+        _player.pause();
+        unawaited(NativePlatformBridge.instance.stopAudioSession());
+    }
+  }
+
+  Future<void> _toggleFullscreen() async {
+    final next = !_isFullscreen;
+    setState(() {
+      _isFullscreen = next;
+      _isLandscape = next;
+    });
+    if (next) {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+      _scheduleAutoHideControls();
+    } else {
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      await SystemChrome.setPreferredOrientations(const []);
+    }
+  }
+
+  Future<void> _toggleOrientation() async {
+    final nextLandscape = !_isLandscape;
+    setState(() => _isLandscape = nextLandscape);
+    if (nextLandscape) {
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+    } else {
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+      ]);
+    }
+    _scheduleAutoHideControls();
+  }
+
+  void _toggleLock() {
+    final nextLocked = !_locked;
+    setState(() {
+      _locked = nextLocked;
+      _showControls = !nextLocked;
+      _showUnlockButton = nextLocked;
+    });
+    _hideControlsTimer?.cancel();
+    if (nextLocked) {
+      _scheduleHideUnlockButton();
+    } else {
+      _hideUnlockTimer?.cancel();
+      _scheduleAutoHideControls();
+    }
+  }
+
+  void _scheduleAutoHideControls() {
+    _hideControlsTimer?.cancel();
+    if (!_playing || _locked) return;
+    _hideControlsTimer = Timer(const Duration(milliseconds: 3500), () {
+      if (mounted && _playing && _activeGesture == _VideoGestureKind.none) {
+        setState(() => _showControls = false);
+      }
+    });
+  }
+
+  void _scheduleHideUnlockButton() {
+    _hideUnlockTimer?.cancel();
+    _hideUnlockTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted && _locked) {
+        setState(() => _showUnlockButton = false);
+      }
+    });
+  }
+
+  void _showTapFeedback(String label) {
+    _tapFeedbackTimer?.cancel();
+    setState(() => _tapFeedbackBadge = label);
+    _tapFeedbackTimer = Timer(const Duration(milliseconds: 850), () {
+      if (mounted) setState(() => _tapFeedbackBadge = null);
+    });
+  }
+
+  void _seekRelative(Duration delta) {
+    final raw = _position + delta;
+    final target = raw.isNegative
+        ? Duration.zero
+        : (_duration > Duration.zero && raw > _duration ? _duration : raw);
+    _player.seek(target);
+    _showTapFeedback(PlayerGestureMath.formatSignedDelta(delta));
+    _scheduleAutoHideControls();
   }
 
   Future<void> _openIndex(int index) async {
@@ -155,15 +384,27 @@ class _PlayerPageState extends State<PlayerPage> {
       _activeSidecarKey = null;
       _position = Duration.zero;
       _duration = Duration.zero;
+      _sliderPreviewPosition = null;
     });
 
     final item = widget.items[index];
+    if (!item.isAudio) {
+      unawaited(NativePlatformBridge.instance.stopAudioSession());
+    }
+
     final target = await widget.node.resolvePlayableUrl(item);
     if (!mounted) return;
     await _player.open(
       Media(target, httpHeaders: widget.node.mediaHeaders),
     );
     await _player.setRate(_speed);
+    _syncWakelock();
+
+    if (item.isAudio) {
+      _syncAudioSession(forcePlaying: true);
+    } else {
+      _scheduleAutoHideControls();
+    }
 
     if (item.subtitles.isNotEmpty) {
       final first = item.subtitles.first;
@@ -204,6 +445,7 @@ class _PlayerPageState extends State<PlayerPage> {
   Future<void> _pickSpeed() async {
     final l10n = AppLocalizations.of(context)!;
     final t = BakaTokens.of(context);
+    _hideControlsTimer?.cancel();
     await showBakaSheet<void>(
       context: context,
       title: l10n.playerSpeed,
@@ -235,6 +477,7 @@ class _PlayerPageState extends State<PlayerPage> {
         ],
       ),
     );
+    _scheduleAutoHideControls();
   }
 
   Future<void> _pickTracks() async {
@@ -243,6 +486,7 @@ class _PlayerPageState extends State<PlayerPage> {
     final tracks = _player.state.tracks;
     final activeSub = _player.state.track.subtitle;
     final activeAudio = _player.state.track.audio;
+    _hideControlsTimer?.cancel();
 
     await showBakaSheet<void>(
       context: context,
@@ -328,6 +572,7 @@ class _PlayerPageState extends State<PlayerPage> {
         ],
       ),
     );
+    _scheduleAutoHideControls();
   }
 
   @override
@@ -337,11 +582,704 @@ class _PlayerPageState extends State<PlayerPage> {
     final hasPrev = _index > 0;
     final hasNext = _index + 1 < widget.items.length;
 
+    if (widget.items.isEmpty) {
+      return Scaffold(
+        backgroundColor: t.bg,
+        appBar: AppBar(title: Text(widget.resourceTitle)),
+        body: BakaEmptyState(title: l10n.noPlayableFiles),
+      );
+    }
+
+    if (_current.isAudio) {
+      return _buildAudioScaffold(t, l10n, hasPrev, hasNext);
+    }
+
+    return PopScope(
+      canPop: !_isFullscreen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isFullscreen) {
+          unawaited(_toggleFullscreen());
+        }
+      },
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: _errorMessage != null
+            ? SafeArea(
+                child: Column(
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        color: Colors.white,
+                        icon: const Icon(LucideIcons.arrowLeft),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ),
+                    Expanded(
+                      child: BakaEmptyState(
+                        icon: LucideIcons.circleAlert,
+                        title: l10n.playerErrorTitle,
+                        subtitle: _errorMessage,
+                        actionLabel: l10n.retry,
+                        onAction: () => _openIndex(_index),
+                        secondaryLabel: widget.node.supportsExternalStreamUrl
+                            ? l10n.playerTryExternal
+                            : null,
+                        onSecondary: widget.node.supportsExternalStreamUrl
+                            ? () => showExternalPlayerSheet(
+                                  context: context,
+                                  node: widget.node,
+                                  resourceId: widget.resourceId,
+                                  item: _current,
+                                  includeBuiltIn: false,
+                                )
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : _buildVideoStage(t, l10n, hasPrev, hasNext),
+      ),
+    );
+  }
+
+  Widget _buildVideoStage(
+    BakaTokens t,
+    AppLocalizations l10n,
+    bool hasPrev,
+    bool hasNext,
+  ) {
+    final effectivePosition = _sliderPreviewPosition ?? _position;
+    final maxMs = _duration.inMilliseconds > 0
+        ? _duration.inMilliseconds.toDouble()
+        : 1.0;
+    final posMs =
+        effectivePosition.inMilliseconds.clamp(0, maxMs.round()).toDouble();
+    final boostRate = _speed < 2.0 ? 2.0 : _speed;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final height = constraints.maxHeight;
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            // Video surface (libmpv renders subtitles directly; custom HUD below)
+            Center(
+              child: Video(
+                controller: _controller,
+                controls: NoVideoControls,
+                wakelock: false,
+              ),
+            ),
+
+            // Unified mobile touch & gesture layer
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () {
+                  if (_locked) {
+                    setState(() => _showUnlockButton = !_showUnlockButton);
+                    if (_showUnlockButton) _scheduleHideUnlockButton();
+                    return;
+                  }
+                  setState(() => _showControls = !_showControls);
+                  if (_showControls) _scheduleAutoHideControls();
+                },
+                onDoubleTapDown: (details) {
+                  _lastDoubleTapDx = details.localPosition.dx;
+                },
+                onDoubleTap: () {
+                  if (_locked) return;
+                  final dx = _lastDoubleTapDx ?? width / 2;
+                  if (dx < width * 0.33) {
+                    _seekRelative(const Duration(seconds: -10));
+                  } else if (dx > width * 0.67) {
+                    _seekRelative(const Duration(seconds: 10));
+                  } else {
+                    _player.playOrPause();
+                  }
+                },
+                onLongPressStart: (_) {
+                  if (_locked || !_playing) return;
+                  setState(() => _boosting = true);
+                  _player.setRate(boostRate);
+                },
+                onLongPressEnd: (_) {
+                  if (!_boosting) return;
+                  setState(() => _boosting = false);
+                  _player.setRate(_speed);
+                },
+                onLongPressCancel: () {
+                  if (!_boosting) return;
+                  setState(() => _boosting = false);
+                  _player.setRate(_speed);
+                },
+                onVerticalDragStart: (details) {
+                  if (_locked) return;
+                  final isLeft = details.localPosition.dx < width * 0.5;
+                  _gestureTotalDy = 0.0;
+                  if (isLeft) {
+                    setState(() {
+                      _activeGesture = _VideoGestureKind.brightness;
+                      _gestureStartValue = _lastBrightness;
+                      _gestureCurrentValue = _lastBrightness;
+                    });
+                    unawaited(
+                      NativePlatformBridge.instance.getBrightness().then((v) {
+                        if (v != null &&
+                            mounted &&
+                            _activeGesture == _VideoGestureKind.brightness &&
+                            _gestureTotalDy == 0.0) {
+                          _lastBrightness = v;
+                          _gestureStartValue = v;
+                        }
+                      }),
+                    );
+                  } else {
+                    setState(() {
+                      _activeGesture = _VideoGestureKind.volume;
+                      _gestureStartValue = _lastVolume;
+                      _gestureCurrentValue = _lastVolume;
+                    });
+                    unawaited(
+                      NativePlatformBridge.instance.getVolume().then((v) {
+                        if (v != null &&
+                            mounted &&
+                            _activeGesture == _VideoGestureKind.volume &&
+                            _gestureTotalDy == 0.0) {
+                          _lastVolume = v;
+                          _gestureStartValue = v;
+                        }
+                      }),
+                    );
+                  }
+                },
+                onVerticalDragUpdate: (details) {
+                  if (_locked) return;
+                  if (_activeGesture != _VideoGestureKind.brightness &&
+                      _activeGesture != _VideoGestureKind.volume) {
+                    return;
+                  }
+                  _gestureTotalDy += details.delta.dy;
+                  final next = PlayerGestureMath.applyVerticalDelta(
+                    startValue: _gestureStartValue,
+                    totalDy: _gestureTotalDy,
+                    surfaceHeight: height,
+                    min: _activeGesture == _VideoGestureKind.brightness
+                        ? 0.01
+                        : 0.0,
+                    max: 1.0,
+                  );
+                  setState(() => _gestureCurrentValue = next);
+                  if (_activeGesture == _VideoGestureKind.brightness) {
+                    _lastBrightness = next;
+                    unawaited(NativePlatformBridge.instance.setBrightness(next));
+                  } else {
+                    _lastVolume = next;
+                    if (NativePlatformBridge.instance.isAndroid) {
+                      unawaited(NativePlatformBridge.instance.setVolume(next));
+                    } else {
+                      _player.setVolume(next * 100.0);
+                    }
+                  }
+                },
+                onVerticalDragEnd: (_) {
+                  if (_activeGesture == _VideoGestureKind.brightness ||
+                      _activeGesture == _VideoGestureKind.volume) {
+                    setState(() => _activeGesture = _VideoGestureKind.none);
+                  }
+                },
+                onVerticalDragCancel: () {
+                  if (_activeGesture == _VideoGestureKind.brightness ||
+                      _activeGesture == _VideoGestureKind.volume) {
+                    setState(() => _activeGesture = _VideoGestureKind.none);
+                  }
+                },
+                onHorizontalDragStart: (_) {
+                  if (_locked) return;
+                  _gestureTotalDx = 0.0;
+                  _seekStartPosition = _position;
+                  setState(() {
+                    _activeGesture = _VideoGestureKind.seek;
+                    _seekTargetPosition = _position;
+                  });
+                },
+                onHorizontalDragUpdate: (details) {
+                  if (_locked || _activeGesture != _VideoGestureKind.seek) {
+                    return;
+                  }
+                  _gestureTotalDx += details.delta.dx;
+                  final target = PlayerGestureMath.computeSeekTarget(
+                    startPosition: _seekStartPosition,
+                    duration: _duration,
+                    totalDx: _gestureTotalDx,
+                    surfaceWidth: width,
+                  );
+                  setState(() => _seekTargetPosition = target);
+                },
+                onHorizontalDragEnd: (_) {
+                  if (_activeGesture != _VideoGestureKind.seek) return;
+                  final target = _seekTargetPosition;
+                  setState(() => _activeGesture = _VideoGestureKind.none);
+                  _player.seek(target);
+                },
+                onHorizontalDragCancel: () {
+                  if (_activeGesture == _VideoGestureKind.seek) {
+                    setState(() => _activeGesture = _VideoGestureKind.none);
+                  }
+                },
+              ),
+            ),
+
+            // Top speed-boost indicator while long-pressing
+            if (_boosting)
+              Positioned(
+                top: MediaQuery.of(context).padding.top + 16,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: _VideoHudPill(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          LucideIcons.fastForward,
+                          size: 16,
+                          color: t.primaryCtaBg,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          l10n.playerBoostSpeed(boostRate.toString()),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: BakaTokens.tabularFigures,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+            // Center gesture HUD (brightness / volume / seek / double-tap)
+            if (_activeGesture != _VideoGestureKind.none)
+              Center(child: _buildGestureHud(t, l10n))
+            else if (_tapFeedbackBadge != null)
+              Center(
+                child: _VideoHudPill(
+                  child: Text(
+                    _tapFeedbackBadge!,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: BakaTokens.tabularFigures,
+                    ),
+                  ),
+                ),
+              ),
+
+            // Top & bottom video HUD overlay (hidden while locked)
+            if (!_locked && _showControls) ...[
+              // Top bar
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xCC000000), Colors.transparent],
+                    ),
+                  ),
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            color: Colors.white,
+                            icon: const Icon(LucideIcons.arrowLeft, size: 21),
+                            onPressed: () {
+                              if (_isFullscreen) {
+                                unawaited(_toggleFullscreen());
+                              } else {
+                                Navigator.of(context).pop();
+                              }
+                            },
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _current.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (widget.items.length > 1)
+                                  Text(
+                                    '${_index + 1} / ${widget.items.length}',
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 11,
+                                      fontFeatures: BakaTokens.tabularFigures,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _pickSpeed,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(44, 36),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            child: Text(
+                              '${_speed}x',
+                              style: TextStyle(
+                                color: t.primaryCtaBg,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                fontFeatures: BakaTokens.tabularFigures,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: l10n.playerSubtitles,
+                            color: Colors.white,
+                            icon: const Icon(LucideIcons.captions, size: 20),
+                            onPressed: _pickTracks,
+                          ),
+                          if (widget.node.supportsExternalStreamUrl)
+                            IconButton(
+                              tooltip: l10n.playerTryExternal,
+                              color: Colors.white,
+                              icon: const Icon(
+                                LucideIcons.externalLink,
+                                size: 19,
+                              ),
+                              onPressed: () => showExternalPlayerSheet(
+                                context: context,
+                                node: widget.node,
+                                resourceId: widget.resourceId,
+                                item: _current,
+                                includeBuiltIn: false,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              // Left-edge lock button
+              Positioned(
+                left: 12,
+                top: 0,
+                bottom: 0,
+                child: SafeArea(
+                  child: Center(
+                    child: _OverlayIconCircle(
+                      tooltip: l10n.playerLockControls,
+                      icon: LucideIcons.lockOpen,
+                      onTap: _toggleLock,
+                    ),
+                  ),
+                ),
+              ),
+
+              // Bottom transport bar
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [Color(0xD9000000), Colors.transparent],
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              trackHeight: 3,
+                              thumbShape: const RoundSliderThumbShape(
+                                enabledThumbRadius: 6,
+                              ),
+                              overlayShape: const RoundSliderOverlayShape(
+                                overlayRadius: 14,
+                              ),
+                              activeTrackColor: t.primaryCtaBg,
+                              inactiveTrackColor: Colors.white24,
+                              thumbColor: t.primaryCtaBg,
+                            ),
+                            child: Slider(
+                              value: posMs,
+                              min: 0,
+                              max: maxMs,
+                              onChangeStart: (_) => _hideControlsTimer?.cancel(),
+                              onChanged: (v) {
+                                setState(() {
+                                  _sliderPreviewPosition = Duration(
+                                    milliseconds: v.round(),
+                                  );
+                                });
+                              },
+                              onChangeEnd: (v) {
+                                final target = Duration(
+                                  milliseconds: v.round(),
+                                );
+                                setState(() => _sliderPreviewPosition = null);
+                                _player.seek(target);
+                                _scheduleAutoHideControls();
+                              },
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              IconButton(
+                                color: Colors.white,
+                                visualDensity: VisualDensity.compact,
+                                icon: Icon(
+                                  _playing
+                                      ? LucideIcons.pause
+                                      : LucideIcons.play,
+                                  size: 21,
+                                ),
+                                onPressed: () {
+                                  _player.playOrPause();
+                                  _scheduleAutoHideControls();
+                                },
+                              ),
+                              if (hasPrev)
+                                IconButton(
+                                  color: Colors.white,
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    LucideIcons.skipBack,
+                                    size: 18,
+                                  ),
+                                  onPressed: () => _openIndex(_index - 1),
+                                ),
+                              if (hasNext)
+                                IconButton(
+                                  color: Colors.white,
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(
+                                    LucideIcons.skipForward,
+                                    size: 18,
+                                  ),
+                                  onPressed: () => _openIndex(_index + 1),
+                                ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  '${ConsumptionProgress.formatDurationSeconds(posMs / 1000.0)} / ${ConsumptionProgress.formatDurationSeconds(_duration.inMilliseconds / 1000.0)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontFeatures: BakaTokens.tabularFigures,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: l10n.playerRotateScreen,
+                                color: Colors.white,
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(
+                                  LucideIcons.rotateCw,
+                                  size: 18,
+                                ),
+                                onPressed: _toggleOrientation,
+                              ),
+                              IconButton(
+                                tooltip: _isFullscreen
+                                    ? l10n.playerExitFullscreen
+                                    : l10n.playerFullscreen,
+                                color: Colors.white,
+                                visualDensity: VisualDensity.compact,
+                                icon: Icon(
+                                  _isFullscreen
+                                      ? LucideIcons.minimize2
+                                      : LucideIcons.maximize2,
+                                  size: 19,
+                                ),
+                                onPressed: _toggleFullscreen,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+
+            // Unlock pill while screen is locked
+            if (_locked && _showUnlockButton)
+              Positioned(
+                left: 14,
+                top: 0,
+                bottom: 0,
+                child: SafeArea(
+                  child: Center(
+                    child: GestureDetector(
+                      onTap: _toggleLock,
+                      child: _VideoHudPill(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.lock,
+                              size: 16,
+                              color: t.primaryCtaBg,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              l10n.playerUnlockControls,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildGestureHud(BakaTokens t, AppLocalizations l10n) {
+    if (_activeGesture == _VideoGestureKind.seek) {
+      final delta = _seekTargetPosition - _seekStartPosition;
+      final targetStr = ConsumptionProgress.formatDurationSeconds(
+        _seekTargetPosition.inMilliseconds / 1000.0,
+      );
+      final totalStr = ConsumptionProgress.formatDurationSeconds(
+        _duration.inMilliseconds / 1000.0,
+      );
+      return _VideoHudPill(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '$targetStr / $totalStr',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                fontFeatures: BakaTokens.tabularFigures,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              PlayerGestureMath.formatSignedDelta(delta),
+              style: TextStyle(
+                color: t.primaryCtaBg,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                fontFeatures: BakaTokens.tabularFigures,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final isBrightness = _activeGesture == _VideoGestureKind.brightness;
+    final pct = (_gestureCurrentValue * 100).round().clamp(0, 100);
+    final icon = isBrightness
+        ? LucideIcons.sun
+        : (pct == 0 ? LucideIcons.volumeX : LucideIcons.volume2);
+
+    return _VideoHudPill(
+      child: SizedBox(
+        width: 150,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 17, color: t.primaryCtaBg),
+                const SizedBox(width: 7),
+                Text(
+                  '${isBrightness ? l10n.playerBrightness : l10n.playerVolume} $pct%',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: BakaTokens.tabularFigures,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: _gestureCurrentValue.clamp(0.0, 1.0),
+                minHeight: 5,
+                backgroundColor: Colors.white24,
+                valueColor: AlwaysStoppedAnimation<Color>(t.primaryCtaBg),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Scaffold _buildAudioScaffold(
+    BakaTokens t,
+    AppLocalizations l10n,
+    bool hasPrev,
+    bool hasNext,
+  ) {
     return Scaffold(
-      backgroundColor: _current.isAudio ? t.bg : Colors.black,
+      backgroundColor: t.bg,
       appBar: AppBar(
-        backgroundColor: _current.isAudio ? t.bg : Colors.black,
-        foregroundColor: _current.isAudio ? t.ink : Colors.white,
+        backgroundColor: t.bg,
+        foregroundColor: t.ink,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -350,7 +1288,7 @@ class _PlayerPageState extends State<PlayerPage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: _current.isAudio ? t.ink : Colors.white,
+                color: t.ink,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
@@ -359,7 +1297,7 @@ class _PlayerPageState extends State<PlayerPage> {
               Text(
                 '${_index + 1} / ${widget.items.length}',
                 style: TextStyle(
-                  color: _current.isAudio ? t.muted : Colors.white70,
+                  color: t.muted,
                   fontSize: 11.5,
                   fontFeatures: BakaTokens.tabularFigures,
                 ),
@@ -367,16 +1305,6 @@ class _PlayerPageState extends State<PlayerPage> {
           ],
         ),
         actions: [
-          if (hasPrev)
-            IconButton(
-              icon: const Icon(LucideIcons.skipBack, size: 20),
-              onPressed: () => _openIndex(_index - 1),
-            ),
-          if (hasNext)
-            IconButton(
-              icon: const Icon(LucideIcons.skipForward, size: 20),
-              onPressed: () => _openIndex(_index + 1),
-            ),
           TextButton(
             onPressed: _pickSpeed,
             child: Text(
@@ -388,12 +1316,6 @@ class _PlayerPageState extends State<PlayerPage> {
               ),
             ),
           ),
-          if (!_current.isAudio)
-            IconButton(
-              tooltip: l10n.playerSubtitles,
-              icon: const Icon(LucideIcons.captions, size: 20),
-              onPressed: _pickTracks,
-            ),
           if (widget.node.supportsExternalStreamUrl)
             IconButton(
               tooltip: l10n.playerTryExternal,
@@ -415,31 +1337,24 @@ class _PlayerPageState extends State<PlayerPage> {
               subtitle: _errorMessage,
               actionLabel: l10n.retry,
               onAction: () => _openIndex(_index),
-              secondaryLabel: widget.node.supportsExternalStreamUrl
-                  ? l10n.playerTryExternal
-                  : null,
-              onSecondary: widget.node.supportsExternalStreamUrl
-                  ? () => showExternalPlayerSheet(
-                      context: context,
-                      node: widget.node,
-                      resourceId: widget.resourceId,
-                      item: _current,
-                      includeBuiltIn: false,
-                    )
-                  : null,
             )
-          : _current.isAudio
-              ? _buildAudioBody(t, hasPrev, hasNext)
-              : Center(child: Video(controller: _controller)),
+          : _buildAudioBody(t, l10n, hasPrev, hasNext),
     );
   }
 
-  Widget _buildAudioBody(BakaTokens t, bool hasPrev, bool hasNext) {
+  Widget _buildAudioBody(
+    BakaTokens t,
+    AppLocalizations l10n,
+    bool hasPrev,
+    bool hasNext,
+  ) {
     final coverPath = widget.coverPath;
+    final effectivePosition = _sliderPreviewPosition ?? _position;
     final maxMs = _duration.inMilliseconds > 0
         ? _duration.inMilliseconds.toDouble()
         : 1.0;
-    final posMs = _position.inMilliseconds.clamp(0, maxMs.round()).toDouble();
+    final posMs =
+        effectivePosition.inMilliseconds.clamp(0, maxMs.round()).toDouble();
 
     return SafeArea(
       child: Padding(
@@ -469,7 +1384,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       ),
                     ),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
             Text(
               _current.displayName,
               textAlign: TextAlign.center,
@@ -489,13 +1404,49 @@ class _PlayerPageState extends State<PlayerPage> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: t.muted, fontSize: 13.5),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: t.tint,
+                borderRadius: BorderRadius.circular(BakaTokens.radiusSm),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.headphones, size: 13, color: t.violet),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      l10n.playerBackgroundAudioBadge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: t.muted,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
             Slider(
               value: posMs,
               min: 0,
               max: maxMs,
-              onChanged: (v) =>
-                  _player.seek(Duration(milliseconds: v.round())),
+              onChanged: (v) {
+                setState(() {
+                  _sliderPreviewPosition = Duration(milliseconds: v.round());
+                });
+              },
+              onChangeEnd: (v) {
+                final target = Duration(milliseconds: v.round());
+                setState(() => _sliderPreviewPosition = null);
+                _player.seek(target);
+                _syncAudioSession();
+              },
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -538,6 +1489,7 @@ class _PlayerPageState extends State<PlayerPage> {
                   onPressed: () {
                     final target = _position - const Duration(seconds: 15);
                     _player.seek(target.isNegative ? Duration.zero : target);
+                    _syncAudioSession();
                   },
                 ),
                 const SizedBox(width: 14),
@@ -577,6 +1529,7 @@ class _PlayerPageState extends State<PlayerPage> {
                           ? _duration
                           : target,
                     );
+                    _syncAudioSession();
                   },
                 ),
                 const SizedBox(width: 8),
@@ -590,6 +1543,56 @@ class _PlayerPageState extends State<PlayerPage> {
             ),
             const Spacer(),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VideoHudPill extends StatelessWidget {
+  const _VideoHudPill({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(BakaTokens.radiusMd),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _OverlayIconCircle extends StatelessWidget {
+  const _OverlayIconCircle({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.56),
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Icon(icon, size: 18, color: Colors.white),
+          ),
         ),
       ),
     );

@@ -7,8 +7,10 @@ import 'core/active_node.dart';
 import 'core/analytics.dart';
 import 'core/app_updater.dart';
 import 'core/connection.dart';
+import 'core/native_platform.dart';
 import 'core/preferences.dart';
 import 'design/baka_tokens.dart';
+import 'features/collab/share_receive_sheet.dart';
 import 'features/connect/connect_page.dart';
 import 'features/connect/pair_page.dart';
 import 'features/connect/password_unlock_page.dart';
@@ -28,6 +30,9 @@ class _BakabaseAppState extends ConsumerState<BakabaseApp>
     with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   Timer? _analyticsRefresh;
+  StreamSubscription<String>? _shareSub;
+  String? _pendingSharedText;
+  bool _shareSheetOpen = false;
 
   void _startAnalyticsRefresh() {
     _analyticsRefresh?.cancel();
@@ -46,6 +51,47 @@ class _BakabaseAppState extends ConsumerState<BakabaseApp>
     Future.microtask(
       () => ref.read(appUpdateProvider.notifier).checkForUpdates(silent: true),
     );
+    _shareSub = NativePlatformBridge.instance.sharedTextStream.listen(
+      _onIncomingShare,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final initial = await NativePlatformBridge.instance
+          .getInitialSharedText();
+      if (initial != null && initial.isNotEmpty) {
+        _onIncomingShare(initial);
+      }
+    });
+  }
+
+  void _onIncomingShare(String rawText) {
+    if (!mounted) return;
+    _pendingSharedText = rawText;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_presentPendingShareIfReady());
+    });
+  }
+
+  Future<void> _presentPendingShareIfReady() async {
+    if (!mounted || _shareSheetOpen || _pendingSharedText == null) return;
+    final navContext = _navigatorKey.currentContext;
+    if (navContext == null) return;
+
+    final payload = _pendingSharedText!;
+    _shareSheetOpen = true;
+    try {
+      final outcome = await showShareReceiveSheet(
+        context: navContext,
+        ref: ref,
+        rawText: payload,
+      );
+      // Keep the payload pending if the user chose to connect a server first.
+      if (outcome != ShareReceiveOutcome.deferredToConnect &&
+          _pendingSharedText == payload) {
+        _pendingSharedText = null;
+      }
+    } finally {
+      _shareSheetOpen = false;
+    }
   }
 
   @override
@@ -66,6 +112,7 @@ class _BakabaseAppState extends ConsumerState<BakabaseApp>
 
   @override
   void dispose() {
+    _shareSub?.cancel();
     _analyticsRefresh?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -83,6 +130,11 @@ class _BakabaseAppState extends ConsumerState<BakabaseApp>
         unawaited(
           ref.read(mobilePreferencesProvider.notifier).markOnboardingCompleted(),
         );
+        if (_pendingSharedText != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            unawaited(_presentPendingShareIfReady());
+          });
+        }
       }
     });
 

@@ -62,6 +62,7 @@ class BakabaseApiClient {
     String? accessSessionCookie,
     void Function(RemoteAccessDenial denial)? onDenied,
     HttpClientAdapter? httpClientAdapter,
+    Duration connectTimeout = const Duration(seconds: 6),
   }) : _credentials = credentials,
        _clockOffset = clockOffset,
        _accessSessionCookie = accessSessionCookie,
@@ -69,7 +70,7 @@ class BakabaseApiClient {
        _dio = Dio(
          BaseOptions(
            baseUrl: baseUrl,
-           connectTimeout: const Duration(seconds: 6),
+           connectTimeout: connectTimeout,
            receiveTimeout: const Duration(seconds: 30),
            followRedirects: false,
            validateStatus: (_) => true,
@@ -658,6 +659,14 @@ class BakabaseApiClient {
     return _listOf(response).map(PlaylistSummary.fromJson).toList();
   }
 
+  Future<PlaylistSummary?> playlistById(int id) async {
+    final response = await _get('/playlist/$id');
+    final data = response['data'];
+    return data is Map<String, dynamic>
+        ? PlaylistSummary.fromJson(data)
+        : null;
+  }
+
   Future<void> addPlaylist(String name, {List<int> resourceIds = const []}) =>
       _request(
         'POST',
@@ -670,6 +679,41 @@ class BakabaseApiClient {
             ],
         },
       );
+
+  Future<void> patchPlaylistItems(
+    int playlistId,
+    List<PlaylistItemModel> items,
+  ) => _request(
+    'PATCH',
+    '/playlist/$playlistId',
+    body: {
+      'items': [for (final item in items) item.toJson()],
+    },
+  );
+
+  Future<void> addResourceToPlaylist(int playlistId, int resourceId) async {
+    final existing = await playlistById(playlistId);
+    if (existing == null) return;
+    if (existing.containsResource(resourceId)) return;
+    final updated = [
+      ...existing.items,
+      PlaylistItemModel(type: 1, resourceId: resourceId),
+    ];
+    await patchPlaylistItems(playlistId, updated);
+  }
+
+  Future<void> removeResourceFromPlaylist(
+    int playlistId,
+    int resourceId,
+  ) async {
+    final existing = await playlistById(playlistId);
+    if (existing == null) return;
+    final updated = existing.items
+        .where((item) => !item.matchesResource(resourceId))
+        .toList(growable: false);
+    if (updated.length == existing.items.length) return;
+    await patchPlaylistItems(playlistId, updated);
+  }
 
   Future<void> deletePlaylist(int id) => _request('DELETE', '/playlist/$id');
 

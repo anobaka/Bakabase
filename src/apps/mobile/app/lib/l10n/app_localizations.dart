@@ -1927,6 +1927,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Release page'**
   String get appUpdateViewReleaseNotes;
+
+  /// No description provided for @playerFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Fullscreen'**
+  String get playerFullscreen;
+
+  /// No description provided for @playerExitFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit fullscreen'**
+  String get playerExitFullscreen;
+
+  /// No description provided for @playerRotateScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate screen'**
+  String get playerRotateScreen;
+
+  /// No description provided for @playerLockControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock screen'**
+  String get playerLockControls;
+
+  /// No description provided for @playerUnlockControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to unlock'**
+  String get playerUnlockControls;
+
+  /// No description provided for @playerLockedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch controls locked'**
+  String get playerLockedHint;
+
+  /// No description provided for @playerBrightness.
+  ///
+  /// In en, this message translates to:
+  /// **'Brightness'**
+  String get playerBrightness;
+
+  /// No description provided for @playerVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get playerVolume;
+
+  /// No description provided for @playerBoostSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate}x speed boost'**
+  String playerBoostSpeed(String rate);
+
+  /// No description provided for @playerBackgroundAudioBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Background playback & lock-screen controls active'**
+  String get playerBackgroundAudioBadge;
+
+  /// No description provided for @localStoragePermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage access required'**
+  String get localStoragePermissionTitle;
+
+  /// No description provided for @localStoragePermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant All Files Access so Bakabase can scan local folders including CBZ/ZIP archives, videos, and subtitles.'**
+  String get localStoragePermissionBody;
+
+  /// No description provided for @localStoragePermissionAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant access'**
+  String get localStoragePermissionAction;
+
+  /// No description provided for @localStoragePermissionGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Local storage access granted'**
+  String get localStoragePermissionGranted;
+
+  /// No description provided for @localScanPermissionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No new items found. On Android 11+, grant All Files Access to scan shared storage folders.'**
+  String get localScanPermissionHint;
+
+  /// No description provided for @addToPlaylistAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists'**
+  String get addToPlaylistAction;
+
+  /// No description provided for @managePlaylistsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists & Collections'**
+  String get managePlaylistsTitle;
+
+  /// No description provided for @managePlaylistsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists yet. Create one below.'**
+  String get managePlaylistsEmpty;
+
+  /// No description provided for @createAndAddPlaylistAction.
+  ///
+  /// In en, this message translates to:
+  /// **'New playlist & add'**
+  String get createAndAddPlaylistAction;
+
+  /// No description provided for @addedToPlaylistToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to \"{name}\"'**
+  String addedToPlaylistToast(String name);
+
+  /// No description provided for @removedFromPlaylistToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from \"{name}\"'**
+  String removedFromPlaylistToast(String name);
+
+  /// No description provided for @manageCollectionsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Local collections'**
+  String get manageCollectionsSection;
+
+  /// No description provided for @addedToCollectionToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to collection \"{name}\"'**
+  String addedToCollectionToast(String name);
+
+  /// No description provided for @removedFromCollectionToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from collection \"{name}\"'**
+  String removedFromCollectionToast(String name);
+
+  /// No description provided for @shareReceiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to remote acquisition'**
+  String get shareReceiveTitle;
+
+  /// No description provided for @shareReceiveSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected a shared link. Submit it directly to your connected Bakabase server.'**
+  String get shareReceiveSubtitle;
+
+  /// No description provided for @shareReceiveUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared URL'**
+  String get shareReceiveUrlLabel;
+
+  /// No description provided for @shareReceiveTargetServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Target server: {server}'**
+  String shareReceiveTargetServer(String server);
+
+  /// No description provided for @shareReceiveSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Send now'**
+  String get shareReceiveSubmit;
+
+  /// No description provided for @shareReceiveDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected to a server yet. Connect to your PC/NAS and this shared link will pop up automatically.'**
+  String get shareReceiveDisconnected;
+
+  /// No description provided for @shareReceiveConnectAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect server'**
+  String get shareReceiveConnectAction;
+
+  /// No description provided for @shareReceiveNoUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'No valid URL was detected in the shared text. You can edit it below before submitting.'**
+  String get shareReceiveNoUrl;
+
+  /// No description provided for @serverEndpointsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-address failover'**
+  String get serverEndpointsTitle;
+
+  /// No description provided for @serverEndpointsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure LAN and public/VPN addresses for the same server. Bakabase prefers LAN at home and automatically fails over when away.'**
+  String get serverEndpointsHint;
+
+  /// No description provided for @serverEndpointsPrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary address'**
+  String get serverEndpointsPrimary;
+
+  /// No description provided for @serverEndpointsBackupCount.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} fallback'**
+  String serverEndpointsBackupCount(int count);
+
+  /// No description provided for @serverEndpointsAddLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Add fallback URL (e.g. https://home.example.com)'**
+  String get serverEndpointsAddLabel;
+
+  /// No description provided for @serverEndpointsAddAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get serverEndpointsAddAction;
+
+  /// No description provided for @serverEndpointsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No fallback addresses configured'**
+  String get serverEndpointsEmpty;
+
+  /// No description provided for @serverEndpointsManageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Addresses'**
+  String get serverEndpointsManageAction;
+
+  /// No description provided for @serverEndpointsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Server addresses updated'**
+  String get serverEndpointsSaved;
+
+  /// No description provided for @appUpdateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading update… {percent}%'**
+  String appUpdateDownloading(int percent);
+
+  /// No description provided for @appUpdateDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed. Retry or use the mirror.'**
+  String get appUpdateDownloadFailed;
+
+  /// No description provided for @appUpdateInstallNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Install now'**
+  String get appUpdateInstallNow;
+
+  /// No description provided for @appUpdateNeedInstallPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Bakabase to install updates in system settings, then return and tap Install now.'**
+  String get appUpdateNeedInstallPermission;
+
+  /// No description provided for @appUpdateOpenInstallSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow installs'**
+  String get appUpdateOpenInstallSettings;
+
+  /// No description provided for @appUpdateOpenInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser'**
+  String get appUpdateOpenInBrowser;
 }
 
 class _AppLocalizationsDelegate
