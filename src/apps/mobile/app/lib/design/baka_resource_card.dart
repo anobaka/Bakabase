@@ -40,7 +40,9 @@ class BakaResourceCard extends StatelessWidget {
     this.progressLabel,
     this.badgeText,
     this.density = ResourceGridDensity.standard,
+    this.selected = false,
     required this.onTap,
+    this.onLongPress,
     this.onToggleLike,
   });
 
@@ -59,7 +61,9 @@ class BakaResourceCard extends StatelessWidget {
   final String? progressLabel;
   final String? badgeText;
   final ResourceGridDensity density;
+  final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final VoidCallback? onToggleLike;
 
   @override
@@ -73,10 +77,14 @@ class BakaResourceCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(BakaTokens.radiusMd),
-            border: Border.all(color: t.line),
+            border: Border.all(
+              color: selected ? t.accent : t.line,
+              width: selected ? 2 : 1,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -237,6 +245,33 @@ class BakaResourceCard extends StatelessWidget {
                         child: BakaProgressBar(
                           value: progressFraction!,
                           height: 3.5,
+                        ),
+                      ),
+                    if (selected)
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color: t.accent.withValues(alpha: 0.18),
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
+                              child: Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  color: t.accent,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  LucideIcons.check,
+                                  size: 14,
+                                  color: t.isDark
+                                      ? t.primaryCtaInk
+                                      : Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                   ],

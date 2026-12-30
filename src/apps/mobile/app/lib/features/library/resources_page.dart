@@ -7,7 +7,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/active_node.dart';
 import '../../core/analytics.dart';
 import '../../core/api_client.dart';
+import '../../core/connection.dart';
+import '../../core/federated_search.dart';
 import '../../core/generated/server_constants.dart';
+import '../../core/list_string.dart';
 import '../../core/models.dart';
 import '../../core/node_client.dart';
 import '../../core/preferences.dart';
@@ -17,6 +20,7 @@ import '../../design/baka_tokens.dart';
 import '../../design/baka_widgets.dart';
 import '../../l10n/app_localizations.dart';
 import '../local/local_library_manager_page.dart';
+import '../preference/preference_triage_page.dart';
 import '../resource/resource_page.dart';
 
 /// Cross-tab browse intent so Overview or Resource Detail can jump straight to
@@ -73,6 +77,10 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
   bool _sortAsc = false;
 
   List<ResourceSummary> _resources = const [];
+  List<FederatedResourceHit> _federatedHits = const [];
+  bool _federatedMode = false;
+  final Set<int> _selectedIds = {};
+  bool _bulkBusy = false;
   Map<int, ConsumptionProgress> _progressMap = const {};
   int _totalCount = 0;
   int _page = 1;
@@ -154,6 +162,34 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
         _selectedLibraryId != null ||
         _selectedSavedSearch != null ||
         _activeFilterCount > 0;
+
+    if (_federatedMode) {
+      final nodes = _availableNodes();
+      final l10n = AppLocalizations.of(context);
+      final fed = await FederatedSearchEngine.search(
+        nodes: nodes,
+        keyword: keyword.isEmpty ? null : keyword,
+        likedOnly: _likedOnly,
+        unplayedOnly: _unplayedOnly,
+        minRating: _minRating,
+        propertyFilters: _propertyFilters.values.toList(),
+        page: 1,
+        pageSize: 40,
+        sortProperty: _sortProperty,
+        sortAsc: _sortAsc,
+        localLabel: l10n?.federatedLocalBadge ?? 'Local',
+      );
+      if (!mounted || gen != _searchGeneration) return;
+      setState(() {
+        _federatedHits = fed.hits;
+        _resources = const [];
+        _totalCount = fed.totalCount;
+        _page = 1;
+        _hasMore = false;
+        _loading = false;
+      });
+      return;
+    }
 
     try {
       final result = await node.search(
@@ -418,10 +454,342 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
     }
   }
 
+  List<BakabaseNodeClient> _availableNodes() {
+    final nodes = <BakabaseNodeClient>[];
+    final conn = ref.read(connectionProvider);
+    if (conn is Connected) {
+      nodes.add(RemoteNodeClient(api: conn.api, server: conn.server));
+    }
+    final local = ref.read(localNodeClientProvider).valueOrNull;
+    if (local != null) {
+      nodes.add(local);
+    }
+    return nodes;
+  }
+
+  void _toggleSelection(int id) {
+    setState(() {
+      if (!_selectedIds.remove(id)) {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _clearSelection() {
+    if (_selectedIds.isNotEmpty) {
+      setState(() => _selectedIds.clear());
+    }
+  }
+
+  Future<void> _bulkEditProperty(BakabaseNodeClient node) async {
+    final l10n = AppLocalizations.of(context)!;
+    final ids = _selectedIds.toList();
+    if (ids.isEmpty || _bulkBusy) return;
+    final defs = await node.propertiesByPool(PropertyPool.custom);
+    if (!mounted || defs.isEmpty) return;
+
+    final chosen = await showBakaSheet<PropertyDefinition>(
+      context: context,
+      title: l10n.propertiesTitle,
+      builder: (sheetCtx) => ListView.separated(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(14),
+        itemCount: defs.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 6),
+        itemBuilder: (ctx, i) {
+          final def = defs[i];
+          return BakaSurface(
+            onTap: () => Navigator.of(sheetCtx).pop(def),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Text(
+              def.name,
+              style: TextStyle(
+                color: BakaTokens.of(ctx).ink,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (chosen == null || !mounted) return;
+
+    String? serialized;
+    if (chosen.isChoiceLike && chosen.options.isNotEmpty) {
+      final selected = <String>{};
+      final multi = chosen.type != PropertyType.singleChoice;
+      final saved = await showBakaSheet<bool>(
+        context: context,
+        title: l10n.editPropertyTitle(chosen.name),
+        builder: (sheetCtx) => StatefulBuilder(
+          builder: (ctx, setSheetState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final opt in chosen.options)
+                          BakaChip(
+                            label: opt.label,
+                            dotColor: parseHexColor(opt.color),
+                            selected: selected.contains(opt.value),
+                            onTap: () => setSheetState(() {
+                              if (!multi) {
+                                selected
+                                  ..clear()
+                                  ..add(opt.value);
+                              } else if (!selected.remove(opt.value)) {
+                                selected.add(opt.value);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: BakaButton(
+                  label: l10n.save,
+                  expanded: true,
+                  onPressed: () => Navigator.of(sheetCtx).pop(true),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (saved != true || !mounted) return;
+      serialized = selected.isEmpty
+          ? null
+          : (multi ? serializeListString(selected.toList()) : selected.first);
+    } else {
+      var draft = '';
+      final updated = await showBakaModal<String>(
+        context: context,
+        title: l10n.editPropertyTitle(chosen.name),
+        content: TextField(
+          autofocus: true,
+          onChanged: (v) => draft = v,
+          onSubmitted: (v) => Navigator.of(context).pop(v.trim()),
+        ),
+        actions: [
+          BakaButton(
+            label: l10n.cancel,
+            intent: BakaButtonIntent.ghost,
+            size: BakaButtonSize.sm,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          BakaButton(
+            label: l10n.save,
+            size: BakaButtonSize.sm,
+            onPressed: () => Navigator.of(context).pop(draft.trim()),
+          ),
+        ],
+      );
+      if (updated == null || !mounted) return;
+      serialized = updated.isEmpty ? null : updated;
+    }
+
+    setState(() => _bulkBusy = true);
+    try {
+      await node.bulkPutPropertyValue(
+        ids,
+        propertyId: chosen.id,
+        isCustomProperty: true,
+        value: serialized,
+      );
+      if (!mounted) return;
+      _clearSelection();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.bulkUpdatedToast(ids.length))),
+      );
+      await _loadResources(reset: true, searchKind: 'refresh');
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _bulkBusy = false);
+    }
+  }
+
+  Future<void> _bulkAddToPlaylist(BakabaseNodeClient node) async {
+    final l10n = AppLocalizations.of(context)!;
+    final ids = _selectedIds.toList();
+    if (ids.isEmpty || _bulkBusy) return;
+    final playlists = await node.playlists();
+    if (!mounted) return;
+    final chosen = await showBakaSheet<PlaylistSummary>(
+      context: context,
+      title: l10n.managePlaylistsTitle,
+      builder: (sheetCtx) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(14),
+        children: [
+          if (playlists.isEmpty)
+            Text(
+              l10n.managePlaylistsEmpty,
+              style: TextStyle(color: BakaTokens.of(sheetCtx).muted),
+            ),
+          for (final pl in playlists) ...[
+            BakaSurface(
+              onTap: () => Navigator.of(sheetCtx).pop(pl),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Text(
+                pl.name,
+                style: TextStyle(
+                  color: BakaTokens.of(sheetCtx).ink,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+    if (chosen == null || !mounted) return;
+
+    setState(() => _bulkBusy = true);
+    try {
+      for (final id in ids) {
+        await node.addResourceToPlaylist(chosen.id, id);
+      }
+      if (!mounted) return;
+      _clearSelection();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.bulkUpdatedToast(ids.length))),
+      );
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _bulkBusy = false);
+    }
+  }
+
+  Future<void> _bulkMarkPlayed(BakabaseNodeClient node) async {
+    final l10n = AppLocalizations.of(context)!;
+    final ids = _selectedIds.toList();
+    if (ids.isEmpty || _bulkBusy) return;
+    setState(() => _bulkBusy = true);
+    try {
+      for (final id in ids) {
+        await node.markPlayed(id);
+      }
+      if (!mounted) return;
+      _clearSelection();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.bulkUpdatedToast(ids.length))),
+      );
+      await _loadResources(reset: true, searchKind: 'refresh');
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _bulkBusy = false);
+    }
+  }
+
+  Future<void> _bulkDelete(BakabaseNodeClient node) async {
+    final l10n = AppLocalizations.of(context)!;
+    final t = BakaTokens.of(context);
+    final ids = _selectedIds.toList();
+    if (ids.isEmpty || _bulkBusy || !node.supportsResourceDelete) return;
+
+    var deleteFiles = false;
+    final confirmed = await showBakaModal<bool>(
+      context: context,
+      title: l10n.deleteResourcesTitle(ids.length),
+      content: StatefulBuilder(
+        builder: (ctx, setModalState) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.deleteResourceConfirmBody,
+              style: TextStyle(color: t.text, fontSize: 13.5),
+            ),
+            const SizedBox(height: 10),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(
+                l10n.deleteAlsoFilesOption,
+                style: TextStyle(color: t.danger, fontSize: 13),
+              ),
+              value: deleteFiles,
+              onChanged: (v) => setModalState(() => deleteFiles = v ?? false),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        BakaButton(
+          label: l10n.cancel,
+          intent: BakaButtonIntent.ghost,
+          size: BakaButtonSize.sm,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        BakaButton(
+          label: l10n.bulkDeleteAction,
+          intent: BakaButtonIntent.danger,
+          size: BakaButtonSize.sm,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _bulkBusy = true);
+    try {
+      await node.deleteResources(ids, deleteFiles: deleteFiles);
+      if (node.isLocal) {
+        ref.read(localDataVersionProvider.notifier).state++;
+      }
+      if (!mounted) return;
+      _clearSelection();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.bulkUpdatedToast(ids.length))),
+      );
+      await _loadResources(reset: true, searchKind: 'refresh');
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _bulkBusy = false);
+    }
+  }
+
   Future<void> _openSortSheet() async {
     final l10n = AppLocalizations.of(context)!;
     final t = BakaTokens.of(context);
+    final activeNode = ref.read(activeNodeClientProvider);
     final options = [
+      if (activeNode?.supportsPreferenceEngine == true)
+        (
+          ResourceSearchSortableProperty.preferenceScore,
+          l10n.sortPreferenceScore,
+        ),
       (ResourceSearchSortableProperty.addDt, l10n.sortAddDt),
       (ResourceSearchSortableProperty.playedAt, l10n.sortPlayedAt),
       (ResourceSearchSortableProperty.fileModifyDt, l10n.sortFileModifyDt),
@@ -689,9 +1057,18 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
     final t = BakaTokens.of(context);
     final l10n = AppLocalizations.of(context)!;
     final node = ref.watch(activeNodeClientProvider);
+    final connection = ref.watch(connectionProvider);
+    final localNode = ref.watch(localNodeClientProvider).valueOrNull;
+    final canFederate = connection is Connected && localNode != null;
     final localVer = ref.watch(localDataVersionProvider);
     final prefs = ref.watch(mobilePreferencesProvider);
     ref.watch(resourceBrowseIntentProvider);
+
+    if (!canFederate && _federatedMode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _federatedMode = false);
+      });
+    }
 
     if (node != null) {
       final key = '${node.nodeKey}#$localVer';
@@ -733,82 +1110,160 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
         bottom: false,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: _onSearchChanged,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (_) =>
-                          _loadResources(reset: true, searchKind: 'manual'),
-                      decoration: InputDecoration(
-                        hintText: l10n.searchHint,
-                        prefixIcon: Icon(
-                          LucideIcons.search,
-                          size: 18,
-                          color: t.muted,
+            if (_selectedIds.isNotEmpty)
+              Container(
+                color: t.surface,
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(LucideIcons.x, size: 20),
+                      onPressed: _clearSelection,
+                    ),
+                    Expanded(
+                      child: Text(
+                        l10n.selectionCountTitle(_selectedIds.length),
+                        style: TextStyle(
+                          color: t.ink,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
                         ),
-                        suffixIcon: _searchController.text.isNotEmpty
-                            ? IconButton(
-                                icon: Icon(
-                                  LucideIcons.x,
-                                  size: 16,
-                                  color: t.muted,
-                                ),
-                                onPressed: () {
-                                  _searchController.clear();
-                                  _loadResources(
-                                    reset: true,
-                                    searchKind: 'manual',
-                                  );
-                                },
-                              )
-                            : null,
-                        isDense: true,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: l10n.filterTitle,
-                    onPressed: () => _openFilterSheet(node),
-                    icon: Badge(
-                      isLabelVisible: _activeFilterCount > 0,
-                      label: Text('$_activeFilterCount'),
-                      backgroundColor: t.violet,
-                      child: const Icon(LucideIcons.slidersHorizontal, size: 19),
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          if (_selectedIds.length == _resources.length) {
+                            _selectedIds.clear();
+                          } else {
+                            _selectedIds.addAll(_resources.map((r) => r.id));
+                          }
+                        });
+                      },
+                      child: Text(
+                        l10n.selectionSelectAll,
+                        style: TextStyle(color: t.accent),
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: l10n.sortTooltip,
-                    onPressed: _openSortSheet,
-                    icon: const Icon(LucideIcons.arrowUpDown, size: 19),
-                  ),
-                  IconButton(
-                    tooltip: l10n.randomPickTooltip,
-                    onPressed: () => _pickRandom(node),
-                    icon: const Icon(LucideIcons.dices, size: 19),
-                  ),
-                ],
+                  ],
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: _onSearchChanged,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (_) =>
+                            _loadResources(reset: true, searchKind: 'manual'),
+                        decoration: InputDecoration(
+                          hintText: l10n.searchHint,
+                          prefixIcon: Icon(
+                            LucideIcons.search,
+                            size: 18,
+                            color: t.muted,
+                          ),
+                          suffixIcon: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: Icon(
+                                    LucideIcons.x,
+                                    size: 16,
+                                    color: t.muted,
+                                  ),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    _loadResources(
+                                      reset: true,
+                                      searchKind: 'manual',
+                                    );
+                                  },
+                                )
+                              : null,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: l10n.filterTitle,
+                      onPressed: () => _openFilterSheet(node),
+                      icon: Badge(
+                        isLabelVisible: _activeFilterCount > 0,
+                        label: Text('$_activeFilterCount'),
+                        backgroundColor: t.violet,
+                        child: const Icon(
+                          LucideIcons.slidersHorizontal,
+                          size: 19,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: l10n.sortTooltip,
+                      onPressed: _openSortSheet,
+                      icon: const Icon(LucideIcons.arrowUpDown, size: 19),
+                    ),
+                    if (node is RemoteNodeClient)
+                      IconButton(
+                        tooltip: l10n.preferenceTriageTitle,
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => PreferenceTriagePage(node: node),
+                          ),
+                        ),
+                        icon: Icon(
+                          LucideIcons.sparkles,
+                          size: 19,
+                          color: t.accent,
+                        ),
+                      ),
+                    IconButton(
+                      tooltip: l10n.randomPickTooltip,
+                      onPressed: () => _pickRandom(node),
+                      icon: const Icon(LucideIcons.dices, size: 19),
+                    ),
+                  ],
+                ),
               ),
-            ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
               child: Row(
                 children: [
+                  if (canFederate)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: BakaChip(
+                        icon: LucideIcons.layers,
+                        label: l10n.federatedAllNodes,
+                        selected: _federatedMode,
+                        onTap: () {
+                          setState(() {
+                            _federatedMode = !_federatedMode;
+                            _selectedIds.clear();
+                            if (_federatedMode) {
+                              _selectedLibraryId = null;
+                              _selectedSavedSearch = null;
+                            }
+                          });
+                          _loadResources(reset: true, searchKind: 'manual');
+                        },
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: BakaChip(
                       label: l10n.allLibraries,
                       selected:
+                          !_federatedMode &&
                           _selectedLibraryId == null &&
                           _selectedSavedSearch == null,
                       onTap: () {
                         setState(() {
+                          _federatedMode = false;
                           _selectedLibraryId = null;
                           _selectedSavedSearch = null;
                         });
@@ -920,16 +1375,71 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
               child: RefreshIndicator(
                 onRefresh: () =>
                     _loadResources(reset: true, searchKind: 'refresh'),
-                child: _buildGrid(
-                  t,
-                  l10n,
-                  node,
-                  density,
-                  crossAxisCount,
-                  aspectRatio,
-                ),
+                child: _federatedMode
+                    ? _buildFederatedGrid(
+                        t,
+                        l10n,
+                        density,
+                        crossAxisCount,
+                        aspectRatio,
+                      )
+                    : _buildGrid(
+                        t,
+                        l10n,
+                        node,
+                        density,
+                        crossAxisCount,
+                        aspectRatio,
+                      ),
               ),
             ),
+            if (_selectedIds.isNotEmpty)
+              Container(
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  border: Border(top: BorderSide(color: t.line)),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: SafeArea(
+                  top: false,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      Expanded(
+                        child: _BulkActionButton(
+                          icon: LucideIcons.tag,
+                          label: l10n.bulkTagAction,
+                          onTap: _bulkBusy ? null : () => _bulkEditProperty(node),
+                        ),
+                      ),
+                      Expanded(
+                        child: _BulkActionButton(
+                          icon: LucideIcons.listPlus,
+                          label: l10n.bulkPlaylistAction,
+                          onTap:
+                              _bulkBusy ? null : () => _bulkAddToPlaylist(node),
+                        ),
+                      ),
+                      Expanded(
+                        child: _BulkActionButton(
+                          icon: LucideIcons.checkCheck,
+                          label: l10n.bulkMarkPlayedAction,
+                          onTap: _bulkBusy ? null : () => _bulkMarkPlayed(node),
+                        ),
+                      ),
+                      if (node.supportsResourceDelete)
+                        Expanded(
+                          child: _BulkActionButton(
+                            icon: LucideIcons.trash2,
+                            label: l10n.bulkDeleteAction,
+                            danger: true,
+                            onTap: _bulkBusy ? null : () => _bulkDelete(node),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -1005,6 +1515,13 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
         final coverPath = item.covers.firstOrNull;
         final progress = _progressMap[item.id];
         final thumbWidth = density == ResourceGridDensity.compact ? 260 : 400;
+        final isSelected = _selectedIds.contains(item.id);
+        final prefBadge = (item.preferenceScore != null &&
+                (_sortProperty ==
+                        ResourceSearchSortableProperty.preferenceScore ||
+                    (item.preferenceTier ?? 0) >= 3))
+            ? '${(item.preferenceScore! <= 1.0 ? item.preferenceScore! * 100 : item.preferenceScore!).round().clamp(0, 100)}%'
+            : null;
 
         return BakaResourceCard(
           title: item.title,
@@ -1017,6 +1534,8 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
           likeCount: item.likeCount,
           pinned: item.pinned,
           isPlayed: item.playedAt != null,
+          badgeText: prefBadge,
+          selected: isSelected,
           progressFraction: (progress != null && !progress.completed)
               ? progress.fraction
               : null,
@@ -1024,24 +1543,139 @@ class _ResourcesPageState extends ConsumerState<ResourcesPage> {
               ? progress.shortLabel
               : null,
           density: density,
-          onToggleLike: () => _toggleCardLike(node, index),
+          onToggleLike: _selectedIds.isEmpty
+              ? () => _toggleCardLike(node, index)
+              : null,
+          onLongPress: () => _toggleSelection(item.id),
+          onTap: () async {
+            if (_selectedIds.isNotEmpty) {
+              _toggleSelection(item.id);
+              return;
+            }
+            final deleted = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => ResourcePage(
+                  node: node,
+                  resource: item,
+                  onOpenPropertyFilter: (clause) {
+                    setState(() {
+                      _propertyFilters['${clause.propertyPool}:${clause.propertyId}'] =
+                          clause;
+                    });
+                    _loadResources(reset: true, searchKind: 'manual');
+                  },
+                ),
+              ),
+            );
+            if (deleted == true && mounted) {
+              _loadResources(reset: true, searchKind: 'refresh');
+            }
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildFederatedGrid(
+    BakaTokens t,
+    AppLocalizations l10n,
+    ResourceGridDensity density,
+    int crossAxisCount,
+    double aspectRatio,
+  ) {
+    if (_loading && _federatedHits.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_federatedHits.isEmpty) {
+      return ListView(
+        children: [
+          const SizedBox(height: 60),
+          BakaEmptyState(
+            title: l10n.emptyResourcesTitle,
+            subtitle: l10n.emptyResourcesSubtitle,
+          ),
+        ],
+      );
+    }
+    final thumbWidth = density == ResourceGridDensity.compact ? 260 : 400;
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        crossAxisSpacing: density == ResourceGridDensity.compact ? 8 : 10,
+        mainAxisSpacing: density == ResourceGridDensity.compact ? 8 : 10,
+        childAspectRatio: aspectRatio,
+      ),
+      itemCount: _federatedHits.length,
+      itemBuilder: (context, index) {
+        final hit = _federatedHits[index];
+        final item = hit.resource;
+        final coverPath = item.covers.firstOrNull;
+        return BakaResourceCard(
+          title: item.title,
+          subtitle: item.primaryLibraryName ?? hit.sourceLabel,
+          badgeText: hit.sourceLabel,
+          coverImage: coverPath != null
+              ? hit.node.resolveThumbnail(coverPath, width: thumbWidth)
+              : null,
+          rating: item.rating,
+          isLiked: item.isLiked,
+          likeCount: item.likeCount,
+          pinned: item.pinned,
+          isPlayed: item.playedAt != null,
+          density: density,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => ResourcePage(
-                node: node,
-                resource: item,
-                onOpenPropertyFilter: (clause) {
-                  setState(() {
-                    _propertyFilters['${clause.propertyPool}:${clause.propertyId}'] =
-                        clause;
-                  });
-                  _loadResources(reset: true, searchKind: 'manual');
-                },
-              ),
+              builder: (_) => ResourcePage(node: hit.node, resource: item),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _BulkActionButton extends StatelessWidget {
+  const _BulkActionButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BakaTokens.of(context);
+    final color = danger ? t.danger : t.ink;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BakaTokens.radiusSm),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

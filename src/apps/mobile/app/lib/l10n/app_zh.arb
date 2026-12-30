@@ -569,5 +569,96 @@
   "appUpdateInstallNow": "立即安装",
   "appUpdateNeedInstallPermission": "请在系统设置中允许 Bakabase 安装更新包，返回后点击「立即安装」。",
   "appUpdateOpenInstallSettings": "开启安装权限",
-  "appUpdateOpenInBrowser": "浏览器下载"
+  "appUpdateOpenInBrowser": "浏览器下载",
+  "readerDoublePage": "双页",
+  "readerSinglePage": "单页",
+  "readerVolumeKeys": "音量键翻页",
+  "readerTapZonesHint": "左右点击翻页 · 中间显隐菜单 · 双击缩放",
+  "offlineMediaAction": "离线缓存",
+  "offlineMediaCachedBadge": "已离线缓存",
+  "offlineMediaDownloading": "缓存中 {done}/{total}",
+  "@offlineMediaDownloading": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "offlineMediaTitle": "已下载离线媒体",
+  "offlineMediaSubtitle": "已离线保存 {count} 部作品（{size}），无网可直接阅读或播放。",
+  "@offlineMediaSubtitle": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "size": { "type": "String" }
+    }
+  },
+  "offlineMediaEmpty": "在远端作品详情页点击「离线缓存」，即可把漫画、视频或音频存到手机离线观看。",
+  "offlineMediaManageAction": "离线媒体",
+  "offlineMediaOpenAction": "离线打开",
+  "offlineMediaRemoveAction": "删除缓存",
+  "offlineMediaRemovedToast": "已清理该作品的离线缓存",
+  "offlineMediaCompletedToast": "已离线缓存，无网可直接打开",
+  "offlineMediaPendingSync": "{count} 条离线进度待同步",
+  "@offlineMediaPendingSync": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "offlineMediaSyncedToast": "已同步 {count} 条离线观看/阅读进度",
+  "@offlineMediaSyncedToast": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "sortPreferenceScore": "偏好推荐分",
+  "preferenceTriageTitle": "偏好刷库",
+  "preferenceTriageSubtitle": "结合服务端偏好引擎推荐，快速分拣喜欢与无感作品。",
+  "preferenceTriageStartAction": "开始刷库",
+  "preferenceLikeAction": "喜欢",
+  "preferenceDislikeAction": "无感",
+  "preferenceWatchLaterAction": "稍后看",
+  "preferenceUndoAction": "撤销",
+  "preferenceSimilarTitle": "相似推荐",
+  "preferenceMatchScore": "偏好匹配 {score}%",
+  "@preferenceMatchScore": {
+    "placeholders": {
+      "score": { "type": "int" }
+    }
+  },
+  "preferenceTriageEmpty": "当前没有更多待分拣的推荐作品了。",
+  "preferenceFeedbackSaved": "已记录偏好反馈",
+  "preferenceFeedbackUndone": "已撤销上一次反馈",
+  "selectionCountTitle": "已选 {count} 项",
+  "@selectionCountTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "selectionSelectAll": "全选",
+  "bulkTagAction": "属性",
+  "bulkPlaylistAction": "片单",
+  "bulkMarkPlayedAction": "已播",
+  "bulkDeleteAction": "删除",
+  "bulkUpdatedToast": "已批量处理 {count} 项资源",
+  "@bulkUpdatedToast": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "deleteResourceTitle": "删除资源",
+  "deleteResourcesTitle": "删除 {count} 项资源",
+  "@deleteResourcesTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "deleteResourceConfirmBody": "将从资料库移除所选资源记录。",
+  "deleteAlsoFilesOption": "同时删除磁盘上的源文件",
+  "deletedResourceToast": "已删除资源",
+  "reEnhanceAction": "重新刮削",
+  "reEnhanceQueuedToast": "已提交重新刮削任务，服务端将自动刷新元数据",
+  "peerSharingBackgroundBadge": "后台保活中",
+  "peerSharingBackgroundHint": "Android 前台服务与 Wi-Fi 锁已开启，息屏或切后台时电脑仍可稳定连接。",
+  "federatedAllNodes": "全部节点",
+  "federatedLocalBadge": "本机",
+  "federatedToggleTooltip": "跨节点联合搜索"
 }

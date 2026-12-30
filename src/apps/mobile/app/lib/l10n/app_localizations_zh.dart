@@ -1146,4 +1146,168 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appUpdateOpenInBrowser => '浏览器下载';
+
+  @override
+  String get readerDoublePage => '双页';
+
+  @override
+  String get readerSinglePage => '单页';
+
+  @override
+  String get readerVolumeKeys => '音量键翻页';
+
+  @override
+  String get readerTapZonesHint => '左右点击翻页 · 中间显隐菜单 · 双击缩放';
+
+  @override
+  String get offlineMediaAction => '离线缓存';
+
+  @override
+  String get offlineMediaCachedBadge => '已离线缓存';
+
+  @override
+  String offlineMediaDownloading(int done, int total) {
+    return '缓存中 $done/$total';
+  }
+
+  @override
+  String get offlineMediaTitle => '已下载离线媒体';
+
+  @override
+  String offlineMediaSubtitle(int count, String size) {
+    return '已离线保存 $count 部作品（$size），无网可直接阅读或播放。';
+  }
+
+  @override
+  String get offlineMediaEmpty => '在远端作品详情页点击「离线缓存」，即可把漫画、视频或音频存到手机离线观看。';
+
+  @override
+  String get offlineMediaManageAction => '离线媒体';
+
+  @override
+  String get offlineMediaOpenAction => '离线打开';
+
+  @override
+  String get offlineMediaRemoveAction => '删除缓存';
+
+  @override
+  String get offlineMediaRemovedToast => '已清理该作品的离线缓存';
+
+  @override
+  String get offlineMediaCompletedToast => '已离线缓存，无网可直接打开';
+
+  @override
+  String offlineMediaPendingSync(int count) {
+    return '$count 条离线进度待同步';
+  }
+
+  @override
+  String offlineMediaSyncedToast(int count) {
+    return '已同步 $count 条离线观看/阅读进度';
+  }
+
+  @override
+  String get sortPreferenceScore => '偏好推荐分';
+
+  @override
+  String get preferenceTriageTitle => '偏好刷库';
+
+  @override
+  String get preferenceTriageSubtitle => '结合服务端偏好引擎推荐，快速分拣喜欢与无感作品。';
+
+  @override
+  String get preferenceTriageStartAction => '开始刷库';
+
+  @override
+  String get preferenceLikeAction => '喜欢';
+
+  @override
+  String get preferenceDislikeAction => '无感';
+
+  @override
+  String get preferenceWatchLaterAction => '稍后看';
+
+  @override
+  String get preferenceUndoAction => '撤销';
+
+  @override
+  String get preferenceSimilarTitle => '相似推荐';
+
+  @override
+  String preferenceMatchScore(int score) {
+    return '偏好匹配 $score%';
+  }
+
+  @override
+  String get preferenceTriageEmpty => '当前没有更多待分拣的推荐作品了。';
+
+  @override
+  String get preferenceFeedbackSaved => '已记录偏好反馈';
+
+  @override
+  String get preferenceFeedbackUndone => '已撤销上一次反馈';
+
+  @override
+  String selectionCountTitle(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get selectionSelectAll => '全选';
+
+  @override
+  String get bulkTagAction => '属性';
+
+  @override
+  String get bulkPlaylistAction => '片单';
+
+  @override
+  String get bulkMarkPlayedAction => '已播';
+
+  @override
+  String get bulkDeleteAction => '删除';
+
+  @override
+  String bulkUpdatedToast(int count) {
+    return '已批量处理 $count 项资源';
+  }
+
+  @override
+  String get deleteResourceTitle => '删除资源';
+
+  @override
+  String deleteResourcesTitle(int count) {
+    return '删除 $count 项资源';
+  }
+
+  @override
+  String get deleteResourceConfirmBody => '将从资料库移除所选资源记录。';
+
+  @override
+  String get deleteAlsoFilesOption => '同时删除磁盘上的源文件';
+
+  @override
+  String get deletedResourceToast => '已删除资源';
+
+  @override
+  String get reEnhanceAction => '重新刮削';
+
+  @override
+  String get reEnhanceQueuedToast => '已提交重新刮削任务，服务端将自动刷新元数据';
+
+  @override
+  String get peerSharingBackgroundBadge => '后台保活中';
+
+  @override
+  String get peerSharingBackgroundHint =>
+      'Android 前台服务与 Wi-Fi 锁已开启，息屏或切后台时电脑仍可稳定连接。';
+
+  @override
+  String get federatedAllNodes => '全部节点';
+
+  @override
+  String get federatedLocalBadge => '本机';
+
+  @override
+  String get federatedToggleTooltip => '跨节点联合搜索';
 }

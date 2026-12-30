@@ -569,5 +569,96 @@
   "appUpdateInstallNow": "Install now",
   "appUpdateNeedInstallPermission": "Allow Bakabase to install updates in system settings, then return and tap Install now.",
   "appUpdateOpenInstallSettings": "Allow installs",
-  "appUpdateOpenInBrowser": "Browser"
+  "appUpdateOpenInBrowser": "Browser",
+  "readerDoublePage": "Spread",
+  "readerSinglePage": "Single",
+  "readerVolumeKeys": "Volume-key paging",
+  "readerTapZonesHint": "Tap sides to turn · Center for menu · Double-tap zoom",
+  "offlineMediaAction": "Cache offline",
+  "offlineMediaCachedBadge": "Cached offline",
+  "offlineMediaDownloading": "Caching {done}/{total}",
+  "@offlineMediaDownloading": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "offlineMediaTitle": "Offline media",
+  "offlineMediaSubtitle": "{count} works cached offline ({size}) ready for airplane mode.",
+  "@offlineMediaSubtitle": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "size": { "type": "String" }
+    }
+  },
+  "offlineMediaEmpty": "Tap \"Cache offline\" on any remote resource to download comics, videos, or audio to your phone.",
+  "offlineMediaManageAction": "Offline media",
+  "offlineMediaOpenAction": "Open offline",
+  "offlineMediaRemoveAction": "Remove cache",
+  "offlineMediaRemovedToast": "Offline cache removed",
+  "offlineMediaCompletedToast": "Cached for offline playback",
+  "offlineMediaPendingSync": "{count} offline progress entries pending sync",
+  "@offlineMediaPendingSync": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "offlineMediaSyncedToast": "Synced {count} offline progress updates",
+  "@offlineMediaSyncedToast": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "sortPreferenceScore": "Preference match",
+  "preferenceTriageTitle": "Preference triage",
+  "preferenceTriageSubtitle": "Review server recommendations and quickly sort likes & passes.",
+  "preferenceTriageStartAction": "Start triage",
+  "preferenceLikeAction": "Like",
+  "preferenceDislikeAction": "Pass",
+  "preferenceWatchLaterAction": "Later",
+  "preferenceUndoAction": "Undo",
+  "preferenceSimilarTitle": "Similar works",
+  "preferenceMatchScore": "Match {score}%",
+  "@preferenceMatchScore": {
+    "placeholders": {
+      "score": { "type": "int" }
+    }
+  },
+  "preferenceTriageEmpty": "No more recommended works to triage right now.",
+  "preferenceFeedbackSaved": "Preference feedback recorded",
+  "preferenceFeedbackUndone": "Last feedback undone",
+  "selectionCountTitle": "{count} selected",
+  "@selectionCountTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "selectionSelectAll": "Select all",
+  "bulkTagAction": "Properties",
+  "bulkPlaylistAction": "Playlist",
+  "bulkMarkPlayedAction": "Played",
+  "bulkDeleteAction": "Delete",
+  "bulkUpdatedToast": "Updated {count} resources",
+  "@bulkUpdatedToast": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "deleteResourceTitle": "Delete resource",
+  "deleteResourcesTitle": "Delete {count} resources",
+  "@deleteResourcesTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "deleteResourceConfirmBody": "Remove the selected resource entries from the library.",
+  "deleteAlsoFilesOption": "Also delete source files on disk",
+  "deletedResourceToast": "Resource deleted",
+  "reEnhanceAction": "Re-enhance",
+  "reEnhanceQueuedToast": "Re-enhancement queued on server",
+  "peerSharingBackgroundBadge": "Background active",
+  "peerSharingBackgroundHint": "Android foreground service & Wi-Fi lock keep this phone reachable even when backgrounded.",
+  "federatedAllNodes": "All nodes",
+  "federatedLocalBadge": "Local",
+  "federatedToggleTooltip": "Federated search across nodes"
 }

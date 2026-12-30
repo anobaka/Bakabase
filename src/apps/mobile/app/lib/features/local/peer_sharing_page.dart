@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/connection.dart';
 import '../../core/generated/server_constants.dart';
+import '../../core/native_platform.dart';
 import '../../design/baka_tokens.dart';
 import '../../design/baka_widgets.dart';
 import '../../l10n/app_localizations.dart';
@@ -181,6 +182,26 @@ class _PeerSharingPageState extends ConsumerState<PeerSharingPage> {
                   Text(
                     state.error!,
                     style: TextStyle(color: t.danger, fontSize: 12),
+                  ),
+                ],
+                if (state.isRunning && NativePlatformBridge.instance.isAndroid) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(LucideIcons.shieldCheck, size: 14, color: t.success),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '${l10n.peerSharingBackgroundBadge} · ${l10n.peerSharingBackgroundHint}',
+                          style: TextStyle(
+                            color: t.success,
+                            fontSize: 11.5,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
                 const SizedBox(height: 14),

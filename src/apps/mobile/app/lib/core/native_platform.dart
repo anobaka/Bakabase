@@ -147,6 +147,51 @@ class PlayerGestureMath {
   }
 }
 
+enum VolumeKeyDirection { up, down }
+
+/// Pure double-page spread layout builder for [ReaderPage].
+class ReaderSpreadLayout {
+  /// Groups `0..pageCount-1` into single-page or double-page spreads.
+  /// When [doublePage] is true and [coverSingle] is true, page 0 stays alone as
+  /// the cover, followed by `[1, 2]`, `[3, 4]`, etc.
+  static List<List<int>> buildSpreads(
+    int pageCount, {
+    required bool doublePage,
+    bool coverSingle = true,
+  }) {
+    if (pageCount <= 0) return const [];
+    if (!doublePage || pageCount == 1) {
+      return [
+        for (var i = 0; i < pageCount; i++) [i],
+      ];
+    }
+    final spreads = <List<int>>[];
+    var i = 0;
+    if (coverSingle) {
+      spreads.add([0]);
+      i = 1;
+    }
+    while (i < pageCount) {
+      if (i + 1 < pageCount) {
+        spreads.add([i, i + 1]);
+        i += 2;
+      } else {
+        spreads.add([i]);
+        i += 1;
+      }
+    }
+    return spreads;
+  }
+
+  /// Finds the spread index that contains [pageIndex].
+  static int spreadIndexForPage(List<List<int>> spreads, int pageIndex) {
+    for (var s = 0; s < spreads.length; s++) {
+      if (spreads[s].contains(pageIndex)) return s;
+    }
+    return 0;
+  }
+}
+
 /// Abstraction over platform-native Android/iOS capabilities so every feature
 /// degrades safely on non-mobile targets and can be unit-tested cleanly.
 abstract class NativePlatformBridge {
@@ -175,24 +220,44 @@ abstract class NativePlatformBridge {
   Future<void> updateAudioSession(AudioSessionState state);
   Future<void> stopAudioSession();
   Stream<AudioRemoteCommand> get audioRemoteCommands;
+
+  Future<void> setVolumeKeyPaging(bool enabled);
+  Stream<VolumeKeyDirection> get volumeKeyEvents;
+
+  Future<void> startPeerKeepAlive({
+    required String deviceName,
+    required String url,
+  });
+  Future<void> stopPeerKeepAlive();
+  Stream<void> get peerStopRequests;
 }
 
 class MethodChannelNativePlatformBridge implements NativePlatformBridge {
   MethodChannelNativePlatformBridge() {
     _audioChannel.setMethodCallHandler(_handleAudioCall);
+    _peerChannel.setMethodCallHandler(_handlePeerCall);
   }
 
   static const _platformChannel = MethodChannel('com.bakabase.mobile/platform');
   static const _shareEventChannel = EventChannel(
     'com.bakabase.mobile/share_events',
   );
+  static const _volumeKeyEventChannel = EventChannel(
+    'com.bakabase.mobile/volume_keys',
+  );
   static const _audioChannel = MethodChannel(
     'com.bakabase.mobile/audio_session',
+  );
+  static const _peerChannel = MethodChannel(
+    'com.bakabase.mobile/peer_service',
   );
 
   final StreamController<AudioRemoteCommand> _audioCommandsCtrl =
       StreamController<AudioRemoteCommand>.broadcast();
+  final StreamController<void> _peerStopCtrl =
+      StreamController<void>.broadcast();
   Stream<String>? _cachedShareStream;
+  Stream<VolumeKeyDirection>? _cachedVolumeStream;
 
   @override
   bool get isAndroid {
@@ -219,6 +284,12 @@ class MethodChannelNativePlatformBridge implements NativePlatformBridge {
       if (cmd != null) {
         _audioCommandsCtrl.add(cmd);
       }
+    }
+  }
+
+  Future<dynamic> _handlePeerCall(MethodCall call) async {
+    if (call.method == 'onStopRequested') {
+      _peerStopCtrl.add(null);
     }
   }
 
@@ -416,4 +487,59 @@ class MethodChannelNativePlatformBridge implements NativePlatformBridge {
   @override
   Stream<AudioRemoteCommand> get audioRemoteCommands =>
       _audioCommandsCtrl.stream;
+
+  @override
+  Future<void> setVolumeKeyPaging(bool enabled) async {
+    if (!isAndroid) return;
+    try {
+      await _platformChannel.invokeMethod<void>('setVolumeKeyPaging', {
+        'enabled': enabled,
+      });
+    } on Object {
+      // Ignore.
+    }
+  }
+
+  @override
+  Stream<VolumeKeyDirection> get volumeKeyEvents {
+    if (!isAndroid) return const Stream<VolumeKeyDirection>.empty();
+    _cachedVolumeStream ??= _volumeKeyEventChannel
+        .receiveBroadcastStream()
+        .map(
+          (event) => event == 'up'
+              ? VolumeKeyDirection.up
+              : VolumeKeyDirection.down,
+        )
+        .handleError((_) {});
+    return _cachedVolumeStream!;
+  }
+
+  @override
+  Future<void> startPeerKeepAlive({
+    required String deviceName,
+    required String url,
+  }) async {
+    if (!isAndroid) return;
+    try {
+      await _peerChannel.invokeMethod<void>('start', {
+        'deviceName': deviceName,
+        'url': url,
+      });
+    } on Object {
+      // Ignore.
+    }
+  }
+
+  @override
+  Future<void> stopPeerKeepAlive() async {
+    if (!isAndroid) return;
+    try {
+      await _peerChannel.invokeMethod<void>('stop');
+    } on Object {
+      // Ignore.
+    }
+  }
+
+  @override
+  Stream<void> get peerStopRequests => _peerStopCtrl.stream;
 }

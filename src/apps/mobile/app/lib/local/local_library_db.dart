@@ -24,7 +24,7 @@ import 'local_models.dart';
 class LocalLibraryDatabase {
   LocalLibraryDatabase._(this._db);
 
-  static const int _schemaVersion = 2;
+  static const int _schemaVersion = 3;
   static const Uuid _uuid = Uuid();
 
   final Database _db;
@@ -229,6 +229,7 @@ class LocalLibraryDatabase {
     ''');
 
     await _createRemoteCatalogTables(db);
+    await _createOfflineMediaTables(db);
   }
 
   static Future<void> _onUpgrade(
@@ -239,6 +240,42 @@ class LocalLibraryDatabase {
     if (oldVersion < 2) {
       await _createRemoteCatalogTables(db);
     }
+    if (oldVersion < 3) {
+      await _createOfflineMediaTables(db);
+    }
+  }
+
+  static Future<void> _createOfflineMediaTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS offline_media_packages (
+        server_id TEXT NOT NULL,
+        resource_id INTEGER NOT NULL,
+        server_name TEXT NOT NULL,
+        title TEXT NOT NULL,
+        cover_local_path TEXT,
+        manifest_json TEXT NOT NULL,
+        total_bytes INTEGER NOT NULL DEFAULT 0,
+        downloaded_at TEXT NOT NULL,
+        PRIMARY KEY (server_id, resource_id)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS offline_progress_outbox (
+        server_id TEXT NOT NULL,
+        resource_id INTEGER NOT NULL,
+        item_key TEXT,
+        media_type INTEGER NOT NULL,
+        position_seconds REAL,
+        duration_seconds REAL,
+        page_index INTEGER,
+        total_pages INTEGER,
+        reading_mode TEXT,
+        completed INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (server_id, resource_id)
+      )
+    ''');
   }
 
   static Future<void> _createRemoteCatalogTables(Database db) async {
@@ -2186,5 +2223,228 @@ class LocalLibraryDatabase {
       where: 'server_id = ?',
       whereArgs: [serverId],
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // P2 (B1): Offline Media Packages & Offline Progress Outbox
+  // ---------------------------------------------------------------------------
+
+  Future<void> saveOfflineMediaPackage({
+    required String serverId,
+    required int resourceId,
+    required String serverName,
+    required String title,
+    String? coverLocalPath,
+    required String manifestJson,
+    required int totalBytes,
+  }) async {
+    await _db.insert(
+      'offline_media_packages',
+      {
+        'server_id': serverId,
+        'resource_id': resourceId,
+        'server_name': serverName,
+        'title': title,
+        'cover_local_path': coverLocalPath,
+        'manifest_json': manifestJson,
+        'total_bytes': totalBytes,
+        'downloaded_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<List<Map<String, Object?>>> queryOfflineMediaPackages({
+    String? serverId,
+  }) async {
+    return _db.query(
+      'offline_media_packages',
+      where: serverId != null ? 'server_id = ?' : null,
+      whereArgs: serverId != null ? [serverId] : null,
+      orderBy: 'downloaded_at DESC',
+    );
+  }
+
+  Future<Map<String, Object?>?> getOfflineMediaPackageRow(
+    String serverId,
+    int resourceId,
+  ) async {
+    final rows = await _db.query(
+      'offline_media_packages',
+      where: 'server_id = ? AND resource_id = ?',
+      whereArgs: [serverId, resourceId],
+      limit: 1,
+    );
+    return rows.firstOrNull;
+  }
+
+  Future<void> deleteOfflineMediaPackageRow(
+    String serverId,
+    int resourceId,
+  ) async {
+    await _db.delete(
+      'offline_media_packages',
+      where: 'server_id = ? AND resource_id = ?',
+      whereArgs: [serverId, resourceId],
+    );
+  }
+
+  Future<void> enqueueOfflineProgress(
+    String serverId,
+    ConsumptionProgress progress,
+  ) async {
+    await _db.insert(
+      'offline_progress_outbox',
+      {
+        'server_id': serverId,
+        'resource_id': progress.resourceId,
+        'item_key': progress.itemKey,
+        'media_type': progress.mediaType,
+        'position_seconds': progress.positionSeconds,
+        'duration_seconds': progress.durationSeconds,
+        'page_index': progress.pageIndex,
+        'total_pages': progress.totalPages,
+        'reading_mode': progress.readingMode,
+        'completed': progress.completed ? 1 : 0,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<ConsumptionProgress?> getOfflineProgressFor(
+    String serverId,
+    int resourceId,
+  ) async {
+    final rows = await _db.query(
+      'offline_progress_outbox',
+      where: 'server_id = ? AND resource_id = ?',
+      whereArgs: [serverId, resourceId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return _rowToProgress(rows.first);
+  }
+
+  Future<List<(String serverId, ConsumptionProgress progress)>>
+  getOfflineProgressOutbox({String? serverId}) async {
+    final rows = await _db.query(
+      'offline_progress_outbox',
+      where: serverId != null ? 'server_id = ?' : null,
+      whereArgs: serverId != null ? [serverId] : null,
+      orderBy: 'updated_at ASC',
+    );
+    return [
+      for (final r in rows)
+        (r['server_id'] as String? ?? '', _rowToProgress(r)),
+    ];
+  }
+
+  Future<void> deleteOfflineProgressOutboxEntry(
+    String serverId,
+    int resourceId,
+  ) async {
+    await _db.delete(
+      'offline_progress_outbox',
+      where: 'server_id = ? AND resource_id = ?',
+      whereArgs: [serverId, resourceId],
+    );
+  }
+
+  ConsumptionProgress _rowToProgress(Map<String, Object?> r) =>
+      ConsumptionProgress(
+        resourceId: (r['resource_id'] as num).toInt(),
+        itemKey: r['item_key'] as String?,
+        mediaType: (r['media_type'] as num?)?.toInt() ?? MediaType.unknown,
+        positionSeconds: (r['position_seconds'] as num?)?.toDouble(),
+        durationSeconds: (r['duration_seconds'] as num?)?.toDouble(),
+        pageIndex: (r['page_index'] as num?)?.toInt(),
+        totalPages: (r['total_pages'] as num?)?.toInt(),
+        readingMode: r['reading_mode'] as String?,
+        completed: (r['completed'] as num?)?.toInt() == 1,
+        updatedAt: DateTime.tryParse(r['updated_at'] as String? ?? ''),
+      );
+
+  // ---------------------------------------------------------------------------
+  // P2 (C4): Local Bulk Resource Management (Delete & Bulk Property/Played)
+  // ---------------------------------------------------------------------------
+
+  Future<void> deleteLocalResources(
+    List<int> ids, {
+    bool deleteFiles = false,
+  }) async {
+    if (ids.isEmpty) return;
+    final placeholders = List.filled(ids.length, '?').join(',');
+    if (deleteFiles) {
+      final rows = await _db.query(
+        'resources',
+        columns: ['path', 'is_file'],
+        where: 'id IN ($placeholders)',
+        whereArgs: ids,
+      );
+      for (final r in rows) {
+        final rawPath = r['path'] as String? ?? '';
+        if (rawPath.isEmpty) continue;
+        try {
+          final isFile = (r['is_file'] as num?)?.toInt() == 1;
+          if (isFile) {
+            final f = File(rawPath);
+            if (f.existsSync()) await f.delete();
+          } else {
+            final d = Directory(rawPath);
+            if (d.existsSync()) await d.delete(recursive: true);
+          }
+        } on Object {
+          // Best-effort filesystem cleanup.
+        }
+      }
+    }
+    await _db.delete(
+      'resource_library_mappings',
+      where: 'resource_id IN ($placeholders)',
+      whereArgs: ids,
+    );
+    await _db.delete(
+      'property_values',
+      where: 'resource_id IN ($placeholders)',
+      whereArgs: ids,
+    );
+    await _db.delete(
+      'collection_members',
+      where: 'resource_id IN ($placeholders)',
+      whereArgs: ids,
+    );
+    await _db.delete(
+      'consumption_progress',
+      where: 'resource_id IN ($placeholders)',
+      whereArgs: ids,
+    );
+    await _db.delete(
+      'play_history',
+      where: 'resource_id IN ($placeholders)',
+      whereArgs: ids,
+    );
+    await _db.delete(
+      'resources',
+      where: 'id IN ($placeholders)',
+      whereArgs: ids,
+    );
+    await _bumpCatalogRevision();
+  }
+
+  Future<void> bulkPutPropertyValue(
+    List<int> resourceIds, {
+    required int propertyId,
+    required bool isCustomProperty,
+    String? value,
+  }) async {
+    for (final rid in resourceIds) {
+      await putPropertyValue(
+        rid,
+        propertyId: propertyId,
+        isCustomProperty: isCustomProperty,
+        value: value,
+      );
+    }
   }
 }

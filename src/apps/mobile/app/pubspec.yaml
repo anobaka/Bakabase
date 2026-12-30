@@ -5,7 +5,7 @@ publish_to: "none"
 # App version is independent of the desktop version.json; compatibility with the
 # server is negotiated via the remote-access protocol version, not version
 # numbers. Release tags use mobile-v{version}.
-version: 2.1.0+2
+version: 2.2.0+3
 
 environment:
   sdk: ^3.10.0

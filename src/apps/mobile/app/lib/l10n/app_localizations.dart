@@ -2209,6 +2209,300 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Browser'**
   String get appUpdateOpenInBrowser;
+
+  /// No description provided for @readerDoublePage.
+  ///
+  /// In en, this message translates to:
+  /// **'Spread'**
+  String get readerDoublePage;
+
+  /// No description provided for @readerSinglePage.
+  ///
+  /// In en, this message translates to:
+  /// **'Single'**
+  String get readerSinglePage;
+
+  /// No description provided for @readerVolumeKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume-key paging'**
+  String get readerVolumeKeys;
+
+  /// No description provided for @readerTapZonesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap sides to turn · Center for menu · Double-tap zoom'**
+  String get readerTapZonesHint;
+
+  /// No description provided for @offlineMediaAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache offline'**
+  String get offlineMediaAction;
+
+  /// No description provided for @offlineMediaCachedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached offline'**
+  String get offlineMediaCachedBadge;
+
+  /// No description provided for @offlineMediaDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Caching {done}/{total}'**
+  String offlineMediaDownloading(int done, int total);
+
+  /// No description provided for @offlineMediaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline media'**
+  String get offlineMediaTitle;
+
+  /// No description provided for @offlineMediaSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} works cached offline ({size}) ready for airplane mode.'**
+  String offlineMediaSubtitle(int count, String size);
+
+  /// No description provided for @offlineMediaEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap \"Cache offline\" on any remote resource to download comics, videos, or audio to your phone.'**
+  String get offlineMediaEmpty;
+
+  /// No description provided for @offlineMediaManageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline media'**
+  String get offlineMediaManageAction;
+
+  /// No description provided for @offlineMediaOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open offline'**
+  String get offlineMediaOpenAction;
+
+  /// No description provided for @offlineMediaRemoveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove cache'**
+  String get offlineMediaRemoveAction;
+
+  /// No description provided for @offlineMediaRemovedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline cache removed'**
+  String get offlineMediaRemovedToast;
+
+  /// No description provided for @offlineMediaCompletedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached for offline playback'**
+  String get offlineMediaCompletedToast;
+
+  /// No description provided for @offlineMediaPendingSync.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} offline progress entries pending sync'**
+  String offlineMediaPendingSync(int count);
+
+  /// No description provided for @offlineMediaSyncedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced {count} offline progress updates'**
+  String offlineMediaSyncedToast(int count);
+
+  /// No description provided for @sortPreferenceScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Preference match'**
+  String get sortPreferenceScore;
+
+  /// No description provided for @preferenceTriageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preference triage'**
+  String get preferenceTriageTitle;
+
+  /// No description provided for @preferenceTriageSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review server recommendations and quickly sort likes & passes.'**
+  String get preferenceTriageSubtitle;
+
+  /// No description provided for @preferenceTriageStartAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Start triage'**
+  String get preferenceTriageStartAction;
+
+  /// No description provided for @preferenceLikeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Like'**
+  String get preferenceLikeAction;
+
+  /// No description provided for @preferenceDislikeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass'**
+  String get preferenceDislikeAction;
+
+  /// No description provided for @preferenceWatchLaterAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get preferenceWatchLaterAction;
+
+  /// No description provided for @preferenceUndoAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get preferenceUndoAction;
+
+  /// No description provided for @preferenceSimilarTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Similar works'**
+  String get preferenceSimilarTitle;
+
+  /// No description provided for @preferenceMatchScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Match {score}%'**
+  String preferenceMatchScore(int score);
+
+  /// No description provided for @preferenceTriageEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No more recommended works to triage right now.'**
+  String get preferenceTriageEmpty;
+
+  /// No description provided for @preferenceFeedbackSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Preference feedback recorded'**
+  String get preferenceFeedbackSaved;
+
+  /// No description provided for @preferenceFeedbackUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Last feedback undone'**
+  String get preferenceFeedbackUndone;
+
+  /// No description provided for @selectionCountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String selectionCountTitle(int count);
+
+  /// No description provided for @selectionSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get selectionSelectAll;
+
+  /// No description provided for @bulkTagAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Properties'**
+  String get bulkTagAction;
+
+  /// No description provided for @bulkPlaylistAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get bulkPlaylistAction;
+
+  /// No description provided for @bulkMarkPlayedAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Played'**
+  String get bulkMarkPlayedAction;
+
+  /// No description provided for @bulkDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get bulkDeleteAction;
+
+  /// No description provided for @bulkUpdatedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {count} resources'**
+  String bulkUpdatedToast(int count);
+
+  /// No description provided for @deleteResourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete resource'**
+  String get deleteResourceTitle;
+
+  /// No description provided for @deleteResourcesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} resources'**
+  String deleteResourcesTitle(int count);
+
+  /// No description provided for @deleteResourceConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the selected resource entries from the library.'**
+  String get deleteResourceConfirmBody;
+
+  /// No description provided for @deleteAlsoFilesOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Also delete source files on disk'**
+  String get deleteAlsoFilesOption;
+
+  /// No description provided for @deletedResourceToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Resource deleted'**
+  String get deletedResourceToast;
+
+  /// No description provided for @reEnhanceAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-enhance'**
+  String get reEnhanceAction;
+
+  /// No description provided for @reEnhanceQueuedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-enhancement queued on server'**
+  String get reEnhanceQueuedToast;
+
+  /// No description provided for @peerSharingBackgroundBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Background active'**
+  String get peerSharingBackgroundBadge;
+
+  /// No description provided for @peerSharingBackgroundHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Android foreground service & Wi-Fi lock keep this phone reachable even when backgrounded.'**
+  String get peerSharingBackgroundHint;
+
+  /// No description provided for @federatedAllNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'All nodes'**
+  String get federatedAllNodes;
+
+  /// No description provided for @federatedLocalBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Local'**
+  String get federatedLocalBadge;
+
+  /// No description provided for @federatedToggleTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Federated search across nodes'**
+  String get federatedToggleTooltip;
 }
 
 class _AppLocalizationsDelegate

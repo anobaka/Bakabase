@@ -12,6 +12,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
@@ -30,7 +31,10 @@ class MainActivity : FlutterActivity() {
     private var pendingStoragePermissionResult: MethodChannel.Result? = null
     private var pendingSharedText: String? = null
     private var shareEventSink: EventChannel.EventSink? = null
+    private var volumeKeyEventSink: EventChannel.EventSink? = null
+    private var volumeKeyPagingEnabled = false
     private var audioSessionChannel: MethodChannel? = null
+    private var peerServiceChannel: MethodChannel? = null
     private var askedNotificationPermission = false
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -47,7 +51,22 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         BakabaseAudioService.onMediaCommand = null
+        BakabasePeerService.onStopRequested = null
         super.onDestroy()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (volumeKeyPagingEnabled) {
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+                volumeKeyEventSink?.success("up")
+                return true
+            }
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                volumeKeyEventSink?.success("down")
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -185,6 +204,11 @@ class MainActivity : FlutterActivity() {
                         result.success(launchApkInstaller(filePath))
                     }
 
+                    "setVolumeKeyPaging" -> {
+                        volumeKeyPagingEnabled = call.argument<Boolean>("enabled") ?: false
+                        result.success(null)
+                    }
+
                     else -> result.notImplemented()
                 }
             }
@@ -199,6 +223,65 @@ class MainActivity : FlutterActivity() {
                     shareEventSink = null
                 }
             })
+
+        EventChannel(messenger, "com.bakabase.mobile/volume_keys")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    volumeKeyEventSink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    volumeKeyEventSink = null
+                }
+            })
+
+        val peerChannel = MethodChannel(messenger, "com.bakabase.mobile/peer_service")
+        peerServiceChannel = peerChannel
+        BakabasePeerService.onStopRequested = {
+            mainHandler.post {
+                peerServiceChannel?.invokeMethod("onStopRequested", null)
+            }
+        }
+        peerChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    ensureNotificationPermissionRequested()
+                    val intent = Intent(this, BakabasePeerService::class.java).apply {
+                        action = BakabasePeerService.ACTION_START
+                        putExtra(
+                            BakabasePeerService.EXTRA_DEVICE_NAME,
+                            call.argument<String>("deviceName") ?: "Bakabase Mobile"
+                        )
+                        putExtra(
+                            BakabasePeerService.EXTRA_URL,
+                            call.argument<String>("url") ?: ""
+                        )
+                    }
+                    try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            startForegroundService(intent)
+                        } else {
+                            startService(intent)
+                        }
+                    } catch (_: Throwable) {
+                        // Best-effort.
+                    }
+                    result.success(null)
+                }
+
+                "stop" -> {
+                    val intent = Intent(this, BakabasePeerService::class.java).apply {
+                        action = BakabasePeerService.ACTION_STOP_SERVICE
+                    }
+                    try {
+                        stopService(intent)
+                    } catch (_: Throwable) {}
+                    result.success(null)
+                }
+
+                else -> result.notImplemented()
+            }
+        }
 
         val audioChannel = MethodChannel(messenger, "com.bakabase.mobile/audio_session")
         audioSessionChannel = audioChannel

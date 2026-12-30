@@ -42,6 +42,15 @@ class LocalNodeClient extends BakabaseNodeClient {
   bool get supportsCollectionMembershipEdit => true;
 
   @override
+  bool get supportsPreferenceEngine => false;
+
+  @override
+  bool get supportsResourceDelete => true;
+
+  @override
+  bool get supportsReEnhance => false;
+
+  @override
   String? get webUiBaseUrl => null;
 
   @override
@@ -302,4 +311,44 @@ class LocalNodeClient extends BakabaseNodeClient {
 
   @override
   Future<void> markNotificationsRead({List<int>? ids}) async {}
+
+  @override
+  Future<void> bulkPutPropertyValue(
+    List<int> resourceIds, {
+    required int propertyId,
+    required bool isCustomProperty,
+    String? value,
+  }) => db.bulkPutPropertyValue(
+    resourceIds,
+    propertyId: propertyId,
+    isCustomProperty: isCustomProperty,
+    value: value,
+  );
+
+  @override
+  Future<void> deleteResources(List<int> ids, {bool deleteFiles = false}) =>
+      db.deleteLocalResources(ids, deleteFiles: deleteFiles);
+
+  @override
+  Future<void> reEnhanceResources(List<int> resourceIds) async {}
+
+  @override
+  Future<List<ResourcePreferenceDiagnosis>> preferenceDiagnosis(
+    int resourceId,
+  ) async => const [];
+
+  @override
+  Future<List<SimilarResourceItem>> similarResources(
+    int resourceId, {
+    int count = 12,
+  }) async => const [];
+
+  @override
+  Future<void> recordPreferenceFeedback({
+    required int resourceId,
+    required int verdict,
+  }) async {}
+
+  @override
+  Future<void> revokePreferenceFeedback(int resourceId) async {}
 }
