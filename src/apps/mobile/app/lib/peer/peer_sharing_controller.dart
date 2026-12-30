@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/active_node.dart';
 import '../core/connection.dart';
 import '../core/generated/server_constants.dart';
+import '../core/native_platform.dart';
 import '../local/local_models.dart';
 import 'mobile_peer_server.dart';
 import 'peer_device_store.dart';
@@ -69,21 +70,29 @@ class PeerSharingController extends ChangeNotifier {
     required Ref ref,
     this.enableMdns = true,
     this.enableUdpDiscovery = true,
-  }) : _ref = ref;
+    PeerDeviceStore? deviceStore,
+  }) : _ref = ref,
+       _injectedStore = deviceStore {
+    _stopSub = NativePlatformBridge.instance.peerStopRequests.listen((_) {
+      unawaited(stopSharing());
+    });
+  }
 
   final Ref _ref;
   final bool enableMdns;
   final bool enableUdpDiscovery;
+  final PeerDeviceStore? _injectedStore;
 
   PeerDeviceStore? _store;
   MobilePeerServer? _server;
+  StreamSubscription<void>? _stopSub;
   PeerSharingState _state = const PeerSharingState();
 
   PeerSharingState get state => _state;
 
   Future<PeerDeviceStore> _ensureStore() async {
     if (_store != null) return _store!;
-    final store = PeerDeviceStore();
+    final store = _injectedStore ?? PeerDeviceStore();
     await store.load();
     store.addListener(_syncFromStore);
     _store = store;
@@ -140,6 +149,12 @@ class PeerSharingController extends ChangeNotifier {
         pairedManagers: store.devices,
         pendingRequests: store.pendingRequests,
       );
+      unawaited(
+        NativePlatformBridge.instance.startPeerKeepAlive(
+          deviceName: identity.deviceName,
+          url: server.reachableUrls.firstOrNull ?? '',
+        ),
+      );
     } on Object catch (e) {
       _state = _state.copyWith(isBusy: false, error: e.toString());
     }
@@ -154,6 +169,7 @@ class PeerSharingController extends ChangeNotifier {
       await _server?.stop();
     } finally {
       _server = null;
+      unawaited(NativePlatformBridge.instance.stopPeerKeepAlive());
       _state = _state.copyWith(
         isRunning: false,
         isBusy: false,
@@ -245,7 +261,9 @@ class PeerSharingController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _stopSub?.cancel();
     _store?.removeListener(_syncFromStore);
+    unawaited(NativePlatformBridge.instance.stopPeerKeepAlive());
     unawaited(_server?.stop());
     super.dispose();
   }

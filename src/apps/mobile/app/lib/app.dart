@@ -8,6 +8,7 @@ import 'core/analytics.dart';
 import 'core/app_updater.dart';
 import 'core/connection.dart';
 import 'core/native_platform.dart';
+import 'core/offline_media_manager.dart';
 import 'core/preferences.dart';
 import 'design/baka_tokens.dart';
 import 'features/collab/share_receive_sheet.dart';
@@ -129,6 +130,12 @@ class _BakabaseAppState extends ConsumerState<BakabaseApp>
             ActiveNodeTarget.remote;
         unawaited(
           ref.read(mobilePreferencesProvider.notifier).markOnboardingCompleted(),
+        );
+        unawaited(
+          ref
+              .read(offlineMediaProvider.notifier)
+              .flushProgressOutbox(next)
+              .catchError((_) => 0),
         );
         if (_pendingSharedText != null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {

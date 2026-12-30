@@ -7,12 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/active_node.dart';
 import '../../core/api_client.dart';
 import '../../core/connection.dart';
 import '../../core/generated/server_constants.dart';
 import '../../core/list_string.dart';
 import '../../core/models.dart';
 import '../../core/node_client.dart';
+import '../../core/offline_media_manager.dart';
 import '../../design/baka_media_image.dart';
 import '../../design/baka_tokens.dart';
 import '../../design/baka_widgets.dart';
@@ -44,6 +46,9 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
   ConsumptionProgress? _progress;
   ResourceHierarchyContext? _hierarchy;
   List<ResourceSourceLinkItem> _sourceLinks = const [];
+  List<ResourceSummary> _similarResources = const [];
+  bool _reEnhancing = false;
+  bool _deleting = false;
 
   bool _loading = true;
   String? _error;
@@ -93,6 +98,9 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
         _sourceLinks = results[4] as List<ResourceSourceLinkItem>;
         _loading = false;
       });
+      if (widget.node.supportsPreferenceEngine) {
+        unawaited(_loadSimilar());
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -585,6 +593,188 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
     }
   }
 
+  Future<void> _loadSimilar() async {
+    try {
+      final similar = await widget.node.similarResources(_resource.id, count: 8);
+      if (!mounted || similar.isEmpty) return;
+      final ids = similar.map((s) => s.resourceId).toList(growable: false);
+      final details = await widget.node.resourcesByIds(ids);
+      if (!mounted) return;
+      final byId = {for (final r in details) r.id: r};
+      final ordered = [
+        for (final id in ids)
+          if (byId.containsKey(id)) byId[id]!,
+      ];
+      setState(() => _similarResources = ordered);
+    } on Object {
+      // Optional preference engine enrichment; fail silently if disabled.
+    }
+  }
+
+  Future<void> _reEnhance() async {
+    if (_reEnhancing || !widget.node.supportsReEnhance) return;
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _reEnhancing = true);
+    try {
+      await widget.node.reEnhanceResources([_resource.id]);
+      if (!mounted) return;
+      _showSnack(l10n.reEnhanceQueuedToast);
+    } on ApiException catch (e) {
+      _showSnack(e.message);
+    } finally {
+      if (mounted) setState(() => _reEnhancing = false);
+    }
+  }
+
+  Future<void> _confirmDeleteResource() async {
+    if (_deleting || !widget.node.supportsResourceDelete) return;
+    final l10n = AppLocalizations.of(context)!;
+    final t = BakaTokens.of(context);
+    var deleteFiles = false;
+
+    final confirmed = await showBakaModal<bool>(
+      context: context,
+      title: l10n.deleteResourceTitle,
+      content: StatefulBuilder(
+        builder: (ctx, setModalState) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.deleteResourceConfirmBody,
+              style: TextStyle(color: t.text, fontSize: 13.5),
+            ),
+            if (_resource.hasLocalPath) ...[
+              const SizedBox(height: 10),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(
+                  l10n.deleteAlsoFilesOption,
+                  style: TextStyle(color: t.danger, fontSize: 13),
+                ),
+                value: deleteFiles,
+                onChanged: (v) => setModalState(() => deleteFiles = v ?? false),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        BakaButton(
+          label: l10n.cancel,
+          intent: BakaButtonIntent.ghost,
+          size: BakaButtonSize.sm,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        BakaButton(
+          label: l10n.bulkDeleteAction,
+          intent: BakaButtonIntent.danger,
+          size: BakaButtonSize.sm,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deleting = true);
+    try {
+      await widget.node.deleteResources(
+        [_resource.id],
+        deleteFiles: deleteFiles,
+      );
+      if (widget.node.isLocal) {
+        ref.read(localDataVersionProvider.notifier).state++;
+      }
+      if (!mounted) return;
+      _showSnack(l10n.deletedResourceToast);
+      Navigator.of(context).pop(true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _deleting = false);
+      _showSnack(e.message);
+    }
+  }
+
+  Future<void> _handleOfflineCacheTap(RemoteNodeClient remote) async {
+    final l10n = AppLocalizations.of(context)!;
+    final ctrl = ref.read(offlineMediaProvider.notifier);
+    final st = ref.read(offlineMediaProvider);
+    final active = st.downloadFor(remote.server.id, _resource.id);
+    if (active != null) {
+      ctrl.cancelDownload(remote.server.id, _resource.id);
+      return;
+    }
+
+    final existing = st.find(remote.server.id, _resource.id);
+    if (existing != null) {
+      await showBakaSheet<void>(
+        context: context,
+        title: l10n.offlineMediaCachedBadge,
+        builder: (sheetCtx) => ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          children: [
+            BakaButton(
+              label: l10n.offlineMediaOpenAction,
+              icon: LucideIcons.play,
+              expanded: true,
+              onPressed: () async {
+                Navigator.of(sheetCtx).pop();
+                final db = await ref.read(localDatabaseProvider.future);
+                if (!mounted) return;
+                final offlineNode = OfflineCachedNodeClient(
+                  package: existing,
+                  db: db,
+                  onProgressQueued: () =>
+                      ref.read(offlineMediaProvider.notifier).refresh(),
+                );
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ResourcePage(
+                      node: offlineNode,
+                      resource: existing.toResourceSummary(),
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            BakaButton(
+              label: l10n.offlineMediaRemoveAction,
+              icon: LucideIcons.trash2,
+              intent: BakaButtonIntent.danger,
+              expanded: true,
+              onPressed: () async {
+                Navigator.of(sheetCtx).pop();
+                await ctrl.removeCachedResource(remote.server.id, _resource.id);
+                if (mounted) _showSnack(l10n.offlineMediaRemovedToast);
+              },
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final manifest = _manifest;
+    if (manifest == null || manifest.isEmpty) {
+      _showSnack(l10n.noPlayableFiles);
+      return;
+    }
+
+    try {
+      await ctrl.downloadResource(
+        remote: remote,
+        resource: _resource,
+        manifest: manifest,
+      );
+      if (mounted) _showSnack(l10n.offlineMediaCompletedToast);
+    } on Object catch (e) {
+      if (mounted) _showSnack(e.toString());
+    }
+  }
+
   void _showSnack(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
@@ -626,6 +816,45 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
                   mode: LaunchMode.externalApplication,
                 );
               },
+            ),
+          if (widget.node.supportsReEnhance ||
+              widget.node.supportsResourceDelete)
+            PopupMenuButton<String>(
+              icon: const Icon(LucideIcons.ellipsisVertical, size: 19),
+              onSelected: (value) {
+                if (value == 're_enhance') {
+                  _reEnhance();
+                } else if (value == 'delete') {
+                  _confirmDeleteResource();
+                }
+              },
+              itemBuilder: (ctx) => [
+                if (widget.node.supportsReEnhance)
+                  PopupMenuItem<String>(
+                    value: 're_enhance',
+                    child: Row(
+                      children: [
+                        const Icon(LucideIcons.sparkles, size: 16),
+                        const SizedBox(width: 10),
+                        Text(l10n.reEnhanceAction),
+                      ],
+                    ),
+                  ),
+                if (widget.node.supportsResourceDelete)
+                  PopupMenuItem<String>(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(LucideIcons.trash2, size: 16, color: t.danger),
+                        const SizedBox(width: 10),
+                        Text(
+                          l10n.deleteResourceTitle,
+                          style: TextStyle(color: t.danger),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
         ],
       ),
@@ -719,6 +948,70 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
                       label: '${link.sourceName}: ${link.sourceKey}',
                     ),
                 ],
+              ),
+            ],
+            if (_similarResources.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              BakaSectionHeader(
+                title: l10n.preferenceSimilarTitle,
+                count: _similarResources.length,
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 184,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _similarResources.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (ctx, i) {
+                    final sim = _similarResources[i];
+                    final simCover = sim.covers.firstOrNull;
+                    return SizedBox(
+                      width: 122,
+                      child: BakaSurface(
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ResourcePage(
+                              node: widget.node,
+                              resource: sim,
+                            ),
+                          ),
+                        ),
+                        radius: BakaTokens.radiusMd,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: BakaMediaImage(
+                                image: simCover != null
+                                    ? widget.node.resolveThumbnail(
+                                        simCover,
+                                        width: 300,
+                                      )
+                                    : null,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(7),
+                              child: Text(
+                                sim.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: t.ink,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.25,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
             ],
           ],
@@ -1174,6 +1467,17 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
 
   Widget _buildQuickActionsRow(BakaTokens t, AppLocalizations l10n) {
     final connection = ref.watch(connectionProvider);
+    final offlineState = ref.watch(offlineMediaProvider);
+    final remoteNode = widget.node is RemoteNodeClient
+        ? widget.node as RemoteNodeClient
+        : null;
+    final offlinePkg = remoteNode != null
+        ? offlineState.find(remoteNode.server.id, _resource.id)
+        : null;
+    final offlineTask = remoteNode != null
+        ? offlineState.downloadFor(remoteNode.server.id, _resource.id)
+        : null;
+
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -1193,6 +1497,24 @@ class _ResourcePageState extends ConsumerState<ResourcePage> {
           label: l10n.addToPlaylistAction,
           onTap: _openPlaylistManagerSheet,
         ),
+        if (remoteNode != null && _manifest != null && !_manifest!.isEmpty)
+          BakaChip(
+            icon: offlineTask != null
+                ? LucideIcons.loader
+                : (offlinePkg != null
+                      ? LucideIcons.circleCheck
+                      : LucideIcons.hardDriveDownload),
+            label: offlineTask != null
+                ? l10n.offlineMediaDownloading(
+                    offlineTask.doneFiles,
+                    offlineTask.totalFiles,
+                  )
+                : (offlinePkg != null
+                      ? l10n.offlineMediaCachedBadge
+                      : l10n.offlineMediaAction),
+            selected: offlinePkg != null || offlineTask != null,
+            onTap: () => _handleOfflineCacheTap(remoteNode),
+          ),
         if (widget.node.isLocal &&
             _resource.hasLocalPath &&
             connection is Connected)

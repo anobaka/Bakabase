@@ -217,6 +217,8 @@ class ResourceSummary {
     this.mediaLibraries = const [],
     this.collections = const [],
     this.properties = const [],
+    this.preferenceScore,
+    this.preferenceTier,
   });
 
   final int id;
@@ -237,6 +239,8 @@ class ResourceSummary {
   final List<ResourceBadgeInfo> mediaLibraries;
   final List<ResourceBadgeInfo> collections;
   final List<ResourcePropertyDisplay> properties;
+  final double? preferenceScore;
+  final int? preferenceTier;
 
   String get title => displayName?.trim().isNotEmpty == true
       ? displayName!.trim()
@@ -276,6 +280,8 @@ class ResourceSummary {
       mediaLibraries: mediaLibraries,
       collections: collections,
       properties: properties ?? this.properties,
+      preferenceScore: preferenceScore,
+      preferenceTier: preferenceTier,
     );
   }
 
@@ -389,6 +395,8 @@ class ResourceSummary {
           .map(ResourceBadgeInfo.fromJson)
           .toList(),
       properties: parsedProps,
+      preferenceScore: (json['preferenceScore'] as num?)?.toDouble(),
+      preferenceTier: (json['preferenceTier'] as num?)?.toInt(),
     );
   }
 
@@ -475,6 +483,16 @@ class ResourceMediaManifest {
   int get totalImagePages =>
       imageChapters.fold<int>(0, (sum, c) => sum + c.pages.length);
 
+  Map<String, dynamic> toJson() => {
+    'resourceId': resourceId,
+    'hasLocalPath': hasLocalPath,
+    'imageChapters': [for (final c in imageChapters) c.toJson()],
+    'videos': [for (final v in videos) v.toJson()],
+    'audios': [for (final a in audios) a.toJson()],
+    'texts': [for (final t in texts) t.toJson()],
+    'others': [for (final o in others) o.toJson()],
+  };
+
   static ResourceMediaManifest fromJson(Map<String, dynamic> json) =>
       ResourceMediaManifest(
         resourceId: (json['resourceId'] as num?)?.toInt() ?? 0,
@@ -515,6 +533,12 @@ class ResourceMediaChapter {
 
   bool get isArchive => archivePath != null && archivePath!.isNotEmpty;
 
+  Map<String, dynamic> toJson() => {
+    'title': title,
+    if (archivePath != null) 'archivePath': archivePath,
+    'pages': [for (final p in pages) p.toJson()],
+  };
+
   static ResourceMediaChapter fromJson(Map<String, dynamic> json) =>
       ResourceMediaChapter(
         title: json['title'] as String? ?? '',
@@ -553,6 +577,19 @@ class ResourceMediaItem {
   bool get isAudio => mediaType == MediaType.audio;
   bool get isImage => mediaType == MediaType.image;
 
+  Map<String, dynamic> toJson() => {
+    'key': key,
+    'displayName': displayName,
+    'mediaType': mediaType,
+    'origin': origin,
+    'isArchiveEntry': isArchiveEntry,
+    'seekable': seekable,
+    'delivery': delivery,
+    if (sizeBytes != null) 'sizeBytes': sizeBytes,
+    if (subtitles.isNotEmpty)
+      'subtitles': [for (final s in subtitles) s.toJson()],
+  };
+
   static ResourceMediaItem fromJson(Map<String, dynamic> json) =>
       ResourceMediaItem(
         key: json['key'] as String? ?? '',
@@ -582,6 +619,13 @@ class ResourceSubtitle {
   final String displayName;
   final String? languageHint;
   final String delivery;
+
+  Map<String, dynamic> toJson() => {
+    'key': key,
+    'displayName': displayName,
+    if (languageHint != null) 'languageHint': languageHint,
+    'delivery': delivery,
+  };
 
   static ResourceSubtitle fromJson(Map<String, dynamic> json) =>
       ResourceSubtitle(
@@ -1369,4 +1413,110 @@ class OfflineCatalogMeta {
   final String serverName;
   final int itemCount;
   final DateTime syncedAt;
+}
+
+// -----------------------------------------------------------------------------
+// P2 (C3): Preference Engine View Models
+// -----------------------------------------------------------------------------
+
+class PreferenceProfileItem {
+  const PreferenceProfileItem({
+    required this.id,
+    required this.name,
+    this.enabled = true,
+    this.positiveSampleCount = 0,
+    this.negativeSampleCount = 0,
+  });
+
+  final int id;
+  final String name;
+  final bool enabled;
+  final int positiveSampleCount;
+  final int negativeSampleCount;
+
+  static PreferenceProfileItem fromJson(Map<String, dynamic> json) =>
+      PreferenceProfileItem(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        name: json['name'] as String? ?? '',
+        enabled: json['enabled'] as bool? ?? true,
+        positiveSampleCount:
+            (json['positiveSampleCount'] as num?)?.toInt() ?? 0,
+        negativeSampleCount:
+            (json['negativeSampleCount'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class ResourcePreferenceDiagnosis {
+  const ResourcePreferenceDiagnosis({
+    required this.profileId,
+    required this.profileName,
+    required this.score,
+    required this.tier,
+    this.feedbackVerdict,
+    this.reasons = const [],
+  });
+
+  final int profileId;
+  final String profileName;
+  final double score;
+  final int tier;
+  final int? feedbackVerdict;
+  final List<String> reasons;
+
+  int get scorePercent =>
+      (score <= 1.0 ? score * 100.0 : score).round().clamp(0, 100);
+
+  static ResourcePreferenceDiagnosis fromJson(Map<String, dynamic> json) {
+    final rawReasons = json['reasons'];
+    final reasons = <String>[];
+    if (rawReasons is List) {
+      for (final item in rawReasons) {
+        if (item is Map) {
+          final label =
+              item['label']?.toString() ??
+              item['description']?.toString() ??
+              item['feature']?.toString() ??
+              item['text']?.toString();
+          if (label != null && label.trim().isNotEmpty) {
+            reasons.add(label.trim());
+          }
+        } else if (item is String && item.trim().isNotEmpty) {
+          reasons.add(item.trim());
+        }
+      }
+    }
+    return ResourcePreferenceDiagnosis(
+      profileId: (json['profileId'] as num?)?.toInt() ?? 0,
+      profileName: json['profileName'] as String? ?? '',
+      score: (json['score'] as num?)?.toDouble() ?? 0.0,
+      tier: (json['tier'] as num?)?.toInt() ?? 0,
+      feedbackVerdict: (json['feedbackVerdict'] as num?)?.toInt(),
+      reasons: reasons,
+    );
+  }
+}
+
+class SimilarResourceItem {
+  const SimilarResourceItem({
+    required this.resourceId,
+    required this.similarity,
+    this.preferenceScore,
+    this.preferenceTier,
+    this.relationHint = '',
+  });
+
+  final int resourceId;
+  final double similarity;
+  final double? preferenceScore;
+  final int? preferenceTier;
+  final String relationHint;
+
+  static SimilarResourceItem fromJson(Map<String, dynamic> json) =>
+      SimilarResourceItem(
+        resourceId: (json['resourceId'] as num?)?.toInt() ?? 0,
+        similarity: (json['similarity'] as num?)?.toDouble() ?? 0.0,
+        preferenceScore: (json['preferenceScore'] as num?)?.toDouble(),
+        preferenceTier: (json['preferenceTier'] as num?)?.toInt(),
+        relationHint: json['relationHint'] as String? ?? '',
+      );
 }

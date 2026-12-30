@@ -905,6 +905,88 @@ class BakabaseApiClient {
   }
 
   // ---------------------------------------------------------------------------
+  // P2 (C3 & C4): Preference Engine + Bulk / Resource Management
+  // ---------------------------------------------------------------------------
+
+  Future<List<PreferenceProfileItem>> preferenceProfiles() async {
+    final response = await _get('/preference/profiles');
+    return _listOf(response).map(PreferenceProfileItem.fromJson).toList();
+  }
+
+  Future<List<ResourcePreferenceDiagnosis>> preferenceDiagnosis(
+    int resourceId,
+  ) async {
+    final response = await _get('/preference/resource/$resourceId/diagnosis');
+    return _listOf(response).map(ResourcePreferenceDiagnosis.fromJson).toList();
+  }
+
+  Future<List<SimilarResourceItem>> similarResources(
+    int resourceId, {
+    int count = 12,
+  }) async {
+    final response = await _request(
+      'GET',
+      '/preference/resource/$resourceId/similar',
+      queryParameters: {'count': count},
+    );
+    return _listOf(response).map(SimilarResourceItem.fromJson).toList();
+  }
+
+  /// Records a Like (`1`) or Dislike (`-1`) feedback verdict for a resource.
+  Future<void> recordPreferenceFeedback({
+    required int resourceId,
+    required int verdict,
+    int? profileId,
+  }) => _request(
+    'POST',
+    '/preference/feedback',
+    body: {
+      'resourceId': resourceId,
+      'verdict': verdict,
+      'profileId': ?profileId,
+    },
+  );
+
+  Future<void> revokePreferenceFeedback(int resourceId) => _request(
+    'POST',
+    '/preference/feedback/revoke-target',
+    body: {'resourceId': resourceId},
+  );
+
+  Future<void> bulkPutPropertyValue(
+    List<int> resourceIds, {
+    required int propertyId,
+    required bool isCustomProperty,
+    String? value,
+  }) => _request(
+    'PUT',
+    '/resource/bulk/property-value',
+    body: {
+      'resourceIds': resourceIds,
+      'propertyId': propertyId,
+      'isCustomProperty': isCustomProperty,
+      'value': value,
+    },
+  );
+
+  Future<void> bulkDeleteResources(
+    List<int> ids, {
+    bool deleteFiles = false,
+  }) => _request(
+    'POST',
+    '/resource/bulk-delete',
+    body: {'ids': ids, 'deleteFiles': deleteFiles},
+  );
+
+  /// Clears enhancement records for [resourceIds] so the server Enhancement
+  /// background task re-scrapes fresh metadata for them.
+  Future<void> reEnhanceResources(List<int> resourceIds) => _request(
+    'DELETE',
+    '/resources/enhancements',
+    body: resourceIds,
+  );
+
+  // ---------------------------------------------------------------------------
   // Internal HTTP plumbing
   // ---------------------------------------------------------------------------
 

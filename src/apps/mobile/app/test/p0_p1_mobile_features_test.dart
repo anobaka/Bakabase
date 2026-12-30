@@ -119,6 +119,25 @@ class _FakeNativePlatformBridge implements NativePlatformBridge {
   @override
   Stream<AudioRemoteCommand> get audioRemoteCommands => _audioCmdCtrl.stream;
 
+  @override
+  Future<void> setVolumeKeyPaging(bool enabled) async {}
+
+  @override
+  Stream<VolumeKeyDirection> get volumeKeyEvents =>
+      const Stream<VolumeKeyDirection>.empty();
+
+  @override
+  Future<void> startPeerKeepAlive({
+    required String deviceName,
+    required String url,
+  }) async {}
+
+  @override
+  Future<void> stopPeerKeepAlive() async {}
+
+  @override
+  Stream<void> get peerStopRequests => const Stream<void>.empty();
+
   void dispose() {
     _shareCtrl.close();
     _audioCmdCtrl.close();

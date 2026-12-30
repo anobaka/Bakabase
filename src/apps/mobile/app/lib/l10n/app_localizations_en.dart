@@ -1180,4 +1180,173 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appUpdateOpenInBrowser => 'Browser';
+
+  @override
+  String get readerDoublePage => 'Spread';
+
+  @override
+  String get readerSinglePage => 'Single';
+
+  @override
+  String get readerVolumeKeys => 'Volume-key paging';
+
+  @override
+  String get readerTapZonesHint =>
+      'Tap sides to turn · Center for menu · Double-tap zoom';
+
+  @override
+  String get offlineMediaAction => 'Cache offline';
+
+  @override
+  String get offlineMediaCachedBadge => 'Cached offline';
+
+  @override
+  String offlineMediaDownloading(int done, int total) {
+    return 'Caching $done/$total';
+  }
+
+  @override
+  String get offlineMediaTitle => 'Offline media';
+
+  @override
+  String offlineMediaSubtitle(int count, String size) {
+    return '$count works cached offline ($size) ready for airplane mode.';
+  }
+
+  @override
+  String get offlineMediaEmpty =>
+      'Tap \"Cache offline\" on any remote resource to download comics, videos, or audio to your phone.';
+
+  @override
+  String get offlineMediaManageAction => 'Offline media';
+
+  @override
+  String get offlineMediaOpenAction => 'Open offline';
+
+  @override
+  String get offlineMediaRemoveAction => 'Remove cache';
+
+  @override
+  String get offlineMediaRemovedToast => 'Offline cache removed';
+
+  @override
+  String get offlineMediaCompletedToast => 'Cached for offline playback';
+
+  @override
+  String offlineMediaPendingSync(int count) {
+    return '$count offline progress entries pending sync';
+  }
+
+  @override
+  String offlineMediaSyncedToast(int count) {
+    return 'Synced $count offline progress updates';
+  }
+
+  @override
+  String get sortPreferenceScore => 'Preference match';
+
+  @override
+  String get preferenceTriageTitle => 'Preference triage';
+
+  @override
+  String get preferenceTriageSubtitle =>
+      'Review server recommendations and quickly sort likes & passes.';
+
+  @override
+  String get preferenceTriageStartAction => 'Start triage';
+
+  @override
+  String get preferenceLikeAction => 'Like';
+
+  @override
+  String get preferenceDislikeAction => 'Pass';
+
+  @override
+  String get preferenceWatchLaterAction => 'Later';
+
+  @override
+  String get preferenceUndoAction => 'Undo';
+
+  @override
+  String get preferenceSimilarTitle => 'Similar works';
+
+  @override
+  String preferenceMatchScore(int score) {
+    return 'Match $score%';
+  }
+
+  @override
+  String get preferenceTriageEmpty =>
+      'No more recommended works to triage right now.';
+
+  @override
+  String get preferenceFeedbackSaved => 'Preference feedback recorded';
+
+  @override
+  String get preferenceFeedbackUndone => 'Last feedback undone';
+
+  @override
+  String selectionCountTitle(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get selectionSelectAll => 'Select all';
+
+  @override
+  String get bulkTagAction => 'Properties';
+
+  @override
+  String get bulkPlaylistAction => 'Playlist';
+
+  @override
+  String get bulkMarkPlayedAction => 'Played';
+
+  @override
+  String get bulkDeleteAction => 'Delete';
+
+  @override
+  String bulkUpdatedToast(int count) {
+    return 'Updated $count resources';
+  }
+
+  @override
+  String get deleteResourceTitle => 'Delete resource';
+
+  @override
+  String deleteResourcesTitle(int count) {
+    return 'Delete $count resources';
+  }
+
+  @override
+  String get deleteResourceConfirmBody =>
+      'Remove the selected resource entries from the library.';
+
+  @override
+  String get deleteAlsoFilesOption => 'Also delete source files on disk';
+
+  @override
+  String get deletedResourceToast => 'Resource deleted';
+
+  @override
+  String get reEnhanceAction => 'Re-enhance';
+
+  @override
+  String get reEnhanceQueuedToast => 'Re-enhancement queued on server';
+
+  @override
+  String get peerSharingBackgroundBadge => 'Background active';
+
+  @override
+  String get peerSharingBackgroundHint =>
+      'Android foreground service & Wi-Fi lock keep this phone reachable even when backgrounded.';
+
+  @override
+  String get federatedAllNodes => 'All nodes';
+
+  @override
+  String get federatedLocalBadge => 'Local';
+
+  @override
+  String get federatedToggleTooltip => 'Federated search across nodes';
 }

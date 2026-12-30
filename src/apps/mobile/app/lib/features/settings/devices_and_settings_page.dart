@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/active_node.dart';
 import '../../core/app_updater.dart';
 import '../../core/connection.dart';
+import '../../core/offline_media_manager.dart';
 import '../../core/preferences.dart';
 import '../../core/server_profiles.dart';
 import '../../design/baka_resource_card.dart';
@@ -14,6 +15,7 @@ import '../../design/baka_widgets.dart';
 import '../../l10n/app_localizations.dart';
 import '../../playback/external_players.dart';
 import '../collab/offline_catalog_page.dart';
+import '../collab/offline_media_page.dart';
 import '../collab/remote_downloads_page.dart';
 import '../connect/connect_page.dart';
 import '../connect/devices_page.dart';
@@ -300,6 +302,8 @@ class DevicesAndSettingsPage extends ConsumerWidget {
 
           const SizedBox(height: 16),
           _OfflineCatalogCacheCard(connection: connection),
+          const SizedBox(height: 10),
+          const _OfflineMediaEntryCard(),
 
           const SizedBox(height: 24),
           BakaSectionHeader(title: l10n.settingsSectionPreferences),
@@ -1058,6 +1062,29 @@ class _OfflineCatalogCacheCardState
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _OfflineMediaEntryCard extends ConsumerWidget {
+  const _OfflineMediaEntryCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final state = ref.watch(offlineMediaProvider);
+    final count = state.packages.length;
+    final sizeStr = OfflineMediaPackage.formatBytes(state.totalBytes);
+
+    return _SettingsActionRow(
+      icon: LucideIcons.hardDriveDownload,
+      title: l10n.offlineMediaTitle,
+      subtitle: count > 0
+          ? l10n.offlineMediaSubtitle(count, sizeStr)
+          : l10n.offlineMediaEmpty,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const OfflineMediaPage()),
       ),
     );
   }

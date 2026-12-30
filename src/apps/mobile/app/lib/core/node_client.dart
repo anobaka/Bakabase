@@ -17,6 +17,9 @@ abstract class BakabaseNodeClient {
   bool get supportsNotifications;
   bool get supportsExternalStreamUrl;
   bool get supportsCollectionMembershipEdit;
+  bool get supportsPreferenceEngine;
+  bool get supportsResourceDelete;
+  bool get supportsReEnhance;
   String? get webUiBaseUrl;
   AnalyticsBinding? get analytics;
   Map<String, String>? get mediaHeaders;
@@ -119,6 +122,26 @@ abstract class BakabaseNodeClient {
   });
   Future<int> unreadNotificationCount();
   Future<void> markNotificationsRead({List<int>? ids});
+
+  Future<void> bulkPutPropertyValue(
+    List<int> resourceIds, {
+    required int propertyId,
+    required bool isCustomProperty,
+    String? value,
+  });
+  Future<void> deleteResources(List<int> ids, {bool deleteFiles = false});
+  Future<void> reEnhanceResources(List<int> resourceIds);
+
+  Future<List<ResourcePreferenceDiagnosis>> preferenceDiagnosis(int resourceId);
+  Future<List<SimilarResourceItem>> similarResources(
+    int resourceId, {
+    int count = 12,
+  });
+  Future<void> recordPreferenceFeedback({
+    required int resourceId,
+    required int verdict,
+  });
+  Future<void> revokePreferenceFeedback(int resourceId);
 }
 
 /// [BakabaseNodeClient] backed by a connected remote PC/NAS [BakabaseApiClient].
@@ -151,6 +174,15 @@ class RemoteNodeClient extends BakabaseNodeClient {
 
   @override
   bool get supportsCollectionMembershipEdit => false;
+
+  @override
+  bool get supportsPreferenceEngine => true;
+
+  @override
+  bool get supportsResourceDelete => api.isPaired || server.isUnrestricted;
+
+  @override
+  bool get supportsReEnhance => api.isPaired || server.isUnrestricted;
 
   @override
   String? get webUiBaseUrl => api.baseUrl;
@@ -399,4 +431,46 @@ class RemoteNodeClient extends BakabaseNodeClient {
   @override
   Future<void> markNotificationsRead({List<int>? ids}) =>
       api.markNotificationsRead(ids: ids);
+
+  @override
+  Future<void> bulkPutPropertyValue(
+    List<int> resourceIds, {
+    required int propertyId,
+    required bool isCustomProperty,
+    String? value,
+  }) => api.bulkPutPropertyValue(
+    resourceIds,
+    propertyId: propertyId,
+    isCustomProperty: isCustomProperty,
+    value: value,
+  );
+
+  @override
+  Future<void> deleteResources(List<int> ids, {bool deleteFiles = false}) =>
+      api.bulkDeleteResources(ids, deleteFiles: deleteFiles);
+
+  @override
+  Future<void> reEnhanceResources(List<int> resourceIds) =>
+      api.reEnhanceResources(resourceIds);
+
+  @override
+  Future<List<ResourcePreferenceDiagnosis>> preferenceDiagnosis(
+    int resourceId,
+  ) => api.preferenceDiagnosis(resourceId);
+
+  @override
+  Future<List<SimilarResourceItem>> similarResources(
+    int resourceId, {
+    int count = 12,
+  }) => api.similarResources(resourceId, count: count);
+
+  @override
+  Future<void> recordPreferenceFeedback({
+    required int resourceId,
+    required int verdict,
+  }) => api.recordPreferenceFeedback(resourceId: resourceId, verdict: verdict);
+
+  @override
+  Future<void> revokePreferenceFeedback(int resourceId) =>
+      api.revokePreferenceFeedback(resourceId);
 }

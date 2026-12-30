@@ -11,6 +11,7 @@ import '../../design/baka_tokens.dart';
 import '../../design/baka_widgets.dart';
 import '../../l10n/app_localizations.dart';
 import '../local/local_library_manager_page.dart';
+import '../preference/preference_triage_page.dart';
 import '../resource/resource_page.dart';
 import '../shell/node_switcher_sheet.dart';
 
@@ -288,6 +289,59 @@ class _OverviewPageState extends ConsumerState<OverviewPage> {
         children: [
           if (_overview != null) ...[
             _StatsStrip(overview: _overview!),
+            const SizedBox(height: 16),
+          ],
+          if (node is RemoteNodeClient) ...[
+            BakaSurface(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PreferenceTriagePage(node: node),
+                ),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: t.tint,
+                      borderRadius: BorderRadius.circular(BakaTokens.radiusMd),
+                    ),
+                    child: Icon(
+                      LucideIcons.sparkles,
+                      size: 18,
+                      color: t.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.preferenceTriageTitle,
+                          style: TextStyle(
+                            color: t.ink,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          l10n.preferenceTriageSubtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: t.muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(LucideIcons.chevronRight, size: 17, color: t.muted),
+                ],
+              ),
+            ),
             const SizedBox(height: 20),
           ],
           if (_continueItems.isNotEmpty) ...[
