@@ -294,11 +294,6 @@ public static class TestServiceBuilder
 
         // Build provider against its private copy of the fully migrated database.
         var sp = services.BuildServiceProvider(options ?? new ServiceProviderOptions());
-        var pluginHost = sp.GetService<Bakabase.Modules.PluginHost.Abstractions.Services.IPluginHostService>();
-        if (pluginHost != null)
-        {
-            await pluginHost.InitializeAsync();
-        }
         var scope = sp.CreateAsyncScope();
         var scopeSp = scope.ServiceProvider;
 
