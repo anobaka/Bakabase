@@ -22,14 +22,11 @@ import { CSS } from "@dnd-kit/utilities";
 import { AiOutlineArrowDown, AiOutlineArrowUp, AiOutlineHolder } from "react-icons/ai";
 
 import { Button } from "@/components/bakaui";
-import { type PropertyValueScope, PropertyValueScopeLabel } from "@/sdk/constants";
+import { type PropertyValueScope } from "@/sdk/constants";
+import { resolveDynamicScopeLabel } from "@/stores/plugins";
 
 export function scopeLabel(scope: PropertyValueScope, t: TFunction): string {
-  const label = PropertyValueScopeLabel[scope];
-
-  return label
-    ? t<string>(`PropertyValueScope.${label}`)
-    : t<string>("resourceProfile.scopePriority.unknownScope", { id: scope });
+  return resolveDynamicScopeLabel(scope, t);
 }
 
 type Props = {

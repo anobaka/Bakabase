@@ -3,8 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace Bakabase.Modules.PluginHost.Models.Db;
 
 /// <summary>
-/// Unified digital-platform holding table replacing per-site <c>SteamApps</c>, <c>DLsiteWorks</c>,
-/// and <c>ExHentaiGalleries</c> schemas while keeping zero site-specific columns in Core.
+/// Unified digital-platform holding table replacing legacy per-platform holding tables
+/// while keeping zero site-specific columns in Core.
 /// </summary>
 public class PlatformHoldingDbModel
 {

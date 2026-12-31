@@ -418,6 +418,8 @@
   "dependency.ffmpeg.required": "This feature requires FFmpeg.",
   "menu.dataSync": "Data sync",
   "menu.thirdParty": "Third-party config",
+  "menu.plugins": "Plugins & Scopes",
+  "menu.platformHoldings": "Platform Library",
   "menu.backgroundTask": "Background tasks",
   "menu.performanceProfiler": "Profiler",
   "menu.log": "Log",

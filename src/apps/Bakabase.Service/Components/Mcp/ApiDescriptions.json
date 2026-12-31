@@ -2087,6 +2087,10 @@
     "Read the static icon of an installed plugin.",
     "读取已安装插件的静态图标。"
   ],
+  "GetPluginOptions": [
+    "Read the isolated configuration options JSON of a plugin.",
+    "读取插件独立持久化的配置 JSON。"
+  ],
   "GetPluginUiDescriptors": [
     "List UI descriptors and declarative schemas of active plugins.",
     "列出当前已激活插件的界面描述与声明式配置结构。"
@@ -3162,6 +3166,10 @@
   "PutPlaylist": [
     "Replace playlist.",
     "替换播放列表。"
+  ],
+  "PutPluginOptions": [
+    "Save the isolated configuration options JSON of a plugin.",
+    "保存插件独立持久化的配置 JSON。"
   ],
   "PutResourceConsumptionProgress": [
     "Save or update reading or playback progress for a resource.",

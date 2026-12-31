@@ -36,11 +36,11 @@ import {
   AiOutlineLaptop,
   AiOutlineNodeIndex,
   AiOutlineApartment,
-  AiOutlineCluster,
 } from "react-icons/ai";
 import { lazy } from "react";
 import { MdOutlineArticle, MdVideoLibrary } from "react-icons/md";
 import { TbToolsKitchen } from "react-icons/tb";
+import { LuSparkles } from "react-icons/lu";
 
 import WelcomePage from "@/pages/welcome";
 import DashboardPage from "@/pages/dashboard";
@@ -83,7 +83,6 @@ import ExHentaiGalleriesPage from "@/pages/exhentai-galleries";
 import DataCardPage from "@/pages/data-card";
 import HealthScorePage from "@/pages/health-score";
 import PreferencePage from "@/pages/preference";
-import { LuSparkles } from "react-icons/lu";
 import SubscriptionPage from "@/pages/subscription";
 import AcquisitionPage from "@/pages/acquisition";
 import CollectionPage from "@/pages/collection";
@@ -93,6 +92,8 @@ import WorkflowEditorPage from "@/pages/workflow/editor";
 import { SteamIcon, DLsiteIcon, ExHentaiIcon } from "@/components/SourceIcons";
 
 const BtDownloadsPage = lazy(() => import("@/pages/bt-downloads"));
+const PluginsPage = lazy(() => import("@/pages/plugins"));
+const PlatformHoldingsPage = lazy(() => import("@/pages/platform-holdings"));
 const ResourceNamingPage = lazy(() => import("@/pages/resource-naming"));
 const DataSyncPage = lazy(() => import("@/features/data-sync/DataSyncPage"));
 const DependenciesRedirect = lazy(() => import("@/components/Dependency/DependenciesRedirect"));
@@ -278,6 +279,14 @@ export const routesMenuConfig: RouteMenuItem[] = [
     menu: true,
     children: [
       {
+        name: "menu.platformHoldings",
+        path: "/platform-holdings",
+        component: PlatformHoldingsPage,
+        icon: AiOutlineAppstore,
+        layout: "basic",
+        menu: true,
+      },
+      {
         name: "menu.steam",
         path: "/steam-apps",
         component: SteamAppsPage,
@@ -427,6 +436,14 @@ export const routesMenuConfig: RouteMenuItem[] = [
         path: "/third-party-configuration",
         component: ThirdPartyConfiguration,
         icon: TbToolsKitchen,
+        layout: "basic",
+        menu: true,
+      },
+      {
+        name: "menu.plugins",
+        path: "/plugins",
+        component: PluginsPage,
+        icon: AiOutlineAppstoreAdd,
         layout: "basic",
         menu: true,
       },

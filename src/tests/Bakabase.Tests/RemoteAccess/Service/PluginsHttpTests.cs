@@ -137,6 +137,16 @@ public sealed class PluginsHttpTests
         Assert.IsTrue(uiDescriptors.Any(d => d.Id == "bakabase.dlsite"));
         Assert.IsTrue(uiDescriptors.Any(d => d.Id == "bakabase.av"));
 
+        // Verify isolated plugin options JSON persistence round-trips cleanly.
+        using (var optDoc = System.Text.Json.JsonDocument.Parse("""{"apiKey":"tmdb-test-token","language":"ja-JP"}"""))
+        {
+            await host.SavePluginOptionsAsync("core.tmdb", optDoc.RootElement);
+        }
+
+        var loadedOptions = await host.GetPluginOptionsAsync("core.tmdb");
+        Assert.AreEqual("tmdb-test-token", loadedOptions.GetProperty("apiKey").GetString());
+        Assert.AreEqual("ja-JP", loadedOptions.GetProperty("language").GetString());
+
         // Verify AV plugin custom action ("sources") dispatches end-to-end through IPluginHostService.
         using var emptyPayload = System.Text.Json.JsonDocument.Parse("{}");
         var avSourcesJson = await host.InvokePluginActionAsync("bakabase.av", "sources", emptyPayload.RootElement);
@@ -201,6 +211,8 @@ public sealed class PluginsHttpTests
                      {
                          (HttpMethod.Get, "/plugins"),
                          (HttpMethod.Get, "/plugins/feeds"),
+                         (HttpMethod.Get, "/plugins/community.archive/options"),
+                         (HttpMethod.Put, "/plugins/community.archive/options"),
                          (HttpMethod.Post, "/plugins/community.archive/actions/ping"),
                          (HttpMethod.Post, "/plugins/community.archive/validate-cookie"),
                          (HttpMethod.Post, "/plugins/slots/rebind"),

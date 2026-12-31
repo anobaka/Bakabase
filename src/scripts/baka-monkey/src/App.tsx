@@ -363,7 +363,7 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
   }, [siteConfig, scanAndRender]);
   markVisibleRef.current = markVisibleAsViewed;
 
-  const browsingPage = useMemo(() => siteConfig && ['exhentai', 'soulplus'].includes(siteConfig.key)
+  const browsingPage = useMemo(() => siteConfig && siteConfig.supportsBrowsingHistory !== false
     ? buildBrowsingPage(markers.map(({ id, updateTime }) => ({ id, updateTime })), priorViewStatesRef.current,
       siteConfig.extractFilter(window.location.href), siteConfig.contentTimePrecision ?? 'minute')
     : undefined, [siteConfig, markers]);

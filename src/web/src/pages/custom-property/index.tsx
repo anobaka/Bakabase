@@ -5,6 +5,7 @@ import type { IProperty } from "@/components/Property/models";
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  AppstoreOutlined,
   DeleteOutlined,
   EditOutlined,
   MoreOutlined,
@@ -50,6 +51,7 @@ import {
 import { Button, Input, NavigationIcon } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import CustomPropertySortModal from "@/components/CustomPropertySortModal";
+import { InstanceValueScopesModal } from "@/components/PluginHost/InstanceValueScopesPanel";
 import PropertyTypeIcon from "@/components/Property/components/PropertyTypeIcon";
 
 const CustomPropertyPage = () => {
@@ -84,6 +86,7 @@ const CustomPropertyPage = () => {
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [scopesOpen, setScopesOpen] = useState(false);
 
   const loadProperties = useCallback(async () => {
     setLoading(true);
@@ -251,6 +254,7 @@ const CustomPropertyPage = () => {
                     onDestroyed: reload,
                   });
                 else if (key === "conversion") createPortal(TypeConversionRuleOverviewDialog, {});
+                else if (key === "scopes") setScopesOpen(true);
               }}
             >
               <ListboxItem key="sort" startContent={<SortAscendingOutlined />}>
@@ -259,10 +263,14 @@ const CustomPropertyPage = () => {
               <ListboxItem key="conversion" startContent={<SwapOutlined />}>
                 {t<string>("customProperty.action.checkTypeConversionRules")}
               </ListboxItem>
+              <ListboxItem key="scopes" startContent={<AppstoreOutlined />}>
+                {t<string>("plugins.scopes.manageAction")}
+              </ListboxItem>
             </Listbox>
           </Popover>
         </div>
       </header>
+      {scopesOpen && <InstanceValueScopesModal isOpen onClose={() => setScopesOpen(false)} />}
       {dataSync.host}
       <CatalogSourceStatus {...catalog} />
       <div className="bk-page-toolbar">

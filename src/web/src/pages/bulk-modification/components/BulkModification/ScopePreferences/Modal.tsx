@@ -14,7 +14,8 @@ import { Button, Card, CardBody, Modal, Switch } from "@/components/bakaui";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import PropertySelector from "@/components/PropertySelector";
 import { PropertyLabel } from "@/components/Property";
-import { PropertyPool, PropertyValueScopeLabel, propertyValueScopes } from "@/sdk/constants";
+import { PropertyPool } from "@/sdk/constants";
+import { resolveDynamicScopeLabel, useAvailableValueScopes } from "@/stores/plugins";
 
 type Props = {
   config?: Partial<BulkModificationScopePreferenceConfig>;
@@ -27,6 +28,7 @@ const validate = (c: Partial<BulkModificationScopePreferenceConfig>) =>
 const ScopePreferenceConfigModal = ({ onDestroyed, config: propsConfig, onSubmit }: Props) => {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
+  const availableValueScopes = useAvailableValueScopes();
 
   const [config, setConfig] = useState<Partial<BulkModificationScopePreferenceConfig>>(
     propsConfig ?? { priorities: [] },
@@ -145,7 +147,7 @@ const ScopePreferenceConfigModal = ({ onDestroyed, config: propsConfig, onSubmit
             {(() => {
               const inListScopes = priorities.map((p) => p.scope);
               const inListSet = new Set(inListScopes);
-              const restScopes = propertyValueScopes
+              const restScopes = availableValueScopes
                 .map((s) => s.value as PropertyValueScope)
                 .filter((s) => !inListSet.has(s));
 
@@ -214,9 +216,7 @@ const ScopePreferenceConfigModal = ({ onDestroyed, config: propsConfig, onSubmit
                     </Button>
                   )}
                   <span className={`flex-1 truncate ${inList ? "" : "opacity-60"}`}>
-                    <span className="font-medium">
-                      {t<string>(`PropertyValueScope.${PropertyValueScopeLabel[scope]}`)}
-                    </span>
+                    <span className="font-medium">{resolveDynamicScopeLabel(scope, t)}</span>
                   </span>
                   {inList && (
                     <Switch

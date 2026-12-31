@@ -36,3 +36,9 @@ public sealed class PluginActionInvokeResponseViewModel
     [Newtonsoft.Json.JsonConverter(typeof(JsonElementNewtonsoftConverter))]
     public JsonElement? Result { get; init; }
 }
+
+public sealed class PluginOptionsPayloadModel
+{
+    [Newtonsoft.Json.JsonConverter(typeof(JsonElementNewtonsoftConverter))]
+    public JsonElement? Options { get; init; }
+}
