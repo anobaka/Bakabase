@@ -35,6 +35,7 @@ public interface IProviderSlotRegistry
 
     Task SetActivePluginsAsync(IReadOnlySet<string> activePluginIds,
         IReadOnlyDictionary<string, string>? latestDisplayNames = null,
+        IReadOnlySet<string>? managedPluginIds = null,
         CancellationToken ct = default);
 
     Task<ProviderSlotEntry> SetSlotEnabledAsync(
@@ -85,6 +86,8 @@ public sealed record LoadedPluginInstance(
 
 public interface IPluginHostService
 {
+    bool IsInitialized { get; }
+
     Task InitializeAsync(CancellationToken ct = default);
 
     IReadOnlyList<PluginStatusSummary> GetPluginStatuses(string? locale = null);

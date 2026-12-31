@@ -7,18 +7,24 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Bakabase.Abstractions.Components.Platform;
 using Bakabase.Abstractions.Components.Tasks;
 using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
 using Bakabase.InsideWorld.Business;
+using Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Components;
 using Bakabase.InsideWorld.Business.Components.PluginHost;
+using Bakabase.InsideWorld.Models.Constants;
+using Bakabase.Modules.Enhancer.Abstractions.Components;
+using Bakabase.Modules.Enhancer.Models.Domain.Constants;
 using Bakabase.Modules.PluginHost.Abstractions.Models;
 using Bakabase.Modules.PluginHost.Abstractions.Services;
 using Bakabase.Modules.PluginHost.Registry;
 using Bakabase.Modules.PluginHost.Services;
 using Bakabase.Modules.PluginHost.Storage;
+using Bakabase.Modules.Subscription.Abstractions.Components;
 using Bakabase.Service.Controllers;
 using Bakabase.TestKit.Utils;
 using Microsoft.Data.Sqlite;
@@ -146,6 +152,55 @@ public sealed class PluginsHttpTests
         var loadedOptions = await host.GetPluginOptionsAsync("core.tmdb");
         Assert.AreEqual("tmdb-test-token", loadedOptions.GetProperty("apiKey").GetString());
         Assert.AreEqual("ja-JP", loadedOptions.GetProperty("language").GetString());
+
+        // 4. Dynamic visibility across Enhancers, Downloaders, Subscriptions, and Platform Connectors:
+        //    uninstalled external site slots are hidden, and toggling built-in plugins updates visibility live.
+        var enhancerDescriptors = sp.GetRequiredService<IEnhancerDescriptors>();
+        var downloaderFactory = sp.GetRequiredService<IDownloaderFactory>();
+        var subscriptionProviders = sp.GetRequiredService<ISubscriptionProviderRegistry>();
+        var platformConnectors = sp.GetRequiredService<IPlatformConnectorRegistry>();
+
+        var activeEnhancerIds = enhancerDescriptors.Descriptors.Select(d => d.Id).ToHashSet();
+        Assert.IsTrue(activeEnhancerIds.Contains((int)EnhancerId.Bakabase));
+        Assert.IsTrue(activeEnhancerIds.Contains((int)EnhancerId.Regex));
+        Assert.IsTrue(activeEnhancerIds.Contains((int)EnhancerId.Kodi));
+        Assert.IsTrue(activeEnhancerIds.Contains((int)EnhancerId.AI));
+        Assert.IsTrue(activeEnhancerIds.Contains((int)EnhancerId.Tmdb));
+        Assert.IsFalse(activeEnhancerIds.Contains((int)EnhancerId.Bangumi));
+        Assert.IsFalse(activeEnhancerIds.Contains((int)EnhancerId.ExHentai));
+        Assert.IsFalse(activeEnhancerIds.Contains((int)EnhancerId.DLsite));
+        Assert.IsFalse(activeEnhancerIds.Contains((int)EnhancerId.Av));
+
+        var activeDownloaderThirdParties = downloaderFactory.GetDefinitions().Select(d => d.ThirdPartyId).ToHashSet();
+        Assert.IsFalse(activeDownloaderThirdParties.Contains(ThirdPartyId.Bilibili));
+        Assert.IsFalse(activeDownloaderThirdParties.Contains(ThirdPartyId.ExHentai));
+        Assert.IsFalse(activeDownloaderThirdParties.Contains(ThirdPartyId.Pixiv));
+        Assert.IsTrue(activeDownloaderThirdParties.Contains(ThirdPartyId.BaiduNetdisk));
+
+        Assert.IsTrue(subscriptionProviders.All.Any(p => p.ThirdPartyId == ThirdPartyId.Steam));
+        Assert.IsFalse(subscriptionProviders.All.Any(p => p.ThirdPartyId == ThirdPartyId.ExHentai));
+        Assert.IsFalse(subscriptionProviders.All.Any(p => p.ThirdPartyId == ThirdPartyId.DLsite));
+
+        CollectionAssert.AreEquivalent(new[] { ResourceSource.Steam }, platformConnectors.Sources.ToArray());
+        Assert.IsNotNull(platformConnectors.Get(ResourceSource.Steam));
+        Assert.IsNull(platformConnectors.Get(ResourceSource.DLsite));
+        Assert.IsNull(platformConnectors.Get(ResourceSource.ExHentai));
+
+        // Disabling core.tmdb and core.steam immediately hides their enhancer, subscription, and platform entries.
+        await host.SetPluginEnabledAsync("core.tmdb", false);
+        await host.SetPluginEnabledAsync("core.steam", false);
+        Assert.IsFalse(enhancerDescriptors.Descriptors.Any(d => d.Id == (int)EnhancerId.Tmdb));
+        Assert.IsTrue(enhancerDescriptors.Descriptors.Any(d => d.Id == (int)EnhancerId.Bakabase));
+        Assert.IsFalse(subscriptionProviders.All.Any(p => p.ThirdPartyId == ThirdPartyId.Steam));
+        Assert.AreEqual(0, platformConnectors.Sources.Count);
+        Assert.IsNull(platformConnectors.Get(ResourceSource.Steam));
+
+        // Re-enabling restores them immediately.
+        await host.SetPluginEnabledAsync("core.tmdb", true);
+        await host.SetPluginEnabledAsync("core.steam", true);
+        Assert.IsTrue(enhancerDescriptors.Descriptors.Any(d => d.Id == (int)EnhancerId.Tmdb));
+        Assert.IsTrue(subscriptionProviders.All.Any(p => p.ThirdPartyId == ThirdPartyId.Steam));
+        CollectionAssert.AreEquivalent(new[] { ResourceSource.Steam }, platformConnectors.Sources.ToArray());
     }
 
     [TestMethod]

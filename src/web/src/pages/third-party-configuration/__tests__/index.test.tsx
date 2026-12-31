@@ -4,6 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ThirdPartyConfigurationPage from "..";
+import { asideMenuConfig } from "@/layouts/BasicLayout/components/PageNav/components/AntdMenu/menuConfig";
+import {
+  buildVisibleNavigationMenu,
+  mergeNavigationLayout,
+} from "@/layouts/BasicLayout/components/PageNav/components/AntdMenu/navigationLayout";
+import { ResourceSource, ThirdPartyId } from "@/sdk/constants";
+import { ProviderSlotKind, usePluginsStore } from "@/stores/plugins";
 
 vi.mock("@/components/ThirdPartyIcon", () => ({
   default: () => <span data-testid="source-icon" />,
@@ -61,6 +68,7 @@ describe("third-party configuration navigation", () => {
   });
   afterEach(() => {
     cleanup();
+    usePluginsStore.setState({ descriptors: [], descriptorsLoaded: false, descriptorsLoading: false });
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
@@ -172,5 +180,69 @@ describe("third-party configuration navigation", () => {
     await waitFor(() =>
       expect(screen.getByRole("textbox", { name: "Steam setting" })).toBeInTheDocument(),
     );
+  });
+
+  it("hides disabled or uninstalled site plugin tabs while keeping active plugins and cloud drives", () => {
+    usePluginsStore.setState({
+      descriptorsLoaded: true,
+      descriptorsLoading: false,
+      descriptors: [
+        {
+          id: "core.steam",
+          publisher: "core",
+          name: "Steam",
+          effectiveDisplayName: "Steam",
+          version: "2.5.0",
+          runtimeKind: 1,
+          isBuiltIn: true,
+          capabilities: 0,
+          hasIcon: false,
+          supportsProxy: false,
+          enhancerTargets: [],
+          downloaderTaskTypes: [],
+          subscriptions: [],
+          workflowItemTypes: [],
+          workflowActivities: [],
+          slotBindings: [
+            { kind: ProviderSlotKind.ResourceSource, slotId: ResourceSource.Steam, isLegacySlot: true },
+            { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Steam, isLegacySlot: true },
+          ],
+        },
+      ],
+    });
+
+    renderPage();
+
+    expect(screen.getByRole("tab", { name: "Steam" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "enum.thirdPartyId.baiduNetdisk BaiduPCS-Go" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Bilibili" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "ExHentai" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "DLsite" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "TMDB" })).not.toBeInTheDocument();
+  });
+
+  it("hides legacy sidebar platform menus when their owning plugins are disabled or uninstalled", () => {
+    const translate = (key: string) => key;
+    const layout = mergeNavigationLayout(asideMenuConfig, undefined, translate);
+    const activeSlots = new Set([`${ProviderSlotKind.ResourceSource}:${ResourceSource.Steam}`]);
+
+    const visible = buildVisibleNavigationMenu(
+      asideMenuConfig,
+      layout,
+      {
+        isPureClient: false,
+        isLocalNode: true,
+        isPluginSlotActive: (slot) => activeSlots.has(`${slot.kind}:${slot.slotId}`),
+      },
+      translate,
+    );
+
+    const otherPlatforms = visible.find((group) => group.name === "menu.otherPlatforms");
+    const childPaths = (otherPlatforms?.children ?? []).map((child) => child.path);
+
+    expect(childPaths).toContain("/platform-holdings");
+    expect(childPaths).toContain("/steam-apps");
+    expect(childPaths).not.toContain("/dlsite-works");
+    expect(childPaths).not.toContain("/exhentai-galleries");
   });
 });

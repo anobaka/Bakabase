@@ -12,6 +12,7 @@ export interface IMenuItem {
   isDeprecated?: boolean;
   pureClientOnly?: boolean;
   localNodeOnly?: boolean;
+  requiredPluginSlot?: { kind: number; slotId: number };
 }
 
 export function extractMenu(
@@ -29,6 +30,7 @@ export function extractMenu(
         isDeprecated: r.isDeprecated,
         pureClientOnly: r.pureClientOnly || inherited.pureClientOnly,
         localNodeOnly: r.localNodeOnly || inherited.localNodeOnly,
+        requiredPluginSlot: r.requiredPluginSlot,
       };
 
       if (r.children) item.children = extractMenu(r.children, item);

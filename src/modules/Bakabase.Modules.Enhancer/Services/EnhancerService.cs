@@ -507,6 +507,12 @@ namespace Bakabase.Modules.Enhancer.Services
                             continue;
                         }
 
+                        if (pluginHost is { IsInitialized: true } && slotRegistry != null &&
+                            !slotRegistry.ResolveBySlotId(Bakabase.Plugin.Abstractions.Slots.ProviderSlotKind.Enhancer, eId).IsActive)
+                        {
+                            continue;
+                        }
+
                         // An enhancer that reads the resource's files has nothing to read on a
                         // resource that has none. Skipping it here — rather than letting it run and
                         // store an empty result — is what keeps it able to run once the files

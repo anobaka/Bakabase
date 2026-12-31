@@ -6,16 +6,40 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Bakabase.InsideWorld.Models.Constants;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Plugin.Abstractions.Slots;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 
 namespace Bakabase.InsideWorld.Business.Components.Downloader.Components;
 
-public class DownloaderFactory(IDownloaderLocalizer localizer, IServiceProvider serviceProvider) : IDownloaderFactory
+public class DownloaderFactory(
+    IDownloaderLocalizer localizer,
+    IServiceProvider serviceProvider,
+    IPluginHostService? pluginHost = null,
+    IProviderSlotRegistry? slotRegistry = null) : IDownloaderFactory
 {
+    private static bool IsCloudStorageThirdParty(ThirdPartyId id) =>
+        id is ThirdPartyId.BaiduNetdisk
+            or ThirdPartyId.GoogleDrive
+            or ThirdPartyId.Gofile
+            or ThirdPartyId.PikPak
+            or ThirdPartyId.OneDrive
+            or ThirdPartyId.Pixeldrain
+            or ThirdPartyId.Mega
+            or ThirdPartyId.TeraBox;
+
     public List<DownloaderDefinition> GetDefinitions()
     {
-        return DownloaderInternals.Definitions
+        IEnumerable<DownloaderDefinition> definitions = DownloaderInternals.Definitions;
+        if (pluginHost is { IsInitialized: true } && slotRegistry != null)
+        {
+            definitions = definitions.Where(def =>
+                IsCloudStorageThirdParty(def.ThirdPartyId) ||
+                slotRegistry.ResolveBySlotId(ProviderSlotKind.ThirdParty, (int)def.ThirdPartyId).IsActive);
+        }
+
+        return definitions
             .Select(def => def with 
             {
                 Name = localizer.GetDownloaderName(def.ThirdPartyId, def.EnumTaskType),

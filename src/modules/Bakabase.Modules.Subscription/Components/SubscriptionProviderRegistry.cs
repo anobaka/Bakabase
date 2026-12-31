@@ -45,12 +45,24 @@ public class SubscriptionProviderRegistry : ISubscriptionProviderRegistry
 
     private Dictionary<string, ISubscriptionProvider> BuildEffectiveMap()
     {
-        if (_pluginHost == null)
+        if (_pluginHost is not { IsInitialized: true })
         {
             return _staticByKind;
         }
 
-        var merged = new Dictionary<string, ISubscriptionProvider>(_staticByKind, StringComparer.OrdinalIgnoreCase);
+        var merged = new Dictionary<string, ISubscriptionProvider>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (kind, provider) in _staticByKind)
+        {
+            if (provider.ThirdPartyId is { } tpId &&
+                _slotRegistry != null &&
+                !_slotRegistry.ResolveBySlotId(ProviderSlotKind.ThirdParty, (int)tpId).IsActive)
+            {
+                continue;
+            }
+
+            merged[kind] = provider;
+        }
+
         foreach (var status in _pluginHost.GetPluginStatuses())
         {
             if (status.State != PluginLoadState.Loaded || !status.Enabled)

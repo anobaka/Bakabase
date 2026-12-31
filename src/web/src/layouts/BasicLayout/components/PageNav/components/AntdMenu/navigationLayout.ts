@@ -19,6 +19,7 @@ export interface NavigationLayout {
 export interface NavigationCapabilities {
   isPureClient: boolean;
   isLocalNode: boolean;
+  isPluginSlotActive?: (slot: { kind: number; slotId: number }) => boolean;
 }
 
 export interface NavigationMenuItem extends Omit<IMenuItem, "children"> {
@@ -320,7 +321,11 @@ export function buildVisibleNavigationMenu(
   const known = new Set(layout.knownCatalogIds);
   const admitted = (entry: CatalogEntry) =>
     (!entry.pureClientOnly || capabilities.isPureClient) &&
-    (!entry.localNodeOnly || capabilities.isLocalNode);
+    (!entry.localNodeOnly || capabilities.isLocalNode) &&
+    (!entry.item.requiredPluginSlot ||
+      (capabilities.isPluginSlotActive
+        ? capabilities.isPluginSlotActive(entry.item.requiredPluginSlot)
+        : true));
   const convert = (nodes: NavigationNode[]): NavigationMenuItem[] =>
     nodes.flatMap<NavigationMenuItem>((node) => {
       if (node.hidden) return [];

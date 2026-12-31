@@ -34,6 +34,7 @@ import {
   getRowBinding,
   isRowEnabledButUnbound,
   sourceKey,
+  groupEnhancerMap,
   groupOrder,
   PropertyGroup,
   getGroupsForEnabledEnhancers,
@@ -109,17 +110,22 @@ const EnhancementConfigPanel = ({
   const [propertyCache, setPropertyCache] = useState<Map<string, IProperty>>(new Map());
   const [autoBinding, setAutoBinding] = useState(false);
   const [runImmediately, setRunImmediately] = useState(false);
+  const [inactiveSavedOptions, setInactiveSavedOptions] = useState<ApiEnhancerOptions[]>([]);
 
   useEffect(() => {
     BApi.enhancer.getAllEnhancerDescriptors().then((r) => {
       const descs = (r.data || []) as EnhancerDescriptor[];
+      const activeIds = new Set(descs.map((d) => d.id));
 
       setDescriptors(descs);
       const existingConfig = propEnhancerOptions ?? [];
-      const states = buildSourceStates(descs, existingConfig);
+      const activeExisting = existingConfig.filter((c) => activeIds.has(c.enhancerId));
+      const inactiveExisting = existingConfig.filter((c) => !activeIds.has(c.enhancerId));
+      const states = buildSourceStates(descs, activeExisting);
 
+      setInactiveSavedOptions(inactiveExisting);
       setSourceStates(states);
-      setEnhancerLevelConfigs(extractEnhancerLevelConfigs(existingConfig));
+      setEnhancerLevelConfigs(extractEnhancerLevelConfigs(activeExisting));
 
       // Auto-select groups that contain already-configured enhancers
       setSelectedGroups(getGroupsForEnabledEnhancers(states));
@@ -157,6 +163,17 @@ const EnhancementConfigPanel = ({
       }
     });
   }, []);
+
+  const visibleGroupOrder = useMemo(() => {
+    if (descriptors.length === 0) return groupOrder;
+    const activeIds = new Set(descriptors.map((d) => d.id));
+
+    return groupOrder.filter(
+      (group) =>
+        group === PropertyGroup.General ||
+        groupEnhancerMap[group].some((enhancerId) => activeIds.has(enhancerId)),
+    );
+  }, [descriptors]);
 
   const selectedGroupsArray = useMemo(() => [...selectedGroups], [selectedGroups]);
 
@@ -460,8 +477,11 @@ const EnhancementConfigPanel = ({
   };
 
   const getCurrentOptions = useCallback(() => {
-    return convertStatesToEnhancerOptions(sourceStates, enhancerLevelConfigs);
-  }, [sourceStates, enhancerLevelConfigs]);
+    return [
+      ...convertStatesToEnhancerOptions(sourceStates, enhancerLevelConfigs),
+      ...inactiveSavedOptions,
+    ];
+  }, [sourceStates, enhancerLevelConfigs, inactiveSavedOptions]);
 
   // Targets the user has enabled but never bound to a property. If persisted they
   // round-trip through the backend as `propertyPool=0, propertyId=0` rows that
@@ -831,12 +851,39 @@ const EnhancementConfigPanel = ({
           </ol>
         </div>
 
+        {/* ─── Preserved inactive plugin enhancers ─── */}
+        {inactiveSavedOptions.length > 0 && (
+          <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-default-700">
+            <AiOutlineWarning className="shrink-0 text-sm text-warning" />
+            <span>{t("enhancementConfig.inactivePreservedHint")}</span>
+            {inactiveSavedOptions.map((opt) => {
+              const label = EnhancerId[opt.enhancerId as EnhancerId] ?? `#${opt.enhancerId}`;
+
+              return (
+                <Chip
+                  key={opt.enhancerId}
+                  color="warning"
+                  size="sm"
+                  variant="flat"
+                  onClose={() =>
+                    setInactiveSavedOptions((prev) =>
+                      prev.filter((item) => item.enhancerId !== opt.enhancerId),
+                    )
+                  }
+                >
+                  {label} · {t("resourceProfile.enhancer.inactiveBadge")}
+                </Chip>
+              );
+            })}
+          </div>
+        )}
+
         {/* ─── Fixed top: Group tags (multi-select) ─── */}
         <div className="flex-shrink-0 flex items-center gap-2 pb-2 flex-wrap">
           <span className="text-xs text-default-400 whitespace-nowrap">
             {t("enhancementConfig.selectResourceType")}
           </span>
-          {groupOrder.map((group) => {
+          {visibleGroupOrder.map((group) => {
             const isSelected = selectedGroups.has(group);
             const count = getGroupEnabledCount(group, sourceStates);
 

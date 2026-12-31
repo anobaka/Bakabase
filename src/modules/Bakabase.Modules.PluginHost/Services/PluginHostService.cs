@@ -63,6 +63,8 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         _feeds = new PluginFeedManager(layout, httpClientFactory);
     }
 
+    public bool IsInitialized => _initialized;
+
     public Task StartAsync(CancellationToken cancellationToken) => InitializeAsync(cancellationToken);
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -212,7 +214,7 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
                 }
             }
 
-            await _slots.SetActivePluginsAsync(activeIds, latestDisplayNames, ct);
+            await _slots.SetActivePluginsAsync(activeIds, latestDisplayNames, ComputeManagedPluginIds(), ct);
             _initialized = true;
         }
         finally
@@ -245,7 +247,9 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         var list = new List<PluginUiDescriptor>();
 
         foreach (var instance in _installed.Values
-                     .Where(p => p.State == PluginLoadState.Loaded && !_state.DisabledPlugins.Contains(p.Identity.Id))
+                     .Where(p => p.State == PluginLoadState.Loaded &&
+                                 !_state.DisabledPlugins.Contains(p.Identity.Id) &&
+                                 !_stagedUninstalls.Contains(p.Identity.Id))
                      .OrderBy(p => p.Identity.Id, StringComparer.Ordinal))
         {
             var id = instance.Identity.Id;
@@ -367,11 +371,10 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
             if (changed)
             {
                 await SaveLocalStateAsync(ct);
-                var activeIds = _installed.Values
-                    .Where(p => p.State == PluginLoadState.Loaded && !_state.DisabledPlugins.Contains(p.Identity.Id))
-                    .Select(p => p.Identity.Id)
-                    .ToHashSet(StringComparer.Ordinal);
-                await _slots.SetActivePluginsAsync(activeIds, ct: ct);
+                await _slots.SetActivePluginsAsync(
+                    ComputeActivePluginIds(),
+                    managedPluginIds: ComputeManagedPluginIds(),
+                    ct: ct);
             }
 
             return BuildStatusSummary(identity.Id, locale: null, ComputeDisambiguatedNames(null));
@@ -416,6 +419,10 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
                     StateJsonOptions,
                     ct);
                 _stagedUninstalls.Add(identity.Id);
+                await _slots.SetActivePluginsAsync(
+                    ComputeActivePluginIds(),
+                    managedPluginIds: ComputeManagedPluginIds(),
+                    ct: ct);
             }
         }
         finally
@@ -549,6 +556,20 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         await using var verifiedArchive = await _feeds.DownloadVerifiedPackageAsync(feed.Url, packageEntry, ct);
         return await StagePackageAsync(verifiedArchive, ct);
     }
+
+    private HashSet<string> ComputeActivePluginIds() =>
+        _installed.Values
+            .Where(p => p.State == PluginLoadState.Loaded &&
+                        !_state.DisabledPlugins.Contains(p.Identity.Id) &&
+                        !_stagedUninstalls.Contains(p.Identity.Id))
+            .Select(p => p.Identity.Id)
+            .ToHashSet(StringComparer.Ordinal);
+
+    private HashSet<string> ComputeManagedPluginIds() =>
+        _builtInIds
+            .Concat(_installed.Keys)
+            .Concat(_stagedInstalls.Keys)
+            .ToHashSet(StringComparer.Ordinal);
 
     private IPluginHostTools CreateHostTools(string pluginId) =>
         new DefaultPluginHostTools(pluginId, _layout, _httpClientFactory, _toolsOptions);

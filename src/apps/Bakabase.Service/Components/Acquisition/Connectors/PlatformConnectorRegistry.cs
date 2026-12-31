@@ -33,12 +33,14 @@ public class PlatformConnectorRegistry(
     {
         get
         {
-            if (pluginHost == null || slotRegistry == null)
+            if (pluginHost is not { IsInitialized: true } || slotRegistry == null)
             {
                 return BuiltinSources;
             }
 
-            var set = new HashSet<ResourceSource>(BuiltinSources);
+            var set = new HashSet<ResourceSource>(
+                BuiltinSources.Where(s =>
+                    slotRegistry.ResolveBySlotId(ProviderSlotKind.ResourceSource, (int)s).IsActive));
             foreach (var slot in slotRegistry.GetAllSlots(ProviderSlotKind.ResourceSource))
             {
                 if (string.IsNullOrEmpty(slot.PluginId) || !slot.IsActive)
@@ -59,6 +61,12 @@ public class PlatformConnectorRegistry(
 
     public IPlatformConnector? Get(ResourceSource source)
     {
+        if (pluginHost is { IsInitialized: true } && slotRegistry != null &&
+            !slotRegistry.ResolveBySlotId(ProviderSlotKind.ResourceSource, (int)source).IsActive)
+        {
+            return null;
+        }
+
         var keyed = serviceProvider.GetKeyedService<IPlatformConnector>(source);
         if (keyed != null)
         {

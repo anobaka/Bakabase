@@ -58,6 +58,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
     private readonly IDbContextFactory<TDbContext>? _dbFactory;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private HashSet<string> _activePluginIds = new(StringComparer.Ordinal);
+    private HashSet<string> _managedPluginIds = new(StringComparer.Ordinal);
     private volatile Snapshot _snapshot = CreateEmptySnapshot();
 
     [ActivatorUtilitiesConstructor]
@@ -158,7 +159,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                 await db.SaveChangesAsync(ct);
             }
 
-            _snapshot = BuildSnapshot(rows, _activePluginIds);
+            _snapshot = BuildSnapshot(rows, _activePluginIds, _managedPluginIds);
         }
         finally
         {
@@ -336,7 +337,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                 await db.SaveChangesAsync(ct);
             }
 
-            _snapshot = BuildSnapshot(rows, _activePluginIds);
+            _snapshot = BuildSnapshot(rows, _activePluginIds, _managedPluginIds);
             return _snapshot.All.Where(s => string.Equals(s.PluginId, identity.Id, StringComparison.Ordinal)).ToList();
         }
         finally
@@ -348,12 +349,18 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
     public async Task SetActivePluginsAsync(
         IReadOnlySet<string> activePluginIds,
         IReadOnlyDictionary<string, string>? latestDisplayNames = null,
+        IReadOnlySet<string>? managedPluginIds = null,
         CancellationToken ct = default)
     {
         await _gate.WaitAsync(ct);
         try
         {
             _activePluginIds = new HashSet<string>(activePluginIds, StringComparer.Ordinal);
+            if (managedPluginIds != null)
+            {
+                _managedPluginIds = new HashSet<string>(managedPluginIds, StringComparer.Ordinal);
+            }
+
             await using var lease = await OpenDbAsync(ct);
             var db = lease.Context;
             var set = db.Set<ProviderSlotDbModel>();
@@ -384,7 +391,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                 }
             }
 
-            _snapshot = BuildSnapshot(rows, _activePluginIds);
+            _snapshot = BuildSnapshot(rows, _activePluginIds, _managedPluginIds);
         }
         finally
         {
@@ -443,7 +450,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
             }
 
             await db.SaveChangesAsync(ct);
-            _snapshot = BuildSnapshot(rows, _activePluginIds);
+            _snapshot = BuildSnapshot(rows, _activePluginIds, _managedPluginIds);
             return _snapshot.BySlot[(kind, slotId)];
         }
         finally
@@ -494,7 +501,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
             rows.Add(created);
 
             await db.SaveChangesAsync(ct);
-            _snapshot = BuildSnapshot(rows, _activePluginIds);
+            _snapshot = BuildSnapshot(rows, _activePluginIds, _managedPluginIds);
             return _snapshot.BySlot[(ProviderSlotKind.PropertyValueScope, nextSlotId)];
         }
         finally
@@ -534,7 +541,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
             row.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
 
-            _snapshot = BuildSnapshot(rows, _activePluginIds);
+            _snapshot = BuildSnapshot(rows, _activePluginIds, _managedPluginIds);
             return _snapshot.BySlot[(ProviderSlotKind.PropertyValueScope, slotId)];
         }
         finally
@@ -565,7 +572,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
             rows.Remove(row);
             await db.SaveChangesAsync(ct);
 
-            _snapshot = BuildSnapshot(rows, _activePluginIds);
+            _snapshot = BuildSnapshot(rows, _activePluginIds, _managedPluginIds);
         }
         finally
         {
@@ -636,7 +643,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
             }
 
             await db.SaveChangesAsync(ct);
-            _snapshot = BuildSnapshot(rows, _activePluginIds);
+            _snapshot = BuildSnapshot(rows, _activePluginIds, _managedPluginIds);
             return _snapshot.BySlot[(kind, legacySlotId)];
         }
         finally
@@ -645,7 +652,10 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
         }
     }
 
-    private static Snapshot BuildSnapshot(IReadOnlyList<ProviderSlotDbModel> rows, HashSet<string> activePluginIds)
+    private static Snapshot BuildSnapshot(
+        IReadOnlyList<ProviderSlotDbModel> rows,
+        HashSet<string> activePluginIds,
+        HashSet<string> managedPluginIds)
     {
         var nameCollisions = new HashSet<(ProviderSlotKind Kind, string NormalizedName)>();
         foreach (var group in rows
@@ -679,8 +689,12 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
             }
 
             var isEnabled = (row.Kind == ProviderSlotKind.PropertyValueScope && row.SlotId == ManualScopeSlotId) || row.IsEnabled;
-            var isActive = (row.IsBuiltin || row.IsUserCustom ||
-                            (!string.IsNullOrEmpty(row.PluginId) && activePluginIds.Contains(row.PluginId))) && isEnabled;
+            var isManagedPlugin = !string.IsNullOrEmpty(row.PluginId) && managedPluginIds.Contains(row.PluginId);
+            var isActive = (row.IsUserCustom ||
+                            (isManagedPlugin
+                                ? activePluginIds.Contains(row.PluginId!)
+                                : row.IsBuiltin || (!string.IsNullOrEmpty(row.PluginId) && activePluginIds.Contains(row.PluginId))))
+                           && isEnabled;
 
             var entry = new ProviderSlotEntry(
                 Kind: row.Kind,

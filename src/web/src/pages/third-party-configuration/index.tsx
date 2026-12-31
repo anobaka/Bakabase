@@ -20,7 +20,11 @@ import { PageHeader } from "@/components/bakaui-next/workspace";
 import { Button } from "@/components/bakaui-next/base";
 import PluginSchemaForm from "@/components/PluginHost/PluginSchemaForm";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
-import { usePluginsStore } from "@/stores/plugins";
+import {
+  isPluginSlotActiveInDescriptors,
+  ProviderSlotKind,
+  usePluginsStore,
+} from "@/stores/plugins";
 import { Select, Tab, Tabs } from "@/components/bakaui";
 import BaiduNetdiskConfig from "@/components/ThirdPartyConfig/platforms/BaiduNetdiskConfig";
 import CloudSourceConfig from "@/components/ThirdPartyConfig/platforms/CloudSourceConfig";
@@ -39,7 +43,7 @@ import {
   SteamConfigPanel,
   TmdbConfigPanel,
 } from "@/components/ThirdPartyConfig";
-import { CloudDownloadSources, ThirdPartyId } from "@/sdk/constants";
+import { CloudDownloadSources, EnhancerId, ThirdPartyId } from "@/sdk/constants";
 import { getEnumKey } from "@/i18n";
 import { DownloadMethodStatusChip } from "@/components/CloudDownload/DownloadMethodAvailability";
 
@@ -84,6 +88,7 @@ type SourceSetting = {
   label: string;
   secondaryLabel?: string;
   tip?: string;
+  requiredSlot?: { kind: number; slotId: number };
   content: ReactNode;
 };
 
@@ -164,6 +169,7 @@ function RouterPluginsShortcutButton() {
 export default function ThirdPartyConfigurationPage() {
   const { t, i18n } = useTranslation();
   const descriptors = usePluginsStore((s) => s.descriptors);
+  const descriptorsLoaded = usePluginsStore((s) => s.descriptorsLoaded);
   const ensureDescriptorsLoaded = usePluginsStore((s) => s.ensureDescriptorsLoaded);
 
   useEffect(() => {
@@ -181,78 +187,95 @@ export default function ThirdPartyConfigurationPage() {
       return "bilibili";
     }
   });
-  const thirdPartySettings = useMemo<SourceSetting[]>(
-    () => [
+  const thirdPartySettings = useMemo<SourceSetting[]>(() => {
+    const baseSettings: SourceSetting[] = [
       {
         key: "bilibili",
         label: "Bilibili",
         tip: "thirdPartyConfig.tip.bilibili",
+        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Bilibili },
         content: <BilibiliConfigPanel fields="all" />,
       },
       {
         key: "exhentai",
         label: "ExHentai",
         tip: "thirdPartyConfig.tip.exhentai",
+        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.ExHentai },
         content: <ExHentaiConfigPanel fields="all" />,
       },
-      { key: "steam", label: "Steam", content: <SteamConfigPanel fields="all" /> },
+      {
+        key: "steam",
+        label: "Steam",
+        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Steam },
+        content: <SteamConfigPanel fields="all" />,
+      },
       {
         key: "pixiv",
         label: "Pixiv",
         tip: "thirdPartyConfig.tip.pixiv",
+        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Pixiv },
         content: <PixivConfigPanel fields="all" />,
       },
       {
         key: "soulplus",
         label: "SoulPlus",
         tip: "thirdPartyConfig.tip.soulplus",
+        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.SoulPlus },
         content: <SoulPlusConfigPanel fields="all" />,
       },
       {
         key: "bangumi",
         label: "Bangumi",
         tip: "thirdPartyConfig.tip.bangumi",
+        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Bangumi },
         content: <BangumiConfigPanel fields="all" />,
       },
       {
         key: "cien",
         label: "Cien",
         tip: "thirdPartyConfig.tip.cien",
+        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Cien },
         content: <CienConfigPanel fields="all" />,
       },
       {
         key: "dlsite",
         label: "DLsite",
         tip: "thirdPartyConfig.tip.dlsite",
+        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.DLsite },
         content: <DLsiteConfigPanel fields="all" />,
       },
       {
         key: "fanbox",
         label: "Fanbox",
         tip: "thirdPartyConfig.tip.fanbox",
+        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Fanbox },
         content: <FanboxConfigPanel fields="all" />,
       },
       {
         key: "fantia",
         label: "Fantia",
         tip: "thirdPartyConfig.tip.fantia",
+        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Fantia },
         content: <FantiaConfigPanel fields="all" />,
       },
       {
         key: "patreon",
         label: "Patreon",
         tip: "thirdPartyConfig.tip.patreon",
+        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Patreon },
         content: <PatreonConfigPanel fields="all" />,
       },
       {
         key: "tmdb",
         label: "TMDB",
         tip: "thirdPartyConfig.tip.tmdb",
+        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Tmdb },
         content: <TmdbConfigPanel fields="all" />,
       },
       {
         key: "avSources",
         label: t("avSources.tab.label", "AV Sources"),
+        requiredSlot: { kind: ProviderSlotKind.Enhancer, slotId: EnhancerId.Av },
         content: <AvSourcesConfigPanel />,
       },
       {
@@ -279,30 +302,49 @@ export default function ThirdPartyConfigurationPage() {
                   : undefined,
         content: <CloudSourceConfig providerId={source.providerId} />,
       })),
-      ...descriptors
-        .filter(
-          (d) =>
-            !d.isBuiltIn &&
-            Boolean(d.configurationSchema?.fields?.length) &&
-            !d.slotBindings.some((b) => b.isLegacySlot),
-        )
-        .map((d) => ({
-          key: `plugin:${d.id}`,
-          label: d.effectiveDisplayName,
-          secondaryLabel: d.id,
-          content: (
-            <div className="bk-page-surface p-4">
-              <PluginSchemaForm
-                cookieCaptureStartUrl={d.cookieCaptureStartUrl}
-                pluginId={d.id}
-                schema={d.configurationSchema}
-              />
-            </div>
-          ),
-        })),
-    ],
-    [descriptors, t],
-  );
+    ];
+
+    const coveredSlotKeys = new Set(
+      baseSettings
+        .filter((s) => s.requiredSlot != null)
+        .map((s) => `${s.requiredSlot!.kind}:${s.requiredSlot!.slotId}`),
+    );
+
+    const visibleBase = baseSettings.filter(
+      (s) =>
+        !s.requiredSlot ||
+        isPluginSlotActiveInDescriptors(
+          descriptors,
+          descriptorsLoaded,
+          s.requiredSlot.kind,
+          s.requiredSlot.slotId,
+        ),
+    );
+
+    const dynamicPluginTabs: SourceSetting[] = descriptors
+      .filter(
+        (d) =>
+          !d.isBuiltIn &&
+          Boolean(d.configurationSchema?.fields?.length) &&
+          !d.slotBindings.some((b) => coveredSlotKeys.has(`${b.kind}:${b.slotId}`)),
+      )
+      .map((d) => ({
+        key: `plugin:${d.id}`,
+        label: d.effectiveDisplayName,
+        secondaryLabel: d.id,
+        content: (
+          <div className="bk-page-surface p-4">
+            <PluginSchemaForm
+              cookieCaptureStartUrl={d.cookieCaptureStartUrl}
+              pluginId={d.id}
+              schema={d.configurationSchema}
+            />
+          </div>
+        ),
+      }));
+
+    return [...visibleBase, ...dynamicPluginTabs];
+  }, [descriptors, descriptorsLoaded, t]);
   const activeSetting =
     thirdPartySettings.find((s) => s.key === selectedTab) ?? thirdPartySettings[0];
   const selectSource = (key: string) => {

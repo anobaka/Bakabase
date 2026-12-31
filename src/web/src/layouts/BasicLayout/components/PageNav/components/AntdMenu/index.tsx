@@ -20,6 +20,7 @@ import { Popover, Tooltip } from "@/components/bakaui";
 import DeprecatedChip from "@/components/Chips/DeprecatedChip";
 import { useIsPureClient, useRemoteAccessStore } from "@/stores/remoteAccess";
 import { useUiOptionsStore } from "@/stores/options";
+import { isPluginSlotActiveInDescriptors, usePluginsStore } from "@/stores/plugins";
 
 import { navigationIcons } from "./navigationIcons";
 
@@ -70,13 +71,23 @@ function RowContent({
 }
 
 export default function MainMenu({ collapsed = false }: { collapsed?: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { pathname } = useLocation();
   const isPureClient = useIsPureClient();
   const isLocalNode = useRemoteAccessStore(
     (state) => state.initialized && (state.federationAvailable ?? state.isLocal),
   );
   const savedLayout = useUiOptionsStore((state) => state.data.navigationLayout);
+  const pluginDescriptors = usePluginsStore((state) => state.descriptors);
+  const pluginDescriptorsLoaded = usePluginsStore((state) => state.descriptorsLoaded);
+  const ensureDescriptorsLoaded = usePluginsStore((state) => state.ensureDescriptorsLoaded);
+
+  useEffect(() => {
+    const locale = i18n?.language?.startsWith("zh") || i18n?.language === "cn" ? "zh-CN" : "en-US";
+
+    ensureDescriptorsLoaded(locale);
+  }, [ensureDescriptorsLoaded, i18n?.language]);
+
   const items = useMemo(() => {
     const translate = (key: string) => t<string>(key);
     const layout = mergeNavigationLayout(asideMenuConfig, savedLayout, translate);
@@ -84,10 +95,27 @@ export default function MainMenu({ collapsed = false }: { collapsed?: boolean })
     return buildVisibleNavigationMenu(
       asideMenuConfig,
       layout,
-      { isPureClient, isLocalNode: !!isLocalNode && !isPureClient },
+      {
+        isPureClient,
+        isLocalNode: !!isLocalNode && !isPureClient,
+        isPluginSlotActive: (slot) =>
+          isPluginSlotActiveInDescriptors(
+            pluginDescriptors,
+            pluginDescriptorsLoaded,
+            slot.kind,
+            slot.slotId,
+          ),
+      },
       translate,
     );
-  }, [savedLayout, isPureClient, isLocalNode, t]);
+  }, [
+    savedLayout,
+    isPureClient,
+    isLocalNode,
+    pluginDescriptors,
+    pluginDescriptorsLoaded,
+    t,
+  ]);
 
   const pages = useMemo(() => {
     const result: NavigationPage[] = [];

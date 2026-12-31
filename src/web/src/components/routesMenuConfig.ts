@@ -90,6 +90,8 @@ import CollectionDetailPage from "@/pages/collection/detail";
 import WorkflowPage from "@/pages/workflow";
 import WorkflowEditorPage from "@/pages/workflow/editor";
 import { SteamIcon, DLsiteIcon, ExHentaiIcon } from "@/components/SourceIcons";
+import { ResourceSource } from "@/sdk/constants";
+import { ProviderSlotKind } from "@/stores/plugins";
 
 const BtDownloadsPage = lazy(() => import("@/pages/bt-downloads"));
 const PluginsPage = lazy(() => import("@/pages/plugins"));
@@ -121,6 +123,8 @@ export interface RouteMenuItem {
   pureClientOnly?: boolean;
   /** Requires this server's federation capability; desktop relay windows use their local device instead. */
   localNodeOnly?: boolean;
+  /** Hidden when the plugin owning this provider slot is disabled or uninstalled. */
+  requiredPluginSlot?: { kind: number; slotId: number };
 }
 
 export const routesMenuConfig: RouteMenuItem[] = [
@@ -293,6 +297,10 @@ export const routesMenuConfig: RouteMenuItem[] = [
         icon: SteamIcon,
         layout: "basic",
         menu: true,
+        requiredPluginSlot: {
+          kind: ProviderSlotKind.ResourceSource,
+          slotId: ResourceSource.Steam,
+        },
       },
       {
         name: "menu.dlsite",
@@ -301,6 +309,10 @@ export const routesMenuConfig: RouteMenuItem[] = [
         icon: DLsiteIcon,
         layout: "basic",
         menu: true,
+        requiredPluginSlot: {
+          kind: ProviderSlotKind.ResourceSource,
+          slotId: ResourceSource.DLsite,
+        },
       },
       {
         name: "menu.exhentai",
@@ -309,6 +321,10 @@ export const routesMenuConfig: RouteMenuItem[] = [
         icon: ExHentaiIcon,
         layout: "basic",
         menu: true,
+        requiredPluginSlot: {
+          kind: ProviderSlotKind.ResourceSource,
+          slotId: ResourceSource.ExHentai,
+        },
       },
     ],
   },

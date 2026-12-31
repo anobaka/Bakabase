@@ -1,6 +1,7 @@
 ﻿using Bakabase.Abstractions.Exceptions;
 using Bakabase.Modules.Enhancer.Abstractions.Components;
 using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Plugin.Abstractions.Slots;
 
 namespace Bakabase.Modules.Enhancer.Components;
 
@@ -27,10 +28,17 @@ internal record EnhancerDescriptors : IEnhancerDescriptors
     {
         get
         {
+            IEnumerable<IEnhancerDescriptor> activeStatic = _staticDescriptors.Values;
+            if (_pluginHost is { IsInitialized: true } && _slotRegistry != null)
+            {
+                activeStatic = activeStatic.Where(d =>
+                    _slotRegistry.ResolveBySlotId(ProviderSlotKind.Enhancer, d.Id).IsActive);
+            }
+
             var dynamicDescriptors = PluginEnhancerBridge.BuildPluginDescriptors(_staticIds, _pluginHost, _slotRegistry);
             return dynamicDescriptors.Count == 0
-                ? _staticDescriptors.Values.ToArray()
-                : _staticDescriptors.Values.Concat(dynamicDescriptors).ToArray();
+                ? activeStatic.ToArray()
+                : activeStatic.Concat(dynamicDescriptors).ToArray();
         }
     }
 
