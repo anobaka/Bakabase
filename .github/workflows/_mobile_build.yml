@@ -48,6 +48,7 @@ env:
 jobs:
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: src/apps/mobile/app
@@ -133,6 +134,7 @@ jobs:
   ios:
     if: ${{ inputs.include_ios }}
     runs-on: macos-15-intel
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: src/apps/mobile/app

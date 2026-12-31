@@ -29,6 +29,7 @@ permissions:
 jobs:
   prepare:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
@@ -65,6 +66,7 @@ jobs:
   release:
     needs: [prepare, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,7 +90,8 @@ jobs:
             --dist dist \
             --out NOTES.md
 
-      - name: Create GitHub release
+      - name: Create GitHub release metadata
+        timeout-minutes: 3
         uses: softprops/action-gh-release@v2
         with:
           tag_name: mobile-v${{ needs.prepare.outputs.version }}
@@ -96,10 +99,27 @@ jobs:
           body_path: NOTES.md
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
           make_latest: "false"
-          files: dist/*
-          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload mobile release assets with per-file timeout
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: mobile-v${{ needs.prepare.outputs.version }}
+        run: |
+          shopt -s nullglob
+          FILES=(dist/*)
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "::error::No mobile release files matched dist/*"
+            exit 1
+          fi
+          for asset in "${FILES[@]}"; do
+            [ -f "$asset" ] || continue
+            python3 .github/scripts/oss_run.py \
+              --label "gh-mobile-release:$(basename "$asset")" \
+              --timeout 180 --attempts 3 --checkpoint-dir "" \
+              -- gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$asset"
+          done
 
   distribute:
     needs: [prepare, release]

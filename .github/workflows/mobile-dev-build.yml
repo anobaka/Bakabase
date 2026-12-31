@@ -20,6 +20,7 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.meta.outputs.version }}
       suffix: ${{ steps.meta.outputs.suffix }}
@@ -49,7 +50,14 @@ jobs:
   oss:
     needs: [prepare, build]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
+      - name: Checkout upload helper
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - uses: actions/download-artifact@v4
         with:
           pattern: mobile-*
@@ -85,7 +93,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           for f in dist/*; do
-            ./ossutil64 cp -f "$f" "$DEST/$(basename "$f")"
+            python3 .github/scripts/oss_run.py \
+              --label "mobile-dev:$(basename "$f")" --timeout 150 --attempts 3 \
+              -- ./ossutil64 cp -f "$f" "$DEST/$(basename "$f")"
             echo "- $CDN/$(basename "$f")" >> "$GITHUB_STEP_SUMMARY"
           done
 

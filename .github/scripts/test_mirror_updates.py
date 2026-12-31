@@ -3,6 +3,7 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -91,3 +92,40 @@ class MirrorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "conflicting"):
             mirror.publish(files, "anobaka/Bakabase", "v2.4.0")
         run.assert_not_called()
+
+    @patch("mirror_updates.subprocess.run")
+    @patch("mirror_updates.release_assets")
+    def test_timed_out_upload_retries_only_remaining_or_incomplete_packages(self, assets, run):
+        self.build("2.4.0")
+        files = self.collect("2.4.0")
+        remote = {p.name: dict(state="uploaded", size=size, digest=sha) for p, (size, sha) in files.items()}
+        first, second, third = list(files)
+        assets.side_effect = [
+            {},
+            {
+                first.name: remote[first.name],
+                second.name: dict(state="starter", size=0, digest=None),
+            },
+            remote,
+        ]
+        upload_calls = []
+
+        def side_effect(cmd, **kwargs):
+            if cmd[:3] == ["gh", "release", "upload"]:
+                upload_calls.append((cmd, kwargs))
+                if len(upload_calls) == 1:
+                    raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+            return subprocess.CompletedProcess(cmd, 0)
+
+        run.side_effect = side_effect
+        sleeps = []
+        mirror.publish(files, "anobaka/Bakabase", "v2.4.0", timeout=120, attempts=3, backoff=2, sleep_fn=sleeps.append)
+
+        self.assertEqual(2, len(upload_calls))
+        self.assertEqual(120, upload_calls[0][1]["timeout"])
+        self.assertNotIn("--clobber", upload_calls[0][0])
+        self.assertIn("--clobber", upload_calls[1][0], "incomplete starter asset is clobbered on retry")
+        self.assertNotIn(str(first), upload_calls[1][0], "already uploaded valid asset is not re-sent")
+        self.assertIn(str(second), upload_calls[1][0])
+        self.assertIn(str(third), upload_calls[1][0])
+        self.assertEqual([2], sleeps)

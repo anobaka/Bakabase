@@ -19,6 +19,7 @@ permissions:
 jobs:
   distribute:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,7 +80,9 @@ jobs:
           ./ossutil64 config -e "$OSS_ENDPOINT" -i "$OSS_ACCESS_KEY_ID" -k "$OSS_ACCESS_KEY_SECRET"
           DEST="oss://anobaka-public/app/bakabase-mobile/archives/${{ steps.version.outputs.version }}"
           for f in dist/*; do
-            ./ossutil64 cp -f "$f" "$DEST/$(basename "$f")"
+            python3 .github/scripts/oss_run.py \
+              --label "mobile-archive:$(basename "$f")" --timeout 150 --attempts 3 \
+              -- ./ossutil64 cp -f "$f" "$DEST/$(basename "$f")"
           done
 
       - name: Regenerate SideStore source
@@ -114,7 +117,9 @@ jobs:
           python3 scripts/mobile/build_mobile_manifest.py \
             --owner "${GITHUB_REPOSITORY%/*}" --repo "${GITHUB_REPOSITORY#*/}" \
             --out /tmp/manifest.json
-          ./ossutil64 cp -f /tmp/manifest.json oss://anobaka-public/app/bakabase-mobile/manifest.json
+          python3 .github/scripts/oss_run.py \
+            --label "mobile-manifest" --timeout 60 --attempts 3 \
+            -- ./ossutil64 cp -f /tmp/manifest.json oss://anobaka-public/app/bakabase-mobile/manifest.json
 
       # Best-effort: the server also cache-busts its manifest fetches, so a
       # failed refresh only delays visibility, never breaks it.

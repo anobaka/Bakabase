@@ -18,6 +18,7 @@ on:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -487,22 +488,38 @@ jobs:
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Upload release assets
+      - name: Create or update GitHub release metadata
+        timeout-minutes: 3
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_tag.outputs.name }}
           target_commitish: ${{ inputs.ref }}
           body_path: CHANGELOG_${{ inputs.version }}.md
           prerelease: ${{ steps.prerelease.outputs.prerelease == 'true' }}
-          files: |
-            Bakabase-${{ inputs.version }}-win-x64-Setup.exe
-            Bakabase-${{ inputs.version }}-win-x64-Portable.zip
-            Bakabase-${{ inputs.version }}-osx-arm64-Setup.pkg
-            Bakabase-${{ inputs.version }}-osx-x64-Setup.pkg
-            mobile-artifacts/*
-          fail_on_unmatched_files: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload release assets with per-file timeout
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release_tag.outputs.name }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          shopt -s nullglob
+          ASSETS=(
+            "Bakabase-${VERSION}-win-x64-Setup.exe"
+            "Bakabase-${VERSION}-win-x64-Portable.zip"
+            "Bakabase-${VERSION}-osx-arm64-Setup.pkg"
+            "Bakabase-${VERSION}-osx-x64-Setup.pkg"
+            mobile-artifacts/*
+          )
+          for asset in "${ASSETS[@]}"; do
+            [ -f "$asset" ] || continue
+            python3 .github/scripts/oss_run.py \
+              --label "gh-release:$(basename "$asset")" \
+              --timeout 180 --attempts 3 --checkpoint-dir "" \
+              -- gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$asset"
+          done
 
       - name: Mirror and verify Velopack packages before publishing the update feeds
         env:
@@ -517,6 +534,7 @@ jobs:
   # GitHub Releases onto the same CDN the updater already uses.
   generate-readme-oss:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     needs: [release]
     env:
       CHANGELOGS_PREFIX: oss://anobaka-public/app/bakabase/releases/changelogs
@@ -546,8 +564,10 @@ jobs:
       # equals GitHub by construction rather than by convention.
       - name: Upload this release's changelog to OSS
         run: |
-          ./ossutil64 cp "CHANGELOG_${{ inputs.version }}.md" \
-            "${CHANGELOGS_PREFIX}/${{ inputs.version }}/README.md" -f
+          python3 .github/scripts/oss_run.py \
+            --label "changelog:${{ inputs.version }}" --timeout 60 --attempts 3 \
+            -- ./ossutil64 cp "CHANGELOG_${{ inputs.version }}.md" \
+              "${CHANGELOGS_PREFIX}/${{ inputs.version }}/README.md" -f
 
       - name: Build changelog index and bodies
         env:
@@ -577,11 +597,16 @@ jobs:
             if grep -qxF "$version" existing.txt; then
               continue
             fi
-            ./ossutil64 cp "${dir}README.md" "${CHANGELOGS_PREFIX}/${version}/README.md"
+            python3 .github/scripts/oss_run.py \
+              --label "changelog-backfill:${version}" --timeout 60 --attempts 3 \
+              -- ./ossutil64 cp "${dir}README.md" "${CHANGELOGS_PREFIX}/${version}/README.md"
             uploaded=$((uploaded + 1))
           done
           echo "backfilled $uploaded version(s)"
 
       # Last: a reader that sees a version in the index must find its body.
       - name: Upload changelog index to OSS
-        run: ./ossutil64 cp index.json "${CHANGELOGS_PREFIX}/index.json" -f
+        run: |
+          python3 .github/scripts/oss_run.py \
+            --label "changelog-index" --timeout 60 --attempts 3 \
+            -- ./ossutil64 cp index.json "${CHANGELOGS_PREFIX}/index.json" -f

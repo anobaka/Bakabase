@@ -26,6 +26,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from generate_qr_png import write_qr_png
@@ -283,44 +284,57 @@ def sync_canonical_release(
         notes_file.parent.mkdir(parents=True, exist_ok=True)
         notes_file.write_text(notes, encoding="utf-8")
 
-    existing = fetch_release_or_none(repo, tag)
-    if existing is None:
-        cmd = [
-            "gh",
-            "release",
-            "create",
-            tag,
-            "--repo",
-            repo,
-            "--title",
-            tag,
-            "--latest=false",
-            "--notes",
-            notes,
-        ]
-        if target_commitish:
-            cmd.extend(["--target", target_commitish])
-        if is_prerelease(version):
-            cmd.append("--prerelease")
-        cmd.extend(str(p) for p in upload_candidates)
-        subprocess.run(cmd, check=True)
-    else:
-        assets_by_name = {a["name"]: a for a in existing.get("assets", [])}
-        pending = files_to_upload(upload_candidates, assets_by_name)
-        if pending:
-            subprocess.run(
-                [
+    for attempt in range(1, 4):
+        existing = fetch_release_or_none(repo, tag)
+        try:
+            if existing is None:
+                cmd = [
                     "gh",
                     "release",
-                    "upload",
+                    "create",
                     tag,
                     "--repo",
                     repo,
-                    "--clobber",
-                    *(str(p) for p in pending),
-                ],
-                check=True,
+                    "--title",
+                    tag,
+                    "--latest=false",
+                    "--notes",
+                    notes,
+                ]
+                if target_commitish:
+                    cmd.extend(["--target", target_commitish])
+                if is_prerelease(version):
+                    cmd.append("--prerelease")
+                cmd.extend(str(p) for p in upload_candidates)
+                subprocess.run(cmd, check=True, timeout=180)
+            else:
+                assets_by_name = {a["name"]: a for a in existing.get("assets", [])}
+                pending = files_to_upload(upload_candidates, assets_by_name)
+                if pending:
+                    subprocess.run(
+                        [
+                            "gh",
+                            "release",
+                            "upload",
+                            tag,
+                            "--repo",
+                            repo,
+                            "--clobber",
+                            *(str(p) for p in pending),
+                        ],
+                        check=True,
+                        timeout=180,
+                    )
+            break
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+            if attempt >= 3:
+                raise
+            print(
+                f"::warning::Mobile release upload timed out/failed on attempt {attempt}/3 ({exc}); retrying...",
+                file=sys.stderr,
+                flush=True,
             )
+            time.sleep(3 * attempt)
 
     verify_public_downloads(repo, tag, upload_candidates)
 

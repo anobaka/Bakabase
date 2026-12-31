@@ -14,6 +14,7 @@ on:
 jobs:
   deploy-velopack:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       matrix:
         include:
@@ -26,6 +27,13 @@ jobs:
       ARCHIVE_BASE: oss://anobaka-public/app/bakabase/archives/${{ inputs.version }}/${{ matrix.artifact }}
       NAME_BASE: Bakabase-${{ inputs.version }}-${{ matrix.artifact }}
     steps:
+      - name: Checkout upload helper
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Install ossutil
         run: |
           wget -O ossutil64 https://gosspublic.alicdn.com/ossutil/1.7.16/ossutil64
@@ -63,7 +71,9 @@ jobs:
           else
             EXCLUDES+=(--exclude '*.pkg')
           fi
-          ./ossutil64 cp -rf ./vpk-output/ "$RELEASES_BASE/" "${EXCLUDES[@]}"
+          python3 .github/scripts/oss_run.py \
+            --label "velopack-packages:${PLATFORM}" --timeout 150 --attempts 3 \
+            -- ./ossutil64 cp -rf ./vpk-output/ "$RELEASES_BASE/" "${EXCLUDES[@]}"
 
       # Archived under the same name the GitHub Release asset carries, so a given
       # download has exactly one name wherever a user meets it — release page, CDN
@@ -78,14 +88,21 @@ jobs:
           # Archive first: another branch can publish to the same mutable feed
           # concurrently, but this version's archive must contain our build.
           publish_installer() {
-            local source="$1" archive_name="$2" archive_url
+            local source="$1" archive_name="$2" archive_url base_name
+            base_name="$(basename "$source")"
             archive_url="${ARCHIVE_BASE}/${archive_name}"
-            ./ossutil64 cp -f "$source" "$archive_url"
-            if ! ./ossutil64 cp -f "$archive_url" "$RELEASES_BASE/$(basename "$source")"; then
+            python3 .github/scripts/oss_run.py \
+              --label "archive:${archive_name}" --timeout 150 --attempts 3 \
+              -- ./ossutil64 cp -f "$source" "$archive_url"
+            if ! python3 .github/scripts/oss_run.py \
+              --label "oss-copy:${base_name}" --timeout 30 --attempts 1 --checkpoint-dir "" \
+              -- ./ossutil64 cp -f "$archive_url" "$RELEASES_BASE/${base_name}"; then
               # Existing write-only RAM grants may not allow server-side copy.
               # The regional upload fallback still avoids acceleration fees.
-              echo "::warning::OSS server-side copy failed; uploading $(basename "$source") to the release feed"
-              ./ossutil64 cp -f "$source" "$RELEASES_BASE/$(basename "$source")"
+              echo "::warning::OSS server-side copy failed; uploading ${base_name} to the release feed"
+              python3 .github/scripts/oss_run.py \
+                --label "feed-installer:${base_name}" --timeout 150 --attempts 3 \
+                -- ./ossutil64 cp -f "$source" "$RELEASES_BASE/${base_name}"
             fi
           }
 
@@ -105,10 +122,14 @@ jobs:
           fi
 
       - name: Publish Velopack feeds after the packages are available on both hosts
-        run: ./ossutil64 cp -rf ./feed-indexes/ "$RELEASES_BASE/"
+        run: |
+          python3 .github/scripts/oss_run.py \
+            --label "velopack-feeds:${PLATFORM}" --timeout 60 --attempts 3 \
+            -- ./ossutil64 cp -rf ./feed-indexes/ "$RELEASES_BASE/"
 
   deploy-docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - name: Checkout main repo
         uses: actions/checkout@v4
