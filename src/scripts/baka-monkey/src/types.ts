@@ -88,6 +88,8 @@ export interface SiteConfig {
   extractContentInfo: (element: HTMLElement) => ContentInfo;
   /** Some sites expose the original publication date without a time of day. */
   contentTimePrecision?: 'day' | 'minute';
+  /** Enables the publication-date browsing history chart & boundary indicators (default: true). */
+  supportsBrowsingHistory?: boolean;
   onMarkViewed: (markVisibleFn: () => void) => void;
 
   /**

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import ReactDOM from 'react-dom/client';
 import { HeroUIProvider } from '@heroui/system';
 import { ToastProvider } from '@heroui/toast';
@@ -8,9 +8,33 @@ import { AppearanceProvider, Surface } from './components/Appearance';
 import { exhentaiConfig } from './sites/exhentai/index';
 import { soulplusConfig } from './sites/soulplus/index';
 import { surface } from './overlay';
+import {
+  getRegisteredSiteConfigs,
+  installGlobalMonkeyRegistry,
+  registerSiteConfig,
+  subscribeSiteConfigs,
+} from './registry';
 import './host.css';
 
-const SITE_CONFIGS = [exhentaiConfig, soulplusConfig];
+installGlobalMonkeyRegistry();
+registerSiteConfig(exhentaiConfig);
+registerSiteConfig(soulplusConfig);
+
+let snapshotCache = getRegisteredSiteConfigs();
+function subscribeRegistry(onStoreChange: () => void) {
+  return subscribeSiteConfigs(() => {
+    snapshotCache = getRegisteredSiteConfigs();
+    onStoreChange();
+  });
+}
+function getRegistrySnapshot() {
+  return snapshotCache;
+}
+
+function DynamicAppHost() {
+  const siteConfigs = useSyncExternalStore(subscribeRegistry, getRegistrySnapshot, getRegistrySnapshot);
+  return <App siteConfigs={siteConfigs} />;
+}
 
 function boot() {
   if (document.getElementById('bk-app')) return;
@@ -33,7 +57,7 @@ function boot() {
             <ToastProvider placement="top-right" maxVisibleToasts={2}
               regionProps={{ className: 'bm-toasts' }}
               toastProps={{ classNames: { base: 'bm-toast', title: 'bm-toast-title', closeButton: 'bm-close' } }} />
-            <App siteConfigs={SITE_CONFIGS} />
+            <DynamicAppHost />
           </Surface>
         </HeroUIProvider>
       </AppearanceProvider>

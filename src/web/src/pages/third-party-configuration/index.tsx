@@ -3,10 +3,11 @@
 import type { AriaTabListProps } from "@react-aria/tabs";
 import type { ReactNode } from "react";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useInRouterContext, useNavigate } from "react-router-dom";
 import { SelectItem } from "@heroui/react";
-import { AiOutlineVideoCamera } from "react-icons/ai";
+import { AiOutlineAppstoreAdd, AiOutlineVideoCamera } from "react-icons/ai";
 
 const SELECTED_TAB_STORAGE_KEY = "thirdPartyConfig.selectedTab";
 // HeroUI 2.8 styles isVertical but does not forward it to React Aria, while its
@@ -16,7 +17,10 @@ const verticalTabListProps: Pick<AriaTabListProps<object>, "orientation"> = {
 };
 
 import { PageHeader } from "@/components/bakaui-next/workspace";
+import { Button } from "@/components/bakaui-next/base";
+import PluginSchemaForm from "@/components/PluginHost/PluginSchemaForm";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
+import { usePluginsStore } from "@/stores/plugins";
 import { Select, Tab, Tabs } from "@/components/bakaui";
 import BaiduNetdiskConfig from "@/components/ThirdPartyConfig/platforms/BaiduNetdiskConfig";
 import CloudSourceConfig from "@/components/ThirdPartyConfig/platforms/CloudSourceConfig";
@@ -119,8 +123,55 @@ function ThirdPartyTabTip({ tipKey }: { tipKey?: string }) {
   );
 }
 
-export default function ThirdPartyConfigurationPage() {
+function PluginsShortcutButton() {
   const { t } = useTranslation();
+  const inRouter = useInRouterContext();
+
+  if (!inRouter) {
+    return (
+      <Button
+        intent="secondary"
+        size="sm"
+        startContent={<AiOutlineAppstoreAdd />}
+        onPress={() => {
+          if (typeof window !== "undefined") window.location.hash = "#/plugins";
+        }}
+      >
+        {t("menu.plugins")}
+      </Button>
+    );
+  }
+
+  return <RouterPluginsShortcutButton />;
+}
+
+function RouterPluginsShortcutButton() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+
+  return (
+    <Button
+      intent="secondary"
+      size="sm"
+      startContent={<AiOutlineAppstoreAdd />}
+      onPress={() => navigate("/plugins")}
+    >
+      {t("menu.plugins")}
+    </Button>
+  );
+}
+
+export default function ThirdPartyConfigurationPage() {
+  const { t, i18n } = useTranslation();
+  const descriptors = usePluginsStore((s) => s.descriptors);
+  const ensureDescriptorsLoaded = usePluginsStore((s) => s.ensureDescriptorsLoaded);
+
+  useEffect(() => {
+    const locale = i18n?.language?.startsWith("zh") || i18n?.language === "cn" ? "zh-CN" : "en-US";
+
+    ensureDescriptorsLoaded(locale);
+  }, [ensureDescriptorsLoaded, i18n?.language]);
+
   const [selectedTab, setSelectedTab] = useState<string>(() => {
     if (typeof window === "undefined") return "bilibili";
 
@@ -228,8 +279,29 @@ export default function ThirdPartyConfigurationPage() {
                   : undefined,
         content: <CloudSourceConfig providerId={source.providerId} />,
       })),
+      ...descriptors
+        .filter(
+          (d) =>
+            !d.isBuiltIn &&
+            Boolean(d.configurationSchema?.fields?.length) &&
+            !d.slotBindings.some((b) => b.isLegacySlot),
+        )
+        .map((d) => ({
+          key: `plugin:${d.id}`,
+          label: d.effectiveDisplayName,
+          secondaryLabel: d.id,
+          content: (
+            <div className="bk-page-surface p-4">
+              <PluginSchemaForm
+                cookieCaptureStartUrl={d.cookieCaptureStartUrl}
+                pluginId={d.id}
+                schema={d.configurationSchema}
+              />
+            </div>
+          ),
+        })),
     ],
-    [t],
+    [descriptors, t],
   );
   const activeSetting =
     thirdPartySettings.find((s) => s.key === selectedTab) ?? thirdPartySettings[0];
@@ -245,7 +317,11 @@ export default function ThirdPartyConfigurationPage() {
 
   return (
     <div className="bk-page flex min-w-0 flex-col gap-4">
-      <PageHeader icon="settings" title={t("menu.thirdParty")} />
+      <PageHeader
+        actions={<PluginsShortcutButton />}
+        icon="settings"
+        title={t("menu.thirdParty")}
+      />
       <Select
         disallowEmptySelection
         aria-label={t("thirdPartyConfig.navigation.source.label")}

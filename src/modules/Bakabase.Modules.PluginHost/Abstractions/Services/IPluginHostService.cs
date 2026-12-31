@@ -107,6 +107,10 @@ public interface IPluginHostService
     Task<JsonElement?> InvokePluginActionAsync(string pluginId, string actionName, JsonElement payload,
         CancellationToken ct = default);
 
+    Task<JsonElement> GetPluginOptionsAsync(string pluginId, CancellationToken ct = default);
+
+    Task<JsonElement> SavePluginOptionsAsync(string pluginId, JsonElement options, CancellationToken ct = default);
+
     Task<IReadOnlyList<PluginFeedSource>> GetFeedsAsync(CancellationToken ct = default);
 
     Task<PluginFeedSource> AddFeedAsync(string url, string? name = null, CancellationToken ct = default);

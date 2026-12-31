@@ -27,7 +27,8 @@ import { globalScopeKey, resourceScopeKey } from "@/core/models/Resource";
 import { Button, Modal } from "@/components/bakaui";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
 import { patchOwnerResourceScopePriority } from "@/features/management/useOwnerResourceDisplayOptions";
-import { PropertyPool, propertyValueScopes } from "@/sdk/constants";
+import { PropertyPool } from "@/sdk/constants";
+import { useAvailableValueScopes } from "@/stores/plugins";
 import { useResourceOptionsStore } from "@/stores/options";
 import { refreshScopeDisplays } from "@/stores/resourceEntities";
 
@@ -98,9 +99,10 @@ export default function ScopePriorityModal({
     [resource, globalPriority, rows, target, draft, rules],
   );
   const disabled = saving || !!pending;
+  const availableScopes = useAvailableValueScopes();
   const available = [...new Set([...globalPriority, ...order.map((p) => p.scope)])];
   const defaults = asOrder([
-    ...new Set([...propertyValueScopes.map((p) => p.value), ...globalPriority]),
+    ...new Set([...availableScopes.map((p) => p.value), ...globalPriority]),
   ]);
   const saveLabel = globalProperty
     ? "resource.scopeOrder.saveGlobalProperty"

@@ -463,6 +463,62 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         return await instance.ActionHandler.InvokeActionAsync(actionName.Trim(), payload, ct);
     }
 
+    public async Task<JsonElement> GetPluginOptionsAsync(string pluginId, CancellationToken ct = default)
+    {
+        var identity = PluginIdentity.Parse(pluginId);
+        if (!_installed.ContainsKey(identity.Id) && !_stagedInstalls.ContainsKey(identity.Id))
+        {
+            throw new KeyNotFoundException($"Plugin '{identity.Id}' is not installed.");
+        }
+
+        var optionsPath = Path.Combine(_layout.GetDataDirectory(identity.Id), "options.json");
+        if (!File.Exists(optionsPath))
+        {
+            using var emptyDoc = JsonDocument.Parse("{}");
+            return emptyDoc.RootElement.Clone();
+        }
+
+        await using var stream = new FileStream(optionsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        return doc.RootElement.Clone();
+    }
+
+    public async Task<JsonElement> SavePluginOptionsAsync(string pluginId, JsonElement options,
+        CancellationToken ct = default)
+    {
+        var identity = PluginIdentity.Parse(pluginId);
+        if (options.ValueKind != JsonValueKind.Object)
+        {
+            throw new ArgumentException("Plugin options payload must be a JSON object.", nameof(options));
+        }
+
+        LoadedPluginInstance? loaded;
+        await _gate.WaitAsync(ct);
+        try
+        {
+            if (!_installed.TryGetValue(identity.Id, out loaded) && !_stagedInstalls.ContainsKey(identity.Id))
+            {
+                throw new KeyNotFoundException($"Plugin '{identity.Id}' is not installed.");
+            }
+
+            var dataDir = _layout.GetDataDirectory(identity.Id);
+            Directory.CreateDirectory(dataDir);
+            var optionsPath = Path.Combine(dataDir, "options.json");
+            await PluginDirectoryLayout.WriteJsonAtomicAsync(optionsPath, options, StateJsonOptions, ct);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        if (loaded is { State: PluginLoadState.Loaded, AuthHttp: not null })
+        {
+            await loaded.AuthHttp.OnOptionsUpdatedAsync(options, ct);
+        }
+
+        return options.Clone();
+    }
+
     public Task<IReadOnlyList<PluginFeedSource>> GetFeedsAsync(CancellationToken ct = default) =>
         _feeds.GetFeedsAsync(ct);
 

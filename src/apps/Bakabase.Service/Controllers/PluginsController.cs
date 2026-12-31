@@ -364,6 +364,57 @@ public sealed class PluginsController(
     }
 
     /// <summary>
+    /// Reads the isolated JSON options object persisted for a plugin under <c>plugins/data/{pluginId}/options.json</c>.
+    /// </summary>
+    [HttpGet("{pluginId}/options")]
+    [SwaggerOperation(OperationId = "GetPluginOptions")]
+    public async Task<SingletonResponse<PluginOptionsPayloadModel>> GetOptions(
+        string pluginId,
+        CancellationToken ct)
+    {
+        try
+        {
+            var options = await pluginHost.GetPluginOptionsAsync(pluginId, ct);
+            return new SingletonResponse<PluginOptionsPayloadModel>(new PluginOptionsPayloadModel { Options = options });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return SingletonResponseBuilder<PluginOptionsPayloadModel>.Build(ResponseCode.NotFound, ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return SingletonResponseBuilder<PluginOptionsPayloadModel>.BuildBadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Replaces the isolated JSON options object persisted for a plugin under <c>plugins/data/{pluginId}/options.json</c>.
+    /// </summary>
+    [HttpPut("{pluginId}/options")]
+    [SwaggerOperation(OperationId = "PutPluginOptions")]
+    public async Task<SingletonResponse<PluginOptionsPayloadModel>> PutOptions(
+        string pluginId,
+        [FromBody] PluginOptionsPayloadModel? input,
+        CancellationToken ct)
+    {
+        try
+        {
+            using var emptyDoc = JsonDocument.Parse("{}");
+            var payload = input?.Options ?? emptyDoc.RootElement;
+            var saved = await pluginHost.SavePluginOptionsAsync(pluginId, payload, ct);
+            return new SingletonResponse<PluginOptionsPayloadModel>(new PluginOptionsPayloadModel { Options = saved });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return SingletonResponseBuilder<PluginOptionsPayloadModel>.Build(ResponseCode.NotFound, ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return SingletonResponseBuilder<PluginOptionsPayloadModel>.BuildBadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
     /// Dispatches custom RPC calls to a loaded plugin under the isolated <c>/plugins/{pluginId}/actions/*</c> namespace.
     /// </summary>
     [HttpPost("{pluginId}/actions/{actionName}")]

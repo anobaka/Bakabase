@@ -70,6 +70,8 @@ import enDeviceAppearance from "@/locales/en/components/deviceAppearance.json";
 import enSyncConflictSelection from "@/locales/en/components/syncConflictSelection.json";
 import enProfiles from "@/locales/en/pages/profiles.json";
 import enDataSync from "@/locales/en/pages/dataSync.json";
+import enPlugins from "@/locales/en/pages/plugins.json";
+import enPlatformHoldings from "@/locales/en/pages/platformHoldings.json";
 
 // English - Components
 import enFileExplorer from "@/locales/en/components/fileExplorer.json";
@@ -172,6 +174,8 @@ import cnDeviceAppearance from "@/locales/cn/components/deviceAppearance.json";
 import cnSyncConflictSelection from "@/locales/cn/components/syncConflictSelection.json";
 import cnProfiles from "@/locales/cn/pages/profiles.json";
 import cnDataSync from "@/locales/cn/pages/dataSync.json";
+import cnPlugins from "@/locales/cn/pages/plugins.json";
+import cnPlatformHoldings from "@/locales/cn/pages/platformHoldings.json";
 
 // Chinese - Components
 import cnFileExplorer from "@/locales/cn/components/fileExplorer.json";
@@ -274,6 +278,8 @@ const enResources = {
   ...enSyncConflictSelection,
   ...enProfiles,
   ...enDataSync,
+  ...enPlugins,
+  ...enPlatformHoldings,
   // Components
   ...enFileExplorer,
   ...enFolderSelector,
@@ -376,6 +382,8 @@ const cnResources = {
   ...cnSyncConflictSelection,
   ...cnProfiles,
   ...cnDataSync,
+  ...cnPlugins,
+  ...cnPlatformHoldings,
   // Components
   ...cnFileExplorer,
   ...cnFolderSelector,

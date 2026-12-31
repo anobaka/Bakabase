@@ -71,6 +71,7 @@ public interface IPluginAuthHttpContributor
     PluginFormSchema? ConfigurationSchema => null;
     DelegatingHandler? CreateHttpMessageHandler() => null;
     Task<PluginCookieValidationResult> ValidateCookieAsync(string cookie, CancellationToken ct = default);
+    Task OnOptionsUpdatedAsync(JsonElement options, CancellationToken ct = default) => Task.CompletedTask;
 }
 
 public sealed record PluginExternalIdentityDetail(

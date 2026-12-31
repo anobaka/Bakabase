@@ -12178,6 +12178,10 @@ export interface BakabaseServiceModelsInputPluginFeedInstallInputModel {
   pluginId: string;
 }
 
+export interface BakabaseServiceModelsInputPluginOptionsPayloadModel {
+  options?: any;
+}
+
 export interface BakabaseServiceModelsInputPluginRebindLegacySlotInputModel {
   /** [1: PropertyValueScope, 2: Enhancer, 3: ResourceSource, 4: ThirdParty] */
   kind: BakabasePluginAbstractionsSlotsProviderSlotKind;
@@ -16279,6 +16283,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceM
   code: number;
   message?: string;
   data?: BakabaseServiceModelsInputPluginActionInvokeResponseViewModel;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsInputPluginOptionsPayloadModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseServiceModelsInputPluginOptionsPayloadModel;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsViewAcquisitionCandidatePageViewModel {
@@ -43456,6 +43467,48 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
       >({
         path: `/plugins/${pluginId}/validate-cookie`,
         method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name GetPluginOptions
+     * @request GET:/plugins/{pluginId}/options
+     */
+    getPluginOptions: (pluginId: string, params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsInputPluginOptionsPayloadModel,
+        any
+      >({
+        path: `/plugins/${pluginId}/options`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name PutPluginOptions
+     * @request PUT:/plugins/{pluginId}/options
+     */
+    putPluginOptions: (
+      pluginId: string,
+      data: BakabaseServiceModelsInputPluginOptionsPayloadModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsInputPluginOptionsPayloadModel,
+        any
+      >({
+        path: `/plugins/${pluginId}/options`,
+        method: "PUT",
         body: data,
         type: ContentType.Json,
         format: "json",

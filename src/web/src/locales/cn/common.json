@@ -418,6 +418,8 @@
   "dependency.ffmpeg.required": "此功能需要安装 FFmpeg。",
   "menu.dataSync": "数据同步",
   "menu.thirdParty": "第三方配置",
+  "menu.plugins": "插件与作用域",
+  "menu.platformHoldings": "平台作品库",
   "menu.backgroundTask": "后台任务",
   "menu.performanceProfiler": "性能分析",
   "menu.log": "日志",
