@@ -122,6 +122,25 @@ describe("PluginsPage & PlatformHoldingsPage", () => {
             rowActions: [{ actionId: "launch", label: "Launch Game", requiresConfirmation: false }],
           },
         },
+        {
+          id: "community.gallery-dl",
+          publisher: "community",
+          name: "Gallery Downloader",
+          effectiveDisplayName: "Gallery Downloader",
+          version: "1.0.0",
+          runtimeKind: PluginRuntimeKind.DotNetAssembly,
+          isBuiltIn: false,
+          capabilities: PluginCapabilityFlags.Downloader,
+          hasIcon: false,
+          supportsProxy: true,
+          enhancerTargets: [],
+          downloaderTaskTypes: [],
+          subscriptions: [],
+          workflowItemTypes: [],
+          workflowActivities: [],
+          slotBindings: [{ kind: ProviderSlotKind.ResourceSource, slotId: 5, isLegacySlot: true }],
+          holdingTableSchema: null as unknown as undefined,
+        },
       ],
     });
     getProviderSlots.mockResolvedValue({
@@ -134,6 +153,19 @@ describe("PluginsPage & PlatformHoldingsPage", () => {
           displayName: "Steam",
           effectiveDisplayName: "Steam",
           isBuiltin: true,
+          isLegacySlot: true,
+          isActive: true,
+          isUnboundLegacy: false,
+          isEnabled: true,
+          isUserCustom: false,
+        },
+        {
+          kind: ProviderSlotKind.ResourceSource,
+          slotId: 5,
+          pluginId: "community.gallery-dl",
+          displayName: "Gallery Downloader",
+          effectiveDisplayName: "Gallery Downloader",
+          isBuiltin: false,
           isLegacySlot: true,
           isActive: true,
           isUnboundLegacy: false,
@@ -202,6 +234,7 @@ describe("PluginsPage & PlatformHoldingsPage", () => {
     );
 
     expect(await screen.findByText("Portal 2")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Gallery Downloader" })).toBeNull();
 
     // Select the dynamic "Steam" platform tab to activate its HoldingTableSchema extra columns.
     fireEvent.click(screen.getByRole("button", { name: "Steam" }));

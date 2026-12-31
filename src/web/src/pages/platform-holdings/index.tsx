@@ -128,7 +128,7 @@ export default function PlatformHoldingsPage() {
         desc !== undefined &&
         ((desc.capabilities & PluginCapabilityFlags.PlatformHoldings) ===
           PluginCapabilityFlags.PlatformHoldings ||
-          desc.holdingTableSchema !== undefined);
+          desc.holdingTableSchema != null);
 
       if (isPlatformPlugin || (slot.pluginId && !slot.isActive)) {
         result.push({
@@ -308,12 +308,12 @@ export default function PlatformHoldingsPage() {
                 </Button>
               ))}
 
-            {activePlatformTab?.descriptor?.configurationSchema && (
+            {Boolean(activePlatformTab?.descriptor?.configurationSchema?.fields?.length) && (
               <Button
                 intent="secondary"
                 size="sm"
                 startContent={<AiOutlineSetting />}
-                onPress={() => setConfigPlugin(activePlatformTab.descriptor!)}
+                onPress={() => setConfigPlugin(activePlatformTab!.descriptor!)}
               >
                 {t("platformHoldings.action.configure")}
               </Button>
