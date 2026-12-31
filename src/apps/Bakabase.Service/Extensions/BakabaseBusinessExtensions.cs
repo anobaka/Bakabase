@@ -94,7 +94,16 @@ namespace Bakabase.Service.Extensions
             #region Optimized after V190
 
             services.AddBakabaseComponents();
-            Bakabase.Modules.PluginHost.Extensions.PluginHostServiceCollectionExtensions.AddBakabasePluginHost<BakabaseDbContext>(services);
+            Bakabase.Modules.PluginHost.Extensions.PluginHostServiceCollectionExtensions.AddBakabasePluginHost<BakabaseDbContext>(
+                services,
+                configureTools: (sp, tools) =>
+                {
+                    tools.MediaStreamMerger = (videoPath, audioPath, outputPath, ct) =>
+                        sp.GetRequiredService<Bakabase.Abstractions.Components.Media.IMediaMerger>()
+                            .MuxAsync(new Bakabase.Abstractions.Components.Media.MediaMuxRequest(videoPath, audioPath, outputPath),
+                                progress: null, ct);
+                });
+            services.AddSingleton<Bakabase.InsideWorld.Business.Components.PluginHost.LegacyPlatformHoldingImporter>();
             
             services.AddAI<BakabaseDbContext>();
             services.AddLlmTools(typeof(Bakabase.Service.Components.AI.ResourceTools).Assembly);

@@ -188,8 +188,9 @@ namespace Bakabase.InsideWorld.Business
         public DbSet<MetadataSourceChangeDbModel> MetadataSourceChanges { get; set; }
         public DbSet<MetadataSummaryChangeDbModel> MetadataSummaryChanges { get; set; }
 
-        // PluginHost slot registry table
+        // PluginHost slot registry and unified platform holdings tables
         public DbSet<ProviderSlotDbModel> ProviderSlots { get; set; }
+        public DbSet<PlatformHoldingDbModel> PlatformHoldings { get; set; }
 
         public BakabaseDbContext()
         {
@@ -217,6 +218,18 @@ namespace Bakabase.InsideWorld.Business
             {
                 t.HasIndex(a => new {a.Kind, a.SlotId}).IsUnique();
                 t.HasIndex(a => new {a.Kind, a.PluginId});
+                t.Property(a => a.IsEnabled).HasDefaultValue(true);
+                t.Property(a => a.CreatedAt).HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                t.Property(a => a.UpdatedAt).HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            });
+            modelBuilder.Entity<PlatformHoldingDbModel>(t =>
+            {
+                t.HasIndex(a => new {a.SourceSlotId, a.SourceKey}).IsUnique();
+                t.HasIndex(a => new {a.SourceSlotId, a.IsHidden});
+                t.HasIndex(a => a.ResourceId);
+                t.Property(a => a.AcquiredAtUtc).HasConversion(
+                    v => v,
+                    v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : null);
                 t.Property(a => a.CreatedAt).HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
                 t.Property(a => a.UpdatedAt).HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
             });

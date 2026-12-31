@@ -41,7 +41,7 @@ public static class DataSyncDbSetClassification
             "ResourceConsumptionProgresses",
             "PropertyValueScopePreferences", "ThirdPartyContentTrackers", "MediaLibraryResourceMappings",
             "ResourceMarkEffects", "PropertyMarkEffects", "ResourceMoveRecords", "ResourceSourceLinks",
-            "ResourceExternalIdentities", "SteamApps", "DLsiteWorks", "ExHentaiGalleries", "DataCards",
+            "ResourceExternalIdentities", "SteamApps", "DLsiteWorks", "ExHentaiGalleries", "PlatformHoldings", "DataCards",
             "DataCardPropertyValues", "ComparisonResultGroups", "ComparisonResultGroupMembers",
             "ComparisonResultPairs", "CollectionResourceMappings", "ResourceMatchSuggestions",
             "CollectionMemoTargets", "CollectionMemoRanges", "CollectionMemoSettings");

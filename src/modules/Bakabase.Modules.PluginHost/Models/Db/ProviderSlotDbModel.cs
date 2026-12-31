@@ -20,6 +20,18 @@ public class ProviderSlotDbModel
 
     public bool IsBuiltin { get; set; }
 
+    /// <summary>
+    /// Instance-level activation flag. Allows users to tailor which <see cref="ProviderSlotKind.PropertyValueScope"/>
+    /// layers participate in property resolution and UI pickers on this Bakabase instance without deleting data.
+    /// </summary>
+    public bool IsEnabled { get; set; } = true;
+
+    /// <summary>
+    /// True when the slot is a user-created pure-data manual <see cref="ProviderSlotKind.PropertyValueScope"/>
+    /// layer (<c>user.scope-*</c>) rather than a built-in or plugin-owned slot.
+    /// </summary>
+    public bool IsUserCustom { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }

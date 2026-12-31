@@ -2,14 +2,26 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Bakabase.Modules.PluginHost.Abstractions.Models;
 using Bakabase.Plugin.Abstractions;
 using Microsoft.Extensions.Logging;
 
 namespace Bakabase.Modules.PluginHost.Storage;
 
 /// <summary>
-/// Owns the physical directory structure under <c>{AppDataDirectory}/plugins/</c>.
+/// Optional host-supplied callbacks bridging <see cref="IPluginHostTools"/> to host media/archive engines
+/// without coupling <c>Bakabase.Modules.PluginHost</c> to legacy business assemblies.
+/// </summary>
+public sealed class PluginHostToolsOptions
+{
+    public Func<bool, HttpMessageHandler>? BaseHttpHandlerFactory { get; set; }
+
+    public Func<string, string, string, CancellationToken, Task>? MediaStreamMerger { get; set; }
+
+    public Func<string, string, IReadOnlyList<string>?, CancellationToken, Task>? ArchiveExtractor { get; set; }
+}
+
+/// <summary>
+/// Owns the physical directory structure under <c>{AppDataDirectory}/plugins/</c> and <c>{AppDataDirectory}/temp/plugins/</c>.
 /// Separates read-only <c>installed/</c>, atomic <c>staging/</c>, and persistent <c>data/</c> trees.
 /// </summary>
 public sealed class PluginDirectoryLayout
@@ -20,6 +32,7 @@ public sealed class PluginDirectoryLayout
     public string StagingInstallRoot { get; }
     public string StagingUninstallRoot { get; }
     public string DataRoot { get; }
+    public string TempRoot { get; }
     public string FeedsFilePath { get; }
     public string StateFilePath { get; }
 
@@ -32,6 +45,7 @@ public sealed class PluginDirectoryLayout
         StagingInstallRoot = Path.Combine(PluginsRoot, "staging", "install");
         StagingUninstallRoot = Path.Combine(PluginsRoot, "staging", "uninstall");
         DataRoot = Path.Combine(PluginsRoot, "data");
+        TempRoot = Path.Combine(AppDataRoot, "temp", "plugins");
         FeedsFilePath = Path.Combine(PluginsRoot, "feeds.json");
         StateFilePath = Path.Combine(PluginsRoot, "host-state.json");
     }
@@ -42,6 +56,7 @@ public sealed class PluginDirectoryLayout
         Directory.CreateDirectory(StagingInstallRoot);
         Directory.CreateDirectory(StagingUninstallRoot);
         Directory.CreateDirectory(DataRoot);
+        Directory.CreateDirectory(TempRoot);
     }
 
     public string GetInstalledDirectory(string pluginId) =>
@@ -57,12 +72,29 @@ public sealed class PluginDirectoryLayout
     public string GetDataDirectory(string pluginId) =>
         EnsureContained(DataRoot, Path.Combine(DataRoot, PluginIdentity.Parse(pluginId).Id));
 
+    public string AllocatePluginTempDirectory(string pluginId, string? hint = null)
+    {
+        var pluginTempRoot = EnsureContained(TempRoot, Path.Combine(TempRoot, PluginIdentity.Parse(pluginId).Id));
+        var safeHint = string.IsNullOrWhiteSpace(hint)
+            ? "work"
+            : new string(hint.Trim().Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_').Take(24).ToArray());
+        if (string.IsNullOrEmpty(safeHint))
+        {
+            safeHint = "work";
+        }
+
+        var allocated = EnsureContained(pluginTempRoot, Path.Combine(pluginTempRoot, $"{safeHint}-{Guid.NewGuid():N}"));
+        Directory.CreateDirectory(allocated);
+        return allocated;
+    }
+
     private static string EnsureContained(string parentDirectory, string candidatePath)
     {
         var fullParent = Path.GetFullPath(parentDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                          + Path.DirectorySeparatorChar;
         var fullCandidate = Path.GetFullPath(candidatePath);
-        if (!fullCandidate.StartsWith(fullParent, StringComparison.Ordinal))
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (!fullCandidate.StartsWith(fullParent, comparison))
         {
             throw new InvalidOperationException($"Resolved plugin path '{fullCandidate}' escapes '{fullParent}'.");
         }
@@ -116,6 +148,64 @@ internal sealed record StagedUninstallMarker(
     [property: JsonPropertyName("pluginId")] string PluginId,
     [property: JsonPropertyName("deleteData")] bool DeleteData);
 
+internal sealed class DefaultPluginHostTools(
+    string pluginId,
+    PluginDirectoryLayout layout,
+    IHttpClientFactory? httpClientFactory,
+    PluginHostToolsOptions? options) : IPluginHostTools
+{
+    public HttpClient CreateHttpClient(DelegatingHandler? pluginHandler = null, bool useProxy = true)
+    {
+        if (pluginHandler == null && httpClientFactory != null && useProxy)
+        {
+            return httpClientFactory.CreateClient($"BakabasePlugin:{pluginId}");
+        }
+
+        var inner = options?.BaseHttpHandlerFactory != null
+            ? options.BaseHttpHandlerFactory(useProxy)
+            : new SocketsHttpHandler { UseProxy = useProxy };
+
+        if (pluginHandler == null)
+        {
+            return new HttpClient(inner, disposeHandler: true);
+        }
+
+        pluginHandler.InnerHandler ??= inner;
+        return new HttpClient(pluginHandler, disposeHandler: true);
+    }
+
+    public string AllocateTempDirectory(string? hint = null) =>
+        layout.AllocatePluginTempDirectory(pluginId, hint);
+
+    public Task MergeMediaStreamsAsync(
+        string videoPath,
+        string audioPath,
+        string outputPath,
+        CancellationToken ct = default)
+    {
+        if (options?.MediaStreamMerger == null)
+        {
+            throw new NotSupportedException("Media stream merging is not configured in the current plugin host.");
+        }
+
+        return options.MediaStreamMerger(videoPath, audioPath, outputPath, ct);
+    }
+
+    public Task ExtractArchiveAsync(
+        string archivePath,
+        string destinationDirectory,
+        IReadOnlyList<string>? candidatePasswords = null,
+        CancellationToken ct = default)
+    {
+        if (options?.ArchiveExtractor == null)
+        {
+            throw new NotSupportedException("Archive extraction is not configured in the current plugin host.");
+        }
+
+        return options.ArchiveExtractor(archivePath, destinationDirectory, candidatePasswords, ct);
+    }
+}
+
 internal sealed class PluginHostContext : IPluginHostContext
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -130,8 +220,14 @@ internal sealed class PluginHostContext : IPluginHostContext
     public string OptionsFilePath { get; }
     public string StateDatabasePath { get; }
     public ILoggerFactory LoggerFactory { get; }
+    public IPluginHostTools Tools { get; }
 
-    public PluginHostContext(string pluginId, string installDirectory, string dataDirectory, ILoggerFactory loggerFactory)
+    public PluginHostContext(
+        string pluginId,
+        string installDirectory,
+        string dataDirectory,
+        ILoggerFactory loggerFactory,
+        IPluginHostTools tools)
     {
         PluginId = pluginId;
         InstallDirectory = installDirectory;
@@ -139,6 +235,7 @@ internal sealed class PluginHostContext : IPluginHostContext
         OptionsFilePath = Path.Combine(dataDirectory, "options.json");
         StateDatabasePath = Path.Combine(dataDirectory, "state.db");
         LoggerFactory = loggerFactory;
+        Tools = tools;
     }
 
     public async Task<JsonDocument?> ReadOptionsJsonAsync(CancellationToken ct = default)

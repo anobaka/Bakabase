@@ -5461,7 +5461,9 @@ export enum PluginCapabilityFlags {
   Subscription = 16,
   PostParser = 32,
   Userscript = 64,
-  Actions = 128
+  Actions = 128,
+  IdentityLookup = 256,
+  Workflow = 512
 }
 
 export const pluginCapabilityFlags = [
@@ -5473,7 +5475,9 @@ export const pluginCapabilityFlags = [
   { label: 'Subscription', value: PluginCapabilityFlags.Subscription },
   { label: 'PostParser', value: PluginCapabilityFlags.PostParser },
   { label: 'Userscript', value: PluginCapabilityFlags.Userscript },
-  { label: 'Actions', value: PluginCapabilityFlags.Actions }
+  { label: 'Actions', value: PluginCapabilityFlags.Actions },
+  { label: 'IdentityLookup', value: PluginCapabilityFlags.IdentityLookup },
+  { label: 'Workflow', value: PluginCapabilityFlags.Workflow }
 ] as const;
 
 export const PluginCapabilityFlagsLabel: Record<PluginCapabilityFlags, string> = {
@@ -5485,7 +5489,33 @@ export const PluginCapabilityFlagsLabel: Record<PluginCapabilityFlags, string> =
   [PluginCapabilityFlags.Subscription]: 'Subscription',
   [PluginCapabilityFlags.PostParser]: 'PostParser',
   [PluginCapabilityFlags.Userscript]: 'Userscript',
-  [PluginCapabilityFlags.Actions]: 'Actions'
+  [PluginCapabilityFlags.Actions]: 'Actions',
+  [PluginCapabilityFlags.IdentityLookup]: 'IdentityLookup',
+  [PluginCapabilityFlags.Workflow]: 'Workflow'
+};
+
+export enum PluginFetchHandoffKind {
+  LocalFiles = 1,
+  TorrentMetadata = 2,
+  SharedLinks = 3,
+  Suspended = 4,
+  Refused = 5
+}
+
+export const pluginFetchHandoffKinds = [
+  { label: 'LocalFiles', value: PluginFetchHandoffKind.LocalFiles },
+  { label: 'TorrentMetadata', value: PluginFetchHandoffKind.TorrentMetadata },
+  { label: 'SharedLinks', value: PluginFetchHandoffKind.SharedLinks },
+  { label: 'Suspended', value: PluginFetchHandoffKind.Suspended },
+  { label: 'Refused', value: PluginFetchHandoffKind.Refused }
+] as const;
+
+export const PluginFetchHandoffKindLabel: Record<PluginFetchHandoffKind, string> = {
+  [PluginFetchHandoffKind.LocalFiles]: 'LocalFiles',
+  [PluginFetchHandoffKind.TorrentMetadata]: 'TorrentMetadata',
+  [PluginFetchHandoffKind.SharedLinks]: 'SharedLinks',
+  [PluginFetchHandoffKind.Suspended]: 'Suspended',
+  [PluginFetchHandoffKind.Refused]: 'Refused'
 };
 
 export enum PluginRuntimeKind {
@@ -6604,6 +6634,30 @@ export const DataSyncChildDeletionModeLabel: Record<DataSyncChildDeletionMode, s
   [DataSyncChildDeletionMode.Restore]: 'Restore'
 };
 
+export enum PluginLoadState {
+  Loaded = 1,
+  Disabled = 2,
+  Failed = 3,
+  StagedForInstall = 4,
+  StagedForUninstall = 5
+}
+
+export const pluginLoadStates = [
+  { label: 'Loaded', value: PluginLoadState.Loaded },
+  { label: 'Disabled', value: PluginLoadState.Disabled },
+  { label: 'Failed', value: PluginLoadState.Failed },
+  { label: 'StagedForInstall', value: PluginLoadState.StagedForInstall },
+  { label: 'StagedForUninstall', value: PluginLoadState.StagedForUninstall }
+] as const;
+
+export const PluginLoadStateLabel: Record<PluginLoadState, string> = {
+  [PluginLoadState.Loaded]: 'Loaded',
+  [PluginLoadState.Disabled]: 'Disabled',
+  [PluginLoadState.Failed]: 'Failed',
+  [PluginLoadState.StagedForInstall]: 'StagedForInstall',
+  [PluginLoadState.StagedForUninstall]: 'StagedForUninstall'
+};
+
 export enum FileOperationType {
   Rename = 1,
   Move = 2,
@@ -7703,30 +7757,6 @@ export const PresetResourceTypeLabel: Record<PresetResourceType, string> = {
   [PresetResourceType.MotionManga]: 'MotionManga',
   [PresetResourceType.Mod]: 'Mod',
   [PresetResourceType.Tool]: 'Tool'
-};
-
-export enum PluginLoadState {
-  Loaded = 1,
-  Disabled = 2,
-  Failed = 3,
-  StagedForInstall = 4,
-  StagedForUninstall = 5
-}
-
-export const pluginLoadStates = [
-  { label: 'Loaded', value: PluginLoadState.Loaded },
-  { label: 'Disabled', value: PluginLoadState.Disabled },
-  { label: 'Failed', value: PluginLoadState.Failed },
-  { label: 'StagedForInstall', value: PluginLoadState.StagedForInstall },
-  { label: 'StagedForUninstall', value: PluginLoadState.StagedForUninstall }
-] as const;
-
-export const PluginLoadStateLabel: Record<PluginLoadState, string> = {
-  [PluginLoadState.Loaded]: 'Loaded',
-  [PluginLoadState.Disabled]: 'Disabled',
-  [PluginLoadState.Failed]: 'Failed',
-  [PluginLoadState.StagedForInstall]: 'StagedForInstall',
-  [PluginLoadState.StagedForUninstall]: 'StagedForUninstall'
 };
 
 export enum SubscriptionSourceKind {

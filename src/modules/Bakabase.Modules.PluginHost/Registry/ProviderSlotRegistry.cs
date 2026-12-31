@@ -12,17 +12,20 @@ namespace Bakabase.Modules.PluginHost.Registry;
 
 /// <summary>
 /// Persists and caches bidirectional mappings between canonical namespaced plugin IDs
-/// (<c>{publisher}.{slug}</c>) and integer SQLite slot IDs (<see cref="ProviderSlotKind"/>).
+/// (<c>{publisher}.{slug}</c>) and integer SQLite slot IDs (<see cref="ProviderSlotKind"/>),
+/// plus instance-level <see cref="ProviderSlotKind.PropertyValueScope"/> activation and user custom scopes.
 /// </summary>
 public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, IDisposable
     where TDbContext : DbContext
 {
+    public const int ManualScopeSlotId = 0;
+
     private sealed record BuiltinSeed(ProviderSlotKind Kind, int SlotId, string CanonicalId, string DisplayName);
 
     // Strictly neutral core capabilities; zero sensitive third-party literals exist here.
     private static readonly BuiltinSeed[] BuiltinSeeds =
     [
-        new(ProviderSlotKind.PropertyValueScope, 0, "core.manual", "Manual"),
+        new(ProviderSlotKind.PropertyValueScope, ManualScopeSlotId, "core.manual", "Manual"),
         new(ProviderSlotKind.PropertyValueScope, 1, "core.synchronization", "Synchronization"),
         new(ProviderSlotKind.PropertyValueScope, 1000, "core.bakabase", "Bakabase"),
         new(ProviderSlotKind.PropertyValueScope, 1004, "core.regex", "Regex"),
@@ -47,6 +50,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
 
     private sealed record Snapshot(
         IReadOnlyList<ProviderSlotEntry> All,
+        IReadOnlyList<ProviderSlotEntry> EnabledValueScopes,
         FrozenDictionary<(ProviderSlotKind Kind, int SlotId), ProviderSlotEntry> BySlot,
         FrozenDictionary<(ProviderSlotKind Kind, string PluginId), ProviderSlotEntry> ByPlugin);
 
@@ -124,6 +128,8 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                         PluginId = seed.CanonicalId,
                         DisplayName = seed.DisplayName,
                         IsBuiltin = true,
+                        IsEnabled = true,
+                        IsUserCustom = false,
                         CreatedAt = now,
                         UpdatedAt = now
                     };
@@ -131,11 +137,17 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                     rows.Add(added);
                     changed = true;
                 }
-                else if (!existing.IsBuiltin || existing.PluginId != seed.CanonicalId)
+                else if (!existing.IsBuiltin || existing.PluginId != seed.CanonicalId ||
+                         (seed is { Kind: ProviderSlotKind.PropertyValueScope, SlotId: ManualScopeSlotId } && !existing.IsEnabled))
                 {
                     existing.PluginId = seed.CanonicalId;
                     existing.DisplayName = seed.DisplayName;
                     existing.IsBuiltin = true;
+                    if (seed is { Kind: ProviderSlotKind.PropertyValueScope, SlotId: ManualScopeSlotId })
+                    {
+                        existing.IsEnabled = true;
+                    }
+
                     existing.UpdatedAt = now;
                     changed = true;
                 }
@@ -160,6 +172,8 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
         return kind == null ? all : all.Where(s => s.Kind == kind.Value).ToList();
     }
 
+    public IReadOnlyList<ProviderSlotEntry> GetEnabledValueScopes() => _snapshot.EnabledValueScopes;
+
     public ProviderSlotEntry ResolveBySlotId(ProviderSlotKind kind, int slotId)
     {
         if (_snapshot.BySlot.TryGetValue((kind, slotId), out var entry))
@@ -168,7 +182,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
         }
 
         // Unbound historical slot fallback: preserves pre-existing user data in read-only mode
-        // even before the corresponding community plugin has been installed.
+        // even before the corresponding plugin has been installed.
         var fallbackLabel = $"#{slotId}";
         return new ProviderSlotEntry(
             Kind: kind,
@@ -179,7 +193,9 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
             IsBuiltin: false,
             IsLegacySlot: ProviderSlotRanges.IsLegacySlotRange(slotId),
             IsActive: false,
-            IsUnboundLegacy: true);
+            IsUnboundLegacy: true,
+            IsEnabled: true,
+            IsUserCustom: false);
     }
 
     public ProviderSlotEntry? TryGetByPluginId(ProviderSlotKind kind, string pluginId) =>
@@ -190,6 +206,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
     public async Task<IReadOnlyList<ProviderSlotEntry>> EnsurePluginSlotsAsync(
         PluginManifest manifest,
         PluginCapabilityFlags capabilities,
+        bool isBuiltIn = false,
         CancellationToken ct = default)
     {
         var identity = PluginIdentity.Parse(manifest.Id);
@@ -217,9 +234,11 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
             }
 
             if ((capabilities & (PluginCapabilityFlags.AuthHttp |
+                                 PluginCapabilityFlags.IdentityLookup |
                                  PluginCapabilityFlags.Downloader |
                                  PluginCapabilityFlags.Subscription |
                                  PluginCapabilityFlags.PostParser |
+                                 PluginCapabilityFlags.Workflow |
                                  PluginCapabilityFlags.Userscript)) != 0)
             {
                 neededKinds.Add(ProviderSlotKind.ThirdParty);
@@ -254,7 +273,8 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                     continue;
                 }
 
-                // Attempt to claim the declared historical slot if it is not built-in and not owned by another plugin.
+                // Attempt to claim the declared historical slot if it is not owned by another plugin
+                // (external plugins cannot hijack built-in slots).
                 if (legacyClaims.TryGetValue(kind, out var requestedLegacyId))
                 {
                     var slotRow = rows.FirstOrDefault(r => r.Kind == kind && r.SlotId == requestedLegacyId);
@@ -266,7 +286,9 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                             SlotId = requestedLegacyId,
                             PluginId = identity.Id,
                             DisplayName = manifest.Name,
-                            IsBuiltin = false,
+                            IsBuiltin = isBuiltIn,
+                            IsEnabled = true,
+                            IsUserCustom = false,
                             CreatedAt = now,
                             UpdatedAt = now
                         };
@@ -298,7 +320,9 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                     SlotId = maxDynamic + 1,
                     PluginId = identity.Id,
                     DisplayName = manifest.Name,
-                    IsBuiltin = false,
+                    IsBuiltin = isBuiltIn,
+                    IsEnabled = true,
+                    IsUserCustom = false,
                     CreatedAt = now,
                     UpdatedAt = now
                 };
@@ -343,6 +367,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                 {
                     if (row.PluginId != null &&
                         !row.IsBuiltin &&
+                        !row.IsUserCustom &&
                         latestDisplayNames.TryGetValue(row.PluginId, out var name) &&
                         !string.IsNullOrWhiteSpace(name) &&
                         !string.Equals(row.DisplayName, name, StringComparison.Ordinal))
@@ -358,6 +383,187 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                     await db.SaveChangesAsync(ct);
                 }
             }
+
+            _snapshot = BuildSnapshot(rows, _activePluginIds);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<ProviderSlotEntry> SetSlotEnabledAsync(
+        ProviderSlotKind kind,
+        int slotId,
+        bool enabled,
+        CancellationToken ct = default)
+    {
+        if (kind == ProviderSlotKind.PropertyValueScope && slotId == ManualScopeSlotId && !enabled)
+        {
+            throw new InvalidOperationException("The Manual (0) property value scope is required and cannot be disabled.");
+        }
+
+        await _gate.WaitAsync(ct);
+        try
+        {
+            await using var lease = await OpenDbAsync(ct);
+            var db = lease.Context;
+            var set = db.Set<ProviderSlotDbModel>();
+            var rows = await set.ToListAsync(ct);
+            var now = DateTime.UtcNow;
+
+            var row = rows.FirstOrDefault(r => r.Kind == kind && r.SlotId == slotId);
+            if (row == null)
+            {
+                if (!ProviderSlotRanges.IsLegacySlotRange(slotId))
+                {
+                    throw new KeyNotFoundException($"Slot {kind}:{slotId} does not exist.");
+                }
+
+                // Materialize an unbound legacy slot row so the user's instance-level visibility toggle persists.
+                row = new ProviderSlotDbModel
+                {
+                    Kind = kind,
+                    SlotId = slotId,
+                    PluginId = null,
+                    DisplayName = $"#{slotId}",
+                    IsBuiltin = false,
+                    IsEnabled = enabled,
+                    IsUserCustom = false,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
+                set.Add(row);
+                rows.Add(row);
+            }
+            else
+            {
+                row.IsEnabled = enabled;
+                row.UpdatedAt = now;
+            }
+
+            await db.SaveChangesAsync(ct);
+            _snapshot = BuildSnapshot(rows, _activePluginIds);
+            return _snapshot.BySlot[(kind, slotId)];
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<ProviderSlotEntry> CreateCustomValueScopeAsync(
+        string displayName,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(displayName) || displayName.Trim().Length > 120)
+        {
+            throw new ArgumentException("Custom scope displayName is required and must not exceed 120 characters.",
+                nameof(displayName));
+        }
+
+        var normalizedName = displayName.Trim();
+        await _gate.WaitAsync(ct);
+        try
+        {
+            await using var lease = await OpenDbAsync(ct);
+            var db = lease.Context;
+            var set = db.Set<ProviderSlotDbModel>();
+            var rows = await set.ToListAsync(ct);
+            var now = DateTime.UtcNow;
+
+            var nextSlotId = rows
+                .Where(r => r.Kind == ProviderSlotKind.PropertyValueScope && r.SlotId >= ProviderSlotRanges.DynamicMinSlotId)
+                .Select(r => r.SlotId)
+                .DefaultIfEmpty(ProviderSlotRanges.DynamicMinSlotId - 1)
+                .Max() + 1;
+
+            var created = new ProviderSlotDbModel
+            {
+                Kind = ProviderSlotKind.PropertyValueScope,
+                SlotId = nextSlotId,
+                PluginId = $"user.scope-{nextSlotId}",
+                DisplayName = normalizedName,
+                IsBuiltin = false,
+                IsEnabled = true,
+                IsUserCustom = true,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            set.Add(created);
+            rows.Add(created);
+
+            await db.SaveChangesAsync(ct);
+            _snapshot = BuildSnapshot(rows, _activePluginIds);
+            return _snapshot.BySlot[(ProviderSlotKind.PropertyValueScope, nextSlotId)];
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<ProviderSlotEntry> RenameCustomValueScopeAsync(
+        int slotId,
+        string displayName,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(displayName) || displayName.Trim().Length > 120)
+        {
+            throw new ArgumentException("Custom scope displayName is required and must not exceed 120 characters.",
+                nameof(displayName));
+        }
+
+        await _gate.WaitAsync(ct);
+        try
+        {
+            await using var lease = await OpenDbAsync(ct);
+            var db = lease.Context;
+            var set = db.Set<ProviderSlotDbModel>();
+            var rows = await set.ToListAsync(ct);
+
+            var row = rows.FirstOrDefault(r => r.Kind == ProviderSlotKind.PropertyValueScope && r.SlotId == slotId)
+                      ?? throw new KeyNotFoundException($"PropertyValueScope slot {slotId} does not exist.");
+
+            if (!row.IsUserCustom)
+            {
+                throw new InvalidOperationException("Only user-created custom value scopes can be renamed.");
+            }
+
+            row.DisplayName = displayName.Trim();
+            row.UpdatedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+
+            _snapshot = BuildSnapshot(rows, _activePluginIds);
+            return _snapshot.BySlot[(ProviderSlotKind.PropertyValueScope, slotId)];
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task DeleteCustomValueScopeAsync(int slotId, CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            await using var lease = await OpenDbAsync(ct);
+            var db = lease.Context;
+            var set = db.Set<ProviderSlotDbModel>();
+            var rows = await set.ToListAsync(ct);
+
+            var row = rows.FirstOrDefault(r => r.Kind == ProviderSlotKind.PropertyValueScope && r.SlotId == slotId)
+                      ?? throw new KeyNotFoundException($"PropertyValueScope slot {slotId} does not exist.");
+
+            if (!row.IsUserCustom)
+            {
+                throw new InvalidOperationException("Only user-created custom value scopes can be deleted.");
+            }
+
+            set.Remove(row);
+            rows.Remove(row);
+            await db.SaveChangesAsync(ct);
 
             _snapshot = BuildSnapshot(rows, _activePluginIds);
         }
@@ -396,7 +602,6 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                 throw new InvalidOperationException($"Built-in slot {kind}:{legacySlotId} cannot be reassigned.");
             }
 
-            // Detach target plugin from any other slot of the same kind so (Kind, PluginId) remains 1:1.
             foreach (var previous in rows.Where(r =>
                          r.Kind == kind &&
                          r.SlotId != legacySlotId &&
@@ -415,6 +620,8 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                     PluginId = identity.Id,
                     DisplayName = targetDisplayName,
                     IsBuiltin = false,
+                    IsEnabled = true,
+                    IsUserCustom = false,
                     CreatedAt = now,
                     UpdatedAt = now
                 };
@@ -440,8 +647,6 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
 
     private static Snapshot BuildSnapshot(IReadOnlyList<ProviderSlotDbModel> rows, HashSet<string> activePluginIds)
     {
-        // Detect display-name collisions across distinct non-null plugin IDs per Kind
-        // so two plugins both named "Archive" automatically render as "Archive (community)" and "Archive (alice)".
         var nameCollisions = new HashSet<(ProviderSlotKind Kind, string NormalizedName)>();
         foreach (var group in rows
                      .Where(r => !string.IsNullOrEmpty(r.PluginId))
@@ -454,6 +659,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
         }
 
         var entries = new List<ProviderSlotEntry>(rows.Count);
+        var enabledValueScopes = new List<ProviderSlotEntry>();
         var bySlot = new Dictionary<(ProviderSlotKind, int), ProviderSlotEntry>(rows.Count);
         var byPlugin = new Dictionary<(ProviderSlotKind, string), ProviderSlotEntry>(rows.Count);
 
@@ -461,6 +667,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
         {
             var effectiveName = row.DisplayName;
             if (!string.IsNullOrEmpty(row.PluginId) &&
+                !row.IsUserCustom &&
                 nameCollisions.Contains((row.Kind, row.DisplayName.Trim().ToLowerInvariant())) &&
                 PluginIdentity.TryParse(row.PluginId, out var parsed))
             {
@@ -471,7 +678,10 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                 effectiveName = $"#{row.SlotId}";
             }
 
-            var isActive = row.IsBuiltin || (!string.IsNullOrEmpty(row.PluginId) && activePluginIds.Contains(row.PluginId));
+            var isEnabled = (row.Kind == ProviderSlotKind.PropertyValueScope && row.SlotId == ManualScopeSlotId) || row.IsEnabled;
+            var isActive = (row.IsBuiltin || row.IsUserCustom ||
+                            (!string.IsNullOrEmpty(row.PluginId) && activePluginIds.Contains(row.PluginId))) && isEnabled;
+
             var entry = new ProviderSlotEntry(
                 Kind: row.Kind,
                 SlotId: row.SlotId,
@@ -481,9 +691,16 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                 IsBuiltin: row.IsBuiltin,
                 IsLegacySlot: ProviderSlotRanges.IsLegacySlotRange(row.SlotId),
                 IsActive: isActive,
-                IsUnboundLegacy: string.IsNullOrEmpty(row.PluginId));
+                IsUnboundLegacy: string.IsNullOrEmpty(row.PluginId),
+                IsEnabled: isEnabled,
+                IsUserCustom: row.IsUserCustom);
 
             entries.Add(entry);
+            if (row.Kind == ProviderSlotKind.PropertyValueScope && isEnabled)
+            {
+                enabledValueScopes.Add(entry);
+            }
+
             bySlot[(row.Kind, row.SlotId)] = entry;
             if (!string.IsNullOrEmpty(row.PluginId))
             {
@@ -491,10 +708,10 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
             }
         }
 
-        return new Snapshot(entries, bySlot.ToFrozenDictionary(), byPlugin.ToFrozenDictionary());
+        return new Snapshot(entries, enabledValueScopes, bySlot.ToFrozenDictionary(), byPlugin.ToFrozenDictionary());
     }
 
     private static Snapshot CreateEmptySnapshot() =>
-        new([], FrozenDictionary<(ProviderSlotKind, int), ProviderSlotEntry>.Empty,
+        new([], [], FrozenDictionary<(ProviderSlotKind, int), ProviderSlotEntry>.Empty,
             FrozenDictionary<(ProviderSlotKind, string), ProviderSlotEntry>.Empty);
 }

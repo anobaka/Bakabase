@@ -8,6 +8,7 @@ using Bakabase.Modules.PluginHost.Storage;
 using Bakabase.Plugin.Abstractions;
 using Bakabase.Plugin.Abstractions.Manifest;
 using Bakabase.Plugin.Abstractions.Slots;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -23,27 +24,40 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
 
     private readonly PluginDirectoryLayout _layout;
     private readonly IProviderSlotRegistry _slots;
+    private readonly IHttpClientFactory _httpClientFactory;
     private readonly PluginPackageInstaller _installer;
     private readonly PluginFeedManager _feeds;
+    private readonly IReadOnlyList<BuiltInPluginDescriptor> _builtInPlugins;
+    private readonly IServiceProvider? _serviceProvider;
+    private readonly PluginHostToolsOptions? _toolsOptions;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<PluginHostService> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     private readonly Dictionary<string, LoadedPluginInstance> _installed = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _builtInIds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PluginManifest> _stagedInstalls = new(StringComparer.Ordinal);
     private readonly HashSet<string> _stagedUninstalls = new(StringComparer.Ordinal);
     private PluginHostLocalState _state = new();
     private bool _initialized;
 
+    [ActivatorUtilitiesConstructor]
     public PluginHostService(
         PluginDirectoryLayout layout,
         IProviderSlotRegistry slots,
         IHttpClientFactory httpClientFactory,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        IEnumerable<BuiltInPluginDescriptor>? builtInPlugins = null,
+        IServiceProvider? serviceProvider = null,
+        PluginHostToolsOptions? toolsOptions = null)
     {
         _layout = layout;
         _slots = slots;
+        _httpClientFactory = httpClientFactory;
         _loggerFactory = loggerFactory;
+        _builtInPlugins = builtInPlugins?.ToList() ?? [];
+        _serviceProvider = serviceProvider;
+        _toolsOptions = toolsOptions;
         _logger = loggerFactory.CreateLogger<PluginHostService>();
         _installer = new PluginPackageInstaller(layout, _logger);
         _feeds = new PluginFeedManager(layout, httpClientFactory);
@@ -71,12 +85,69 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
             await _slots.InitializeAsync(ct);
 
             _installed.Clear();
+            _builtInIds.Clear();
             _stagedInstalls.Clear();
             _stagedUninstalls.Clear();
 
             var activeIds = new HashSet<string>(StringComparer.Ordinal);
             var latestDisplayNames = new Dictionary<string, string>(StringComparer.Ordinal);
 
+            // 1. Register built-in / in-tree IBakabasePlugin descriptors through the unified pipeline.
+            foreach (var descriptor in _builtInPlugins)
+            {
+                PluginIdentity identity;
+                try
+                {
+                    PluginPackageInstaller.ValidateManifest(descriptor.Manifest, requireEntryFile: false);
+                    identity = PluginIdentity.Parse(descriptor.Manifest.Id);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Skipping invalid built-in plugin manifest '{PluginId}'", descriptor.Manifest.Id);
+                    continue;
+                }
+
+                _builtInIds.Add(identity.Id);
+                latestDisplayNames[identity.Id] = descriptor.Manifest.Name;
+                var dataDir = _layout.GetDataDirectory(identity.Id);
+                await LegacyOptionsClaimer.TrySeedFromLegacyOptionsAsync(
+                    _layout,
+                    identity.Id,
+                    descriptor.Manifest.LegacyBindings?.LegacyOptionsJsonKey,
+                    _logger,
+                    ct);
+
+                if (_state.DisabledPlugins.Contains(identity.Id))
+                {
+                    _installed[identity.Id] = new LoadedPluginInstance(
+                        descriptor.Manifest,
+                        identity,
+                        AppContext.BaseDirectory,
+                        PluginLoadState.Disabled,
+                        PluginCapabilityFlags.None,
+                        IsBuiltIn: true);
+                    await _slots.EnsurePluginSlotsAsync(descriptor.Manifest, PluginCapabilityFlags.None, isBuiltIn: true, ct);
+                    continue;
+                }
+
+                var tools = CreateHostTools(identity.Id);
+                var loaded = PluginLoader.LoadBuiltInPlugin(
+                    descriptor.Manifest,
+                    identity,
+                    () => descriptor.Factory(_serviceProvider ?? EmptyServiceProvider.Instance),
+                    dataDir,
+                    _loggerFactory,
+                    tools);
+
+                _installed[identity.Id] = loaded;
+                await _slots.EnsurePluginSlotsAsync(descriptor.Manifest, loaded.Capabilities, isBuiltIn: true, ct);
+                if (loaded.State == PluginLoadState.Loaded)
+                {
+                    activeIds.Add(identity.Id);
+                }
+            }
+
+            // 2. Load external .bkp packages from AppData/plugins/installed/.
             foreach (var dir in Directory.EnumerateDirectories(_layout.InstalledRoot).OrderBy(d => d, StringComparer.Ordinal))
             {
                 var manifestPath = Path.Combine(dir, PluginPackageInstaller.ManifestFileName);
@@ -95,6 +166,14 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Skipping invalid plugin manifest at {ManifestPath}", manifestPath);
+                    continue;
+                }
+
+                if (_builtInIds.Contains(identity.Id))
+                {
+                    _logger.LogWarning(
+                        "Skipping external package at {Directory} because built-in plugin '{PluginId}' owns that identity",
+                        dir, identity.Id);
                     continue;
                 }
 
@@ -119,13 +198,14 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
                 {
                     _installed[identity.Id] = new LoadedPluginInstance(
                         manifest, identity, dir, PluginLoadState.Disabled, PluginCapabilityFlags.None);
-                    await _slots.EnsurePluginSlotsAsync(manifest, PluginCapabilityFlags.None, ct);
+                    await _slots.EnsurePluginSlotsAsync(manifest, PluginCapabilityFlags.None, isBuiltIn: false, ct);
                     continue;
                 }
 
-                var loaded = PluginLoader.LoadInstalledPlugin(manifest, identity, dir, dataDir, _loggerFactory);
+                var tools = CreateHostTools(identity.Id);
+                var loaded = PluginLoader.LoadInstalledPlugin(manifest, identity, dir, dataDir, _loggerFactory, tools);
                 _installed[identity.Id] = loaded;
-                await _slots.EnsurePluginSlotsAsync(manifest, loaded.Capabilities, ct);
+                await _slots.EnsurePluginSlotsAsync(manifest, loaded.Capabilities, isBuiltIn: false, ct);
                 if (loaded.State == PluginLoadState.Loaded)
                 {
                     activeIds.Add(identity.Id);
@@ -186,6 +266,7 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
                 Description = string.IsNullOrEmpty(localizedDesc) ? null : localizedDesc,
                 Version = manifest.Version,
                 RuntimeKind = manifest.RuntimeKind,
+                IsBuiltIn = instance.IsBuiltIn,
                 Capabilities = instance.Capabilities,
                 HasIcon = ResolveIconPath(instance) != null,
                 SupportsProxy = instance.AuthHttp?.SupportsProxy ?? false,
@@ -198,6 +279,8 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
                 Subscriptions = instance.Subscriptions?
                                     .Select(s => new PluginSubscriptionDescriptorSummary(s.Kind, s.Label, s.TargetSchema))
                                     .ToList() ?? [],
+                WorkflowItemTypes = instance.Workflow?.ItemTypes ?? [],
+                WorkflowActivities = instance.Workflow?.Activities ?? [],
                 SlotBindings = bindings
             });
         }
@@ -238,6 +321,18 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         {
             var (manifest, fingerprint) =
                 await _installer.StagePackageStreamAsync(packageStream, _state.PinnedKeyFingerprints, ct);
+            if (_builtInIds.Contains(manifest.Id))
+            {
+                var stagedDir = _layout.GetStagingInstallDirectory(manifest.Id);
+                if (Directory.Exists(stagedDir))
+                {
+                    Directory.Delete(stagedDir, recursive: true);
+                }
+
+                throw new InvalidOperationException(
+                    $"Cannot overwrite built-in plugin '{manifest.Id}' with an external package.");
+            }
+
             if (fingerprint != null)
             {
                 _state.PinnedKeyFingerprints[manifest.Id] = fingerprint;
@@ -293,6 +388,12 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         await _gate.WaitAsync(ct);
         try
         {
+            if (_builtInIds.Contains(identity.Id))
+            {
+                throw new InvalidOperationException(
+                    $"Built-in plugin '{identity.Id}' cannot be uninstalled; disable it instead.");
+            }
+
             if (!_installed.ContainsKey(identity.Id) && !_stagedInstalls.ContainsKey(identity.Id))
             {
                 throw new KeyNotFoundException($"Plugin '{identity.Id}' is not installed.");
@@ -393,6 +494,9 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         return await StagePackageAsync(verifiedArchive, ct);
     }
 
+    private IPluginHostTools CreateHostTools(string pluginId) =>
+        new DefaultPluginHostTools(pluginId, _layout, _httpClientFactory, _toolsOptions);
+
     private PluginStatusSummary BuildStatusSummary(
         string pluginId,
         string? locale,
@@ -437,6 +541,7 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
             StagedVersion = hasInstalled && hasStaged ? stagedManifest!.Version : null,
             ApiVersion = manifest.ApiVersion,
             RuntimeKind = manifest.RuntimeKind,
+            IsBuiltIn = installed?.IsBuiltIn ?? _builtInIds.Contains(pluginId),
             State = state,
             Enabled = !isDisabled && !pendingUninstall,
             PendingRestart = pendingRestart,
@@ -496,7 +601,7 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
     }
 
     private static string? ResolveIconPath(LoadedPluginInstance instance) =>
-        string.IsNullOrWhiteSpace(instance.Manifest.IconFile)
+        instance.IsBuiltIn || string.IsNullOrWhiteSpace(instance.Manifest.IconFile)
             ? null
             : PluginLoader.ResolveContainedFile(instance.InstallDirectory, instance.Manifest.IconFile);
 
@@ -522,4 +627,10 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
 
     private Task SaveLocalStateAsync(CancellationToken ct) =>
         PluginDirectoryLayout.WriteJsonAtomicAsync(_layout.StateFilePath, _state, StateJsonOptions, ct);
+
+    private sealed class EmptyServiceProvider : IServiceProvider
+    {
+        public static readonly EmptyServiceProvider Instance = new();
+        public object? GetService(Type serviceType) => null;
+    }
 }
