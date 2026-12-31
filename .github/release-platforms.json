@@ -7,7 +7,7 @@
     "runtimeMode": "WINFORMS"
   },
   {
-    "os": "macos-15-intel",
+    "os": "macos-15",
     "rid": "osx-x64",
     "artifact": "osx-x64",
     "csproj": "Bakabase/src/apps/Bakabase.App/Bakabase.App.csproj",
