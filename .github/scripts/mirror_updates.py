@@ -8,8 +8,15 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
+import time
 
 from refresh_cdn import PLATFORMS
+
+
+UPLOAD_TIMEOUT_SECONDS = 180
+UPLOAD_ATTEMPTS = 3
+UPLOAD_BACKOFF_SECONDS = 3.0
 
 
 def collect(root, version, output):
@@ -60,20 +67,43 @@ def release_assets(repo, tag):
 def check_assets(packages, assets, *, allow_missing=False):
     for file, expected in packages.items():
         asset = assets.get(file.name)
-        if asset is None and allow_missing:
+        if allow_missing and (asset is None or asset["state"] != "uploaded"):
             continue
         if (not asset or asset["state"] != "uploaded"
                 or (asset["size"], asset.get("digest")) != expected):
             raise ValueError(f"Missing or conflicting GitHub package: {file.name}")
 
 
-def publish(packages, repo, tag):
+def publish(packages, repo, tag, *, timeout=UPLOAD_TIMEOUT_SECONDS, attempts=UPLOAD_ATTEMPTS,
+            backoff=UPLOAD_BACKOFF_SECONDS, sleep_fn=time.sleep):
     # A rerun must never delete a live package while an old feed still references its digest.
-    existing = release_assets(repo, tag)
-    check_assets(packages, existing, allow_missing=True)
-    missing = [str(p) for p in packages if p.name not in existing]
-    if missing:
-        subprocess.run(["gh", "release", "upload", tag, "--repo", repo, *missing], check=True)
+    for attempt in range(1, attempts + 1):
+        existing = release_assets(repo, tag)
+        check_assets(packages, existing, allow_missing=True)
+        missing = [
+            str(p) for p in packages
+            if p.name not in existing or existing[p.name]["state"] != "uploaded"
+        ]
+        if not missing:
+            break
+        needs_clobber = any(Path(p).name in existing for p in missing)
+        command = ["gh", "release", "upload", tag, "--repo", repo]
+        if needs_clobber:
+            command.append("--clobber")
+        command.extend(missing)
+        try:
+            subprocess.run(command, check=True, timeout=timeout)
+            break
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
+            if attempt >= attempts:
+                raise
+            print(
+                f"::warning::gh release upload failed/timed out on attempt {attempt}/{attempts} "
+                f"({error}); retrying remaining assets...",
+                file=sys.stderr,
+                flush=True,
+            )
+            sleep_fn(backoff * attempt)
     check_assets(packages, release_assets(repo, tag))
     for file in packages:
         # Check the exact anonymous download URL used in CDN redirects, without a GitHub token.

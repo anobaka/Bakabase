@@ -42,6 +42,7 @@ permissions:
 jobs:
   prepare:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.set-var.outputs.version }}
       is_tag: ${{ steps.set-var.outputs.is_tag }}
@@ -120,6 +121,7 @@ jobs:
   mobile-changes:
     needs: [prepare]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
       version: ${{ steps.diff.outputs.version }}
