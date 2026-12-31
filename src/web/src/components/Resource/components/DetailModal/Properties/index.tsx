@@ -32,7 +32,7 @@ const COLUMN_GAP = 24;
 
 type Props = {
   resource: Resource;
-  reload: () => Promise<any>;
+  reload: (options?: { bustMedia?: boolean }) => Promise<any>;
   className?: string;
   restrictedPropertyPool?: PropertyPool;
   restrictedPropertyIds?: number[];
@@ -288,7 +288,7 @@ const Properties = (props: Props) => {
           createPortal(ScopePriorityModal, {
             resource,
             initialTarget: { pool: propertyPool, id: property.id },
-            onSaved: reload,
+            onSaved: () => reload({ bustMedia: true }),
           })
         }
         valueScopePriority={effectivePriority}
@@ -316,7 +316,7 @@ const Properties = (props: Props) => {
 
           onValueChange(property.id, property!.pool == PropertyPool.Custom, sdv);
         }}
-        onValueScopePriorityChange={reload}
+        onValueScopePriorityChange={() => reload({ bustMedia: true })}
       />
     );
   };

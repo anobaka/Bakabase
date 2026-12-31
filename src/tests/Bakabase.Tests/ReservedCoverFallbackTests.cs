@@ -18,8 +18,10 @@ using Bakabase.InsideWorld.Business.Services;
 using Bakabase.TestKit.Implementations;
 using Bakabase.InsideWorld.Business.Extensions;
 using Bakabase.InsideWorld.Business.Models.Db;
+using Bakabase.InsideWorld.Models.Constants;
 using Bakabase.InsideWorld.Models.Constants.AdditionalItems;
 using Bakabase.TestKit.Utils;
+using Bootstrap.Components.Configuration.Abstractions;
 using Bootstrap.Components.Orm;
 using Microsoft.Extensions.DependencyInjection;
 using SixLabors.ImageSharp;
@@ -91,6 +93,146 @@ public sealed class ReservedCoverFallbackTests
         Assert.IsNull(loaded.Covers);
         Assert.IsNull(await LocalProvider.GetCoversAsync(loaded, CancellationToken.None));
         CollectionAssert.AreEqual(new[] {manual}, CoverValues(loaded).Single().Value as List<string>);
+    }
+
+    [TestMethod]
+    public async Task ScopeCutoffHidesReservedExternalIdentityAndLocalCoversUntilReenabled()
+    {
+        var resource = await SeedResource();
+        await ImageFile(Path.Combine("media", "cover.jpg"), 32);
+        var bgmReserved = await ImageFile("bgm-reserved.jpg");
+        var bgmIdentity = await ImageFile("bgm-identity.jpg");
+
+        await ReservedService.Add(new ReservedPropertyValue
+            {ResourceId = resource.Id, Scope = (int)PropertyValueScope.Bangumi, CoverPaths = [bgmReserved]});
+        var identities = _services!.GetRequiredService<IResourceExternalIdentityService>();
+        await identities.EnsureIdentities(resource.Id,
+        [
+            new ResourceExternalIdentity
+            {
+                ResourceId = resource.Id,
+                ThirdPartyId = ThirdPartyId.Bangumi,
+                ExternalId = "42",
+                CoverUrls = ["https://example.invalid/bgm.jpg"]
+            }
+        ]);
+        var storedIdentity = (await identities.GetByResourceId(resource.Id)).Single();
+        storedIdentity.LocalCoverPaths = [bgmIdentity];
+        await identities.Update(storedIdentity);
+
+        var scopePreferences = _services!.GetRequiredService<IPropertyValueScopePreferenceService>();
+        await scopePreferences.Upsert(new()
+        {
+            ResourceId = resource.Id,
+            PropertyPool = PropertyPool.All,
+            PropertyId = 0,
+            Priorities =
+            [
+                new() {Scope = PropertyValueScope.Manual, FallbackOnEmpty = true},
+                new() {Scope = PropertyValueScope.Av, FallbackOnEmpty = false},
+                new() {Scope = PropertyValueScope.Bangumi, FallbackOnEmpty = true},
+                new() {Scope = PropertyValueScope.Synchronization, FallbackOnEmpty = true}
+            ]
+        });
+
+        var loaded = (await ResourceService.Get(resource.Id, ResourceAdditionalItem.Cover))!;
+        Assert.IsNull(loaded.Covers);
+        CollectionAssert.AreEqual(new[] {DataOrigin.Manual},
+            loaded.DataStates!.Where(s => s.DataType == ResourceDataType.Cover).Select(s => s.Origin).ToArray());
+        Assert.IsNull(await _services!.GetRequiredService<ICoverProviderService>()
+            .ResolveCoversAsync(loaded, CancellationToken.None));
+
+        // Refreshing cache while Synchronization is excluded must neither cache a local cover
+        // nor mark the filesystem cover cache as intentionally empty.
+        var refreshed = await ResourceService.RefreshResourceCache(resource.Id, CancellationToken.None);
+        Assert.IsNull(refreshed!.CoverPaths);
+        Assert.IsFalse(refreshed.CachedTypes.Contains(ResourceCacheType.Covers));
+
+        // Re-enabling Synchronization allows local filesystem discovery to recover.
+        await scopePreferences.Upsert(new()
+        {
+            ResourceId = resource.Id,
+            PropertyPool = PropertyPool.All,
+            PropertyId = 0,
+            Priorities =
+            [
+                new() {Scope = PropertyValueScope.Manual, FallbackOnEmpty = true},
+                new() {Scope = PropertyValueScope.Synchronization, FallbackOnEmpty = false}
+            ]
+        });
+        var reenabled = (await ResourceService.Get(resource.Id, ResourceAdditionalItem.Cover))!;
+        Assert.IsNull(reenabled.Covers);
+        Assert.AreEqual(DataStatus.NotStarted, FileSystemState(reenabled));
+        var discovered = await LocalProvider.GetCoversAsync(reenabled, CancellationToken.None);
+        Assert.IsNotNull(discovered);
+        Assert.IsTrue(File.Exists(discovered[0]));
+    }
+
+    [TestMethod]
+    public async Task ExcludedSourceLinkScopesCannotLeakSteamDLsiteOrExHentaiCovers()
+    {
+        var resource = await SeedResource();
+        var steamCover = await ImageFile("steam.jpg");
+        var dlsiteCover = await ImageFile("dlsite.jpg");
+        var exhCover = await ImageFile("exh.jpg");
+        var sourceLinks = _services!.GetRequiredService<IResourceSourceLinkService>();
+        await sourceLinks.AddRange(
+        [
+            new ResourceSourceLink
+                {ResourceId = resource.Id, Source = ResourceSource.Steam, SourceKey = "100", LocalCoverPaths = [steamCover]},
+            new ResourceSourceLink
+                {ResourceId = resource.Id, Source = ResourceSource.DLsite, SourceKey = "RJ100", LocalCoverPaths = [dlsiteCover]},
+            new ResourceSourceLink
+                {ResourceId = resource.Id, Source = ResourceSource.ExHentai, SourceKey = "1/a", LocalCoverPaths = [exhCover]}
+        ]);
+
+        var scopePreferences = _services!.GetRequiredService<IPropertyValueScopePreferenceService>();
+        await scopePreferences.Upsert(new()
+        {
+            ResourceId = resource.Id,
+            PropertyPool = PropertyPool.Reserved,
+            PropertyId = (int)ReservedProperty.Cover,
+            Priorities = [new() {Scope = PropertyValueScope.Manual, FallbackOnEmpty = false}]
+        });
+
+        var excluded = (await ResourceService.Get(resource.Id, ResourceAdditionalItem.Cover))!;
+        Assert.IsNull(excluded.Covers);
+        CollectionAssert.AreEqual(new[] {DataOrigin.Manual},
+            excluded.DataStates!.Where(s => s.DataType == ResourceDataType.Cover).Select(s => s.Origin).ToArray());
+
+        await scopePreferences.Upsert(new()
+        {
+            ResourceId = resource.Id,
+            PropertyPool = PropertyPool.Reserved,
+            PropertyId = (int)ReservedProperty.Cover,
+            Priorities = [new() {Scope = PropertyValueScope.DLsite, FallbackOnEmpty = false}]
+        });
+
+        var dlsiteOnly = (await ResourceService.Get(resource.Id, ResourceAdditionalItem.Cover))!;
+        CollectionAssert.AreEqual(new[] {dlsiteCover}, dlsiteOnly.Covers);
+    }
+
+    [TestMethod]
+    public async Task GlobalCoverPropertyRuleCutoffBlocksExcludedCoverProviders()
+    {
+        var resource = await SeedResource();
+        await ImageFile(Path.Combine("media", "cover.jpg"), 32);
+        var bgm = await ImageFile("bgm.jpg");
+        await ReservedService.Add(new ReservedPropertyValue
+            {ResourceId = resource.Id, Scope = (int)PropertyValueScope.Bangumi, CoverPaths = [bgm]});
+
+        await _services!.GetRequiredService<IBOptionsManager<ResourceOptions>>().SaveAsync(options =>
+            options.SetPropertyOrder(new()
+            {
+                PropertyPool = PropertyPool.Reserved,
+                PropertyId = (int)ReservedProperty.Cover,
+                Priorities = [new() {Scope = PropertyValueScope.Manual, FallbackOnEmpty = false}]
+            }));
+
+        var loaded = (await ResourceService.Get(resource.Id, ResourceAdditionalItem.Cover))!;
+        Assert.IsNull(loaded.Covers);
+        CollectionAssert.AreEqual(new[] {DataOrigin.Manual},
+            loaded.DataStates!.Where(s => s.DataType == ResourceDataType.Cover).Select(s => s.Origin).ToArray());
     }
 
     [TestMethod]

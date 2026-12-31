@@ -10,7 +10,7 @@ import { useShallow } from "zustand/react/shallow";
 import BApi from "@/sdk/BApi";
 import { resourceSelectionKey, sameResourceOwner } from "@/features/management/resourceIdentity";
 import { createResourceApi } from "@/features/management/resourceApi";
-import { ResourceAdditionalItem } from "@/sdk/constants";
+import { ResourceAdditionalItem, ResourceDataType } from "@/sdk/constants";
 import { resourceChangedChannel } from "@/services/ResourceChangedChannel";
 import { structuralShare } from "@/utils/structuralShare";
 
@@ -401,15 +401,43 @@ export async function refreshScopeDisplays(owner?: ManagementSource): Promise<vo
       if (displayRefreshes.get(identity) !== token || response.code) return;
       const store = useResourceEntitiesStore.getState();
 
-      store.patchMany(
-        (response.data ?? []).flatMap(({ id, displayName, covers }) => {
-          const key = resourceSelectionKey({ id, owner });
+      const patches: Array<{ key: ResourceSelectionKey; patch: Partial<Resource> }> = [];
+      const bustKeys: ResourceSelectionKey[] = [];
 
-          return retainedCounts.has(key) && store.versions[key] === baseline[key]
-            ? [{ key, patch: { displayName, covers } }]
-            : [];
-        }),
-      );
+      for (const { id, displayName, covers, dataStates } of response.data ?? []) {
+        const key = resourceSelectionKey({ id, owner });
+
+        if (!retainedCounts.has(key) || store.versions[key] !== baseline[key]) continue;
+        const prev = store.entities[key];
+        const nextDataStates = dataStates
+          ? [
+              ...(prev?.dataStates?.filter((s) => s.dataType !== ResourceDataType.Cover) ?? []),
+              ...dataStates.filter((s) => s.dataType === ResourceDataType.Cover),
+            ]
+          : prev?.dataStates;
+
+        patches.push({ key, patch: { displayName, covers, dataStates: nextDataStates } });
+
+        const prevCoversKey = prev?.covers?.join("\0") ?? "";
+        const nextCoversKey = covers?.join("\0") ?? "";
+        const prevCoverStatesKey =
+          prev?.dataStates
+            ?.filter((s) => s.dataType === ResourceDataType.Cover)
+            .map((s) => `${s.origin}:${s.status}`)
+            .join(",") ?? "";
+        const nextCoverStatesKey =
+          nextDataStates
+            ?.filter((s) => s.dataType === ResourceDataType.Cover)
+            .map((s) => `${s.origin}:${s.status}`)
+            .join(",") ?? "";
+
+        if (prevCoversKey !== nextCoversKey || prevCoverStatesKey !== nextCoverStatesKey) {
+          bustKeys.push(key);
+        }
+      }
+
+      store.patchMany(patches);
+      if (bustKeys.length > 0) store.bumpMediaToken(bustKeys);
     }
   } catch {
     // The rule is already saved. Keep existing rows if a background read fails.

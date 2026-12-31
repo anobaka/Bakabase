@@ -157,8 +157,11 @@ export function useCoverResolution(
       return { covers: stableBackendCovers, status: "ready" };
     }
 
-    // Check SSE-discovered covers by priority
+    // Check SSE-discovered covers by priority (ignore origins no longer applicable)
+    const activeOrigins = new Set(coverStates.map((s) => s.origin));
+
     for (const origin of COVER_PRIORITY) {
+      if (!activeOrigins.has(origin)) continue;
       const sseCover = sseCovers.get(origin);
 
       if (sseCover?.length) {

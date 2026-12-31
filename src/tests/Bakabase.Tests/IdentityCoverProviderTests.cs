@@ -12,8 +12,11 @@ using Bakabase.Abstractions.Components.FileSystem;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
+using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
+using Bakabase.InsideWorld.Business.Services;
 using Bakabase.InsideWorld.Models.Constants;
 using Bakabase.Modules.ThirdParty.Components.Providers;
+using Bakabase.TestKit.Implementations;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Bakabase.Tests;
@@ -26,6 +29,7 @@ public class IdentityCoverProviderTests
     private IdentityServiceRecorder _recorder = null!;
     private RecordingHttpFactory _http = null!;
     private IdentityCoverProvider _provider = null!;
+    private ResourceOptions _resourceOptions = null!;
 
     [TestInitialize]
     public void Initialize()
@@ -35,7 +39,9 @@ public class IdentityCoverProviderTests
         _recorder = new IdentityServiceRecorder();
         _service = _recorder;
         _http = new RecordingHttpFactory();
+        _resourceOptions = new ResourceOptions();
         _provider = new IdentityCoverProvider(_service, _http, new TestFileManager(_directory),
+            new PropertyValueScopeResolver(new TestBOptions<ResourceOptions>(_resourceOptions)),
             NullLogger<IdentityCoverProvider>.Instance);
     }
 
@@ -200,6 +206,74 @@ public class IdentityCoverProviderTests
         CollectionAssert.AreEqual(new[] {12}, _recorder.InvalidatedResourceIds);
         Assert.AreEqual(0, _recorder.Updates.Count);
         Assert.AreEqual(0, _http.Urls.Count);
+    }
+
+    [TestMethod]
+    public async Task ExcludedScopeIdentityDoesNotApplyDownloadOrReturnCachedCovers()
+    {
+        var identity = Identity();
+        identity.LocalCoverPaths = [Path.Combine(_directory, "cached-bgm.jpg")];
+        var resource = Resource(identity);
+        resource.ScopePreferences =
+        [
+            new PropertyValueScopePreference
+            {
+                ResourceId = resource.Id,
+                PropertyPool = PropertyPool.All,
+                PropertyId = 0,
+                Priorities =
+                [
+                    new PropertyValueScopePriority { Scope = PropertyValueScope.Manual, FallbackOnEmpty = true },
+                    new PropertyValueScopePriority { Scope = PropertyValueScope.Av, FallbackOnEmpty = false },
+                    new PropertyValueScopePriority { Scope = PropertyValueScope.Bangumi, FallbackOnEmpty = true }
+                ]
+            }
+        ];
+
+        Assert.IsFalse(_provider.AppliesTo(resource));
+        Assert.AreEqual(DataStatus.Ready, _provider.GetStatus(resource));
+        Assert.IsNull(await _provider.GetCoversAsync(resource, CancellationToken.None));
+        Assert.AreEqual(0, _http.Urls.Count);
+
+        identity.LocalCoverPaths = null;
+        Assert.AreEqual(DataStatus.Ready, _provider.GetStatus(resource));
+        Assert.IsNull(await _provider.GetCoversAsync(resource, CancellationToken.None));
+        Assert.AreEqual(0, _http.Urls.Count);
+    }
+
+    [TestMethod]
+    public async Task OnlyAllowedExternalIdentitiesSupplyCoversAndRespectScopeOrder()
+    {
+        var bgm = Identity("bgm-1");
+        bgm.LocalCoverPaths = [Path.Combine(_directory, "bgm.jpg")];
+        var tmdb = new ResourceExternalIdentity
+        {
+            Id = 2,
+            ResourceId = 12,
+            ThirdPartyId = ThirdPartyId.Tmdb,
+            ExternalId = "tmdb-9",
+            LocalCoverPaths = [Path.Combine(_directory, "tmdb.jpg")]
+        };
+        var resource = Resource(bgm, tmdb);
+        resource.ScopePreferences =
+        [
+            new PropertyValueScopePreference
+            {
+                ResourceId = resource.Id,
+                PropertyPool = PropertyPool.Reserved,
+                PropertyId = (int)ReservedProperty.Cover,
+                Priorities =
+                [
+                    new PropertyValueScopePriority { Scope = PropertyValueScope.Tmdb, FallbackOnEmpty = false },
+                    new PropertyValueScopePriority { Scope = PropertyValueScope.Bangumi, FallbackOnEmpty = true }
+                ]
+            }
+        ];
+
+        Assert.IsTrue(_provider.AppliesTo(resource));
+        Assert.AreEqual(DataStatus.Ready, _provider.GetStatus(resource));
+        CollectionAssert.AreEqual(new[] { Path.Combine(_directory, "tmdb.jpg") },
+            await _provider.GetCoversAsync(resource, CancellationToken.None));
     }
 
     private sealed class IdentityServiceRecorder : IResourceExternalIdentityService

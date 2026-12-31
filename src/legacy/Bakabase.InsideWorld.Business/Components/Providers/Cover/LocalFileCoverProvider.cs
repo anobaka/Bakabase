@@ -31,27 +31,36 @@ public class LocalFileCoverProvider : ICoverProvider
     private readonly ICoverDiscoverer _coverDiscoverer;
     private readonly IFileManager _fileManager;
     private readonly FullMemoryCacheResourceService<BakabaseDbContext, ResourceCacheDbModel, int> _resourceCacheOrm;
+    private readonly IPropertyValueScopeResolver _scopeResolver;
     private readonly ILogger<LocalFileCoverProvider> _logger;
 
     public LocalFileCoverProvider(
         ICoverDiscoverer coverDiscoverer,
         IFileManager fileManager,
         FullMemoryCacheResourceService<BakabaseDbContext, ResourceCacheDbModel, int> resourceCacheOrm,
+        IPropertyValueScopeResolver scopeResolver,
         ILogger<LocalFileCoverProvider> logger)
     {
         _coverDiscoverer = coverDiscoverer;
         _fileManager = fileManager;
         _resourceCacheOrm = resourceCacheOrm;
+        _scopeResolver = scopeResolver;
         _logger = logger;
     }
 
     public DataOrigin Origin => DataOrigin.FileSystem;
     public int Priority => 20;
 
-    public bool AppliesTo(DomainResource resource) => resource.HasLocalPath;
+    private bool IsScopeAllowed(DomainResource resource) =>
+        _scopeResolver.IsCoverScopeAllowed(resource, PropertyValueScope.Synchronization);
+
+    public bool AppliesTo(DomainResource resource) => resource.HasLocalPath && IsScopeAllowed(resource);
 
     public DataStatus GetStatus(DomainResource resource)
     {
+        if (!IsScopeAllowed(resource))
+            return DataStatus.Ready;
+
         if (resource.Cache?.CachedTypes.Contains(ResourceCacheType.Covers) != true)
             return DataStatus.NotStarted;
 
@@ -66,6 +75,9 @@ public class LocalFileCoverProvider : ICoverProvider
 
     public async Task<List<string>?> GetCoversAsync(DomainResource resource, CancellationToken ct)
     {
+        if (!IsScopeAllowed(resource))
+            return null;
+
         // If covers are already cached, return them directly.
         if (resource.Cache?.CachedTypes.Contains(ResourceCacheType.Covers) == true)
         {
@@ -79,7 +91,17 @@ public class LocalFileCoverProvider : ICoverProvider
                 var reserved = resource.Properties?.GetValueOrDefault((int)PropertyPool.Reserved)?
                     .GetValueOrDefault((int)ResourceProperty.Cover)?.Values;
                 if (reserved != null)
-                    available.RemoveAll(path => reserved.Any(v => v.Value is List<string> paths && paths.Contains(path)));
+                {
+                    var comparison = OperatingSystem.IsWindows()
+                        ? StringComparison.OrdinalIgnoreCase
+                        : StringComparison.Ordinal;
+                    available.RemoveAll(path =>
+                    {
+                        var standardized = path.StandardizePath();
+                        return reserved.Any(v => v.Value is List<string> paths &&
+                            paths.Any(p => string.Equals(p.StandardizePath(), standardized, comparison)));
+                    });
+                }
                 return available.Count > 0 ? available : null;
             }
         }

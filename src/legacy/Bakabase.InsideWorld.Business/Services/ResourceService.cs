@@ -1700,23 +1700,30 @@ namespace Bakabase.InsideWorld.Business.Services
                 if (existingCovers?.Any() == true)
                 {
                     cache.CoverPaths = ResourceCacheExtensions.SerializeCoverPathsForDb(existingCovers);
+                    cache.CachedTypes |= ResourceCacheType.Covers;
                 }
                 else
                 {
                     var coverProviders = GetRequiredService<IEnumerable<ICoverProvider>>();
                     var localCoverProvider = coverProviders.FirstOrDefault(p => p.Origin == DataOrigin.FileSystem);
-                    string? coverPath = null;
                     if (coverResource != null && localCoverProvider != null && localCoverProvider.AppliesTo(coverResource))
                     {
                         var covers = await localCoverProvider.GetCoversAsync(coverResource, ct);
-                        coverPath = covers?.FirstOrDefault();
+                        var coverPath = covers?.FirstOrDefault();
+                        cache.CoverPaths = coverPath.IsNotEmpty()
+                            ? ResourceCacheExtensions.SerializeCoverPathsForDb([coverPath!])
+                            : null;
+                        cache.CachedTypes |= ResourceCacheType.Covers;
                     }
-                    cache.CoverPaths = coverPath.IsNotEmpty()
-                        ? ResourceCacheExtensions.SerializeCoverPathsForDb([coverPath!])
-                        : null;
+                    else if (coverResource == null || !coverResource.HasLocalPath)
+                    {
+                        cache.CoverPaths = null;
+                        cache.CachedTypes |= ResourceCacheType.Covers;
+                    }
+                    // When local filesystem cover discovery is excluded by scope priority, leave
+                    // ResourceCacheType.Covers unset rather than recording a false-empty scan, so
+                    // re-enabling Synchronization later can still discover the folder's cover.
                 }
-
-                cache.CachedTypes |= ResourceCacheType.Covers;
             }
 
             // Refresh playable files if enabled

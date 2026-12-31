@@ -2,6 +2,7 @@ import type { Resource } from "@/core/models/Resource";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DataOrigin, DataStatus, ResourceDataType } from "@/sdk/constants";
 import {
   applyLocalResourceChangeSignal,
   getResourceEntity,
@@ -80,6 +81,72 @@ describe("useResourceEntitiesStore", () => {
       likeCount: 7,
     });
     expect(getResourceEntity(foreignKey)?.displayName).toBeUndefined();
+  });
+
+  it("refreshScopeDisplays updates Cover dataStates while preserving PlayableItem states and bumps mediaToken", async () => {
+    const store = useResourceEntitiesStore.getState();
+
+    store.upsertMany([
+      makeResource(1, {
+        covers: ["/covers/bgm.jpg"],
+        dataStates: [
+          {
+            resourceId: 1,
+            origin: DataOrigin.Manual,
+            dataType: ResourceDataType.Cover,
+            status: DataStatus.Ready,
+          },
+          {
+            resourceId: 1,
+            origin: DataOrigin.ExternalIdentity,
+            dataType: ResourceDataType.Cover,
+            status: DataStatus.Ready,
+          },
+          {
+            resourceId: 1,
+            origin: DataOrigin.FileSystem,
+            dataType: ResourceDataType.PlayableItem,
+            status: DataStatus.Ready,
+          },
+        ],
+      }),
+    ]);
+    store.retainKeys([1]);
+    getResourcesByKeys.mockResolvedValue({
+      code: 0,
+      data: [
+        makeResource(1, {
+          covers: undefined,
+          dataStates: [
+            {
+              resourceId: 1,
+              origin: DataOrigin.Manual,
+              dataType: ResourceDataType.Cover,
+              status: DataStatus.Ready,
+            },
+          ],
+        }),
+      ],
+    });
+
+    await refreshScopeDisplays();
+
+    expect(getResourceEntity(1)?.covers).toBeUndefined();
+    expect(getResourceEntity(1)?.dataStates).toEqual([
+      {
+        resourceId: 1,
+        origin: DataOrigin.FileSystem,
+        dataType: ResourceDataType.PlayableItem,
+        status: DataStatus.Ready,
+      },
+      {
+        resourceId: 1,
+        origin: DataOrigin.Manual,
+        dataType: ResourceDataType.Cover,
+        status: DataStatus.Ready,
+      },
+    ]);
+    expect(useResourceEntitiesStore.getState().mediaTokens[1]).toBe(1);
   });
 
   it("preserves full fields on partial upserts and reuses unchanged array references", () => {

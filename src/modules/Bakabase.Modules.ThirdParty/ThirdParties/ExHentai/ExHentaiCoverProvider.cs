@@ -1,4 +1,5 @@
 using Bakabase.Abstractions.Components.FileSystem;
+using Bakabase.Abstractions.Extensions;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
@@ -12,29 +13,36 @@ public class ExHentaiCoverProvider : ICoverProvider
     private readonly ILogger<ExHentaiCoverProvider> _logger;
     private readonly ExHentaiClient _exHentaiClient;
     private readonly IFileManager _fileManager;
+    private readonly IPropertyValueScopeResolver _scopeResolver;
 
     public ExHentaiCoverProvider(
         IResourceSourceLinkService sourceLinkService,
         ILogger<ExHentaiCoverProvider> logger,
         ExHentaiClient exHentaiClient,
-        IFileManager fileManager)
+        IFileManager fileManager,
+        IPropertyValueScopeResolver scopeResolver)
     {
         _sourceLinkService = sourceLinkService;
         _logger = logger;
         _exHentaiClient = exHentaiClient;
         _fileManager = fileManager;
+        _scopeResolver = scopeResolver;
     }
 
     public DataOrigin Origin => DataOrigin.ExHentai;
     public int Priority => 10;
 
+    private bool IsScopeAllowed(Resource resource) =>
+        _scopeResolver.IsCoverScopeAllowed(resource, ResourceSource.ExHentai.GetPropertyValueScope());
+
     public bool AppliesTo(Resource resource)
     {
-        return resource.SourceLinks?.Any(l => l.Source == ResourceSource.ExHentai) == true;
+        return resource.SourceLinks?.Any(l => l.Source == ResourceSource.ExHentai) == true && IsScopeAllowed(resource);
     }
 
     public DataStatus GetStatus(Resource resource)
     {
+        if (!IsScopeAllowed(resource)) return DataStatus.Ready;
         var link = resource.SourceLinks?.FirstOrDefault(l => l.Source == ResourceSource.ExHentai);
         if (link == null) return DataStatus.Ready;
         if (link.LocalCoverPaths is { Count: > 0 }) return DataStatus.Ready;
@@ -50,13 +58,15 @@ public class ExHentaiCoverProvider : ICoverProvider
 
     public async Task<List<string>?> GetCoversAsync(Resource resource, CancellationToken ct)
     {
+        if (!IsScopeAllowed(resource)) return null;
         var exhLink = resource.SourceLinks?.FirstOrDefault(l => l.Source == ResourceSource.ExHentai);
-        if (exhLink?.LocalCoverPaths is { Count: > 0 })
+        if (exhLink == null) return null;
+        if (exhLink.LocalCoverPaths is { Count: > 0 })
         {
             return exhLink.LocalCoverPaths;
         }
 
-        return await DownloadCoversAsync(exhLink!, ct);
+        return await DownloadCoversAsync(exhLink, ct);
     }
 
     private async Task<List<string>?> DownloadCoversAsync(ResourceSourceLink link, CancellationToken ct)

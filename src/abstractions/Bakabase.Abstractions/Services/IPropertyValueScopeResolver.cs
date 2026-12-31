@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 
@@ -19,4 +21,20 @@ public interface IPropertyValueScopeResolver
     /// on the resource, or null when the property has no non-empty value.
     /// </summary>
     Resource.Property.PropertyValue? Resolve(Resource resource, PropertyPool pool, int propertyId);
+}
+
+public static class PropertyValueScopeResolverExtensions
+{
+    /// <summary>Returns the effective scope priority chain for <see cref="ReservedProperty.Cover"/>.</summary>
+    public static IReadOnlyList<PropertyValueScope> GetCoverPriority(
+        this IPropertyValueScopeResolver resolver, Resource resource) =>
+        resolver.GetPriority(resource, PropertyPool.Reserved, (int)ReservedProperty.Cover);
+
+    /// <summary>
+    /// Returns whether <paramref name="scope"/> is allowed to supply a cover for <paramref name="resource"/>
+    /// under its effective <see cref="ReservedProperty.Cover"/> scope priority chain.
+    /// </summary>
+    public static bool IsCoverScopeAllowed(
+        this IPropertyValueScopeResolver resolver, Resource resource, PropertyValueScope scope) =>
+        resolver.GetCoverPriority(resource).Contains(scope);
 }

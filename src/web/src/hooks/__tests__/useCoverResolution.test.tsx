@@ -178,4 +178,41 @@ describe("discovery that finds nothing", () => {
 
     expect(latest).toEqual({ covers: ["/covers/local.jpg"], status: "ready" });
   });
+
+  it("drops stale SSE covers whose origin is no longer present in dataStates", async () => {
+    await act(async () =>
+      root.render(
+        <Probe
+          resource={resourceWithOrigins(DataOrigin.ExternalIdentity, DataOrigin.FileSystem)}
+        />,
+      ),
+    );
+
+    await discover(DataOrigin.ExternalIdentity, "/covers/bangumi.jpg");
+    expect(latest).toEqual({ covers: ["/covers/bangumi.jpg"], status: "ready" });
+
+    // Scope priority excluded ExternalIdentity and FileSystem; only Manual remains Ready.
+    await act(async () =>
+      root.render(
+        <Probe
+          resource={
+            {
+              id: 12,
+              covers: undefined,
+              dataStates: [
+                {
+                  resourceId: 12,
+                  origin: DataOrigin.Manual,
+                  dataType: ResourceDataType.Cover,
+                  status: DataStatus.Ready,
+                },
+              ],
+            } as Resource
+          }
+        />,
+      ),
+    );
+
+    expect(latest).toEqual({ covers: null, status: "not-found" });
+  });
 });

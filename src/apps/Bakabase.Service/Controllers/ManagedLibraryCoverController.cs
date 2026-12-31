@@ -30,7 +30,10 @@ namespace Bakabase.Service.Controllers;
 /// <summary>The owner chooses a cover from this resource, never from a caller-supplied filename.</summary>
 [ApiController]
 [Route("management/library/resources/{id:int}")]
-public sealed class ManagedResourceAssetsController(IResourceService resources, ICoverProviderService covers) : ControllerBase
+public sealed class ManagedResourceAssetsController(
+    IResourceService resources,
+    ICoverProviderService covers,
+    IPropertyValueScopeResolver scopeResolver) : ControllerBase
 {
     [HttpGet("covers")]
     [RemoteAccessible]
@@ -52,7 +55,11 @@ public sealed class ManagedResourceAssetsController(IResourceService resources, 
         var resource = await resources.Get(id, ResourceAdditionalItem.Cover);
         if (resource == null) return NotFound(new {code = "ResourceNotFound"});
         var paths = await covers.ResolveCoversAsync(resource, ct);
-        var path = paths is {Count: > 0} ? paths.ElementAtOrDefault(index) : index == 0 ? resource.Path : null;
+        var path = paths is {Count: > 0}
+            ? paths.ElementAtOrDefault(index)
+            : index == 0 && scopeResolver.IsCoverScopeAllowed(resource, PropertyValueScope.Synchronization)
+                ? resource.Path
+                : null;
         if (string.IsNullOrEmpty(path)) return NotFound(new {code = "ResourceCoverNotFound"});
         var thumbnails = ActivatorUtilities.CreateInstance<ToolController>(HttpContext.RequestServices);
         thumbnails.ControllerContext = ControllerContext;
