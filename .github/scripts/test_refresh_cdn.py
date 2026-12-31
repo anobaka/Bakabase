@@ -41,9 +41,9 @@ class RefreshPlanTests(unittest.TestCase):
             self.assertTrue(expected <= files)
         self.assertIn(f"{cdn.BASE_URL}/releases/changelogs/2.4.0/README.md", files)
         self.assertIn(f"{cdn.BASE_URL}/releases/changelogs/index.json", files)
-        self.assertIn(f"{cdn.BASE_URL}/scripts/bakabase.user.js", files)
+        self.assertNotIn(f"{cdn.BASE_URL}/scripts/bakabase.user.js", files)
         self.assertEqual(("Directory", [f"{cdn.BASE_URL}/archives/2.4.0/"]), requests[1])
-        self.assertEqual(24, len(files))
+        self.assertEqual(23, len(files))
 
     def test_beta_and_rc_match_build_channel_and_keep_other_channel_cached(self):
         for version in ("2.4.0-beta.141", "2.4.0-rc.2", "2.4.0-RC.3"):
@@ -119,7 +119,7 @@ class RefreshTaskTests(unittest.TestCase):
         call = Mock(side_effect=[
             {"RefreshTaskId": "101, 102"},
             {"RefreshTaskId": "102,103"},
-            response(self.rows[:12]), response(self.rows[12:24]), response(self.rows[24:]),
+            response(self.rows[:12]), response(self.rows[12:20]), response(self.rows[20:]),
         ])
         self.run_refresh(call)
         self.assertEqual(["101", "102", "103"], [x.kwargs["TaskId"] for x in call.call_args_list[2:]])
@@ -163,8 +163,8 @@ class RefreshTaskTests(unittest.TestCase):
 
     def test_pagination_checks_a_failure_after_the_first_page(self):
         other_rows = [{"ObjectType": "file", "ObjectPath": f"https://other/{i}", "Status": "Complete"}
-                      for i in range(76)]
-        first_page = self.rows[:24] + other_rows
+                      for i in range(77)]
+        first_page = self.rows[:23] + other_rows
         last_page = [dict(self.rows[-1], Status="Failed")]
         call = Mock(side_effect=[
             {"RefreshTaskId": "101"}, {"RefreshTaskId": "101"},

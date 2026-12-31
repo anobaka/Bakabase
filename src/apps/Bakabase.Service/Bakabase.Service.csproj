@@ -11,6 +11,10 @@
         <EmbeddedResource Include="Components/CloudDownloads/WebProviders/CloudPythonBridge.py" LogicalName="Bakabase.Service.CloudPythonBridge.py" />
         <EmbeddedResource Include="Components/ServerData/ServerSetup.html" LogicalName="Bakabase.Service.ServerSetup.html" />
         <EmbeddedResource Include="Components/ServerData/SetupI18n.js" LogicalName="Bakabase.Service.SetupI18n.js" />
+        <None Include="..\..\scripts\baka-monkey\dist\bakabase.user.js"
+              Link="scripts\bakabase.user.js"
+              CopyToOutputDirectory="PreserveNewest"
+              Condition="Exists('..\..\scripts\baka-monkey\dist\bakabase.user.js')" />
         <!-- So a helper can stay internal and still be tested, rather than being made public to
              suit the tests. -->
         <InternalsVisibleTo Include="Bakabase.Tests" />

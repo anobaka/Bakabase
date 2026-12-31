@@ -4,8 +4,6 @@ import { defineConfig } from 'vite';
 import monkey from 'vite-plugin-monkey';
 import pkg from './package.json';
 
-const cdnScriptUrl = 'https://cdn-public.anobaka.com/app/bakabase/scripts/bakabase.user.js';
-
 const prodMatch = [
   'https://exhentai.org/*',
   'https://www.north-plus.net/*',
@@ -46,8 +44,6 @@ export default defineConfig(({ command }) => {
           description: 'Bakabase 集成脚本',
           author: 'Bakabase',
           match: isDev ? ['*://*/*'] : prodMatch,
-          updateURL: cdnScriptUrl,
-          downloadURL: cdnScriptUrl,
           grant: [
             'GM_xmlhttpRequest',
             'GM_getValue',

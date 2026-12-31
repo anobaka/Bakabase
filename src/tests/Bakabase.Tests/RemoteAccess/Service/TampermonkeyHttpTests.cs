@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.InsideWorld.Business.Components.Tampermonkey;
@@ -14,32 +15,35 @@ namespace Bakabase.Tests.RemoteAccess.Service;
 [TestClass]
 public class TampermonkeyHttpTests
 {
-    private sealed class ScriptSource : HttpMessageHandler, IHttpClientFactory
+    private sealed class ScriptAsset : IDisposable
     {
-        public int Requests { get; private set; }
-        public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
-        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+        public string FilePath { get; }
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
-            CancellationToken cancellationToken)
+        public ScriptAsset(bool exists = true)
         {
-            Requests++;
-            Assert.AreEqual(TampermonkeyService.ScriptCdnUrl, request.RequestUri!.AbsoluteUri);
-            return Task.FromResult(new HttpResponseMessage(Status)
+            FilePath = Path.Combine(Path.GetTempPath(), $"bakabase-http-test-{Guid.NewGuid():N}.user.js");
+            if (exists)
             {
-                Content = new StringContent("// ==UserScript==\n// @grant GM_getValue\n// @grant GM_setValue\n" +
-                                            $"// @updateURL {TampermonkeyService.ScriptCdnUrl}\n// @downloadURL {TampermonkeyService.ScriptCdnUrl}\n" +
-                                            "// ==/UserScript==\n(function(){const stored=GM_getValue('api_base_url','');})();")
-            });
+                File.WriteAllText(FilePath,
+                    "// ==UserScript==\n// @grant GM_getValue\n// @grant GM_setValue\n" +
+                    "// ==/UserScript==\n(function(){const stored=GM_getValue('api_base_url','');})();");
+            }
+        }
+
+        public void Dispose()
+        {
+            if (File.Exists(FilePath)) File.Delete(FilePath);
         }
     }
 
-    private static Task<ServiceGateHost> Start(ScriptSource source, ServerKind kind = ServerKind.Headless) =>
+    private static Task<ServiceGateHost> Start(ScriptAsset asset, ServerKind kind = ServerKind.Headless) =>
         ServiceGateHost.StartAsync([typeof(TampermonkeyController)], services =>
         {
             services.AddSingleton<IServerSelfDescription>(new ServerSelfDescription(() => kind));
-            services.AddSingleton(sp => new TampermonkeyService(null!, sp.GetRequiredService<AppContext>(), source,
-                new TestBOptionsManager<AppOptions>(new AppOptions {Language = "zh-CN"})));
+            services.AddSingleton(sp => new TampermonkeyService(
+                sp.GetRequiredService<AppContext>(),
+                new TestBOptionsManager<AppOptions>(new AppOptions {Language = "zh-CN"}),
+                asset.FilePath));
         });
 
     [TestMethod]
@@ -49,8 +53,8 @@ public class TampermonkeyHttpTests
     [DataRow(ServerKind.Unknown, false)]
     public async Task Browser_install_uses_the_browser_origin_without_launching_on_the_host(ServerKind kind, bool remote)
     {
-        using var source = new ScriptSource();
-        await using var host = await Start(source, kind);
+        using var asset = new ScriptAsset();
+        await using var host = await Start(asset, kind);
         host.Remote.Mode = RemoteAccessMode.Unrestricted;
         using var request = host.Request(HttpMethod.Get, "/Tampermonkey/install");
         if (remote) request.Headers.Add(ServiceGateHost.RemoteIpHeader, "192.168.3.100");
@@ -62,14 +66,13 @@ public class TampermonkeyHttpTests
         StringAssert.Contains(html, "window.location.origin");
         StringAssert.Contains(html, "window.location.replace(url.href)");
         StringAssert.Contains(html, "/script/bakabase.user.js");
-        Assert.AreEqual(0, source.Requests);
     }
 
     [TestMethod]
     public async Task Script_defaults_to_the_requested_host_and_published_port()
     {
-        using var source = new ScriptSource();
-        await using var host = await Start(source);
+        using var asset = new ScriptAsset();
+        await using var host = await Start(asset);
         host.Remote.Mode = RemoteAccessMode.Unrestricted;
         using var request = host.Request(HttpMethod.Get, "/Tampermonkey/script/bakabase.user.js");
         request.Headers.Add(ServiceGateHost.RemoteIpHeader, "192.168.3.100");
@@ -83,7 +86,6 @@ public class TampermonkeyHttpTests
         StringAssert.Contains(script, "GM_setValue('locale', \"zh\");");
         AssertUpdateMetadata(script, "http://192.168.3.23:45678");
         Assert.IsTrue(response.Headers.CacheControl!.NoStore);
-        Assert.AreEqual(1, source.Requests);
     }
 
     [TestMethod]
@@ -92,8 +94,8 @@ public class TampermonkeyHttpTests
     [DataRow("http://[::1]:34568")]
     public async Task Explicit_browser_or_relay_origin_survives_an_internal_http_host(string origin)
     {
-        using var source = new ScriptSource();
-        await using var host = await Start(source);
+        using var asset = new ScriptAsset();
+        await using var host = await Start(asset);
         using var response = await host.SendAsync(HttpMethod.Get,
             "/Tampermonkey/script/bakabase.user.js?apiEndpoint=" + Uri.EscapeDataString(origin));
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
@@ -108,8 +110,8 @@ public class TampermonkeyHttpTests
     public async Task Background_updates_keep_the_explicit_https_installation_origin(ServerKind kind)
     {
         const string origin = "https://media.example:8443";
-        using var source = new ScriptSource();
-        await using var host = await Start(source, kind);
+        using var asset = new ScriptAsset();
+        await using var host = await Start(asset, kind);
         using var installed = await host.SendAsync(HttpMethod.Get,
             "/Tampermonkey/script/bakabase.user.js?apiEndpoint=" + Uri.EscapeDataString(origin));
         var first = await installed.Content.ReadAsStringAsync();
@@ -122,7 +124,6 @@ public class TampermonkeyHttpTests
         StringAssert.Contains(updated, "GM_setValue('api_base_url', \"https://media.example:8443\");");
         StringAssert.Contains(updated, "if (!GM_getValue('api_base_url', ''))");
         StringAssert.Contains(updated, "if (!GM_getValue('locale', ''))");
-        Assert.AreEqual(2, source.Requests);
     }
 
     private static void AssertUpdateMetadata(string script, string origin)
@@ -139,14 +140,13 @@ public class TampermonkeyHttpTests
     [DataRow("https://example.com/path")]
     [DataRow("https://example.com/?query=1")]
     [DataRow("https://example.com/#fragment")]
-    public async Task Invalid_explicit_origin_is_rejected_before_downloading(string origin)
+    public async Task Invalid_explicit_origin_is_rejected(string origin)
     {
-        using var source = new ScriptSource();
-        await using var host = await Start(source);
+        using var asset = new ScriptAsset();
+        await using var host = await Start(asset);
         using var response = await host.SendAsync(HttpMethod.Get,
             "/Tampermonkey/script/bakabase.user.js?apiEndpoint=" + Uri.EscapeDataString(origin));
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.AreEqual(0, source.Requests);
     }
 
     [TestMethod]
@@ -154,21 +154,20 @@ public class TampermonkeyHttpTests
     [DataRow("/Tampermonkey/script/bakabase.user.js")]
     public async Task Unpaired_remote_callers_still_need_management_access(string path)
     {
-        using var source = new ScriptSource();
-        await using var host = await Start(source);
+        using var asset = new ScriptAsset();
+        await using var host = await Start(asset);
         host.Remote.Mode = RemoteAccessMode.Enabled;
         using var request = host.Request(HttpMethod.Get, path);
         request.Headers.Add(ServiceGateHost.RemoteIpHeader, "192.168.3.100");
         using var response = await host.SendAsync(request);
         Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.AreEqual(0, source.Requests);
     }
 
     [TestMethod]
-    public async Task Failed_download_is_reported_instead_of_installing_an_unconfigured_script()
+    public async Task Missing_bundled_asset_is_reported_instead_of_installing_an_unconfigured_script()
     {
-        using var source = new ScriptSource {Status = HttpStatusCode.BadGateway};
-        await using var host = await Start(source);
+        using var asset = new ScriptAsset(exists: false);
+        await using var host = await Start(asset);
         using var response = await host.SendAsync(HttpMethod.Get, "/Tampermonkey/script/bakabase.user.js");
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.IsNull(response.Headers.Location);

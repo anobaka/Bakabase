@@ -107,29 +107,6 @@ jobs:
       - name: Publish Velopack feeds after the packages are available on both hosts
         run: ./ossutil64 cp -rf ./feed-indexes/ "$RELEASES_BASE/"
 
-  deploy-tampermonkey:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download tampermonkey artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: tampermonkey
-          path: .
-
-      - name: Install ossutil
-        run: |
-          wget -O ossutil64 https://gosspublic.alicdn.com/ossutil/1.7.16/ossutil64
-          chmod +x ossutil64
-
-      - name: Upload tampermonkey script to OSS
-        env:
-          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
-          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
-          OSS_ENDPOINT: https://oss-cn-shanghai.aliyuncs.com
-        run: |
-          ./ossutil64 config -e "$OSS_ENDPOINT" -i "$OSS_ACCESS_KEY_ID" -k "$OSS_ACCESS_KEY_SECRET"
-          ./ossutil64 cp -f bakabase.user.js oss://anobaka-public/app/bakabase/scripts/bakabase.user.js
-
   deploy-docker:
     runs-on: ubuntu-latest
     steps:

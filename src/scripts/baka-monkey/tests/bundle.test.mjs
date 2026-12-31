@@ -38,6 +38,7 @@ test('production userscript keeps GM grants in one scope without remote require 
   assert.match(source, new RegExp(`// @version\\s+${pkg.version.replaceAll('.', '\\.')}\\b`));
   for (const grant of ['GM_getValue', 'GM_setValue', 'GM_xmlhttpRequest']) assert.match(source, new RegExp(`// @grant\\s+${grant}`));
   assert.doesNotMatch(source, /\/\/ @require|System\.register/);
+  assert.doesNotMatch(source, /cdn-public\.anobaka\.com/);
   assert.notEqual(instrumented, source);
 });
 

@@ -21,6 +21,16 @@ RUN --mount=type=cache,target=/root/.yarn/berry/cache yarn install --immutable
 COPY src/web/ ./
 RUN yarn build
 
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS userscript
+WORKDIR /src/scripts/baka-monkey
+RUN corepack enable pnpm
+COPY src/scripts/baka-monkey/package.json src/scripts/baka-monkey/pnpm-lock.yaml ./
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
+COPY src/web/src/components/bakaui-next /src/web/src/components/bakaui-next
+COPY src/web/src/components/FloatingAssistantV2 /src/web/src/components/FloatingAssistantV2
+COPY src/scripts/baka-monkey/ ./
+RUN pnpm build
+
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0.401-noble AS backend
 ENV DOTNET_ROLL_FORWARD=Major
 WORKDIR /src
@@ -57,6 +67,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 WORKDIR /app
 COPY --from=backend /publish/ ./
 COPY --from=frontend /src/web/dist/ ./web/
+COPY --from=userscript /src/scripts/baka-monkey/dist/bakabase.user.js ./scripts/bakabase.user.js
 ENV BAKABASE_DATA_DIR=/data \
     API_LISTENING_PORTS=34567 \
     DOTNET_ROLL_FORWARD=Major

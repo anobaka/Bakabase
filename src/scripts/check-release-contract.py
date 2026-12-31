@@ -91,6 +91,8 @@ def check_sources(root):
         require(f'pattern: {product["artifact"]}*' in release, f"{role}: release artifact collection missing")
     retired_feed = RETIRED_CLIENT["feed"].replace("https://cdn-public.anobaka.com/", "oss://anobaka-public/")
     require(retired_feed not in deploy, "The removed thin client's updater feed appears in the deployment workflow")
+    require("deploy-tampermonkey" not in deploy and "scripts/bakabase.user.js" not in deploy,
+            "The userscript must ship inside the local package rather than being uploaded to OSS")
     require(not re.search(r"--packId\s+" + re.escape(RETIRED_CLIENT["assembly"]) + r"\s", build),
             "The removed thin client's pack ID appears in the build workflow")
     require("AppDataPathProfile.Client" not in (root / "src/apps/Bakabase.App/Program.cs").read_text(encoding="utf-8"),
@@ -128,7 +130,7 @@ def check_unified_graph(projects):
     require(not thin_client, f"The unified application references thin-client projects {thin_client}")
 
 
-def check_publish(directory, role, require_web=False):
+def check_publish(directory, role, require_web=False, require_userscript=False):
     require(directory.is_dir(), f"Publish directory missing: {directory}")
     names = {path.name for path in directory.rglob("*.dll")}
     dependencies = set()
@@ -150,8 +152,17 @@ def check_publish(directory, role, require_web=False):
     if require_web:
         require((directory / "web/index.html").is_file(), "Unified/server release requires the actual local frontend")
         require(any((directory / "web").rglob("*.js")), "Frontend directory has no built JavaScript")
+    if require_userscript:
+        userscript = directory / "scripts/bakabase.user.js"
+        require(userscript.is_file(), "Release requires the bundled local userscript")
+        content = userscript.read_text(encoding="utf-8")
+        require(content.startswith("// ==UserScript==") and "// ==/UserScript==" in content,
+                "Bundled userscript is missing valid UserScript metadata")
+        require("cdn-public.anobaka.com" not in content,
+                "Bundled userscript must not point back to the public CDN")
     return {"role": role, "publish": str(directory), "assemblies": sorted(names),
-            "dependencyCount": len(dependencies), "localFrontendChecked": require_web, "passed": True}
+            "dependencyCount": len(dependencies), "localFrontendChecked": require_web,
+            "localUserscriptChecked": require_userscript, "passed": True}
 
 
 def check_macos_portable(archive, role, version):
@@ -185,6 +196,7 @@ def main():
     parser.add_argument("--publish-dir", type=Path)
     parser.add_argument("--role", choices=("server", "unified"))
     parser.add_argument("--require-web", action="store_true")
+    parser.add_argument("--require-userscript", action="store_true")
     parser.add_argument("--macos-portable-dir", type=Path)
     parser.add_argument("--version")
     parser.add_argument("--report", type=Path)
@@ -196,7 +208,7 @@ def main():
     try:
         report = check_sources(args.root)
         if args.publish_dir:
-            report["publish"] = check_publish(args.publish_dir, args.role, args.require_web)
+            report["publish"] = check_publish(args.publish_dir, args.role, args.require_web, args.require_userscript)
         if args.macos_portable_dir:
             archives = list(args.macos_portable_dir.glob("*-Portable.zip"))
             require(len(archives) == 1, "Expected exactly one macOS portable archive")
