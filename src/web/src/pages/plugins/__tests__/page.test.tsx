@@ -28,7 +28,10 @@ vi.mock("react-hot-toast", () => ({
 vi.mock("react-i18next", () => ({
   initReactI18next: { type: "3rdParty", init: () => {} },
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, params?: Record<string, unknown>) =>
+      key.startsWith("plugins.card.") && params?.name !== undefined
+        ? `${key}:${String(params.name)}`
+        : key,
     i18n: { language: "en-US" },
   }),
 }));
@@ -143,37 +146,70 @@ describe("PluginsPage & PlatformHoldingsPage", () => {
         },
       ],
     });
-    getProviderSlots.mockResolvedValue({
-      code: 0,
-      data: [
-        {
-          kind: ProviderSlotKind.ResourceSource,
-          slotId: 2,
-          pluginId: "core.steam",
-          displayName: "Steam",
-          effectiveDisplayName: "Steam",
-          isBuiltin: true,
-          isLegacySlot: true,
-          isActive: true,
-          isUnboundLegacy: false,
-          isEnabled: true,
-          isUserCustom: false,
-        },
-        {
-          kind: ProviderSlotKind.ResourceSource,
-          slotId: 5,
-          pluginId: "community.gallery-dl",
-          displayName: "Gallery Downloader",
-          effectiveDisplayName: "Gallery Downloader",
-          isBuiltin: false,
-          isLegacySlot: true,
-          isActive: true,
-          isUnboundLegacy: false,
-          isEnabled: true,
-          isUserCustom: false,
-        },
-      ],
-    });
+    const sampleSlots = [
+      {
+        kind: ProviderSlotKind.ResourceSource,
+        slotId: 2,
+        pluginId: "core.steam",
+        displayName: "Steam",
+        effectiveDisplayName: "Steam",
+        isBuiltin: true,
+        isLegacySlot: true,
+        isActive: true,
+        isUnboundLegacy: false,
+        isEnabled: true,
+        isUserCustom: false,
+      },
+      {
+        kind: ProviderSlotKind.ResourceSource,
+        slotId: 5,
+        pluginId: "community.gallery-dl",
+        displayName: "Gallery Downloader",
+        effectiveDisplayName: "Gallery Downloader",
+        isBuiltin: false,
+        isLegacySlot: true,
+        isActive: true,
+        isUnboundLegacy: false,
+        isEnabled: true,
+        isUserCustom: false,
+      },
+      {
+        kind: ProviderSlotKind.Enhancer,
+        slotId: 7,
+        pluginId: "core.tmdb",
+        displayName: "TMDB",
+        effectiveDisplayName: "TMDB",
+        isBuiltin: true,
+        isLegacySlot: true,
+        isActive: true,
+        isUnboundLegacy: false,
+        isEnabled: true,
+        isUserCustom: false,
+      },
+      {
+        kind: ProviderSlotKind.ThirdParty,
+        slotId: 12,
+        pluginId: "core.steam",
+        displayName: "Steam",
+        effectiveDisplayName: "Steam",
+        isBuiltin: true,
+        isLegacySlot: true,
+        isActive: true,
+        isUnboundLegacy: false,
+        isEnabled: true,
+        isUserCustom: false,
+      },
+    ];
+
+    getProviderSlots.mockImplementation((params?: { kind?: number }) =>
+      Promise.resolve({
+        code: 0,
+        data:
+          params?.kind !== undefined
+            ? sampleSlots.filter((s) => s.kind === params.kind)
+            : sampleSlots,
+      }),
+    );
     getPluginFeeds.mockResolvedValue({ code: 0, data: [] });
     getInstanceValueScopes.mockResolvedValue({ code: 0, data: [] });
     setPluginEnabled.mockResolvedValue({ code: 0 });
@@ -224,6 +260,21 @@ describe("PluginsPage & PlatformHoldingsPage", () => {
     await waitFor(() =>
       expect(setPluginEnabled).toHaveBeenCalledWith("community.archive", { enabled: false }),
     );
+
+    // Human-readable contribution chip replaces raw "Source #2" integer jargon on the card front
+    expect(screen.getByText("plugins.card.providesPlatformSource:Steam")).toBeInTheDocument();
+
+    // Opening the 4-dimension ID Slot Mapping drawer displays Enhancers, Site Identities, Platform Sources, and Value Sources
+    fireEvent.click(screen.getByTestId("open-slot-inspector-btn"));
+    expect(await screen.findByTestId("slot-inspector-drawer")).toBeInTheDocument();
+    expect(
+      screen.getByTestId(`slot-inspector-row-${ProviderSlotKind.Enhancer}:7`),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "plugins.slotsDrawer.tab.thirdParty" }));
+    expect(
+      await screen.findByTestId(`slot-inspector-row-${ProviderSlotKind.ThirdParty}:12`),
+    ).toBeInTheDocument();
   });
 
   it("renders schema-driven extra columns and executes dynamic row actions on PlatformHoldingsPage", async () => {

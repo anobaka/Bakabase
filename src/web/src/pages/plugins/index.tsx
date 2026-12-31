@@ -4,6 +4,7 @@ import type { ChangeEvent } from "react";
 import type {
   PluginFeedIndex,
   PluginFeedSource,
+  PluginSlotBindingSummary,
   PluginStatusSummary,
   PluginUiDescriptor,
   ProviderSlotEntry,
@@ -11,8 +12,11 @@ import type {
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useInRouterContext, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import {
+  AiOutlineApartment,
+  AiOutlineAppstore,
   AiOutlineCloudDownload,
   AiOutlineDelete,
   AiOutlinePlus,
@@ -35,7 +39,7 @@ import {
   Select,
   Switch,
 } from "@/components/bakaui-next";
-import InstanceValueScopesPanel from "@/components/PluginHost/InstanceValueScopesPanel";
+import { InstanceValueScopesModal } from "@/components/PluginHost/InstanceValueScopesPanel";
 import PluginSchemaForm from "@/components/PluginHost/PluginSchemaForm";
 import BApi from "@/sdk/BApi";
 import {
@@ -43,11 +47,27 @@ import {
   PluginLoadState,
   PluginRuntimeKind,
   ProviderSlotKind,
+  resolveDynamicScopeLabel,
   usePluginsStore,
 } from "@/stores/plugins";
 
-type PluginsTab = "installed" | "feeds" | "scopes";
+type PluginsTab = "installed" | "feeds";
 type PluginFilter = "all" | "active" | "builtIn" | "external" | "failed";
+type SlotDimensionTab = "enhancer" | "thirdParty" | "resourceSource" | "valueSource";
+
+const SLOT_DIMENSION_KIND: Record<SlotDimensionTab, number> = {
+  enhancer: ProviderSlotKind.Enhancer,
+  thirdParty: ProviderSlotKind.ThirdParty,
+  resourceSource: ProviderSlotKind.ResourceSource,
+  valueSource: ProviderSlotKind.PropertyValueScope,
+};
+
+const KIND_TO_DIMENSION: Record<number, SlotDimensionTab> = {
+  [ProviderSlotKind.Enhancer]: "enhancer",
+  [ProviderSlotKind.ThirdParty]: "thirdParty",
+  [ProviderSlotKind.ResourceSource]: "resourceSource",
+  [ProviderSlotKind.PropertyValueScope]: "valueSource",
+};
 
 const CAPABILITY_LABELS: readonly { flag: number; key: string }[] = [
   { flag: PluginCapabilityFlags.AuthHttp, key: "plugins.capability.authHttp" },
@@ -61,13 +81,6 @@ const CAPABILITY_LABELS: readonly { flag: number; key: string }[] = [
   { flag: PluginCapabilityFlags.IdentityLookup, key: "plugins.capability.identityLookup" },
   { flag: PluginCapabilityFlags.Workflow, key: "plugins.capability.workflow" },
 ];
-
-const SLOT_KIND_NAME: Record<number, string> = {
-  [ProviderSlotKind.PropertyValueScope]: "Scope",
-  [ProviderSlotKind.Enhancer]: "Enhancer",
-  [ProviderSlotKind.ResourceSource]: "Source",
-  [ProviderSlotKind.ThirdParty]: "ThirdParty",
-};
 
 function stateMeta(state: number): {
   key: string;
@@ -89,12 +102,53 @@ function stateMeta(state: number): {
   }
 }
 
+function RouterAwareValueSourcesButton({
+  label,
+  onFallbackOpen,
+}: {
+  label: string;
+  onFallbackOpen: () => void;
+}) {
+  const inRouter = useInRouterContext();
+
+  if (!inRouter) {
+    return (
+      <Button
+        intent="secondary"
+        size="sm"
+        startContent={<AiOutlineAppstore />}
+        onPress={onFallbackOpen}
+      >
+        {label}
+      </Button>
+    );
+  }
+
+  return <RouterNavValueSourcesButton label={label} />;
+}
+
+function RouterNavValueSourcesButton({ label }: { label: string }) {
+  const navigate = useNavigate();
+
+  return (
+    <Button
+      intent="secondary"
+      size="sm"
+      startContent={<AiOutlineAppstore />}
+      onPress={() => navigate("/custom-property?openValueSources=1")}
+    >
+      {label}
+    </Button>
+  );
+}
+
 export default function PluginsPage() {
   const { t, i18n } = useTranslation();
   const locale = i18n?.language?.startsWith("zh") || i18n?.language === "cn" ? "zh-CN" : "en-US";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const descriptors = usePluginsStore((s) => s.descriptors);
+  const valueScopes = usePluginsStore((s) => s.valueScopes);
   const refreshDescriptors = usePluginsStore((s) => s.refreshDescriptors);
   const refreshValueScopes = usePluginsStore((s) => s.refreshValueScopes);
 
@@ -114,6 +168,10 @@ export default function PluginsPage() {
   const [configTarget, setConfigTarget] = useState<PluginUiDescriptor | null>(null);
   const [uninstallTarget, setUninstallTarget] = useState<PluginStatusSummary | null>(null);
   const [deletePluginData, setDeletePluginData] = useState(false);
+
+  const [slotsDrawerOpen, setSlotsDrawerOpen] = useState(false);
+  const [slotDimension, setSlotDimension] = useState<SlotDimensionTab>("enhancer");
+  const [fallbackValueSourcesOpen, setFallbackValueSourcesOpen] = useState(false);
 
   const [feedUrl, setFeedUrl] = useState("");
   const [feedName, setFeedName] = useState("");
@@ -145,6 +203,41 @@ export default function PluginsPage() {
 
   const descriptorById = useMemo(() => new Map(descriptors.map((d) => [d.id, d])), [descriptors]);
 
+  const slotLookup = useMemo(() => {
+    const map = new Map<string, ProviderSlotEntry>();
+
+    for (const s of allSlots) {
+      map.set(`${s.kind}:${s.slotId}`, s);
+    }
+
+    return map;
+  }, [allSlots]);
+
+  const slotsByKindCount = useMemo(() => {
+    const counts: Record<SlotDimensionTab, number> = {
+      enhancer: 0,
+      thirdParty: 0,
+      resourceSource: 0,
+      valueSource: 0,
+    };
+
+    for (const s of allSlots) {
+      const dim = KIND_TO_DIMENSION[s.kind];
+
+      if (dim) counts[dim] += 1;
+    }
+
+    return counts;
+  }, [allSlots]);
+
+  const currentDimensionSlots = useMemo(() => {
+    const targetKind = SLOT_DIMENSION_KIND[slotDimension];
+
+    return allSlots
+      .filter((s) => s.kind === targetKind)
+      .sort((a, b) => a.slotId - b.slotId);
+  }, [allSlots, slotDimension]);
+
   const anyPendingRestart = useMemo(() => plugins.some((p) => p.pendingRestart), [plugins]);
 
   const filteredPlugins = useMemo(() => {
@@ -170,6 +263,52 @@ export default function PluginsPage() {
   const unboundLegacySlots = useMemo(
     () => allSlots.filter((s) => s.isUnboundLegacy && s.isLegacySlot),
     [allSlots],
+  );
+
+  const openSlotInspector = (preferredDimension?: SlotDimensionTab) => {
+    if (preferredDimension) {
+      setSlotDimension(preferredDimension);
+    } else if (unboundLegacySlots.length > 0) {
+      const firstUnboundDim = KIND_TO_DIMENSION[unboundLegacySlots[0]!.kind];
+
+      if (firstUnboundDim) setSlotDimension(firstUnboundDim);
+    }
+    setSlotsDrawerOpen(true);
+  };
+
+  const formatContributionChip = useCallback(
+    (
+      plugin: PluginStatusSummary,
+      binding: PluginSlotBindingSummary,
+    ): { label: string; tone: "accent" | "violet" | "success" | "neutral" } => {
+      const slot = slotLookup.get(`${binding.kind}:${binding.slotId}`);
+      const friendlyName =
+        slot?.effectiveDisplayName || slot?.displayName || plugin.effectiveDisplayName;
+
+      switch (binding.kind) {
+        case ProviderSlotKind.Enhancer:
+          return {
+            label: t("plugins.card.providesEnhancer", { name: friendlyName }),
+            tone: "accent",
+          };
+        case ProviderSlotKind.PropertyValueScope:
+          return {
+            label: t("plugins.card.providesValueSource", { name: friendlyName }),
+            tone: "violet",
+          };
+        case ProviderSlotKind.ResourceSource:
+          return {
+            label: t("plugins.card.providesPlatformSource", { name: friendlyName }),
+            tone: "success",
+          };
+        default:
+          return {
+            label: t("plugins.card.providesThirdParty", { name: friendlyName }),
+            tone: "neutral",
+          };
+      }
+    },
+    [slotLookup, t],
   );
 
   const handleUploadFile = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -306,6 +445,23 @@ export default function PluginsPage() {
       <PageHeader
         actions={
           <>
+            <RouterAwareValueSourcesButton
+              label={t("plugins.action.manageValueSources")}
+              onFallbackOpen={() => setFallbackValueSourcesOpen(true)}
+            />
+            <Button
+              data-testid="open-slot-inspector-btn"
+              intent="secondary"
+              size="sm"
+              startContent={<AiOutlineApartment />}
+              onPress={() => openSlotInspector()}
+            >
+              {unboundLegacySlots.length > 0
+                ? t("plugins.action.slotInspectorWithUnbound", {
+                    count: unboundLegacySlots.length,
+                  })
+                : t("plugins.action.slotInspector")}
+            </Button>
             <Button
               intent="secondary"
               isLoading={loading}
@@ -337,6 +493,19 @@ export default function PluginsPage() {
         </div>
       )}
 
+      {unboundLegacySlots.length > 0 && (
+        <div
+          className="bk-page-surface flex flex-wrap items-center justify-between gap-3 border-l-4 border-warning px-4 py-3 text-sm"
+          data-testid="unbound-legacy-slots-banner"
+          role="status"
+        >
+          <span>{t("plugins.page.unboundBanner", { count: unboundLegacySlots.length })}</span>
+          <Button intent="primary" size="sm" onPress={() => openSlotInspector()}>
+            {t("plugins.page.unboundBannerAction")}
+          </Button>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl<PluginsTab>
           label={t("plugins.page.title")}
@@ -348,10 +517,6 @@ export default function PluginsPage() {
             {
               value: "feeds",
               label: `${t("plugins.tab.feeds")} (${feeds.length})`,
-            },
-            {
-              value: "scopes",
-              label: t("plugins.tab.scopes"),
             },
           ]}
           value={activeTab}
@@ -511,27 +676,36 @@ export default function PluginsPage() {
                         </div>
                       )}
 
-                      {activeCaps.length > 0 && (
+                      {(plugin.slotBindings.length > 0 || activeCaps.length > 0) && (
                         <div className="flex flex-wrap gap-1.5 pt-0.5">
-                          {activeCaps.map((cap) => (
-                            <Chip key={cap.flag} tone="neutral">
-                              {t(cap.key)}
-                            </Chip>
-                          ))}
-                        </div>
-                      )}
+                          {plugin.slotBindings.map((b) => {
+                            const chip = formatContributionChip(plugin, b);
 
-                      {plugin.slotBindings.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-default-400">
-                          <span>{t("plugins.card.slotsLabel")}:</span>
-                          {plugin.slotBindings.map((b) => (
-                            <span
-                              key={`${b.kind}:${b.slotId}`}
-                              className="rounded bg-default-100 px-1.5 py-0.5 font-mono"
-                            >
-                              {SLOT_KIND_NAME[b.kind] ?? b.kind} #{b.slotId}
-                            </span>
-                          ))}
+                            return (
+                              <Chip key={`slot-${b.kind}:${b.slotId}`} tone={chip.tone}>
+                                {chip.label}
+                              </Chip>
+                            );
+                          })}
+                          {activeCaps
+                            .filter(
+                              (cap) =>
+                                !(
+                                  (cap.flag === PluginCapabilityFlags.Enhancer &&
+                                    plugin.slotBindings.some(
+                                      (b) => b.kind === ProviderSlotKind.Enhancer,
+                                    )) ||
+                                  (cap.flag === PluginCapabilityFlags.PlatformHoldings &&
+                                    plugin.slotBindings.some(
+                                      (b) => b.kind === ProviderSlotKind.ResourceSource,
+                                    ))
+                                ),
+                            )
+                            .map((cap) => (
+                              <Chip key={`cap-${cap.flag}`} tone="neutral">
+                                {t(cap.key)}
+                              </Chip>
+                            ))}
                         </div>
                       )}
                     </div>
@@ -686,69 +860,163 @@ export default function PluginsPage() {
         </div>
       )}
 
-      {activeTab === "scopes" && (
-        <div className="flex min-w-0 flex-col gap-4">
-          <InstanceValueScopesPanel onChanged={() => void loadAll()} />
+      <Drawer
+        description={t("plugins.slotsDrawer.description")}
+        isOpen={slotsDrawerOpen}
+        size="xl"
+        title={t("plugins.slotsDrawer.title")}
+        onClose={() => setSlotsDrawerOpen(false)}
+      >
+        <div className="flex min-w-0 flex-col gap-4" data-testid="slot-inspector-drawer">
+          <SegmentedControl<SlotDimensionTab>
+            label={t("plugins.slotsDrawer.title")}
+            options={[
+              {
+                value: "enhancer",
+                label: t("plugins.slotsDrawer.tab.enhancer", {
+                  count: slotsByKindCount.enhancer,
+                }),
+              },
+              {
+                value: "thirdParty",
+                label: t("plugins.slotsDrawer.tab.thirdParty", {
+                  count: slotsByKindCount.thirdParty,
+                }),
+              },
+              {
+                value: "resourceSource",
+                label: t("plugins.slotsDrawer.tab.resourceSource", {
+                  count: slotsByKindCount.resourceSource,
+                }),
+              },
+              {
+                value: "valueSource",
+                label: t("plugins.slotsDrawer.tab.valueSource", {
+                  count: slotsByKindCount.valueSource,
+                }),
+              },
+            ]}
+            value={slotDimension}
+            onValueChange={setSlotDimension}
+          />
 
-          <div className="bk-page-surface flex flex-col gap-3 p-4">
-            <div>
-              <h3 className="text-sm font-semibold">{t("plugins.rebind.title")}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-default-500">
-                {t("plugins.rebind.description")}
-              </p>
-            </div>
-
-            {unboundLegacySlots.length === 0 ? (
-              <p className="text-xs text-default-400">{t("plugins.rebind.empty")}</p>
-            ) : (
-              <div className="divide-y divide-default-100">
-                {unboundLegacySlots.map((slot) => {
-                  const rowKey = `${slot.kind}:${slot.slotId}`;
-
-                  return (
-                    <div
-                      key={rowKey}
-                      className="flex flex-wrap items-end justify-between gap-3 py-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium">
-                          {SLOT_KIND_NAME[slot.kind] ?? slot.kind} #{slot.slotId} ·{" "}
-                          {slot.effectiveDisplayName || slot.displayName}
-                        </div>
-                        {slot.pluginId && (
-                          <div className="font-mono text-xs text-default-400">{slot.pluginId}</div>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-end gap-2">
-                        <div className="w-64">
-                          <Select
-                            label={t("plugins.rebind.targetLabel")}
-                            options={plugins.map((p) => ({
-                              value: p.id,
-                              label: `${p.effectiveDisplayName} (${p.id})`,
-                            }))}
-                            value={rebindSelection[rowKey] ?? ""}
-                            onValueChange={(val) =>
-                              setRebindSelection((prev) => ({ ...prev, [rowKey]: val }))
-                            }
-                          />
-                        </div>
-                        <Button
-                          intent="primary"
-                          isDisabled={!rebindSelection[rowKey]}
-                          size="sm"
-                          onPress={() => void handleRebindSlot(slot)}
-                        >
-                          {t("plugins.rebind.action")}
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-default-200 bg-default-50/50 px-3.5 py-2.5 text-xs text-default-500">
+            <span className="min-w-0 flex-1 leading-relaxed">
+              {t(`plugins.slotsDrawer.hint.${slotDimension}`)}
+            </span>
+            {slotDimension === "valueSource" && (
+              <RouterAwareValueSourcesButton
+                label={t("plugins.slotsDrawer.openValueSources")}
+                onFallbackOpen={() => {
+                  setSlotsDrawerOpen(false);
+                  setFallbackValueSourcesOpen(true);
+                }}
+              />
             )}
           </div>
+
+          {currentDimensionSlots.length === 0 ? (
+            <div className="rounded-lg border border-default-200 p-6 text-center text-xs text-default-400">
+              {t("plugins.slotsDrawer.empty")}
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-default-200">
+              <table className="w-full min-w-[520px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-default-200 bg-default-50/60 text-default-500">
+                    <th className="px-3 py-2 font-semibold">{t("plugins.slotsDrawer.col.id")}</th>
+                    <th className="px-3 py-2 font-semibold">{t("plugins.slotsDrawer.col.name")}</th>
+                    <th className="px-3 py-2 font-semibold">
+                      {t("plugins.slotsDrawer.col.provider")}
+                    </th>
+                    <th className="px-3 py-2 font-semibold">
+                      {t("plugins.slotsDrawer.col.status")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-default-100">
+                  {currentDimensionSlots.map((slot) => {
+                    const rowKey = `${slot.kind}:${slot.slotId}`;
+                    const displayLabel =
+                      slot.kind === ProviderSlotKind.PropertyValueScope
+                        ? resolveDynamicScopeLabel(slot.slotId, t, valueScopes)
+                        : slot.effectiveDisplayName || slot.displayName;
+
+                    return (
+                      <tr key={rowKey} data-testid={`slot-inspector-row-${rowKey}`}>
+                        <td className="px-3 py-2.5 font-mono text-default-400">#{slot.slotId}</td>
+                        <td className="px-3 py-2.5 font-medium">{displayLabel}</td>
+                        <td className="px-3 py-2.5">
+                          {slot.isUserCustom ? (
+                            <Chip tone="violet">{t("plugins.scopes.badge.custom")}</Chip>
+                          ) : slot.pluginId ? (
+                            <span className="font-mono text-default-500">{slot.pluginId}</span>
+                          ) : (
+                            <Chip tone="neutral">{t("plugins.scopes.badge.system")}</Chip>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {slot.isUnboundLegacy && slot.isLegacySlot ? (
+                            <div className="flex flex-wrap items-end gap-2">
+                              <Chip tone="warning">{t("plugins.slotsDrawer.status.unbound")}</Chip>
+                              <div className="w-48">
+                                <Select
+                                  label={t("plugins.rebind.targetLabel")}
+                                  options={plugins.map((p) => ({
+                                    value: p.id,
+                                    label: `${p.effectiveDisplayName} (${p.id})`,
+                                  }))}
+                                  value={rebindSelection[rowKey] ?? ""}
+                                  onValueChange={(val) =>
+                                    setRebindSelection((prev) => ({ ...prev, [rowKey]: val }))
+                                  }
+                                />
+                              </div>
+                              <Button
+                                intent="primary"
+                                isDisabled={!rebindSelection[rowKey]}
+                                size="sm"
+                                onPress={() => void handleRebindSlot(slot)}
+                              >
+                                {t("plugins.rebind.action")}
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {slot.isActive ? (
+                                <Chip tone="success">{t("plugins.slotsDrawer.status.active")}</Chip>
+                              ) : (
+                                <Chip tone="neutral">
+                                  {t("plugins.slotsDrawer.status.inactive")}
+                                </Chip>
+                              )}
+                              {slot.kind === ProviderSlotKind.PropertyValueScope &&
+                                slot.isEnabled === false && (
+                                  <Chip tone="warning">
+                                    {t("plugins.slotsDrawer.status.hiddenOnInstance")}
+                                  </Chip>
+                                )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
+      </Drawer>
+
+      {fallbackValueSourcesOpen && (
+        <InstanceValueScopesModal
+          isOpen
+          onClose={() => {
+            setFallbackValueSourcesOpen(false);
+            void loadAll();
+          }}
+        />
       )}
 
       <Drawer

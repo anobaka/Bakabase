@@ -114,6 +114,20 @@ const CustomPropertyPage = () => {
   useEffect(() => {
     void loadProperties();
   }, [loadProperties]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const raw = `${window.location.search}${window.location.hash}`;
+
+    if (raw.includes("openValueSources=1")) {
+      setScopesOpen(true);
+      if (window.location.hash.includes("?")) {
+        const cleanHash = window.location.hash.replace(/([?&])openValueSources=1&?/, "$1").replace(/[?&]$/, "");
+
+        window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${cleanHash}`);
+      }
+    }
+  }, []);
   const reload = useCallback(async () => {
     await loadProperties();
     catalog.refresh();
@@ -221,6 +235,14 @@ const CustomPropertyPage = () => {
         </div>
         <div className="bk-page-toolbar">
           <DataSyncHeaderLink />
+          <Button
+            intent="secondary"
+            size="sm"
+            startContent={<AppstoreOutlined />}
+            onPress={() => setScopesOpen(true)}
+          >
+            {t<string>("plugins.scopes.manageAction")}
+          </Button>
           <Button
             intent="primary"
             size="sm"
