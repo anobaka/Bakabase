@@ -46,6 +46,7 @@ jobs:
         run: echo "path=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
 
       - name: Cache Yarn
+        id: yarn-deps-cache
         uses: actions/cache@v4
         with:
           path: |
@@ -57,6 +58,7 @@ jobs:
             yarn-v2-${{ runner.os }}-${{ runner.arch }}-node22-
 
       - name: Install yarn dependencies
+        if: steps.yarn-deps-cache.outputs.cache-hit != 'true'
         working-directory: src/web
         run: |
           yarn install --immutable
@@ -243,6 +245,7 @@ jobs:
             --packVersion "${{ inputs.version }}" \
             --packDir ./publish \
             --mainExe "$MAIN_EXE" \
+            --runtime "${{ matrix.rid }}" \
             --outputDir ./vpk-output \
             $ICON_ARG \
             $PLIST_ARG \

@@ -10,6 +10,7 @@ from run_module_tests import affected_module_projects
 
 
 MAIN = "backend-main-shards"
+MAIN_BUILD = "backend-main-build"
 MODULES = "backend-module-tests"
 QUALITY = "frontend-quality"
 WEB = "frontend-build"
@@ -88,6 +89,8 @@ def suites_for(path):
         "src/Bakabase.ModuleTests.slnf",
     }:
         return {MODULES}
+    if path == ".github/scripts/run_main_tests.py":
+        return {MAIN}
     if path == ".github/scripts/trx_timing_summary.py":
         return {MAIN, MODULES}
     if path in {
@@ -148,7 +151,7 @@ def plan(paths=None, suite="full"):
         jobs = set(FULL)
     web_lanes = []
     if QUALITY in jobs:
-        web_lanes = ["1/2", "2/2"]
+        web_lanes = ["static", "1/3", "2/3", "3/3"]
     elif backend_web_contracts:
         jobs.add(QUALITY)
         web_lanes = ["backend-contracts"]
@@ -159,6 +162,8 @@ def plan(paths=None, suite="full"):
         if not module_projects:
             jobs.remove(MODULES)
 
+    if MAIN in jobs:
+        jobs.add(MAIN_BUILD)
     if jobs & {PROTOCOL, BROWSER}:
         jobs.add(HOST)
     if jobs & {BROWSER, PUBLISH}:

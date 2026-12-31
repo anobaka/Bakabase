@@ -173,7 +173,7 @@ def run_project(project, results_directory, configuration):
         return TestResult(project, 1, time.monotonic() - started, log, str(error))
 
 
-def run(solution_filter, results_directory, workers=2, configuration="Debug", project_names=None):
+def run(solution_filter, results_directory, workers=4, configuration="Debug", project_names=None):
     if workers < 1:
         raise ValueError("workers must be positive")
     solution_filter = solution_filter.resolve()
@@ -232,7 +232,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--solution-filter", type=Path, default=DEFAULT_FILTER)
     parser.add_argument("--results-directory", type=Path, required=True)
-    parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--configuration", default="Debug")
     parser.add_argument("--projects-json", type=json.loads, help="JSON list of selected project names")
     args = parser.parse_args()
