@@ -114,6 +114,7 @@ class OssRunTests(unittest.TestCase):
             "_cdn_refresh.yml",
             "_mobile_build.yml",
             "_mobile_distribute.yml",
+            "mobile-ci.yml",
             "mobile-release.yml",
             "mobile-dev-build.yml",
         )
