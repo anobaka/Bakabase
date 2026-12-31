@@ -335,6 +335,10 @@
     "Play the selected resources as a batch.",
     "批量播放资源。"
   ],
+  "BindPlatformHoldingResource": [
+    "Bind or unbind a local resource and path on a platform holding.",
+    "绑定或解绑平台馆藏条目关联的本地资源与路径。"
+  ],
   "BindPropertyToMatchingProfiles": [
     "Bind property to matching profiles.",
     "将属性绑定到匹配的配置档。"
@@ -611,6 +615,10 @@
     "Create comparison plan.",
     "创建对比方案。"
   ],
+  "CreateCustomValueScope": [
+    "Create a user-defined custom property value scope layer.",
+    "创建用户自定义的属性值层级。"
+  ],
   "CreateDataSyncLink": [
     "Create data sync link.",
     "创建同步连接。"
@@ -743,6 +751,10 @@
     "Delete comparison plan.",
     "删除对比方案。"
   ],
+  "DeleteCustomValueScope": [
+    "Delete a user-defined custom property value scope layer.",
+    "删除用户自定义的属性值层级。"
+  ],
   "DeleteDLsiteWork": [
     "Delete DLsite work.",
     "删除 DLsite 作品记录。"
@@ -846,6 +858,10 @@
   "DeletePassword": [
     "Delete password.",
     "删除密码记录。"
+  ],
+  "DeletePlatformHolding": [
+    "Delete a platform holding record.",
+    "删除平台馆藏条目记录。"
   ],
   "DeletePlaylist": [
     "Delete playlist.",
@@ -1815,6 +1831,10 @@
     "List resources with active reading or playback progress for continue-watching and reading.",
     "列出正在阅读或观看中的资源进度以便续看续读。"
   ],
+  "GetInstanceValueScopes": [
+    "List all property value scope layers and their instance-level enabled states.",
+    "获取当前实例的所有属性值层级及其启用状态。"
+  ],
   "GetIwFsEntry": [
     "Read a file system entry.",
     "读取指定文件系统条目。"
@@ -2034,6 +2054,14 @@
   "GetPixivOptions": [
     "Get Pixiv options.",
     "读取 Pixiv 设置。"
+  ],
+  "GetPlatformHoldingById": [
+    "Get a platform holding by its ID.",
+    "按 ID 获取平台馆藏条目详情。"
+  ],
+  "GetPlatformHoldingBySourceKey": [
+    "Get a platform holding by its source slot ID and source key.",
+    "按来源槽位与外部标识获取平台馆藏条目。"
   ],
   "GetPlaylist": [
     "Get playlist.",
@@ -2511,6 +2539,10 @@
     "Import legacy acquisition overview.",
     "导入旧版获取概览。"
   ],
+  "ImportLegacyPlatformHoldings": [
+    "Import existing legacy platform library records into unified platform holdings.",
+    "将历史平台库记录导入统一平台馆藏表。"
+  ],
   "ImportMediaLibraryTemplate": [
     "Import media library template.",
     "导入媒体库模板。"
@@ -2550,6 +2582,10 @@
   "InstallTampermonkeyScript": [
     "Install Tampermonkey script.",
     "安装 Bakabase 用户脚本。"
+  ],
+  "InvokePlatformHoldingAction": [
+    "Invoke a plugin-defined action on a platform holding.",
+    "对指定平台馆藏条目执行插件自定义动作。"
   ],
   "InvokePluginAction": [
     "Invoke a custom action exposed by an active plugin.",
@@ -3303,6 +3339,10 @@
     "Remove same name entry in working directory.",
     "移除工作目录中的同名条目。"
   ],
+  "RenameCustomValueScope": [
+    "Rename a user-defined custom property value scope layer.",
+    "重命名用户自定义的属性值层级。"
+  ],
   "RenameFile": [
     "Rename file.",
     "重命名文件。"
@@ -3619,6 +3659,10 @@
     "Search passwords.",
     "搜索密码记录。"
   ],
+  "SearchPlatformHoldings": [
+    "Search synchronized digital platform holdings across plugins.",
+    "搜索各插件同步的平台馆藏条目。"
+  ],
   "SearchPlayHistories": [
     "Search play histories.",
     "搜索播放历史。"
@@ -3739,6 +3783,10 @@
     "Set file rename entry excluded.",
     "设置是否排除文件重命名条目。"
   ],
+  "SetInstanceValueScopeEnabled": [
+    "Enable or hide a property value scope layer on this instance.",
+    "启用或隐藏当前实例上的指定属性值层级。"
+  ],
   "SetManagedDeviceName": [
     "Set managed device name.",
     "设置受管设备名称。"
@@ -3750,6 +3798,10 @@
   "SetPikPakCliCleanupSettings": [
     "Set PikPak CLI cleanup settings.",
     "设置 PikPak 文件清理行为。"
+  ],
+  "SetPlatformHoldingHidden": [
+    "Hide or unhide a platform holding.",
+    "设置平台馆藏条目的隐藏状态。"
   ],
   "SetPluginEnabled": [
     "Enable or disable an installed plugin.",
@@ -3958,6 +4010,10 @@
   "SyncExHentaiGalleries": [
     "Sync ExHentai galleries.",
     "同步 ExHentai 图库。"
+  ],
+  "SyncPlatformHoldings": [
+    "Start a background task to synchronize holdings for a platform source slot.",
+    "启动后台任务同步指定平台来源槽位的馆藏条目。"
   ],
   "SyncSteamApps": [
     "Sync Steam apps.",

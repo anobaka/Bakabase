@@ -6,6 +6,10 @@ namespace Bakabase.Service.Models.Input;
 
 public sealed record PluginSetEnabledInputModel(bool Enabled);
 
+public sealed record PluginSlotSetEnabledInputModel(bool Enabled);
+
+public sealed record PluginCustomScopeInputModel(string DisplayName);
+
 public sealed record PluginRebindLegacySlotInputModel(
     ProviderSlotKind Kind,
     int LegacySlotId,
@@ -14,6 +18,10 @@ public sealed record PluginRebindLegacySlotInputModel(
 public sealed record PluginFeedAddInputModel(string Url, string? Name = null);
 
 public sealed record PluginFeedInstallInputModel(string FeedId, string PluginId);
+
+public sealed record PlatformHoldingSetHiddenInputModel(bool IsHidden);
+
+public sealed record PlatformHoldingBindResourceInputModel(int? ResourceId, string? LocalPath = null);
 
 public sealed class PluginActionInvokeInputModel
 {

@@ -6,18 +6,20 @@ using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
 using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Plugin.Abstractions.Slots;
 using Bootstrap.Components.Configuration.Abstractions;
 
 namespace Bakabase.InsideWorld.Business.Services;
 
 /// <summary>
 /// Resolves a resource property's per-scope values to the single effective value. Owns where the
-/// global scope priority comes from (ResourceOptions.PropertyValueScopePriority), so callers never
-/// pass priority configuration. Property-specific overrides win over resource, profile and global priority;
-/// empty scopes are skipped. C# counterpart of the frontend core/models/Resource.ts
-/// resolver — keep the two in sync.
+/// global scope priority comes from (ResourceOptions.PropertyValueScopePriority) plus dynamic
+/// plugin/custom scopes and instance-level scope toggles from <see cref="IProviderSlotRegistry"/>.
 /// </summary>
-public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptions) : IPropertyValueScopeResolver
+public class PropertyValueScopeResolver(
+    IBOptions<ResourceOptions> resourceOptions,
+    IProviderSlotRegistry? slotRegistry = null) : IPropertyValueScopeResolver
 {
     internal static PropertyValueScopePreference? FindPreference(Resource resource, PropertyPool pool, int propertyId)
     {
@@ -39,10 +41,11 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
     {
         var options = resourceOptions.Value;
         var rule = options.PropertyScopePriorities.GetValueOrDefault(ResourceOptions.ScopeKey(pool, propertyId));
-        return BuildEffectiveScopePriority(
-            rule is {Length: > 0} ? PropertyChain(rule) : GlobalPriority(options),
+        var effective = BuildEffectiveScopePriority(
+            rule is { Length: > 0 } ? PropertyChain(rule) : GlobalPriority(options, slotRegistry),
             FindPreference(resource, pool, propertyId),
             resource.Properties?.GetValueOrDefault((int)pool)?.GetValueOrDefault(propertyId)?.ProfileScopePriority);
+        return FilterDisabledInstanceScopes(effective, slotRegistry);
     }
 
     public Resource.Property.PropertyValue? Resolve(Resource resource, PropertyPool pool, int propertyId)
@@ -68,8 +71,6 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
         return null;
     }
 
-    // Whether a resolved value actually holds content. A plain null/falsy check is wrong here:
-    // an empty string or collection is "empty", but 0 and false are valid values.
     private static bool IsNonEmptyValue(object? value)
     {
         switch (value)
@@ -90,18 +91,27 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
         }
     }
 
-    internal static IReadOnlyList<PropertyValueScope> GlobalPriority(ResourceOptions options) =>
-        options.PropertyScopePriorities.GetValueOrDefault(ResourceOptions.GlobalScopeKey) is {Length: > 0} order
+    internal static IReadOnlyList<PropertyValueScope> GlobalPriority(
+        ResourceOptions options,
+        IProviderSlotRegistry? slotRegistry = null) =>
+        options.PropertyScopePriorities.GetValueOrDefault(ResourceOptions.GlobalScopeKey) is { Length: > 0 } order
             ? PropertyChain(order)
-            : NormalizeGlobalPriority(options.PropertyValueScopePriority);
+            : NormalizeGlobalPriority(options.PropertyValueScopePriority, slotRegistry);
 
-    // Expands the legacy global priority into a full ordered scope list: every scope appears
-    // exactly once; scopes missing from the configuration are appended, Manual first. An empty
-    // configuration yields every scope in declaration order. Mirrors the frontend valueScopePriority.
-    internal static List<PropertyValueScope> NormalizeGlobalPriority(IEnumerable<PropertyValueScope>? configuredPriority)
+    internal static List<PropertyValueScope> NormalizeGlobalPriority(
+        IEnumerable<PropertyValueScope>? configuredPriority,
+        IProviderSlotRegistry? slotRegistry = null)
     {
-        var allScopes = Enum.GetValues<PropertyValueScope>();
-        var ordered = configuredPriority?.Distinct().ToList() is { Count: > 0 } configured ? configured : allScopes.ToList();
+        var dynamicScopes = slotRegistry?.GetEnabledValueScopes()
+                                .Select(s => (PropertyValueScope)s.SlotId) ?? [];
+        var allScopes = Enum.GetValues<PropertyValueScope>()
+            .Concat(dynamicScopes)
+            .Distinct()
+            .ToArray();
+
+        var ordered = configuredPriority?.Distinct().ToList() is { Count: > 0 } configured
+            ? configured
+            : allScopes.ToList();
 
         foreach (var scope in allScopes)
         {
@@ -123,10 +133,37 @@ public class PropertyValueScopeResolver(IBOptions<ResourceOptions> resourceOptio
         return ordered;
     }
 
-    // Explicit orders are closed at every level. A profile and legacy resource prefixes
-    // can still add higher-priority scopes. Mirrors buildEffectiveScopePriority.
+    private static IReadOnlyList<PropertyValueScope> FilterDisabledInstanceScopes(
+        IReadOnlyList<PropertyValueScope> chain,
+        IProviderSlotRegistry? slotRegistry)
+    {
+        if (slotRegistry == null || slotRegistry.GetAllSlots(ProviderSlotKind.PropertyValueScope).Count == 0)
+        {
+            return chain;
+        }
+
+        List<PropertyValueScope>? filtered = null;
+        for (var i = 0; i < chain.Count; i++)
+        {
+            var scope = chain[i];
+            var isEnabled = scope == PropertyValueScope.Manual ||
+                            slotRegistry.ResolveBySlotId(ProviderSlotKind.PropertyValueScope, (int)scope).IsEnabled;
+            if (!isEnabled)
+            {
+                filtered ??= chain.Take(i).ToList();
+            }
+            else
+            {
+                filtered?.Add(scope);
+            }
+        }
+
+        return filtered ?? chain;
+    }
+
     internal static IReadOnlyList<PropertyValueScope> BuildEffectiveScopePriority(
-        IReadOnlyList<PropertyValueScope> globalPriority, PropertyValueScopePreference? preference,
+        IReadOnlyList<PropertyValueScope> globalPriority,
+        PropertyValueScopePreference? preference,
         PropertyValueScope[]? profilePriority)
     {
         var priorities = preference?.Priorities;

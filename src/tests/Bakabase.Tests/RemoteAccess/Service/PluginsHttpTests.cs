@@ -1,12 +1,20 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Bakabase.Abstractions.Components.Tasks;
+using Bakabase.Abstractions.Models.Db;
+using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
+using Bakabase.Abstractions.Services;
 using Bakabase.InsideWorld.Business;
+using Bakabase.InsideWorld.Business.Components.PluginHost;
+using Bakabase.Modules.PluginHost.Abstractions.Models;
 using Bakabase.Modules.PluginHost.Abstractions.Services;
 using Bakabase.Modules.PluginHost.Registry;
 using Bakabase.Modules.PluginHost.Services;
@@ -25,17 +33,100 @@ namespace Bakabase.Tests.RemoteAccess.Service;
 public sealed class PluginsHttpTests
 {
     [TestMethod]
-    public async Task Production_di_container_resolves_and_initializes_plugin_host_and_slot_registry()
+    public async Task Production_di_container_resolves_plugin_host_slots_holdings_scopes_and_legacy_importer()
     {
         var sp = await TestServiceBuilder.BuildServiceProvider();
         var host = sp.GetRequiredService<IPluginHostService>();
         var slots = sp.GetRequiredService<IProviderSlotRegistry>();
+        var holdings = sp.GetRequiredService<IPlatformHoldingService>();
+        var importer = sp.GetRequiredService<LegacyPlatformHoldingImporter>();
+        var scopeResolver = sp.GetRequiredService<IPropertyValueScopeResolver>();
+
         await host.InitializeAsync();
-        Assert.IsTrue(slots.GetAllSlots().Count >= 5);
+        Assert.IsTrue(slots.GetAllSlots().Count >= 18);
+
+        // 1. Dynamic custom PropertyValueScope integrates with PropertyValueScopeResolver & instance scope disable filters.
+        var customScope = await slots.CreateCustomValueScopeAsync("Curated Layer");
+        await slots.SetSlotEnabledAsync(Bakabase.Plugin.Abstractions.Slots.ProviderSlotKind.PropertyValueScope,
+            (int)PropertyValueScope.Kodi, enabled: false);
+
+        var resource = new Resource
+        {
+            Id = 1,
+            Properties = new Dictionary<int, Dictionary<int, Resource.Property>>
+            {
+                [(int)PropertyPool.Reserved] = new()
+                {
+                    [(int)ReservedProperty.Introduction] = new Resource.Property(
+                        "Introduction",
+                        PropertyType.SingleLineText,
+                        [
+                            new Resource.Property.PropertyValue((int)PropertyValueScope.Kodi, "from-disabled-kodi", "from-disabled-kodi", "from-disabled-kodi"),
+                            new Resource.Property.PropertyValue(customScope.SlotId, "from-custom-scope", "from-custom-scope", "from-custom-scope")
+                        ],
+                        Visible: true)
+                }
+            }
+        };
+
+        var priority = scopeResolver.GetPriority(resource, PropertyPool.Reserved, (int)ReservedProperty.Introduction);
+        Assert.IsFalse(priority.Contains(PropertyValueScope.Kodi));
+        Assert.IsTrue(priority.Contains((PropertyValueScope)customScope.SlotId));
+        var resolved = scopeResolver.Resolve(resource, PropertyPool.Reserved, (int)ReservedProperty.Introduction);
+        Assert.IsNotNull(resolved);
+        Assert.AreEqual("from-custom-scope", resolved.BizValue);
+
+        // 2. LegacyPlatformHoldingImporter projects SteamApps, DLsiteWorks (without DrmKey!), and ExHentaiGalleries idempotently.
+        await using (var scope = sp.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BakabaseDbContext>();
+            db.SteamApps.Add(new SteamAppDbModel
+            {
+                AppId = 620,
+                Name = "Portal 2",
+                Account = "gabe",
+                IsInstalled = true,
+                InstallPath = "/games/Portal 2",
+                PlaytimeForever = 480
+            });
+            db.DLsiteWorks.Add(new DLsiteWorkDbModel
+            {
+                WorkId = "RJ000001",
+                Title = "Sample Audio Drama",
+                Circle = "Studio Sample",
+                WorkType = "SOU",
+                DrmKey = "SUPER_SECRET_DRM_KEY_DO_NOT_COPY",
+                IsPurchased = true,
+                IsDownloaded = false
+            });
+            db.ExHentaiGalleries.Add(new ExHentaiGalleryDbModel
+            {
+                GalleryId = 999999,
+                GalleryToken = "abcdef1234",
+                Title = "Sample Artbook",
+                Category = "Non-H",
+                IsDownloaded = true,
+                LocalPath = "/archive/999999"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var importedFirst = await importer.ImportMissingHoldingsAsync();
+        Assert.AreEqual(3, importedFirst);
+        var importedSecond = await importer.ImportMissingHoldingsAsync();
+        Assert.AreEqual(0, importedSecond);
+
+        var allHoldings = await holdings.SearchAsync(new PlatformHoldingSearchRequest { ShowHidden = true, PageSize = 50 });
+        Assert.AreEqual(3, allHoldings.TotalCount);
+
+        var rjHolding = allHoldings.Items.Single(h => h.SourceKey == "RJ000001");
+        Assert.IsNotNull(rjHolding.AttributesJson);
+        Assert.IsFalse(rjHolding.AttributesJson.Contains("SUPER_SECRET_DRM_KEY_DO_NOT_COPY", StringComparison.Ordinal));
+        Assert.IsFalse(rjHolding.AttributesJson.Contains("drmKey", StringComparison.OrdinalIgnoreCase));
     }
 
     [TestMethod]
-    public async Task Remote_descriptor_reads_are_allowed_while_unpaired_management_routes_are_forbidden()
+    public async Task Remote_descriptor_scope_and_holding_reads_are_allowed_while_unpaired_mutations_are_forbidden()
     {
         var tempPath = Path.Combine(Path.GetTempPath(), $"BakabasePluginsHttp_{Guid.NewGuid():N}");
         Directory.CreateDirectory(tempPath);
@@ -54,18 +145,32 @@ public sealed class PluginsHttpTests
             var registry = new ProviderSlotRegistry<BakabaseDbContext>(dbFactory);
             var pluginHost = new PluginHostService(layout, registry, new OfflineHttpFactory(), NullLoggerFactory.Instance);
             await pluginHost.InitializeAsync();
+            var holdingService = new PlatformHoldingService<BakabaseDbContext>(dbFactory, registry, pluginHost);
+            var stubBtm = (BTaskManager)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(BTaskManager));
 
             await using var host = await ServiceGateHost.StartAsync(
-                [typeof(PluginsController)],
+                [typeof(PluginsController), typeof(PlatformHoldingsController)],
                 services =>
                 {
+                    services.AddScoped(_ => dbFactory.CreateDbContext());
                     services.AddSingleton<IProviderSlotRegistry>(registry);
                     services.AddSingleton<IPluginHostService>(pluginHost);
+                    services.AddSingleton<IPlatformHoldingService>(holdingService);
+                    services.AddSingleton<LegacyPlatformHoldingImporter>();
+                    services.AddSingleton(stubBtm);
                 });
 
             host.Remote.Mode = RemoteAccessMode.Enabled;
 
-            foreach (var readablePath in new[] { "/plugins/descriptors", "/plugins/slots" })
+            foreach (var readablePath in new[]
+                     {
+                         "/plugins/descriptors",
+                         "/plugins/slots",
+                         "/plugins/scopes",
+                         "/platform-holdings",
+                         "/platform-holdings/1",
+                         "/platform-holdings/sources/2/by-key?sourceKey=620"
+                     })
             {
                 using var req = host.Request(HttpMethod.Get, readablePath);
                 req.Headers.Add(ServiceGateHost.RemoteIpHeader, "192.168.3.100");
@@ -78,12 +183,22 @@ public sealed class PluginsHttpTests
                          (HttpMethod.Get, "/plugins"),
                          (HttpMethod.Get, "/plugins/feeds"),
                          (HttpMethod.Post, "/plugins/community.archive/actions/ping"),
-                         (HttpMethod.Post, "/plugins/slots/rebind")
+                         (HttpMethod.Post, "/plugins/slots/rebind"),
+                         (HttpMethod.Post, "/plugins/scopes"),
+                         (HttpMethod.Put, "/plugins/scopes/1005/enabled"),
+                         (HttpMethod.Put, "/plugins/scopes/10000"),
+                         (HttpMethod.Delete, "/plugins/scopes/10000"),
+                         (HttpMethod.Put, "/platform-holdings/1/hidden"),
+                         (HttpMethod.Put, "/platform-holdings/1/resource"),
+                         (HttpMethod.Delete, "/platform-holdings/1"),
+                         (HttpMethod.Post, "/platform-holdings/sources/2/sync"),
+                         (HttpMethod.Post, "/platform-holdings/1/actions/launch"),
+                         (HttpMethod.Post, "/platform-holdings/import-legacy")
                      })
             {
                 using var req = host.Request(method, adminPath);
                 req.Headers.Add(ServiceGateHost.RemoteIpHeader, "192.168.3.100");
-                if (method == HttpMethod.Post)
+                if (method == HttpMethod.Post || method == HttpMethod.Put)
                 {
                     req.Content = new StringContent("{}", Encoding.UTF8, "application/json");
                 }

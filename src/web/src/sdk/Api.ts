@@ -7185,6 +7185,33 @@ export interface BakabaseModulesPlayerAbstractionsModelsInputPlaylistBatchPlayIn
   playerKey: string;
 }
 
+export interface BakabaseModulesPluginHostAbstractionsModelsPlatformHoldingViewModel {
+  /** @format int32 */
+  id: number;
+  /** @format int32 */
+  sourceSlotId: number;
+  pluginId?: string;
+  sourceDisplayName: string;
+  sourceKey: string;
+  account?: string;
+  title?: string;
+  subtitle?: string;
+  category?: string;
+  coverUrl?: string;
+  isLocalAvailable: boolean;
+  localPath?: string;
+  /** @format int32 */
+  resourceId?: number;
+  isHidden: boolean;
+  /** @format date-time */
+  acquiredAtUtc?: string;
+  attributesJson?: string;
+  /** @format date-time */
+  createdAt: string;
+  /** @format date-time */
+  updatedAt: string;
+}
+
 export interface BakabaseModulesPluginHostAbstractionsModelsPluginFeedIndex {
   /** @format int32 */
   schemaVersion: number;
@@ -7238,6 +7265,7 @@ export interface BakabaseModulesPluginHostAbstractionsModelsPluginStatusSummary 
   apiVersion: string;
   /** [1: DotNetAssembly, 2: JavaScriptRule] */
   runtimeKind: BakabasePluginAbstractionsPluginRuntimeKind;
+  isBuiltIn: boolean;
   /** [1: Loaded, 2: Disabled, 3: Failed, 4: StagedForInstall, 5: StagedForUninstall] */
   state: BakabaseModulesPluginHostAbstractionsModelsPluginLoadState;
   enabled: boolean;
@@ -7245,7 +7273,7 @@ export interface BakabaseModulesPluginHostAbstractionsModelsPluginStatusSummary 
   hasPinnedPublicKey: boolean;
   hasIcon: boolean;
   errorMessage?: string;
-  /** [0: None, 1: AuthHttp, 2: Enhancer, 4: PlatformHoldings, 8: Downloader, 16: Subscription, 32: PostParser, 64: Userscript, 128: Actions] */
+  /** [0: None, 1: AuthHttp, 2: Enhancer, 4: PlatformHoldings, 8: Downloader, 16: Subscription, 32: PostParser, 64: Userscript, 128: Actions, 256: IdentityLookup, 512: Workflow] */
   capabilities: BakabasePluginAbstractionsPluginCapabilityFlags;
   slotBindings: BakabaseModulesPluginHostAbstractionsModelsPluginSlotBindingSummary[];
 }
@@ -7265,7 +7293,8 @@ export interface BakabaseModulesPluginHostAbstractionsModelsPluginUiDescriptor {
   version: string;
   /** [1: DotNetAssembly, 2: JavaScriptRule] */
   runtimeKind: BakabasePluginAbstractionsPluginRuntimeKind;
-  /** [0: None, 1: AuthHttp, 2: Enhancer, 4: PlatformHoldings, 8: Downloader, 16: Subscription, 32: PostParser, 64: Userscript, 128: Actions] */
+  isBuiltIn: boolean;
+  /** [0: None, 1: AuthHttp, 2: Enhancer, 4: PlatformHoldings, 8: Downloader, 16: Subscription, 32: PostParser, 64: Userscript, 128: Actions, 256: IdentityLookup, 512: Workflow] */
   capabilities: BakabasePluginAbstractionsPluginCapabilityFlags;
   hasIcon: boolean;
   supportsProxy: boolean;
@@ -7276,6 +7305,8 @@ export interface BakabaseModulesPluginHostAbstractionsModelsPluginUiDescriptor {
   holdingTableSchema?: BakabasePluginAbstractionsSchemaPluginHoldingTableSchema;
   downloaderTaskTypes: BakabasePluginAbstractionsPluginDownloaderTaskTypeDescriptor[];
   subscriptions: BakabaseModulesPluginHostAbstractionsModelsPluginSubscriptionDescriptorSummary[];
+  workflowItemTypes: BakabasePluginAbstractionsPluginWorkflowItemTypeDescriptor[];
+  workflowActivities: BakabasePluginAbstractionsPluginWorkflowActivityDescriptor[];
   slotBindings: BakabaseModulesPluginHostAbstractionsModelsPluginSlotBindingSummary[];
 }
 
@@ -7291,6 +7322,8 @@ export interface BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry {
   isLegacySlot: boolean;
   isActive: boolean;
   isUnboundLegacy: boolean;
+  isEnabled: boolean;
+  isUserCustom: boolean;
 }
 
 export interface BakabaseModulesPostParserModelsDomainPostAvailabilityAssessment {
@@ -8594,7 +8627,7 @@ export interface BakabaseModulesWorkflowArtifactsFileProcessingStep {
 }
 
 /**
- * [0: None, 1: AuthHttp, 2: Enhancer, 4: PlatformHoldings, 8: Downloader, 16: Subscription, 32: PostParser, 64: Userscript, 128: Actions]
+ * [0: None, 1: AuthHttp, 2: Enhancer, 4: PlatformHoldings, 8: Downloader, 16: Subscription, 32: PostParser, 64: Userscript, 128: Actions, 256: IdentityLookup, 512: Workflow]
  * @format int32
  */
 export type BakabasePluginAbstractionsPluginCapabilityFlags =
@@ -8606,7 +8639,9 @@ export type BakabasePluginAbstractionsPluginCapabilityFlags =
   | 16
   | 32
   | 64
-  | 128;
+  | 128
+  | 256
+  | 512;
 
 export interface BakabasePluginAbstractionsPluginDownloaderTaskTypeDescriptor {
   kind: string;
@@ -8626,6 +8661,21 @@ export interface BakabasePluginAbstractionsPluginEnhancerTargetDescriptor {
  * @format int32
  */
 export type BakabasePluginAbstractionsPluginRuntimeKind = 1 | 2;
+
+export interface BakabasePluginAbstractionsPluginWorkflowActivityDescriptor {
+  activityId: string;
+  label: string;
+  inputTypeId?: string;
+  outputTypeId?: string;
+  configSchema?: BakabasePluginAbstractionsSchemaPluginFormSchema;
+  description?: string;
+}
+
+export interface BakabasePluginAbstractionsPluginWorkflowItemTypeDescriptor {
+  typeId: string;
+  label: string;
+  jsonSchema?: string;
+}
 
 export interface BakabasePluginAbstractionsSchemaPluginFieldVisibilityRule {
   field: string;
@@ -12090,12 +12140,26 @@ export interface BakabaseServiceModelsInputIdBasedDataSortInputModel {
   ids: number[];
 }
 
+export interface BakabaseServiceModelsInputPlatformHoldingBindResourceInputModel {
+  /** @format int32 */
+  resourceId?: number;
+  localPath?: string;
+}
+
+export interface BakabaseServiceModelsInputPlatformHoldingSetHiddenInputModel {
+  isHidden: boolean;
+}
+
 export interface BakabaseServiceModelsInputPluginActionInvokeInputModel {
   payload?: any;
 }
 
 export interface BakabaseServiceModelsInputPluginActionInvokeResponseViewModel {
   result?: any;
+}
+
+export interface BakabaseServiceModelsInputPluginCustomScopeInputModel {
+  displayName: string;
 }
 
 export interface BakabaseServiceModelsInputPluginFeedAddInputModel {
@@ -12117,6 +12181,10 @@ export interface BakabaseServiceModelsInputPluginRebindLegacySlotInputModel {
 }
 
 export interface BakabaseServiceModelsInputPluginSetEnabledInputModel {
+  enabled: boolean;
+}
+
+export interface BakabaseServiceModelsInputPluginSlotSetEnabledInputModel {
   enabled: boolean;
 }
 
@@ -14400,6 +14468,19 @@ export interface BootstrapModelsResponseModelsSearchResponse1BakabaseModulesNoti
   pageSize: number;
 }
 
+export interface BootstrapModelsResponseModelsSearchResponse1BakabaseModulesPluginHostAbstractionsModelsPlatformHoldingViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPluginHostAbstractionsModelsPlatformHoldingViewModel[];
+  /** @format int32 */
+  totalCount: number;
+  /** @format int32 */
+  pageIndex: number;
+  /** @format int32 */
+  pageSize: number;
+}
+
 export interface BootstrapModelsResponseModelsSearchResponse1BakabaseModulesWorkflowAbstractionsModelsViewWorkflowRunViewModel {
   /** @format int32 */
   code: number;
@@ -15474,6 +15555,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesP
   code: number;
   message?: string;
   data?: BakabaseModulesPlayerAbstractionsModelsDomainDevicePlaybackPreferences;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPlatformHoldingViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPluginHostAbstractionsModelsPlatformHoldingViewModel;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPluginFeedIndex {
@@ -41809,6 +41897,260 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
         ...params,
       }),
   };
+  platformHoldings = {
+    /**
+     * No description
+     *
+     * @tags PlatformHoldings
+     * @name SearchPlatformHoldings
+     * @request GET:/platform-holdings
+     */
+    searchPlatformHoldings: (
+      query?: {
+        /** @format int32 */
+        sourceSlotId?: number;
+        pluginId?: string;
+        keyword?: string;
+        /** @default false */
+        showHidden?: boolean;
+        localOnly?: boolean;
+        /**
+         * @format int32
+         * @default 1
+         */
+        pageIndex?: number;
+        /**
+         * @format int32
+         * @default 20
+         */
+        pageSize?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSearchResponse1BakabaseModulesPluginHostAbstractionsModelsPlatformHoldingViewModel,
+        any
+      >({
+        path: `/platform-holdings`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for searchPlatformHoldings
+     * @name searchPlatformHoldingsUrl
+     */
+    searchPlatformHoldingsUrl: (query?: {
+        /** @format int32 */
+        sourceSlotId?: number;
+        pluginId?: string;
+        keyword?: string;
+        /** @default false */
+        showHidden?: boolean;
+        localOnly?: boolean;
+        /**
+         * @format int32
+         * @default 1
+         */
+        pageIndex?: number;
+        /**
+         * @format int32
+         * @default 20
+         */
+        pageSize?: number;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/platform-holdings`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags PlatformHoldings
+     * @name GetPlatformHoldingById
+     * @request GET:/platform-holdings/{id}
+     */
+    getPlatformHoldingById: (id: number, params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPlatformHoldingViewModel,
+        any
+      >({
+        path: `/platform-holdings/${id}`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags PlatformHoldings
+     * @name DeletePlatformHolding
+     * @request DELETE:/platform-holdings/{id}
+     */
+    deletePlatformHolding: (id: number, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/platform-holdings/${id}`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags PlatformHoldings
+     * @name GetPlatformHoldingBySourceKey
+     * @request GET:/platform-holdings/sources/{sourceSlotId}/by-key
+     */
+    getPlatformHoldingBySourceKey: (
+      sourceSlotId: number,
+      query?: {
+        sourceKey?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPlatformHoldingViewModel,
+        any
+      >({
+        path: `/platform-holdings/sources/${sourceSlotId}/by-key`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags PlatformHoldings
+     * @name SetPlatformHoldingHidden
+     * @request PUT:/platform-holdings/{id}/hidden
+     */
+    setPlatformHoldingHidden: (
+      id: number,
+      data: BakabaseServiceModelsInputPlatformHoldingSetHiddenInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPlatformHoldingViewModel,
+        any
+      >({
+        path: `/platform-holdings/${id}/hidden`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags PlatformHoldings
+     * @name BindPlatformHoldingResource
+     * @request PUT:/platform-holdings/{id}/resource
+     */
+    bindPlatformHoldingResource: (
+      id: number,
+      data: BakabaseServiceModelsInputPlatformHoldingBindResourceInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPlatformHoldingViewModel,
+        any
+      >({
+        path: `/platform-holdings/${id}/resource`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags PlatformHoldings
+     * @name SyncPlatformHoldings
+     * @request POST:/platform-holdings/sources/{sourceSlotId}/sync
+     */
+    syncPlatformHoldings: (sourceSlotId: number, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/platform-holdings/sources/${sourceSlotId}/sync`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags PlatformHoldings
+     * @name InvokePlatformHoldingAction
+     * @request POST:/platform-holdings/{id}/actions/{actionId}
+     */
+    invokePlatformHoldingAction: (
+      id: number,
+      actionId: string,
+      data: BakabaseServiceModelsInputPluginActionInvokeInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsInputPluginActionInvokeResponseViewModel,
+        any
+      >({
+        path: `/platform-holdings/${id}/actions/${actionId}`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags PlatformHoldings
+     * @name ImportLegacyPlatformHoldings
+     * @request POST:/platform-holdings/import-legacy
+     */
+    importLegacyPlatformHoldings: (params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsSingletonResponse1SystemInt32, any>({
+        path: `/platform-holdings/import-legacy`,
+        method: "POST",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for importLegacyPlatformHoldings
+     * @name importLegacyPlatformHoldingsUrl
+     */
+    importLegacyPlatformHoldingsUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/platform-holdings/import-legacy`;
+
+      return baseUrl + path;
+    },
+  };
   player = {
     /**
      * No description
@@ -42641,6 +42983,132 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 
       return baseUrl + path;
     },
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name GetInstanceValueScopes
+     * @request GET:/plugins/scopes
+     */
+    getInstanceValueScopes: (params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsListResponse1BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry,
+        any
+      >({
+        path: `/plugins/scopes`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getInstanceValueScopes
+     * @name getInstanceValueScopesUrl
+     */
+    getInstanceValueScopesUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/plugins/scopes`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name CreateCustomValueScope
+     * @request POST:/plugins/scopes
+     */
+    createCustomValueScope: (
+      data: BakabaseServiceModelsInputPluginCustomScopeInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry,
+        any
+      >({
+        path: `/plugins/scopes`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for createCustomValueScope
+     * @name createCustomValueScopeUrl
+     */
+    createCustomValueScopeUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/plugins/scopes`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name SetInstanceValueScopeEnabled
+     * @request PUT:/plugins/scopes/{slotId}/enabled
+     */
+    setInstanceValueScopeEnabled: (
+      slotId: number,
+      data: BakabaseServiceModelsInputPluginSlotSetEnabledInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry,
+        any
+      >({
+        path: `/plugins/scopes/${slotId}/enabled`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name RenameCustomValueScope
+     * @request PUT:/plugins/scopes/{slotId}
+     */
+    renameCustomValueScope: (
+      slotId: number,
+      data: BakabaseServiceModelsInputPluginCustomScopeInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry,
+        any
+      >({
+        path: `/plugins/scopes/${slotId}`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name DeleteCustomValueScope
+     * @request DELETE:/plugins/scopes/{slotId}
+     */
+    deleteCustomValueScope: (slotId: number, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/plugins/scopes/${slotId}`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
 
     /**
      * No description

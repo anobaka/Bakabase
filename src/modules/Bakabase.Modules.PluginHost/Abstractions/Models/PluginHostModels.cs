@@ -24,7 +24,9 @@ public sealed record ProviderSlotEntry(
     bool IsBuiltin,
     bool IsLegacySlot,
     bool IsActive,
-    bool IsUnboundLegacy);
+    bool IsUnboundLegacy,
+    bool IsEnabled = true,
+    bool IsUserCustom = false);
 
 public sealed record PluginSlotBindingSummary(
     ProviderSlotKind Kind,
@@ -45,6 +47,7 @@ public sealed record PluginUiDescriptor
     public string? Description { get; init; }
     public string Version { get; init; } = string.Empty;
     public PluginRuntimeKind RuntimeKind { get; init; }
+    public bool IsBuiltIn { get; init; }
     public PluginCapabilityFlags Capabilities { get; init; }
     public bool HasIcon { get; init; }
     public bool SupportsProxy { get; init; }
@@ -55,6 +58,8 @@ public sealed record PluginUiDescriptor
     public PluginHoldingTableSchema? HoldingTableSchema { get; init; }
     public IReadOnlyList<PluginDownloaderTaskTypeDescriptor> DownloaderTaskTypes { get; init; } = [];
     public IReadOnlyList<PluginSubscriptionDescriptorSummary> Subscriptions { get; init; } = [];
+    public IReadOnlyList<PluginWorkflowItemTypeDescriptor> WorkflowItemTypes { get; init; } = [];
+    public IReadOnlyList<PluginWorkflowActivityDescriptor> WorkflowActivities { get; init; } = [];
     public IReadOnlyList<PluginSlotBindingSummary> SlotBindings { get; init; } = [];
 }
 
@@ -69,6 +74,7 @@ public sealed record PluginStatusSummary
     public string? StagedVersion { get; init; }
     public string ApiVersion { get; init; } = string.Empty;
     public PluginRuntimeKind RuntimeKind { get; init; }
+    public bool IsBuiltIn { get; init; }
     public PluginLoadState State { get; init; }
     public bool Enabled { get; init; }
     public bool PendingRestart { get; init; }
@@ -78,6 +84,45 @@ public sealed record PluginStatusSummary
     public PluginCapabilityFlags Capabilities { get; init; }
     public IReadOnlyList<PluginSlotBindingSummary> SlotBindings { get; init; } = [];
 }
+
+public sealed record PlatformHoldingSearchRequest
+{
+    public int? SourceSlotId { get; init; }
+    public string? PluginId { get; init; }
+    public string? Keyword { get; init; }
+    public bool ShowHidden { get; init; }
+    public bool? LocalOnly { get; init; }
+    public int PageIndex { get; init; } = 1;
+    public int PageSize { get; init; } = 20;
+}
+
+public sealed record PlatformHoldingViewModel
+{
+    public int Id { get; init; }
+    public int SourceSlotId { get; init; }
+    public string? PluginId { get; init; }
+    public string SourceDisplayName { get; init; } = string.Empty;
+    public string SourceKey { get; init; } = string.Empty;
+    public string? Account { get; init; }
+    public string? Title { get; init; }
+    public string? Subtitle { get; init; }
+    public string? Category { get; init; }
+    public string? CoverUrl { get; init; }
+    public bool IsLocalAvailable { get; init; }
+    public string? LocalPath { get; init; }
+    public int? ResourceId { get; init; }
+    public bool IsHidden { get; init; }
+    public DateTime? AcquiredAtUtc { get; init; }
+    public string? AttributesJson { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime UpdatedAt { get; init; }
+}
+
+public sealed record PlatformHoldingSearchResult(
+    IReadOnlyList<PlatformHoldingViewModel> Items,
+    int TotalCount,
+    int PageIndex,
+    int PageSize);
 
 public sealed record PluginFeedSource
 {

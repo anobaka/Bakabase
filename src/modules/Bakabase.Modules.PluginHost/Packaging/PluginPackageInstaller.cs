@@ -50,7 +50,7 @@ public sealed class PluginPackageInstaller
         return manifest;
     }
 
-    public static void ValidateManifest(PluginManifest manifest)
+    public static void ValidateManifest(PluginManifest manifest, bool requireEntryFile = true)
     {
         ArgumentNullException.ThrowIfNull(manifest);
 
@@ -76,22 +76,25 @@ public sealed class PluginPackageInstaller
                 $"Plugin apiVersion '{manifest.ApiVersion}' is incompatible with host contract '{PluginContractVersion.Current}'.");
         }
 
-        if (string.IsNullOrWhiteSpace(manifest.EntryFile))
+        if (requireEntryFile || !string.IsNullOrWhiteSpace(manifest.EntryFile))
         {
-            throw new InvalidDataException("Plugin 'entryFile' is required.");
-        }
+            if (string.IsNullOrWhiteSpace(manifest.EntryFile))
+            {
+                throw new InvalidDataException("Plugin 'entryFile' is required.");
+            }
 
-        if (manifest.RuntimeKind == PluginRuntimeKind.DotNetAssembly &&
-            !manifest.EntryFile.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidDataException("DotNetAssembly plugins must declare a '.dll' entryFile.");
-        }
+            if (manifest.RuntimeKind == PluginRuntimeKind.DotNetAssembly &&
+                !manifest.EntryFile.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException("DotNetAssembly plugins must declare a '.dll' entryFile.");
+            }
 
-        if (manifest.RuntimeKind == PluginRuntimeKind.JavaScriptRule &&
-            !manifest.EntryFile.EndsWith(".js", StringComparison.OrdinalIgnoreCase) &&
-            !manifest.EntryFile.EndsWith(".mjs", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidDataException("JavaScriptRule plugins must declare a '.js' or '.mjs' entryFile.");
+            if (manifest.RuntimeKind == PluginRuntimeKind.JavaScriptRule &&
+                !manifest.EntryFile.EndsWith(".js", StringComparison.OrdinalIgnoreCase) &&
+                !manifest.EntryFile.EndsWith(".mjs", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException("JavaScriptRule plugins must declare a '.js' or '.mjs' entryFile.");
+            }
         }
 
         if (manifest.LegacyBindings != null)

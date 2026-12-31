@@ -44,6 +44,110 @@ public sealed class PluginsController(
         new(slotRegistry.GetAllSlots(kind));
 
     /// <summary>
+    /// Lists all <see cref="ProviderSlotKind.PropertyValueScope"/> layers (built-in, plugin-owned,
+    /// historical unbound, and user-created custom manual layers) with their instance-level enabled state.
+    /// </summary>
+    [RemoteAccessible]
+    [HttpGet("scopes")]
+    [SwaggerOperation(OperationId = "GetInstanceValueScopes")]
+    public ListResponse<ProviderSlotEntry> GetValueScopes() =>
+        new(slotRegistry.GetAllSlots(ProviderSlotKind.PropertyValueScope));
+
+    /// <summary>
+    /// Enables or hides a <see cref="ProviderSlotKind.PropertyValueScope"/> layer on this Bakabase instance
+    /// without deleting any stored property values.
+    /// </summary>
+    [HttpPut("scopes/{slotId:int}/enabled")]
+    [SwaggerOperation(OperationId = "SetInstanceValueScopeEnabled")]
+    public async Task<SingletonResponse<ProviderSlotEntry>> SetValueScopeEnabled(
+        int slotId,
+        [FromBody] PluginSlotSetEnabledInputModel input,
+        CancellationToken ct)
+    {
+        try
+        {
+            var entry = await slotRegistry.SetSlotEnabledAsync(
+                ProviderSlotKind.PropertyValueScope, slotId, input.Enabled, ct);
+            return new SingletonResponse<ProviderSlotEntry>(entry);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return SingletonResponseBuilder<ProviderSlotEntry>.Build(ResponseCode.NotFound, ex.Message);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            return SingletonResponseBuilder<ProviderSlotEntry>.BuildBadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Creates a new user-defined pure-data <see cref="ProviderSlotKind.PropertyValueScope"/> layer.
+    /// </summary>
+    [HttpPost("scopes")]
+    [SwaggerOperation(OperationId = "CreateCustomValueScope")]
+    public async Task<SingletonResponse<ProviderSlotEntry>> CreateCustomValueScope(
+        [FromBody] PluginCustomScopeInputModel input,
+        CancellationToken ct)
+    {
+        try
+        {
+            var entry = await slotRegistry.CreateCustomValueScopeAsync(input.DisplayName, ct);
+            return new SingletonResponse<ProviderSlotEntry>(entry);
+        }
+        catch (ArgumentException ex)
+        {
+            return SingletonResponseBuilder<ProviderSlotEntry>.BuildBadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Renames a user-created custom <see cref="ProviderSlotKind.PropertyValueScope"/> layer.
+    /// </summary>
+    [HttpPut("scopes/{slotId:int}")]
+    [SwaggerOperation(OperationId = "RenameCustomValueScope")]
+    public async Task<SingletonResponse<ProviderSlotEntry>> RenameCustomValueScope(
+        int slotId,
+        [FromBody] PluginCustomScopeInputModel input,
+        CancellationToken ct)
+    {
+        try
+        {
+            var entry = await slotRegistry.RenameCustomValueScopeAsync(slotId, input.DisplayName, ct);
+            return new SingletonResponse<ProviderSlotEntry>(entry);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return SingletonResponseBuilder<ProviderSlotEntry>.Build(ResponseCode.NotFound, ex.Message);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            return SingletonResponseBuilder<ProviderSlotEntry>.BuildBadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Deletes a user-created custom <see cref="ProviderSlotKind.PropertyValueScope"/> layer slot definition.
+    /// </summary>
+    [HttpDelete("scopes/{slotId:int}")]
+    [SwaggerOperation(OperationId = "DeleteCustomValueScope")]
+    public async Task<BaseResponse> DeleteCustomValueScope(int slotId, CancellationToken ct)
+    {
+        try
+        {
+            await slotRegistry.DeleteCustomValueScopeAsync(slotId, ct);
+            return BaseResponseBuilder.Ok;
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return BaseResponseBuilder.Build(ResponseCode.NotFound, ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BaseResponseBuilder.BuildBadRequest(ex.Message);
+        }
+    }
+
+    /// <summary>
     /// Serves a packaged static icon from an installed plugin directory.
     /// </summary>
     [RemoteAccessible]
@@ -131,7 +235,7 @@ public sealed class PluginsController(
         {
             return BaseResponseBuilder.Build(ResponseCode.NotFound, ex.Message);
         }
-        catch (ArgumentException ex)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             return BaseResponseBuilder.BuildBadRequest(ex.Message);
         }

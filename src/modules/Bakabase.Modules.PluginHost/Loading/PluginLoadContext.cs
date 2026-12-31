@@ -34,8 +34,6 @@ public sealed class PluginLoadContext : AssemblyLoadContext
             return null;
         }
 
-        // Shared contracts and runtime framework assemblies MUST resolve from Default so interface
-        // casts (e.g. instance is IBakabasePlugin) share the exact same Type pointer.
         if (IsSharedHostAssembly(simpleName))
         {
             return null;
@@ -102,11 +100,13 @@ public sealed class PluginLoadContext : AssemblyLoadContext
 internal sealed class PluginRegistrationContainer : IPluginRegistrationBuilder
 {
     public IPluginAuthHttpContributor? AuthHttp { get; private set; }
+    public IPluginIdentityLookupContributor? IdentityLookup { get; private set; }
     public IPluginEnhancerContributor? Enhancer { get; private set; }
     public IPluginPlatformContributor? Platform { get; private set; }
     public IPluginDownloaderContributor? Downloader { get; private set; }
     public List<IPluginSubscriptionContributor> Subscriptions { get; } = [];
     public List<IPluginPostParserContributor> PostParsers { get; } = [];
+    public IPluginWorkflowContributor? Workflow { get; private set; }
     public IPluginUserscriptContributor? Userscript { get; private set; }
     public IPluginActionHandler? ActionHandler { get; private set; }
 
@@ -114,6 +114,13 @@ internal sealed class PluginRegistrationContainer : IPluginRegistrationBuilder
     {
         ArgumentNullException.ThrowIfNull(contributor);
         AuthHttp = contributor;
+        return this;
+    }
+
+    public IPluginRegistrationBuilder AddIdentityLookup(IPluginIdentityLookupContributor contributor)
+    {
+        ArgumentNullException.ThrowIfNull(contributor);
+        IdentityLookup = contributor;
         return this;
     }
 
@@ -152,6 +159,13 @@ internal sealed class PluginRegistrationContainer : IPluginRegistrationBuilder
         return this;
     }
 
+    public IPluginRegistrationBuilder AddWorkflow(IPluginWorkflowContributor contributor)
+    {
+        ArgumentNullException.ThrowIfNull(contributor);
+        Workflow = contributor;
+        return this;
+    }
+
     public IPluginRegistrationBuilder AddUserscript(IPluginUserscriptContributor contributor)
     {
         ArgumentNullException.ThrowIfNull(contributor);
@@ -170,11 +184,13 @@ internal sealed class PluginRegistrationContainer : IPluginRegistrationBuilder
     {
         var flags = PluginCapabilityFlags.None;
         if (AuthHttp != null) flags |= PluginCapabilityFlags.AuthHttp;
+        if (IdentityLookup != null) flags |= PluginCapabilityFlags.IdentityLookup;
         if (Enhancer != null) flags |= PluginCapabilityFlags.Enhancer;
         if (Platform != null) flags |= PluginCapabilityFlags.PlatformHoldings;
         if (Downloader != null) flags |= PluginCapabilityFlags.Downloader;
         if (Subscriptions.Count > 0) flags |= PluginCapabilityFlags.Subscription;
         if (PostParsers.Count > 0) flags |= PluginCapabilityFlags.PostParser;
+        if (Workflow != null) flags |= PluginCapabilityFlags.Workflow;
         if (Userscript != null) flags |= PluginCapabilityFlags.Userscript;
         if (ActionHandler != null) flags |= PluginCapabilityFlags.Actions;
         return flags;
@@ -183,12 +199,39 @@ internal sealed class PluginRegistrationContainer : IPluginRegistrationBuilder
 
 public static class PluginLoader
 {
+    public static LoadedPluginInstance LoadBuiltInPlugin(
+        PluginManifest manifest,
+        PluginIdentity identity,
+        Func<IBakabasePlugin> factory,
+        string dataDirectory,
+        ILoggerFactory loggerFactory,
+        IPluginHostTools tools)
+    {
+        var logger = loggerFactory.CreateLogger($"Bakabase.PluginHost.{identity.Id}");
+        try
+        {
+            var pluginInstance = factory();
+            Directory.CreateDirectory(dataDirectory);
+            var hostContext = new PluginHostContext(identity.Id, AppContext.BaseDirectory, dataDirectory, loggerFactory, tools);
+            var builder = new PluginRegistrationContainer();
+            pluginInstance.Register(builder, hostContext);
+
+            return BuildLoadedInstance(manifest, identity, AppContext.BaseDirectory, isBuiltIn: true, builder);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to initialize built-in plugin {PluginId}", identity.Id);
+            return Failed(manifest, identity, AppContext.BaseDirectory, ex.Message, isBuiltIn: true);
+        }
+    }
+
     public static LoadedPluginInstance LoadInstalledPlugin(
         PluginManifest manifest,
         PluginIdentity identity,
         string installDirectory,
         string dataDirectory,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        IPluginHostTools tools)
     {
         var logger = loggerFactory.CreateLogger($"Bakabase.PluginHost.{identity.Id}");
         try
@@ -208,7 +251,6 @@ public static class PluginLoader
 
             if (manifest.RuntimeKind == PluginRuntimeKind.JavaScriptRule)
             {
-                // Phase 1 validates and registers JS rule packages; Phase 3 attaches JsScraperHost execution.
                 return new LoadedPluginInstance(
                     manifest,
                     identity,
@@ -227,25 +269,11 @@ public static class PluginLoader
             }
 
             Directory.CreateDirectory(dataDirectory);
-            var hostContext = new PluginHostContext(identity.Id, installDirectory, dataDirectory, loggerFactory);
+            var hostContext = new PluginHostContext(identity.Id, installDirectory, dataDirectory, loggerFactory, tools);
             var builder = new PluginRegistrationContainer();
             pluginInstance.Register(builder, hostContext);
 
-            return new LoadedPluginInstance(
-                manifest,
-                identity,
-                installDirectory,
-                PluginLoadState.Loaded,
-                builder.ComputeCapabilities(),
-                ErrorMessage: null,
-                AuthHttp: builder.AuthHttp,
-                Enhancer: builder.Enhancer,
-                Platform: builder.Platform,
-                Downloader: builder.Downloader,
-                Subscriptions: builder.Subscriptions,
-                PostParsers: builder.PostParsers,
-                Userscript: builder.Userscript,
-                ActionHandler: builder.ActionHandler);
+            return BuildLoadedInstance(manifest, identity, installDirectory, isBuiltIn: false, builder);
         }
         catch (Exception ex)
         {
@@ -253,6 +281,31 @@ public static class PluginLoader
             return Failed(manifest, identity, installDirectory, ex.Message);
         }
     }
+
+    private static LoadedPluginInstance BuildLoadedInstance(
+        PluginManifest manifest,
+        PluginIdentity identity,
+        string installDirectory,
+        bool isBuiltIn,
+        PluginRegistrationContainer builder) =>
+        new(
+            manifest,
+            identity,
+            installDirectory,
+            PluginLoadState.Loaded,
+            builder.ComputeCapabilities(),
+            IsBuiltIn: isBuiltIn,
+            ErrorMessage: null,
+            AuthHttp: builder.AuthHttp,
+            IdentityLookup: builder.IdentityLookup,
+            Enhancer: builder.Enhancer,
+            Platform: builder.Platform,
+            Downloader: builder.Downloader,
+            Subscriptions: builder.Subscriptions,
+            PostParsers: builder.PostParsers,
+            Workflow: builder.Workflow,
+            Userscript: builder.Userscript,
+            ActionHandler: builder.ActionHandler);
 
     private static Type ResolvePluginEntryType(Assembly assembly, string? explicitTypeName)
     {
@@ -309,6 +362,7 @@ public static class PluginLoader
         PluginManifest manifest,
         PluginIdentity identity,
         string installDirectory,
-        string error) =>
-        new(manifest, identity, installDirectory, PluginLoadState.Failed, PluginCapabilityFlags.None, error);
+        string error,
+        bool isBuiltIn = false) =>
+        new(manifest, identity, installDirectory, PluginLoadState.Failed, PluginCapabilityFlags.None, isBuiltIn, error);
 }

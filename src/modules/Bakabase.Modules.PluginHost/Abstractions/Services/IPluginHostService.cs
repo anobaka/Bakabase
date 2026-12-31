@@ -6,11 +6,22 @@ using Bakabase.Plugin.Abstractions.Slots;
 
 namespace Bakabase.Modules.PluginHost.Abstractions.Services;
 
+/// <summary>
+/// Registers an in-process <see cref="IBakabasePlugin"/> (such as <c>core.steam</c>, <c>core.tmdb</c>,
+/// or an in-tree plugin under <c>src/plugins/*</c>) so it runs through the exact same
+/// <see cref="IPluginHostService"/> and <see cref="IProviderSlotRegistry"/> pipeline as external <c>.bkp</c> packages.
+/// </summary>
+public sealed record BuiltInPluginDescriptor(
+    PluginManifest Manifest,
+    Func<IServiceProvider, IBakabasePlugin> Factory);
+
 public interface IProviderSlotRegistry
 {
     Task InitializeAsync(CancellationToken ct = default);
 
     IReadOnlyList<ProviderSlotEntry> GetAllSlots(ProviderSlotKind? kind = null);
+
+    IReadOnlyList<ProviderSlotEntry> GetEnabledValueScopes();
 
     ProviderSlotEntry ResolveBySlotId(ProviderSlotKind kind, int slotId);
 
@@ -19,10 +30,30 @@ public interface IProviderSlotRegistry
     Task<IReadOnlyList<ProviderSlotEntry>> EnsurePluginSlotsAsync(
         PluginManifest manifest,
         PluginCapabilityFlags capabilities,
+        bool isBuiltIn = false,
         CancellationToken ct = default);
 
     Task SetActivePluginsAsync(IReadOnlySet<string> activePluginIds,
         IReadOnlyDictionary<string, string>? latestDisplayNames = null,
+        CancellationToken ct = default);
+
+    Task<ProviderSlotEntry> SetSlotEnabledAsync(
+        ProviderSlotKind kind,
+        int slotId,
+        bool enabled,
+        CancellationToken ct = default);
+
+    Task<ProviderSlotEntry> CreateCustomValueScopeAsync(
+        string displayName,
+        CancellationToken ct = default);
+
+    Task<ProviderSlotEntry> RenameCustomValueScopeAsync(
+        int slotId,
+        string displayName,
+        CancellationToken ct = default);
+
+    Task DeleteCustomValueScopeAsync(
+        int slotId,
         CancellationToken ct = default);
 
     Task<ProviderSlotEntry> RebindLegacySlotAsync(
@@ -39,13 +70,16 @@ public sealed record LoadedPluginInstance(
     string InstallDirectory,
     PluginLoadState State,
     PluginCapabilityFlags Capabilities,
+    bool IsBuiltIn = false,
     string? ErrorMessage = null,
     IPluginAuthHttpContributor? AuthHttp = null,
+    IPluginIdentityLookupContributor? IdentityLookup = null,
     IPluginEnhancerContributor? Enhancer = null,
     IPluginPlatformContributor? Platform = null,
     IPluginDownloaderContributor? Downloader = null,
     IReadOnlyList<IPluginSubscriptionContributor>? Subscriptions = null,
     IReadOnlyList<IPluginPostParserContributor>? PostParsers = null,
+    IPluginWorkflowContributor? Workflow = null,
     IPluginUserscriptContributor? Userscript = null,
     IPluginActionHandler? ActionHandler = null);
 
@@ -82,4 +116,34 @@ public interface IPluginHostService
     Task<PluginFeedIndex> FetchFeedCatalogAsync(string feedId, CancellationToken ct = default);
 
     Task<PluginStatusSummary> InstallFromFeedAsync(string feedId, string pluginId, CancellationToken ct = default);
+}
+
+public interface IPlatformHoldingService
+{
+    Task<PlatformHoldingSearchResult> SearchAsync(PlatformHoldingSearchRequest request, CancellationToken ct = default);
+
+    Task<PlatformHoldingViewModel?> GetByIdAsync(int id, CancellationToken ct = default);
+
+    Task<PlatformHoldingViewModel?> GetBySourceKeyAsync(int sourceSlotId, string sourceKey, CancellationToken ct = default);
+
+    Task<int> UpsertBatchFromPluginAsync(
+        int sourceSlotId,
+        string? pluginId,
+        IReadOnlyList<PluginPlatformHoldingItem> items,
+        CancellationToken ct = default);
+
+    Task<int> SyncFromPluginAsync(
+        int sourceSlotId,
+        Func<int, int, Task>? onProgress = null,
+        CancellationToken ct = default);
+
+    Task<PlatformHoldingViewModel> SetHiddenAsync(int id, bool isHidden, CancellationToken ct = default);
+
+    Task<PlatformHoldingViewModel> BindResourceAsync(int id, int? resourceId, string? localPath = null,
+        CancellationToken ct = default);
+
+    Task DeleteAsync(int id, CancellationToken ct = default);
+
+    Task<JsonElement?> InvokeHoldingActionAsync(int id, string actionId, JsonElement? payload,
+        CancellationToken ct = default);
 }

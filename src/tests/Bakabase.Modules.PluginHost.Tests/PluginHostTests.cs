@@ -360,6 +360,258 @@ public sealed class PluginHostTests
             feedHost.InstallFromFeedAsync(feed.Id, "community.jsrule"));
     }
 
+    [TestMethod]
+    public async Task Instance_value_scope_toggles_protect_manual_and_manage_user_custom_scopes()
+    {
+        await using var dbFixture = await SqliteDbFixture.CreateAsync();
+        var registry = new ProviderSlotRegistry<BakabaseDbContext>(dbFixture.Factory);
+        await registry.InitializeAsync();
+
+        // Manual (0) can never be disabled.
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            registry.SetSlotEnabledAsync(ProviderSlotKind.PropertyValueScope, 0, enabled: false));
+
+        // Built-in non-manual scope (1005 Kodi) can be hidden on this instance and re-enabled.
+        var disabledBuiltin = await registry.SetSlotEnabledAsync(ProviderSlotKind.PropertyValueScope, 1005, enabled: false);
+        Assert.IsFalse(disabledBuiltin.IsEnabled);
+        Assert.IsFalse(disabledBuiltin.IsActive);
+        Assert.IsFalse(registry.GetEnabledValueScopes().Any(s => s.SlotId == 1005));
+
+        // Unbound historical slot (1001) can also have its instance visibility persisted without installing its plugin.
+        var hiddenLegacy = await registry.SetSlotEnabledAsync(ProviderSlotKind.PropertyValueScope, 1001, enabled: false);
+        Assert.IsFalse(hiddenLegacy.IsEnabled);
+        Assert.IsTrue(hiddenLegacy.IsUnboundLegacy);
+        Assert.IsFalse(registry.ResolveBySlotId(ProviderSlotKind.PropertyValueScope, 1001).IsEnabled);
+
+        // User-created custom value scopes allocate dynamic slot IDs >= 10000 and support rename + delete.
+        var custom1 = await registry.CreateCustomValueScopeAsync("Curated Notes");
+        var custom2 = await registry.CreateCustomValueScopeAsync("Translation Layer");
+        Assert.IsTrue(custom1.SlotId >= 10000);
+        Assert.AreEqual(custom1.SlotId + 1, custom2.SlotId);
+        Assert.IsTrue(custom1.IsUserCustom);
+        Assert.IsTrue(custom1.IsActive);
+        Assert.IsTrue(custom1.IsEnabled);
+        Assert.AreEqual($"user.scope-{custom1.SlotId}", custom1.PluginId);
+
+        var renamed = await registry.RenameCustomValueScopeAsync(custom1.SlotId, "Editorial Notes");
+        Assert.AreEqual("Editorial Notes", renamed.DisplayName);
+        Assert.AreEqual("Editorial Notes", renamed.EffectiveDisplayName);
+
+        // Built-in slots reject custom rename/delete operations.
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            registry.RenameCustomValueScopeAsync(1005, "Not Custom"));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            registry.DeleteCustomValueScopeAsync(1005));
+
+        await registry.DeleteCustomValueScopeAsync(custom2.SlotId);
+        Assert.IsFalse(registry.GetAllSlots(ProviderSlotKind.PropertyValueScope).Any(s => s.SlotId == custom2.SlotId));
+    }
+
+    [TestMethod]
+    public async Task BuiltIn_plugins_host_tools_nine_capabilities_and_platform_holdings_service_work_end_to_end()
+    {
+        using var tempDir = new TempAppDataDir();
+        await using var dbFixture = await SqliteDbFixture.CreateAsync();
+        var layout = new PluginDirectoryLayout(tempDir.Path);
+        var registry = new ProviderSlotRegistry<BakabaseDbContext>(dbFixture.Factory);
+
+        string? muxedOutput = null;
+        var toolsOptions = new PluginHostToolsOptions
+        {
+            MediaStreamMerger = (video, audio, output, _) =>
+            {
+                muxedOutput = $"{video}+{audio}->{output}";
+                return Task.CompletedTask;
+            }
+        };
+
+        var builtInSample = new FullSpectrumBuiltInPlugin();
+        var descriptor = new BuiltInPluginDescriptor(
+            new PluginManifest
+            {
+                Id = "core.sample-store",
+                Name = "Sample Store",
+                Version = "2.5.0"
+            },
+            _ => builtInSample);
+
+        using var host = new PluginHostService(
+            layout,
+            registry,
+            new StubHttpClientFactory(),
+            NullLoggerFactory.Instance,
+            [descriptor],
+            serviceProvider: null,
+            toolsOptions: toolsOptions);
+        await host.InitializeAsync();
+
+        // 1. Built-in plugin is loaded, protected from external .bkp overwrite and uninstall, and exposes all 9 capabilities.
+        var statuses = host.GetPluginStatuses();
+        var storeStatus = statuses.Single(s => s.Id == "core.sample-store");
+        Assert.IsTrue(storeStatus.IsBuiltIn);
+        Assert.AreEqual(PluginLoadState.Loaded, storeStatus.State);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            host.StageUninstallAsync("core.sample-store"));
+
+        using var hijackBkp = BuildJsRuleArchive("core.sample-store", "9.9.9");
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            host.StagePackageAsync(hijackBkp));
+
+        var ui = host.GetActiveUiDescriptors().Single(d => d.Id == "core.sample-store");
+        Assert.IsTrue(ui.IsBuiltIn);
+        Assert.IsNotNull(ui.HoldingTableSchema);
+        Assert.AreEqual(1, ui.WorkflowItemTypes.Count);
+        Assert.AreEqual(1, ui.WorkflowActivities.Count);
+
+        var loaded = host.TryGetLoadedPlugin("core.sample-store")!;
+        Assert.IsNotNull(loaded.IdentityLookup);
+        Assert.IsNotNull(loaded.Workflow);
+        Assert.IsNotNull(loaded.Platform);
+        var identityDetail = await loaded.IdentityLookup.LookupIdentityAsync("item-100");
+        Assert.AreEqual("Sample Title 100", identityDetail!.Title);
+
+        // Verify 4-way PluginFetchHandoff union factory contracts.
+        Assert.AreEqual(PluginFetchHandoffKind.LocalFiles,
+            (await loaded.Platform.FetchHoldingAsync("item-100", tempDir.Path)).Kind);
+        Assert.AreEqual(PluginFetchHandoffKind.TorrentMetadata,
+            (await loaded.Platform.FetchHoldingAsync("torrent-200", tempDir.Path)).Kind);
+        Assert.AreEqual(PluginFetchHandoffKind.SharedLinks,
+            (await loaded.Platform.FetchHoldingAsync("cloud-300", tempDir.Path)).Kind);
+        Assert.AreEqual(PluginFetchHandoffKind.Suspended,
+            (await loaded.Platform.FetchHoldingAsync("manual-400", tempDir.Path)).Kind);
+
+        // Verify IPluginHostTools temp directory sandboxing & stream muxing callback.
+        Assert.IsNotNull(builtInSample.CapturedTools);
+        var scratch = builtInSample.CapturedTools.AllocateTempDirectory("dash-job");
+        StringAssert.StartsWith(scratch, Path.GetFullPath(Path.Combine(tempDir.Path, "temp", "plugins", "core.sample-store")));
+        Assert.IsTrue(Directory.Exists(scratch));
+        await builtInSample.CapturedTools.MergeMediaStreamsAsync("v.m4s", "a.m4s", "out.mp4");
+        Assert.AreEqual("v.m4s+a.m4s->out.mp4", muxedOutput);
+
+        // 2. Unified PlatformHoldingService syncs, searches, preserves user state across re-sync, and runs holding actions.
+        var sourceSlot = registry.TryGetByPluginId(ProviderSlotKind.ResourceSource, "core.sample-store")!;
+        var holdingService = new PlatformHoldingService<BakabaseDbContext>(dbFixture.Factory, registry, host);
+
+        var syncedCount = await holdingService.SyncFromPluginAsync(sourceSlot.SlotId);
+        Assert.AreEqual(2, syncedCount);
+
+        var searchAll = await holdingService.SearchAsync(new PlatformHoldingSearchRequest { PluginId = "core.sample-store" });
+        Assert.AreEqual(2, searchAll.TotalCount);
+        var first = searchAll.Items.Single(i => i.SourceKey == "item-100");
+        Assert.AreEqual("/library/item-100", first.LocalPath);
+        Assert.IsTrue(first.IsLocalAvailable);
+
+        // Bind resource & hide holding, then re-sync: ResourceId and IsHidden must be preserved!
+        await holdingService.BindResourceAsync(first.Id, resourceId: 42);
+        await holdingService.SetHiddenAsync(first.Id, isHidden: true);
+
+        var visibleOnly = await holdingService.SearchAsync(new PlatformHoldingSearchRequest { SourceSlotId = sourceSlot.SlotId });
+        Assert.AreEqual(1, visibleOnly.TotalCount);
+
+        await holdingService.SyncFromPluginAsync(sourceSlot.SlotId);
+        var afterResync = await holdingService.GetBySourceKeyAsync(sourceSlot.SlotId, "item-100");
+        Assert.IsNotNull(afterResync);
+        Assert.AreEqual(42, afterResync.ResourceId);
+        Assert.IsTrue(afterResync.IsHidden);
+
+        // Execute holding action updates detected local path when plugin state changes.
+        builtInSample.DynamicPaths["item-200"] = "/library/item-200-installed";
+        var actionResp = await holdingService.InvokeHoldingActionAsync(
+            visibleOnly.Items.Single().Id, "install", payload: null);
+        Assert.IsNotNull(actionResp);
+        Assert.AreEqual("installed", actionResp.Value.GetProperty("status").GetString());
+        var updated200 = await holdingService.GetBySourceKeyAsync(sourceSlot.SlotId, "item-200");
+        Assert.AreEqual("/library/item-200-installed", updated200!.LocalPath);
+        Assert.IsTrue(updated200.IsLocalAvailable);
+    }
+
+    private sealed class FullSpectrumBuiltInPlugin :
+        IBakabasePlugin,
+        IPluginIdentityLookupContributor,
+        IPluginPlatformContributor,
+        IPluginWorkflowContributor
+    {
+        public IPluginHostTools? CapturedTools { get; private set; }
+        public Dictionary<string, string> DynamicPaths { get; } = new(StringComparer.Ordinal)
+        {
+            ["item-100"] = "/library/item-100"
+        };
+
+        public void Register(IPluginRegistrationBuilder builder, IPluginHostContext context)
+        {
+            CapturedTools = context.Tools;
+            builder
+                .AddIdentityLookup(this)
+                .AddPlatform(this)
+                .AddWorkflow(this);
+        }
+
+        public Task<PluginExternalIdentityDetail?> LookupIdentityAsync(string sourceKey, CancellationToken ct = default) =>
+            Task.FromResult<PluginExternalIdentityDetail?>(
+                new PluginExternalIdentityDetail(sourceKey, $"Sample Title {sourceKey.Split('-').Last()}"));
+
+        public bool CanFetchFiles => true;
+
+        public PluginHoldingTableSchema? HoldingTableSchema => new()
+        {
+            ExtraColumns = [new PluginHoldingColumnSchema("playtime", "Playtime")],
+            RowActions = [new PluginHoldingRowActionSchema("install", "Install")]
+        };
+
+        public Task<IReadOnlyList<PluginPlatformHoldingItem>> EnumerateHoldingsAsync(CancellationToken ct = default)
+        {
+            using var doc = JsonDocument.Parse("""{"playtime":120}""");
+            IReadOnlyList<PluginPlatformHoldingItem> items =
+            [
+                new("item-100", "Alpha Project", AccountKey: "acct-1", Category: "App", Attributes: doc.RootElement.Clone()),
+                new("item-200", "Beta Soundtrack", AccountKey: "acct-1", Category: "Audio")
+            ];
+            return Task.FromResult(items);
+        }
+
+        public Task<string?> DetectLocalPathAsync(string sourceKey, CancellationToken ct = default) =>
+            Task.FromResult(DynamicPaths.GetValueOrDefault(sourceKey));
+
+        public Task<PluginFetchHandoff> FetchHoldingAsync(
+            string sourceKey,
+            string workingDirectory,
+            Func<int, string?, Task>? onProgress = null,
+            CancellationToken ct = default) =>
+            Task.FromResult(sourceKey switch
+            {
+                "item-100" => PluginFetchHandoff.FromLocalDirectory(workingDirectory, ["main.bin"]),
+                "torrent-200" => PluginFetchHandoff.FromTorrent([1, 2, 3], "magnet:?xt=urn:btih:0000"),
+                "cloud-300" => PluginFetchHandoff.FromSharedLinks(
+                    [new PluginSharedLinkCandidate("https://drive.example/s/1", "abcd")], ["pw1"]),
+                "manual-400" => PluginFetchHandoff.Suspend("Waiting for browser confirmation", "tok-1"),
+                _ => PluginFetchHandoff.Refuse("Unsupported")
+            });
+
+        public Task<JsonElement?> ExecuteHoldingActionAsync(
+            string sourceKey,
+            string actionId,
+            JsonElement? payload,
+            CancellationToken ct = default)
+        {
+            using var doc = JsonDocument.Parse(JsonSerializer.Serialize(new { sourceKey, actionId, status = "installed" }));
+            return Task.FromResult<JsonElement?>(doc.RootElement.Clone());
+        }
+
+        public IReadOnlyList<PluginWorkflowItemTypeDescriptor> ItemTypes =>
+            [new("core.sample-store.item", "Sample Store Item")];
+
+        public IReadOnlyList<PluginWorkflowActivityDescriptor> Activities =>
+            [new("fetch-items", "Fetch Items", null, "core.sample-store.item")];
+
+        public Task<IReadOnlyList<JsonElement>> ExecuteActivityAsync(
+            string activityId,
+            JsonElement inputItem,
+            JsonElement? config,
+            CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<JsonElement>>([inputItem.Clone()]);
+    }
+
     private static MemoryStream BuildJsRuleArchive(string id, string version)
     {
         var manifest = new PluginManifest
