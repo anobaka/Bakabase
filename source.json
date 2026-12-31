@@ -1,0 +1,58 @@
+{
+  "name": "Bakabase Mobile",
+  "identifier": "com.bakabase.mobile-source",
+  "apps": [
+    {
+      "name": "Bakabase Mobile",
+      "bundleIdentifier": "com.bakabase.mobile",
+      "developerName": "anobaka",
+      "subtitle": "Browse and play your Bakabase library",
+      "localizedDescription": "Thin companion app for a Bakabase server on your local network: auto-discovers the server, browses your libraries, and plays media with on-device decoding.\n\nRequires a running Bakabase server with remote access enabled.",
+      "iconURL": "https://raw.githubusercontent.com/anobaka/Bakabase/main/src/web/src/assets/logo/bakabase.png",
+      "tintColor": "#0E7C6B",
+      "screenshotURLs": [],
+      "versions": [
+        {
+          "version": "2.3.0",
+          "date": "2026-12-31T09:18:07Z",
+          "size": 18750925,
+          "downloadURL": "https://github.com/anobaka/Bakabase/releases/download/v2.5.0-beta.195/bakabase-mobile-2.3.0-ios-unsigned.ipa",
+          "minOSVersion": "15.0",
+          "localizedDescription": "Bakabase Mobile 2.3.0"
+        },
+        {
+          "version": "2.2.0",
+          "date": "2026-12-30T06:02:42Z",
+          "size": 18632849,
+          "downloadURL": "https://github.com/anobaka/Bakabase/releases/download/mobile-v2.2.0/bakabase-mobile-2.2.0-ios-unsigned.ipa",
+          "minOSVersion": "15.0",
+          "localizedDescription": "• Comic & gallery reader upgrades: immersive fullscreen synced with chrome, 3-zone tap navigation, double-tap 1x↔2.5x zoom with swipe lock while zoomed, double-page spread mode (manual toggle + auto on wide screens with RTL ordering), and Android hardware volume-key paging\n• True offline media caching & automatic progress resync: download remote comics, videos, audio, and sidecar subtitles for airplane-mode viewing, with queued offline progress synced automatically on reconnect and a dedicated Offline Media manager in Settings\n• Preference recommendation engine integration: \"Preference match\" sort & score badges in Resources, \"Similar works\" strip on Resource Detail, and a swipeable Preference Triage deck (Like / Pass / Watch Later / Undo) with server diagnosis reasons\n• Long-press multi-select bulk actions in Resources (bulk edit properties, add to playlist, mark played, and delete with optional file deletion), plus Re-enhance and Delete actions in Resource Detail's overflow menu\n• Android background keep-alive foreground service (`dataSync` + partial wake lock + Wi-Fi lock + persistent Stop notification action) for reliable LAN peer sharing when backgrounded\n• Cross-node federated search (\"All nodes\" toggle in Resources) querying connected remote PC/NAS and local mobile libraries in parallel with per-node failure isolation and source badges\n\n• 漫画/图集阅读器进阶升级：沉浸式全屏与顶底栏联动、左/中/右三区点击翻页、双击 1x↔2.5x 缩放（放大时锁定翻页防误触）、双页拼页模式（宽屏自动开启并遵循 RTL 顺序），以及 Android 物理音量键翻页\n• 新增真正离线媒体缓存与断网进度回传：可在远端资源详情页将漫画、视频、音频及外挂字幕缓存至本机离线阅读播放，重连服务端后自动同步离线进度；设置页新增离线媒体管理入口\n• 接入服务端偏好推荐引擎：资料库新增「偏好推荐分」排序与匹配徽标，详情页新增「相似推荐」横向列表，新增支持滑动喜欢/无感/稍后看/撤销与推荐理由展示的「偏好刷库」页\n• 资源列表支持长按多选与底部批量操作（批量改属性、批量加片单、批量标已播、批量删除并可选同步删源文件）；资源详情页菜单新增「重新刮削」与「删除资源」\n• Android 局域网共享新增前台保活服务（`dataSync` 前台服务 + 唤醒锁 + Wi-Fi 锁 + 通知栏一键停止），息屏或切后台时电脑仍可稳定管理手机本机资料库\n• 资料库新增「全部节点」跨节点联合搜索，可同时检索当前远端 PC/NAS 与手机本机节点并标明来源节点"
+        },
+        {
+          "version": "2.1.0",
+          "date": "2026-12-30T05:23:14Z",
+          "size": 18527384,
+          "downloadURL": "https://github.com/anobaka/Bakabase/releases/download/mobile-v2.1.0/bakabase-mobile-2.1.0-ios-unsigned.ipa",
+          "minOSVersion": "15.0",
+          "localizedDescription": "• Video player: immersive fullscreen, orientation toggle, wakelock, touch-lock overlay, brightness/volume/seek gestures, double-tap ±10s, and long-press 2x speed boost\n• Background audio playback with Android Foreground Service, MediaSession lock-screen/notification/headset controls, and iOS background audio support\n• Android 11–15 local storage permission declarations and one-tap grant banner for reliable on-device PathMark folder scanning\n• Quick playlist membership management (add, remove, or create new) on Resource Detail across remote and local nodes, plus local collection toggles\n• Android system Share Sheet integration to send URLs directly to your connected server's remote acquisition queue\n• Multi-endpoint (LAN + public/VPN) failover per remembered server with LAN-first fast probing and bidirectional address preservation\n• In-app Android APK streaming download with progress bar and direct PackageInstaller launch, alongside bilingual release-note previews and automatic device ABI matching\n\n• 视频播放器新增全屏沉浸、横竖屏切换、防息屏常亮、锁屏防误触，以及亮度/音量/进度手势、双击 ±10s 与长按 2x 倍速快进\n• 新增后台音频播放（Android 前台媒体服务 + 锁屏/通知栏/蓝牙线控；iOS 后台音频模式）\n• 新增 Android 11–15 本地存储权限引导，修复手机本机目录扫描权限问题\n• 资源详情页支持直接加入/移出片单（并可弹窗新建片单）及管理本机合集\n• 支持从 Android 系统分享面板一键将链接推送至已连接服务端的远程获取队列\n• 支持为同一服务端配置局域网 + 公网/VPN 备用地址，局域网优先并在外出时自动切换\n• Android 支持应用内流式下载新版本 APK（带进度条与取消）并直接拉起系统安装器，同时支持更新前预览双语更新日志与按设备架构自动匹配安装包"
+        },
+        {
+          "version": "2.0.0",
+          "date": "2026-12-30T05:00:31Z",
+          "size": 18527383,
+          "downloadURL": "https://github.com/anobaka/Bakabase/releases/download/v2.5.0-beta.180/bakabase-mobile-2.0.0-ios-unsigned.ipa",
+          "minOSVersion": "15.0",
+          "localizedDescription": "Bakabase Mobile 2.0.0"
+        },
+        {
+          "version": "0.1.0",
+          "date": "2026-12-21T02:27:09Z",
+          "size": 15073955,
+          "downloadURL": "https://github.com/anobaka/Bakabase/releases/download/v2.5.0-beta.117/bakabase-mobile-0.1.0-ios-unsigned.ipa",
+          "minOSVersion": "15.0",
+          "localizedDescription": "Bakabase Mobile 0.1.0"
+        }
+      ]
+    }
+  ]
+}
