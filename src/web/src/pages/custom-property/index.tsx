@@ -270,7 +270,7 @@ const CustomPropertyPage = () => {
           </Popover>
         </div>
       </header>
-      <InstanceValueScopesModal isOpen={scopesOpen} onClose={() => setScopesOpen(false)} />
+      {scopesOpen && <InstanceValueScopesModal isOpen onClose={() => setScopesOpen(false)} />}
       {dataSync.host}
       <CatalogSourceStatus {...catalog} />
       <div className="bk-page-toolbar">
