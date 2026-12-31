@@ -1,11 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Net;
-using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Threading;
 using System.Threading.Tasks;
 using Bakabase.InsideWorld.Business.Components.Tampermonkey;
 using Bakabase.Infrastructures.Components.Configurations.App;
@@ -17,8 +13,8 @@ namespace Bakabase.Tests;
 [TestClass]
 public sealed class TampermonkeyServiceTests
 {
-    // The published bundle has optimized the empty DEFAULT_API_URL constant away.
-    // Keep that compiled shape here so source-only replacement cannot pass this test.
+    // The published bundle has optimized the empty DEFAULT_API_URL constant away
+    // and omits public CDN update URLs; the server injects its own origin at install time.
     private const string Metadata = """
         // ==UserScript==
         // @name         Bakabase integration
@@ -27,8 +23,6 @@ public sealed class TampermonkeyServiceTests
         // @match        https://exhentai.org/*
         // @grant        GM_getValue
         // @grant        GM_setValue
-        // @updateURL    https://cdn-public.anobaka.com/app/bakabase/scripts/bakabase.user.js
-        // @downloadURL  https://cdn-public.anobaka.com/app/bakabase/scripts/bakabase.user.js
         // ==/UserScript==
         """;
 
@@ -53,8 +47,8 @@ public sealed class TampermonkeyServiceTests
     public async Task CompiledScriptIsSeededBeforeTheBundleAndUpdatesFromTheCanonicalOrigin(
         string requestedEndpoint, string expectedEndpoint)
     {
-        using var source = new SourceHandler(CompiledScript);
-        var service = Service(source);
+        using var bundled = new BundledAsset(CompiledScript);
+        var service = Service(bundled.FilePath);
 
         var script = await service.GetScript(requestedEndpoint, scriptFile: null);
 
@@ -62,7 +56,10 @@ public sealed class TampermonkeyServiceTests
         Assert.IsFalse(CompiledScript.Contains("DEFAULT_API_URL", StringComparison.Ordinal));
         var metadataEnd = script.IndexOf("// ==/UserScript==", StringComparison.Ordinal) + "// ==/UserScript==".Length;
         var connectLine = $"// @connect      {new Uri(expectedEndpoint).Host}\n";
-        Assert.AreEqual(Metadata.Replace(TampermonkeyService.ScriptCdnUrl, UpdateUrl(expectedEndpoint)),
+        var expectedMetadata = Metadata.Replace(
+            "// ==/UserScript==",
+            $"// @updateURL {UpdateUrl(expectedEndpoint)}\n// @downloadURL {UpdateUrl(expectedEndpoint)}\n// ==/UserScript==");
+        Assert.AreEqual(expectedMetadata,
             script[..metadataEnd].Replace(connectLine, string.Empty),
             "Identity, matching and grants stay intact while the installed server supplies updates.");
         StringAssert.Contains(script[..metadataEnd], connectLine);
@@ -75,7 +72,6 @@ public sealed class TampermonkeyServiceTests
         Assert.AreEqual(expectedEndpoint, JsonSerializer.Deserialize<string>(seed.Groups[1].Value));
         Assert.IsFalse(script.Contains("http://172.20.0.2:34567", StringComparison.Ordinal),
             "The caller's reachable endpoint must replace the container's listening address.");
-        CollectionAssert.AreEqual(new[] {TampermonkeyService.ScriptCdnUrl}, source.Requests);
     }
 
     [TestMethod]
@@ -85,9 +81,9 @@ public sealed class TampermonkeyServiceTests
     [DataRow("en", "en")]
     public async Task InstallSeedsTheAppLanguageBeforeTheBundleWithoutOverwritingAnExplicitChoice(string language, string locale)
     {
-        using var source = new SourceHandler(CompiledScript);
+        using var bundled = new BundledAsset(CompiledScript);
 
-        var script = await Service(source, language).GetScript("http://192.168.3.23:34567/", scriptFile: null);
+        var script = await Service(bundled.FilePath, language).GetScript("http://192.168.3.23:34567/", scriptFile: null);
 
         Assert.IsNotNull(script);
         var bootstrap = script[..^Bundle.Length];
@@ -103,30 +99,28 @@ public sealed class TampermonkeyServiceTests
     public async Task InstallDeclaresTheServerHostAndLocalUpdatesWithoutRemovingWildcard(string endpoint, string host)
     {
         var template = CompiledScript.Replace("// ==/UserScript==", "// @connect *\n// ==/UserScript==");
-        using var source = new SourceHandler(template);
+        using var bundled = new BundledAsset(template);
 
-        var script = await Service(source).GetScript(endpoint, scriptFile: null);
+        var script = await Service(bundled.FilePath).GetScript(endpoint, scriptFile: null);
 
         Assert.IsNotNull(script);
         var metadata = script[..script.IndexOf("// ==/UserScript==", StringComparison.Ordinal)];
         StringAssert.Contains(metadata, $"// @connect      {host}\n");
         StringAssert.Contains(metadata, "// @connect *\n");
         Assert.IsTrue(TampermonkeyService.TryNormalizeOrigin(endpoint, out var origin));
-        StringAssert.Contains(metadata, $"// @updateURL    {UpdateUrl(origin!)}");
-        StringAssert.Contains(metadata, $"// @downloadURL  {UpdateUrl(origin!)}");
+        StringAssert.Contains(metadata, $"// @updateURL {UpdateUrl(origin!)}");
+        StringAssert.Contains(metadata, $"// @downloadURL {UpdateUrl(origin!)}");
     }
 
     [TestMethod]
     public async Task InstallDoesNotDuplicateAnAlreadyDeclaredHost()
     {
         var template = CompiledScript.Replace("// ==/UserScript==", "// @connect 192.168.3.23\n// ==/UserScript==");
-        using var source = new SourceHandler(template);
+        using var bundled = new BundledAsset(template);
 
-        var script = await Service(source).GetScript("http://192.168.3.23:34567", scriptFile: null);
+        var script = await Service(bundled.FilePath).GetScript("http://192.168.3.23:34567", scriptFile: null);
 
         Assert.IsNotNull(script);
-        Assert.IsTrue(script.StartsWith(template[..template.IndexOf(Bundle, StringComparison.Ordinal)]
-            .Replace(TampermonkeyService.ScriptCdnUrl, UpdateUrl("http://192.168.3.23:34567")), StringComparison.Ordinal));
         Assert.AreEqual(1, Regex.Matches(script, @"@connect\s+192\.168\.3\.23").Count);
     }
 
@@ -135,28 +129,30 @@ public sealed class TampermonkeyServiceTests
     [DataRow("<html>Gateway error</html>")]
     [DataRow("// ==UserScript==\n// @name incomplete")]
     [DataRow("alert('not a userscript');\n// ==/UserScript==")]
-    public async Task InvalidSourceTemplateIsNotReturnedAsAnInstallableScript(string template)
+    public async Task InvalidBundledTemplateIsNotReturnedAsAnInstallableScript(string template)
     {
-        using var source = new SourceHandler(template);
+        using var bundled = new BundledAsset(template);
 
-        Assert.IsNull(await Service(source).GetScript("http://localhost:34567", scriptFile: null));
+        Assert.IsNull(await Service(bundled.FilePath).GetScript("http://localhost:34567", scriptFile: null));
     }
 
     [TestMethod]
-    public async Task SourceFetchExceptionReturnsNullWithoutChangingTheDownloadDestination()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task MissingOrDirectoryBundledAssetReturnsNull(bool directoryInsteadOfFile)
     {
-        using var source = new SourceHandler(CompiledScript) {Failure = new HttpRequestException("CDN unavailable")};
-
-        Assert.IsNull(await Service(source).GetScript("https://bakabase.example:8443", scriptFile: null));
-        CollectionAssert.AreEqual(new[] {TampermonkeyService.ScriptCdnUrl}, source.Requests);
-    }
-
-    [TestMethod]
-    public async Task SourceHttpFailureDoesNotReturnItsBodyAsJavaScript()
-    {
-        using var source = new SourceHandler(CompiledScript) {Status = HttpStatusCode.ServiceUnavailable};
-
-        Assert.IsNull(await Service(source).GetScript("https://bakabase.example", scriptFile: null));
+        var directory = Path.Combine(Path.GetTempPath(), $"BakabaseBundledUserscript_{Guid.NewGuid():N}");
+        var path = Path.Combine(directory, "bakabase.user.js");
+        Directory.CreateDirectory(directory);
+        if (directoryInsteadOfFile) Directory.CreateDirectory(path);
+        try
+        {
+            Assert.IsNull(await Service(path).GetScript("https://bakabase.example:8443", scriptFile: null));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [TestMethod]
@@ -199,25 +195,25 @@ public sealed class TampermonkeyServiceTests
     }
 
     [TestMethod]
-    public async Task InvalidEndpointIsRejectedBeforeAnySourceRequest()
+    public async Task InvalidEndpointIsRejectedBeforeReadingAsset()
     {
-        using var source = new SourceHandler(CompiledScript);
+        var missingPath = Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.user.js");
 
-        await Assert.ThrowsExactlyAsync<ArgumentException>(() => Service(source).GetScript("https://user:secret@other.example", scriptFile: null));
-        Assert.AreEqual(0, source.Requests.Count);
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+            Service(missingPath).GetScript("https://user:secret@other.example", scriptFile: null));
     }
 
     [TestMethod]
-    public async Task ScriptFileOverrideServesTheLocalBuildWithInstallConfigurationWithoutChangingTheAsset()
+    public async Task ScriptFileOverrideServesTheExplicitBuildWithInstallConfigurationWithoutChangingTheAsset()
     {
-        var localBuild = CompiledScript.Replace("// @version      2.1.0", "// @version      2.1.1");
+        var overrideBuild = CompiledScript.Replace("// @version      2.1.0", "// @version      2.1.1");
         var path = Path.GetTempFileName();
-        using var source = new SourceHandler(CompiledScript) {Failure = new HttpRequestException("CDN unavailable")};
+        var missingBundled = Path.Combine(Path.GetTempPath(), $"missing-bundled-{Guid.NewGuid():N}.user.js");
         try
         {
-            await File.WriteAllTextAsync(path, localBuild);
+            await File.WriteAllTextAsync(path, overrideBuild);
 
-            var script = await Service(source).GetScript("http://192.168.3.23:34567/", path);
+            var script = await Service(missingBundled).GetScript("http://192.168.3.23:34567/", path);
 
             Assert.IsNotNull(script);
             StringAssert.Contains(script, "// @version      2.1.1");
@@ -226,11 +222,10 @@ public sealed class TampermonkeyServiceTests
             StringAssert.Contains(script, "if (!GM_getValue('api_base_url', ''))");
             StringAssert.Contains(script, "if (!GM_getValue('locale', ''))");
             StringAssert.Contains(script, "GM_setValue('locale', \"zh\");");
-            StringAssert.Contains(script, $"// @updateURL    {UpdateUrl("http://192.168.3.23:34567")}");
-            StringAssert.Contains(script, $"// @downloadURL  {UpdateUrl("http://192.168.3.23:34567")}");
+            StringAssert.Contains(script, $"// @updateURL {UpdateUrl("http://192.168.3.23:34567")}");
+            StringAssert.Contains(script, $"// @downloadURL {UpdateUrl("http://192.168.3.23:34567")}");
             Assert.IsTrue(script.EndsWith("\n" + Bundle, StringComparison.Ordinal));
-            Assert.AreEqual(localBuild, await File.ReadAllTextAsync(path), "Configuration is injected in memory; the asset stays read-only.");
-            Assert.AreEqual(0, source.Requests.Count);
+            Assert.AreEqual(overrideBuild, await File.ReadAllTextAsync(path), "Configuration is injected in memory; the asset stays read-only.");
         }
         finally
         {
@@ -241,29 +236,29 @@ public sealed class TampermonkeyServiceTests
     [TestMethod]
     [DataRow(null)]
     [DataRow("")]
-    public async Task NoScriptFileOverrideKeepsTheCdnSource(string? scriptFile)
+    public async Task NoScriptFileOverrideUsesTheBundledLocalAsset(string? scriptFile)
     {
-        using var source = new SourceHandler(CompiledScript);
+        using var bundled = new BundledAsset(CompiledScript);
 
-        Assert.IsNotNull(await Service(source).GetScript("http://localhost:34567", scriptFile));
+        var script = await Service(bundled.FilePath).GetScript("http://localhost:34567", scriptFile);
 
-        CollectionAssert.AreEqual(new[] {TampermonkeyService.ScriptCdnUrl}, source.Requests);
+        Assert.IsNotNull(script);
+        StringAssert.Contains(script, "// @updateURL " + UpdateUrl("http://localhost:34567"));
     }
 
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task UnreadableScriptFileOverrideReturnsNullWithoutFallingBackToTheCdn(bool directoryInsteadOfFile)
+    public async Task UnreadableScriptFileOverrideReturnsNullWithoutFallingBackToTheBundledAsset(bool directoryInsteadOfFile)
     {
+        using var bundled = new BundledAsset(CompiledScript);
         var directory = Path.Combine(Path.GetTempPath(), $"BakabaseUserscript_{Guid.NewGuid():N}");
         var path = Path.Combine(directory, "bakabase.user.js");
         Directory.CreateDirectory(directory);
         if (directoryInsteadOfFile) Directory.CreateDirectory(path);
-        using var source = new SourceHandler(CompiledScript);
         try
         {
-            Assert.IsNull(await Service(source).GetScript("http://localhost:34567", path));
-            Assert.AreEqual(0, source.Requests.Count);
+            Assert.IsNull(await Service(bundled.FilePath).GetScript("http://localhost:34567", path));
         }
         finally
         {
@@ -274,16 +269,15 @@ public sealed class TampermonkeyServiceTests
     [TestMethod]
     [DataRow("<html>Invalid local asset</html>")]
     [DataRow("// ==UserScript==\n// @name incomplete")]
-    public async Task InvalidLocalScriptMetadataIsRejectedWithoutCdnFallback(string template)
+    public async Task InvalidLocalScriptMetadataIsRejectedWithoutBundledFallback(string template)
     {
+        using var bundled = new BundledAsset(CompiledScript);
         var path = Path.GetTempFileName();
-        using var source = new SourceHandler(CompiledScript);
         try
         {
             await File.WriteAllTextAsync(path, template);
 
-            Assert.IsNull(await Service(source).GetScript("http://localhost:34567", path));
-            Assert.AreEqual(0, source.Requests.Count);
+            Assert.IsNull(await Service(bundled.FilePath).GetScript("http://localhost:34567", path));
         }
         finally
         {
@@ -292,45 +286,33 @@ public sealed class TampermonkeyServiceTests
     }
 
     [TestMethod]
-    public async Task UpdateUrlsAreRewrittenOnlyInsideMetadataAndPreserveTheCompiledBody()
+    public async Task ExistingUpdateUrlsAreRewrittenOnlyInsideMetadataAndPreserveTheCompiledBody()
     {
-        var bundle = Bundle + $"\n// @updateURL {TampermonkeyService.ScriptCdnUrl}\n" +
-                     $"const sourceUrl = '{TampermonkeyService.ScriptCdnUrl}';";
-        using var source = new SourceHandler(Metadata + "\n" + bundle);
-        var script = await Service(source).GetScript("https://bakabase.example:8443/", scriptFile: null);
+        const string legacyPlaceholderUrl = "https://legacy.example/scripts/bakabase.user.js";
+        var headerWithUrls = Metadata.Replace(
+            "// ==/UserScript==",
+            $"// @updateURL    {legacyPlaceholderUrl}\n// @downloadURL  {legacyPlaceholderUrl}\n// ==/UserScript==");
+        var bundle = Bundle + $"\n// @updateURL {legacyPlaceholderUrl}\n" +
+                     $"const sourceUrl = '{legacyPlaceholderUrl}';";
+        using var bundled = new BundledAsset(headerWithUrls + "\n" + bundle);
+        var script = await Service(bundled.FilePath).GetScript("https://bakabase.example:8443/", scriptFile: null);
 
         Assert.IsNotNull(script);
         Assert.IsTrue(script.EndsWith("\n" + bundle, StringComparison.Ordinal));
         var metadata = script[..script.IndexOf("// ==/UserScript==", StringComparison.Ordinal)];
         Assert.AreEqual(2, Regex.Matches(metadata, Regex.Escape(UpdateUrl("https://bakabase.example:8443"))).Count);
+        Assert.IsFalse(metadata.Contains(legacyPlaceholderUrl, StringComparison.Ordinal));
         StringAssert.Contains(metadata, "// @namespace    https://bakabase.example/userscripts");
         StringAssert.Contains(metadata, "// @match        https://exhentai.org/*");
-        CollectionAssert.AreEqual(new[] {TampermonkeyService.ScriptCdnUrl}, source.Requests);
-    }
-
-    [TestMethod]
-    public async Task MissingUpdateMetadataIsAddedWithoutChangingIdentityOrStoredPreferences()
-    {
-        var template = CompiledScript.Replace($"// @updateURL    {TampermonkeyService.ScriptCdnUrl}\n", "")
-            .Replace($"// @downloadURL  {TampermonkeyService.ScriptCdnUrl}\n", "");
-        using var source = new SourceHandler(template);
-        var script = await Service(source).GetScript("http://localhost:34567", scriptFile: null);
-
-        Assert.IsNotNull(script);
-        StringAssert.Contains(script, "// @updateURL " + UpdateUrl("http://localhost:34567"));
-        StringAssert.Contains(script, "// @downloadURL " + UpdateUrl("http://localhost:34567"));
-        StringAssert.Contains(script, "if (!GM_getValue('api_base_url', ''))");
-        StringAssert.Contains(script, "if (!GM_getValue('locale', ''))");
-        Assert.IsTrue(script.EndsWith("\n" + Bundle, StringComparison.Ordinal));
     }
 
     [TestMethod]
     public async Task UpdatedScriptKeepsTheSameIdentityAndOnlySeedsEmptyStoredChoices()
     {
-        using var firstSource = new SourceHandler(CompiledScript);
-        using var nextSource = new SourceHandler(CompiledScript.Replace("// @version      2.1.0", "// @version      2.1.4"));
-        var first = await Service(firstSource, "zh-CN").GetScript("https://bakabase.example:8443", scriptFile: null);
-        var next = await Service(nextSource, "en-US").GetScript("https://bakabase.example:8443", scriptFile: null);
+        using var firstAsset = new BundledAsset(CompiledScript);
+        using var nextAsset = new BundledAsset(CompiledScript.Replace("// @version      2.1.0", "// @version      2.1.4"));
+        var first = await Service(firstAsset.FilePath, "zh-CN").GetScript("https://bakabase.example:8443", scriptFile: null);
+        var next = await Service(nextAsset.FilePath, "en-US").GetScript("https://bakabase.example:8443", scriptFile: null);
 
         Assert.IsNotNull(first);
         Assert.IsNotNull(next);
@@ -352,26 +334,24 @@ public sealed class TampermonkeyServiceTests
     private static string UpdateUrl(string origin) =>
         $"{origin}/Tampermonkey/script/bakabase.user.js?apiEndpoint={Uri.EscapeDataString(origin)}";
 
-    private static TampermonkeyService Service(SourceHandler source, string language = "zh-CN") => new(null!,
-        new AppContext {ApiEndpoint = "http://172.20.0.2:34567"}, new Factory(source),
-        new TestBOptionsManager<AppOptions>(new AppOptions {Language = language}));
+    private static TampermonkeyService Service(string bundledScriptFile, string language = "zh-CN") => new(
+        new AppContext {ApiEndpoint = "http://172.20.0.2:34567"},
+        new TestBOptionsManager<AppOptions>(new AppOptions {Language = language}),
+        bundledScriptFile);
 
-    private sealed class Factory(SourceHandler handler) : IHttpClientFactory
+    private sealed class BundledAsset : IDisposable
     {
-        public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
-    }
+        public string FilePath { get; }
 
-    private sealed class SourceHandler(string template) : HttpMessageHandler
-    {
-        public List<string> Requests { get; } = [];
-        public Exception? Failure { get; init; }
-        public HttpStatusCode Status { get; init; } = HttpStatusCode.OK;
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        public BundledAsset(string content)
         {
-            Requests.Add(request.RequestUri!.AbsoluteUri);
-            return Failure is { } failure ? Task.FromException<HttpResponseMessage>(failure) :
-                Task.FromResult(new HttpResponseMessage(Status) {Content = new StringContent(template)});
+            FilePath = Path.Combine(Path.GetTempPath(), $"bakabase-bundled-{Guid.NewGuid():N}.user.js");
+            File.WriteAllText(FilePath, content);
+        }
+
+        public void Dispose()
+        {
+            if (File.Exists(FilePath)) File.Delete(FilePath);
         }
     }
 }

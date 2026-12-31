@@ -58,7 +58,6 @@ def refresh_requests(version):
     files.extend((
         f"{BASE_URL}/releases/changelogs/index.json",
         f"{BASE_URL}/releases/changelogs/{version}/README.md",
-        f"{BASE_URL}/scripts/bakabase.user.js",
     ))
     return (
         ("File", files),

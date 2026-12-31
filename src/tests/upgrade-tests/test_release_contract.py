@@ -56,6 +56,22 @@ class PublishContractTests(unittest.TestCase):
         (web / "app.js").write_text("/* built fixture */")
         self.assertTrue(contract.check_publish(self.directory, "server", require_web=True)["passed"])
 
+    def test_bundled_userscript_requires_valid_local_non_cdn_bundle(self):
+        with self.assertRaisesRegex(AssertionError, "bundled local userscript"):
+            contract.check_publish(self.directory, "server", require_userscript=True)
+        scripts = self.directory / "scripts"
+        scripts.mkdir()
+        userscript = scripts / "bakabase.user.js"
+        userscript.write_text("not a userscript")
+        with self.assertRaisesRegex(AssertionError, "UserScript metadata"):
+            contract.check_publish(self.directory, "server", require_userscript=True)
+        userscript.write_text(
+            "// ==UserScript==\n// @updateURL https://cdn-public.anobaka.com/app/bakabase/scripts/bakabase.user.js\n// ==/UserScript==\n")
+        with self.assertRaisesRegex(AssertionError, "public CDN"):
+            contract.check_publish(self.directory, "server", require_userscript=True)
+        userscript.write_text("// ==UserScript==\n// @name Bakabase\n// ==/UserScript==\n(() => {})();\n")
+        self.assertTrue(contract.check_publish(self.directory, "server", require_userscript=True)["passed"])
+
     def test_relay_is_never_part_of_the_server(self):
         (self.directory / "Bakabase.Remoting.dll").touch()
         with self.assertRaises(AssertionError):

@@ -67,7 +67,7 @@ public class TampermonkeyController(TampermonkeyService service, IServerSelfDesc
         var js = await service.GetScript(origin!);
         if (string.IsNullOrEmpty(js))
         {
-            return Problem("The userscript could not be downloaded. Please try again later.", statusCode: 503);
+            return Problem("The local userscript asset is unavailable.", statusCode: 503);
         }
 
         Response.Headers.CacheControl = "no-store";

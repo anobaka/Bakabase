@@ -74,7 +74,6 @@ jobs:
           path: src/web/dist/*
 
   build-tampermonkey:
-    if: ${{ !inputs.containers_only }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -103,7 +102,7 @@ jobs:
       - name: Upload tampermonkey artifact
         uses: actions/upload-artifact@v4
         with:
-          name: tampermonkey
+          name: tampermonkey-${{ github.run_attempt }}
           path: src/scripts/baka-monkey/dist/bakabase.user.js
 
   build-app:
@@ -175,12 +174,25 @@ jobs:
           artifact-ids: ${{ steps.frontend-artifact.outputs.artifact-id }}
           path: ./publish/web
           merge-multiple: true
+      - name: Wait for tampermonkey artifact
+        id: tampermonkey-artifact
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAMPERMONKEY_ARTIFACT: tampermonkey-${{ github.run_attempt }}
+        shell: bash
+        run: python Bakabase/.github/scripts/wait_for_artifact.py --name "$TAMPERMONKEY_ARTIFACT" --allow-previous-attempts
+      - name: Download tampermonkey artifact
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.tampermonkey-artifact.outputs.artifact-id }}
+          path: ./publish/scripts
+          merge-multiple: true
       - name: Verify product and published role boundaries
         shell: bash
         run: |
           ROLE=unified
           if [[ "${{ matrix.runtimeMode }}" == "DOCKER" ]]; then ROLE=server; fi
-          python Bakabase/src/scripts/check-release-contract.py --role "$ROLE" --publish-dir ./publish --require-web
+          python Bakabase/src/scripts/check-release-contract.py --role "$ROLE" --publish-dir ./publish --require-web --require-userscript
       - name: Verify native Docker startup and persistent appdata
         if: matrix.runtimeMode == 'DOCKER'
         shell: bash
@@ -236,7 +248,7 @@ jobs:
             $PLIST_ARG \
             $CHANNEL_ARG
           if [[ "${{ matrix.runtimeMode }}" == "MACOS" ]]; then
-            python Bakabase/src/scripts/check-release-contract.py --role unified --publish-dir ./publish --require-web --macos-portable-dir ./vpk-output --version "${{ inputs.version }}"
+            python Bakabase/src/scripts/check-release-contract.py --role unified --publish-dir ./publish --require-web --require-userscript --macos-portable-dir ./vpk-output --version "${{ inputs.version }}"
           fi
       - name: Upload Velopack artifact
         if: matrix.runtimeMode == 'WINFORMS' || matrix.runtimeMode == 'MACOS'

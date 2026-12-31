@@ -200,6 +200,11 @@ def verify_frontend(base):
             raise RuntimeError(f"The shared setup page is missing {control.decode()}")
     if b"/*__SETUP_I18N__*/" in setup_page or b"const setupI18n =" not in setup_page:
         raise RuntimeError("The shared setup page is missing its embedded language support")
+    userscript = request(base, "/Tampermonkey/script/bakabase.user.js")
+    if (not userscript.startswith(b"// ==UserScript==")
+            or b"cdn-public.anobaka.com" in userscript
+            or base.encode() not in userscript):
+        raise RuntimeError("The image did not serve the local bundled userscript without CDN references")
 
 
 def verify_directory_deletion(base, media):

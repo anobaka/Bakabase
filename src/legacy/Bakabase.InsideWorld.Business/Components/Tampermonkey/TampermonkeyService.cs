@@ -1,24 +1,37 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Bakabase.Infrastructures.Components.App;
 using Bakabase.Infrastructures.Components.Configurations.App;
-using Bakabase.Infrastructures.Components.Gui;
 using Bootstrap.Components.Configuration.Abstractions;
 using AppContext = Bakabase.Infrastructures.Components.App.AppContext;
 
 namespace Bakabase.InsideWorld.Business.Components.Tampermonkey;
 
-public class TampermonkeyService(IGuiAdapter guiAdapter, AppContext appContext, IHttpClientFactory httpClientFactory,
-    IBOptionsManager<AppOptions> appOptions)
+public class TampermonkeyService
 {
     private const string InstallScriptUrlTemplate = "https://www.tampermonkey.net/script_installation.php#url={jsUrl}";
-    public const string ScriptCdnUrl = "https://cdn-public.anobaka.com/app/bakabase/scripts/bakabase.user.js";
+    public const string BundledScriptRelativePath = "scripts/bakabase.user.js";
     public const string ScriptFileEnvironmentVariable = "BAKABASE_TAMPERMONKEY_SCRIPT_FILE";
+
+    private readonly AppContext _appContext;
+    private readonly IBOptionsManager<AppOptions> _appOptions;
+    private readonly string _bundledScriptFile;
+
+    public TampermonkeyService(AppContext appContext, IBOptionsManager<AppOptions> appOptions)
+        : this(appContext, appOptions, Path.Combine(System.AppContext.BaseDirectory, "scripts", "bakabase.user.js"))
+    {
+    }
+
+    internal TampermonkeyService(AppContext appContext, IBOptionsManager<AppOptions> appOptions, string bundledScriptFile)
+    {
+        _appContext = appContext;
+        _appOptions = appOptions;
+        _bundledScriptFile = bundledScriptFile;
+    }
 
     /// <summary>
     /// Opens the Tampermonkey install dialog pointing to the local API endpoint,
@@ -26,15 +39,15 @@ public class TampermonkeyService(IGuiAdapter guiAdapter, AppContext appContext, 
     /// </summary>
     public Task Install()
     {
-        var jsUrl = $"{appContext.ApiEndpoint}/tampermonkey/script/bakabase.user.js";
+        var jsUrl = $"{_appContext.ApiEndpoint}/tampermonkey/script/bakabase.user.js";
         var installUrl = InstallScriptUrlTemplate.Replace("{jsUrl}", jsUrl);
         Process.Start(new ProcessStartInfo(installUrl) { UseShellExecute = true });
         return Task.CompletedTask;
     }
 
     /// <summary>
-    /// Reads an explicitly configured local script asset, or fetches the script
-    /// from CDN, and seeds its stored API URL before it runs.
+    /// Reads an explicitly configured local script asset, or the bundled local script
+    /// packaged alongside the server, and seeds its stored API URL before it runs.
     /// The installed script updates from the same Bakabase origin. The explicit
     /// origin survives background requests through an HTTPS reverse proxy, while
     /// the API endpoint and language are seeded only when their stored choices are empty.
@@ -51,20 +64,13 @@ public class TampermonkeyService(IGuiAdapter guiAdapter, AppContext appContext, 
             throw new ArgumentException("An HTTP(S) origin is required.", nameof(apiEndpoint));
         }
 
+        // Deployment administrators may mount a test build as a read-only asset.
+        // A failed explicit override must not silently fall back to the bundled build.
+        var targetFile = !string.IsNullOrEmpty(scriptFile) ? scriptFile : _bundledScriptFile;
         string template;
         try
         {
-            if (!string.IsNullOrEmpty(scriptFile))
-            {
-                // Deployment administrators may mount a test build as a read-only
-                // asset. A failed override must not silently serve the older CDN build.
-                template = await File.ReadAllTextAsync(scriptFile);
-            }
-            else
-            {
-                using var client = httpClientFactory.CreateClient();
-                template = await client.GetStringAsync(ScriptCdnUrl);
-            }
+            template = await File.ReadAllTextAsync(targetFile);
         }
         catch
         {
@@ -100,7 +106,7 @@ public class TampermonkeyService(IGuiAdapter guiAdapter, AppContext appContext, 
             end += connectLine.Length;
         }
 
-        var locale = AppService.NormalizeLanguageCode(appOptions.Value.Language) == "zh-CN" ? "zh" : "en";
+        var locale = AppService.NormalizeLanguageCode(_appOptions.Value.Language) == "zh-CN" ? "zh" : "en";
         var bootstrap = $$"""
 
             // Bakabase connection bootstrap
