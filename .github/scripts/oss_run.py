@@ -24,6 +24,29 @@ DEFAULT_TIMEOUT_SECONDS = 150.0
 DEFAULT_ATTEMPTS = 3
 DEFAULT_BACKOFF_SECONDS = 3.0
 DEFAULT_CHECKPOINT_DIR = ".ossutil_checkpoint"
+OSS_MULTIPART_ARGS = (
+    "--bigfile-threshold=1048576",
+    "--part-size=1048576",
+    "--parallel=16",
+    "--jobs=4",
+)
+
+
+def enrich_ossutil_command(command: list[str]) -> list[str]:
+    """Enable 1 MB x 16-stream multipart transfers for local->OSS ossutil cp uploads.
+
+    ossutil 1.7.16 defaults --bigfile-threshold to 100 MB, forcing 40-95 MB APKs/installers
+    onto a single trans-Pacific TCP stream that collapses to ~15-25 KB/s under packet loss.
+    """
+    if len(command) < 3 or not Path(command[0]).name.startswith("ossutil") or command[1] != "cp":
+        return command
+    if any(arg.startswith(("--bigfile-threshold", "--part-size", "--parallel")) for arg in command[2:]):
+        return command
+    positional = [arg for arg in command[2:] if not arg.startswith("-")]
+    # Only inject multipart concurrency when uploading from local disk to oss://
+    if len(positional) >= 2 and not positional[0].startswith("oss://") and positional[-1].startswith("oss://"):
+        return [*command, *OSS_MULTIPART_ARGS]
+    return command
 
 
 def kill_process_group(proc: subprocess.Popen) -> None:
@@ -60,32 +83,30 @@ def run_bounded(
     if attempts < 1:
         raise ValueError("attempts must be at least 1")
 
+    effective_command = enrich_ossutil_command(command)
     desc = label or " ".join(command[:3])
     last_code = 1
 
     for attempt in range(1, attempts + 1):
-        if attempt > 1 and checkpoint_dir is not None and checkpoint_dir.exists():
-            shutil.rmtree(checkpoint_dir, ignore_errors=True)
-
         started = time.monotonic()
         popen_kwargs = {}
         if os.name != "nt":
             popen_kwargs["start_new_session"] = True
 
-        proc = subprocess.Popen(command, **popen_kwargs)
+        proc = subprocess.Popen(effective_command, **popen_kwargs)
         try:
             returncode = proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             elapsed = time.monotonic() - started
             kill_process_group(proc)
-            if checkpoint_dir is not None and checkpoint_dir.exists():
-                shutil.rmtree(checkpoint_dir, ignore_errors=True)
+            # Keep .ossutil_checkpoint on timeout so completed 1 MB multipart chunks
+            # are resumed on the next attempt instead of restarting from 0%.
             last_code = 124
             if attempt < attempts:
                 print(
                     f"::warning::[{desc}] timed out after {elapsed:.1f}s "
                     f"(limit {timeout:.0f}s) on attempt {attempt}/{attempts}; "
-                    f"terminated stalled transfer and retrying with a fresh connection...",
+                    f"terminated stalled transfer and resuming with fresh connections...",
                     file=sys.stderr,
                     flush=True,
                 )
@@ -103,6 +124,9 @@ def run_bounded(
             print(f"[{desc}] succeeded on attempt {attempt}/{attempts} in {elapsed:.1f}s", flush=True)
             return 0
 
+        # Clear potentially invalid UploadId state after an explicit non-zero error.
+        if checkpoint_dir is not None and checkpoint_dir.exists():
+            shutil.rmtree(checkpoint_dir, ignore_errors=True)
         last_code = returncode
         if attempt < attempts:
             print(
