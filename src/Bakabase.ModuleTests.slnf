@@ -17,6 +17,7 @@
       "tests\\Bakabase.Modules.HealthScore.Tests\\Bakabase.Modules.HealthScore.Tests.csproj",
       "tests\\Bakabase.Modules.HttpDownloads.Tests\\Bakabase.Modules.HttpDownloads.Tests.csproj",
       "tests\\Bakabase.Modules.Player.Tests\\Bakabase.Modules.Player.Tests.csproj",
+      "tests\\Bakabase.Modules.PluginHost.Tests\\Bakabase.Modules.PluginHost.Tests.csproj",
       "tests\\Bakabase.Modules.PostParser.Tests\\Bakabase.Modules.PostParser.Tests.csproj",
       "tests\\Bakabase.Modules.Preference.Tests\\Bakabase.Modules.Preference.Tests.csproj",
       "tests\\Bakabase.Modules.Property.Tests\\Bakabase.Modules.Property.Tests.csproj",

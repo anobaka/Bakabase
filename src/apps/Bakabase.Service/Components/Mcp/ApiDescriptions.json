@@ -123,6 +123,10 @@
     "Add playlist.",
     "创建播放列表。"
   ],
+  "AddPluginFeed": [
+    "Add an external plugin feed URL.",
+    "添加外部插件订阅源地址。"
+  ],
   "AddPostParserTasks": [
     "Add post parser tasks.",
     "添加帖子解析任务。"
@@ -1335,6 +1339,10 @@
     "List all playlists.",
     "列出播放列表。"
   ],
+  "GetAllPlugins": [
+    "List installed, staged, disabled, and failed plugins.",
+    "列出已安装、待生效、已禁用及加载失败的插件。"
+  ],
   "GetAllPostParserTasks": [
     "List all post parser tasks.",
     "列出帖子解析任务。"
@@ -2039,6 +2047,22 @@
     "Get playlist files.",
     "列出播放列表文件。"
   ],
+  "GetPluginFeedCatalog": [
+    "Fetch the package catalog from a configured plugin feed.",
+    "获取指定插件订阅源的插件目录。"
+  ],
+  "GetPluginFeeds": [
+    "List configured external plugin feeds.",
+    "列出已配置的外部插件订阅源。"
+  ],
+  "GetPluginIcon": [
+    "Read the static icon of an installed plugin.",
+    "读取已安装插件的静态图标。"
+  ],
+  "GetPluginUiDescriptors": [
+    "List UI descriptors and declarative schemas of active plugins.",
+    "列出当前已激活插件的界面描述与声明式配置结构。"
+  ],
   "GetPostParseTargets": [
     "Get post parse targets.",
     "列出帖子解析目标。"
@@ -2090,6 +2114,10 @@
   "GetPropertyValueResourceCounts": [
     "Get property value resource counts.",
     "按属性值统计资源数量。"
+  ],
+  "GetProviderSlots": [
+    "List integer database slots and their canonical plugin bindings.",
+    "列出数据库整数槽位及其对应的插件绑定关系。"
   ],
   "GetPythonRuntimeCandidates": [
     "Get python runtime candidates.",
@@ -2515,9 +2543,17 @@
     "Install dependent component.",
     "安装依赖组件。"
   ],
+  "InstallPluginFromFeed": [
+    "Download, verify, and stage a plugin package from a configured feed.",
+    "从已配置的订阅源下载、校验并暂存安装插件包。"
+  ],
   "InstallTampermonkeyScript": [
     "Install Tampermonkey script.",
     "安装 Bakabase 用户脚本。"
+  ],
+  "InvokePluginAction": [
+    "Invoke a custom action exposed by an active plugin.",
+    "调用已激活插件暴露的自定义动作接口。"
   ],
   "IssueRemoteAccessPairingCode": [
     "Issue remote access pairing code.",
@@ -3175,6 +3211,10 @@
     "Read managed resource processing artifact.",
     "读取受管资源处理产物。"
   ],
+  "RebindLegacyProviderSlot": [
+    "Rebind a historical provider slot to an installed plugin.",
+    "将历史数据源整数槽位重新绑定到已安装的插件。"
+  ],
   "RebuildResourceCache": [
     "Start background task to rebuild missing resource caches.",
     "启动后台任务补全缺失的资源缓存。"
@@ -3250,6 +3290,10 @@
   "RemoveFilesMissingResourceRecords": [
     "Remove records for resources whose files are missing.",
     "移除文件缺失的资源记录。"
+  ],
+  "RemovePluginFeed": [
+    "Remove a configured external plugin feed.",
+    "移除已配置的外部插件订阅源。"
   ],
   "RemoveResourceMediaLibraryMapping": [
     "Remove resource media library mapping.",
@@ -3707,6 +3751,10 @@
     "Set PikPak CLI cleanup settings.",
     "设置 PikPak 文件清理行为。"
   ],
+  "SetPluginEnabled": [
+    "Enable or disable an installed plugin.",
+    "启用或禁用已安装的插件。"
+  ],
   "SetRemoteAccessAdvertisedAddress": [
     "Set remote access advertised address.",
     "设置服务器公布的访问地址。"
@@ -3967,6 +4015,10 @@
     "Unhide comparison result group.",
     "恢复显示对比结果组。"
   ],
+  "UninstallPlugin": [
+    "Stage an installed plugin for uninstallation on restart.",
+    "标记卸载已安装的插件（重启后生效）。"
+  ],
   "UnlockAccessSession": [
     "Verify the instance password and issue a browser session cookie.",
     "验证实例密码并签发浏览器会话 Cookie。"
@@ -4070,6 +4122,10 @@
   "UploadManagedResourceTorrent": [
     "Upload managed resource torrent.",
     "上传受管资源种子。"
+  ],
+  "UploadPluginPackage": [
+    "Upload and stage an offline .bkp plugin package.",
+    "上传并暂存离线 .bkp 插件安装包。"
   ],
   "ValidateAppDataPath": [
     "Validate the application data directory.",

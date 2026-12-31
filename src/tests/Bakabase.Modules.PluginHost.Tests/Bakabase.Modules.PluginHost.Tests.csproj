@@ -1,0 +1,16 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\abstractions\Bakabase.Plugin.Abstractions\Bakabase.Plugin.Abstractions.csproj" />
+    <ProjectReference Include="..\..\modules\Bakabase.Modules.PluginHost\Bakabase.Modules.PluginHost.csproj" />
+    <ProjectReference Include="..\..\legacy\Bakabase.InsideWorld.Business\Bakabase.InsideWorld.Business.csproj" />
+  </ItemGroup>
+
+</Project>

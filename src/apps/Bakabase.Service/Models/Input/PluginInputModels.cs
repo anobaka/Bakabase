@@ -1,0 +1,28 @@
+using System.Text.Json;
+using Bakabase.Modules.Acquisition.Abstractions.Serialization;
+using Bakabase.Plugin.Abstractions.Slots;
+
+namespace Bakabase.Service.Models.Input;
+
+public sealed record PluginSetEnabledInputModel(bool Enabled);
+
+public sealed record PluginRebindLegacySlotInputModel(
+    ProviderSlotKind Kind,
+    int LegacySlotId,
+    string TargetPluginId);
+
+public sealed record PluginFeedAddInputModel(string Url, string? Name = null);
+
+public sealed record PluginFeedInstallInputModel(string FeedId, string PluginId);
+
+public sealed class PluginActionInvokeInputModel
+{
+    [Newtonsoft.Json.JsonConverter(typeof(JsonElementNewtonsoftConverter))]
+    public JsonElement? Payload { get; init; }
+}
+
+public sealed class PluginActionInvokeResponseViewModel
+{
+    [Newtonsoft.Json.JsonConverter(typeof(JsonElementNewtonsoftConverter))]
+    public JsonElement? Result { get; init; }
+}

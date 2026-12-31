@@ -60,7 +60,7 @@ public static class DataSyncDbSetClassification
             "CloudDownloadOperations", "CloudDownloadOwnedCopies", "DownloadTasks", "ManagedDownloadTasks", "DownloadTaskFiles", "DownloadRecords", "DownloadResults", "DownloadResultOwners",
             "DownloadResultProcessing", "PostParserTasks", "AcquisitionLeads", "AcquisitionTasks", "AcquisitionHandoffs", "BulkModifications",
             "ArtifactOperations", "Artifacts", "ArtifactConsumers", "ArtifactLineage", "ArtifactOperationBindings",
-            "WorkflowRuns", "WorkflowNodeExecutions", "ProcessingPlanRevisions", "SubscriptionSnapshots", "FileRenameEntries", "Notifications", "ResourceProcessingJobs");
+            "WorkflowRuns", "WorkflowNodeExecutions", "ProcessingPlanRevisions", "SubscriptionSnapshots", "FileRenameEntries", "Notifications", "ResourceProcessingJobs", "ProviderSlots");
         Add(DataSyncTableClass.NeverSync, "Device logs and history", null,
             "LlmUsageLogs", "LlmCallCacheEntries", "ChatConversations", "ChatMessages", "AigcGenerationRuns",
             "AigcArtifacts");

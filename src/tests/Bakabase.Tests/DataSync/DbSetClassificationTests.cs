@@ -30,7 +30,7 @@ public class DbSetClassificationTests
         Assert.AreEqual(0, unclassified.Count, $"Unclassified DbSets: {string.Join(", ", unclassified)}. {Rule}");
         var stale = DataSyncDbSetClassification.All.Keys.Except(DbSets).ToList();
         Assert.AreEqual(0, stale.Count, $"Classified but not a DbSet: {string.Join(", ", stale)}.");
-        Assert.AreEqual(105, DbSets.Count);
+        Assert.AreEqual(106, DbSets.Count);
         Assert.AreEqual(DbSets.Count, DataSyncDbSetClassification.All.Count);
     }
 
@@ -41,8 +41,9 @@ public class DbSetClassificationTests
             .ToDictionary(g => g.Key, g => g.Count());
         Assert.AreEqual(2, byClass[DataSyncTableClass.Synced]);
         Assert.AreEqual(35, byClass[DataSyncTableClass.LibraryData]);
-        Assert.AreEqual(68, byClass[DataSyncTableClass.NeverSync]);
+        Assert.AreEqual(69, byClass[DataSyncTableClass.NeverSync]);
         Assert.AreEqual(DataSyncTableClass.NeverSync, DataSyncDbSetClassification.Get("AcquisitionHandoffs")!.Class);
+        Assert.AreEqual(DataSyncTableClass.NeverSync, DataSyncDbSetClassification.Get("ProviderSlots")!.Class);
         Assert.IsTrue(DataSyncDbSetClassification.All.Values.All(c => !string.IsNullOrWhiteSpace(c.Reason)));
         Assert.IsTrue(DataSyncDbSetClassification.All.All(e => e.Key == e.Value.DbSetName));
     }
