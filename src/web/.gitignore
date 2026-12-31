@@ -28,6 +28,7 @@ package-lock.json
 bun.lockb
 .yarn
 .vite
+.eslintcache
 .sdk-cache
 # BakaUI component explorer
 storybook-static/

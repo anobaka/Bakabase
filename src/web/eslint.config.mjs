@@ -26,6 +26,7 @@ export default defineConfig([globalIgnores([
     "**/*.css",
     "**/.changeset",
     "**/dist",
+    "src/sdk/**",
     "storybook-static/**",
     "esm/*",
     "public/*",

@@ -79,26 +79,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
 
-  backend-main-shards:
+  backend-main-build:
     needs: plan
-    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'backend-main-shards')
-    name: Backend main tests (${{ matrix.group }})
+    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'backend-main-build')
+    name: Backend main test build
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Complementary filters keep every test in exactly one group, including
-          # new tests. Keep all convergence seeds and their coverage assertions.
-          - group: data-sync
-            filter: FullyQualifiedName~Bakabase.Tests.DataSync.
-          - group: acquisition-artifacts
-            filter: FullyQualifiedName~Bakabase.Tests.Acquisition|FullyQualifiedName~Bakabase.Tests.Artifacts.
-          - group: other
-            filter: FullyQualifiedName!~Bakabase.Tests.DataSync.&FullyQualifiedName!~Bakabase.Tests.Acquisition&FullyQualifiedName!~Bakabase.Tests.Artifacts.
     env:
       DOTNET_MULTILEVEL_LOOKUP: 0
-      TEST_FILTER: ${{ matrix.filter }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -120,13 +107,71 @@ jobs:
           restore-keys: |
             nuget-${{ runner.os }}-
 
-      - name: Run main test assembly with TRX timings
+      - name: Build main test assembly once
+        run: dotnet build src/tests/Bakabase.Tests/Bakabase.Tests.csproj
+
+      - name: Archive prebuilt test output
+        run: |
+          test -f src/tests/Bakabase.Tests/bin/Debug/net9.0/Bakabase.Tests.dll
+          test -f src/tests/Bakabase.Tests/bin/Debug/net9.0/Bakabase.Tests.InstanceProbe.dll
+          tar -cf "$RUNNER_TEMP/backend-main-tests.tar" \
+            -C src/tests/Bakabase.Tests/bin/Debug/net9.0 .
+
+      - name: Share prebuilt main tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-backend-main-tests
+          path: ${{ runner.temp }}/backend-main-tests.tar
+          compression-level: 1
+          if-no-files-found: error
+          retention-days: 3
+
+  backend-main-shards:
+    needs: [plan, backend-main-build]
+    if: contains(fromJSON(needs.plan.outputs.jobs || '[]'), 'backend-main-shards')
+    name: Backend main tests (${{ matrix.group }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Exact complementary slices live in .github/scripts/run_main_tests.py
+          # and are verified against this matrix by test_run_main_tests.py.
+          - group: data-sync
+          - group: acquisition-core
+          - group: acquisition-artifacts
+          - group: federation-cloud-workflow
+          - group: other
+    env:
+      DOTNET_MULTILEVEL_LOOKUP: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: ./global.json
+
+      - name: Download prebuilt main tests
+        uses: actions/download-artifact@v4
+        with:
+          name: ci-backend-main-tests
+          path: ${{ runner.temp }}/backend-main-build
+
+      - name: Restore prebuilt main tests
+        run: |
+          mkdir -p src/tests/Bakabase.Tests/bin/Debug/net9.0
+          tar -xpf "$RUNNER_TEMP/backend-main-build/backend-main-tests.tar" \
+            -C src/tests/Bakabase.Tests/bin/Debug/net9.0
+
+      - name: Run main test slices with TRX timings
         id: tests
         run: |
-          dotnet test src/tests/Bakabase.Tests/Bakabase.Tests.csproj -- \
-            --filter "$TEST_FILTER" \
-            --minimum-expected-tests 1 \
-            --report-trx --results-directory "$RUNNER_TEMP/backend-test-results"
+          python3 .github/scripts/run_main_tests.py \
+            --group "${{ matrix.group }}" \
+            --results-directory "$RUNNER_TEMP/backend-test-results" \
+            --workers 4
 
       - name: Summarize slowest tests
         if: ${{ always() && steps.tests.outcome != 'skipped' }}
@@ -174,7 +219,7 @@ jobs:
           MODULE_PROJECTS: ${{ needs.plan.outputs.module_projects }}
         run: |
           python3 .github/scripts/run_module_tests.py --projects-json "$MODULE_PROJECTS" \
-            --results-directory "$RUNNER_TEMP/backend-module-results" --workers 2
+            --results-directory "$RUNNER_TEMP/backend-module-results" --workers 4
 
       - name: Summarize slowest module tests
         if: ${{ always() && steps.tests.outcome != 'skipped' && contains(needs.plan.outputs.module_projects, '.Tests') }}
@@ -193,7 +238,7 @@ jobs:
   backend-tests:
     if: ${{ always() && inputs.suite != 'platforms' && inputs.suite != 'packages' }}
     name: Backend tests
-    needs: [plan, backend-main-shards, backend-module-tests, federation-build, federation-protocol, federation-browser, federation-publish]
+    needs: [plan, backend-main-build, backend-main-shards, backend-module-tests, federation-build, federation-protocol, federation-browser, federation-publish]
     runs-on: ubuntu-latest
     steps: &check-results
       - name: Verify selected jobs succeeded
@@ -246,6 +291,7 @@ jobs:
 
       - &web-cache
         name: Cache Yarn
+        id: yarn-deps-cache
         uses: actions/cache@v4
         with:
           path: |
@@ -258,26 +304,40 @@ jobs:
 
       - &web-install
         name: Install dependencies
+        if: steps.yarn-deps-cache.outputs.cache-hit != 'true'
         run: |
           yarn install --immutable
           # Restored install state can skip workspace build scripts.
           yarn postinstall
 
+      - name: Cache ESLint
+        if: matrix.lane == 'static'
+        uses: actions/cache@v4
+        with:
+          path: src/web/.eslintcache
+          key: eslint-v1-${{ runner.os }}-${{ hashFiles('src/web/eslint.config.mjs', 'src/web/tsconfig*.json', 'src/web/yarn.lock') }}-${{ github.sha }}
+          restore-keys: |
+            eslint-v1-${{ runner.os }}-${{ hashFiles('src/web/eslint.config.mjs', 'src/web/tsconfig*.json', 'src/web/yarn.lock') }}-
+
       - name: Lint
-        if: matrix.lane == '1/2'
-        run: yarn lint
+        if: matrix.lane == 'static'
+        run: yarn lint --quiet
 
       - name: Check BakaUI inventories and build Storybook
-        if: matrix.lane == '2/2'
+        if: matrix.lane == 'static'
         env:
           STORYBOOK_DISABLE_TELEMETRY: '1'
         run: yarn build-storybook -o "$RUNNER_TEMP/bakaui-storybook"
 
+      - name: Timezone-isolated unit tests
+        if: matrix.lane == 'static'
+        run: yarn vitest run --project tz-forks
+
       - name: Unit tests
-        if: ${{ !cancelled() && matrix.lane != 'backend-contracts' }}
+        if: ${{ !cancelled() && matrix.lane != 'static' && matrix.lane != 'backend-contracts' }}
         env:
           SHARD: ${{ matrix.lane }}
-        run: yarn vitest run --shard="$SHARD"
+        run: yarn vitest run --project threads --shard="$SHARD"
 
       - name: Web contracts that read backend sources
         if: matrix.lane == 'backend-contracts'
@@ -447,11 +507,21 @@ jobs:
         with:
           name: ci-web
           path: src/web/dist
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('src/tests/federation-browser-smoke/package-lock.json') }}
       - name: Install the headless browser
         working-directory: src/tests/federation-browser-smoke
         run: |
           npm ci --ignore-scripts
-          npx playwright install --with-deps --only-shell chromium
+          if [[ "${{ steps.playwright-cache.outputs.cache-hit }}" == "true" ]]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps --only-shell chromium
+          fi
       - name: Browser runner unit tests
         run: |
           python3 -m unittest discover -s src/tests/federation-browser-smoke -p 'test*.py'

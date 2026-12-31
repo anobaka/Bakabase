@@ -24,7 +24,7 @@ class CiPlanTests(unittest.TestCase):
     def test_mixed_frontend_and_userscript_changes_keep_the_browser_prerequisites(self):
         result = ci.plan(["src/web/src/components/Button.tsx", "src/scripts/baka-monkey/src/requests.ts"])
         self.assertCountEqual([ci.WEB, ci.QUALITY, ci.USERSCRIPT, ci.HOST, ci.BROWSER], result["jobs"])
-        self.assertEqual(["1/2", "2/2"], result["web_lanes"])
+        self.assertEqual(["static", "1/4", "2/4", "3/4", "4/4"], result["web_lanes"])
 
     def test_web_test_only_and_independent_smoke_suites(self):
         for path, expected in [
@@ -41,11 +41,11 @@ class CiPlanTests(unittest.TestCase):
         self.assertEqual(["Bakabase.Modules.Acquisition.Tests"], result["module_projects"])
         self.assertIn(ci.QUALITY, result["jobs"])
         result = ci.plan(["src/tests/Bakabase.Modules.ThirdParty.Tests/Fixtures/Bilibili/account.json"])
-        self.assertCountEqual([ci.MAIN, ci.MODULES], result["jobs"])
+        self.assertCountEqual([ci.MAIN_BUILD, ci.MAIN, ci.MODULES], result["jobs"])
 
     def test_package_inputs_and_backend_sources_consumed_by_vitest(self):
         result = ci.plan([".github/workflows/_deploy.yml", "src/tests/Bakabase.Tests/WorkflowTriggerMetadataTests.cs"])
-        self.assertCountEqual([ci.MAIN, ci.WEB, ci.PUBLISH, ci.QUALITY], result["jobs"])
+        self.assertCountEqual([ci.MAIN_BUILD, ci.MAIN, ci.WEB, ci.PUBLISH, ci.QUALITY], result["jobs"])
         self.assertEqual(["backend-contracts"], result["web_lanes"])
         result = ci.plan(["src/apps/Bakabase.Service/Components/ServerData/ServerSetup.html"])
         self.assertIn(ci.PROTOCOL, result["jobs"])
@@ -53,7 +53,7 @@ class CiPlanTests(unittest.TestCase):
 
     def test_unknown_and_ci_changes_match_an_explicit_full_dispatch(self):
         full = ci.plan()
-        self.assertCountEqual(ci.FULL | {ci.HOST, ci.WEB}, full["jobs"])
+        self.assertCountEqual(ci.FULL | {ci.MAIN_BUILD, ci.HOST, ci.WEB}, full["jobs"])
         for path in ("global.json", ".github/scripts/ci_plan.py", ".github/workflows/ci.yml", "new-system/config"):
             with self.subTest(path=path):
                 self.assertEqual(full, ci.plan(["docs/guide.md", path]))
