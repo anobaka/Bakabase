@@ -72,6 +72,8 @@
         <ProjectReference Include="..\..\modules\Bakabase.Modules.RemoteAccess\Bakabase.Modules.RemoteAccess.csproj" />
         <ProjectReference Include="..\..\modules\Bakabase.Modules.Federation\Bakabase.Modules.Federation.csproj" />
         <ProjectReference Include="..\..\modules\Bakabase.Modules.DataSync\Bakabase.Modules.DataSync.csproj" />
+        <ProjectReference Include="..\..\modules\Bakabase.Modules.PluginHost\Bakabase.Modules.PluginHost.csproj" />
+        <ProjectReference Include="..\..\abstractions\Bakabase.Plugin.Abstractions\Bakabase.Plugin.Abstractions.csproj" />
     </ItemGroup>
     <ItemGroup>
         <None Update="Assets\favicon.ico">

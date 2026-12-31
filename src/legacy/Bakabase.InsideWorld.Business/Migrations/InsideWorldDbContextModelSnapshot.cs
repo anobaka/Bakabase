@@ -3776,6 +3776,46 @@ namespace Bakabase.InsideWorld.Business.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("Bakabase.Modules.PluginHost.Models.Db.ProviderSlotDbModel", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsBuiltin")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PluginId")
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SlotId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "PluginId");
+
+                    b.HasIndex("Kind", "SlotId")
+                        .IsUnique();
+
+                    b.ToTable("ProviderSlots");
+                });
+
             modelBuilder.Entity("Bakabase.Modules.Preference.Models.Db.PreferenceFeedbackDbModel", b =>
                 {
                     b.Property<int>("Id")

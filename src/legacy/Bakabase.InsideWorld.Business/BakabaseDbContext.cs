@@ -19,6 +19,7 @@ using Bakabase.Modules.DataCard.Abstractions.Models.Db;
 using Bakabase.Modules.DataSync.Models.Db;
 using Bakabase.Modules.Downloader.Models.Db;
 using Bakabase.Modules.Notification.Abstractions.Models.Db;
+using Bakabase.Modules.PluginHost.Models.Db;
 using Bakabase.Modules.Property.Abstractions.Models.Db;
 using Bakabase.Modules.Subscription.Abstractions.Models.Db;
 using Bakabase.Modules.Workflow.Abstractions.Models.Db;
@@ -187,6 +188,9 @@ namespace Bakabase.InsideWorld.Business
         public DbSet<MetadataSourceChangeDbModel> MetadataSourceChanges { get; set; }
         public DbSet<MetadataSummaryChangeDbModel> MetadataSummaryChanges { get; set; }
 
+        // PluginHost slot registry table
+        public DbSet<ProviderSlotDbModel> ProviderSlots { get; set; }
+
         public BakabaseDbContext()
         {
         }
@@ -208,6 +212,13 @@ namespace Bakabase.InsideWorld.Business
             {
                 t.HasIndex(copy => copy.OperationKey).IsUnique();
                 t.HasIndex(copy => copy.State);
+            });
+            modelBuilder.Entity<ProviderSlotDbModel>(t =>
+            {
+                t.HasIndex(a => new {a.Kind, a.SlotId}).IsUnique();
+                t.HasIndex(a => new {a.Kind, a.PluginId});
+                t.Property(a => a.CreatedAt).HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                t.Property(a => a.UpdatedAt).HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
             });
             modelBuilder.Entity<ArtifactOperationDbModel>().HasIndex(x => new {x.IntentKey, x.State});
             modelBuilder.Entity<ArtifactDbModel>().HasIndex(x => new {x.OperationId, x.State});

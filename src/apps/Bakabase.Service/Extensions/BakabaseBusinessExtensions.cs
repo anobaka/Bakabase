@@ -94,6 +94,7 @@ namespace Bakabase.Service.Extensions
             #region Optimized after V190
 
             services.AddBakabaseComponents();
+            Bakabase.Modules.PluginHost.Extensions.PluginHostServiceCollectionExtensions.AddBakabasePluginHost<BakabaseDbContext>(services);
             
             services.AddAI<BakabaseDbContext>();
             services.AddLlmTools(typeof(Bakabase.Service.Components.AI.ResourceTools).Assembly);

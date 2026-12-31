@@ -7185,6 +7185,114 @@ export interface BakabaseModulesPlayerAbstractionsModelsInputPlaylistBatchPlayIn
   playerKey: string;
 }
 
+export interface BakabaseModulesPluginHostAbstractionsModelsPluginFeedIndex {
+  /** @format int32 */
+  schemaVersion: number;
+  name?: string;
+  packages: BakabaseModulesPluginHostAbstractionsModelsPluginFeedPackageEntry[];
+}
+
+export interface BakabaseModulesPluginHostAbstractionsModelsPluginFeedPackageEntry {
+  id: string;
+  name: string;
+  description?: string;
+  version: string;
+  apiVersion: string;
+  /** [1: DotNetAssembly, 2: JavaScriptRule] */
+  runtimeKind: BakabasePluginAbstractionsPluginRuntimeKind;
+  downloadUrl: string;
+  sha256: string;
+  publicKey?: string;
+}
+
+export interface BakabaseModulesPluginHostAbstractionsModelsPluginFeedSource {
+  id: string;
+  url: string;
+  name?: string;
+  /** @format date-time */
+  addedAtUtc: string;
+}
+
+/**
+ * [1: Loaded, 2: Disabled, 3: Failed, 4: StagedForInstall, 5: StagedForUninstall]
+ * @format int32
+ */
+export type BakabaseModulesPluginHostAbstractionsModelsPluginLoadState = 1 | 2 | 3 | 4 | 5;
+
+export interface BakabaseModulesPluginHostAbstractionsModelsPluginSlotBindingSummary {
+  /** [1: PropertyValueScope, 2: Enhancer, 3: ResourceSource, 4: ThirdParty] */
+  kind: BakabasePluginAbstractionsSlotsProviderSlotKind;
+  /** @format int32 */
+  slotId: number;
+  isLegacySlot: boolean;
+}
+
+export interface BakabaseModulesPluginHostAbstractionsModelsPluginStatusSummary {
+  id: string;
+  publisher: string;
+  name: string;
+  effectiveDisplayName: string;
+  description?: string;
+  version: string;
+  stagedVersion?: string;
+  apiVersion: string;
+  /** [1: DotNetAssembly, 2: JavaScriptRule] */
+  runtimeKind: BakabasePluginAbstractionsPluginRuntimeKind;
+  /** [1: Loaded, 2: Disabled, 3: Failed, 4: StagedForInstall, 5: StagedForUninstall] */
+  state: BakabaseModulesPluginHostAbstractionsModelsPluginLoadState;
+  enabled: boolean;
+  pendingRestart: boolean;
+  hasPinnedPublicKey: boolean;
+  hasIcon: boolean;
+  errorMessage?: string;
+  /** [0: None, 1: AuthHttp, 2: Enhancer, 4: PlatformHoldings, 8: Downloader, 16: Subscription, 32: PostParser, 64: Userscript, 128: Actions] */
+  capabilities: BakabasePluginAbstractionsPluginCapabilityFlags;
+  slotBindings: BakabaseModulesPluginHostAbstractionsModelsPluginSlotBindingSummary[];
+}
+
+export interface BakabaseModulesPluginHostAbstractionsModelsPluginSubscriptionDescriptorSummary {
+  kind: string;
+  label: string;
+  targetSchema?: BakabasePluginAbstractionsSchemaPluginFormSchema;
+}
+
+export interface BakabaseModulesPluginHostAbstractionsModelsPluginUiDescriptor {
+  id: string;
+  publisher: string;
+  name: string;
+  effectiveDisplayName: string;
+  description?: string;
+  version: string;
+  /** [1: DotNetAssembly, 2: JavaScriptRule] */
+  runtimeKind: BakabasePluginAbstractionsPluginRuntimeKind;
+  /** [0: None, 1: AuthHttp, 2: Enhancer, 4: PlatformHoldings, 8: Downloader, 16: Subscription, 32: PostParser, 64: Userscript, 128: Actions] */
+  capabilities: BakabasePluginAbstractionsPluginCapabilityFlags;
+  hasIcon: boolean;
+  supportsProxy: boolean;
+  cookieCaptureStartUrl?: string;
+  configurationSchema?: BakabasePluginAbstractionsSchemaPluginFormSchema;
+  enhancerTargets: BakabasePluginAbstractionsPluginEnhancerTargetDescriptor[];
+  enhancerOptionsSchema?: BakabasePluginAbstractionsSchemaPluginFormSchema;
+  holdingTableSchema?: BakabasePluginAbstractionsSchemaPluginHoldingTableSchema;
+  downloaderTaskTypes: BakabasePluginAbstractionsPluginDownloaderTaskTypeDescriptor[];
+  subscriptions: BakabaseModulesPluginHostAbstractionsModelsPluginSubscriptionDescriptorSummary[];
+  slotBindings: BakabaseModulesPluginHostAbstractionsModelsPluginSlotBindingSummary[];
+}
+
+export interface BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry {
+  /** [1: PropertyValueScope, 2: Enhancer, 3: ResourceSource, 4: ThirdParty] */
+  kind: BakabasePluginAbstractionsSlotsProviderSlotKind;
+  /** @format int32 */
+  slotId: number;
+  pluginId?: string;
+  displayName: string;
+  effectiveDisplayName: string;
+  isBuiltin: boolean;
+  isLegacySlot: boolean;
+  isActive: boolean;
+  isUnboundLegacy: boolean;
+}
+
 export interface BakabaseModulesPostParserModelsDomainPostAvailabilityAssessment {
   status: string;
   evidence: string[];
@@ -8484,6 +8592,109 @@ export interface BakabaseModulesWorkflowArtifactsFileProcessingStep {
   findText?: string;
   replaceText?: string;
 }
+
+/**
+ * [0: None, 1: AuthHttp, 2: Enhancer, 4: PlatformHoldings, 8: Downloader, 16: Subscription, 32: PostParser, 64: Userscript, 128: Actions]
+ * @format int32
+ */
+export type BakabasePluginAbstractionsPluginCapabilityFlags =
+  | 0
+  | 1
+  | 2
+  | 4
+  | 8
+  | 16
+  | 32
+  | 64
+  | 128;
+
+export interface BakabasePluginAbstractionsPluginDownloaderTaskTypeDescriptor {
+  kind: string;
+  label: string;
+  inputSchema?: BakabasePluginAbstractionsSchemaPluginFormSchema;
+}
+
+export interface BakabasePluginAbstractionsPluginEnhancerTargetDescriptor {
+  key: string;
+  label: string;
+  isMultiple: boolean;
+  description?: string;
+}
+
+/**
+ * [1: DotNetAssembly, 2: JavaScriptRule]
+ * @format int32
+ */
+export type BakabasePluginAbstractionsPluginRuntimeKind = 1 | 2;
+
+export interface BakabasePluginAbstractionsSchemaPluginFieldVisibilityRule {
+  field: string;
+  equalsValue: string;
+}
+
+export interface BakabasePluginAbstractionsSchemaPluginFormFieldSchema {
+  key: string;
+  label: string;
+  description?: string;
+  placeholder?: string;
+  /** [1: Text, 2: Secret, 3: Number, 4: Boolean, 5: Select, 6: MultiSelect, 7: CookieCapture, 8: NamingTemplate, 9: RemoteSelect] */
+  kind: BakabasePluginAbstractionsSchemaPluginSchemaFieldKind;
+  required: boolean;
+  defaultValueJson?: string;
+  options?: BakabasePluginAbstractionsSchemaPluginSelectOption[];
+  remoteOptionsAction?: string;
+  cookieCaptureUrl?: string;
+  visibleWhen?: BakabasePluginAbstractionsSchemaPluginFieldVisibilityRule;
+}
+
+export interface BakabasePluginAbstractionsSchemaPluginFormSchema {
+  title?: string;
+  fields: BakabasePluginAbstractionsSchemaPluginFormFieldSchema[];
+}
+
+export interface BakabasePluginAbstractionsSchemaPluginHoldingColumnSchema {
+  key: string;
+  label: string;
+  sortable: boolean;
+}
+
+export interface BakabasePluginAbstractionsSchemaPluginHoldingRowActionSchema {
+  actionId: string;
+  label: string;
+  requiresConfirmation: boolean;
+}
+
+export interface BakabasePluginAbstractionsSchemaPluginHoldingTableSchema {
+  extraColumns: BakabasePluginAbstractionsSchemaPluginHoldingColumnSchema[];
+  rowActions: BakabasePluginAbstractionsSchemaPluginHoldingRowActionSchema[];
+}
+
+/**
+ * [1: Text, 2: Secret, 3: Number, 4: Boolean, 5: Select, 6: MultiSelect, 7: CookieCapture, 8: NamingTemplate, 9: RemoteSelect]
+ * @format int32
+ */
+export type BakabasePluginAbstractionsSchemaPluginSchemaFieldKind =
+  | 1
+  | 2
+  | 3
+  | 4
+  | 5
+  | 6
+  | 7
+  | 8
+  | 9;
+
+export interface BakabasePluginAbstractionsSchemaPluginSelectOption {
+  value: string;
+  label: string;
+  description?: string;
+}
+
+/**
+ * [1: PropertyValueScope, 2: Enhancer, 3: ResourceSource, 4: ThirdParty]
+ * @format int32
+ */
+export type BakabasePluginAbstractionsSlotsProviderSlotKind = 1 | 2 | 3 | 4;
 
 export interface BakabaseServiceComponentsAcquisitionAcquisitionSetupInputModel {
   inboxDirectory?: string;
@@ -11879,6 +12090,36 @@ export interface BakabaseServiceModelsInputIdBasedDataSortInputModel {
   ids: number[];
 }
 
+export interface BakabaseServiceModelsInputPluginActionInvokeInputModel {
+  payload?: any;
+}
+
+export interface BakabaseServiceModelsInputPluginActionInvokeResponseViewModel {
+  result?: any;
+}
+
+export interface BakabaseServiceModelsInputPluginFeedAddInputModel {
+  url: string;
+  name?: string;
+}
+
+export interface BakabaseServiceModelsInputPluginFeedInstallInputModel {
+  feedId: string;
+  pluginId: string;
+}
+
+export interface BakabaseServiceModelsInputPluginRebindLegacySlotInputModel {
+  /** [1: PropertyValueScope, 2: Enhancer, 3: ResourceSource, 4: ThirdParty] */
+  kind: BakabasePluginAbstractionsSlotsProviderSlotKind;
+  /** @format int32 */
+  legacySlotId: number;
+  targetPluginId: string;
+}
+
+export interface BakabaseServiceModelsInputPluginSetEnabledInputModel {
+  enabled: boolean;
+}
+
 export interface BakabaseServiceModelsInputProxyTestInputModel {
   customProxyId?: string;
   address?: string;
@@ -13658,6 +13899,34 @@ export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesPlayer
   data?: BakabaseModulesPlayerAbstractionsModelsDomainBatchPlayCandidate[];
 }
 
+export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesPluginHostAbstractionsModelsPluginFeedSource {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPluginHostAbstractionsModelsPluginFeedSource[];
+}
+
+export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesPluginHostAbstractionsModelsPluginStatusSummary {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPluginHostAbstractionsModelsPluginStatusSummary[];
+}
+
+export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesPluginHostAbstractionsModelsPluginUiDescriptor {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPluginHostAbstractionsModelsPluginUiDescriptor[];
+}
+
+export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry[];
+}
+
 export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesPreferenceModelsViewPreferenceFeedbackViewModel {
   /** @format int32 */
   code: number;
@@ -15207,6 +15476,34 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesP
   data?: BakabaseModulesPlayerAbstractionsModelsDomainDevicePlaybackPreferences;
 }
 
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPluginFeedIndex {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPluginHostAbstractionsModelsPluginFeedIndex;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPluginFeedSource {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPluginHostAbstractionsModelsPluginFeedSource;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPluginStatusSummary {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPluginHostAbstractionsModelsPluginStatusSummary;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry;
+}
+
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPreferenceModelsViewPreferenceBatchEvaluateResponseViewModel {
   /** @format int32 */
   code: number;
@@ -15870,6 +16167,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceC
   code: number;
   message?: string;
   data?: BakabaseServiceControllersWorkflowArtifactDeliveryLayoutPreview;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsInputPluginActionInvokeResponseViewModel {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabaseServiceModelsInputPluginActionInvokeResponseViewModel;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsViewAcquisitionCandidatePageViewModel {
@@ -42233,6 +42537,443 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
       >({
         path: `/playlist/${id}/files`,
         method: "GET",
+        format: "json",
+        ...params,
+      }),
+  };
+  plugins = {
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name GetPluginUiDescriptors
+     * @request GET:/plugins/descriptors
+     */
+    getPluginUiDescriptors: (
+      query?: {
+        locale?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsListResponse1BakabaseModulesPluginHostAbstractionsModelsPluginUiDescriptor,
+        any
+      >({
+        path: `/plugins/descriptors`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getPluginUiDescriptors
+     * @name getPluginUiDescriptorsUrl
+     */
+    getPluginUiDescriptorsUrl: (query?: {
+        locale?: string;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/plugins/descriptors`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name GetProviderSlots
+     * @request GET:/plugins/slots
+     */
+    getProviderSlots: (
+      query?: {
+        /** [1: PropertyValueScope, 2: Enhancer, 3: ResourceSource, 4: ThirdParty] */
+        kind?: BakabasePluginAbstractionsSlotsProviderSlotKind;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsListResponse1BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry,
+        any
+      >({
+        path: `/plugins/slots`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getProviderSlots
+     * @name getProviderSlotsUrl
+     */
+    getProviderSlotsUrl: (query?: {
+        /** [1: PropertyValueScope, 2: Enhancer, 3: ResourceSource, 4: ThirdParty] */
+        kind?: BakabasePluginAbstractionsSlotsProviderSlotKind;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/plugins/slots`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name GetPluginIcon
+     * @request GET:/plugins/{pluginId}/icon
+     */
+    getPluginIcon: (pluginId: string, params: RequestParams = {}) =>
+      this.request<void, any>({
+        path: `/plugins/${pluginId}/icon`,
+        method: "GET",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name GetAllPlugins
+     * @request GET:/plugins
+     */
+    getAllPlugins: (
+      query?: {
+        locale?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsListResponse1BakabaseModulesPluginHostAbstractionsModelsPluginStatusSummary,
+        any
+      >({
+        path: `/plugins`,
+        method: "GET",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getAllPlugins
+     * @name getAllPluginsUrl
+     */
+    getAllPluginsUrl: (query?: {
+        locale?: string;
+      }) => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/plugins`;
+
+      // Build query string
+      if (query) {
+        // Object.entries rather than indexing by key: the query object is a typed
+        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
+        const queryString = Object.entries(query)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join("&");
+
+        return baseUrl + path + (queryString ? `?${queryString}` : "");
+      }
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name UploadPluginPackage
+     * @request POST:/plugins/packages
+     */
+    uploadPluginPackage: (
+      data: {
+        /** @format binary */
+        file?: File;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPluginStatusSummary,
+        any
+      >({
+        path: `/plugins/packages`,
+        method: "POST",
+        body: data,
+        type: ContentType.FormData,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for uploadPluginPackage
+     * @name uploadPluginPackageUrl
+     */
+    uploadPluginPackageUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/plugins/packages`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name SetPluginEnabled
+     * @request PUT:/plugins/{pluginId}/enabled
+     */
+    setPluginEnabled: (
+      pluginId: string,
+      data: BakabaseServiceModelsInputPluginSetEnabledInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPluginStatusSummary,
+        any
+      >({
+        path: `/plugins/${pluginId}/enabled`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name UninstallPlugin
+     * @request DELETE:/plugins/{pluginId}
+     */
+    uninstallPlugin: (
+      pluginId: string,
+      query?: {
+        /** @default false */
+        deleteData?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/plugins/${pluginId}`,
+        method: "DELETE",
+        query: query,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name RebindLegacyProviderSlot
+     * @request POST:/plugins/slots/rebind
+     */
+    rebindLegacyProviderSlot: (
+      data: BakabaseServiceModelsInputPluginRebindLegacySlotInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry,
+        any
+      >({
+        path: `/plugins/slots/rebind`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for rebindLegacyProviderSlot
+     * @name rebindLegacyProviderSlotUrl
+     */
+    rebindLegacyProviderSlotUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/plugins/slots/rebind`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name GetPluginFeeds
+     * @request GET:/plugins/feeds
+     */
+    getPluginFeeds: (params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsListResponse1BakabaseModulesPluginHostAbstractionsModelsPluginFeedSource,
+        any
+      >({
+        path: `/plugins/feeds`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for getPluginFeeds
+     * @name getPluginFeedsUrl
+     */
+    getPluginFeedsUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/plugins/feeds`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name AddPluginFeed
+     * @request POST:/plugins/feeds
+     */
+    addPluginFeed: (
+      data: BakabaseServiceModelsInputPluginFeedAddInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPluginFeedSource,
+        any
+      >({
+        path: `/plugins/feeds`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for addPluginFeed
+     * @name addPluginFeedUrl
+     */
+    addPluginFeedUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/plugins/feeds`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name RemovePluginFeed
+     * @request DELETE:/plugins/feeds/{feedId}
+     */
+    removePluginFeed: (feedId: string, params: RequestParams = {}) =>
+      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
+        path: `/plugins/feeds/${feedId}`,
+        method: "DELETE",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name GetPluginFeedCatalog
+     * @request GET:/plugins/feeds/{feedId}/catalog
+     */
+    getPluginFeedCatalog: (feedId: string, params: RequestParams = {}) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPluginFeedIndex,
+        any
+      >({
+        path: `/plugins/feeds/${feedId}/catalog`,
+        method: "GET",
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name InstallPluginFromFeed
+     * @request POST:/plugins/feeds/install
+     */
+    installPluginFromFeed: (
+      data: BakabaseServiceModelsInputPluginFeedInstallInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesPluginHostAbstractionsModelsPluginStatusSummary,
+        any
+      >({
+        path: `/plugins/feeds/install`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Build URL for installPluginFromFeed
+     * @name installPluginFromFeedUrl
+     */
+    installPluginFromFeedUrl: () => {
+      const baseUrl = this.baseUrl || "";
+      let path = `/plugins/feeds/install`;
+
+      return baseUrl + path;
+    },
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name InvokePluginAction
+     * @request POST:/plugins/{pluginId}/actions/{actionName}
+     */
+    invokePluginAction: (
+      pluginId: string,
+      actionName: string,
+      data: BakabaseServiceModelsInputPluginActionInvokeInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceModelsInputPluginActionInvokeResponseViewModel,
+        any
+      >({
+        path: `/plugins/${pluginId}/actions/${actionName}`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
         format: "json",
         ...params,
       }),

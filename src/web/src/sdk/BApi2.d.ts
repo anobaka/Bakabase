@@ -9737,6 +9737,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plugins/descriptors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPluginUiDescriptors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetProviderSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginId}/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPluginIcon"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAllPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["UploadPluginPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginId}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetPluginEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["UninstallPlugin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/slots/rebind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RebindLegacyProviderSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPluginFeeds"];
+        put?: never;
+        post: operations["AddPluginFeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/feeds/{feedId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RemovePluginFeed"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/feeds/{feedId}/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPluginFeedCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/feeds/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InstallPluginFromFeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{pluginId}/actions/{actionName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InvokePluginAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/post-parser/acquisition/plans": {
         parameters: {
             query?: never;
@@ -19947,6 +20155,98 @@ export interface components {
         "Bakabase.Modules.Player.Abstractions.Models.Input.PlaylistBatchPlayInputModel": {
             playerKey: string;
         };
+        "Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedIndex": {
+            /** Format: int32 */
+            schemaVersion: number;
+            name?: string;
+            packages: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedPackageEntry"][];
+        };
+        "Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedPackageEntry": {
+            id: string;
+            name: string;
+            description?: string;
+            version: string;
+            apiVersion: string;
+            runtimeKind: components["schemas"]["Bakabase.Plugin.Abstractions.PluginRuntimeKind"];
+            downloadUrl: string;
+            sha256: string;
+            publicKey?: string;
+        };
+        "Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedSource": {
+            id: string;
+            url: string;
+            name?: string;
+            /** Format: date-time */
+            addedAtUtc: string;
+        };
+        /**
+         * Format: int32
+         * @description [1: Loaded, 2: Disabled, 3: Failed, 4: StagedForInstall, 5: StagedForUninstall]
+         * @enum {integer}
+         */
+        "Bakabase.Modules.PluginHost.Abstractions.Models.PluginLoadState": 1 | 2 | 3 | 4 | 5;
+        "Bakabase.Modules.PluginHost.Abstractions.Models.PluginSlotBindingSummary": {
+            kind: components["schemas"]["Bakabase.Plugin.Abstractions.Slots.ProviderSlotKind"];
+            /** Format: int32 */
+            slotId: number;
+            isLegacySlot: boolean;
+        };
+        "Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary": {
+            id: string;
+            publisher: string;
+            name: string;
+            effectiveDisplayName: string;
+            description?: string;
+            version: string;
+            stagedVersion?: string;
+            apiVersion: string;
+            runtimeKind: components["schemas"]["Bakabase.Plugin.Abstractions.PluginRuntimeKind"];
+            state: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.PluginLoadState"];
+            enabled: boolean;
+            pendingRestart: boolean;
+            hasPinnedPublicKey: boolean;
+            hasIcon: boolean;
+            errorMessage?: string;
+            capabilities: components["schemas"]["Bakabase.Plugin.Abstractions.PluginCapabilityFlags"];
+            slotBindings: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.PluginSlotBindingSummary"][];
+        };
+        "Bakabase.Modules.PluginHost.Abstractions.Models.PluginSubscriptionDescriptorSummary": {
+            kind: string;
+            label: string;
+            targetSchema?: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginFormSchema"];
+        };
+        "Bakabase.Modules.PluginHost.Abstractions.Models.PluginUiDescriptor": {
+            id: string;
+            publisher: string;
+            name: string;
+            effectiveDisplayName: string;
+            description?: string;
+            version: string;
+            runtimeKind: components["schemas"]["Bakabase.Plugin.Abstractions.PluginRuntimeKind"];
+            capabilities: components["schemas"]["Bakabase.Plugin.Abstractions.PluginCapabilityFlags"];
+            hasIcon: boolean;
+            supportsProxy: boolean;
+            cookieCaptureStartUrl?: string;
+            configurationSchema?: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginFormSchema"];
+            enhancerTargets: components["schemas"]["Bakabase.Plugin.Abstractions.PluginEnhancerTargetDescriptor"][];
+            enhancerOptionsSchema?: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginFormSchema"];
+            holdingTableSchema?: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginHoldingTableSchema"];
+            downloaderTaskTypes: components["schemas"]["Bakabase.Plugin.Abstractions.PluginDownloaderTaskTypeDescriptor"][];
+            subscriptions: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.PluginSubscriptionDescriptorSummary"][];
+            slotBindings: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.PluginSlotBindingSummary"][];
+        };
+        "Bakabase.Modules.PluginHost.Abstractions.Models.ProviderSlotEntry": {
+            kind: components["schemas"]["Bakabase.Plugin.Abstractions.Slots.ProviderSlotKind"];
+            /** Format: int32 */
+            slotId: number;
+            pluginId?: string;
+            displayName: string;
+            effectiveDisplayName: string;
+            isBuiltin: boolean;
+            isLegacySlot: boolean;
+            isActive: boolean;
+            isUnboundLegacy: boolean;
+        };
         "Bakabase.Modules.PostParser.Models.Domain.PostAvailabilityAssessment": {
             status: string;
             evidence: string[];
@@ -20964,6 +21264,81 @@ export interface components {
             findText?: string;
             replaceText?: string;
         };
+        /**
+         * Format: int32
+         * @description [0: None, 1: AuthHttp, 2: Enhancer, 4: PlatformHoldings, 8: Downloader, 16: Subscription, 32: PostParser, 64: Userscript, 128: Actions]
+         * @enum {integer}
+         */
+        "Bakabase.Plugin.Abstractions.PluginCapabilityFlags": 0 | 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128;
+        "Bakabase.Plugin.Abstractions.PluginDownloaderTaskTypeDescriptor": {
+            kind: string;
+            label: string;
+            inputSchema?: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginFormSchema"];
+        };
+        "Bakabase.Plugin.Abstractions.PluginEnhancerTargetDescriptor": {
+            key: string;
+            label: string;
+            isMultiple: boolean;
+            description?: string;
+        };
+        /**
+         * Format: int32
+         * @description [1: DotNetAssembly, 2: JavaScriptRule]
+         * @enum {integer}
+         */
+        "Bakabase.Plugin.Abstractions.PluginRuntimeKind": 1 | 2;
+        "Bakabase.Plugin.Abstractions.Schema.PluginFieldVisibilityRule": {
+            field: string;
+            equalsValue: string;
+        };
+        "Bakabase.Plugin.Abstractions.Schema.PluginFormFieldSchema": {
+            key: string;
+            label: string;
+            description?: string;
+            placeholder?: string;
+            kind: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginSchemaFieldKind"];
+            required: boolean;
+            defaultValueJson?: string;
+            options?: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginSelectOption"][];
+            remoteOptionsAction?: string;
+            cookieCaptureUrl?: string;
+            visibleWhen?: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginFieldVisibilityRule"];
+        };
+        "Bakabase.Plugin.Abstractions.Schema.PluginFormSchema": {
+            title?: string;
+            fields: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginFormFieldSchema"][];
+        };
+        "Bakabase.Plugin.Abstractions.Schema.PluginHoldingColumnSchema": {
+            key: string;
+            label: string;
+            sortable: boolean;
+        };
+        "Bakabase.Plugin.Abstractions.Schema.PluginHoldingRowActionSchema": {
+            actionId: string;
+            label: string;
+            requiresConfirmation: boolean;
+        };
+        "Bakabase.Plugin.Abstractions.Schema.PluginHoldingTableSchema": {
+            extraColumns: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginHoldingColumnSchema"][];
+            rowActions: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginHoldingRowActionSchema"][];
+        };
+        /**
+         * Format: int32
+         * @description [1: Text, 2: Secret, 3: Number, 4: Boolean, 5: Select, 6: MultiSelect, 7: CookieCapture, 8: NamingTemplate, 9: RemoteSelect]
+         * @enum {integer}
+         */
+        "Bakabase.Plugin.Abstractions.Schema.PluginSchemaFieldKind": 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+        "Bakabase.Plugin.Abstractions.Schema.PluginSelectOption": {
+            value: string;
+            label: string;
+            description?: string;
+        };
+        /**
+         * Format: int32
+         * @description [1: PropertyValueScope, 2: Enhancer, 3: ResourceSource, 4: ThirdParty]
+         * @enum {integer}
+         */
+        "Bakabase.Plugin.Abstractions.Slots.ProviderSlotKind": 1 | 2 | 3 | 4;
         "Bakabase.Service.Components.Acquisition.AcquisitionSetupInputModel": {
             inboxDirectory?: string;
             libraryRootDirectory?: string;
@@ -23952,6 +24327,29 @@ export interface components {
         "Bakabase.Service.Models.Input.IdBasedDataSortInputModel": {
             ids: number[];
         };
+        "Bakabase.Service.Models.Input.PluginActionInvokeInputModel": {
+            payload?: unknown;
+        };
+        "Bakabase.Service.Models.Input.PluginActionInvokeResponseViewModel": {
+            result?: unknown;
+        };
+        "Bakabase.Service.Models.Input.PluginFeedAddInputModel": {
+            url: string;
+            name?: string;
+        };
+        "Bakabase.Service.Models.Input.PluginFeedInstallInputModel": {
+            feedId: string;
+            pluginId: string;
+        };
+        "Bakabase.Service.Models.Input.PluginRebindLegacySlotInputModel": {
+            kind: components["schemas"]["Bakabase.Plugin.Abstractions.Slots.ProviderSlotKind"];
+            /** Format: int32 */
+            legacySlotId: number;
+            targetPluginId: string;
+        };
+        "Bakabase.Service.Models.Input.PluginSetEnabledInputModel": {
+            enabled: boolean;
+        };
         "Bakabase.Service.Models.Input.ProxyTestInputModel": {
             customProxyId?: string;
             address?: string;
@@ -25470,6 +25868,30 @@ export interface components {
             message?: string;
             data?: components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.BatchPlayCandidate"][];
         };
+        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedSource]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedSource"][];
+        };
+        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary"][];
+        };
+        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginUiDescriptor]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.PluginUiDescriptor"][];
+        };
+        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.ProviderSlotEntry]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.ProviderSlotEntry"][];
+        };
         "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceFeedbackViewModel]": {
             /** Format: int32 */
             code: number;
@@ -26808,6 +27230,30 @@ export interface components {
             message?: string;
             data?: components["schemas"]["Bakabase.Modules.Player.Abstractions.Models.Domain.DevicePlaybackPreferences"];
         };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedIndex]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedIndex"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedSource]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedSource"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.ProviderSlotEntry]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Modules.PluginHost.Abstractions.Models.ProviderSlotEntry"];
+        };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.Preference.Models.View.PreferenceBatchEvaluateResponseViewModel]": {
             /** Format: int32 */
             code: number;
@@ -27377,6 +27823,12 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Service.Controllers.WorkflowArtifactDeliveryLayoutPreview"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.Input.PluginActionInvokeResponseViewModel]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Service.Models.Input.PluginActionInvokeResponseViewModel"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.View.AcquisitionCandidatePageViewModel]": {
             /** Format: int32 */
@@ -47452,6 +47904,374 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.Collections.Generic.List`1[System.String]]"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.Collections.Generic.List`1[System.String]]"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.Collections.Generic.List`1[System.String]]"];
+                };
+            };
+        };
+    };
+    GetPluginUiDescriptors: {
+        parameters: {
+            query?: {
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginUiDescriptor]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginUiDescriptor]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginUiDescriptor]"];
+                };
+            };
+        };
+    };
+    GetProviderSlots: {
+        parameters: {
+            query?: {
+                /** @description [1: PropertyValueScope, 2: Enhancer, 3: ResourceSource, 4: ThirdParty] */
+                kind?: components["schemas"]["Bakabase.Plugin.Abstractions.Slots.ProviderSlotKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.ProviderSlotEntry]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.ProviderSlotEntry]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.ProviderSlotEntry]"];
+                };
+            };
+        };
+    };
+    GetPluginIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetAllPlugins: {
+        parameters: {
+            query?: {
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                };
+            };
+        };
+    };
+    UploadPluginPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                };
+            };
+        };
+    };
+    SetPluginEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Models.Input.PluginSetEnabledInputModel"];
+                "application/json": components["schemas"]["Bakabase.Service.Models.Input.PluginSetEnabledInputModel"];
+                "text/json": components["schemas"]["Bakabase.Service.Models.Input.PluginSetEnabledInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Models.Input.PluginSetEnabledInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                };
+            };
+        };
+    };
+    UninstallPlugin: {
+        parameters: {
+            query?: {
+                deleteData?: boolean;
+            };
+            header?: never;
+            path: {
+                pluginId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    RebindLegacyProviderSlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Models.Input.PluginRebindLegacySlotInputModel"];
+                "application/json": components["schemas"]["Bakabase.Service.Models.Input.PluginRebindLegacySlotInputModel"];
+                "text/json": components["schemas"]["Bakabase.Service.Models.Input.PluginRebindLegacySlotInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Models.Input.PluginRebindLegacySlotInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.ProviderSlotEntry]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.ProviderSlotEntry]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.ProviderSlotEntry]"];
+                };
+            };
+        };
+    };
+    GetPluginFeeds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedSource]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedSource]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedSource]"];
+                };
+            };
+        };
+    };
+    AddPluginFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Models.Input.PluginFeedAddInputModel"];
+                "application/json": components["schemas"]["Bakabase.Service.Models.Input.PluginFeedAddInputModel"];
+                "text/json": components["schemas"]["Bakabase.Service.Models.Input.PluginFeedAddInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Models.Input.PluginFeedAddInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedSource]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedSource]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedSource]"];
+                };
+            };
+        };
+    };
+    RemovePluginFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feedId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
+                };
+            };
+        };
+    };
+    GetPluginFeedCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feedId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedIndex]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedIndex]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginFeedIndex]"];
+                };
+            };
+        };
+    };
+    InstallPluginFromFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Models.Input.PluginFeedInstallInputModel"];
+                "application/json": components["schemas"]["Bakabase.Service.Models.Input.PluginFeedInstallInputModel"];
+                "text/json": components["schemas"]["Bakabase.Service.Models.Input.PluginFeedInstallInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Models.Input.PluginFeedInstallInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                };
+            };
+        };
+    };
+    InvokePluginAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+                actionName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Models.Input.PluginActionInvokeInputModel"];
+                "application/json": components["schemas"]["Bakabase.Service.Models.Input.PluginActionInvokeInputModel"];
+                "text/json": components["schemas"]["Bakabase.Service.Models.Input.PluginActionInvokeInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Models.Input.PluginActionInvokeInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.Input.PluginActionInvokeResponseViewModel]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.Input.PluginActionInvokeResponseViewModel]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Models.Input.PluginActionInvokeResponseViewModel]"];
                 };
             };
         };

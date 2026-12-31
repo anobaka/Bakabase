@@ -5452,6 +5452,114 @@ export const BtDownloadStatusLabel: Record<BtDownloadStatus, string> = {
   [BtDownloadStatus.Failed]: 'Failed'
 };
 
+export enum PluginCapabilityFlags {
+  None = 0,
+  AuthHttp = 1,
+  Enhancer = 2,
+  PlatformHoldings = 4,
+  Downloader = 8,
+  Subscription = 16,
+  PostParser = 32,
+  Userscript = 64,
+  Actions = 128
+}
+
+export const pluginCapabilityFlags = [
+  { label: 'None', value: PluginCapabilityFlags.None },
+  { label: 'AuthHttp', value: PluginCapabilityFlags.AuthHttp },
+  { label: 'Enhancer', value: PluginCapabilityFlags.Enhancer },
+  { label: 'PlatformHoldings', value: PluginCapabilityFlags.PlatformHoldings },
+  { label: 'Downloader', value: PluginCapabilityFlags.Downloader },
+  { label: 'Subscription', value: PluginCapabilityFlags.Subscription },
+  { label: 'PostParser', value: PluginCapabilityFlags.PostParser },
+  { label: 'Userscript', value: PluginCapabilityFlags.Userscript },
+  { label: 'Actions', value: PluginCapabilityFlags.Actions }
+] as const;
+
+export const PluginCapabilityFlagsLabel: Record<PluginCapabilityFlags, string> = {
+  [PluginCapabilityFlags.None]: 'None',
+  [PluginCapabilityFlags.AuthHttp]: 'AuthHttp',
+  [PluginCapabilityFlags.Enhancer]: 'Enhancer',
+  [PluginCapabilityFlags.PlatformHoldings]: 'PlatformHoldings',
+  [PluginCapabilityFlags.Downloader]: 'Downloader',
+  [PluginCapabilityFlags.Subscription]: 'Subscription',
+  [PluginCapabilityFlags.PostParser]: 'PostParser',
+  [PluginCapabilityFlags.Userscript]: 'Userscript',
+  [PluginCapabilityFlags.Actions]: 'Actions'
+};
+
+export enum PluginRuntimeKind {
+  DotNetAssembly = 1,
+  JavaScriptRule = 2
+}
+
+export const pluginRuntimeKinds = [
+  { label: 'DotNetAssembly', value: PluginRuntimeKind.DotNetAssembly },
+  { label: 'JavaScriptRule', value: PluginRuntimeKind.JavaScriptRule }
+] as const;
+
+export const PluginRuntimeKindLabel: Record<PluginRuntimeKind, string> = {
+  [PluginRuntimeKind.DotNetAssembly]: 'DotNetAssembly',
+  [PluginRuntimeKind.JavaScriptRule]: 'JavaScriptRule'
+};
+
+export enum ProviderSlotKind {
+  PropertyValueScope = 1,
+  Enhancer = 2,
+  ResourceSource = 3,
+  ThirdParty = 4
+}
+
+export const providerSlotKinds = [
+  { label: 'PropertyValueScope', value: ProviderSlotKind.PropertyValueScope },
+  { label: 'Enhancer', value: ProviderSlotKind.Enhancer },
+  { label: 'ResourceSource', value: ProviderSlotKind.ResourceSource },
+  { label: 'ThirdParty', value: ProviderSlotKind.ThirdParty }
+] as const;
+
+export const ProviderSlotKindLabel: Record<ProviderSlotKind, string> = {
+  [ProviderSlotKind.PropertyValueScope]: 'PropertyValueScope',
+  [ProviderSlotKind.Enhancer]: 'Enhancer',
+  [ProviderSlotKind.ResourceSource]: 'ResourceSource',
+  [ProviderSlotKind.ThirdParty]: 'ThirdParty'
+};
+
+export enum PluginSchemaFieldKind {
+  Text = 1,
+  Secret = 2,
+  Number = 3,
+  Boolean = 4,
+  Select = 5,
+  MultiSelect = 6,
+  CookieCapture = 7,
+  NamingTemplate = 8,
+  RemoteSelect = 9
+}
+
+export const pluginSchemaFieldKinds = [
+  { label: 'Text', value: PluginSchemaFieldKind.Text },
+  { label: 'Secret', value: PluginSchemaFieldKind.Secret },
+  { label: 'Number', value: PluginSchemaFieldKind.Number },
+  { label: 'Boolean', value: PluginSchemaFieldKind.Boolean },
+  { label: 'Select', value: PluginSchemaFieldKind.Select },
+  { label: 'MultiSelect', value: PluginSchemaFieldKind.MultiSelect },
+  { label: 'CookieCapture', value: PluginSchemaFieldKind.CookieCapture },
+  { label: 'NamingTemplate', value: PluginSchemaFieldKind.NamingTemplate },
+  { label: 'RemoteSelect', value: PluginSchemaFieldKind.RemoteSelect }
+] as const;
+
+export const PluginSchemaFieldKindLabel: Record<PluginSchemaFieldKind, string> = {
+  [PluginSchemaFieldKind.Text]: 'Text',
+  [PluginSchemaFieldKind.Secret]: 'Secret',
+  [PluginSchemaFieldKind.Number]: 'Number',
+  [PluginSchemaFieldKind.Boolean]: 'Boolean',
+  [PluginSchemaFieldKind.Select]: 'Select',
+  [PluginSchemaFieldKind.MultiSelect]: 'MultiSelect',
+  [PluginSchemaFieldKind.CookieCapture]: 'CookieCapture',
+  [PluginSchemaFieldKind.NamingTemplate]: 'NamingTemplate',
+  [PluginSchemaFieldKind.RemoteSelect]: 'RemoteSelect'
+};
+
 export enum DataSyncVvRelation {
   Equal = 1,
   Dominates = 2,
@@ -7595,6 +7703,30 @@ export const PresetResourceTypeLabel: Record<PresetResourceType, string> = {
   [PresetResourceType.MotionManga]: 'MotionManga',
   [PresetResourceType.Mod]: 'Mod',
   [PresetResourceType.Tool]: 'Tool'
+};
+
+export enum PluginLoadState {
+  Loaded = 1,
+  Disabled = 2,
+  Failed = 3,
+  StagedForInstall = 4,
+  StagedForUninstall = 5
+}
+
+export const pluginLoadStates = [
+  { label: 'Loaded', value: PluginLoadState.Loaded },
+  { label: 'Disabled', value: PluginLoadState.Disabled },
+  { label: 'Failed', value: PluginLoadState.Failed },
+  { label: 'StagedForInstall', value: PluginLoadState.StagedForInstall },
+  { label: 'StagedForUninstall', value: PluginLoadState.StagedForUninstall }
+] as const;
+
+export const PluginLoadStateLabel: Record<PluginLoadState, string> = {
+  [PluginLoadState.Loaded]: 'Loaded',
+  [PluginLoadState.Disabled]: 'Disabled',
+  [PluginLoadState.Failed]: 'Failed',
+  [PluginLoadState.StagedForInstall]: 'StagedForInstall',
+  [PluginLoadState.StagedForUninstall]: 'StagedForUninstall'
 };
 
 export enum SubscriptionSourceKind {
