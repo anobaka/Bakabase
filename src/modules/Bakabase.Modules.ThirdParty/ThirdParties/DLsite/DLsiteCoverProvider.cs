@@ -1,4 +1,5 @@
 using Bakabase.Abstractions.Components.FileSystem;
+using Bakabase.Abstractions.Extensions;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
@@ -12,29 +13,36 @@ public class DLsiteCoverProvider : ICoverProvider
     private readonly ILogger<DLsiteCoverProvider> _logger;
     private readonly DLsiteClient _client;
     private readonly IFileManager _fileManager;
+    private readonly IPropertyValueScopeResolver _scopeResolver;
 
     public DLsiteCoverProvider(
         IResourceSourceLinkService sourceLinkService,
         ILogger<DLsiteCoverProvider> logger,
         DLsiteClient client,
-        IFileManager fileManager)
+        IFileManager fileManager,
+        IPropertyValueScopeResolver scopeResolver)
     {
         _sourceLinkService = sourceLinkService;
         _logger = logger;
         _client = client;
         _fileManager = fileManager;
+        _scopeResolver = scopeResolver;
     }
 
     public DataOrigin Origin => DataOrigin.DLsite;
     public int Priority => 10;
 
+    private bool IsScopeAllowed(Resource resource) =>
+        _scopeResolver.IsCoverScopeAllowed(resource, ResourceSource.DLsite.GetPropertyValueScope());
+
     public bool AppliesTo(Resource resource)
     {
-        return resource.SourceLinks?.Any(l => l.Source == ResourceSource.DLsite) == true;
+        return resource.SourceLinks?.Any(l => l.Source == ResourceSource.DLsite) == true && IsScopeAllowed(resource);
     }
 
     public DataStatus GetStatus(Resource resource)
     {
+        if (!IsScopeAllowed(resource)) return DataStatus.Ready;
         var link = resource.SourceLinks?.FirstOrDefault(l => l.Source == ResourceSource.DLsite);
         if (link == null) return DataStatus.Ready;
         if (link.LocalCoverPaths is { Count: > 0 }) return DataStatus.Ready;
@@ -50,13 +58,15 @@ public class DLsiteCoverProvider : ICoverProvider
 
     public async Task<List<string>?> GetCoversAsync(Resource resource, CancellationToken ct)
     {
+        if (!IsScopeAllowed(resource)) return null;
         var dlsiteLink = resource.SourceLinks?.FirstOrDefault(l => l.Source == ResourceSource.DLsite);
-        if (dlsiteLink?.LocalCoverPaths is { Count: > 0 })
+        if (dlsiteLink == null) return null;
+        if (dlsiteLink.LocalCoverPaths is { Count: > 0 })
         {
             return dlsiteLink.LocalCoverPaths;
         }
 
-        return await DownloadCoversAsync(dlsiteLink!, ct);
+        return await DownloadCoversAsync(dlsiteLink, ct);
     }
 
     private async Task<List<string>?> DownloadCoversAsync(ResourceSourceLink link, CancellationToken ct)

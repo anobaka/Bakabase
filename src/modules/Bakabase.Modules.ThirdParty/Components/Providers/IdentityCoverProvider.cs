@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Bakabase.Abstractions.Components.Configuration;
 using Bakabase.Abstractions.Components.FileSystem;
+using Bakabase.Abstractions.Extensions;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
@@ -18,17 +19,31 @@ public class IdentityCoverProvider(
     IResourceExternalIdentityService identityService,
     IHttpClientFactory httpClientFactory,
     IFileManager fileManager,
+    IPropertyValueScopeResolver scopeResolver,
     ILogger<IdentityCoverProvider> logger) : ICoverProvider
 {
     public DataOrigin Origin => DataOrigin.ExternalIdentity;
     public int Priority => 15;
 
-    public bool AppliesTo(Resource resource) => resource.ExternalIdentities is { Count: > 0 };
+    private List<ResourceExternalIdentity> AllowedIdentities(Resource resource)
+    {
+        if (resource.ExternalIdentities is not { Count: > 0 } identities) return [];
+        var priority = scopeResolver.GetCoverPriority(resource);
+        if (priority.Count == 0) return [];
+        var rank = new Dictionary<PropertyValueScope, int>(priority.Count);
+        for (var i = 0; i < priority.Count; i++) rank.TryAdd(priority[i], i);
+        return identities
+            .Where(i => rank.ContainsKey(i.ThirdPartyId.GetPropertyValueScope()))
+            .OrderBy(i => rank[i.ThirdPartyId.GetPropertyValueScope()])
+            .ToList();
+    }
+
+    public bool AppliesTo(Resource resource) => AllowedIdentities(resource).Count > 0;
 
     public DataStatus GetStatus(Resource resource)
     {
-        var identities = resource.ExternalIdentities;
-        if (identities is not { Count: > 0 }) return DataStatus.Ready;
+        var identities = AllowedIdentities(resource);
+        if (identities.Count == 0) return DataStatus.Ready;
         if (identities.Any(i => i.LocalCoverPaths is { Count: > 0 })) return DataStatus.Ready;
 
         var withUrls = identities.Where(i => i.CoverUrls is { Count: > 0 }).ToList();
@@ -39,7 +54,8 @@ public class IdentityCoverProvider(
     public async Task<List<string>?> GetCoversAsync(Resource resource, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (resource.ExternalIdentities is not { Count: > 0 } identities) return null;
+        var identities = AllowedIdentities(resource);
+        if (identities.Count == 0) return null;
 
         var cached = identities.SelectMany(i => i.LocalCoverPaths ?? []).Distinct().ToList();
         if (cached.Count > 0) return cached;

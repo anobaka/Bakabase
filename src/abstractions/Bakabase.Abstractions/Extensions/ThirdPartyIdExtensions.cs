@@ -18,6 +18,7 @@ public static class ThirdPartyIdExtensions
     public static PropertyValueScope GetPropertyValueScope(this ThirdPartyId thirdPartyId) => thirdPartyId switch
     {
         ThirdPartyId.Bangumi => PropertyValueScope.Bangumi,
+        ThirdPartyId.Tmdb => PropertyValueScope.Tmdb,
         _ => thirdPartyId.ToResourceSource()?.GetPropertyValueScope() ?? PropertyValueScope.Synchronization
     };
 }
