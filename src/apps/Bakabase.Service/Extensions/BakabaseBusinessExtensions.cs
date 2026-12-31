@@ -136,7 +136,6 @@ namespace Bakabase.Service.Extensions
                     };
                 });
             Bakabase.Plugins.Core.CorePluginsServiceCollectionExtensions.AddBakabaseCoreBuiltInPlugins(services);
-            Bakabase.Plugins.ThirdParty.ThirdPartyPluginsServiceCollectionExtensions.AddBakabaseThirdPartyInTreePlugins(services);
             services.AddSingleton<Bakabase.InsideWorld.Business.Components.PluginHost.LegacyPlatformHoldingImporter>();
             
             services.AddAI<BakabaseDbContext>();

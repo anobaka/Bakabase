@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      Contract-only compile reference. Runtime resolution is delegated to the host's default
+      AssemblyLoadContext so IBakabasePlugin CLR type identity matches across boundaries.
+      When moving external-plugins/ into a standalone repository, replace this ProjectReference
+      with a PackageReference to Bakabase.Plugin.Abstractions (PrivateAssets="runtime").
+    -->
+    <ProjectReference Include="..\..\src\abstractions\Bakabase.Plugin.Abstractions\Bakabase.Plugin.Abstractions.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
+  </ItemGroup>
+</Project>

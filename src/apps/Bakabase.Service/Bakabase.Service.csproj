@@ -75,7 +75,6 @@
         <ProjectReference Include="..\..\modules\Bakabase.Modules.PluginHost\Bakabase.Modules.PluginHost.csproj" />
         <ProjectReference Include="..\..\abstractions\Bakabase.Plugin.Abstractions\Bakabase.Plugin.Abstractions.csproj" />
         <ProjectReference Include="..\..\plugins\Bakabase.Plugins.Core\Bakabase.Plugins.Core.csproj" />
-        <ProjectReference Include="..\..\plugins\Bakabase.Plugins.ThirdParty\Bakabase.Plugins.ThirdParty.csproj" />
     </ItemGroup>
     <ItemGroup>
         <None Update="Assets\favicon.ico">

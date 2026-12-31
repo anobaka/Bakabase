@@ -52,6 +52,8 @@ def suites_for(path):
         return set()
     if path.startswith("src/scripts/baka-monkey/"):
         return {USERSCRIPT}
+    if path.startswith("plugins/"):
+        return {MODULES, PUBLISH}
     if path.startswith("src/web/"):
         if path.endswith((".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")) or path in {
             "src/web/vitest.config.ts", "src/web/eslint.config.mjs",

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
 using System.Reflection;
@@ -669,6 +670,109 @@ public sealed class PluginHostTests
 
         await Assert.ThrowsAsync<Exception>(() =>
             host.InvokePluginActionAsync("community.catalog-js", "try-eval", pingDoc.RootElement));
+    }
+
+    [TestMethod]
+    public async Task PackBkpScript_builds_and_loads_all_12_external_bkp_packages_in_isolated_PluginLoadContexts()
+    {
+        var repoRoot = FindRepoRoot();
+        var packScript = Path.Combine(repoRoot, "plugins", "scripts", "pack-bkp.py");
+        Assert.IsTrue(File.Exists(packScript), $"Expected pack-bkp.py at {packScript}");
+
+        using var tempDir = new TempAppDataDir();
+        var bkpOutDir = Path.Combine(tempDir.Path, "bkp-out");
+
+        var psi = new ProcessStartInfo("python3")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false
+        };
+        psi.ArgumentList.Add(packScript);
+        psi.ArgumentList.Add("--out-dir");
+        psi.ArgumentList.Add(bkpOutDir);
+
+        using (var proc = Process.Start(psi)!)
+        {
+            var stdout = await proc.StandardOutput.ReadToEndAsync();
+            var stderr = await proc.StandardError.ReadToEndAsync();
+            await proc.WaitForExitAsync();
+            Assert.AreEqual(0, proc.ExitCode, $"pack-bkp.py failed:\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
+        }
+
+        var indexPath = Path.Combine(bkpOutDir, "index.min.json");
+        Assert.IsTrue(File.Exists(indexPath));
+        var feed = JsonSerializer.Deserialize<PluginFeedIndex>(
+            await File.ReadAllTextAsync(indexPath),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Assert.IsNotNull(feed);
+        Assert.AreEqual(12, feed.Packages.Count);
+
+        await using var dbFixture = await SqliteDbFixture.CreateAsync();
+        var layout = new PluginDirectoryLayout(Path.Combine(tempDir.Path, "appdata"));
+        var registry = new ProviderSlotRegistry<BakabaseDbContext>(dbFixture.Factory);
+
+        using (var initialHost = new PluginHostService(layout, registry, new StubHttpClientFactory(), NullLoggerFactory.Instance))
+        {
+            await initialHost.InitializeAsync();
+            foreach (var pkg in feed.Packages)
+            {
+                var archivePath = Path.Combine(bkpOutDir, $"{pkg.Id}-{pkg.Version}.bkp");
+                Assert.IsTrue(File.Exists(archivePath), $"Missing packed archive {archivePath}");
+                var actualHash = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(archivePath)));
+                Assert.AreEqual(pkg.Sha256, actualHash, $"SHA-256 mismatch for {pkg.Id}");
+
+                await using var stream = new FileStream(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                var staged = await initialHost.StagePackageAsync(stream);
+                Assert.AreEqual(PluginLoadState.StagedForInstall, staged.State);
+                Assert.IsTrue(staged.PendingRestart);
+            }
+        }
+
+        using var activeHost = new PluginHostService(layout, registry, new StubHttpClientFactory(), NullLoggerFactory.Instance);
+        await activeHost.InitializeAsync();
+
+        var statuses = activeHost.GetPluginStatuses();
+        Assert.AreEqual(12, statuses.Count);
+        foreach (var status in statuses)
+        {
+            Assert.IsFalse(status.IsBuiltIn, $"Expected {status.Id} to load as external .bkp");
+            Assert.AreEqual(PluginLoadState.Loaded, status.State, $"Plugin {status.Id} failed: {status.ErrorMessage}");
+            Assert.IsNull(status.ErrorMessage);
+        }
+
+        var descriptors = activeHost.GetActiveUiDescriptors("zh-CN");
+        Assert.AreEqual(12, descriptors.Count);
+        Assert.AreEqual(2, descriptors.Count(d => d.HoldingTableSchema != null));
+
+        foreach (var legacyScopeId in new[] { 1001, 1002, 1003, 1007 })
+        {
+            var slot = registry.ResolveBySlotId(ProviderSlotKind.PropertyValueScope, legacyScopeId);
+            Assert.IsTrue(slot.IsActive, $"Expected legacy scope slot {legacyScopeId} to be active");
+            Assert.IsFalse(string.IsNullOrWhiteSpace(slot.PluginId));
+        }
+
+        var actionPlugin = descriptors.Single(d => d.Capabilities.HasFlag(PluginCapabilityFlags.Actions));
+        using var emptyDoc = JsonDocument.Parse("{}");
+        var sourcesResult = await activeHost.InvokePluginActionAsync(actionPlugin.Id, "sources", emptyDoc.RootElement);
+        Assert.IsNotNull(sourcesResult);
+        Assert.AreEqual(20, sourcesResult.Value.GetArrayLength());
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "plugins", "scripts", "pack-bkp.py")))
+            {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate repository root containing plugins/scripts/pack-bkp.py.");
     }
 
     private sealed class StaticHtmlHttpFactory(string html) : HttpMessageHandler, IHttpClientFactory

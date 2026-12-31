@@ -124,18 +124,18 @@ public sealed class PluginsHttpTests
         Assert.IsFalse(rjHolding.AttributesJson.Contains("SUPER_SECRET_DRM_KEY_DO_NOT_COPY", StringComparison.Ordinal));
         Assert.IsFalse(rjHolding.AttributesJson.Contains("drmKey", StringComparison.OrdinalIgnoreCase));
 
-        // 3. All 14 built-in & third-party in-tree IBakabasePlugin modules are loaded and claim their historical slots.
+        // 3. Core ships exclusively with the 2 neutral built-in IBakabasePlugin modules (core.steam, core.tmdb);
+        //    all third-party site integrations live outside Core as standalone .bkp packages.
         var statuses = host.GetPluginStatuses();
-        Assert.AreEqual(14, statuses.Count, $"Expected 14 in-tree plugins, got: {string.Join(", ", statuses.Select(s => s.Id))}");
-        Assert.IsTrue(statuses.All(s => s.State == PluginLoadState.Loaded));
+        Assert.AreEqual(2, statuses.Count, $"Expected 2 built-in Core plugins, got: {string.Join(", ", statuses.Select(s => s.Id))}");
+        Assert.IsTrue(statuses.All(s => s.IsBuiltIn && s.State == PluginLoadState.Loaded));
+        CollectionAssert.AreEquivalent(new[] { "core.steam", "core.tmdb" }, statuses.Select(s => s.Id).ToArray());
 
         var uiDescriptors = host.GetActiveUiDescriptors("zh-CN");
-        Assert.AreEqual(14, uiDescriptors.Count);
-        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "core.steam"));
-        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "core.tmdb"));
-        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "bakabase.exhentai"));
-        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "bakabase.dlsite"));
-        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "bakabase.av"));
+        Assert.AreEqual(2, uiDescriptors.Count);
+        Assert.IsTrue(uiDescriptors.All(d => d.IsBuiltIn));
+        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "core.steam" && d.HoldingTableSchema != null));
+        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "core.tmdb" && d.HoldingTableSchema == null));
 
         // Verify isolated plugin options JSON persistence round-trips cleanly.
         using (var optDoc = System.Text.Json.JsonDocument.Parse("""{"apiKey":"tmdb-test-token","language":"ja-JP"}"""))
@@ -146,12 +146,6 @@ public sealed class PluginsHttpTests
         var loadedOptions = await host.GetPluginOptionsAsync("core.tmdb");
         Assert.AreEqual("tmdb-test-token", loadedOptions.GetProperty("apiKey").GetString());
         Assert.AreEqual("ja-JP", loadedOptions.GetProperty("language").GetString());
-
-        // Verify AV plugin custom action ("sources") dispatches end-to-end through IPluginHostService.
-        using var emptyPayload = System.Text.Json.JsonDocument.Parse("{}");
-        var avSourcesJson = await host.InvokePluginActionAsync("bakabase.av", "sources", emptyPayload.RootElement);
-        Assert.IsNotNull(avSourcesJson);
-        Assert.IsTrue(avSourcesJson.Value.GetArrayLength() >= 15);
     }
 
     [TestMethod]
