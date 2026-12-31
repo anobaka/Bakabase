@@ -4207,6 +4207,10 @@
     "Validate media library template.",
     "验证媒体库模板。"
   ],
+  "ValidatePluginCookie": [
+    "Validate a session cookie through a plugin authentication contributor.",
+    "通过插件鉴权组件校验会话 Cookie 是否有效。"
+  ],
   "ValidatePythonRuntimeConfiguration": [
     "Validate python runtime configuration.",
     "验证 Python 运行时配置。"

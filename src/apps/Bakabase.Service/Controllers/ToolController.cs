@@ -101,7 +101,9 @@ namespace Bakabase.Service.Controllers
         [SwaggerOperation(OperationId = "ValidateCookie")]
         public async Task<BaseResponse> ValidateCookie(CookieValidatorTarget target, string cookie,
             string? userAgent, string? tlsPreset,
-            [FromServices] IEnumerable<ICookieValidator> validators)
+            [FromServices] IEnumerable<ICookieValidator> validators,
+            [FromServices] Bakabase.Modules.PluginHost.Abstractions.Services.IProviderSlotRegistry? slotRegistry = null,
+            [FromServices] Bakabase.Modules.PluginHost.Abstractions.Services.IPluginHostService? pluginHost = null)
         {
             var list = validators.ToList();
 
@@ -112,14 +114,26 @@ namespace Bakabase.Service.Controllers
                     $"More than 1 validators are found for target: {target}. Validators: {string.Join(',', candidates.Select(t => t.GetType().Name))}");
             }
 
-            if (!candidates.Any())
+            if (candidates.Any())
             {
-                return BaseResponseBuilder.Build(ResponseCode.SystemError,
-                    $"No validator is found for target: {target}. Existed validators are: {string.Join(',', list.Select(t => t.Target.ToString()))}");
+                return await candidates[0].Validate(cookie, userAgent, tlsPreset);
             }
 
-            var result = await candidates.FirstOrDefault()!.Validate(cookie, userAgent, tlsPreset);
-            return result;
+            if (slotRegistry != null && pluginHost != null)
+            {
+                var slot = slotRegistry.ResolveBySlotId(Bakabase.Plugin.Abstractions.Slots.ProviderSlotKind.ThirdParty, (int)target);
+                var loaded = string.IsNullOrEmpty(slot.PluginId) ? null : pluginHost.TryGetLoadedPlugin(slot.PluginId);
+                if (loaded is { State: Bakabase.Modules.PluginHost.Abstractions.Models.PluginLoadState.Loaded, AuthHttp: not null })
+                {
+                    var res = await loaded.AuthHttp.ValidateCookieAsync(cookie, HttpContext.RequestAborted);
+                    return res.IsValid
+                        ? new SingletonResponse<string?>(res.AccountName)
+                        : BaseResponseBuilder.BuildBadRequest(res.ErrorMessage ?? "Cookie validation failed.");
+                }
+            }
+
+            return BaseResponseBuilder.Build(ResponseCode.SystemError,
+                $"No validator is found for target: {target}. Existed validators are: {string.Join(',', list.Select(t => t.Target.ToString()))}");
         }
 
         [HttpGet("thumbnail")]

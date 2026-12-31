@@ -39,8 +39,10 @@ public sealed class ResourceProcessingWorker(INodeIdentityProvider identity, IMa
         if (resource.Id != prepared.Input.ResourceId)
             throw new ResourceProcessingException("InvalidResource", "The prepared resource id differs from the requested resource.");
         var own = await identity.GetAsync(ct);
+        var pluginHost = services.GetService<Bakabase.Modules.PluginHost.Abstractions.Services.IPluginHostService>();
+        var slotRegistry = services.GetService<Bakabase.Modules.PluginHost.Abstractions.Services.IProviderSlotRegistry>();
         var needsFiles = prepared.Input.Kind == ResourceProcessingKind.PlayableFiles ||
-            ((EnhancerId)prepared.Input.Enhancer!.EnhancerId).GetAttribute<EnhancerAttribute>()?.RequiresLocalFiles == true;
+            EnhancerRequirements.RequiresLocalFiles(prepared.Input.Enhancer!.EnhancerId, pluginHost, slotRegistry);
         if (needsFiles && !resource.HasLocalPath)
             throw new ResourceProcessingException("NoLocalFiles", "This resource has no source filesystem files to process.");
         string? path = resource.Path;
@@ -91,10 +93,12 @@ public sealed class ResourceProcessingWorker(INodeIdentityProvider identity, IMa
         }
         if (needsFiles) await ValidateResourceTree(path!, resource.IsFile, checkpoint, ct);
         var options = prepared.Input.Enhancer!;
-        var registered = services.GetServices<IEnhancer>().SingleOrDefault(e => e.Id == options.EnhancerId)
-            ?? throw new ResourceProcessingException("EnhancerUnavailable", "The selected enhancer is not installed on this worker.");
         var fileManager = artifacts.CreateWorkerFileManager(prepared, ct);
-        var enhancer = (IEnhancer) ActivatorUtilities.CreateInstance(services, registered.GetType(), fileManager);
+        var registered = services.GetServices<IEnhancer>().SingleOrDefault(e => e.Id == options.EnhancerId);
+        var enhancer = registered != null
+            ? (IEnhancer) ActivatorUtilities.CreateInstance(services, registered.GetType(), fileManager)
+            : PluginEnhancerBridge.TryCreateEnhancer(options.EnhancerId, services, pluginHost, slotRegistry, fileManager)
+              ?? throw new ResourceProcessingException("EnhancerUnavailable", "The selected enhancer is not installed on this worker.");
         var resultValues = await enhancer.CreateEnhancements(resource, options, new EnhancementLogCollector(), ct);
         ct.ThrowIfCancellationRequested();
         if (!string.IsNullOrEmpty(resultValues?.ErrorMessage))

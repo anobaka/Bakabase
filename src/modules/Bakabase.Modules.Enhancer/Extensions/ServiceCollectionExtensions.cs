@@ -66,7 +66,11 @@ public static class ServiceCollectionExtensions
                 return (IEnhancerDescriptor) new EnhancerDescriptor(enhancerId, localizer, targetDescriptors,
                     attr.PropertyValueScope, attr.Tags);
             }).ToArray();
-            return new EnhancerDescriptors(enhancerDescriptors, localizer);
+            return new EnhancerDescriptors(
+                enhancerDescriptors,
+                localizer,
+                sp.GetService<Bakabase.Modules.PluginHost.Abstractions.Services.IPluginHostService>(),
+                sp.GetService<Bakabase.Modules.PluginHost.Abstractions.Services.IProviderSlotRegistry>());
         });
 
         return services;

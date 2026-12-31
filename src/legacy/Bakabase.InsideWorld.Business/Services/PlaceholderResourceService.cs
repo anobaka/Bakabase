@@ -13,6 +13,9 @@ using Bakabase.Abstractions.Services;
 using Bakabase.Modules.Acquisition.Abstractions.Models.Domain.Constants;
 using Bakabase.Modules.Acquisition.Abstractions.Services;
 using Bakabase.Modules.Acquisition.Models.Input;
+using Bakabase.Modules.PluginHost.Abstractions.Models;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Plugin.Abstractions.Slots;
 using Microsoft.Extensions.Logging;
 using Bakabase.InsideWorld.Models.Constants;
 
@@ -30,6 +33,8 @@ public class PlaceholderResourceService : IPlaceholderResourceService
     private readonly Dictionary<ThirdPartyId, IExternalIdentityLookup> _lookups;
     private readonly ISharedUrlTitleResolver? _sharedUrlTitleResolver;
     private readonly IResourceMatchSuggestionService? _matchSuggestionService;
+    private readonly IPluginHostService? _pluginHost;
+    private readonly IProviderSlotRegistry? _slotRegistry;
     private readonly ILogger<PlaceholderResourceService> _logger;
 
     /// <summary>
@@ -48,7 +53,9 @@ public class PlaceholderResourceService : IPlaceholderResourceService
         IEnumerable<IExternalIdentityLookup> lookups,
         ILogger<PlaceholderResourceService> logger,
         ISharedUrlTitleResolver? sharedUrlTitleResolver = null,
-        IResourceMatchSuggestionService? matchSuggestionService = null)
+        IResourceMatchSuggestionService? matchSuggestionService = null,
+        IPluginHostService? pluginHost = null,
+        IProviderSlotRegistry? slotRegistry = null)
     {
         _resourceService = resourceService;
         _sourceLinkService = sourceLinkService;
@@ -59,6 +66,8 @@ public class PlaceholderResourceService : IPlaceholderResourceService
         _logger = logger;
         _sharedUrlTitleResolver = sharedUrlTitleResolver;
         _matchSuggestionService = matchSuggestionService;
+        _pluginHost = pluginHost;
+        _slotRegistry = slotRegistry;
         _lookups = lookups.ToDictionary(l => l.ThirdPartyId, l => l);
     }
 
@@ -93,7 +102,8 @@ public class PlaceholderResourceService : IPlaceholderResourceService
             throw new ArgumentException("An external identity needs a key.", nameof(sourceKey));
         }
 
-        if (!Enum.IsDefined(thirdPartyId))
+        if (!Enum.IsDefined(thirdPartyId) &&
+            string.IsNullOrEmpty(_slotRegistry?.ResolveBySlotId(ProviderSlotKind.ThirdParty, (int)thirdPartyId).PluginId))
             throw new ArgumentOutOfRangeException(nameof(thirdPartyId));
 
         // Match this exact work even when the resource also has other identities or a local path.
@@ -115,20 +125,41 @@ public class PlaceholderResourceService : IPlaceholderResourceService
 
         // Only ask the platform for what the caller did not already read. A source that just
         // listed twenty works knows all twenty titles.
-        if (string.IsNullOrEmpty(name) && _lookups.TryGetValue(thirdPartyId, out var lookup))
+        if (string.IsNullOrEmpty(name))
         {
-            try
+            if (_lookups.TryGetValue(thirdPartyId, out var lookup))
             {
-                var detail = await lookup.Lookup(key, ct);
-
-                name = detail?.Title?.Trim();
-                coverUrls ??= detail?.CoverUrls;
+                try
+                {
+                    var detail = await lookup.Lookup(key, ct);
+                    name = detail?.Title?.Trim();
+                    coverUrls ??= detail?.CoverUrls;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // Knowing what you are missing does not depend on the platform being up.
+                    _logger.LogWarning(ex, "[Placeholder] Could not read {Source} {SourceKey}; creating the resource anyway",
+                        thirdPartyId, key);
+                }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            else if (_pluginHost != null && _slotRegistry != null)
             {
-                // Knowing what you are missing does not depend on the platform being up.
-                _logger.LogWarning(ex, "[Placeholder] Could not read {Source} {SourceKey}; creating the resource anyway",
-                    thirdPartyId, key);
+                var slot = _slotRegistry.ResolveBySlotId(ProviderSlotKind.ThirdParty, (int)thirdPartyId);
+                var loaded = string.IsNullOrEmpty(slot.PluginId) ? null : _pluginHost.TryGetLoadedPlugin(slot.PluginId);
+                if (loaded is { State: PluginLoadState.Loaded, IdentityLookup: not null })
+                {
+                    try
+                    {
+                        var detail = await loaded.IdentityLookup.LookupIdentityAsync(key, ct);
+                        name = detail?.Title?.Trim();
+                        coverUrls ??= detail?.CoverUrls?.ToList();
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _logger.LogWarning(ex, "[Placeholder] Plugin '{PluginId}' could not read {SourceKey}; creating anyway",
+                            slot.PluginId, key);
+                    }
+                }
             }
         }
 
@@ -163,6 +194,23 @@ public class PlaceholderResourceService : IPlaceholderResourceService
         if (ExternalIdentityParser.TryExtract(trimmed, out var source, out var sourceKey))
         {
             return await CreateOrMatchByExternalIdentity(source, sourceKey, known, ct);
+        }
+
+        if (_pluginHost != null && _slotRegistry != null && Uri.TryCreate(trimmed, UriKind.Absolute, out var parsedUri))
+        {
+            foreach (var status in _pluginHost.GetPluginStatuses())
+            {
+                if (status.State != PluginLoadState.Loaded || !status.Enabled) continue;
+                var loaded = _pluginHost.TryGetLoadedPlugin(status.Id);
+                if (loaded?.IdentityLookup != null && loaded.IdentityLookup.TryParseSharedUrl(parsedUri, out var pluginKey))
+                {
+                    var tpSlot = _slotRegistry.TryGetByPluginId(ProviderSlotKind.ThirdParty, status.Id);
+                    if (tpSlot != null)
+                    {
+                        return await CreateOrMatchByExternalIdentity((ThirdPartyId)tpSlot.SlotId, pluginKey, known, ct);
+                    }
+                }
+            }
         }
 
         // The link is already attached somewhere: that resource is what this link is about.

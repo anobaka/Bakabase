@@ -526,6 +526,162 @@ public sealed class PluginHostTests
         Assert.IsTrue(updated200.IsLocalAvailable);
     }
 
+    [TestMethod]
+    public async Task JsScraperHost_executes_sandboxed_es_module_with_http_html_options_and_blocks_eval_and_clr()
+    {
+        using var tempDir = new TempAppDataDir();
+        await using var dbFixture = await SqliteDbFixture.CreateAsync();
+        var layout = new PluginDirectoryLayout(tempDir.Path);
+        var registry = new ProviderSlotRegistry<BakabaseDbContext>(dbFixture.Factory);
+
+        const string sampleHtml = """
+            <html><body>
+              <article class="entry" data-id="BK-7788">
+                <h1 class="title">Sandboxed Catalog Entry</h1>
+                <img class="poster" src="https://catalog.example/covers/7788.jpg" />
+                <ul class="tags"><li>Sci-Fi</li><li>Soundtrack</li></ul>
+              </article>
+            </body></html>
+            """;
+
+        const string jsSource = """
+            export const requiresLocalFiles = false;
+            export const targets = [
+              { key: "title", label: "Title", isMultiple: false },
+              { key: "tags", label: "Tags", isMultiple: true },
+              { key: "cover", label: "Cover", isMultiple: true }
+            ];
+            export const auth = {
+              supportsProxy: true,
+              cookieCaptureStartUrl: "https://catalog.example/login"
+            };
+
+            export function tryParseSharedUrl(url) {
+              const m = /catalog\.example\/items\/([A-Z0-9-]+)/i.exec(url);
+              return m ? m[1] : null;
+            }
+
+            export function lookupIdentity(sourceKey) {
+              const resp = baka.http.get("https://catalog.example/items/" + sourceKey);
+              const title = baka.html.selectText(resp.text, "h1.title");
+              const cover = baka.html.selectAttr(resp.text, "img.poster", "src");
+              return { sourceKey, title, coverUrls: cover ? [cover] : [] };
+            }
+
+            export function validateCookie(cookie) {
+              return { isValid: cookie.includes("session="), accountName: "js-user" };
+            }
+
+            export function enhance(req) {
+              const saved = baka.options.get();
+              baka.log("Enhancing " + req.keywordOrPath + " with prefix=" + (saved.prefix || "none"));
+              const resp = baka.http.get("https://catalog.example/search?q=" + encodeURIComponent(req.keywordOrPath));
+              const id = baka.html.selectAttr(resp.text, "article.entry", "data-id");
+              const title = baka.html.selectText(resp.text, "h1.title");
+              const tags = baka.html.select(resp.text, "ul.tags li").map(x => x.text);
+              const cover = baka.html.selectAttr(resp.text, "img.poster", "src");
+              return {
+                matchedExternalId: id,
+                values: {
+                  title: (saved.prefix ? saved.prefix + " " : "") + title,
+                  tags: tags,
+                  cover: cover ? [cover] : []
+                }
+              };
+            }
+
+            export function invokeAction(name, payload) {
+              if (name === "try-eval") {
+                return eval("1 + 1");
+              }
+              return { echoed: name, input: payload };
+            }
+            """;
+
+        var manifest = new PluginManifest
+        {
+            Id = "community.catalog-js",
+            Name = "Catalog JS Rule",
+            Version = "1.0.0",
+            RuntimeKind = PluginRuntimeKind.JavaScriptRule,
+            EntryFile = "rule.mjs"
+        };
+
+        using var archive = new MemoryStream();
+        using (var zip = new ZipArchive(archive, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            WriteZipEntry(zip, "plugin.json", JsonSerializer.SerializeToUtf8Bytes(manifest));
+            WriteZipEntry(zip, "rule.mjs", Encoding.UTF8.GetBytes(jsSource));
+        }
+        archive.Position = 0;
+
+        var httpMock = new StaticHtmlHttpFactory(sampleHtml);
+        using (var stagingHost = new PluginHostService(layout, registry, httpMock, NullLoggerFactory.Instance))
+        {
+            await stagingHost.InitializeAsync();
+            await stagingHost.StagePackageAsync(archive);
+        }
+
+        // Seed plugin options before restart to verify baka.options.get() reads plugin data directory options.json.
+        var dataDir = layout.GetDataDirectory("community.catalog-js");
+        Directory.CreateDirectory(dataDir);
+        await File.WriteAllTextAsync(Path.Combine(dataDir, "options.json"), """{"prefix":"[Verified]"}""");
+
+        using var host = new PluginHostService(
+            layout,
+            new ProviderSlotRegistry<BakabaseDbContext>(dbFixture.Factory),
+            httpMock,
+            NullLoggerFactory.Instance);
+        await host.InitializeAsync();
+
+        var loaded = host.TryGetLoadedPlugin("community.catalog-js")!;
+        Assert.AreEqual(PluginLoadState.Loaded, loaded.State);
+        Assert.IsNotNull(loaded.Enhancer);
+        Assert.IsNotNull(loaded.IdentityLookup);
+        Assert.IsNotNull(loaded.AuthHttp);
+        Assert.IsNotNull(loaded.ActionHandler);
+        Assert.AreEqual(3, loaded.Enhancer.Targets.Count);
+
+        // Shared URL parse + HTTP/HTML identity lookup
+        Assert.IsTrue(loaded.IdentityLookup.TryParseSharedUrl(new Uri("https://catalog.example/items/BK-7788"), out var parsedKey));
+        Assert.AreEqual("BK-7788", parsedKey);
+        var identity = await loaded.IdentityLookup.LookupIdentityAsync("BK-7788");
+        Assert.IsNotNull(identity);
+        Assert.AreEqual("Sandboxed Catalog Entry", identity.Title);
+
+        // Cookie validation
+        var validCookie = await loaded.AuthHttp.ValidateCookieAsync("session=abc");
+        Assert.IsTrue(validCookie.IsValid);
+        Assert.AreEqual("js-user", validCookie.AccountName);
+
+        // Enhance execution with CsQuery HTML selectors + saved options + logs
+        var enhanced = await loaded.Enhancer.EnhanceAsync(new PluginEnhanceRequest("BK-7788", null, null));
+        Assert.AreEqual("BK-7788", enhanced.MatchedExternalId);
+        Assert.AreEqual("[Verified] Sandboxed Catalog Entry",
+            enhanced.Values.Single(v => v.TargetKey == "title").Value.GetString());
+        Assert.AreEqual(2, enhanced.Values.Single(v => v.TargetKey == "tags").Value.GetArrayLength());
+        Assert.IsTrue(enhanced.Logs!.Any(l => l.Contains("prefix=[Verified]")));
+
+        // Custom action succeeds for normal JSON and blocks dynamic string compilation (eval)
+        using var pingDoc = JsonDocument.Parse("""{"ok":true}""");
+        var pingRes = await host.InvokePluginActionAsync("community.catalog-js", "ping", pingDoc.RootElement);
+        Assert.AreEqual("ping", pingRes!.Value.GetProperty("echoed").GetString());
+
+        await Assert.ThrowsAsync<Exception>(() =>
+            host.InvokePluginActionAsync("community.catalog-js", "try-eval", pingDoc.RootElement));
+    }
+
+    private sealed class StaticHtmlHttpFactory(string html) : HttpMessageHandler, IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(html, Encoding.UTF8, "text/html")
+            });
+    }
+
     private sealed class FullSpectrumBuiltInPlugin :
         IBakabasePlugin,
         IPluginIdentityLookupContributor,

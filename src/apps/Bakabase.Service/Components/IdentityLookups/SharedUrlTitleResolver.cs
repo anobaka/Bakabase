@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using System.Web;
 using Bakabase.Abstractions.Components.Configuration;
 using Bakabase.Abstractions.Services;
+using Bakabase.Modules.PluginHost.Abstractions.Models;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
 using Bakabase.Modules.ThirdParty.ThirdParties.SoulPlus;
 using Microsoft.Extensions.Logging;
 
@@ -13,17 +15,12 @@ namespace Bakabase.Service.Components.IdentityLookups;
 
 /// <summary>
 /// Reads what a shared page calls the thing it is sharing.
-/// <para>
-/// A sharing channel is not a source: nobody holds anything there and the page describes whatever
-/// its author felt like writing. So this deliberately takes one thing — the title — and leaves
-/// parsing the actual download links to the acquisition pipeline, which knows what it is looking
-/// for.
-/// </para>
 /// </summary>
 public class SharedUrlTitleResolver(
     IHttpClientFactory httpClientFactory,
     SoulPlusClient soulPlusClient,
-    ILogger<SharedUrlTitleResolver> logger) : ISharedUrlTitleResolver
+    ILogger<SharedUrlTitleResolver> logger,
+    IPluginHostService? pluginHost = null) : ISharedUrlTitleResolver
 {
     private static readonly Regex TitleTag =
         new(@"<title[^>]*>(?<title>.*?)</title>",
@@ -51,6 +48,34 @@ public class SharedUrlTitleResolver(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(ex, "[SharedUrl] Could not read the SoulPlus post at {Url}; falling back to its HTML title", url);
+            }
+        }
+
+        if (pluginHost != null)
+        {
+            foreach (var status in pluginHost.GetPluginStatuses())
+            {
+                if (status.State != PluginLoadState.Loaded || !status.Enabled) continue;
+                var loaded = pluginHost.TryGetLoadedPlugin(status.Id);
+                if (loaded?.PostParsers is { Count: > 0 })
+                {
+                    foreach (var parser in loaded.PostParsers)
+                    {
+                        if (!parser.CanHandleUrl(uri)) continue;
+                        try
+                        {
+                            var parsed = await parser.FetchPostAsync(uri, ct);
+                            if (!string.IsNullOrWhiteSpace(parsed.Title))
+                            {
+                                return parsed.Title.Trim();
+                            }
+                        }
+                        catch (Exception ex) when (ex is not OperationCanceledException)
+                        {
+                            logger.LogWarning(ex, "[SharedUrl] Plugin '{PluginId}' could not read title of {Url}", status.Id, url);
+                        }
+                    }
+                }
             }
         }
 

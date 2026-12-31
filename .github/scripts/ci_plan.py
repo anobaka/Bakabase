@@ -117,7 +117,7 @@ def suites_for(path):
         if path.endswith((".csproj", ".props", ".targets", "/Info.plist", "/Program.cs")):
             jobs.add(PUBLISH)
         return jobs
-    if path.startswith(("src/apps/", "src/modules/", "src/abstractions/", "src/legacy/",
+    if path.startswith(("src/apps/", "src/modules/", "src/plugins/", "src/abstractions/", "src/legacy/",
                         "src/libs/", "src/tools/")):
         return SERVER
     # Shared build inputs, workflow/planner edits and new top-level areas exercise
@@ -144,7 +144,7 @@ def plan(paths=None, suite="full"):
         if MODULES in selected:
             module_paths.append(path)
         backend_web_contracts |= reads_backend_in_vitest(path) and path.startswith((
-            "src/apps/", "src/modules/", "src/legacy/", "src/tests/Bakabase.Tests/",
+            "src/apps/", "src/modules/", "src/plugins/", "src/legacy/", "src/tests/Bakabase.Tests/",
         ))
 
     if run_full:

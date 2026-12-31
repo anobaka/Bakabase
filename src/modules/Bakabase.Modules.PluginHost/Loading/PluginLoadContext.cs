@@ -251,12 +251,11 @@ public static class PluginLoader
 
             if (manifest.RuntimeKind == PluginRuntimeKind.JavaScriptRule)
             {
-                return new LoadedPluginInstance(
-                    manifest,
-                    identity,
-                    installDirectory,
-                    PluginLoadState.Loaded,
-                    PluginCapabilityFlags.Enhancer);
+                Directory.CreateDirectory(dataDirectory);
+                var jsContext = new PluginHostContext(identity.Id, installDirectory, dataDirectory, loggerFactory, tools);
+                var jsBuilder = new PluginRegistrationContainer();
+                JavaScript.JsScraperHost.RegisterJavaScriptRulePlugin(manifest, installDirectory, entryPath, jsBuilder, jsContext);
+                return BuildLoadedInstance(manifest, identity, installDirectory, isBuiltIn: false, jsBuilder);
             }
 
             var loadContext = new PluginLoadContext(identity.Id, entryPath);

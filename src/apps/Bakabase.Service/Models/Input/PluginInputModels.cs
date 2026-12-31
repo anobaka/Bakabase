@@ -23,6 +23,8 @@ public sealed record PlatformHoldingSetHiddenInputModel(bool IsHidden);
 
 public sealed record PlatformHoldingBindResourceInputModel(int? ResourceId, string? LocalPath = null);
 
+public sealed record PluginValidateCookieInputModel(string Cookie);
+
 public sealed class PluginActionInvokeInputModel
 {
     [Newtonsoft.Json.JsonConverter(typeof(JsonElementNewtonsoftConverter))]

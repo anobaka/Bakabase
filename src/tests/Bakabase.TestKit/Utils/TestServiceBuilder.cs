@@ -286,6 +286,9 @@ public static class TestServiceBuilder
         services.AddSingleton(new Bakabase.Service.Components.SourceAvailability.SourceAvailabilityStore(
             Path.Combine(testDir, "source-availability")));
 
+        // Isolate plugin host directories (installed/staging/data/temp) per test provider.
+        services.AddSingleton(new Bakabase.Modules.PluginHost.Storage.PluginDirectoryLayout(testDir));
+
         // Per-test overrides last so they win over both production and stubs.
         configure?.Invoke(services);
 

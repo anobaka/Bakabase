@@ -123,6 +123,25 @@ public sealed class PluginsHttpTests
         Assert.IsNotNull(rjHolding.AttributesJson);
         Assert.IsFalse(rjHolding.AttributesJson.Contains("SUPER_SECRET_DRM_KEY_DO_NOT_COPY", StringComparison.Ordinal));
         Assert.IsFalse(rjHolding.AttributesJson.Contains("drmKey", StringComparison.OrdinalIgnoreCase));
+
+        // 3. All 14 built-in & third-party in-tree IBakabasePlugin modules are loaded and claim their historical slots.
+        var statuses = host.GetPluginStatuses();
+        Assert.AreEqual(14, statuses.Count, $"Expected 14 in-tree plugins, got: {string.Join(", ", statuses.Select(s => s.Id))}");
+        Assert.IsTrue(statuses.All(s => s.State == PluginLoadState.Loaded));
+
+        var uiDescriptors = host.GetActiveUiDescriptors("zh-CN");
+        Assert.AreEqual(14, uiDescriptors.Count);
+        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "core.steam"));
+        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "core.tmdb"));
+        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "bakabase.exhentai"));
+        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "bakabase.dlsite"));
+        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "bakabase.av"));
+
+        // Verify AV plugin custom action ("sources") dispatches end-to-end through IPluginHostService.
+        using var emptyPayload = System.Text.Json.JsonDocument.Parse("{}");
+        var avSourcesJson = await host.InvokePluginActionAsync("bakabase.av", "sources", emptyPayload.RootElement);
+        Assert.IsNotNull(avSourcesJson);
+        Assert.IsTrue(avSourcesJson.Value.GetArrayLength() >= 15);
     }
 
     [TestMethod]
@@ -183,6 +202,7 @@ public sealed class PluginsHttpTests
                          (HttpMethod.Get, "/plugins"),
                          (HttpMethod.Get, "/plugins/feeds"),
                          (HttpMethod.Post, "/plugins/community.archive/actions/ping"),
+                         (HttpMethod.Post, "/plugins/community.archive/validate-cookie"),
                          (HttpMethod.Post, "/plugins/slots/rebind"),
                          (HttpMethod.Post, "/plugins/scopes"),
                          (HttpMethod.Put, "/plugins/scopes/1005/enabled"),

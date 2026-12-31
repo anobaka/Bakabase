@@ -102,7 +102,41 @@ namespace Bakabase.Service.Extensions
                         sp.GetRequiredService<Bakabase.Abstractions.Components.Media.IMediaMerger>()
                             .MuxAsync(new Bakabase.Abstractions.Components.Media.MediaMuxRequest(videoPath, audioPath, outputPath),
                                 progress: null, ct);
+                    tools.ArchiveExtractor = async (archivePath, destinationDirectory, candidatePasswords, ct) =>
+                    {
+                        var extractor = sp.GetRequiredService<IArchiveExtractionService>();
+                        string? workingPassword = null;
+                        if (candidatePasswords is { Count: > 0 })
+                        {
+                            var candidates = new System.Collections.Generic.List<string?> { null };
+                            candidates.AddRange(candidatePasswords);
+                            var probe = await extractor.ProbePasswordAsync(archivePath, candidates, null, ct);
+                            if (!probe.Succeeded)
+                            {
+                                throw new System.InvalidOperationException($"Failed to unlock archive '{archivePath}': {probe.Message}");
+                            }
+
+                            workingPassword = probe.Password;
+                        }
+
+                        Directory.CreateDirectory(destinationDirectory);
+                        var res = await extractor.ExtractAsync(
+                            new ArchiveExtractionRequest(
+                                [archivePath],
+                                destinationDirectory,
+                                Password: workingPassword,
+                                DecompressToNewFolder: false,
+                                OverwriteExistingFiles: true),
+                            null,
+                            ct);
+                        if (!res.Succeeded)
+                        {
+                            throw new System.InvalidOperationException($"Archive extraction failed for '{archivePath}': {res.Message}");
+                        }
+                    };
                 });
+            Bakabase.Plugins.Core.CorePluginsServiceCollectionExtensions.AddBakabaseCoreBuiltInPlugins(services);
+            Bakabase.Plugins.ThirdParty.ThirdPartyPluginsServiceCollectionExtensions.AddBakabaseThirdPartyInTreePlugins(services);
             services.AddSingleton<Bakabase.InsideWorld.Business.Components.PluginHost.LegacyPlatformHoldingImporter>();
             
             services.AddAI<BakabaseDbContext>();
