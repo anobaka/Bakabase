@@ -8643,6 +8643,12 @@ export type BakabasePluginAbstractionsPluginCapabilityFlags =
   | 256
   | 512;
 
+export interface BakabasePluginAbstractionsPluginCookieValidationResult {
+  isValid: boolean;
+  accountName?: string;
+  errorMessage?: string;
+}
+
 export interface BakabasePluginAbstractionsPluginDownloaderTaskTypeDescriptor {
   kind: string;
   label: string;
@@ -12188,6 +12194,10 @@ export interface BakabaseServiceModelsInputPluginSlotSetEnabledInputModel {
   enabled: boolean;
 }
 
+export interface BakabaseServiceModelsInputPluginValidateCookieInputModel {
+  cookie: string;
+}
+
 export interface BakabaseServiceModelsInputProxyTestInputModel {
   customProxyId?: string;
   address?: string;
@@ -15702,6 +15712,13 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseModulesW
   code: number;
   message?: string;
   data?: BakabaseModulesWorkflowAbstractionsModelsViewWorkflowValidationResult;
+}
+
+export interface BootstrapModelsResponseModelsSingletonResponse1BakabasePluginAbstractionsPluginCookieValidationResult {
+  /** @format int32 */
+  code: number;
+  message?: string;
+  data?: BakabasePluginAbstractionsPluginCookieValidationResult;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseServiceComponentsAcquisitionAcquisitionSetupResult {
@@ -43420,6 +43437,30 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
 
       return baseUrl + path;
     },
+
+    /**
+     * No description
+     *
+     * @tags Plugins
+     * @name ValidatePluginCookie
+     * @request POST:/plugins/{pluginId}/validate-cookie
+     */
+    validatePluginCookie: (
+      pluginId: string,
+      data: BakabaseServiceModelsInputPluginValidateCookieInputModel,
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        BootstrapModelsResponseModelsSingletonResponse1BakabasePluginAbstractionsPluginCookieValidationResult,
+        any
+      >({
+        path: `/plugins/${pluginId}/validate-cookie`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
 
     /**
      * No description

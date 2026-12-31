@@ -337,6 +337,33 @@ public sealed class PluginsController(
     }
 
     /// <summary>
+    /// Validates a session cookie via a loaded plugin's <c>IPluginAuthHttpContributor</c>.
+    /// </summary>
+    [HttpPost("{pluginId}/validate-cookie")]
+    [SwaggerOperation(OperationId = "ValidatePluginCookie")]
+    public async Task<SingletonResponse<Bakabase.Plugin.Abstractions.PluginCookieValidationResult>> ValidatePluginCookie(
+        string pluginId,
+        [FromBody] PluginValidateCookieInputModel input,
+        CancellationToken ct)
+    {
+        var loaded = pluginHost.TryGetLoadedPlugin(pluginId);
+        if (loaded == null)
+        {
+            return SingletonResponseBuilder<Bakabase.Plugin.Abstractions.PluginCookieValidationResult>.Build(
+                ResponseCode.NotFound, $"Plugin '{pluginId}' is not installed.");
+        }
+
+        if (loaded.State != PluginLoadState.Loaded || loaded.AuthHttp == null)
+        {
+            return SingletonResponseBuilder<Bakabase.Plugin.Abstractions.PluginCookieValidationResult>.BuildBadRequest(
+                $"Plugin '{pluginId}' is not active or does not expose cookie validation.");
+        }
+
+        var result = await loaded.AuthHttp.ValidateCookieAsync(input.Cookie ?? string.Empty, ct);
+        return new SingletonResponse<Bakabase.Plugin.Abstractions.PluginCookieValidationResult>(result);
+    }
+
+    /// <summary>
     /// Dispatches custom RPC calls to a loaded plugin under the isolated <c>/plugins/{pluginId}/actions/*</c> namespace.
     /// </summary>
     [HttpPost("{pluginId}/actions/{actionName}")]

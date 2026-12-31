@@ -61,6 +61,8 @@ class CiPlanTests(unittest.TestCase):
     def test_manual_platform_and_package_jobs_have_only_their_own_prerequisites(self):
         self.assertEqual([ci.WEB], ci.plan(suite="platforms")["jobs"])
         self.assertEqual([], ci.plan(suite="packages")["jobs"])
+        self.assertNotIn(ci.DOCS, ci.plan(["src/plugins/Bakabase.Plugins.Core/SteamPlugin.cs"])["jobs"])
+        self.assertIn(ci.MAIN, ci.plan(["src/plugins/Bakabase.Plugins.Core/SteamPlugin.cs"])["jobs"])
 
     def test_rename_uses_both_paths_and_preserves_newlines(self):
         with tempfile.TemporaryDirectory() as temp:

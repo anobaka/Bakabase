@@ -286,11 +286,19 @@ public static class TestServiceBuilder
         services.AddSingleton(new Bakabase.Service.Components.SourceAvailability.SourceAvailabilityStore(
             Path.Combine(testDir, "source-availability")));
 
+        // Isolate plugin host directories (installed/staging/data/temp) per test provider.
+        services.AddSingleton(new Bakabase.Modules.PluginHost.Storage.PluginDirectoryLayout(testDir));
+
         // Per-test overrides last so they win over both production and stubs.
         configure?.Invoke(services);
 
         // Build provider against its private copy of the fully migrated database.
         var sp = services.BuildServiceProvider(options ?? new ServiceProviderOptions());
+        var pluginHost = sp.GetService<Bakabase.Modules.PluginHost.Abstractions.Services.IPluginHostService>();
+        if (pluginHost != null)
+        {
+            await pluginHost.InitializeAsync();
+        }
         var scope = sp.CreateAsyncScope();
         var scopeSp = scope.ServiceProvider;
 

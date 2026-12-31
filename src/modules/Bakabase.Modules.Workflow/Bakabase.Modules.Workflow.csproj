@@ -7,5 +7,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\abstractions\Bakabase.Abstractions\Bakabase.Abstractions.csproj" />
+		<ProjectReference Include="..\..\abstractions\Bakabase.Plugin.Abstractions\Bakabase.Plugin.Abstractions.csproj" />
+		<ProjectReference Include="..\Bakabase.Modules.PluginHost\Bakabase.Modules.PluginHost.csproj" />
 	</ItemGroup>
 </Project>

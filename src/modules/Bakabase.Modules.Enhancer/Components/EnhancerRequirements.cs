@@ -22,6 +22,11 @@ public static class EnhancerRequirements
     /// with no local files produces an empty result that is stored and never retried, which would
     /// block it from ever running once the files arrive.
     /// </summary>
-    public static bool RequiresLocalFiles(int enhancerId) =>
-        RequiresLocalFilesMap.GetValueOrDefault(enhancerId);
+    public static bool RequiresLocalFiles(
+        int enhancerId,
+        Bakabase.Modules.PluginHost.Abstractions.Services.IPluginHostService? pluginHost = null,
+        Bakabase.Modules.PluginHost.Abstractions.Services.IProviderSlotRegistry? slotRegistry = null) =>
+        RequiresLocalFilesMap.TryGetValue(enhancerId, out var req)
+            ? req
+            : PluginEnhancerBridge.TryGetRequiresLocalFiles(enhancerId, pluginHost, slotRegistry) ?? false;
 }

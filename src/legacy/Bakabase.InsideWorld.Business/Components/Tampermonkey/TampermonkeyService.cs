@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Bakabase.Infrastructures.Components.App;
 using Bakabase.Infrastructures.Components.Configurations.App;
+using Bakabase.Modules.PluginHost.Abstractions.Models;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
 using Bootstrap.Components.Configuration.Abstractions;
 using AppContext = Bakabase.Infrastructures.Components.App.AppContext;
 
@@ -20,17 +24,26 @@ public class TampermonkeyService
     private readonly AppContext _appContext;
     private readonly IBOptionsManager<AppOptions> _appOptions;
     private readonly string _bundledScriptFile;
+    private readonly IPluginHostService? _pluginHost;
 
-    public TampermonkeyService(AppContext appContext, IBOptionsManager<AppOptions> appOptions)
-        : this(appContext, appOptions, Path.Combine(System.AppContext.BaseDirectory, "scripts", "bakabase.user.js"))
+    public TampermonkeyService(
+        AppContext appContext,
+        IBOptionsManager<AppOptions> appOptions,
+        IPluginHostService? pluginHost = null)
+        : this(appContext, appOptions, Path.Combine(System.AppContext.BaseDirectory, "scripts", "bakabase.user.js"), pluginHost)
     {
     }
 
-    internal TampermonkeyService(AppContext appContext, IBOptionsManager<AppOptions> appOptions, string bundledScriptFile)
+    internal TampermonkeyService(
+        AppContext appContext,
+        IBOptionsManager<AppOptions> appOptions,
+        string bundledScriptFile,
+        IPluginHostService? pluginHost = null)
     {
         _appContext = appContext;
         _appOptions = appOptions;
         _bundledScriptFile = bundledScriptFile;
+        _pluginHost = pluginHost;
     }
 
     /// <summary>
@@ -106,6 +119,55 @@ public class TampermonkeyService
             end += connectLine.Length;
         }
 
+        var extraModules = new StringBuilder();
+        if (_pluginHost != null)
+        {
+            foreach (var status in _pluginHost.GetPluginStatuses())
+            {
+                if (status.State != PluginLoadState.Loaded || !status.Enabled) continue;
+                var loaded = _pluginHost.TryGetLoadedPlugin(status.Id);
+                if (loaded?.Userscript == null) continue;
+
+                var contribution = await loaded.Userscript.GetUserscriptContributionAsync();
+                if (contribution == null) continue;
+
+                foreach (var matchPattern in contribution.MatchPatterns)
+                {
+                    var trimmedPattern = matchPattern?.Trim();
+                    if (string.IsNullOrEmpty(trimmedPattern)) continue;
+                    if (!Regex.IsMatch(template[..end], @"(?m)^//\s*@match\s+" + Regex.Escape(trimmedPattern) + @"\s*$"))
+                    {
+                        var line = $"// @match        {trimmedPattern}\n";
+                        template = template.Insert(end, line);
+                        end += line.Length;
+                    }
+                }
+
+                foreach (var host in contribution.ConnectHosts)
+                {
+                    var trimmedHost = host?.Trim();
+                    if (string.IsNullOrEmpty(trimmedHost)) continue;
+                    if (!Regex.IsMatch(template[..end], @"(?m)^//\s*@connect\s+" + Regex.Escape(trimmedHost) + @"\s*$"))
+                    {
+                        var line = $"// @connect      {trimmedHost}\n";
+                        template = template.Insert(end, line);
+                        end += line.Length;
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(contribution.ModuleJavaScript))
+                {
+                    extraModules.AppendLine()
+                        .AppendLine($"// === Bakabase Plugin Userscript Module: {status.Id} ===")
+                        .AppendLine("(() => {")
+                        .AppendLine("  try {")
+                        .AppendLine(contribution.ModuleJavaScript)
+                        .AppendLine($"  }} catch (err) {{ console.error('[BakabasePlugin:{status.Id}]', err); }}")
+                        .AppendLine("})();");
+                }
+            }
+        }
+
         var locale = AppService.NormalizeLanguageCode(_appOptions.Value.Language) == "zh-CN" ? "zh" : "en";
         var bootstrap = $$"""
 
@@ -120,7 +182,8 @@ public class TampermonkeyService
             })();
 
             """;
-        return template.Insert(end + metadataEnd.Length, bootstrap);
+        var finalScript = template.Insert(end + metadataEnd.Length, bootstrap);
+        return extraModules.Length > 0 ? finalScript + extraModules : finalScript;
     }
 
     public static bool TryNormalizeOrigin(string? value, out string? origin)

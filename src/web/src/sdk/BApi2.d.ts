@@ -10105,6 +10105,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plugins/{pluginId}/validate-cookie": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ValidatePluginCookie"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/plugins/{pluginId}/actions/{actionName}": {
         parameters: {
             query?: never;
@@ -21478,6 +21494,11 @@ export interface components {
          * @enum {integer}
          */
         "Bakabase.Plugin.Abstractions.PluginCapabilityFlags": 0 | 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128 | 256 | 512;
+        "Bakabase.Plugin.Abstractions.PluginCookieValidationResult": {
+            isValid: boolean;
+            accountName?: string;
+            errorMessage?: string;
+        };
         "Bakabase.Plugin.Abstractions.PluginDownloaderTaskTypeDescriptor": {
             kind: string;
             label: string;
@@ -24585,6 +24606,9 @@ export interface components {
         "Bakabase.Service.Models.Input.PluginSlotSetEnabledInputModel": {
             enabled: boolean;
         };
+        "Bakabase.Service.Models.Input.PluginValidateCookieInputModel": {
+            cookie: string;
+        };
         "Bakabase.Service.Models.Input.ProxyTestInputModel": {
             customProxyId?: string;
             address?: string;
@@ -27602,6 +27626,12 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Modules.Workflow.Abstractions.Models.View.WorkflowValidationResult"];
+        };
+        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Plugin.Abstractions.PluginCookieValidationResult]": {
+            /** Format: int32 */
+            code: number;
+            message?: string;
+            data?: components["schemas"]["Bakabase.Plugin.Abstractions.PluginCookieValidationResult"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Service.Components.Acquisition.AcquisitionSetupResult]": {
             /** Format: int32 */
@@ -48874,6 +48904,37 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Modules.PluginHost.Abstractions.Models.PluginStatusSummary]"];
+                };
+            };
+        };
+    };
+    ValidatePluginCookie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json-patch+json": components["schemas"]["Bakabase.Service.Models.Input.PluginValidateCookieInputModel"];
+                "application/json": components["schemas"]["Bakabase.Service.Models.Input.PluginValidateCookieInputModel"];
+                "text/json": components["schemas"]["Bakabase.Service.Models.Input.PluginValidateCookieInputModel"];
+                "application/*+json": components["schemas"]["Bakabase.Service.Models.Input.PluginValidateCookieInputModel"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Plugin.Abstractions.PluginCookieValidationResult]"];
+                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Plugin.Abstractions.PluginCookieValidationResult]"];
+                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Plugin.Abstractions.PluginCookieValidationResult]"];
                 };
             };
         };

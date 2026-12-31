@@ -11,6 +11,9 @@ using Bakabase.Modules.Acquisition.Abstractions.Components;
 using Bakabase.Modules.Acquisition.Abstractions.Models.Domain;
 using Bakabase.Modules.Acquisition.Abstractions.Models.Domain.Constants;
 using Bakabase.Modules.Acquisition.Components;
+using Bakabase.Plugin.Abstractions;
+using Bakabase.Service.Components.Acquisition.Connectors;
+using Bakabase.Service.Components.Acquisition.Downloads;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -97,6 +100,16 @@ public class FetchFromPlatformStep : IAcquisitionStep
             return Arrived(item, existing);
         }
 
+        if (connector is PluginPlatformConnectorAdapter pluginAdapter)
+        {
+            var handoff = await pluginAdapter.FetchHandoffAsync(
+                sourceKey,
+                ctx.WorkingDirectory,
+                (percentage, process) => ctx.ReportProgress(percentage, process),
+                ct);
+            return await MapPluginHandoffAsync(ctx, item, source, sourceKey, handoff, ct);
+        }
+
         var outcome = await connector.FetchAsync(sourceKey, ctx.WorkingDirectory, (percentage, process) => ctx.ReportProgress(percentage, process), ct);
 
         return outcome switch
@@ -165,9 +178,76 @@ public class FetchFromPlatformStep : IAcquisitionStep
     private static IPlatformConnector? Connector(AcquisitionStepContext ctx, ResourceSource source) =>
         ctx.ServiceProvider.GetRequiredService<IPlatformConnectorRegistry>().Get(source);
 
+    private static async Task<AcquisitionStepOutcome> MapPluginHandoffAsync(
+        AcquisitionStepContext ctx,
+        AcquisitionWorkItem item,
+        ResourceSource source,
+        string sourceKey,
+        PluginFetchHandoff handoff,
+        CancellationToken ct)
+    {
+        switch (handoff.Kind)
+        {
+            case PluginFetchHandoffKind.LocalFiles when !string.IsNullOrWhiteSpace(handoff.LocalDirectory):
+                return Arrived(handoff.Files is { Count: > 0 } ? item with { Files = handoff.Files } : item,
+                    handoff.LocalDirectory);
+
+            case PluginFetchHandoffKind.TorrentMetadata:
+            {
+                var links = new List<AcquisitionLink>();
+                if (handoff.TorrentBytes is { Length: > 0 })
+                {
+                    var store = ctx.ServiceProvider.GetService<IAcquisitionTorrentMetadataStore>();
+                    if (store != null)
+                    {
+                        var reference = await store.SaveAsync(handoff.TorrentBytes, ct);
+                        links.Add(new AcquisitionLink(reference));
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(handoff.MagnetOrTorrentUrl))
+                {
+                    var drive = handoff.MagnetOrTorrentUrl.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase)
+                        ? AcquisitionDriveKind.Magnet
+                        : AcquisitionDriveKind.Unknown;
+                    links.Add(new AcquisitionLink(handoff.MagnetOrTorrentUrl, DriveKind: drive));
+                }
+
+                return links.Count > 0
+                    ? new AcquisitionStepOutcome.Continue(item with { Links = links, SelectedLinkIndex = 0 })
+                    : new AcquisitionStepOutcome.Fail($"{source} returned torrent handoff without bytes or magnet URL.");
+            }
+
+            case PluginFetchHandoffKind.SharedLinks when handoff.SharedLinks is { Count: > 0 }:
+            {
+                var defaultPw = handoff.CandidatePasswords?.FirstOrDefault(p => !string.IsNullOrWhiteSpace(p));
+                var links = handoff.SharedLinks
+                    .Where(l => !string.IsNullOrWhiteSpace(l.Url))
+                    .Select(l => new AcquisitionLink(l.Url, l.AccessCode, defaultPw))
+                    .ToList();
+                return links.Count > 0
+                    ? new AcquisitionStepOutcome.Continue(item with { Links = links, SelectedLinkIndex = 0 })
+                    : new AcquisitionStepOutcome.Fail($"{source} returned empty shared links.");
+            }
+
+            case PluginFetchHandoffKind.Suspended:
+                return new AcquisitionStepOutcome.Suspend(
+                    AcquisitionWaitReason.PlatformFetch,
+                    JsonSerializer.Serialize(new Prompt(source.ToString(), sourceKey, handoff.WaitNote, DateTime.Now), Json),
+                    item);
+
+            case PluginFetchHandoffKind.Refused:
+                return new AcquisitionStepOutcome.Fail(handoff.RefusalReason ?? $"{source} refused the fetch request.");
+
+            default:
+                return new AcquisitionStepOutcome.Fail($"{source} answered in a way this does not understand.");
+        }
+    }
+
     /// <summary>
     /// A platform lead is written the way a source link is: <c>Source:SourceKey</c>. An ExHentai
     /// key has a slash in it and a Steam key is a number, so only the first colon separates.
+    /// Supports both legacy enum names and dynamic integer ResourceSource slot IDs (&gt;= 10000).
     /// </summary>
     public static bool TryReadLead(string leadValue, out ResourceSource source, out string sourceKey)
     {
@@ -178,7 +258,16 @@ public class FetchFromPlatformStep : IAcquisitionStep
 
         if (separator <= 0 || separator == leadValue.Length - 1) return false;
 
-        if (!Enum.TryParse(leadValue[..separator], true, out source) || !Enum.IsDefined(source)) return false;
+        var prefix = leadValue[..separator];
+        if (int.TryParse(prefix, out var numericSlot))
+        {
+            if (numericSlot <= 0) return false;
+            source = (ResourceSource)numericSlot;
+        }
+        else if (!Enum.TryParse(prefix, true, out source) || !Enum.IsDefined(source))
+        {
+            return false;
+        }
 
         sourceKey = leadValue[(separator + 1)..];
 
