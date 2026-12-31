@@ -151,7 +151,7 @@ def plan(paths=None, suite="full"):
         jobs = set(FULL)
     web_lanes = []
     if QUALITY in jobs:
-        web_lanes = ["static", "1/3", "2/3", "3/3"]
+        web_lanes = ["static", "1/4", "2/4", "3/4", "4/4"]
     elif backend_web_contracts:
         jobs.add(QUALITY)
         web_lanes = ["backend-contracts"]

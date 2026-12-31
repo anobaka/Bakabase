@@ -24,7 +24,7 @@ class CiPlanTests(unittest.TestCase):
     def test_mixed_frontend_and_userscript_changes_keep_the_browser_prerequisites(self):
         result = ci.plan(["src/web/src/components/Button.tsx", "src/scripts/baka-monkey/src/requests.ts"])
         self.assertCountEqual([ci.WEB, ci.QUALITY, ci.USERSCRIPT, ci.HOST, ci.BROWSER], result["jobs"])
-        self.assertEqual(["static", "1/3", "2/3", "3/3"], result["web_lanes"])
+        self.assertEqual(["static", "1/4", "2/4", "3/4", "4/4"], result["web_lanes"])
 
     def test_web_test_only_and_independent_smoke_suites(self):
         for path, expected in [
