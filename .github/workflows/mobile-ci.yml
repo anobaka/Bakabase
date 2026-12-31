@@ -18,10 +18,44 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  FLUTTER_VERSION: "3.47.2"
+
 jobs:
-  flutter:
-    name: Analyze, test & debug build
+  analyze-and-test:
+    name: Analyze & test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/apps/mobile/app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          # Keep in sync with the version the app is developed against.
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        id: deps
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-pub
+
+      - name: Test
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: flutter test --no-pub
+
+  android-debug:
+    name: Android debug build (arm64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: src/apps/mobile/app
@@ -42,37 +76,31 @@ jobs:
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          # Keep in sync with the version the app is developed against.
-          flutter-version: "3.47.2"
-          channel: stable
-          cache: true
-
       - name: Setup Java
         if: steps.android.outputs.build == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
-          cache-dependency-path: |
-            src/apps/mobile/app/android/**/*.gradle.kts
-            src/apps/mobile/app/android/**/*.properties
-            src/apps/mobile/app/pubspec.lock
+
+      - name: Setup Gradle cache
+        if: steps.android.outputs.build == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Setup Flutter
+        if: steps.android.outputs.build == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
 
       - name: Install dependencies
-        id: deps
+        if: steps.android.outputs.build == 'true'
         run: flutter pub get
 
-      - name: Analyze
-        run: flutter analyze --no-pub
-
-      - name: Test
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: flutter test --no-pub
-
-      - name: Build debug APK
+      - name: Build debug APK (arm64-v8a)
         if: steps.android.outputs.build == 'true'
-        run: flutter build apk --debug --no-pub
+        run: flutter build apk --debug --no-pub --target-platform android-arm64

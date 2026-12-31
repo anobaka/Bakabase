@@ -62,6 +62,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -90,7 +95,8 @@ jobs:
           BAKABASE_ANDROID_KEY_ALIAS: ${{ secrets.BAKABASE_ANDROID_KEY_ALIAS }}
           BAKABASE_ANDROID_KEY_PASSWORD: ${{ secrets.BAKABASE_ANDROID_KEY_PASSWORD }}
         run: |
-          flutter build apk --release --split-per-abi \
+          flutter build apk --release --no-pub --split-per-abi \
+            --target-platform android-arm64,android-arm \
             --build-name="${{ inputs.version }}" \
             --build-number="${{ inputs.build_number }}"
 
@@ -99,9 +105,13 @@ jobs:
           NAME="bakabase-mobile-${{ inputs.version }}${{ inputs.asset_suffix }}"
           OUT=build/app/outputs/flutter-apk
           mkdir -p dist
-          for abi in arm64-v8a armeabi-v7a x86_64; do
+          for abi in arm64-v8a armeabi-v7a; do
             src="$OUT/app-$abi-release.apk"
-            [ -f "$src" ] && cp "$src" "dist/$NAME-android-$abi.apk"
+            if [ ! -f "$src" ]; then
+              echo "::error::Expected split APK missing: $src"
+              exit 1
+            fi
+            cp "$src" "dist/$NAME-android-$abi.apk"
           done
           ls -lh dist/
 
@@ -133,7 +143,7 @@ jobs:
 
   ios:
     if: ${{ inputs.include_ios }}
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 25
     defaults:
       run:
@@ -149,11 +159,22 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Cache iOS native dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods/repos
+            ~/Library/Caches/org.swift.swiftpm
+          key: ios-native-deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/apps/mobile/app/pubspec.lock') }}
+          restore-keys: |
+            ios-native-deps-v1-${{ runner.os }}-${{ runner.arch }}-
+
       - run: flutter pub get
 
       - name: Build unsigned iOS app
         run: |
-          flutter build ios --release --no-codesign \
+          flutter build ios --release --no-codesign --no-pub \
             --build-name="${{ inputs.version }}" \
             --build-number="${{ inputs.build_number }}"
 
