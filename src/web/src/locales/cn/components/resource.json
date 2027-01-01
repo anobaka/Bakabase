@@ -225,7 +225,7 @@
   "ResourceCover.CoverTips.priority.cache": "文件系统缓存",
   "ResourceCover.CoverTips.priority.cache.desc": "从资源文件中自动发现（需开启缓存）",
   "ResourceCover.CoverTips.priority.discovery": "动态发现",
-  "ResourceCover.CoverTips.priority.discovery.desc": "实时扫描资源文件（发现后会缓存）",
+  "ResourceCover.CoverTips.priority.discovery.desc": "查找资源里的图片，优先使用 cover、poster、folder 等封面文件。单个文件会查找旁边的同名图片，例如 Film.mkv 对应 Film-poster.jpg。没有图片时，使用视频截图或压缩包内的图片（发现后会缓存）",
   "ResourceCover.CoverTips.noCover": "如果仍未找到封面，你可以：",
   "ResourceCover.CoverTips.action.manualSet": "在资源属性中手动设置封面",
   "ResourceCover.CoverTips.action.enhancer": "使用增强器自动获取封面",

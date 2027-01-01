@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bakabase.Abstractions.Components.Configuration;
 using Bakabase.Abstractions.Components.Cover;
+using Bakabase.Abstractions.Components.FileSystem;
 using Bakabase.Abstractions.Extensions;
 using Bakabase.InsideWorld.Business.Components.Dependency.Exceptions;
 using Bakabase.InsideWorld.Business.Components.Dependency.Implementations.FfMpeg;
@@ -24,6 +25,17 @@ public class CoverDiscoverer(ILoggerFactory loggerFactory, FfMpegService ffMpegS
     private readonly ILogger<CoverDiscoverer> _logger = loggerFactory.CreateLogger<CoverDiscoverer>();
     private static readonly SemaphoreSlim FindCoverInVideoSm = new SemaphoreSlim(2, 2);
 
+    /// <summary>
+    /// The formats artwork comes in. Not .ico: folder.ico is the icon Windows gives a folder.
+    /// </summary>
+    private static readonly HashSet<string> ArtworkExtensions = new(StringComparer.OrdinalIgnoreCase)
+        { ".jpg", ".jpeg", ".jfif", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff" };
+
+    /// <summary>
+    /// The names of a cover that does not carry the name of its work, the best first.
+    /// </summary>
+    private static readonly string[] SharedArtworkNames = ["cover", "poster", "folder"];
+
     public async Task<CoverDiscoveryResult?> Discover(string path, CoverSelectOrder order, bool useIconAsFallback,
         CancellationToken ct)
     {
@@ -40,12 +52,13 @@ public class CoverDiscoverer(ILoggerFactory loggerFactory, FfMpegService ffMpegS
             }
 
             FileInfo[] files;
+            bool isDirectory;
             using (MiniProfiler.Current.Step("EnumerateFiles"))
             {
                 ct.ThrowIfCancellationRequested();
 
-                var attr = File.GetAttributes(path);
-                if (attr.HasFlag(FileAttributes.Directory))
+                isDirectory = File.GetAttributes(path).HasFlag(FileAttributes.Directory);
+                if (isDirectory)
                 {
                     // Enumerate lazily and check per entry rather than calling GetFiles: a
                     // recursive walk of a large resource folder is the longest uninterruptible
@@ -56,7 +69,10 @@ public class CoverDiscoverer(ILoggerFactory loggerFactory, FfMpegService ffMpegS
                                  .EnumerateFiles("*.*", SearchOption.AllDirectories))
                     {
                         ct.ThrowIfCancellationRequested();
-                        found.Add(file);
+                        if (!IsMacOsCompanion(file))
+                        {
+                            found.Add(file);
+                        }
                     }
 
                     files = found.ToArray();
@@ -69,14 +85,17 @@ public class CoverDiscoverer(ILoggerFactory loggerFactory, FfMpegService ffMpegS
 
             using (MiniProfiler.Current.Step($"SortFiles ({files.Length} files)"))
             {
-                switch (order)
+                files = Sort(files, order);
+            }
+
+            using (MiniProfiler.Current.Step("FindArtwork"))
+            {
+                var artwork = isDirectory
+                    ? FindArtworkInFolder(path, files)
+                    : FindArtworkBesideFile(files[0], order, ct);
+                if (artwork != null)
                 {
-                    case CoverSelectOrder.FileModifyDtDescending:
-                        files = files.OrderByDescending(a => a.LastWriteTime).ToArray();
-                        break;
-                    case CoverSelectOrder.FilenameAscending:
-                        files = files.OrderByNatural(a => a.FullName.StandardizePath()).ToArray();
-                        break;
+                    return new CoverDiscoveryResult(false, _buildCoverPath(artwork.FullName), artwork.Extension);
                 }
             }
 
@@ -323,6 +342,73 @@ public class CoverDiscoverer(ILoggerFactory loggerFactory, FfMpegService ffMpegS
             return null;
         }
     }
+
+    /// <summary>
+    /// The cover that a media manager, scraper or downloader saved for a folder. Its names only mean that in the
+    /// folder itself: further down, folder.png is as likely a part of a game, and poster.jpg that of one season.
+    /// </summary>
+    private static FileInfo? FindArtworkInFolder(string path, FileInfo[] files)
+    {
+        var root = Path.TrimEndingDirectorySeparator(new DirectoryInfo(path).FullName);
+        var images = files.Where(f => f.DirectoryName == root && IsArtwork(f)).ToList();
+
+        return FindByName(images, SharedArtworkNames) ??
+               // {name of the film}-poster.jpg. Not -cover, which is also how scans name their back cover.
+               images.FirstOrDefault(f => NameOf(f).EndsWith("-poster", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// The cover saved beside a file, which carries its name unless there is no other file it could belong to.
+    /// </summary>
+    private static FileInfo? FindArtworkBesideFile(FileInfo file, CoverSelectOrder order, CancellationToken ct)
+    {
+        if (InternalOptions.ImageExtensions.Contains(file.Extension))
+        {
+            // A picture is its own cover.
+            return null;
+        }
+
+        var name = NameOf(file);
+        string[] ownNames = [$"{name}-cover", $"{name}-poster", name, $"{name}-thumb"];
+        var names = new HashSet<string>([..ownNames, ..SharedArtworkNames], StringComparer.OrdinalIgnoreCase);
+
+        var images = new List<FileInfo>();
+        // Some programs hide the artwork they save.
+        foreach (var f in file.Directory!.EnumerateFiles("*", new EnumerationOptions { AttributesToSkip = 0 }))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (names.Contains(NameOf(f)) && IsArtwork(f))
+            {
+                images.Add(f);
+            }
+        }
+
+        var sorted = Sort(images, order);
+        return FindByName(sorted, ownNames) ??
+               (sorted.Length > 0 && SidecarFiles.IsOnlyWorkInFolder(file.FullName)
+                   ? FindByName(sorted, SharedArtworkNames)
+                   : null);
+    }
+
+    private static FileInfo? FindByName(IReadOnlyCollection<FileInfo> images, params string[] names) => names
+        .Select(n => images.FirstOrDefault(f => NameOf(f).Equals(n, StringComparison.OrdinalIgnoreCase)))
+        .FirstOrDefault(f => f != null);
+
+    private static bool IsArtwork(FileInfo file) => ArtworkExtensions.Contains(file.Extension) && file.Length > 0;
+
+    /// <summary>
+    /// macOS keeps what other file systems cannot store of photo.jpg in ._photo.jpg, which is not a picture.
+    /// </summary>
+    private static bool IsMacOsCompanion(FileInfo file) => file.Name.StartsWith("._", StringComparison.Ordinal);
+
+    private static string NameOf(FileInfo file) => Path.GetFileNameWithoutExtension(file.Name);
+
+    private static FileInfo[] Sort(IEnumerable<FileInfo> files, CoverSelectOrder order) => order switch
+    {
+        CoverSelectOrder.FileModifyDtDescending => files.OrderByDescending(a => a.LastWriteTime).ToArray(),
+        CoverSelectOrder.FilenameAscending => files.OrderByNatural(a => a.FullName.StandardizePath()).ToArray(),
+        _ => files.ToArray()
+    };
 
     private static string _buildCoverPath(string filePath, string? innerPath = null)
     {
