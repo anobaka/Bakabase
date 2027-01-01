@@ -233,7 +233,7 @@ public sealed class ImageDisposalTests
         }
     }
 
-    private sealed class TestFileManager(string baseDir) : IFileManager
+    internal sealed class TestFileManager(string baseDir) : IFileManager
     {
         public string BaseDir => baseDir;
         public string BuildAbsolutePath(params object[] segmentsAfterBaseDir) =>
