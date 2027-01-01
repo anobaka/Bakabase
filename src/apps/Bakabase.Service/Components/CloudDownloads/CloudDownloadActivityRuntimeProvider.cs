@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Models;
 using Bakabase.Modules.Workflow.Abstractions.Components;
+using Bakabase.Modules.Acquisition.Components;
 using Bakabase.Modules.Workflow.Abstractions.Models.Domain.Constants;
 
 namespace Bakabase.Service.Components.CloudDownloads;
@@ -63,7 +64,7 @@ public sealed class CloudDownloadActivityRuntimeProvider : IWorkflowActivityRunt
 {
     public bool CanHandle(string kind) => kind.StartsWith("download.", StringComparison.Ordinal) && kind is not ("download.processFiles" or "download.cleanupArtifacts") ||
         kind is "baidu.transfer" or "baidu.download" or "cloud.download" or "acquisition.fetchSupported" or
-            "acquisition.fetchHttp" or "acquisition.fetchMagnet" or "acquisition.fetchExHentai";
+            AcquisitionStepKinds.FetchHttp or AcquisitionStepKinds.FetchMagnet or AcquisitionStepKinds.FetchExHentai;
 
     public ValueTask<WorkflowActivityRuntimeSnapshot> ReadAsync(WorkflowActivityRuntimeContext context,
         CancellationToken ct = default)

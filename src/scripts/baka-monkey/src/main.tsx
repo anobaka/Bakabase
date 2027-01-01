@@ -5,34 +5,39 @@ import { ToastProvider } from '@heroui/toast';
 import { enableShadowDOM } from '@react-stately/flags';
 import { App } from './App';
 import { AppearanceProvider, Surface } from './components/Appearance';
-import { exhentaiConfig } from './sites/exhentai/index';
-import { soulplusConfig } from './sites/soulplus/index';
+import { getApiBaseUrl, httpRequest } from './api';
+import { t } from './i18n';
+import { findThumbnailBox } from './utils/cover';
 import { surface } from './overlay';
 import {
   getRegisteredSiteConfigs,
   installGlobalMonkeyRegistry,
-  registerSiteConfig,
   subscribeSiteConfigs,
 } from './registry';
 import './host.css';
 
-installGlobalMonkeyRegistry();
-registerSiteConfig(exhentaiConfig);
-registerSiteConfig(soulplusConfig);
-
-let snapshotCache = getRegisteredSiteConfigs();
-function subscribeRegistry(onStoreChange: () => void) {
-  return subscribeSiteConfigs(() => {
-    snapshotCache = getRegisteredSiteConfigs();
-    onStoreChange();
-  });
-}
-function getRegistrySnapshot() {
-  return snapshotCache;
-}
+installGlobalMonkeyRegistry({
+  t,
+  findThumbnailBox,
+  postDownload: (route, data) => new Promise<void>((resolve, reject) => {
+    if (!/^[a-zA-Z0-9_-]+$/.test(route)) {
+      reject(new Error('Invalid download task route'));
+      return;
+    }
+    httpRequest<{ code?: number; message?: string }>({
+      method: 'POST',
+      url: `${getApiBaseUrl()}/download-task/${route}`,
+      data,
+      onSuccess: (result) => result.code ? reject(new Error(result.message)) : resolve(),
+      onError: reject,
+    });
+  }),
+});
 
 function DynamicAppHost() {
-  const siteConfigs = useSyncExternalStore(subscribeRegistry, getRegistrySnapshot, getRegistrySnapshot);
+  // The Service appends plugin modules after this bundle. Some run before
+  // React subscribes, so the registry itself owns the current snapshot.
+  const siteConfigs = useSyncExternalStore(subscribeSiteConfigs, getRegisteredSiteConfigs);
   return <App siteConfigs={siteConfigs} />;
 }
 

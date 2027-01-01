@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using System.Runtime.Loader;
 using Bootstrap.Extensions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,7 +12,7 @@ public static class BTaskExtensions
     /// Adds BTask services and automatically discovers and registers all IPredefinedBTaskBuilder implementations.
     /// </summary>
     /// <param name="services">The service collection</param>
-    /// <param name="assemblies">Assemblies to scan for task builders. If empty, scans all loaded assemblies.</param>
+    /// <param name="assemblies">Assemblies to scan for task builders. If empty, scans the built-in application assemblies.</param>
     public static IServiceCollection AddBTask<TBTaskEventHandler>(this IServiceCollection services,
         params Assembly[] assemblies)
         where TBTaskEventHandler : class, IBTaskEventHandler
@@ -22,7 +23,11 @@ public static class BTaskExtensions
         // Discover and register all IPredefinedBTaskBuilder implementations
         var assembliesToScan = assemblies.Length > 0
             ? assemblies
-            : AppDomain.CurrentDomain.GetAssemblies();
+            // The default load context also hosts explicitly referenced test adapters.
+            // Neither those nor packages loaded in other profiles own tasks in this provider.
+            : AssemblyLoadContext.Default.Assemblies
+                .Where(a => a.GetName().Name?.StartsWith("Bakabase.Integrations.", StringComparison.Ordinal) != true)
+                .ToArray();
 
         var interfaceType = typeof(IPredefinedBTaskBuilder);
         var taskTypes = assembliesToScan

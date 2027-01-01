@@ -1,9 +1,8 @@
 import type React from "react";
-
 import type { ThirdPartyId } from "@/sdk/constants";
 
 /**
- * Per-provider UI bundle. Keyed by the backend's `kind` string (e.g. "exhentai.search").
+ * Per-provider UI bundle. Keyed by the backend's `kind` string.
  *
  * Form: rendered inside the create/edit modal. Receives the typed target and reports
  * changes back. The modal owns Save; the Form just maintains its local validity.
@@ -18,6 +17,7 @@ export interface SubscriptionProviderUI<T = unknown> {
   defaultTarget: () => T;
   /** Parse the backend's opaque TargetJson into the typed shape this provider expects. */
   parseTarget: (targetJson: string) => T;
+  serializeTarget?: (target: T) => string;
   /** Local form-level validity (separate from the backend's ValidateTarget). */
   isValid: (target: T) => boolean;
   Form: React.FC<SubscriptionProviderFormProps<T>>;

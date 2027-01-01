@@ -3,6 +3,10 @@ using System.IO.Compression;
 using System.Net;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.Loader;
+using Bakabase.Modules.PluginHost.Loading;
+using Bakabase.Service.Components.DownloadIntents;
+using Microsoft.Extensions.DependencyInjection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -102,6 +106,41 @@ public static class SyntheticPluginBridge
 [TestClass]
 public sealed class PluginHostTests
 {
+    [TestMethod]
+    public async Task Damaged_state_does_not_reactivate_disabled_packages_or_prevent_core_startup()
+    {
+        using var temp = new TempAppDataDir();
+        var layout = new PluginDirectoryLayout(temp.Path);
+        layout.EnsureDirectories();
+        await File.WriteAllTextAsync(layout.StateFilePath, "{");
+        var catalog = PackageIntegrationCatalog.Prepare(new ServiceCollection(), temp.Path, NullLogger.Instance);
+        Assert.IsNotNull(catalog.StateError);
+        Assert.AreEqual(0, catalog.Assemblies.Count);
+        Assert.AreEqual("{", await File.ReadAllTextAsync(layout.StateFilePath));
+    }
+
+    [TestMethod]
+    public async Task Install_rejects_missing_or_wrong_site_adapters_before_replacing_anything()
+    {
+        using var temp = new TempAppDataDir();
+        await using var db = await SqliteDbFixture.CreateAsync();
+        var layout = new PluginDirectoryLayout(temp.Path);
+        using var registry = new ProviderSlotRegistry<BakabaseDbContext>(db.Factory);
+        using var host = new PluginHostService(layout, registry, new StubHttpClientFactory(), NullLoggerFactory.Instance);
+        await host.InitializeAsync();
+        foreach (var file in new[] { "Bakabase.Integrations.catalog.dll", "Bakabase.Integrations.other.dll", "../other.dll" })
+        {
+            using var package = BuildTestBkpArchive(new PluginManifest
+            {
+                Id = "sample.catalog", Version = "1.0.0", Name = "Catalog",
+                EntryFile = "Sample.Catalog.dll", IntegrationFile = file
+            }, failing: false);
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => host.StagePackageAsync(package));
+        }
+        Assert.AreEqual(0, host.GetPluginStatuses().Count);
+        Assert.IsFalse(Directory.Exists(layout.GetStagingInstallDirectory("sample.catalog")));
+    }
+
     [TestMethod]
     public void PluginIdentity_enforces_lowercase_namespaced_ids_and_prevents_path_traversal()
     {
@@ -746,10 +785,10 @@ public sealed class PluginHostTests
 
         using (var proc = Process.Start(psi)!)
         {
-            var stdout = await proc.StandardOutput.ReadToEndAsync();
-            var stderr = await proc.StandardError.ReadToEndAsync();
+            var stdout = proc.StandardOutput.ReadToEndAsync();
+            var stderr = proc.StandardError.ReadToEndAsync();
             await proc.WaitForExitAsync();
-            Assert.AreEqual(0, proc.ExitCode, $"pack-bkp.py failed:\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
+            Assert.AreEqual(0, proc.ExitCode, $"pack-bkp.py failed:\nSTDOUT:\n{await stdout}\nSTDERR:\n{await stderr}");
         }
 
         var indexPath = Path.Combine(bkpOutDir, "index.min.json");
@@ -761,7 +800,11 @@ public sealed class PluginHostTests
         Assert.AreEqual(12, feed.Packages.Count);
 
         await using var dbFixture = await SqliteDbFixture.CreateAsync();
-        var layout = new PluginDirectoryLayout(Path.Combine(tempDir.Path, "appdata"));
+        var data = Path.Combine(tempDir.Path, "appdata");
+        var layout = new PluginDirectoryLayout(data);
+        var entryHashes = new HashSet<string>();
+        Assert.AreEqual(0, PackageIntegrationCatalog.Prepare(new ServiceCollection(), data, NullLogger.Instance)
+            .Assemblies.Count);
         var registry = new ProviderSlotRegistry<BakabaseDbContext>(dbFixture.Factory);
 
         using (var initialHost = new PluginHostService(layout, registry, new StubHttpClientFactory(), NullLoggerFactory.Instance))
@@ -774,6 +817,23 @@ public sealed class PluginHostTests
                 var actualHash = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(archivePath)));
                 Assert.AreEqual(pkg.Sha256, actualHash, $"SHA-256 mismatch for {pkg.Id}");
 
+                var slug = PluginIdentity.Parse(pkg.Id).Slug;
+                using (var archive = ZipFile.OpenRead(archivePath))
+                {
+                    using var manifestStream = archive.GetEntry("plugin.json")!.Open();
+                    var manifest = JsonSerializer.Deserialize<PluginManifest>(manifestStream)!;
+                    Assert.AreEqual($"Bakabase.Plugins.External.{slug}.dll", manifest.EntryFile);
+                    Assert.AreEqual($"Bakabase.Integrations.{slug}.dll", manifest.IntegrationFile);
+                    CollectionAssert.AreEquivalent(
+                        new[] { manifest.EntryFile, $"Bakabase.Integrations.{slug}.dll" },
+                        archive.Entries.Select(e => e.FullName).Where(n => n.EndsWith(".dll")).ToArray());
+                    using var dll = archive.GetEntry(manifest.EntryFile)!.Open();
+                    Assert.IsTrue(entryHashes.Add(Convert.ToHexString(SHA256.HashData(dll))),
+                        "Different plugins must never distribute the same aggregate DLL.");
+                    Assert.IsNotNull(archive.GetEntry("ui.json"));
+                    if (manifest.IconFile != null) Assert.IsNotNull(archive.GetEntry(manifest.IconFile));
+                }
+
                 await using var stream = new FileStream(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read);
                 var staged = await initialHost.StagePackageAsync(stream);
                 Assert.AreEqual(PluginLoadState.StagedForInstall, staged.State);
@@ -781,7 +841,10 @@ public sealed class PluginHostTests
             }
         }
 
-        using var activeHost = new PluginHostService(layout, registry, new StubHttpClientFactory(), NullLoggerFactory.Instance);
+        var services = new ServiceCollection();
+        var catalog = PackageIntegrationCatalog.Prepare(services, data, NullLogger.Instance);
+        using var activeHost = new PluginHostService(layout, registry, new StubHttpClientFactory(),
+            NullLoggerFactory.Instance, integrations: catalog);
         await activeHost.InitializeAsync();
 
         var statuses = activeHost.GetPluginStatuses();
@@ -793,9 +856,48 @@ public sealed class PluginHostTests
             Assert.IsNull(status.ErrorMessage);
         }
 
+        Assert.AreEqual(12, catalog.Assemblies.Count);
+        foreach (var adapter in catalog.Assemblies)
+        {
+            var context = (PluginLoadContext)AssemblyLoadContext.GetLoadContext(adapter)!;
+            var plugin = activeHost.TryGetLoadedPlugin(context.PluginId)!;
+            var entry = context.Assemblies.Single(a => a.GetName().Name + ".dll" == plugin.Manifest.EntryFile);
+            var entryTypes = entry.GetExportedTypes().Where(t => !t.IsAbstract && typeof(IBakabasePlugin).IsAssignableFrom(t));
+            Assert.AreEqual(plugin.Manifest.EntryType, entryTypes.Single().FullName);
+            Assert.IsFalse(entry.GetReferencedAssemblies().Any(a => a.Name!.StartsWith("Bakabase.") &&
+                a.Name != "Bakabase.Plugin.Abstractions"));
+            Assert.AreEqual("Bakabase.Integrations." + plugin.Identity.Slug, adapter.GetName().Name);
+            Assert.IsTrue(services.Any(s => !s.IsKeyedService && s.ImplementationType?.Assembly == adapter),
+                $"No runtime registrations from {context.PluginId}");
+            if (plugin.Userscript != null)
+            {
+                var contribution = await plugin.Userscript.GetUserscriptContributionAsync();
+                Assert.IsNotNull(contribution);
+                StringAssert.Contains(contribution.ModuleJavaScript, "registerSite(");
+                Assert.IsTrue(plugin.Userscript.AllowedPageOrigins.Count > 0);
+            }
+        }
+
         var descriptors = activeHost.GetActiveUiDescriptors("zh-CN");
         Assert.AreEqual(12, descriptors.Count);
         Assert.AreEqual(2, descriptors.Count(d => d.HoldingTableSchema != null));
+        Assert.IsTrue(descriptors.All(d => d.Ui is { ValueKind: JsonValueKind.Object }));
+        using (var serialized = JsonDocument.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(
+                   descriptors[0], new Newtonsoft.Json.JsonSerializerSettings
+                   { ContractResolver = new Newtonsoft.Json.Serialization.CamelCasePropertyNamesContractResolver() })))
+        {
+            var metadata = serialized.RootElement.GetProperty("ui");
+            Assert.AreEqual(JsonValueKind.Object, metadata.ValueKind);
+            Assert.IsFalse(metadata.TryGetProperty("valueKind", out _));
+        }
+
+        var channel = catalog.Assemblies.Single(a => a.GetName().Name == "Bakabase.Integrations.soulplus");
+        Assert.IsTrue(PackageIntegrationCatalog.IsEnabled(channel, activeHost));
+        await activeHost.SetPluginEnabledAsync("bakabase.soulplus", false);
+        Assert.IsFalse(PackageIntegrationCatalog.IsEnabled(channel, activeHost));
+        Assert.IsNull(activeHost.TryGetLoadedPlugin("bakabase.soulplus"));
+        await activeHost.SetPluginEnabledAsync("bakabase.soulplus", true);
+        Assert.IsTrue(PackageIntegrationCatalog.IsEnabled(channel, activeHost));
 
         foreach (var legacyScopeId in new[] { 1001, 1002, 1003, 1007 })
         {
@@ -803,6 +905,15 @@ public sealed class PluginHostTests
             Assert.IsTrue(slot.IsActive, $"Expected legacy scope slot {legacyScopeId} to be active");
             Assert.IsFalse(string.IsNullOrWhiteSpace(slot.PluginId));
         }
+
+        await using var provider = services.BuildServiceProvider();
+        var resolver = new DownloadSourceResolver([], provider.GetServices<ISiteDownloadMethod>(), activeHost);
+        var url = new DownloadCandidate { Id = "gallery", Url = "https://exhentai.org/g/12/abc/" };
+        Assert.AreEqual("exHentai", (await resolver.ResolveAsync(url, default)).ProviderId);
+        await activeHost.SetPluginEnabledAsync("bakabase.exhentai", false);
+        Assert.AreEqual("unknown", (await resolver.ResolveAsync(url, default)).ProviderId);
+        await activeHost.SetPluginEnabledAsync("bakabase.exhentai", true);
+        Assert.AreEqual("exHentai", (await resolver.ResolveAsync(url, default)).ProviderId);
 
         var actionPlugin = descriptors.Single(d => d.Capabilities.HasFlag(PluginCapabilityFlags.Actions));
         using var emptyDoc = JsonDocument.Parse("{}");

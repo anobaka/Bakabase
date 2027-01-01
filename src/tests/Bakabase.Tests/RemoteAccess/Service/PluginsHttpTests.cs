@@ -46,7 +46,7 @@ public sealed class PluginsHttpTests
     [TestMethod]
     public async Task Recovery_distinguishes_unused_registrations_from_retained_values_and_accepts_custom_priority()
     {
-        var sp = await TestServiceBuilder.BuildServiceProvider();
+        var sp = await TestServiceBuilder.BuildCoreOnlyServiceProvider();
         await using var scope = sp.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<BakabaseDbContext>();
         var host = sp.GetRequiredService<IPluginHostService>();
@@ -78,7 +78,7 @@ public sealed class PluginsHttpTests
     [TestMethod]
     public async Task Production_di_container_resolves_plugin_host_slots_holdings_scopes_and_legacy_importer()
     {
-        var sp = await TestServiceBuilder.BuildServiceProvider();
+        var sp = await TestServiceBuilder.BuildCoreOnlyServiceProvider();
         var host = sp.GetRequiredService<IPluginHostService>();
         var slots = sp.GetRequiredService<IProviderSlotRegistry>();
         var holdings = sp.GetRequiredService<IPlatformHoldingService>();

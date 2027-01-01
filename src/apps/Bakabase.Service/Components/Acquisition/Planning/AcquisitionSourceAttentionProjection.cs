@@ -53,7 +53,7 @@ public sealed class AcquisitionSourceAttentionProjection(SourceAvailabilityServi
         foreach (var (partId, candidate) in sources)
         {
             CloudSource source;
-            try { source = DownloadMethodRegistry.Normalize(candidate); }
+            try { source = DownloadSourceResolver.Normalize(candidate, sourceResolver); }
             catch (ArgumentException) { return codes; }
             var check = await availability.GetPreparationCheckAsync(new(taskId, revision, planHash, partId), source, ct);
             if (check == null) return codes;
@@ -127,9 +127,9 @@ public sealed class AcquisitionSourceAttentionProjection(SourceAvailabilityServi
                 var hasPossibleMethod = true;
                 try
                 {
-                    var normalized = DownloadMethodRegistry.Normalize(new DownloadCandidate
+                    var normalized = DownloadSourceResolver.Normalize(new DownloadCandidate
                     {Id = source.Id, Url = source.Url, Kind = source.Kind, ProviderId = source.ProviderId,
-                        MethodId = source.MethodId, AccountId = source.AccountId, AccessCode = source.AccessCode});
+                        MethodId = source.MethodId, AccountId = source.AccountId, AccessCode = source.AccessCode}, sourceResolver);
                     hasPossibleMethod = selected || sourceResolver?.MayHaveDownloadMethod(normalized) != false;
                     result = await availability.GetAsync(normalized, ct);
                 }

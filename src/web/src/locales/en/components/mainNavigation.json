@@ -15,7 +15,7 @@
   "mainNavigation.hint.bulkModification": "Batch-edit tags, properties, or remove records",
   "mainNavigation.hint.comparison": "Find and merge duplicate resources",
   "mainNavigation.hint.acquisitions": "Download direct links, torrents, or cloud files into libraries",
-  "mainNavigation.hint.downloader": "Batch-download from sites like Pixiv, ExHentai, and Bilibili",
+  "mainNavigation.hint.downloader": "Download content in batches through enabled plugins",
   "mainNavigation.hint.fileProcessor": "Rename, extract, and organize files directly on disk",
   "mainNavigation.hint.fileMover": "Automatically move files across folders by rules",
   "mainNavigation.hint.resourceNaming": "Rename resource folders from resource properties",

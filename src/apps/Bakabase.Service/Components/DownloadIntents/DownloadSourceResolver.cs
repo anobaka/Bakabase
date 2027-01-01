@@ -9,6 +9,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bakabase.Abstractions.Components.Network;
 using Bakabase.Modules.Downloader.Cloud;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Modules.PluginHost.Loading;
 using Bakabase.Modules.Workflow.Artifacts;
 using Bakabase.Service.Components.CloudDownloads.WebProviders;
 using Bakabase.Service.Components.CloudDownloads.Rclone;
@@ -24,14 +26,42 @@ public interface IDownloadSourceResolver
     Task<DownloadSourceResolution> ResolveAsync(Uri source, CancellationToken ct);
 }
 
-public sealed class DownloadSourceResolver(IEnumerable<IDownloadSourceResolver> resolvers)
+public sealed class DownloadSourceResolver(IEnumerable<IDownloadSourceResolver> resolvers,
+    IEnumerable<ISiteDownloadMethod>? siteMethods = null, IPluginHostService? plugins = null)
 {
     private readonly IReadOnlyList<IDownloadSourceResolver> _resolvers = resolvers.ToList();
+    private readonly ISiteDownloadMethod[] _sites = (siteMethods ?? []).ToArray();
+
+    // A provider name from a persisted draft is never sufficient to select a
+    // site adapter. Re-check the URL shape and current activation at each use.
+    private IEnumerable<ISiteDownloadMethod> ActiveSites => _sites.Where(site =>
+        PackageIntegrationCatalog.IsEnabled(site.GetType().Assembly, plugins));
+
+    internal ISiteDownloadMethod? SiteFor(CloudSource source) =>
+        source.Kind == "share" && Uri.TryCreate(source.Url, UriKind.Absolute, out var uri)
+            ? ActiveSites.SingleOrDefault(site => site.Descriptor.ProviderId == source.ProviderId &&
+                (source.MethodId == null || source.MethodId == site.Descriptor.Id) && site.Matches(uri))
+            : null;
+
+    internal DownloadMethodDescriptor? Select(CloudSource source) =>
+        DownloadMethodCatalog.Select(source) ?? SiteFor(source)?.Descriptor;
+
+    internal bool HasProvider(string provider) =>
+        DownloadMethodCatalog.Find(provider) != null || ActiveSites.Any(s => s.Descriptor.ProviderId == provider);
+
+    internal static string Classify(string url, DownloadSourceResolver? resolver)
+    {
+        var provider = CloudSourceClassifier.Classify(url);
+        if (provider != "unknown" || resolver == null ||
+            !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https") ||
+            uri.UserInfo.Length != 0) return provider;
+        return resolver.ActiveSites.FirstOrDefault(site => site.Matches(uri))?.Descriptor.ProviderId ?? provider;
+    }
 
     public async Task<CloudSource> ResolveAsync(DownloadCandidate candidate, CancellationToken ct)
     {
         // Validate before any network request, deferring provider/method assertions until expansion.
-        var unresolved = Normalize(candidate with {ProviderId = candidate.Kind == "remote" ? candidate.ProviderId : null, MethodId = null});
+        var unresolved = Normalize(candidate with {ProviderId = candidate.Kind == "remote" ? candidate.ProviderId : null, MethodId = null}, this);
         var resolution = unresolved.Kind == "remote"
             ? new DownloadSourceResolution(unresolved.Url, [])
             : await ResolveAsync(unresolved.Url, ct);
@@ -39,9 +69,9 @@ public sealed class DownloadSourceResolver(IEnumerable<IDownloadSourceResolver> 
         // A Location header discovers a page, not a verified direct-file capability.
         // Persist that distinction so a later resume cannot promote its suffix to HTTP/BT.
         if (resolution.Chain.Count > 0 &&
-            CloudSourceClassifier.Classify(resolution.Url) is "unknown" or "http" or "torrent")
+            Classify(resolution.Url, this) is "unknown" or "http" or "torrent")
             resolvedCandidate = resolvedCandidate with {Kind = "share"};
-        var resolved = Normalize(resolvedCandidate);
+        var resolved = Normalize(resolvedCandidate, this);
         return resolution.Chain.Count == 0 ? resolved : resolved with
             {OriginalUrl = unresolved.Url, ResolutionChain = resolution.Chain.ToList()};
     }
@@ -73,11 +103,11 @@ public sealed class DownloadSourceResolver(IEnumerable<IDownloadSourceResolver> 
             PublicCloudHttp.EnsureSafeUri(uri);
             if (uri.Scheme != scheme) throw new ArgumentException("The source resolution provenance changes protocols.");
         }
-        return Normalize(candidate) with {OriginalUrl = source.OriginalUrl, ResolutionChain = source.ResolutionChain,
+        return Normalize(candidate, this) with {OriginalUrl = source.OriginalUrl, ResolutionChain = source.ResolutionChain,
             AccountVersion = source.AccountVersion, AccessCodeRevisions = source.AccessCodeRevisions};
     }
 
-    public static CloudSource Normalize(DownloadCandidate candidate)
+    public static CloudSource Normalize(DownloadCandidate candidate, DownloadSourceResolver? resolver = null)
     {
         if (string.IsNullOrWhiteSpace(candidate.Id) || candidate.Id.Length > 160 ||
             string.IsNullOrWhiteSpace(candidate.Url) || candidate.Url.Length > 2048 ||
@@ -108,11 +138,9 @@ public sealed class DownloadSourceResolver(IEnumerable<IDownloadSourceResolver> 
             if (!Uri.TryCreate(candidate.Url.Trim(), UriKind.Absolute, out var uri) ||
                 uri.Scheme is not ("http" or "https" or "magnet") || uri.UserInfo.Length != 0 || candidate.Url.Contains('\0'))
                 throw new ArgumentException("Provide an HTTP(S) URL or magnet without embedded credentials.");
-            provider = CloudSourceClassifier.Classify(uri.AbsoluteUri);
+            provider = Classify(uri.AbsoluteUri, resolver);
             if (candidate.Kind == "share" && provider is "http" or "torrent")
                 provider = "unknown";
-            if (uri.Scheme != "magnet" && (uri.IdnHost is "e-hentai.org" or "exhentai.org") &&
-                Regex.IsMatch(uri.AbsolutePath, @"^/g/[1-9][0-9]*/[a-zA-Z0-9]+/?$")) provider = "exHentai";
             if (candidate.Kind == "http")
             {
                 if (provider is not ("unknown" or "http")) throw new ArgumentException("Use the source's site adapter instead of treating its page as a file.");
@@ -134,9 +162,10 @@ public sealed class DownloadSourceResolver(IEnumerable<IDownloadSourceResolver> 
         // an unresolved placeholder, not an explicit provider choice to enforce.
         if (candidate.ProviderId is not (null or "unknown") && candidate.ProviderId != provider)
             throw new ArgumentException("The address does not belong to the selected download source.");
-        if (candidate.MethodId != null && DownloadMethodCatalog.Select(source) == null)
+        var site = resolver?.SiteFor(source);
+        var method = site?.Descriptor ?? DownloadMethodCatalog.Select(source);
+        if (candidate.MethodId != null && method == null)
             throw new ArgumentException("The selected method does not support this source.");
-        var method = DownloadMethodCatalog.Select(source);
         if (kind == "remote" && method?.EngineId == "rclone")
         {
             try { _ = RcloneRemoteEngine.Remote(source.Url); }
@@ -145,13 +174,13 @@ public sealed class DownloadSourceResolver(IEnumerable<IDownloadSourceResolver> 
         // Preserve legacy default-method payloads/checkpoints. A different engine selected by
         // capability (for example a public Filesystem directory) is always pinned explicitly.
         return source with {MethodId = candidate.MethodId ??
-            (method?.Id != DownloadMethodCatalog.Find(provider)?.Id ? method?.Id : null), MethodScope = method?.ArtifactScope};
+            (site == null && method?.Id != DownloadMethodCatalog.Find(provider)?.Id ? method?.Id : null), MethodScope = method?.ArtifactScope};
     }
 
     // A registered short-link resolver can discover a method even when the original
     // address has no descriptor. Projections can ask without making a network request.
     internal bool MayHaveDownloadMethod(CloudSource source) =>
-        DownloadMethodCatalog.FindAll(source).Count > 0 || CanResolveUrl(source.Url);
+        Select(source) != null || CanResolveUrl(source.Url);
 
     internal bool CanResolveUrl(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && FindResolver(uri) != null;

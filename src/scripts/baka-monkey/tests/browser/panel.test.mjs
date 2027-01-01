@@ -96,6 +96,10 @@ async function mount(t, { layout = 'gallery', width = 900, prefs = {}, offline =
     };
   }, { prefs, offline });
   await page.addScriptTag({ path: script });
+  // Late registration must work after the first render as well.
+  const slug = layout === 'gallery' ? 'exhentai' : 'soulplus';
+  await page.addScriptTag({ path: fileURLToPath(new URL(
+    `../../../../../plugins/Bakabase.Plugins.External/${slug}/userscript.js`, import.meta.url)) });
   await page.locator('.bm-dock').waitFor();
   return page;
 }

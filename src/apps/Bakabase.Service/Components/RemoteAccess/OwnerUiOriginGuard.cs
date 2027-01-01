@@ -31,7 +31,8 @@ public static class OwnerUiOriginGuard
         // still require normal remote-access/administration authorization.
         if (origin.Length == 0) return true;
         if (!TryOrigin(origin, out var page)) return false;
-        if (ServiceCorsOrigins.UserscriptSites.Any(site => SameOrigin(page!, site))) return false;
+        var policy = context.RequestServices?.GetService<ServiceCorsOrigins>() ?? ServiceCorsOrigins.ForThisBuild;
+        if (policy.IsUserscriptSite(page!.GetLeftPart(UriPartial.Authority))) return false;
         var own = context.Request.Scheme + "://" + context.Request.Host;
         if (SameOrigin(page!, own)) return true;
         // An HTTPS reverse proxy can terminate TLS and forward plain HTTP while
@@ -39,7 +40,6 @@ public static class OwnerUiOriginGuard
         // proves the UI relationship; never infer it from Forwarded headers.
         if (fetchSite == "same-origin" && context.Request.Scheme == "http" && page!.Scheme == "https" &&
             SameOrigin(page, "https://" + context.Request.Host)) return true;
-        var policy = context.RequestServices?.GetService<ServiceCorsOrigins>() ?? ServiceCorsOrigins.ForThisBuild;
         return policy.TrustsDevServer && ServiceCorsOrigins.DevServerOrigins.Any(site => SameOrigin(page!, site));
     }
 

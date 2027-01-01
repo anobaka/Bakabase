@@ -660,3 +660,30 @@ jobs:
     uses: ./.github/workflows/_package_acceptance.yml
     with:
       ref: ${{ github.sha }}
+
+
+  # Explicitly requested package validation only. Keep site packages separate
+  # from app artifacts and never publish them to a marketplace or public feed.
+  plugin-packages:
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'packages'
+    name: Build standalone plugins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: ./global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Package site assemblies and SHA-256 index
+        run: python plugins/scripts/pack-bkp.py --out-dir "$RUNNER_TEMP/plugins"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-plugins-${{ github.sha }}
+          path: ${{ runner.temp }}/plugins
+          if-no-files-found: error
+          retention-days: 7

@@ -1,3 +1,5 @@
+import { withSiteFixtures } from "@/__tests__/siteFixtures";
+import { ThirdPartyId as Site } from "@/sdk/constants";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -207,6 +209,8 @@ const steam = {
 };
 const show = (value = resource) =>
   render(<PlayControl PortalComponent={Portal} afterPlaying={fixture.after} resource={value} />);
+
+withSiteFixtures(Site.DLsite, Site.ExHentai);
 
 beforeEach(() => {
   fixture.priority = undefined;

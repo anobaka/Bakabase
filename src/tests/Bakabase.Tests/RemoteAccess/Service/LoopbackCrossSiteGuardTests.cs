@@ -45,7 +45,8 @@ public class LoopbackCrossSiteGuardTests
         _managed = new FakeManagedServerService();
         _host = await ServiceGateHost.StartAsync(
             [typeof(GuardProbeController), typeof(FederationServerController)],
-            services => services.AddSingleton<IManagedServerService>(_managed));
+            services => services.AddSingleton<IManagedServerService>(_managed),
+            origins: ServiceGateHost.WithSites(Bakabase.Infrastructures.Components.App.AppService.RuntimeMode));
     }
 
     [TestCleanup]
@@ -87,7 +88,7 @@ public class LoopbackCrossSiteGuardTests
     [TestMethod]
     public async Task A_state_changing_request_from_a_website_is_refused_whatever_origin_it_names()
     {
-        foreach (var origin in new[] {Attacker, "null", "http://localhost:3001", "https://exhentai.org.attacker.example", null})
+        foreach (var origin in new[] {Attacker, "null", "http://localhost:3001", "https://gallery.example.attacker.example", null})
         {
             var response = await _host.SendAsync(HttpMethod.Post, "/test-probe/write", "cross-site", origin);
             AssertRefusedByGuard(response, origin ?? "<no origin>");
@@ -290,7 +291,7 @@ public class LoopbackCrossSiteGuardTests
         }
 
         // The pages it trusts are still trusted.
-        foreach (var origin in ServiceCorsOrigins.UserscriptSites.Append("chrome-extension://dhdgffkkebhmkfjojejmpbldmpobfkfo"))
+        foreach (var origin in ServiceGateHost.UserscriptSites.Append("chrome-extension://dhdgffkkebhmkfjojejmpbldmpobfkfo"))
         {
             await AssertReached(await _host.SendAsync(HttpMethod.Post, "/test-probe/write", null, origin), "written", origin);
             await AssertReached(await _host.SendAsync(HttpMethod.Get, "/test-probe/open", null, origin), "opened", origin);
@@ -323,7 +324,7 @@ public class LoopbackCrossSiteGuardTests
     {
         // Sent from the site's page (a content-script fetch) or by the userscript
         // manager itself (an extension origin); either way it must land.
-        foreach (var origin in ServiceCorsOrigins.UserscriptSites.Concat([
+        foreach (var origin in ServiceGateHost.UserscriptSites.Concat([
                      "chrome-extension://dhdgffkkebhmkfjojejmpbldmpobfkfo",
                      "moz-extension://0c8d8b0e-8f7c-4b6a-9d8e-2f1c3b4a5d6e",
                      "safari-web-extension://4A1B2C3D-0000-1111-2222-333344445555"
@@ -337,7 +338,7 @@ public class LoopbackCrossSiteGuardTests
         await AssertReached(await _host.SendAsync(HttpMethod.Post, "/test-probe/write", "none",
             "chrome-extension://dhdgffkkebhmkfjojejmpbldmpobfkfo"), "written", "extension, none");
         await AssertReached(await _host.SendAsync(HttpMethod.Get, "/test-probe/read", "cross-site",
-            "https://exhentai.org"), "read", "health check");
+            "https://gallery.example"), "read", "health check");
     }
 
     [TestMethod]
@@ -348,9 +349,9 @@ public class LoopbackCrossSiteGuardTests
         // origins are the one deliberate addition, covered above.
         var origins = new[]
         {
-            ServiceGateHost.DevOrigin, $"http://localhost:{_host.Port}", "https://www.north-plus.net",
-            "https://exhentai.org", ServiceGateHost.RelayOrigin, Attacker, "http://localhost:3001",
-            "http://exhentai.org", "https://north-plus.net", "http://127.0.0.1:3000"
+            ServiceGateHost.DevOrigin, $"http://localhost:{_host.Port}", "https://board.example",
+            "https://gallery.example", ServiceGateHost.RelayOrigin, Attacker, "http://localhost:3001",
+            "http://gallery.example", "https://board-unknown.example", "http://127.0.0.1:3000"
         };
 
         foreach (var origin in origins)

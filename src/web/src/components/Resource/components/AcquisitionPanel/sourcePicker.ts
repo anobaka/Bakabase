@@ -1,3 +1,5 @@
+import { presentation } from "@/components/PluginHost/contributions";
+import { usePluginsStore } from "@/stores/plugins";
 import { AcquisitionLeadKind } from "@/sdk/constants";
 
 export type SourceKind =
@@ -33,7 +35,10 @@ const isKnownSharingPage = (url: URL) => {
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
 
   return (
-    /(^|\.)(soul-plus|south-plus|north-plus)\.(net|org)$/.test(host) ||
+    usePluginsStore.getState().descriptors.some((d) => {
+      const domains = presentation(d).sharingDomains;
+      return Array.isArray(domains) && domains.some((domain) => host === domain || host.endsWith(`.${domain}`));
+    }) ||
     (["pan.baidu.com", "yun.baidu.com", "pan.quark.cn", "alipan.com", "aliyundrive.com"].includes(
       host,
     ) &&

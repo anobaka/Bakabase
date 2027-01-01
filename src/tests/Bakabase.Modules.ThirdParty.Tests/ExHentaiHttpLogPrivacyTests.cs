@@ -103,8 +103,8 @@ public class ExHentaiHttpLogPrivacyTests
         var records = new LogCollector();
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.Trace).AddProvider(records));
-        services.AddThirdParty<BilibiliOptions, BangumiOptions, DLsiteOptions, ExHentaiOptions, PixivOptions,
-            SoulPlusOptions, TmdbOptions>();
+        Bakabase.Integrations.exhentai.Integration.Register(services);
+        services.AddThirdParty<TmdbOptions>();
         foreach (var name in new[] {InternalOptions.HttpClientNames.ExHentai, InternalOptions.HttpClientNames.Bangumi})
         {
             // Isolate the named factory logging policy from accounts/config files. Use the real

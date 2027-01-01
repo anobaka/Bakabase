@@ -241,7 +241,7 @@ const UnlockResumeForm: NonNullable<WorkflowActivityUI["ResumeForm"]> = ({
       {content && (
         <LockedContentDetails
           content={content}
-          source={source === "SoulPlus" ? PostParserSource.SoulPlus : undefined}
+          source={source ? PostParserSource[source as keyof typeof PostParserSource] : undefined}
         />
       )}
       {hasTask && prompt.content && (
@@ -255,7 +255,7 @@ const UnlockResumeForm: NonNullable<WorkflowActivityUI["ResumeForm"]> = ({
               )}
               <LockedContentDetails
                 content={prompt.content}
-                source={prompt.source === "SoulPlus" ? PostParserSource.SoulPlus : undefined}
+                source={prompt.source ? PostParserSource[source as keyof typeof PostParserSource] : undefined}
               />
             </div>
           </AccordionItem>

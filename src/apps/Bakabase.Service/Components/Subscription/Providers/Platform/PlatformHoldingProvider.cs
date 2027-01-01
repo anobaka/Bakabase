@@ -69,26 +69,10 @@ public abstract class PlatformHoldingProvider(IServiceScopeFactory scopes) : ISu
     }
 }
 
-/// <summary>Everything bought on DLsite.</summary>
-public class DLsitePurchasesProvider(IServiceScopeFactory scopes) : PlatformHoldingProvider(scopes)
-{
-    public override string Kind => "dlsite.purchases";
-    public override string DisplayName => "DLsite Purchases";
-    public override ThirdPartyId? ThirdPartyId => Bakabase.InsideWorld.Models.Constants.ThirdPartyId.DLsite;
-}
-
 /// <summary>Every game in the Steam library.</summary>
 public class SteamOwnedGamesProvider(IServiceScopeFactory scopes) : PlatformHoldingProvider(scopes)
 {
     public override string Kind => "steam.ownedGames";
     public override string DisplayName => "Steam Library";
     public override ThirdPartyId? ThirdPartyId => Bakabase.InsideWorld.Models.Constants.ThirdPartyId.Steam;
-}
-
-/// <summary>Every gallery in the ExHentai favourites.</summary>
-public class ExHentaiFavoritesProvider(IServiceScopeFactory scopes) : PlatformHoldingProvider(scopes)
-{
-    public override string Kind => "exhentai.favorites";
-    public override string DisplayName => "ExHentai Favorites";
-    public override ThirdPartyId? ThirdPartyId => Bakabase.InsideWorld.Models.Constants.ThirdPartyId.ExHentai;
 }

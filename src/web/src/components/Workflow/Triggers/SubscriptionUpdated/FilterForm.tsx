@@ -4,6 +4,7 @@ import type { SubscriptionUpdatedFilter } from "./types";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { subscriptionLabel, useContributions } from "@/components/PluginHost/contributions";
 import BApi from "@/sdk/BApi";
 import { Select, Spinner } from "@/components/bakaui";
 
@@ -16,7 +17,8 @@ interface Props {
 }
 
 const FilterForm: React.FC<Props> = ({ value, onChange }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const plugins = useContributions();
   const [subs, setSubs] = useState<SubscriptionVm[] | null>(null);
 
   // Fetch current subscriptions so the user picks by display name rather than
@@ -24,10 +26,13 @@ const FilterForm: React.FC<Props> = ({ value, onChange }) => {
   // edited often enough to warrant live updates here.
   useEffect(() => {
     let cancelled = false;
+
     void (async () => {
       const rsp = await BApi.subscription.searchSubscriptions({});
+
       if (!cancelled) setSubs((rsp.data ?? []) as SubscriptionVm[]);
     })();
+
     return () => {
       cancelled = true;
     };
@@ -57,7 +62,10 @@ const FilterForm: React.FC<Props> = ({ value, onChange }) => {
         selectedKeys={value.subscriptionIds.map(String)}
         selectionMode="multiple"
         onSelectionChange={(keys) => {
-          const ids = Array.from(keys).map((k) => Number(k)).filter((n) => !isNaN(n));
+          const ids = Array.from(keys)
+            .map((k) => Number(k))
+            .filter((n) => !isNaN(n));
+
           onChange({ ...value, subscriptionIds: ids });
         }}
       />
@@ -69,7 +77,9 @@ const FilterForm: React.FC<Props> = ({ value, onChange }) => {
           // to the raw kind so a renamed/new provider still shows up.
           dataSource={allKinds.map((k) => ({
             value: k,
-            label: t<string>(`subscription.provider.${k}.subKindLabel`, { defaultValue: k }),
+            label:
+              subscriptionLabel(k, i18n?.language, plugins) ??
+              t<string>(`subscription.provider.${k}.subKindLabel`, { defaultValue: k }),
           }))}
           description={t<string>("workflow.trigger.subscriptionUpdated.kinds.description")}
           label={t<string>("workflow.trigger.subscriptionUpdated.kinds.label")}

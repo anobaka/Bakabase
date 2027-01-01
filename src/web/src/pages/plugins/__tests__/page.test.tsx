@@ -464,6 +464,35 @@ describe("PluginsPage & PlatformHoldingsPage", () => {
     expect(getProviderSlots).toHaveBeenCalledTimes(1);
   });
 
+  it("only offers a missing platform when there is history, without live controls", async () => {
+    const history = { ...legacyEntry, kind: ProviderSlotKind.ResourceSource };
+
+    getProviderSlots.mockResolvedValueOnce({
+      code: 0,
+      data: [
+        history,
+        {
+          ...history,
+          slotId: 8,
+          pluginId: "old.empty",
+          effectiveDisplayName: "Empty registration",
+          hasHistoricalData: false,
+        },
+      ],
+    });
+    render(
+      <BakaUIProvider locale="en" theme="dark">
+        <PlatformHoldingsPage />
+      </BakaUIProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Old Archive" }));
+    expect(screen.queryByRole("button", { name: "Empty registration" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "platformHoldings.action.sync" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "platformHoldings.action.library" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "platformHoldings.action.configure" })).toBeNull();
+  });
+
   it("renders schema-driven extra columns and executes dynamic row actions on PlatformHoldingsPage", async () => {
     render(
       <BakaUIProvider locale="en" theme="dark">

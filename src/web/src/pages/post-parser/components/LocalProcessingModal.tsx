@@ -27,6 +27,7 @@ import { workflowLabel } from "@/components/Workflow/builtinLabels";
 import WorkflowBrowserModal from "@/components/Workflow/WorkflowBrowserModal";
 import WorkflowSummary from "@/components/Workflow/WorkflowSummary";
 import LocalFileWorkflowPreview from "@/components/Workflow/LocalFileWorkflowPreview";
+import { pluginSite,presentation,useContributions } from "@/components/PluginHost/contributions";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
 import ExternalLink from "@/components/ExternalLink";
 import { ThirdPartyId } from "@/sdk/constants";
@@ -402,15 +403,17 @@ function SourceSiteIcon({ link }: { link?: string }) {
   } catch {
     /* A legacy source can remain plain text. */
   }
+  const source = useContributions().find((p) => {
+    const domains = presentation(p).domains;
+    return Array.isArray(domains) && domains.includes(host);
+  });
   const site = ["pan.baidu.com", "yun.baidu.com"].includes(host)
     ? ThirdPartyId.BaiduNetdisk
     : ["drive.google.com", "docs.google.com"].includes(host)
       ? ThirdPartyId.GoogleDrive
       : ["gofile.io", "www.gofile.io"].includes(host)
         ? ThirdPartyId.Gofile
-        : ["e-hentai.org", "exhentai.org"].includes(host)
-          ? ThirdPartyId.ExHentai
-          : undefined;
+        : pluginSite(source);
   return site == null ? (
     <AiOutlineLink aria-hidden className="shrink-0 text-base text-default-500" />
   ) : (

@@ -73,8 +73,7 @@ public static class DownloadMethodCatalog
             SupportsRemote: true, EngineId: "rclone", Scope: "accountRemote", RemoteOnly: true, ArtifactScope: "oneDrive.rclone:v1"),
         new("http.native", "http", "Built-in HTTP", "http", []),
         new("bt.native", "magnet", "Built-in BitTorrent", "bt", []),
-        new("bt.native", "torrent", "Built-in BitTorrent", "bt", []),
-        new("site.exHentai", "exHentai", "ExHentai downloader", "site", [], "exHentai")
+        new("bt.native", "torrent", "Built-in BitTorrent", "bt", [])
     ];
 
     public static DownloadMethodDescriptor? Find(string providerId) => Methods.FirstOrDefault(m => m.ProviderId == providerId);

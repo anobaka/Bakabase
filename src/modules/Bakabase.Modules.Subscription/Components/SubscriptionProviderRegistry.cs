@@ -53,6 +53,9 @@ public class SubscriptionProviderRegistry : ISubscriptionProviderRegistry
         var merged = new Dictionary<string, ISubscriptionProvider>(StringComparer.OrdinalIgnoreCase);
         foreach (var (kind, provider) in _staticByKind)
         {
+            // A sharing channel can have an owner without defining a work identity.
+            if (!Bakabase.Modules.PluginHost.Loading.PackageIntegrationCatalog.IsEnabled(provider.GetType().Assembly, _pluginHost))
+                continue;
             if (provider.ThirdPartyId is { } tpId &&
                 _slotRegistry != null &&
                 !_slotRegistry.ResolveBySlotId(ProviderSlotKind.ThirdParty, (int)tpId).IsActive)

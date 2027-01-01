@@ -23,6 +23,7 @@ namespace Bakabase.Tests.RemoteAccess.Console;
 public class RelayCompositionTests
 {
     private readonly TestGuiAdapter _gui = new();
+    private readonly System.Collections.Generic.List<ICookieCaptureFlow> _flows = [];
     private ConsoleHarness _console = null!;
     private FakeServer _desk = null!;
     private FakeServer _nas = null!;
@@ -31,7 +32,8 @@ public class RelayCompositionTests
     [TestInitialize]
     public async Task Setup()
     {
-        _console = await ConsoleHarness.StartAsync(services: s => s.AddSingleton<IGuiAdapter>(_gui));
+        _console = await ConsoleHarness.StartAsync(services: s => s.AddSingleton<IGuiAdapter>(_gui)
+            .AddSingleton(new ActiveCookieCaptureFlows(() => _flows)));
         _desk = await FakeServer.StartAsync("server-desk", "Desk", 46900);
         _nas = await FakeServer.StartAsync("server-nas", "NAS", 46900);
 
@@ -88,7 +90,12 @@ public class RelayCompositionTests
 
         using var scope = _relay.CreateScope();
         Assert.IsNotNull(scope.ServiceProvider.GetRequiredService<CookieCaptureOrchestrator>());
-        Assert.IsTrue(scope.ServiceProvider.GetServices<ICookieCaptureFlow>().Any());
+        var flows = scope.ServiceProvider.GetRequiredService<ActiveCookieCaptureFlows>();
+        Assert.IsFalse(flows.Current().Any());
+        _flows.Add(new Bakabase.Modules.ThirdParty.ThirdParties.ExHentai.ExHentaiCookieCaptureFlow());
+        Assert.AreSame(_flows.Single(), flows.Current().Single());
+        _flows.Clear();
+        Assert.IsFalse(flows.Current().Any());
 
         // The sign-in window's own labels are real strings here, not resource keys.
         var localizer = scope.ServiceProvider.GetRequiredService<ICookieCaptureLocalizer>();

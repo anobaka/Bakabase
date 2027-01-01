@@ -2,7 +2,8 @@ import type { DownloadTask } from "@/core/models/DownloadTask";
 import type { BootstrapModelsResponseModelsBaseResponse } from "@/sdk/Api";
 
 import BApi from "@/sdk/BApi";
-import { ResponseCode, ThirdPartyId } from "@/sdk/constants";
+import {sitePresentation} from "@/components/PluginHost/contributions";
+import { ResponseCode } from "@/sdk/constants";
 import { resourceFolderPath } from "@/components/Resource/resourceFolderPath";
 
 type OpenTargetResponse = BootstrapModelsResponseModelsBaseResponse & {
@@ -22,7 +23,7 @@ export const openDownloadTaskFolder = async (
 ) => {
   let target: { path: string; openInDirectory?: boolean };
 
-  if (task.thirdPartyId !== ThirdPartyId.ExHentai) {
+  if (!sitePresentation(task.thirdPartyId).openTarget) {
     if (!task.downloadPath) throw new DownloadFolderUnavailableError();
     target = { path: task.downloadPath };
   } else {

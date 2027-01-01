@@ -34,7 +34,7 @@ import {
   getRowBinding,
   isRowEnabledButUnbound,
   sourceKey,
-  groupEnhancerMap,
+  groupEnhancers,
   groupOrder,
   PropertyGroup,
   getGroupsForEnabledEnhancers,
@@ -73,7 +73,13 @@ import PropertyTypeIcon from "@/components/Property/components/PropertyTypeIcon"
 import PropertyMatcher from "@/components/PropertyMatcher";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import EnhancerOptionsModal from "@/components/EnhancerSelectorV2/components/EnhancerOptionsModal";
-import { AvSourcesConfigPanel } from "@/components/ThirdPartyConfig/platforms/AvSourcesConfig";
+import PluginSettings from "@/components/ThirdPartyConfig/PluginSettings";
+import { ProviderSlotKind } from "@/stores/plugins";
+import {
+  pluginForSlot,
+  presentation,
+  useContributions,
+} from "@/components/PluginHost/contributions";
 
 type ApiEnhancerOptions = BakabaseAbstractionsModelsDomainEnhancerFullOptions;
 
@@ -96,6 +102,7 @@ const EnhancementConfigPanel = ({
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
 
+  const plugins = useContributions();
   const editor = useProfileModalSave(onSubmit, t("resourceProfile.editor.saveFailed"));
   const [descriptors, setDescriptors] = useState<EnhancerDescriptor[]>([]);
   const [sourceStates, setSourceStates] = useState<Map<string, SourceState>>(new Map());
@@ -171,9 +178,9 @@ const EnhancementConfigPanel = ({
     return groupOrder.filter(
       (group) =>
         group === PropertyGroup.General ||
-        groupEnhancerMap[group].some((enhancerId) => activeIds.has(enhancerId)),
+        groupEnhancers(group, plugins).some((enhancerId) => activeIds.has(enhancerId)),
     );
-  }, [descriptors]);
+  }, [descriptors, plugins]);
 
   const selectedGroupsArray = useMemo(() => [...selectedGroups], [selectedGroups]);
 
@@ -186,7 +193,7 @@ const EnhancementConfigPanel = ({
     }
 
     return ids;
-  }, [selectedGroupsArray, selectedEnhancers]);
+  }, [selectedGroupsArray, selectedEnhancers, plugins]);
 
   const hasSelection = selectedGroups.size > 0 || selectedEnhancers.size > 0;
 
@@ -462,6 +469,9 @@ const EnhancementConfigPanel = ({
   // Open the global AV sources matrix modal. The panel manages its own state and persists
   // changes immediately via /options/av-sources, so user edits affect every resource profile.
   const openAvSourcesConfig = (enhancer: EnhancerDescriptor) => {
+    const plugin = pluginForSlot(ProviderSlotKind.Enhancer, enhancer.id, plugins);
+
+    if (!plugin) return;
     createPortal(Modal, {
       defaultVisible: true,
       size: "full",
@@ -472,7 +482,7 @@ const EnhancementConfigPanel = ({
         </div>
       ),
       footer: { actions: ["ok"] as ("ok" | "cancel")[] },
-      children: <AvSourcesConfigPanel />,
+      children: <PluginSettings plugin={plugin} />,
     });
   };
 
@@ -521,10 +531,7 @@ const EnhancementConfigPanel = ({
       const nextCache = new Map(propertyCache);
 
       // Group all enabled unbound states by (name, propertyType) so matching sources share one property.
-      const unboundGroups = new Map<
-        string,
-        { name: string; type: number; keys: string[] }
-      >();
+      const unboundGroups = new Map<string, { name: string; type: number; keys: string[] }>();
 
       for (const [key, state] of nextStates) {
         if (!state.enabled || state.targetMapping || state.isDynamic) continue;
@@ -791,11 +798,7 @@ const EnhancementConfigPanel = ({
               {t<string>("enhancementConfig.validation.action")}
             </Button>
             {onRunAfterSave && (
-              <Checkbox
-                isSelected={runImmediately}
-                size="sm"
-                onValueChange={setRunImmediately}
-              >
+              <Checkbox isSelected={runImmediately} size="sm" onValueChange={setRunImmediately}>
                 <span className="text-xs text-default-600">
                   {t<string>("enhancementConfig.runImmediatelyAfterSave")}
                 </span>
@@ -1015,7 +1018,8 @@ const EnhancementConfigPanel = ({
                         {t<string>("enhancementConfig.needsConfig")}
                       </Chip>
                     )}
-                    {enhancer.id === EnhancerId.Av && (
+                    {presentation(pluginForSlot(ProviderSlotKind.Enhancer, enhancer.id, plugins))
+                      .editor === "multiSource" && (
                       <Tooltip content={t<string>("enhancementConfig.avSourcesButton")}>
                         <Button
                           isIconOnly

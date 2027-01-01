@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import { FiGlobe } from "react-icons/fi";
 import { TbMagnet } from "react-icons/tb";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
+import { downloadProvider, pluginSite } from "@/components/PluginHost/contributions";
 import { CloudDownloadSources, ThirdPartyId } from "@/sdk/constants";
 import { getEnumKey } from "@/i18n";
 
@@ -10,7 +11,7 @@ export function downloadSourceKey(providerId: string): string | undefined {
   if (providerId === "http") return "http";
   if (["bt", "magnet", "torrent"].includes(providerId)) return "bt";
   const site = CloudDownloadSources.find(source => source.providerId === providerId)?.thirdPartyId ??
-    (providerId === "exHentai" ? ThirdPartyId.ExHentai : undefined);
+    pluginSite(downloadProvider(providerId));
   return site == null ? undefined : `site:${site}`;
 }
 

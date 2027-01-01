@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "editor": "gallery",
+  "groups": [
+    "doujinshi",
+    "manga",
+    "gallery",
+    "gameCG",
+    "game"
+  ],
+  "providerId": "exHentai",
+  "library": "galleries",
+  "sourceUrl": "https://exhentai.org/g/{key}/",
+  "keyFormat": "numberAndToken",
+  "domains": [
+    "exhentai.org",
+    "e-hentai.org"
+  ],
+  "torrent": true,
+  "openTarget": true,
+  "scriptHint": true,
+  "tasks": {
+    "1": {
+      "icon": "images",
+      "label": "Url",
+      "placeholder": "https://exhentai.org/g/xxxxx/xxxxx/"
+    },
+    "2": {
+      "icon": "star",
+      "label": "Watch url",
+      "input": "key",
+      "defaultValue": "https://exhentai.org/watched"
+    },
+    "3": {
+      "icon": "list",
+      "label": "Urls",
+      "placeholder": "https://exhentai.org/g/xxxxx/xxxxx/\nhttps://exhentai.org/g/xxxxx/xxxxx/\n..."
+    }
+  },
+  "subscriptions": {
+    "exhentai.favorites": {
+      "fields": [],
+      "labelZh": "收藏夹",
+      "label": "Favorites"
+    },
+    "exhentai.search": {
+      "fields": [
+        {
+          "key": "url",
+          "kind": 1,
+          "required": true,
+          "labelZh": "列表 URL",
+          "label": "List URL",
+          "descriptionZh": "粘贴搜索结果页或 Watched 列表的 URL。",
+          "description": "Paste a search results page or your Watched feed URL.",
+          "placeholderZh": "https://exhentai.org/?f_search=…",
+          "placeholder": "https://exhentai.org/?f_search=…"
+        }
+      ],
+      "labelZh": "搜索 / Watched 列表",
+      "label": "Search / Watched feed"
+    },
+    "exhentai.gallery": {
+      "fields": [
+        {
+          "key": "url",
+          "kind": 1,
+          "required": true,
+          "labelZh": "Gallery URL",
+          "label": "Gallery URL",
+          "descriptionZh": "监控此 gallery 的页数 / 标签 / 上传时间变化。",
+          "description": "Watch this gallery for page-count, tag or upload-time changes.",
+          "placeholderZh": "https://exhentai.org/g/123456/abcdef0123/",
+          "placeholder": "https://exhentai.org/g/123456/abcdef0123/"
+        }
+      ],
+      "labelZh": "单本 Gallery",
+      "label": "Single gallery"
+    }
+  },
+  "activities": {
+    "transform.exhentai.queryToGallery": {
+      "label": "Search for a gallery",
+      "labelZh": "搜索画廊",
+      "category": "transform",
+      "fields": []
+    },
+    "action.downloader.exhentai.enqueue": {
+      "label": "Queue a gallery download",
+      "labelZh": "加入画廊下载队列",
+      "category": "action",
+      "fields": [
+        {
+          "key": "intervalMs",
+          "kind": 3,
+          "required": true,
+          "minimum": 1000,
+          "label": "Interval (ms)",
+          "labelZh": "间隔（毫秒）",
+          "defaultValueJson": "1000"
+        },
+        {
+          "key": "autoRetry",
+          "kind": 4,
+          "required": false,
+          "label": "Retry automatically",
+          "labelZh": "自动重试",
+          "defaultValueJson": "true"
+        }
+      ]
+    },
+    "acquisition.fetchExHentai": {
+      "label": "Download gallery",
+      "labelZh": "下载画廊",
+      "category": "action",
+      "fields": []
+    }
+  },
+  "hintZh": "配置 ExHentai 下载器设置。需要 Cookie 进行认证。",
+  "hint": "Configure ExHentai downloader settings. Cookie is required for authentication."
+}

@@ -211,13 +211,8 @@ public static class RelayComposition
         services.AddLocalization(o => o.ResourcesPath = "Resources");
         services.TryAddTransient<ICookieCaptureLocalizer, ThirdPartyCookieCaptureLocalizer>();
         services.TryAddTransient<CookieCaptureOrchestrator>();
-        foreach (var flow in typeof(ICookieCaptureFlow).Assembly.GetTypes()
-                     .Where(t => t is {IsAbstract: false, IsInterface: false} &&
-                                 typeof(ICookieCaptureFlow).IsAssignableFrom(t)))
-        {
-            services.AddTransient(typeof(ICookieCaptureFlow), flow);
-        }
-
+        // A relay cannot discover installed modules by scanning the contracts assembly.
+        services.TryAddSingleton(new ActiveCookieCaptureFlows(() => []));
         services.AddSingleton<IUserMachineHandler, CookieCaptureHandler>();
         services.TryAddSingleton<UserMachineDispatcher>();
 

@@ -1,5 +1,9 @@
+import {withSiteFixtures} from "@/__tests__/siteFixtures";
+import {ThirdPartyId as Site} from "@/sdk/constants";
 import type { DownloadTask } from "@/core/models/DownloadTask";
 import type { TaskRowProps } from "../TaskRow";
+
+withSiteFixtures(Site.ExHentai);
 
 import { HeroUIProvider } from "@heroui/react";
 import { act } from "@testing-library/react";

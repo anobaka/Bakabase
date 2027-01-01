@@ -26,7 +26,7 @@ public class UserMachineRouteTableTests
     [TestMethod]
     public void The_client_table_and_the_server_catalog_agree()
     {
-        var server = UserMachineEndpointCatalog.Entries.Select(e => e.Key).ToArray();
+        var server = UserMachineEndpointCatalogTests.WithSiteControllers.Select(e => e.Key).ToArray();
         var client = UserMachineRoutes.All.Select(r => r.Key).ToArray();
 
         var onlyOnServer = server.Except(client, StringComparer.OrdinalIgnoreCase).ToArray();

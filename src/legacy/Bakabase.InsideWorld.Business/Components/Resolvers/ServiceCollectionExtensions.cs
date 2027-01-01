@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Bakabase.Abstractions.Services;
+using Bakabase.Modules.ThirdParty.ThirdParties.Steam;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bakabase.InsideWorld.Business.Components.Resolvers;
@@ -10,7 +11,7 @@ public static class ServiceCollectionExtensions
 {
     /// <summary>
     /// Registers all IResourceResolver implementations found in the specified assemblies.
-    /// If no assemblies are specified, scans all loaded assemblies.
+    /// By default scans only the built-in implementations. Packages register their own services.
     /// </summary>
     public static IServiceCollection AddResourceResolvers(this IServiceCollection services,
         params Assembly[] assemblies)
@@ -54,7 +55,7 @@ public static class ServiceCollectionExtensions
     }
 
     private static Assembly[] GetAssemblies(Assembly[] assemblies) =>
-        assemblies.Length > 0 ? assemblies : AppDomain.CurrentDomain.GetAssemblies();
+        assemblies.Length > 0 ? assemblies : [typeof(FileSystemResolver).Assembly, typeof(SteamResolver).Assembly];
 
     private static void RegisterAll<TInterface>(IServiceCollection services, Assembly[] assemblies)
     {

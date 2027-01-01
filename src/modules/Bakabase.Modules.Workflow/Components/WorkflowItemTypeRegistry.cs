@@ -31,7 +31,9 @@ public class WorkflowItemTypeRegistry : IWorkflowItemTypeRegistry
             return _staticByType;
         }
 
-        var merged = new Dictionary<string, IWorkflowItemTypeDescriptor>(_staticByType, StringComparer.Ordinal);
+        var merged = _staticByType.Where(p => Bakabase.Modules.PluginHost.Loading.PackageIntegrationCatalog
+                .IsEnabled(p.Value.GetType().Assembly, _pluginHost))
+            .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
         foreach (var status in _pluginHost.GetPluginStatuses())
         {
             if (status.State != PluginLoadState.Loaded || !status.Enabled)

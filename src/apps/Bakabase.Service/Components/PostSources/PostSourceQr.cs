@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Bakabase.Service.Components.DownloadIntents;
 using System.Linq;
 using System.Net.Http;
 using System.Threading;
@@ -28,7 +29,7 @@ internal static class PostSourceQr
     private static readonly SemaphoreSlim Decoders = new(2);
 
     internal static async Task<PostImageDecodeResult> ReadAsync(HttpClient client, SavedPostImage image,
-        string? imageData, CancellationToken ct)
+        string? imageData, CancellationToken ct, DownloadSourceResolver? resolver = null)
     {
         // A cancelled dialog should release its reader. Limit in-flight compressed bytes and decodes together.
         await Decoders.WaitAsync(ct);
@@ -66,12 +67,12 @@ internal static class PostSourceQr
                 catch (Exception e) when (e is HttpRequestException or IOException or ArgumentException)
                 { return PostImageDecodeResult.Empty("imageUnavailable"); }
             }
-            return Decode(bytes, ct);
+            return Decode(bytes, ct, resolver);
         }
         finally { Decoders.Release(); }
     }
 
-    internal static PostImageDecodeResult Decode(byte[] bytes, CancellationToken ct)
+    internal static PostImageDecodeResult Decode(byte[] bytes, CancellationToken ct, DownloadSourceResolver? resolver = null)
     {
         if (bytes.Length > MaxBytes) return PostImageDecodeResult.Empty("imageTooLarge");
         if (bytes.Length == 0) return PostImageDecodeResult.Empty("unsupportedImage");
@@ -102,7 +103,7 @@ internal static class PostSourceQr
             }
             ct.ThrowIfCancellationRequested();
             if (codes is not { Length: > 0 }) return PostImageDecodeResult.Empty("noQrCode");
-            var sources = codes.Select(c => SupportedSource(c.Text)).OfType<DecodedPostImageSource>().Distinct().ToArray();
+            var sources = codes.Select(c => SupportedSource(c.Text, resolver)).OfType<DecodedPostImageSource>().Distinct().ToArray();
             return new(sources.Length == 0 ? "unsupportedSource" : "decoded", sources);
         }
         catch (Exception e) when (e is UnknownImageFormatException or InvalidImageContentException or
@@ -124,9 +125,9 @@ internal static class PostSourceQr
         return codes is {Length: > 0} ? codes : reader.Decode(luminance) is { } single ? [single] : [];
     }
 
-    private static DecodedPostImageSource? SupportedSource(string? text)
+    private static DecodedPostImageSource? SupportedSource(string? text, DownloadSourceResolver? resolver)
     {
         var url = text?.Trim();
-        return PostSourceUrl.MatchMethod(url) is { } method ? new(url!, method) : null;
+        return PostSourceUrl.MatchMethod(url, resolver: resolver) is { } method ? new(url!, method) : null;
     }
 }

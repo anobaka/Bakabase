@@ -122,7 +122,7 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
   const markVisibleRef = useRef(() => {});
   const siteConfig = useMemo(() => {
     const hostname = window.location.hostname;
-    return siteConfigs.find((c) => c.domains.some((d) => hostname.includes(d))) ?? null;
+    return siteConfigs.find((c) => c.domains.some((d) => hostname === d || hostname.endsWith('.' + d))) ?? null;
   }, [siteConfigs]);
   const taskSummaryTarget = useMemo<TaskSummaryTarget | undefined>(() => {
     if (siteConfig?.downloadTask) return { kind: 'download', source: siteConfig.downloadTask.thirdPartyId };
@@ -391,11 +391,9 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
     const pending = markers.filter((m) => !evaluatedPrefKeysRef.current.has(`${siteConfig.key}:${m.id}`));
     if (pending.length === 0) return;
 
-    const extracted = pending.map((m) => {
-      const cand = extractPreferenceCandidate(m.element, siteConfig.key, m.id);
-      evaluatedPrefKeysRef.current.add(cand.key);
-      return cand;
-    });
+    // A newly registered site may rescan as connection and task state arrive.
+    // Only completed requests may suppress the next scan.
+    const extracted = pending.map((m) => extractPreferenceCandidate(m.element, siteConfig, m.id));
 
     let cancelled = false;
     const generation = getApiAddressGeneration();
@@ -404,7 +402,6 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
     setPrefSnapshot((prev) => ({ ...prev, loading: true }));
     void enrichCandidatesWithCovers(extracted, fetchBinaryBlob).then((candidates) => {
       if (cancelled || generation !== getApiAddressGeneration()) {
-        for (const c of extracted) evaluatedPrefKeysRef.current.delete(c.key);
         if (!cancelled) setPrefSnapshot((prev) => ({ ...prev, loading: false }));
         return;
       }
@@ -420,6 +417,7 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
             setPrefSnapshot((prev) => ({ ...prev, loading: false }));
             return;
           }
+          for (const c of extracted) evaluatedPrefKeysRef.current.add(c.key);
           setPrefSnapshot((prev) => {
             const nextMap = new Map(prev.items);
             for (const r of data.results ?? []) {
@@ -439,7 +437,6 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
           });
         },
         onError: () => {
-          for (const c of extracted) evaluatedPrefKeysRef.current.delete(c.key);
           if (!cancelled) setPrefSnapshot((prev) => ({ ...prev, loading: false }));
         },
       });
@@ -491,7 +488,7 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
   const handleToggleItemDismiss = useCallback(
     (m: MarkerEntry, currentEval: PreferenceCandidateEval) => {
       if (!siteConfig) return;
-      const cand = extractPreferenceCandidate(m.element, siteConfig.key, m.id);
+      const cand = extractPreferenceCandidate(m.element, siteConfig, m.id);
       const extKey = cand.key;
       const nextDismissed = !currentEval.dismissed;
       const targetTitle = cand.title || extKey;
@@ -618,7 +615,7 @@ export function App({ siteConfigs }: { siteConfigs: SiteConfig[] }) {
   return (
     <>
       <SettingsPanel
-        siteKey={siteConfig?.key}
+        siteConfig={siteConfig ?? undefined}
         coverOverlay={siteConfig?.coverOverlay}
         taskSummaryTarget={taskSummaryTarget}
         browsingPage={browsingPage}

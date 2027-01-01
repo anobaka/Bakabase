@@ -12,6 +12,7 @@ import React, { forwardRef, useEffect, useId, useImperativeHandle, useRef, useSt
 import { useTranslation } from "react-i18next";
 import moment from "moment";
 
+import { sitePresentation, useContributions } from "@/components/PluginHost/contributions";
 import { DownloadTaskActionOnConflict, ThirdPartyId } from "@/sdk/constants";
 import { Alert, Modal } from "@/components/bakaui";
 import { useDownloaderGlobalOptionsStore, useExHentaiOptionsStore } from "@/stores/options";
@@ -21,13 +22,13 @@ import DevelopingChip from "@/components/Chips/DevelopingChip";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
 import BApi from "@/sdk/BApi";
 import {
-  DownloadTaskFieldMap,
+  downloadTaskFields,
   DownloadTaskFieldType,
-  DownloadTaskTypeIconMap,
+  downloadTaskIcon,
 } from "@/pages/downloader/components/TaskDetailModal/models.ts";
 import FfMpegRequired from "@/pages/downloader/components/TaskDetailModal/components/FfMpegRequired.tsx";
 import PageRange from "@/pages/downloader/components/TaskDetailModal/components/PageRange.tsx";
-import BilibiliFavoritesSelector from "@/pages/downloader/components/TaskDetailModal/components/BilibiliFavoritesSelector.tsx";
+import FavoritesSelector from "@/pages/downloader/components/TaskDetailModal/components/FavoritesSelector.tsx";
 import DownloadPathSelectorField from "@/pages/downloader/components/TaskDetailModal/components/DownloadPathSelectorField.tsx";
 import IntervalField from "@/pages/downloader/components/TaskDetailModal/components/IntervalField.tsx";
 import CheckpointField from "@/pages/downloader/components/TaskDetailModal/components/CheckpointField.tsx";
@@ -69,10 +70,12 @@ export const SiteDownloadForm = forwardRef<
   const autoStartAfterCreation = useDownloaderGlobalOptionsStore(
     (s) => s.data?.autoStartAfterCreation ?? false,
   );
-  const exHentaiDefaults = useExHentaiOptionsStore((s) => s.data);
+  const descriptors = useContributions();
+  const torrentDefaults = useExHentaiOptionsStore((s) => s.data);
 
   const isAdding = !(id && id > 0);
   const [form, setForm] = useState<Partial<Form>>({ autoRetry: true, thirdPartyId });
+  const presentation = sitePresentation(form.thirdPartyId, descriptors);
   const [loadedTask, setLoadedTask] =
     useState<BakabaseInsideWorldBusinessComponentsDownloaderAbstractionsModelsDownloadTask>();
   const liveTask = useDownloadTasksStore((s) => s.tasks.find((task) => task.id === id));
@@ -198,9 +201,8 @@ export const SiteDownloadForm = forwardRef<
     if (
       form.thirdPartyId &&
       form.downloadPath &&
-      form.keys &&
-      form.keys.some((k) => k.trim()) &&
-      form.type
+      form.type &&
+      (form.keys?.some((k) => k.trim()) || presentation.tasks?.[form.type]?.optionalKeys === true)
     ) {
       return true;
     }
@@ -210,17 +212,11 @@ export const SiteDownloadForm = forwardRef<
 
   const renderFields = () => {
     if (form.thirdPartyId && form.type) {
-      const fields = DownloadTaskFieldMap[form.thirdPartyId]?.[form.type] ?? [];
+      const fields = downloadTaskFields(form.thirdPartyId, form.type, descriptors);
 
       return fields.map((f) => {
         switch (f.type) {
           case DownloadTaskFieldType.Key:
-            if (!form.keys || !form.keys.length) {
-              if (f.defaultValue) {
-                form.keys = [f.defaultValue];
-              }
-            }
-
             return (
               <Input
                 defaultValue={f.defaultValue}
@@ -251,12 +247,13 @@ export const SiteDownloadForm = forwardRef<
                 }}
               />
             );
-          case DownloadTaskFieldType.BilibiliFavorites:
+          case DownloadTaskFieldType.Favorites:
             const key = form.keys?.[0];
             const numberKey = key ? parseInt(key, 10) : undefined;
 
             return (
-              <BilibiliFavoritesSelector
+              <FavoritesSelector
+                site={form.thirdPartyId!}
                 isDisabled={!isAdding}
                 value={numberKey}
                 onChange={(v) =>
@@ -346,7 +343,7 @@ export const SiteDownloadForm = forwardRef<
           case DownloadTaskFieldType.DownloadMode: {
             const parsedOptions = parseExHentaiDownloadOptions(form.options);
             const effectiveOptions = isAdding
-              ? { ...exHentaiDefaults, ...parsedOptions }
+              ? { ...torrentDefaults, ...parsedOptions }
               : parsedOptions;
 
             return (
@@ -374,7 +371,7 @@ export const SiteDownloadForm = forwardRef<
     try {
       const validForm = {
         ...form,
-        keys: form.keys?.map((k) => k.trim()).filter(Boolean),
+        keys: form.keys?.map((k) => k.trim()).filter(Boolean) ?? [],
       } as Form;
 
       if (isAdding) {
@@ -502,7 +499,7 @@ export const SiteDownloadForm = forwardRef<
                   >
                     {availableTaskTypes.map((taskType) => {
                       const isSelected = form.type === taskType.value;
-                      const Icon = DownloadTaskTypeIconMap[form.thirdPartyId!]?.[taskType.value];
+                      const Icon = downloadTaskIcon(form.thirdPartyId!, taskType.value, descriptors);
 
                       return (
                         <Button
@@ -517,7 +514,9 @@ export const SiteDownloadForm = forwardRef<
                               setForm({
                                 ...form,
                                 type: taskType.value,
-                                keys: undefined,
+                                keys: presentation.tasks?.[taskType.value]?.defaultValue
+                                  ? [presentation.tasks[taskType.value].defaultValue!]
+                                  : undefined,
                               });
                             }
                           }}
@@ -534,7 +533,7 @@ export const SiteDownloadForm = forwardRef<
               t<string>("downloader.status.notAvailable")
             ))}
         </div>
-        {form.thirdPartyId === ThirdPartyId.ExHentai && (
+        {presentation.scriptHint && (
           <Alert
             color="primary"
             description={
@@ -551,7 +550,7 @@ export const SiteDownloadForm = forwardRef<
         {form.thirdPartyId && form.type && (
           <div className="flex min-w-0 flex-col gap-2">{renderFields()}</div>
         )}
-        {!isAdding && id != null && form.thirdPartyId === ThirdPartyId.ExHentai && (
+        {!isAdding && id != null && presentation.openTarget && (
           <DownloadResultsPanel taskId={id} />
         )}
         {error && (

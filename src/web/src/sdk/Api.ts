@@ -84,57 +84,6 @@ export interface BakabaseAbstractionsModelsDbBTaskDbModel {
   enableAfter?: string;
 }
 
-export interface BakabaseAbstractionsModelsDbDLsiteWorkDbModel {
-  /** @format int32 */
-  id: number;
-  /** @minLength 1 */
-  workId: string;
-  title?: string;
-  circle?: string;
-  workType?: string;
-  coverUrl?: string;
-  drmKey?: string;
-  account?: string;
-  /** @format date-time */
-  salesDate?: string;
-  /** @format date-time */
-  purchasedAt?: string;
-  isPurchased: boolean;
-  isDownloaded: boolean;
-  localPath?: string;
-  /** @format int32 */
-  resourceId?: number;
-  isHidden: boolean;
-  useLocaleEmulator: boolean;
-  /** @format date-time */
-  createdAt: string;
-  /** @format date-time */
-  updatedAt: string;
-}
-
-export interface BakabaseAbstractionsModelsDbExHentaiGalleryDbModel {
-  /** @format int32 */
-  id: number;
-  /** @format int64 */
-  galleryId: number;
-  /** @minLength 1 */
-  galleryToken: string;
-  title?: string;
-  titleJpn?: string;
-  category?: string;
-  coverUrl?: string;
-  isDownloaded: boolean;
-  localPath?: string;
-  /** @format int32 */
-  resourceId?: number;
-  account?: string;
-  isHidden: boolean;
-  /** @format date-time */
-  createdAt: string;
-  /** @format date-time */
-  updatedAt: string;
-}
-
 export interface BakabaseAbstractionsModelsDbPasswordDbModel {
   /** @maxLength 64 */
   text: string;
@@ -577,12 +526,6 @@ export interface BakabaseAbstractionsModelsDomainCustomPropertyValue {
   scope: number;
   bizKey: string;
   bizValue?: any;
-}
-
-export interface BakabaseAbstractionsModelsDomainDLsiteWorkLaunchTarget {
-  file: string;
-  isExecutable: boolean;
-  useLocaleEmulator: boolean;
 }
 
 export interface BakabaseAbstractionsModelsDomainEnhancerFullOptions {
@@ -7285,6 +7228,7 @@ export interface BakabaseModulesPluginHostAbstractionsModelsPluginSubscriptionDe
 }
 
 export interface BakabaseModulesPluginHostAbstractionsModelsPluginUiDescriptor {
+  ui?: any;
   id: string;
   publisher: string;
   name: string;
@@ -8132,14 +8076,6 @@ export interface BakabaseModulesThirdPartyHelpersTlsPresetInfo {
   label: string;
 }
 
-export interface BakabaseModulesThirdPartyThirdPartiesBilibiliModelsFavorites {
-  /** @format int64 */
-  id: number;
-  title: string;
-  /** @format int32 */
-  mediaCount: number;
-}
-
 export interface BakabaseModulesWorkflowAbstractionsComponentsWorkflowCapabilityRuntime {
   id: string;
   displayName: string;
@@ -8655,6 +8591,8 @@ export interface BakabasePluginAbstractionsPluginDownloaderTaskTypeDescriptor {
   kind: string;
   label: string;
   inputSchema?: BakabasePluginAbstractionsSchemaPluginFormSchema;
+  /** @format int32 */
+  taskType?: number;
 }
 
 export interface BakabasePluginAbstractionsPluginEnhancerTargetDescriptor {
@@ -11956,12 +11894,6 @@ export interface BakabaseServiceControllersWorkflowSourceRunsView {
   statusCounts?: Record<string, number>;
 }
 
-export interface BakabaseServiceModelsInputAvSourceTestInputModel {
-  number?: string;
-  sources?: string[];
-  language?: string;
-}
-
 export interface BakabaseServiceModelsInputBindPropertyToMatchingProfilesInputModel {
   /** [1: Internal, 2: Reserved, 4: Custom, 7: All] */
   pool: BakabaseAbstractionsModelsDomainConstantsPropertyPool;
@@ -12554,65 +12486,6 @@ export interface BakabaseServiceModelsViewAppVersionCheckViewModel {
   channelBehindInstalled: boolean;
   updateCheckUnavailable: boolean;
   manualUpdateOnly: boolean;
-}
-
-export interface BakabaseServiceModelsViewAvSourceHttpInteractionViewModel {
-  method: string;
-  url: string;
-  requestHeaders: Record<string, string>;
-  requestBody?: string;
-  requestContentType?: string;
-  /** @format int32 */
-  responseStatusCode?: number;
-  responseReasonPhrase?: string;
-  responseHeaders?: Record<string, string>;
-  responseContentType?: string;
-  /** @format int64 */
-  responseContentLength?: number;
-  error?: string;
-  /** @format int64 */
-  durationMs: number;
-}
-
-export interface BakabaseServiceModelsViewAvSourceInfoViewModel {
-  id: string;
-  defaultBaseUrl?: string;
-  defaultCookie?: string;
-  resolvedBaseUrl?: string;
-  resolvedCookie?: string;
-  enabled: boolean;
-}
-
-export interface BakabaseServiceModelsViewAvSourceTestDetailViewModel {
-  number?: string;
-  title?: string;
-  originalTitle?: string;
-  actor?: string;
-  outline?: string;
-  tag?: string;
-  release?: string;
-  year?: string;
-  studio?: string;
-  publisher?: string;
-  series?: string;
-  runtime?: string;
-  director?: string;
-  source?: string;
-  coverUrl?: string;
-  posterUrl?: string;
-  website?: string;
-  mosaic?: string;
-  searchUrl?: string;
-}
-
-export interface BakabaseServiceModelsViewAvSourceTestResultViewModel {
-  source: string;
-  detail?: BakabaseServiceModelsViewAvSourceTestDetailViewModel;
-  error?: string;
-  skipped: boolean;
-  /** @format int64 */
-  durationMs: number;
-  interactions?: BakabaseServiceModelsViewAvSourceHttpInteractionViewModel[];
 }
 
 export interface BakabaseServiceModelsViewBulkModificationDiffViewModel {
@@ -14060,13 +13933,6 @@ export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesSubscr
   data?: BakabaseModulesSubscriptionAbstractionsModelsViewSubscriptionViewModel[];
 }
 
-export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesThirdPartyThirdPartiesBilibiliModelsFavorites {
-  /** @format int32 */
-  code: number;
-  message?: string;
-  data?: BakabaseModulesThirdPartyThirdPartiesBilibiliModelsFavorites[];
-}
-
 export interface BootstrapModelsResponseModelsListResponse1BakabaseModulesWorkflowAbstractionsModelsViewWorkflowActivityDescriptorViewModel {
   /** @format int32 */
   code: number;
@@ -14156,20 +14022,6 @@ export interface BootstrapModelsResponseModelsListResponse1BakabaseServiceContro
   code: number;
   message?: string;
   data?: BakabaseServiceControllersResourceHealthScoreRowViewModel[];
-}
-
-export interface BootstrapModelsResponseModelsListResponse1BakabaseServiceModelsViewAvSourceInfoViewModel {
-  /** @format int32 */
-  code: number;
-  message?: string;
-  data?: BakabaseServiceModelsViewAvSourceInfoViewModel[];
-}
-
-export interface BootstrapModelsResponseModelsListResponse1BakabaseServiceModelsViewAvSourceTestResultViewModel {
-  /** @format int32 */
-  code: number;
-  message?: string;
-  data?: BakabaseServiceModelsViewAvSourceTestResultViewModel[];
 }
 
 export interface BootstrapModelsResponseModelsListResponse1BakabaseServiceModelsViewBulkModificationViewModel {
@@ -14352,32 +14204,6 @@ export interface BootstrapModelsResponseModelsListResponse1SystemString {
   code: number;
   message?: string;
   data?: string[];
-}
-
-export interface BootstrapModelsResponseModelsSearchResponse1BakabaseAbstractionsModelsDbDLsiteWorkDbModel {
-  /** @format int32 */
-  code: number;
-  message?: string;
-  data?: BakabaseAbstractionsModelsDbDLsiteWorkDbModel[];
-  /** @format int32 */
-  totalCount: number;
-  /** @format int32 */
-  pageIndex: number;
-  /** @format int32 */
-  pageSize: number;
-}
-
-export interface BootstrapModelsResponseModelsSearchResponse1BakabaseAbstractionsModelsDbExHentaiGalleryDbModel {
-  /** @format int32 */
-  code: number;
-  message?: string;
-  data?: BakabaseAbstractionsModelsDbExHentaiGalleryDbModel[];
-  /** @format int32 */
-  totalCount: number;
-  /** @format int32 */
-  pageIndex: number;
-  /** @format int32 */
-  pageSize: number;
 }
 
 export interface BootstrapModelsResponseModelsSearchResponse1BakabaseAbstractionsModelsDbPasswordDbModel {
@@ -14584,13 +14410,6 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstract
   data?: BakabaseAbstractionsComponentsTelemetryDesktopAnalyticsContext;
 }
 
-export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDbDLsiteWorkDbModel {
-  /** @format int32 */
-  code: number;
-  message?: string;
-  data?: BakabaseAbstractionsModelsDbDLsiteWorkDbModel;
-}
-
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDbResourceConsumptionProgressDbModel {
   /** @format int32 */
   code: number;
@@ -14619,13 +14438,6 @@ export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstract
   message?: string;
   /** [0: Applied, 1: AlreadyPresent, 2: SourceChanged] */
   data: BakabaseAbstractionsModelsDomainConstantsPathMarkTransferResult;
-}
-
-export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDomainDLsiteWorkLaunchTarget {
-  /** @format int32 */
-  code: number;
-  message?: string;
-  data?: BakabaseAbstractionsModelsDomainDLsiteWorkLaunchTarget;
 }
 
 export interface BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDomainExtensionGroup {
@@ -26046,70 +25858,6 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
       return baseUrl + path;
     },
   };
-  av = {
-    /**
-     * No description
-     *
-     * @tags Av
-     * @name GetAvSources
-     * @request GET:/av/sources
-     */
-    getAvSources: (params: RequestParams = {}) =>
-      this.request<
-        BootstrapModelsResponseModelsListResponse1BakabaseServiceModelsViewAvSourceInfoViewModel,
-        any
-      >({
-        path: `/av/sources`,
-        method: "GET",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description Build URL for getAvSources
-     * @name getAvSourcesUrl
-     */
-    getAvSourcesUrl: () => {
-      const baseUrl = this.baseUrl || "";
-      let path = `/av/sources`;
-
-      return baseUrl + path;
-    },
-
-    /**
-     * No description
-     *
-     * @tags Av
-     * @name TestAvSources
-     * @request POST:/av/test
-     */
-    testAvSources: (
-      data: BakabaseServiceModelsInputAvSourceTestInputModel,
-      params: RequestParams = {},
-    ) =>
-      this.request<
-        BootstrapModelsResponseModelsListResponse1BakabaseServiceModelsViewAvSourceTestResultViewModel,
-        any
-      >({
-        path: `/av/test`,
-        method: "POST",
-        body: data,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description Build URL for testAvSources
-     * @name testAvSourcesUrl
-     */
-    testAvSourcesUrl: () => {
-      const baseUrl = this.baseUrl || "";
-      let path = `/av/test`;
-
-      return baseUrl + path;
-    },
-  };
   backgroundTask = {
     /**
      * No description
@@ -26388,36 +26136,6 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
         format: "json",
         ...params,
       }),
-  };
-  bilibili = {
-    /**
-     * No description
-     *
-     * @tags BiliBili
-     * @name GetBiliBiliFavorites
-     * @request GET:/bilibili/favorites
-     */
-    getBiliBiliFavorites: (params: RequestParams = {}) =>
-      this.request<
-        BootstrapModelsResponseModelsListResponse1BakabaseModulesThirdPartyThirdPartiesBilibiliModelsFavorites,
-        any
-      >({
-        path: `/bilibili/favorites`,
-        method: "GET",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description Build URL for getBiliBiliFavorites
-     * @name getBiliBiliFavoritesUrl
-     */
-    getBiliBiliFavoritesUrl: () => {
-      const baseUrl = this.baseUrl || "";
-      let path = `/bilibili/favorites`;
-
-      return baseUrl + path;
-    },
   };
   btDownloads = {
     /**
@@ -31725,329 +31443,6 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
         ...params,
       }),
   };
-  dlsiteWork = {
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name GetAllDLsiteWorks
-     * @request GET:/dlsite-work
-     */
-    getAllDLsiteWorks: (
-      query?: {
-        keyword?: string;
-        /** @default false */
-        showHidden?: boolean;
-        /**
-         * @format int32
-         * @default 1
-         */
-        pageIndex?: number;
-        /**
-         * @format int32
-         * @default 20
-         */
-        pageSize?: number;
-      },
-      params: RequestParams = {},
-    ) =>
-      this.request<
-        BootstrapModelsResponseModelsSearchResponse1BakabaseAbstractionsModelsDbDLsiteWorkDbModel,
-        any
-      >({
-        path: `/dlsite-work`,
-        method: "GET",
-        query: query,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description Build URL for getAllDLsiteWorks
-     * @name getAllDLsiteWorksUrl
-     */
-    getAllDLsiteWorksUrl: (query?: {
-        keyword?: string;
-        /** @default false */
-        showHidden?: boolean;
-        /**
-         * @format int32
-         * @default 1
-         */
-        pageIndex?: number;
-        /**
-         * @format int32
-         * @default 20
-         */
-        pageSize?: number;
-      }) => {
-      const baseUrl = this.baseUrl || "";
-      let path = `/dlsite-work`;
-
-      // Build query string
-      if (query) {
-        // Object.entries rather than indexing by key: the query object is a typed
-        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
-        const queryString = Object.entries(query)
-          .filter(([, value]) => value !== undefined && value !== null)
-          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
-          .join("&");
-
-        return baseUrl + path + (queryString ? `?${queryString}` : "");
-      }
-
-      return baseUrl + path;
-    },
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name GetDLsiteWorkByWorkId
-     * @request GET:/dlsite-work/{workId}
-     */
-    getDLsiteWorkByWorkId: (workId: string, params: RequestParams = {}) =>
-      this.request<
-        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDbDLsiteWorkDbModel,
-        any
-      >({
-        path: `/dlsite-work/${workId}`,
-        method: "GET",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name DeleteDLsiteWork
-     * @request DELETE:/dlsite-work/{workId}
-     */
-    deleteDLsiteWork: (workId: string, params: RequestParams = {}) =>
-      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
-        path: `/dlsite-work/${workId}`,
-        method: "DELETE",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name SyncDLsiteWorks
-     * @request POST:/dlsite-work/sync
-     */
-    syncDLsiteWorks: (
-      query?: {
-        /** @default false */
-        refetchMetadata?: boolean;
-      },
-      params: RequestParams = {},
-    ) =>
-      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
-        path: `/dlsite-work/sync`,
-        method: "POST",
-        query: query,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description Build URL for syncDLsiteWorks
-     * @name syncDLsiteWorksUrl
-     */
-    syncDLsiteWorksUrl: (query?: {
-        /** @default false */
-        refetchMetadata?: boolean;
-      }) => {
-      const baseUrl = this.baseUrl || "";
-      let path = `/dlsite-work/sync`;
-
-      // Build query string
-      if (query) {
-        // Object.entries rather than indexing by key: the query object is a typed
-        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
-        const queryString = Object.entries(query)
-          .filter(([, value]) => value !== undefined && value !== null)
-          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
-          .join("&");
-
-        return baseUrl + path + (queryString ? `?${queryString}` : "");
-      }
-
-      return baseUrl + path;
-    },
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name DownloadDLsiteWork
-     * @request POST:/dlsite-work/{workId}/download
-     */
-    downloadDLsiteWork: (workId: string, params: RequestParams = {}) =>
-      this.request<BootstrapModelsResponseModelsSingletonResponse1SystemString, any>({
-        path: `/dlsite-work/${workId}/download`,
-        method: "POST",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name GetDLsiteWorkDrmKey
-     * @request GET:/dlsite-work/{workId}/drm-key
-     */
-    getDLsiteWorkDrmKey: (workId: string, params: RequestParams = {}) =>
-      this.request<BootstrapModelsResponseModelsSingletonResponse1SystemString, any>({
-        path: `/dlsite-work/${workId}/drm-key`,
-        method: "GET",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name LaunchDLsiteWork
-     * @request POST:/dlsite-work/{workId}/launch
-     */
-    launchDLsiteWork: (workId: string, params: RequestParams = {}) =>
-      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
-        path: `/dlsite-work/${workId}/launch`,
-        method: "POST",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name GetDLsiteWorkLaunchTarget
-     * @request GET:/dlsite-work/{workId}/launch-target
-     */
-    getDLsiteWorkLaunchTarget: (workId: string, params: RequestParams = {}) =>
-      this.request<
-        BootstrapModelsResponseModelsSingletonResponse1BakabaseAbstractionsModelsDomainDLsiteWorkLaunchTarget,
-        any
-      >({
-        path: `/dlsite-work/${workId}/launch-target`,
-        method: "GET",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name GetDLsiteWorkPlayableFiles
-     * @request GET:/dlsite-work/{workId}/playable-files
-     */
-    getDLsiteWorkPlayableFiles: (workId: string, params: RequestParams = {}) =>
-      this.request<BootstrapModelsResponseModelsListResponse1SystemString, any>({
-        path: `/dlsite-work/${workId}/playable-files`,
-        method: "GET",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name ScanDLsiteFolders
-     * @request POST:/dlsite-work/scan-folders
-     */
-    scanDLsiteFolders: (params: RequestParams = {}) =>
-      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
-        path: `/dlsite-work/scan-folders`,
-        method: "POST",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description Build URL for scanDLsiteFolders
-     * @name scanDLsiteFoldersUrl
-     */
-    scanDLsiteFoldersUrl: () => {
-      const baseUrl = this.baseUrl || "";
-      let path = `/dlsite-work/scan-folders`;
-
-      return baseUrl + path;
-    },
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name ExtractDLsiteWork
-     * @request POST:/dlsite-work/{workId}/extract
-     */
-    extractDLsiteWork: (workId: string, params: RequestParams = {}) =>
-      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
-        path: `/dlsite-work/${workId}/extract`,
-        method: "POST",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name DeleteDLsiteWorkLocalFiles
-     * @request DELETE:/dlsite-work/{workId}/local-files
-     */
-    deleteDLsiteWorkLocalFiles: (workId: string, params: RequestParams = {}) =>
-      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
-        path: `/dlsite-work/${workId}/local-files`,
-        method: "DELETE",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name SetDLsiteWorkHidden
-     * @request PUT:/dlsite-work/{workId}/hidden
-     */
-    setDLsiteWorkHidden: (workId: string, data: boolean, params: RequestParams = {}) =>
-      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
-        path: `/dlsite-work/${workId}/hidden`,
-        method: "PUT",
-        body: data,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags DLsiteWork
-     * @name SetDLsiteWorkUseLocaleEmulator
-     * @request PUT:/dlsite-work/{workId}/use-locale-emulator
-     */
-    setDLsiteWorkUseLocaleEmulator: (workId: string, data: boolean, params: RequestParams = {}) =>
-      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
-        path: `/dlsite-work/${workId}/use-locale-emulator`,
-        method: "PUT",
-        body: data,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-  };
   downloadCenter = {
     /**
      * No description
@@ -34129,180 +33524,6 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
         format: "json",
         ...params,
       }),
-  };
-  exhentaiGallery = {
-    /**
-     * No description
-     *
-     * @tags ExHentaiGallery
-     * @name GetAllExHentaiGalleries
-     * @request GET:/exhentai-gallery
-     */
-    getAllExHentaiGalleries: (
-      query?: {
-        keyword?: string;
-        /**
-         * @format int32
-         * @default 1
-         */
-        pageIndex?: number;
-        /**
-         * @format int32
-         * @default 20
-         */
-        pageSize?: number;
-      },
-      params: RequestParams = {},
-    ) =>
-      this.request<
-        BootstrapModelsResponseModelsSearchResponse1BakabaseAbstractionsModelsDbExHentaiGalleryDbModel,
-        any
-      >({
-        path: `/exhentai-gallery`,
-        method: "GET",
-        query: query,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description Build URL for getAllExHentaiGalleries
-     * @name getAllExHentaiGalleriesUrl
-     */
-    getAllExHentaiGalleriesUrl: (query?: {
-        keyword?: string;
-        /**
-         * @format int32
-         * @default 1
-         */
-        pageIndex?: number;
-        /**
-         * @format int32
-         * @default 20
-         */
-        pageSize?: number;
-      }) => {
-      const baseUrl = this.baseUrl || "";
-      let path = `/exhentai-gallery`;
-
-      // Build query string
-      if (query) {
-        // Object.entries rather than indexing by key: the query object is a typed
-        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
-        const queryString = Object.entries(query)
-          .filter(([, value]) => value !== undefined && value !== null)
-          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
-          .join("&");
-
-        return baseUrl + path + (queryString ? `?${queryString}` : "");
-      }
-
-      return baseUrl + path;
-    },
-
-    /**
-     * No description
-     *
-     * @tags ExHentaiGallery
-     * @name DeleteExHentaiGallery
-     * @request DELETE:/exhentai-gallery/{id}
-     */
-    deleteExHentaiGallery: (id: number, params: RequestParams = {}) =>
-      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
-        path: `/exhentai-gallery/${id}`,
-        method: "DELETE",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags ExHentaiGallery
-     * @name DeleteExHentaiGalleryLocalFiles
-     * @request DELETE:/exhentai-gallery/{galleryId}/{galleryToken}/local-files
-     */
-    deleteExHentaiGalleryLocalFiles: (
-      galleryId: number,
-      galleryToken: string,
-      params: RequestParams = {},
-    ) =>
-      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
-        path: `/exhentai-gallery/${galleryId}/${galleryToken}/local-files`,
-        method: "DELETE",
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags ExHentaiGallery
-     * @name SetExHentaiGalleryHidden
-     * @request PUT:/exhentai-gallery/{galleryId}/{galleryToken}/hidden
-     */
-    setExHentaiGalleryHidden: (
-      galleryId: number,
-      galleryToken: string,
-      data: boolean,
-      params: RequestParams = {},
-    ) =>
-      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
-        path: `/exhentai-gallery/${galleryId}/${galleryToken}/hidden`,
-        method: "PUT",
-        body: data,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags ExHentaiGallery
-     * @name SyncExHentaiGalleries
-     * @request POST:/exhentai-gallery/sync
-     */
-    syncExHentaiGalleries: (
-      query?: {
-        /** @default false */
-        refetchMetadata?: boolean;
-      },
-      params: RequestParams = {},
-    ) =>
-      this.request<BootstrapModelsResponseModelsBaseResponse, any>({
-        path: `/exhentai-gallery/sync`,
-        method: "POST",
-        query: query,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * @description Build URL for syncExHentaiGalleries
-     * @name syncExHentaiGalleriesUrl
-     */
-    syncExHentaiGalleriesUrl: (query?: {
-        /** @default false */
-        refetchMetadata?: boolean;
-      }) => {
-      const baseUrl = this.baseUrl || "";
-      let path = `/exhentai-gallery/sync`;
-
-      // Build query string
-      if (query) {
-        // Object.entries rather than indexing by key: the query object is a typed
-        // literal, so `query[key]` is an implicit-any error under noImplicitAny.
-        const queryString = Object.entries(query)
-          .filter(([, value]) => value !== undefined && value !== null)
-          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
-          .join("&");
-
-        return baseUrl + path + (queryString ? `?${queryString}` : "");
-      }
-
-      return baseUrl + path;
-    },
   };
   extensionGroup = {
     /**

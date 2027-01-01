@@ -28,7 +28,20 @@ RETIRED_CLIENT = {"assembly": "Bakabase.Client",
 
 # External third-party site plugins live outside Bakabase.sln under top-level plugins/ and ship
 # exclusively as standalone .bkp packages; Core hosts and neutral plugin layers must never link them.
-FORBIDDEN_EXTERNAL_PLUGINS = ("Bakabase.Plugins.ThirdParty", "Bakabase.Plugins.External")
+FORBIDDEN_EXTERNAL_PLUGINS = ("Bakabase.Plugins.ThirdParty", "Bakabase.Plugins.External", "Bakabase.Integrations.")
+# Historical enum names and persisted database entities remain readable. Detect
+# executable site implementations even when someone compiles them into a host DLL.
+SITE_IMPLEMENTATION = re.compile(
+    rb"(?<![A-Za-z0-9_])(?:ExHentai|DLsite|Bilibili|BiliBili|Bangumi|Pixiv|Vndb|SoulPlus|"
+    rb"Cien|Fanbox|Patreon|Fantia|Av|Javbus|Javdb|Javlibrary|Avsex|Avsox|Airav)"
+    rb"(?:Client|Controller|Enhancer|CookieCaptureFlow|CookieValidator|(?:[A-Z][a-zA-Z]*)?Downloader(?:Helper)?|"
+    rb"[A-Za-z]+Provider|IdentityLookup|Connector|AcquisitionService|QueryToGalleryActivity|EnqueueDownloadActivity)"
+    rb"(?=\x00|[\s(:{<])")
+SITE_ENDPOINT = re.compile(
+    rb"https?://(?:[a-z0-9-]+\.)*(?:exhentai\.org|e-hentai\.org|dlsite\.com|pixiv\.net|fanbox\.cc|"
+    rb"bilibili\.com|bgm\.tv|bangumi\.tv|north-plus\.net|south-plus\.net|soul-plus\.net|fantia\.jp|patreon\.com|"
+    rb"ci-en\.(?:net|jp)|vndb\.org|javdb\.com|javbus\.com)(?=[/:?\s\x00\x22\x27]|$)", re.I)
+
 FORBIDDEN_NEUTRAL_PLUGIN_LITERAL_RE = re.compile(
     r"(?i:\b(?:"
     r"exhentai|e-hentai|dlsite|soulplus|soul-plus|south-plus|north-plus|"
@@ -158,6 +171,30 @@ def check_plugin_boundary(root):
                 require(private_val == "false" and "runtime" in exclude_val,
                         f"External plugin {csproj.name} must mark Bakabase.Plugin.Abstractions Private=false and ExcludeAssets=runtime")
 
+    runtime = external_dir / "runtime"
+    if runtime.is_dir():
+        adapters = ET.parse(runtime / "Integration.props").findall(".//ProjectReference")
+        require(len(adapters) == 1 and adapters[0].get("Private") == "false" and
+                adapters[0].get("Include", "").endswith("/Bakabase.Service.csproj"),
+                "Runtime adapters need exactly one compile-only host reference")
+        for project in runtime.glob("*/*.csproj"):
+            slug = project.parent.name
+            require(project.stem == f"Bakabase.Integrations.{slug}" and
+                    (external_dir / "Bakabase.Plugins.External" / slug / f"Bakabase.Plugins.External.{slug}.csproj").is_file(),
+                    f"Unpaired site adapter {project.name}")
+
+    for area in ("apps/Bakabase.Service", "apps/Bakabase.App", "plugins", "modules", "legacy", "abstractions"):
+        for source in (root / "src" / area).rglob("*.cs"):
+            if set(source.parts).intersection({"obj", "bin", "Migrations"}):
+                continue
+            for line in source.read_bytes().splitlines():
+                if line.lstrip().startswith(b"//"):
+                    continue
+                declared = re.search(rb"\b(?:class|record)\s+([A-Za-z0-9_]+)", line)
+                require(not declared or not SITE_IMPLEMENTATION.search(declared[1] + b" "),
+                        f"Site implementation in host source {source.relative_to(root)}")
+                require(not SITE_ENDPOINT.search(line), f"External site URL in host source {source.relative_to(root)}")
+
     for rel in NEUTRAL_PLUGIN_PATHS:
         target = root / rel
         require(target.exists(), f"Expected neutral plugin architecture path is missing: {rel}")
@@ -212,6 +249,13 @@ def check_publish(directory, role, require_web=False, require_userscript=False):
     require(not any(name.startswith(forbidden) for name in names | dependencies),
             f"{role}: forbidden shipped dependency {sorted(name for name in names | dependencies if name.startswith(forbidden))}")
     require(required <= names, f"{role}: missing required assemblies {sorted(required - names)}")
+    require(not any(directory.rglob("*.bkp")), "An external package is bundled with the host")
+    for dll in directory.glob("Bakabase*.dll"):
+        data = dll.read_bytes()
+        match = SITE_IMPLEMENTATION.search(data)
+        require(match is None, f"{role}: site implementation in {dll.name}: {match[0].decode() if match else ''}")
+    for asset in (directory / "web").rglob("*.js"):
+        require(not SITE_ENDPOINT.search(asset.read_bytes()), f"External site URL in shipped frontend {asset.name}")
     if require_web:
         require((directory / "web/index.html").is_file(), "Unified/server release requires the actual local frontend")
         require(any((directory / "web").rglob("*.js")), "Frontend directory has no built JavaScript")
@@ -223,6 +267,9 @@ def check_publish(directory, role, require_web=False, require_userscript=False):
                 "Bundled userscript is missing valid UserScript metadata")
         require("cdn-public.anobaka.com" not in content,
                 "Bundled userscript must not point back to the public CDN")
+    for script in (directory / "scripts").glob("*.user.js"):
+        require(not SITE_ENDPOINT.search(script.read_bytes()),
+                f"Host userscript contains a packaged site: {script.name}")
     return {"role": role, "publish": str(directory), "assemblies": sorted(names),
             "dependencyCount": len(dependencies), "localFrontendChecked": require_web,
             "localUserscriptChecked": require_userscript, "passed": True}

@@ -252,7 +252,7 @@ public sealed class PlatformHoldingService<TDbContext> : IPlatformHoldingService
         CancellationToken ct = default)
     {
         var slot = _slots.ResolveBySlotId(ProviderSlotKind.ResourceSource, sourceSlotId);
-        if (string.IsNullOrEmpty(slot.PluginId))
+        if (!slot.IsActive || string.IsNullOrEmpty(slot.PluginId))
         {
             throw new InvalidOperationException(
                 $"ResourceSource slot #{sourceSlotId} has no bound plugin installed.");
@@ -268,6 +268,16 @@ public sealed class PlatformHoldingService<TDbContext> : IPlatformHoldingService
         if (onProgress != null)
         {
             await onProgress(5, 0);
+        }
+
+        await using var adapterScope = _scopeFactory?.CreateAsyncScope();
+        var platform = adapterScope?.ServiceProvider.GetKeyedService<IPackagePlatform>(slot.PluginId);
+        if (platform != null)
+        {
+            var items = await platform.SyncAsync(onProgress, ct);
+            var total = await UpsertBatchFromPluginAsync(sourceSlotId, slot.PluginId, items, ct);
+            if (onProgress != null) await onProgress(100, items.Count);
+            return total;
         }
 
         var holdings = await loaded.Platform.EnumerateHoldingsAsync(ct);
@@ -361,7 +371,8 @@ public sealed class PlatformHoldingService<TDbContext> : IPlatformHoldingService
                   ?? throw new KeyNotFoundException($"Platform holding #{id} does not exist.");
 
         var slot = _slots.ResolveBySlotId(ProviderSlotKind.ResourceSource, row.SourceSlotId);
-        var pluginId = slot.PluginId ?? row.PluginId
+        if (!slot.IsActive) throw new InvalidOperationException("Enable the platform plugin first.");
+        var pluginId = slot.PluginId
                        ?? throw new InvalidOperationException(
                            $"Platform holding #{id} (slot #{row.SourceSlotId}) has no bound plugin.");
 
@@ -372,8 +383,12 @@ public sealed class PlatformHoldingService<TDbContext> : IPlatformHoldingService
                 $"Plugin '{pluginId}' is not active or does not expose platform holding actions.");
         }
 
-        var result = await loaded.Platform.ExecuteHoldingActionAsync(row.SourceKey, actionId.Trim(), payload, ct);
-        var refreshedPath = await loaded.Platform.DetectLocalPathAsync(row.SourceKey, ct);
+        await using var adapterScope = _scopeFactory?.CreateAsyncScope();
+        var platform = adapterScope?.ServiceProvider.GetKeyedService<IPackagePlatform>(pluginId);
+        var (result, refreshedPath) = platform != null
+            ? await platform.ExecuteAsync(row.SourceKey, actionId.Trim(), payload, ct)
+            : (await loaded.Platform.ExecuteHoldingActionAsync(row.SourceKey, actionId.Trim(), payload, ct),
+                await loaded.Platform.DetectLocalPathAsync(row.SourceKey, ct));
         if (!string.Equals(refreshedPath, row.LocalPath, StringComparison.Ordinal))
         {
             row.LocalPath = refreshedPath;

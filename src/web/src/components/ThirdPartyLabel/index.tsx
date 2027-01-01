@@ -3,6 +3,8 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 
+import { pluginForSlot } from "@/components/PluginHost/contributions";
+import { ProviderSlotKind, usePluginsStore } from "@/stores/plugins";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
 import { ThirdPartyId } from "@/sdk/constants";
 import { getEnumKey } from "@/i18n";
@@ -30,7 +32,14 @@ const ThirdPartyLabel: React.FC<ThirdPartyLabelProps> = ({
   className,
 }) => {
   const { t } = useTranslation();
-  const name = t<string>(getEnumKey("ThirdPartyId", ThirdPartyId[thirdPartyId]));
+  const plugin = usePluginsStore((s) =>
+    pluginForSlot(ProviderSlotKind.ThirdParty, thirdPartyId, s.descriptors),
+  );
+  const name =
+    plugin?.effectiveDisplayName ??
+    (ThirdPartyId[thirdPartyId]
+      ? t<string>(getEnumKey("ThirdPartyId", ThirdPartyId[thirdPartyId]))
+      : "");
 
   return (
     <span className={`inline-flex items-center gap-2 ${className ?? ""}`}>

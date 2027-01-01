@@ -43,7 +43,7 @@ public sealed partial class PostParserWorkflowService<TDbContext>
             PostParserPurchaseRules.CurrentActivityKind(run) != PostParserWorkflow.UnlockContent ? "notWaitingForPurchase" :
             ReadinessBusy(run) ? "operationBusy" : payload?.TaskId != row.Id || payload.Revision != row.Revision ? "snapshotChanged" :
             content == null ? "noPurchaseQuote" : null;
-        var purchaser = purchasers.FirstOrDefault(p => string.Equals(p.Source.ToString(), content?.SourceHint ?? payload?.SourceHint, StringComparison.OrdinalIgnoreCase));
+        var purchaser = purchasers.FirstOrDefault(p => p.IsAvailable && string.Equals(p.Source.ToString(), content?.SourceHint ?? payload?.SourceHint, StringComparison.OrdinalIgnoreCase));
         var accountHash = purchaser == null ? null : SharedContentPurchasePolicy.HashAccountKey(purchaser.AccountKey);
         var threshold = purchaseOptions.Value.AutoBuyThreshold;
         var reserve = purchaseOptions.Value.MinimumRemainingCoins;
@@ -116,7 +116,7 @@ public sealed partial class PostParserWorkflowService<TDbContext>
         var total = buyTargets.Sum(t => t.Price!.Value);
         if (total > 0 && (content.Balance == null || content.Balance - total < purchaseOptions.Value.MinimumRemainingCoins))
             return new(row.Id, "skipped", row.WorkflowRunId, Reason: "insufficientBalance");
-        var purchaser = purchasers.FirstOrDefault(p => string.Equals(p.Source.ToString(), content.SourceHint, StringComparison.OrdinalIgnoreCase));
+        var purchaser = purchasers.FirstOrDefault(p => p.IsAvailable && string.Equals(p.Source.ToString(), content.SourceHint, StringComparison.OrdinalIgnoreCase));
         var receipt = new PostParserContentReviewReceipt {RequestId = requestId, RequestHash = requestHash,
             SourceRevision = row.Revision, WorkflowRunId = run!.Id, ContentFingerprint = view.ContentFingerprint!, Evidence = content,
             AccountKeyHash = purchaser == null ? "" : SharedContentPurchasePolicy.HashAccountKey(purchaser.AccountKey),

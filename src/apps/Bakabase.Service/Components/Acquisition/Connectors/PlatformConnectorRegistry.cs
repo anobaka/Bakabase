@@ -22,40 +22,29 @@ public class PlatformConnectorRegistry(
     IPluginHostService? pluginHost = null,
     IProviderSlotRegistry? slotRegistry = null) : IPlatformConnectorRegistry
 {
-    private static readonly ResourceSource[] BuiltinSources =
-    [
-        ResourceSource.DLsite,
-        ResourceSource.Steam,
-        ResourceSource.ExHentai,
-    ];
-
     public IReadOnlyCollection<ResourceSource> Sources
     {
         get
         {
-            if (pluginHost is not { IsInitialized: true } || slotRegistry == null)
-            {
-                return BuiltinSources;
-            }
+            // Keyed lookup metadata is enough during startup. Instantiating a
+            // connector here would also initialize its client and account state.
+            var keyed = serviceProvider.GetService<IServiceProviderIsKeyedService>();
+            bool Registered(ResourceSource source) =>
+                keyed?.IsKeyedService(typeof(IPlatformConnector), source) == true;
 
-            var set = new HashSet<ResourceSource>(
-                BuiltinSources.Where(s =>
-                    slotRegistry.ResolveBySlotId(ProviderSlotKind.ResourceSource, (int)s).IsActive));
+            if (pluginHost is not { IsInitialized: true } || slotRegistry == null)
+                return Enum.GetValues<ResourceSource>().Where(Registered).ToArray();
+
+            var sources = new List<ResourceSource>();
             foreach (var slot in slotRegistry.GetAllSlots(ProviderSlotKind.ResourceSource))
             {
-                if (string.IsNullOrEmpty(slot.PluginId) || !slot.IsActive)
-                {
-                    continue;
-                }
-
-                var loaded = pluginHost.TryGetLoadedPlugin(slot.PluginId);
-                if (loaded is { State: PluginLoadState.Loaded, Platform: not null })
-                {
-                    set.Add((ResourceSource)slot.SlotId);
-                }
+                if (!slot.IsActive || string.IsNullOrEmpty(slot.PluginId)) continue;
+                var source = (ResourceSource)slot.SlotId;
+                if (Registered(source) ||
+                    pluginHost.TryGetLoadedPlugin(slot.PluginId) is {State: PluginLoadState.Loaded, Platform: not null})
+                    sources.Add(source);
             }
-
-            return set.ToList();
+            return sources;
         }
     }
 

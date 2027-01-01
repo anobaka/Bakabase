@@ -1,6 +1,7 @@
 using Bakabase.InsideWorld.Business.Components.Downloader.Components;
 using Bakabase.InsideWorld.Business.Components.Downloader.Components.Downloaders.ExHentai;
 using Bakabase.InsideWorld.Models.Constants;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Bakabase.Tests;
 
@@ -15,6 +16,24 @@ namespace Bakabase.Tests;
 [TestClass]
 public sealed class DownloadTargetResolutionTests
 {
+    private static DownloadTargetResolver CreateResolver(bool installed = true)
+    {
+        var services = new ServiceCollection();
+        if (installed) SiteDownloaders.Register(services);
+        using var provider = services.BuildServiceProvider();
+        var factory = new DownloaderFactory(null!, provider, registrations: provider.GetServices<PluginDownloaderRegistration>());
+        return new DownloadTargetResolver(provider.GetServices<IDownloadTargetMatcher>(), factory);
+    }
+
+    private readonly DownloadTargetResolver _resolver = CreateResolver();
+
+    [TestMethod]
+    public void MissingPackageDoesNotClaimLinksEvenWhenAssemblyWasLoadedByAnotherHost()
+    {
+        Assert.IsFalse(CreateResolver(installed: false).TryResolve("https://exhentai.org/g/1234567/abcdef0123", out _));
+        Assert.IsFalse(_resolver.TryResolve("ftp://exhentai.org/g/1234567/abcdef0123", out _));
+    }
+
     [TestMethod]
     public void AGalleryLinkIsOneWork()
     {
@@ -24,7 +43,7 @@ public sealed class DownloadTargetResolutionTests
                      "https://e-hentai.org/g/1234567/abcdef0123/",
                  })
         {
-            Assert.IsTrue(DownloadTargetResolver.TryResolve(url, out var target), url);
+            Assert.IsTrue(_resolver.TryResolve(url, out var target), url);
             Assert.AreEqual(ThirdPartyId.ExHentai, target!.ThirdPartyId);
             Assert.AreEqual((int) ExHentaiDownloadTaskType.SingleWork, target.TaskType);
             Assert.AreEqual(url, target.Key,
@@ -41,7 +60,7 @@ public sealed class DownloadTargetResolutionTests
     {
         const string url = "https://exhentai.org/?f_search=some+artist";
 
-        Assert.IsTrue(DownloadTargetResolver.TryResolve(url, out var target));
+        Assert.IsTrue(_resolver.TryResolve(url, out var target));
         Assert.AreEqual((int) ExHentaiDownloadTaskType.List, target!.TaskType);
         Assert.AreEqual(url, target.Key);
     }
@@ -62,16 +81,16 @@ public sealed class DownloadTargetResolutionTests
                      "https://store.steampowered.com/app/440",
                  })
         {
-            Assert.IsFalse(DownloadTargetResolver.TryResolve(url, out _), url);
+            Assert.IsFalse(_resolver.TryResolve(url, out _), url);
         }
     }
 
     [TestMethod]
     public void SomethingThatIsNotALinkIsNotALink()
     {
-        Assert.IsFalse(DownloadTargetResolver.TryResolve(null, out _));
-        Assert.IsFalse(DownloadTargetResolver.TryResolve("   ", out _));
-        Assert.IsFalse(DownloadTargetResolver.TryResolve("RJ01234567", out _),
+        Assert.IsFalse(_resolver.TryResolve(null, out _));
+        Assert.IsFalse(_resolver.TryResolve("   ", out _));
+        Assert.IsFalse(_resolver.TryResolve("RJ01234567", out _),
             "a work id names a work, not a way of getting it");
     }
 
@@ -82,11 +101,11 @@ public sealed class DownloadTargetResolutionTests
     [TestMethod]
     public void ALookalikeHostIsNotTheSite()
     {
-        Assert.IsFalse(DownloadTargetResolver.TryResolve("https://exhentai.org.example.com/?f_search=x",
+        Assert.IsFalse(_resolver.TryResolve("https://exhentai.org.example.com/?f_search=x",
             out _));
 
         Assert.IsFalse(
-            DownloadTargetResolver.TryResolve(
+            _resolver.TryResolve(
                 "https://example.com/redirect?u=https://exhentai.org/g/1234567/abcdef0123", out _),
             "a link that merely quotes a gallery address is not that gallery");
     }

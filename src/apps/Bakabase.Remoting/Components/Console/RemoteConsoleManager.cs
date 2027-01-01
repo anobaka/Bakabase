@@ -489,7 +489,8 @@ public sealed class RemoteConsoleManager : ManagedServerManager, IMainViewSwitch
         _options.Connector,
         _services.GetService<IDevicePlaybackPreferencesStore>(),
         _services.GetService<IServiceProviderIsService>()?.IsService(typeof(ISourceResourceProfilePlaybackService)) == true
-            ? _services.GetRequiredService<IServiceScopeFactory>() : null);
+            ? _services.GetRequiredService<IServiceScopeFactory>() : null,
+        _services.GetService<Bakabase.Modules.ThirdParty.Abstractions.Http.Cookie.ActiveCookieCaptureFlows>());
 
     /// <summary>This app's own server's ports, as it reports them.</summary>
     private IEnumerable<int> ServicePorts()

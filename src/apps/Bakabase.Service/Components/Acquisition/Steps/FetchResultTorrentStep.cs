@@ -26,7 +26,7 @@ public sealed class FetchResultTorrentStep : IAcquisitionStep
     public async Task<AcquisitionStepOutcome> ExecuteAsync(AcquisitionStepContext ctx,
         AcquisitionWorkItem item, CancellationToken ct)
     {
-        item.Variables.TryGetValue(FetchExHentaiStep.ResultKindVariable, out var kind);
+        item.Variables.TryGetValue(Bakabase.Service.Components.Acquisition.Downloads.IPlatformDownloadTracker.ResultKind, out var kind);
         if (kind == nameof(DownloadResultKind.LocalFiles))
             return new AcquisitionStepOutcome.Skip("The platform already downloaded the resource files.", item);
         if (kind == nameof(DownloadResultKind.TorrentMetadata))

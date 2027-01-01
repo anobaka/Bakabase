@@ -23,6 +23,7 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
     };
 
     private readonly PluginDirectoryLayout _layout;
+    private readonly PackageIntegrationCatalog? _integrations;
     private readonly IProviderSlotRegistry _slots;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly PluginPackageInstaller _installer;
@@ -49,9 +50,11 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         ILoggerFactory loggerFactory,
         IEnumerable<BuiltInPluginDescriptor>? builtInPlugins = null,
         IServiceProvider? serviceProvider = null,
-        PluginHostToolsOptions? toolsOptions = null)
+        PluginHostToolsOptions? toolsOptions = null,
+        PackageIntegrationCatalog? integrations = null)
     {
         _layout = layout;
+        _integrations = integrations;
         _slots = slots;
         _httpClientFactory = httpClientFactory;
         _loggerFactory = loggerFactory;
@@ -82,8 +85,9 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
             }
 
             _layout.EnsureDirectories();
-            _state = await LoadLocalStateAsync(ct);
-            await _installer.ReconcileStagedOperationsAsync(_state, ct);
+            _state = _integrations?.StateError == null ? await LoadLocalStateAsync(ct) : new PluginHostLocalState();
+            if (_integrations?.StateError is { } stateError) _logger.LogError("{Error}", stateError);
+            if (_integrations == null) await _installer.ReconcileStagedOperationsAsync(_state, ct);
             await _slots.InitializeAsync(ct);
 
             _installed.Clear();
@@ -171,6 +175,13 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
                     continue;
                 }
 
+                if (Path.GetFileName(dir) != identity.Id) continue;
+                if (_integrations?.StateError != null)
+                {
+                    _installed[identity.Id] = new LoadedPluginInstance(manifest, identity, dir, PluginLoadState.Failed,
+                        PluginCapabilityFlags.None, ErrorMessage: _integrations.StateError);
+                    continue;
+                }
                 if (_builtInIds.Contains(identity.Id))
                 {
                     _logger.LogWarning(
@@ -205,7 +216,15 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
                 }
 
                 var tools = CreateHostTools(identity.Id);
-                var loaded = PluginLoader.LoadInstalledPlugin(manifest, identity, dir, dataDir, _loggerFactory, tools);
+                var registrationError = _integrations?.Error(identity.Id);
+                if (manifest.IntegrationFile != null && _integrations?.Context(identity.Id) == null)
+                    registrationError ??= "The required integration is unavailable. Reinstall this package and restart.";
+                if (manifest.EntryFile.Equals("Bakabase.Plugins.External.dll", StringComparison.OrdinalIgnoreCase))
+                    registrationError = "This preview package is obsolete. Install the single-site package and restart.";
+                var loaded = registrationError is { } error
+                    ? new LoadedPluginInstance(manifest, identity, dir, PluginLoadState.Failed, PluginCapabilityFlags.None, ErrorMessage: error)
+                    : PluginLoader.LoadInstalledPlugin(manifest, identity, dir, dataDir, _loggerFactory, tools,
+                        _integrations?.Context(identity.Id));
                 _installed[identity.Id] = loaded;
                 await _slots.EnsurePluginSlotsAsync(manifest, loaded.Capabilities, isBuiltIn: false, ct);
                 if (loaded.State == PluginLoadState.Loaded)
@@ -264,6 +283,7 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
             list.Add(new PluginUiDescriptor
             {
                 Id = id,
+                Ui = instance.IsBuiltIn ? null : ReadUi(instance.InstallDirectory),
                 Publisher = instance.Identity.Publisher,
                 Name = localizedName,
                 EffectiveDisplayName = disambiguatedNames.GetValueOrDefault(id, localizedName),
@@ -292,8 +312,27 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         return list;
     }
 
+    private JsonElement? ReadUi(string directory)
+    {
+        try
+        {
+            var path = PluginLoader.ResolveContainedFile(directory, "ui.json");
+            if (path == null || !File.Exists(path)) return null;
+            using var stream = File.OpenRead(path);
+            if (stream.Length > 256 * 1024) return null;
+            using var doc = JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 32 });
+            return doc.RootElement.ValueKind == JsonValueKind.Object ? doc.RootElement.Clone() : null;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(e, "Ignoring invalid plugin UI metadata");
+            return null;
+        }
+    }
+
     public LoadedPluginInstance? TryGetLoadedPlugin(string pluginId) =>
-        string.IsNullOrWhiteSpace(pluginId) ? null : _installed.GetValueOrDefault(pluginId.Trim());
+        string.IsNullOrWhiteSpace(pluginId) || _state.DisabledPlugins.Contains(pluginId.Trim()) ||
+        _stagedUninstalls.Contains(pluginId.Trim()) ? null : _installed.GetValueOrDefault(pluginId.Trim());
 
     public (Stream Stream, string ContentType)? OpenPluginIcon(string pluginId)
     {
@@ -496,7 +535,7 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
 
         if (!_installed.TryGetValue(identity.Id, out var instance) ||
             instance.State != PluginLoadState.Loaded ||
-            _state.DisabledPlugins.Contains(identity.Id))
+            (_state.DisabledPlugins.Contains(identity.Id) || _stagedUninstalls.Contains(identity.Id)))
         {
             throw new InvalidOperationException($"Plugin '{identity.Id}' is not loaded or is currently disabled.");
         }

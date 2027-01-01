@@ -8,20 +8,18 @@ using System.Threading;
 using System.Threading.Tasks;
 using Bakabase.InsideWorld.Business.Components.Dependency.Abstractions;
 using Bakabase.InsideWorld.Business.Components.Dependency.Abstractions.Models.Constants;
-using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
 using Bakabase.Modules.Downloader.Cloud;
 using Bakabase.Modules.Workflow.Artifacts;
 using Bakabase.Service.Components.CloudDownloads.Baidu;
 using Bakabase.Service.Components.CloudDownloads.Rclone;
 using Bakabase.Service.Components.CloudDownloads.PikPakCli;
-using Bootstrap.Components.Configuration.Abstractions;
 
 namespace Bakabase.Service.Components.DownloadIntents;
 
 /// <summary>Reviewed resolvers normalize locators; method descriptors describe local prerequisites.</summary>
 public sealed class DownloadMethodRegistry(IEnumerable<ICloudDownloadProvider> providers,
     IEnumerable<IDependentComponentService> dependencies, BaiduPcsAccountStore accounts,
-    IBOptions<ExHentaiOptions> exHentai, DownloadSourceResolver? resolver = null, RcloneAccountStore? rcloneAccounts = null,
+    IServiceProvider? services, DownloadSourceResolver? resolver = null, RcloneAccountStore? rcloneAccounts = null,
     PikPakCliAccountService? pikpakAccounts = null,
     IEnumerable<ICloudDownloadAccountResolver>? accountResolvers = null)
 {
@@ -30,13 +28,13 @@ public sealed class DownloadMethodRegistry(IEnumerable<ICloudDownloadProvider> p
     private readonly Dictionary<string, ICloudDownloadAccountResolver> _accountResolvers =
         (accountResolvers ?? []).ToDictionary(a => a.AccountProvider, StringComparer.Ordinal);
 
-    private readonly DownloadSourceResolver _resolver = resolver ?? new([]);
+    internal DownloadSourceResolver Resolver { get; } = resolver ?? new([]);
 
     public Task<CloudSource> ResolveAsync(DownloadCandidate candidate, CancellationToken ct) =>
-        _resolver.ResolveAsync(candidate, ct);
+        Resolver.ResolveAsync(candidate, ct);
 
     public Task<CloudSource> ResolveAsync(CloudSource source, CancellationToken ct) =>
-        _resolver.ResolveAsync(source, ct);
+        Resolver.ResolveAsync(source, ct);
 
     public static string ReadinessKey(CloudSource source) =>
         string.Join(":", source.ProviderId, source.MethodId, source.AccountId, source.AccountVersion,
@@ -49,6 +47,7 @@ public sealed class DownloadMethodRegistry(IEnumerable<ICloudDownloadProvider> p
 
     public async Task<IReadOnlyList<DownloadMethodView>> DescribeAllAsync(CloudSource source, string? accountId, CancellationToken ct)
     {
+        if (Resolver.SiteFor(source) != null) return [await DescribeAsync(source, accountId, ct)];
         var descriptors = DownloadMethodCatalog.FindAll(source);
         if (descriptors.Count == 0) return [await DescribeAsync(source, accountId, ct)];
         var result = new List<DownloadMethodView>();
@@ -60,7 +59,7 @@ public sealed class DownloadMethodRegistry(IEnumerable<ICloudDownloadProvider> p
     /// <summary>Resolve a local account reference and freeze its generation before any artifact reuse or execution.</summary>
     public async Task<CloudSource> BindAccountAsync(CloudSource source, string? fallbackAccount, CancellationToken ct)
     {
-        var descriptor = DownloadMethodCatalog.Select(source) ?? throw new ArgumentException("Choose a supported download method.");
+        var descriptor = Resolver.Select(source) ?? throw new ArgumentException("Choose a supported download method.");
         var selected = source with {MethodId = descriptor.Id, MethodScope = descriptor.ArtifactScope};
         if (descriptor.AccountProvider == null) return selected with {AccountId = null, AccountVersion = null};
         var requested = source.AccountId ?? fallbackAccount;
@@ -80,7 +79,7 @@ public sealed class DownloadMethodRegistry(IEnumerable<ICloudDownloadProvider> p
                 throw new InvalidOperationException("PIKPAK_ACCOUNT_CHANGED");
             return selected with {AccountId = account.AccountId, AccountVersion = account.AccountVersion};
         }
-        if (descriptor.AccountProvider == "exHentai") return selected;
+        if (Resolver.SiteFor(selected) != null) return selected;
         if (descriptor.EngineId != "rclone") throw new InvalidOperationException("CLOUD_ACCOUNT_REQUIRED");
         var store = rcloneAccounts ?? throw new InvalidOperationException("The rclone account service is not registered.");
         try
@@ -108,7 +107,7 @@ public sealed class DownloadMethodRegistry(IEnumerable<ICloudDownloadProvider> p
     public async Task<DownloadMethodView> DescribeAsync(CloudSource source, string? accountId, CancellationToken ct)
     {
         var requirements = new List<DownloadRequirement>();
-        var descriptor = DownloadMethodCatalog.Select(source);
+        var descriptor = Resolver.Select(source);
         accountId = source.AccountId ?? accountId;
         var dependencyIds = descriptor?.DependencyIds ?? [];
         var sourceIssue = SourceSupportIssue(source, descriptor);
@@ -162,11 +161,17 @@ public sealed class DownloadMethodRegistry(IEnumerable<ICloudDownloadProvider> p
             catch (Exception error) when (error is not OperationCanceledException)
             { requirements.Add(new("BAIDU_ACCOUNT_UNAVAILABLE", "account", error.Message, AccountProvider: "baidu", Actions: ["manageAccount", "checkAgain"])); }
         }
-        if (descriptor?.AccountProvider == "exHentai" && string.IsNullOrWhiteSpace(exHentai.Value.Cookie))
-            requirements.Add(new("SITE_ACCOUNT_REQUIRED", "account", "Configure the ExHentai account in third-party settings.", AccountProvider: "exHentai", Actions: ["configure", "checkAgain"]));
-        if (descriptor?.AccountProvider is { } configuredProvider &&
+        var site = Resolver.SiteFor(source);
+        if (site != null)
+        {
+            if (services == null)
+                requirements.Add(new("ADAPTER_NOT_READY", "configuration", "This site adapter is not available."));
+            else if (site.CheckAccount(services) is { } issue)
+                requirements.Add(issue);
+        }
+        else if (descriptor?.AccountProvider is { } configuredProvider &&
             (_accountResolvers.ContainsKey(configuredProvider) ||
-             configuredProvider is not ("baidu" or "pikpakCli" or "exHentai") && descriptor.EngineId != "rclone"))
+             configuredProvider is not ("baidu" or "pikpakCli") && descriptor.EngineId != "rclone"))
         {
             try { _ = await BindAccountAsync(source, accountId, ct); }
             catch (Exception error) when (error is not OperationCanceledException)
@@ -203,7 +208,7 @@ public sealed class DownloadMethodRegistry(IEnumerable<ICloudDownloadProvider> p
             {requirements.Add(new("ADAPTER_NOT_READY", "configuration", error.Message, Actions: ["checkAgain"]));}
         }
         // A descriptor without a registered implementation is not an executable method.
-        if (supported && descriptor?.Transport == "site" && descriptor.Id != "site.exHentai" &&
+        if (supported && descriptor?.Transport == "site" && site == null &&
             provider == null)
             requirements.Add(new("ADAPTER_NOT_READY", "configuration", "This source adapter is not registered on the server.", Actions: ["configure"]));
         return new(descriptor?.Id ?? "manual", descriptor?.DisplayName ?? "Manual download", source.ProviderId,

@@ -1,15 +1,11 @@
 import type { components } from "@/sdk/BApi2";
 import type { IconType } from "react-icons";
+import type { PluginUiDescriptor } from "@/stores/plugins";
 
 import { AiOutlineSearch, AiOutlineStar, AiOutlineUnorderedList } from "react-icons/ai";
 import { FaImages, FaRankingStar } from "react-icons/fa6";
 
-import {
-  BilibiliDownloadTaskType,
-  ExHentaiDownloadTaskType,
-  PixivDownloadTaskType,
-  ThirdPartyId,
-} from "@/sdk/constants";
+import { sitePresentation } from "@/components/PluginHost/contributions";
 
 type Form =
   components["schemas"]["Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Models.Input.DownloadTaskAddInputModel"];
@@ -21,24 +17,24 @@ export type ThirdPartyFormComponentProps<TEnumType> = {
   isReadOnly?: boolean;
 };
 
-export const DownloadTaskTypeIconMap: Record<number, Record<number, IconType>> = {
-  [ThirdPartyId.Bilibili]: {
-    [BilibiliDownloadTaskType.Favorites]: AiOutlineStar,
-  },
-  [ThirdPartyId.ExHentai]: {
-    [ExHentaiDownloadTaskType.List]: AiOutlineUnorderedList,
-    [ExHentaiDownloadTaskType.Watched]: AiOutlineStar,
-    [ExHentaiDownloadTaskType.SingleWork]: FaImages,
-  },
-  [ThirdPartyId.Pixiv]: {
-    [PixivDownloadTaskType.Following]: AiOutlineStar,
-    [PixivDownloadTaskType.Ranking]: FaRankingStar,
-    [PixivDownloadTaskType.Search]: AiOutlineSearch,
-  },
+const taskIcons: Record<string, IconType> = {
+  star: AiOutlineStar,
+  images: FaImages,
+  list: AiOutlineUnorderedList,
+  ranking: FaRankingStar,
+  search: AiOutlineSearch,
 };
 
+export function downloadTaskIcon(site: number, task: number, descriptors: PluginUiDescriptor[]) {
+  const icon = sitePresentation(site, descriptors).tasks?.[task]?.icon;
+
+  return icon && Object.prototype.hasOwnProperty.call(taskIcons, icon)
+    ? taskIcons[icon]
+    : undefined;
+}
+
 export enum DownloadTaskFieldType {
-  BilibiliFavorites = 1,
+  Favorites = 1,
   PageRange = 2,
   FfMpegRequired = 3,
   // 4 was LuxRequired (lux was removed); do not reuse.
@@ -59,204 +55,29 @@ export type DownloadTaskField = {
   defaultValue?: string;
 };
 
-export const DownloadTaskFieldMap: {
-  [key in ThirdPartyId]?: Record<number, DownloadTaskField[]>;
-} = {
-  [ThirdPartyId.Bilibili]: {
-    [BilibiliDownloadTaskType.Favorites]: [
-      {
-        type: DownloadTaskFieldType.FfMpegRequired,
-      },
-      {
-        type: DownloadTaskFieldType.BilibiliFavorites,
-      },
-      {
-        type: DownloadTaskFieldType.DownloadPath,
-      },
-      {
-        type: DownloadTaskFieldType.CheckInterval,
-      },
-      {
-        type: DownloadTaskFieldType.PageRange,
-      },
-      {
-        type: DownloadTaskFieldType.Checkpoint,
-      },
-      {
-        type: DownloadTaskFieldType.AutoRetry,
-      },
-      {
-        type: DownloadTaskFieldType.AllowDuplicate,
-      },
-    ],
-  },
-  [ThirdPartyId.ExHentai]: {
-    [ExHentaiDownloadTaskType.List]: [
-      {
-        type: DownloadTaskFieldType.Keys,
-        placeholder: `https://exhentai.org/g/xxxxx/xxxxx/
-https://exhentai.org/g/xxxxx/xxxxx/
-...`,
-        label: "Urls",
-      },
-      {
-        type: DownloadTaskFieldType.DownloadPath,
-      },
-      {
-        type: DownloadTaskFieldType.CheckInterval,
-      },
-      {
-        type: DownloadTaskFieldType.PageRange,
-      },
-      {
-        type: DownloadTaskFieldType.DownloadMode,
-      },
-      {
-        type: DownloadTaskFieldType.Checkpoint,
-      },
-      {
-        type: DownloadTaskFieldType.AutoRetry,
-      },
-      {
-        type: DownloadTaskFieldType.AllowDuplicate,
-      },
-    ],
-    [ExHentaiDownloadTaskType.Watched]: [
-      {
-        type: DownloadTaskFieldType.Key,
-        defaultValue: "https://exhentai.org/watched",
-        label: "Watch url",
-      },
-      {
-        type: DownloadTaskFieldType.DownloadPath,
-      },
-      {
-        type: DownloadTaskFieldType.CheckInterval,
-      },
-      {
-        type: DownloadTaskFieldType.PageRange,
-      },
-      {
-        type: DownloadTaskFieldType.DownloadMode,
-      },
-      {
-        type: DownloadTaskFieldType.Checkpoint,
-      },
-      {
-        type: DownloadTaskFieldType.AutoRetry,
-      },
-      {
-        type: DownloadTaskFieldType.AllowDuplicate,
-      },
-    ],
-    [ExHentaiDownloadTaskType.SingleWork]: [
-      {
-        type: DownloadTaskFieldType.Keys,
-        placeholder: `https://exhentai.org/g/xxxxx/xxxxx/`,
-        label: "Url",
-      },
-      {
-        type: DownloadTaskFieldType.DownloadPath,
-      },
-      {
-        type: DownloadTaskFieldType.CheckInterval,
-      },
-      {
-        type: DownloadTaskFieldType.PageRange,
-      },
-      {
-        type: DownloadTaskFieldType.DownloadMode,
-      },
-      {
-        type: DownloadTaskFieldType.Checkpoint,
-      },
-      {
-        type: DownloadTaskFieldType.AutoRetry,
-      },
-      {
-        type: DownloadTaskFieldType.AllowDuplicate,
-      },
-    ],
-  },
-  [ThirdPartyId.Pixiv]: {
-    [PixivDownloadTaskType.Following]: [
-      {
-        type: DownloadTaskFieldType.Keys,
-        label: "Urls",
-        placeholder: `https://www.pixiv.net/bookmark_new_illust.php
-https://www.pixiv.net/bookmark_new_illust_r18.php
-https://www.pixiv.net/bookmark_new_illust_r18.php?p=3`,
-      },
-      {
-        type: DownloadTaskFieldType.DownloadPath,
-      },
-      {
-        type: DownloadTaskFieldType.CheckInterval,
-      },
-      {
-        type: DownloadTaskFieldType.PageRange,
-      },
-      {
-        type: DownloadTaskFieldType.Checkpoint,
-      },
-      {
-        type: DownloadTaskFieldType.AutoRetry,
-      },
-      {
-        type: DownloadTaskFieldType.AllowDuplicate,
-      },
-    ],
-    [PixivDownloadTaskType.Ranking]: [
-      {
-        type: DownloadTaskFieldType.Keys,
-        label: "Urls",
-        placeholder: `https://www.pixiv.net/ranking.php
-https://www.pixiv.net/ranking.php?mode=daily_r18`,
-      },
-      {
-        type: DownloadTaskFieldType.DownloadPath,
-      },
-      {
-        type: DownloadTaskFieldType.CheckInterval,
-      },
-      {
-        type: DownloadTaskFieldType.Checkpoint,
-      },
-      {
-        type: DownloadTaskFieldType.AutoRetry,
-      },
-      {
-        type: DownloadTaskFieldType.AllowDuplicate,
-      },
-    ],
-    [PixivDownloadTaskType.Search]: [
-      {
-        type: DownloadTaskFieldType.Keys,
-        label: "Urls",
-        placeholder: `https://www.pixiv.net/tags/azurlane
-https://www.pixiv.net/tags/azurlane/top
-https://www.pixiv.net/tags/azurlane/illustrations
-https://www.pixiv.net/tags/azurlane/manga
-https://www.pixiv.net/tags/azurlane/artworks?order=popular_male_d&mode=safe`,
-      },
-      {
-        type: DownloadTaskFieldType.DownloadPath,
-      },
-      {
-        type: DownloadTaskFieldType.CheckInterval,
-      },
-      {
-        type: DownloadTaskFieldType.PageRange,
-      },
-      {
-        type: DownloadTaskFieldType.Checkpoint,
-      },
-      {
-        type: DownloadTaskFieldType.AutoRetry,
-      },
-      {
-        type: DownloadTaskFieldType.AllowDuplicate,
-      },
-    ],
-  },
-};
+/** Task IDs are server identifiers. A package can add fields without changing the host's enum. */
+export function downloadTaskFields(
+  site: number,
+  type: number,
+  descriptors: PluginUiDescriptor[],
+): DownloadTaskField[] {
+  const ui = sitePresentation(site, descriptors);
+  const definition = ui.tasks?.[type];
+  const input = definition?.input;
+  const F = DownloadTaskFieldType;
+  const form: DownloadTaskField[] = [];
+
+  if (definition?.ffmpeg) form.push({ type: F.FfMpegRequired });
+  if (input !== "none")
+    form.push({
+      type: input === "favorites" ? F.Favorites : input === "key" ? F.Key : F.Keys,
+      label: definition?.label ?? "Urls",
+      placeholder: definition?.placeholder,
+      defaultValue: definition?.defaultValue,
+    });
+  form.push({ type: F.DownloadPath }, { type: F.CheckInterval }, { type: F.PageRange });
+  if (ui.torrent) form.push({ type: F.DownloadMode });
+  form.push({ type: F.Checkpoint }, { type: F.AutoRetry }, { type: F.AllowDuplicate });
+
+  return form;
+}

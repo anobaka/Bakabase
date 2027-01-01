@@ -2634,38 +2634,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/av/sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetAvSources"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/av/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["TestAvSources"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/background-task/{id}/run": {
         parameters: {
             query?: never;
@@ -2837,22 +2805,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["DeleteBaiduPcsAccount"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bilibili/favorites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetBiliBiliFavorites"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4954,214 +4906,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/dlsite-work": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetAllDLsiteWorks"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dlsite-work/{workId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetDLsiteWorkByWorkId"];
-        put?: never;
-        post?: never;
-        delete: operations["DeleteDLsiteWork"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dlsite-work/sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SyncDLsiteWorks"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dlsite-work/{workId}/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["DownloadDLsiteWork"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dlsite-work/{workId}/drm-key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetDLsiteWorkDrmKey"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dlsite-work/{workId}/launch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["LaunchDLsiteWork"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dlsite-work/{workId}/launch-target": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetDLsiteWorkLaunchTarget"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dlsite-work/{workId}/playable-files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetDLsiteWorkPlayableFiles"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dlsite-work/scan-folders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ScanDLsiteFolders"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dlsite-work/{workId}/extract": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ExtractDLsiteWork"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dlsite-work/{workId}/local-files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["DeleteDLsiteWorkLocalFiles"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dlsite-work/{workId}/hidden": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["SetDLsiteWorkHidden"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dlsite-work/{workId}/use-locale-emulator": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["SetDLsiteWorkUseLocaleEmulator"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/download-center/tasks": {
         parameters: {
             query?: never;
@@ -5892,86 +5636,6 @@ export interface paths {
         get: operations["GetAllEnhancerDescriptors"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/exhentai-gallery": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetAllExHentaiGalleries"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/exhentai-gallery/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["DeleteExHentaiGallery"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/exhentai-gallery/{galleryId}/{galleryToken}/local-files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["DeleteExHentaiGalleryLocalFiles"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/exhentai-gallery/{galleryId}/{galleryToken}/hidden": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["SetExHentaiGalleryHidden"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/exhentai-gallery/sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["SyncExHentaiGalleries"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14377,53 +14041,6 @@ export interface components {
             /** Format: date-time */
             enableAfter?: string;
         };
-        "Bakabase.Abstractions.Models.Db.DLsiteWorkDbModel": {
-            /** Format: int32 */
-            id: number;
-            workId: string;
-            title?: string;
-            circle?: string;
-            workType?: string;
-            coverUrl?: string;
-            drmKey?: string;
-            account?: string;
-            /** Format: date-time */
-            salesDate?: string;
-            /** Format: date-time */
-            purchasedAt?: string;
-            isPurchased: boolean;
-            isDownloaded: boolean;
-            localPath?: string;
-            /** Format: int32 */
-            resourceId?: number;
-            isHidden: boolean;
-            useLocaleEmulator: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        "Bakabase.Abstractions.Models.Db.ExHentaiGalleryDbModel": {
-            /** Format: int32 */
-            id: number;
-            /** Format: int64 */
-            galleryId: number;
-            galleryToken: string;
-            title?: string;
-            titleJpn?: string;
-            category?: string;
-            coverUrl?: string;
-            isDownloaded: boolean;
-            localPath?: string;
-            /** Format: int32 */
-            resourceId?: number;
-            account?: string;
-            isHidden: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
         "Bakabase.Abstractions.Models.Db.PasswordDbModel": {
             text: string;
             /** Format: int32 */
@@ -14779,11 +14396,6 @@ export interface components {
             scope: number;
             readonly bizKey: string;
             bizValue?: unknown;
-        };
-        "Bakabase.Abstractions.Models.Domain.DLsiteWorkLaunchTarget": {
-            file: string;
-            isExecutable: boolean;
-            useLocaleEmulator: boolean;
         };
         "Bakabase.Abstractions.Models.Domain.EnhancerFullOptions": {
             /** Format: int32 */
@@ -20451,6 +20063,7 @@ export interface components {
             targetSchema?: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginFormSchema"];
         };
         "Bakabase.Modules.PluginHost.Abstractions.Models.PluginUiDescriptor": {
+            ui?: unknown;
             id: string;
             publisher: string;
             name: string;
@@ -21077,13 +20690,6 @@ export interface components {
             id: string;
             label: string;
         };
-        "Bakabase.Modules.ThirdParty.ThirdParties.Bilibili.Models.Favorites": {
-            /** Format: int64 */
-            id: number;
-            title: string;
-            /** Format: int32 */
-            mediaCount: number;
-        };
         "Bakabase.Modules.Workflow.Abstractions.Components.WorkflowCapabilityRuntime": {
             id: string;
             displayName: string;
@@ -21521,6 +21127,8 @@ export interface components {
             kind: string;
             label: string;
             inputSchema?: components["schemas"]["Bakabase.Plugin.Abstractions.Schema.PluginFormSchema"];
+            /** Format: int32 */
+            taskType?: number;
         };
         "Bakabase.Plugin.Abstractions.PluginEnhancerTargetDescriptor": {
             key: string;
@@ -24438,11 +24046,6 @@ export interface components {
                 [key: string]: number;
             };
         };
-        "Bakabase.Service.Models.Input.AvSourceTestInputModel": {
-            number?: string;
-            sources?: string[];
-            language?: string;
-        };
         "Bakabase.Service.Models.Input.BindPropertyToMatchingProfilesInputModel": {
             pool: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PropertyPool"];
             /** Format: int32 */
@@ -24909,65 +24512,6 @@ export interface components {
             channelBehindInstalled: boolean;
             updateCheckUnavailable: boolean;
             manualUpdateOnly: boolean;
-        };
-        "Bakabase.Service.Models.View.AvSourceHttpInteractionViewModel": {
-            method: string;
-            url: string;
-            requestHeaders: {
-                [key: string]: string;
-            };
-            requestBody?: string;
-            requestContentType?: string;
-            /** Format: int32 */
-            responseStatusCode?: number;
-            responseReasonPhrase?: string;
-            responseHeaders?: {
-                [key: string]: string;
-            };
-            responseContentType?: string;
-            /** Format: int64 */
-            responseContentLength?: number;
-            error?: string;
-            /** Format: int64 */
-            durationMs: number;
-        };
-        "Bakabase.Service.Models.View.AvSourceInfoViewModel": {
-            id: string;
-            defaultBaseUrl?: string;
-            defaultCookie?: string;
-            resolvedBaseUrl?: string;
-            resolvedCookie?: string;
-            enabled: boolean;
-        };
-        "Bakabase.Service.Models.View.AvSourceTestDetailViewModel": {
-            number?: string;
-            title?: string;
-            originalTitle?: string;
-            actor?: string;
-            outline?: string;
-            tag?: string;
-            release?: string;
-            year?: string;
-            studio?: string;
-            publisher?: string;
-            series?: string;
-            runtime?: string;
-            director?: string;
-            source?: string;
-            coverUrl?: string;
-            posterUrl?: string;
-            website?: string;
-            mosaic?: string;
-            searchUrl?: string;
-        };
-        "Bakabase.Service.Models.View.AvSourceTestResultViewModel": {
-            source: string;
-            detail?: components["schemas"]["Bakabase.Service.Models.View.AvSourceTestDetailViewModel"];
-            error?: string;
-            skipped: boolean;
-            /** Format: int64 */
-            durationMs: number;
-            interactions?: components["schemas"]["Bakabase.Service.Models.View.AvSourceHttpInteractionViewModel"][];
         };
         "Bakabase.Service.Models.View.BulkModificationDiffViewModel": {
             /** Format: int32 */
@@ -26214,12 +25758,6 @@ export interface components {
             message?: string;
             data?: components["schemas"]["Bakabase.Modules.Subscription.Abstractions.Models.View.SubscriptionViewModel"][];
         };
-        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.ThirdParty.ThirdParties.Bilibili.Models.Favorites]": {
-            /** Format: int32 */
-            code: number;
-            message?: string;
-            data?: components["schemas"]["Bakabase.Modules.ThirdParty.ThirdParties.Bilibili.Models.Favorites"][];
-        };
         "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Workflow.Abstractions.Models.View.WorkflowActivityDescriptorViewModel]": {
             /** Format: int32 */
             code: number;
@@ -26297,18 +25835,6 @@ export interface components {
             code: number;
             message?: string;
             data?: components["schemas"]["Bakabase.Service.Controllers.ResourceHealthScoreRowViewModel"][];
-        };
-        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Service.Models.View.AvSourceInfoViewModel]": {
-            /** Format: int32 */
-            code: number;
-            message?: string;
-            data?: components["schemas"]["Bakabase.Service.Models.View.AvSourceInfoViewModel"][];
-        };
-        "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Service.Models.View.AvSourceTestResultViewModel]": {
-            /** Format: int32 */
-            code: number;
-            message?: string;
-            data?: components["schemas"]["Bakabase.Service.Models.View.AvSourceTestResultViewModel"][];
         };
         "Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Service.Models.View.BulkModificationViewModel]": {
             /** Format: int32 */
@@ -26465,30 +25991,6 @@ export interface components {
             code: number;
             message?: string;
             data?: string[];
-        };
-        "Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.Abstractions.Models.Db.DLsiteWorkDbModel]": {
-            /** Format: int32 */
-            code: number;
-            message?: string;
-            data?: components["schemas"]["Bakabase.Abstractions.Models.Db.DLsiteWorkDbModel"][];
-            /** Format: int32 */
-            totalCount: number;
-            /** Format: int32 */
-            pageIndex: number;
-            /** Format: int32 */
-            pageSize: number;
-        };
-        "Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.Abstractions.Models.Db.ExHentaiGalleryDbModel]": {
-            /** Format: int32 */
-            code: number;
-            message?: string;
-            data?: components["schemas"]["Bakabase.Abstractions.Models.Db.ExHentaiGalleryDbModel"][];
-            /** Format: int32 */
-            totalCount: number;
-            /** Format: int32 */
-            pageIndex: number;
-            /** Format: int32 */
-            pageSize: number;
         };
         "Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.Abstractions.Models.Db.PasswordDbModel]": {
             /** Format: int32 */
@@ -26676,12 +26178,6 @@ export interface components {
             message?: string;
             data?: components["schemas"]["Bakabase.Abstractions.Components.Telemetry.DesktopAnalyticsContext"];
         };
-        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.DLsiteWorkDbModel]": {
-            /** Format: int32 */
-            code: number;
-            message?: string;
-            data?: components["schemas"]["Bakabase.Abstractions.Models.Db.DLsiteWorkDbModel"];
-        };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.ResourceConsumptionProgressDbModel]": {
             /** Format: int32 */
             code: number;
@@ -26705,12 +26201,6 @@ export interface components {
             code: number;
             message?: string;
             data: components["schemas"]["Bakabase.Abstractions.Models.Domain.Constants.PathMarkTransferResult"];
-        };
-        "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.DLsiteWorkLaunchTarget]": {
-            /** Format: int32 */
-            code: number;
-            message?: string;
-            data?: components["schemas"]["Bakabase.Abstractions.Models.Domain.DLsiteWorkLaunchTarget"];
         };
         "Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.ExtensionGroup]": {
             /** Format: int32 */
@@ -33655,57 +33145,6 @@ export interface operations {
             };
         };
     };
-    GetAvSources: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Service.Models.View.AvSourceInfoViewModel]"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Service.Models.View.AvSourceInfoViewModel]"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Service.Models.View.AvSourceInfoViewModel]"];
-                };
-            };
-        };
-    };
-    TestAvSources: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json-patch+json": components["schemas"]["Bakabase.Service.Models.Input.AvSourceTestInputModel"];
-                "application/json": components["schemas"]["Bakabase.Service.Models.Input.AvSourceTestInputModel"];
-                "text/json": components["schemas"]["Bakabase.Service.Models.Input.AvSourceTestInputModel"];
-                "application/*+json": components["schemas"]["Bakabase.Service.Models.Input.AvSourceTestInputModel"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Service.Models.View.AvSourceTestResultViewModel]"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Service.Models.View.AvSourceTestResultViewModel]"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Service.Models.View.AvSourceTestResultViewModel]"];
-                };
-            };
-        };
-    };
     StartBackgroundTask: {
         parameters: {
             query?: never;
@@ -34048,28 +33487,6 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                };
-            };
-        };
-    };
-    GetBiliBiliFavorites: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.ThirdParty.ThirdParties.Bilibili.Models.Favorites]"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.ThirdParty.ThirdParties.Bilibili.Models.Favorites]"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.ThirdParty.ThirdParties.Bilibili.Models.Favorites]"];
                 };
             };
         };
@@ -38381,357 +37798,6 @@ export interface operations {
             };
         };
     };
-    GetAllDLsiteWorks: {
-        parameters: {
-            query?: {
-                keyword?: string;
-                showHidden?: boolean;
-                pageIndex?: number;
-                pageSize?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.Abstractions.Models.Db.DLsiteWorkDbModel]"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.Abstractions.Models.Db.DLsiteWorkDbModel]"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.Abstractions.Models.Db.DLsiteWorkDbModel]"];
-                };
-            };
-        };
-    };
-    GetDLsiteWorkByWorkId: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.DLsiteWorkDbModel]"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.DLsiteWorkDbModel]"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Db.DLsiteWorkDbModel]"];
-                };
-            };
-        };
-    };
-    DeleteDLsiteWork: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                };
-            };
-        };
-    };
-    SyncDLsiteWorks: {
-        parameters: {
-            query?: {
-                refetchMetadata?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                };
-            };
-        };
-    };
-    DownloadDLsiteWork: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.String]"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.String]"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.String]"];
-                };
-            };
-        };
-    };
-    GetDLsiteWorkDrmKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.String]"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.String]"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[System.String]"];
-                };
-            };
-        };
-    };
-    LaunchDLsiteWork: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                };
-            };
-        };
-    };
-    GetDLsiteWorkLaunchTarget: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.DLsiteWorkLaunchTarget]"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.DLsiteWorkLaunchTarget]"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SingletonResponse`1[Bakabase.Abstractions.Models.Domain.DLsiteWorkLaunchTarget]"];
-                };
-            };
-        };
-    };
-    GetDLsiteWorkPlayableFiles: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.String]"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.String]"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[System.String]"];
-                };
-            };
-        };
-    };
-    ScanDLsiteFolders: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                };
-            };
-        };
-    };
-    ExtractDLsiteWork: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                };
-            };
-        };
-    };
-    DeleteDLsiteWorkLocalFiles: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                };
-            };
-        };
-    };
-    SetDLsiteWorkHidden: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json-patch+json": boolean;
-                "application/json": boolean;
-                "text/json": boolean;
-                "application/*+json": boolean;
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                };
-            };
-        };
-    };
-    SetDLsiteWorkUseLocaleEmulator: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json-patch+json": boolean;
-                "application/json": boolean;
-                "text/json": boolean;
-                "application/*+json": boolean;
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                };
-            };
-        };
-    };
     GetDownloadCenterTasks: {
         parameters: {
             query?: never;
@@ -40220,137 +39286,6 @@ export interface operations {
                     "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Enhancer.Abstractions.Components.IEnhancerDescriptor]"];
                     "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Enhancer.Abstractions.Components.IEnhancerDescriptor]"];
                     "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.ListResponse`1[Bakabase.Modules.Enhancer.Abstractions.Components.IEnhancerDescriptor]"];
-                };
-            };
-        };
-    };
-    GetAllExHentaiGalleries: {
-        parameters: {
-            query?: {
-                keyword?: string;
-                pageIndex?: number;
-                pageSize?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.Abstractions.Models.Db.ExHentaiGalleryDbModel]"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.Abstractions.Models.Db.ExHentaiGalleryDbModel]"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.SearchResponse`1[Bakabase.Abstractions.Models.Db.ExHentaiGalleryDbModel]"];
-                };
-            };
-        };
-    };
-    DeleteExHentaiGallery: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                };
-            };
-        };
-    };
-    DeleteExHentaiGalleryLocalFiles: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                galleryId: number;
-                galleryToken: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                };
-            };
-        };
-    };
-    SetExHentaiGalleryHidden: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                galleryId: number;
-                galleryToken: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json-patch+json": boolean;
-                "application/json": boolean;
-                "text/json": boolean;
-                "application/*+json": boolean;
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                };
-            };
-        };
-    };
-    SyncExHentaiGalleries: {
-        parameters: {
-            query?: {
-                refetchMetadata?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "application/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
-                    "text/json": components["schemas"]["Bootstrap.Models.ResponseModels.BaseResponse"];
                 };
             };
         };

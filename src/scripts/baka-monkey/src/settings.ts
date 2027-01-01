@@ -17,8 +17,7 @@ export function onSettingsChange(fn: () => void): () => void {
 }
 
 // The overlay takes over the cover's own click target, so it stays off until the
-// user asks for it, and the choice is per site: someone may want it on exhentai
-// covers but not on soulplus post thumbnails.
+// user asks for it. Cover behavior can differ for each site.
 const coverOverlayKey = (siteKey: string) => `cover_overlay_enabled.${siteKey}`;
 
 export function isCoverOverlayEnabled(siteKey: string): boolean {

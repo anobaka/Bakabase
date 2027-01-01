@@ -8,6 +8,7 @@ using Bakabase.InsideWorld.Business;
 using Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain;
 using Bakabase.Modules.Workflow.Abstractions.Components;
 using Bakabase.Service.Components.PostSources;
+using Bakabase.Service.Components.DownloadIntents;
 using Bakabase.Service.Components.RemoteAccess;
 using Bootstrap.Models.ResponseModels;
 using Microsoft.AspNetCore.Mvc;
@@ -22,7 +23,7 @@ public sealed record DecodePostSourceImageInput([Range(0, int.MaxValue)] int Rev
 
 [ApiController]
 [Route("~/post-parser/task/{id:int}/source-images")]
-public sealed class PostSourceImagesController(BakabaseDbContext db, IHttpClientFactory http) : ControllerBase
+public sealed class PostSourceImagesController(BakabaseDbContext db, IHttpClientFactory http, DownloadSourceResolver? resolver = null) : ControllerBase
 {
     [HttpGet, RemoteAccessible]
     [SwaggerOperation(OperationId = "GetPostSourceImages")]
@@ -42,7 +43,7 @@ public sealed class PostSourceImagesController(BakabaseDbContext db, IHttpClient
         var image = list.Revision == input.Revision ? list.Images.FirstOrDefault(i => i.Id == input.ImageId) : null;
         if (image == null) return new SingletonResponse<PostImageDecodeResult>(PostImageDecodeResult.Empty("sourceChanged"));
         using var client = http.CreateClient(PostSourceQr.Client);
-        return new SingletonResponse<PostImageDecodeResult>(await PostSourceQr.ReadAsync(client, image, input.ImageData, ct));
+        return new SingletonResponse<PostImageDecodeResult>(await PostSourceQr.ReadAsync(client, image, input.ImageData, ct, resolver));
     }
 
     private async Task<SavedPostImageList?> Read(int id, CancellationToken ct, bool includeLinks = false)
@@ -52,7 +53,7 @@ public sealed class PostSourceImagesController(BakabaseDbContext db, IHttpClient
         if (row == null) return null;
         var content = row.ContentSnapshotJson == null ? null :
             JsonSerializer.Deserialize<PostContent>(row.ContentSnapshotJson, WorkflowJson.Options);
-        var links = includeLinks ? new SavedPostLinks() : null;
+        var links = includeLinks ? new SavedPostLinks(resolver) : null;
         var images = SavedPostImages.Read(content, links);
         return new(row.Revision, images, links?.Items ?? []);
     }

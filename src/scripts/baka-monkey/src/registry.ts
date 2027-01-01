@@ -1,6 +1,12 @@
 import type { SiteConfig } from './types';
 
-export interface BakabaseMonkeyRegistry {
+export interface SiteTools {
+  t: typeof import('./i18n').t;
+  findThumbnailBox: typeof import('./utils/cover').findThumbnailBox;
+  postDownload: (route: string, data: unknown) => Promise<void>;
+}
+
+export interface BakabaseMonkeyRegistry extends Partial<SiteTools> {
   readonly version: number;
   registerSite: (config: SiteConfig) => () => void;
   getSites: () => SiteConfig[];
@@ -8,9 +14,11 @@ export interface BakabaseMonkeyRegistry {
 }
 
 const sites = new Map<string, SiteConfig>();
+let snapshot: SiteConfig[] = [];
 const listeners = new Set<() => void>();
 
 function notify() {
+  snapshot = [...sites.values()];
   for (const listener of listeners) {
     try {
       listener();
@@ -25,10 +33,11 @@ export function registerSiteConfig(config: SiteConfig): () => void {
     throw new Error('SiteConfig requires a non-empty key.');
   }
   const key = config.key.trim();
-  sites.set(key, { ...config, key });
+  const registered = { ...config, key };
+  sites.set(key, registered);
   notify();
   return () => {
-    if (sites.get(key)?.key === key) {
+    if (sites.get(key) === registered) {
       sites.delete(key);
       notify();
     }
@@ -36,7 +45,7 @@ export function registerSiteConfig(config: SiteConfig): () => void {
 }
 
 export function getRegisteredSiteConfigs(): SiteConfig[] {
-  return [...sites.values()];
+  return snapshot;
 }
 
 export function subscribeSiteConfigs(listener: () => void): () => void {
@@ -54,27 +63,14 @@ export const bakabaseMonkeyRegistry: BakabaseMonkeyRegistry = {
 };
 
 declare global {
-  interface Window {
-    __BAKABASE_MONKEY__?: BakabaseMonkeyRegistry;
-  }
-  // Tampermonkey sandbox bridge when plugins run against page or userscript scope.
   // eslint-disable-next-line no-var
   var __BAKABASE_MONKEY__: BakabaseMonkeyRegistry | undefined;
-  // eslint-disable-next-line no-var
-  var unsafeWindow: (Window & typeof globalThis) | undefined;
 }
 
-export function installGlobalMonkeyRegistry(): BakabaseMonkeyRegistry {
-  globalThis.__BAKABASE_MONKEY__ = bakabaseMonkeyRegistry;
-  if (typeof window !== 'undefined') {
-    window.__BAKABASE_MONKEY__ = bakabaseMonkeyRegistry;
-  }
-  if (typeof unsafeWindow !== 'undefined' && unsafeWindow) {
-    try {
-      unsafeWindow.__BAKABASE_MONKEY__ = bakabaseMonkeyRegistry;
-    } catch {
-      // Ignore read-only sandbox wrappers.
-    }
-  }
-  return bakabaseMonkeyRegistry;
+export function installGlobalMonkeyRegistry(tools?: SiteTools): BakabaseMonkeyRegistry {
+  // Modules are appended to the same userscript. Keep the bridge inside its
+  // sandbox and never hand privileged callbacks to the site's unsafeWindow.
+  const registry = tools ? { ...bakabaseMonkeyRegistry, ...tools } : bakabaseMonkeyRegistry;
+  globalThis.__BAKABASE_MONKEY__ = registry;
+  return registry;
 }

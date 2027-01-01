@@ -23,7 +23,7 @@ import { useDLsiteOptionsStore } from "@/stores/options";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import { FileSystemSelectorModal } from "@/components/FileSystemSelector";
 import { CookieValidatorTarget, ResourceSource, ThirdPartyId } from "@/sdk/constants";
-import { LeStatusIndicator } from "@/pages/dlsite-works/components/LeStatusIndicator";
+import { LeStatusIndicator } from "@/components/PlatformLibrary/Purchases/components/LeStatusIndicator";
 
 export enum DLsiteConfigField {
   Accounts = "accounts",
@@ -220,7 +220,9 @@ export const DLsiteConfigPanel: FC<DLsiteConfigPanelProps> = ({
                 : undefined
             }
             onSave={async (accounts) => {
-              const response = await BApi.options.patchDLsiteOptions({ accounts });
+              const response = await BApi.options.patchDLsiteOptions({
+                accounts: accounts.map((account) => ({ ...account, name: account.name ?? "" })),
+              });
 
               if (response.code === 0) {
                 toast.success(t("thirdPartyConfig.success.saved"));

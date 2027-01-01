@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "editor": "cookieDownloads",
+  "tasks": {
+    "1": {
+      "icon": "star",
+      "label": "Urls",
+      "input": "favorites",
+      "ffmpeg": true
+    }
+  },
+  "hintZh": "配置 Bilibili 下载器设置，包括 Cookie 认证和下载参数。",
+  "hint": "Configure Bilibili downloader settings including cookie authentication and download parameters."
+}

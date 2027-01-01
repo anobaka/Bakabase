@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import { DownloaderResultReadyTriggerUI as trigger } from "../Triggers/DownloaderResultReady";
 import { DownloaderFetchTorrentResultUI as fetchResult } from "../Activities/DownloaderFetchTorrentResult";
 import { DownloaderPrepareResourceUI as prepareResource } from "../Activities/DownloaderPrepareResource";
-import { AcquisitionFetchExHentaiUI as fetchExHentai } from "../Activities/AcquisitionFetchExHentai";
+import { contributedActivity } from "../Activities/pluginActivities";
 import { AcquisitionFetchResultTorrentUI as fetchResultTorrent } from "../Activities/AcquisitionFetchResultTorrent";
 
+import { withSiteFixtures } from "@/__tests__/siteFixtures";
+import { ThirdPartyId } from "@/sdk/constants";
+import { usePluginsStore } from "@/stores/plugins";
 import cn from "@/locales/cn/pages/workflow.json";
 import en from "@/locales/en/pages/workflow.json";
 
@@ -33,20 +36,30 @@ describe("download result workflow configuration", () => {
     expect(activity.isValid({ timeoutMinutes: 43201 })).toBe(false);
   });
 
-  it.each([prepareResource, fetchExHentai])(
-    "has no opaque JSON configuration on $kind",
-    (activity) => {
-      expect(activity.parseConfig("{}")).toEqual({});
-      expect(activity.serializeConfig(activity.defaultConfig())).toBe("{}");
-    },
-  );
+  withSiteFixtures(ThirdPartyId.ExHentai);
+
+  it("keeps the package's acquisition step available only while loaded", () => {
+    const kind = "acquisition.fetchExHentai";
+    const activity = contributedActivity(kind)!;
+
+    expect(activity.parseConfig("{}")).toEqual({});
+    expect(activity.serializeConfig(activity.defaultConfig())).toBe("{}");
+    expect(activity.displayName).toBeTruthy();
+    usePluginsStore.getState().setDescriptors([]);
+    expect(contributedActivity(kind)).toBeUndefined();
+  });
+
+  it.each([prepareResource])("has no opaque JSON configuration on $kind", (activity) => {
+    expect(activity.parseConfig("{}")).toEqual({});
+    expect(activity.serializeConfig(activity.defaultConfig())).toBe("{}");
+  });
 
   it("translates all download-result metadata in both languages", () => {
     const keys = [
       trigger.displayNameKey!,
       fetchResult.displayNameKey!,
       prepareResource.displayNameKey!,
-      fetchExHentai.displayNameKey!,
+      "workflow.acquisition.step.fetchExHentai",
       fetchResultTorrent.displayNameKey!,
       "workflow.trigger.downloaderResultReady.description",
       "workflow.activity.downloaderFetchTorrentResult.description",

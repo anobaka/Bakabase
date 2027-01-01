@@ -19,7 +19,7 @@ namespace Bakabase.Service.Components.Workflow.Activities.Actions;
 /// <summary>
 /// Hands a link to whichever downloader can fetch it.
 /// <para>
-/// This is the ExHentai-specific enqueue action with the platform taken out of it: the link says
+/// The registered link matchers decide
 /// which downloader is meant (<see cref="DownloadTargetResolver"/>), so a chain that ends in
 /// "download this" is one step regardless of where the thing came from.
 /// </para>
@@ -46,7 +46,7 @@ public class DownloaderEnqueueActivity : IWorkflowActivity
 
         if (string.IsNullOrWhiteSpace(url)) return WorkflowItemOutcome.KeepItem;
 
-        if (!DownloadTargetResolver.TryResolve(url, out var target))
+        if (!ctx.Services.GetRequiredService<DownloadTargetResolver>().TryResolve(url, out var target))
         {
             // Naming the link rather than the item: the user's next question is always "which one?",
             // and a resource id does not answer it.

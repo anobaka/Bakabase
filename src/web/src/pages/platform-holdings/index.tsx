@@ -8,7 +8,7 @@ import type {
   ProviderSlotEntry,
 } from "@/stores/plugins";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import { Pagination, Spinner } from "@heroui/react";
@@ -36,12 +36,15 @@ import {
   Progress,
   Switch,
 } from "@/components/bakaui-next";
-import PluginSchemaForm from "@/components/PluginHost/PluginSchemaForm";
+import PlatformLibrary, { hasPlatformLibrary } from "@/components/PlatformLibrary";
+import { presentation } from "@/components/PluginHost/contributions";
 import BApi from "@/sdk/BApi";
 import { BTaskStatus } from "@/sdk/constants";
 import { useBTasksStore } from "@/stores/bTasks";
 import { PluginCapabilityFlags, ProviderSlotKind, usePluginsStore } from "@/stores/plugins";
 import { useIsPureClient } from "@/stores/remoteAccess";
+
+const PluginSettings = lazy(() => import("@/components/ThirdPartyConfig/PluginSettings"));
 
 const SYNC_TASK_PREFIX = "SyncPlatformHoldings_";
 
@@ -84,6 +87,7 @@ export default function PlatformHoldingsPage() {
   const refreshDescriptors = usePluginsStore((s) => s.refreshDescriptors);
 
   const [sourceSlots, setSourceSlots] = useState<ProviderSlotEntry[]>([]);
+  const [library, setLibrary] = useState<string>();
   const [selectedSlotId, setSelectedSlotId] = useState<number | "all">("all");
   const [items, setItems] = useState<PlatformHoldingViewModel[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -130,7 +134,7 @@ export default function PlatformHoldingsPage() {
           PluginCapabilityFlags.PlatformHoldings ||
           desc.holdingTableSchema != null);
 
-      if (isPlatformPlugin || (slot.pluginId && !slot.isActive)) {
+      if ((isPlatformPlugin && slot.isActive) || slot.hasHistoricalData) {
         result.push({
           slotId: slot.slotId,
           label: desc?.effectiveDisplayName || slot.effectiveDisplayName || slot.displayName,
@@ -268,6 +272,30 @@ export default function PlatformHoldingsPage() {
     }
   };
 
+  // Closing the panel or losing the provider unmounts its authenticated controls.
+  const libraryPlugin = descriptors.find(
+    (p) => library && p.id === library && hasPlatformLibrary(p),
+  );
+
+  if (libraryPlugin) {
+    return (
+      <div className="flex min-w-0 flex-col">
+        <Button
+          className="mx-4 mt-3 self-start"
+          intent="secondary"
+          size="sm"
+          onPress={() => {
+            setLibrary(undefined);
+            void loadHoldings();
+          }}
+        >
+          {t("platformHoldings.action.return")}
+        </Button>
+        <PlatformLibrary plugin={libraryPlugin} />
+      </div>
+    );
+  }
+
   const hasFilter =
     keyword.trim().length > 0 || localOnly || showHidden || selectedSlotId !== "all";
 
@@ -308,7 +336,19 @@ export default function PlatformHoldingsPage() {
                 </Button>
               ))}
 
-            {Boolean(activePlatformTab?.descriptor?.configurationSchema?.fields?.length) && (
+            {activePlatformTab?.descriptor && hasPlatformLibrary(activePlatformTab.descriptor) && (
+              <Button
+                intent="secondary"
+                size="sm"
+                onPress={() => setLibrary(activePlatformTab.descriptor!.id)}
+              >
+                {t("platformHoldings.action.library")}
+              </Button>
+            )}
+            {Boolean(
+              presentation(activePlatformTab?.descriptor).editor ||
+                activePlatformTab?.descriptor?.configurationSchema?.fields?.length,
+            ) && (
               <Button
                 intent="secondary"
                 size="sm"
@@ -699,11 +739,9 @@ export default function PlatformHoldingsPage() {
         onClose={() => setConfigPlugin(null)}
       >
         {configPlugin && (
-          <PluginSchemaForm
-            cookieCaptureStartUrl={configPlugin.cookieCaptureStartUrl}
-            pluginId={configPlugin.id}
-            schema={configPlugin.configurationSchema}
-          />
+          <Suspense fallback={null}>
+            <PluginSettings plugin={configPlugin} />
+          </Suspense>
         )}
       </Drawer>
 

@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Bakabase.Plugins.External</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../ExternalPluginHttpHelper.cs" />
+  </ItemGroup>
+</Project>

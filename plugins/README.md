@@ -1,6 +1,6 @@
 # Bakabase External Plugins (`plugins/`)
 
-This directory houses the **12 standalone external `.bkp` site plugins** decoupled from `Bakabase.sln` and shipped outside Core release artifacts:
+The 12 site packages build in this repository and ship separately from the Bakabase application. Each row produces its own `.bkp`.
 
 | Plugin ID | Entry Type | Historical Slot Claims |
 | --- | --- | --- |
@@ -17,16 +17,33 @@ This directory houses the **12 standalone external `.bkp` site plugins** decoupl
 | `bakabase.cien` | `Bakabase.Plugins.External.CienPlugin` | `ThirdParty=9` |
 | `bakabase.patreon` | `Bakabase.Plugins.External.PatreonPlugin` | `ThirdParty=10` |
 
-## Isolation Guarantees
+## Package layout
 
-1. **Zero Host Business References**: `Bakabase.Plugins.External.csproj` compiles strictly against `Bakabase.Plugin.Abstractions` with `<Private>false</Private>` and `<ExcludeAssets>runtime</ExcludeAssets>`. It never references `Bakabase.Abstractions`, `Bakabase.Modules.ThirdParty`, `Bakabase.InsideWorld.*`, or `Bakabase.Service`.
-2. **Not Shipped in Core Releases**: `src/scripts/check-release-contract.py` enforces that neither `Bakabase.Service` nor `Bakabase.App` references or ships `Bakabase.Plugins.External*` or `Bakabase.Plugins.ThirdParty*`.
-3. **Ready for Separate Repository Extraction**: Moving `plugins/` into its own Git repository requires only replacing the single `<ProjectReference>` to `Bakabase.Plugin.Abstractions` with a NuGet `<PackageReference>`.
+Each site owns one directory under `Bakabase.Plugins.External/` and a matching directory under `runtime/`.
 
-## Building `.bkp` Packages & Feed Index
+- The entry assembly `Bakabase.Plugins.External.<slug>.dll` compiles against `Bakabase.Plugin.Abstractions`. The host supplies the single contract assembly at runtime.
+- The `Bakabase.Integrations.<slug>.dll` contains native .NET adapters, including any site-specific controllers, clients and task implementations. These adapters compile against the matching Bakabase checkout and require a compatible installation. No host DLL is copied into a package.
+- Each package carries its own `plugin.json`, [`ui.json`](WEB.md) and optional `icon.png`. A site that participates in the userscript embeds its own `userscript.js` in the entry assembly.
+- The host discovers installed adapters before finalizing dependency injection and routes. Restart after installation, removal or replacement. Restart is also needed when enabling a package that was inactive at startup.
 
-```bash
-python3 plugins/scripts/pack-bkp.py --out-dir /path/to/bkp-dist
+Install only packages from trusted publishers. The .NET loader isolates assembly resolution. Code in the package runs with the permissions of the server process.
+
+## Upgrading preview installations
+
+The old multi-site preview assembly (`Bakabase.Plugins.External.dll`) is no longer accepted. Install the matching 2.5.1 packages for the sites you use and restart the server. Keep the original data directory. Stable plugin IDs, account settings and past tasks are reused. A package's `integrationFile` must identify its own site adapter. Build the entry and adapter from the same checkout.
+
+A fresh installation includes the two built-in plugins. Installing an external package adds its own controllers, task providers and UI declarations. Disabling it stops new dispatch. Re-enabling a package that was disabled at startup requires a restart. Stored values remain available through their separate visibility settings.
+
+## Build and test
+
+Run from the repository root with initialized submodules, Python 3.10 or later and a .NET 9 SDK supporting `.slnx` (9.0.200 or later). On the development Mac, use the repository scratch wrapper as documented in `.claude/rules/local-artifacts.md`.
+
+```sh
+python3 plugins/scripts/pack-bkp.py --out-dir plugins/dist
+python3 plugins/scripts/pack-bkp.py --site bangumi --out-dir plugins/dist/bangumi
+dotnet test src/tests/Bakabase.Modules.PluginHost.Tests/Bakabase.Modules.PluginHost.Tests.csproj
 ```
 
-Outputs 12 `<pluginId>-<version>.bkp` packages plus `index.json` and `index.min.json` with SHA-256 digests ready for local upload (`POST /plugins/packages`) or static HTTPS feed hosting.
+Repeat `--site` for a subset. The script writes the selected packages and two feed indexes with SHA-256 digests. `--base-download-url` sets the URL prefix. `--dll-path` takes a directory of pre-built, individually named DLLs, including each corresponding runtime adapter. Missing required binaries fail packaging.
+
+The manual CI **packages** run also makes these files available as a separate workflow artifact. It does not add them to desktop downloads, the service image or any public feed.

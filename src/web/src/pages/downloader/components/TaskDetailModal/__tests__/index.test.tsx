@@ -1,6 +1,10 @@
+import {withSiteFixtures} from "@/__tests__/siteFixtures";
+import {ThirdPartyId as Site} from "@/sdk/constants";
 import type { ReactNode } from "react";
 import type { DownloadTask } from "@/core/models/DownloadTask";
 import type { ExHentaiDownloadOptions } from "@/pages/downloader/exHentaiDownloadMode";
+
+withSiteFixtures(Site.ExHentai);
 
 import { HeroUIProvider } from "@heroui/react";
 import { act, fireEvent } from "@testing-library/react";
@@ -71,7 +75,7 @@ vi.mock("@/components/NavigateButton", () => ({ default: () => null }));
 vi.mock("@/components/ThirdPartyIcon", () => ({ default: () => null }));
 vi.mock("../components/FfMpegRequired", () => ({ default: () => null }));
 vi.mock("../components/PageRange", () => ({ default: () => null }));
-vi.mock("../components/BilibiliFavoritesSelector", () => ({ default: () => null }));
+vi.mock("../components/FavoritesSelector", () => ({ default: () => null }));
 vi.mock("../components/DownloadPathSelectorField", () => ({
   default: ({
     downloadPath,

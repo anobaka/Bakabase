@@ -44,7 +44,9 @@ public class WorkflowActivityRegistry : IWorkflowActivityRegistry
             return _staticByKind;
         }
 
-        var merged = new Dictionary<string, IWorkflowActivity>(_staticByKind, StringComparer.Ordinal);
+        var merged = _staticByKind.Where(p => Bakabase.Modules.PluginHost.Loading.PackageIntegrationCatalog
+                .IsEnabled(p.Value.GetType().Assembly, _pluginHost))
+            .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
         foreach (var status in _pluginHost.GetPluginStatuses())
         {
             if (status.State != PluginLoadState.Loaded || !status.Enabled)

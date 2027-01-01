@@ -7,6 +7,8 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 
+import { pluginForSlot, useContributions } from "@/components/PluginHost/contributions";
+import { ProviderSlotKind } from "@/stores/plugins";
 import ProxySelector from "@/components/ProxySelector";
 import { ProxyCapableThirdPartyIds } from "@/sdk/constants";
 import { useNetworkOptionsStore } from "@/stores/options";
@@ -28,7 +30,9 @@ const ProxyField: React.FC<Props> = ({ thirdPartyId }) => {
   const { t } = useTranslation();
   const networkOptions = useNetworkOptionsStore((s) => s.data);
 
-  if (!ProxyCapableThirdPartyIds.includes(thirdPartyId)) {
+  const plugin = pluginForSlot(ProviderSlotKind.ThirdParty, thirdPartyId, useContributions());
+
+  if (!plugin?.supportsProxy && !ProxyCapableThirdPartyIds.includes(thirdPartyId)) {
     return null;
   }
 
@@ -37,6 +41,7 @@ const ProxyField: React.FC<Props> = ({ thirdPartyId }) => {
 
   const change = async (value: ProxyModel | undefined) => {
     const next = { ...overrides };
+
     if (value === undefined) delete next[String(thirdPartyId)];
     else next[String(thirdPartyId)] = value;
 
@@ -50,8 +55,8 @@ const ProxyField: React.FC<Props> = ({ thirdPartyId }) => {
       <ProxySelector
         allowInherit
         className="max-w-md"
-        value={entry}
         customProxies={networkOptions.customProxies}
+        value={entry}
         onChange={change}
       />
       <span className="text-xs text-foreground-400">

@@ -14,9 +14,10 @@ using Bakabase.InsideWorld.Business.Components.Downloader.Components;
 using Bakabase.InsideWorld.Business.Components.Downloader.Extensions;
 using Bakabase.InsideWorld.Business.Components.Downloader.Models.Db;
 using Bakabase.InsideWorld.Business.Components.Downloader.Services;
-using Bakabase.InsideWorld.Business.Extensions;
 using Bakabase.InsideWorld.Models.Configs;
 using Bakabase.InsideWorld.Models.Constants;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Plugin.Abstractions.Slots;
 using Bakabase.InsideWorld.Models.Models.Aos;
 using Bakabase.InsideWorld.Models.RequestModels;
 using Bakabase.Service.Models.Input;
@@ -36,19 +37,18 @@ namespace Bakabase.Service.Controllers;
 [Route("~/download-task")]
 public class DownloadTaskController : Controller
 {
-    private readonly IBOptions<ExHentaiOptions> _exhentaiOptions;
+    private readonly IProviderSlotRegistry? _providers;
     private readonly IStringLocalizer<SharedResource> _localizer;
     private readonly DownloadTaskService _service;
     private readonly DownloadRecordService _recordService;
     private readonly IDownloaderFactory _downloaderFactory;
 
     public DownloadTaskController(DownloadTaskService service, IStringLocalizer<SharedResource> localizer,
-        IBOptions<ExHentaiOptions> exhentaiOptions,
-        IDownloaderFactory downloaderFactory, DownloadRecordService recordService)
+        IDownloaderFactory downloaderFactory, DownloadRecordService recordService, IProviderSlotRegistry? providers = null)
     {
         _service = service;
         _localizer = localizer;
-        _exhentaiOptions = exhentaiOptions;
+        _providers = providers;
         _downloaderFactory = downloaderFactory;
         _recordService = recordService;
     }
@@ -130,6 +130,9 @@ public class DownloadTaskController : Controller
     [SwaggerOperation(OperationId = "AddDownloadTask")]
     public async Task<ListResponse<DownloadTask>> Add([FromBody] DownloadTaskAddInputModel model)
     {
+        if (!_downloaderFactory.IsAvailable(model.ThirdPartyId, model.Type))
+            return ListResponseBuilder<DownloadTask>.Build(ResponseCode.Conflict,
+                "Install or enable the downloader plugin before adding tasks.");
         var helper = _downloaderFactory.GetHelper(model.ThirdPartyId, model.Type);
         var tasks = await helper.BuildTasks(model);
         if (tasks.Any())
@@ -250,6 +253,8 @@ public class DownloadTaskController : Controller
         // Its settings still use the same source/global directory rule and preview.
         if (thirdPartyId == ThirdPartyId.DLsite)
         {
+            if (_providers != null && !_providers.ResolveBySlotId(ProviderSlotKind.ThirdParty, (int)thirdPartyId).IsActive)
+                return SingletonResponseBuilder<DownloaderOptions>.Build(ResponseCode.NotFound, "The downloader is unavailable.");
             var options = dlsiteOptions.Value;
             return new SingletonResponse<DownloaderOptions>(new DownloaderOptions
             {
@@ -265,6 +270,8 @@ public class DownloadTaskController : Controller
                 RequestTimeout = options.RequestTimeout
             });
         }
+        if (!_downloaderFactory.IsAvailable(thirdPartyId, taskType))
+            return SingletonResponseBuilder<DownloaderOptions>.Build(ResponseCode.NotFound, "The downloader is unavailable.");
         return new SingletonResponse<DownloaderOptions>(await _downloaderFactory.GetHelper(thirdPartyId, taskType)
             .GetOptionsAsync());
     }
@@ -274,6 +281,8 @@ public class DownloadTaskController : Controller
     public async Task<BaseResponse> PutDownloaderOptions(ThirdPartyId thirdPartyId, int taskType,
         [FromBody] DownloaderOptions options)
     {
+        if (!_downloaderFactory.IsAvailable(thirdPartyId, taskType))
+            return BaseResponseBuilder.Build(ResponseCode.NotFound, "The downloader is unavailable.");
         var helper = _downloaderFactory.GetHelper(thirdPartyId, taskType);
         await helper.PutOptionsAsync(options);
         return BaseResponseBuilder.Ok;
@@ -293,22 +302,6 @@ public class DownloadTaskController : Controller
         };
 
 
-        var rsp = await Add(baseModel);
-        if (rsp.Code != 0)
-        {
-            return rsp;
-        }
-
-        // try
-        // {
-        //     var task = rsp.Data!.First();
-        //     await _service.Start(x => x.Id == task.Id);
-        // }
-        // catch (Exception)
-        // {
-        //     // ignored
-        // }
-
-        return rsp;
+        return await Add(baseModel);
     }
 }

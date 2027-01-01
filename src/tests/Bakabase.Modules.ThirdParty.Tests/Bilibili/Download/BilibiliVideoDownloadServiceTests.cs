@@ -986,8 +986,8 @@ public class BilibiliVideoDownloadServiceTests
         services.AddLogging();
         services.AddLocalization();
         services.AddSingleton<IMediaMerger>(new StubMerger());
-        services.AddThirdParty<BilibiliOptions, BangumiOptions, DLsiteOptions, ExHentaiOptions, PixivOptions,
-            SoulPlusOptions, TmdbOptions>();
+        Bakabase.Integrations.bilibili.Integration.Register(services);
+        services.AddThirdParty<TmdbOptions>();
 
         using var provider = services.BuildServiceProvider();
 

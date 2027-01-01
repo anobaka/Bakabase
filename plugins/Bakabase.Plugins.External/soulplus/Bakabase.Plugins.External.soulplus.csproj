@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Plugin.props" />
+  <ItemGroup>
+    <ProjectReference Include="../../../src/abstractions/Bakabase.Plugin.Abstractions/Bakabase.Plugin.Abstractions.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
+    <Compile Include="../UserscriptSource.cs" />
+    <EmbeddedResource Include="userscript.js" LogicalName="userscript.js" />
+  </ItemGroup>
+</Project>

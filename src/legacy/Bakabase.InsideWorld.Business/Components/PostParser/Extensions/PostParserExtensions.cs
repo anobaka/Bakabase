@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Bakabase.InsideWorld.Business.Components.PostParser.Fetchers;
@@ -34,53 +33,24 @@ public static class PostParserExtensions
         services.AddScoped<IPostParserTaskService, PostParserTaskService<TDbContext>>();
         services.AddSingleton<PostParserTaskTrigger>();
 
-        // Every loaded assembly, not just this one: readers and extractors now come from the
-        // acquisition side too, and a reader nobody scanned for is a reader that silently does not
-        // exist. Assemblies that refuse to enumerate (native, dynamic) are skipped rather than
-        // taking startup down.
-        var types = AppDomain.CurrentDomain.GetAssemblies()
-            .SelectMany(a =>
-            {
-                try { return a.GetTypes(); }
-                catch { return []; }
-            })
-            .ToList();
-
-        foreach (var rt in Concrete<ISharedContentReader>(types))
-        {
-            services.AddScoped(SpecificTypeUtils<ISharedContentReader>.Type, rt);
-        }
-
-        foreach (var pt in Concrete<ISharedContentPurchaser>(types))
-        {
-            services.AddScoped(SpecificTypeUtils<ISharedContentPurchaser>.Type, pt);
-        }
-
-        foreach (var ht in Concrete<IPostParseTargetHandler>(types))
-        {
-            services.AddScoped(SpecificTypeUtils<IPostParseTargetHandler>.Type, ht);
-        }
+        // Runtime packages register their own readers and purchasers. Scanning all
+        // loaded assemblies leaks an adapter into unrelated or subsequently opened hosts.
+        services.AddScoped<ISharedContentReader, PluginSharedContentReader>();
+        services.AddScoped<ISharedContentReader, GenericHtmlReader>();
+        services.AddScoped<ISharedContentReader, PlainTextReader>();
+        services.AddScoped<IPostParseTargetHandler, DownloadInfoHandler>();
 
         services.AddScoped<SharedContentReaderResolver>();
         services.AddScoped<SharedContentPurchasePolicy>();
         services.AddSingleton(sp => new PostParserAiConcurrency(() =>
             sp.GetRequiredService<IBOptions<ThirdPartyOptions>>().Value.PostParserAiMaxConcurrency));
         services.AddPostParserCapabilities();
-        services.AddScoped<IPostAnalysisPromptContributor, SoulPlusPostAnalysisPromptContributor>();
-        services.AddScoped<IPostContentDecisionValidator, SoulPlusPostAnalysisPromptContributor>();
-        services.AddScoped<IPostContentEvidenceCanonicalizer, SoulPlusPostEvidenceCanonicalizer>();
         services.AddScoped<IPostContentService, LegacyPostContentService>();
         services.AddPostParserWorkflows<TDbContext>();
         services.AddHttpClient(nameof(GenericHtmlReader));
 
         return services;
     }
-
-    private static List<Type> Concrete<TContract>(IEnumerable<Type> types) =>
-        types.Where(t => t.IsAssignableTo(SpecificTypeUtils<TContract>.Type) &&
-                         t is {IsPublic: true, IsAbstract: false, IsInterface: false})
-            .Distinct()
-            .ToList();
 
     public static async Task ConfigurePostParser(this IApplicationBuilder app)
     {

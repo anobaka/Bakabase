@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "editor": "store",
+  "groups": [
+    "doujinshi",
+    "manga",
+    "gallery",
+    "game",
+    "voiceWork",
+    "book"
+  ],
+  "library": "purchases",
+  "sourceUrl": "https://www.dlsite.com/maniax/work/=/product_id/{key}.html",
+  "keyFormat": "prefixedNumber",
+  "keyPrefixes": [
+    "RJ",
+    "BJ",
+    "VJ"
+  ],
+  "subscriptions": {
+    "dlsite.circle": {
+      "fields": [
+        {
+          "key": "url",
+          "kind": 1,
+          "required": true,
+          "placeholder": "https://www.dlsite.com/maniax/circle/profile/=/maker_id/RG…",
+          "labelZh": "社团或系列页面",
+          "label": "Circle or series page",
+          "descriptionZh": "页面列出的作品都会成为成员——包括你没见过的，这正是订阅社团的意义。",
+          "description": "Everything it lists becomes a member — including works you have never seen, which is the point."
+        },
+        {
+          "key": "maxPages",
+          "kind": 3,
+          "required": true,
+          "minimum": 1,
+          "maximum": 20,
+          "defaultValueJson": "1",
+          "labelZh": "每次检查的页数",
+          "label": "Pages per check",
+          "descriptionZh": "新作都在第一页；作品众多的社团只在第一次检查时需要更多页数。",
+          "description": "New releases are on the first page. A prolific circle needs more only on the first check."
+        }
+      ],
+      "labelZh": "社团 / 系列",
+      "label": "Circle / Series"
+    },
+    "dlsite.purchases": {
+      "fields": [],
+      "labelZh": "已购买",
+      "label": "Purchases"
+    }
+  },
+  "hintZh": "配置 DLsite 下载器设置，包括认证和下载参数。",
+  "hint": "Configure DLsite downloader settings including authentication and download parameters."
+}

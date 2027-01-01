@@ -2,7 +2,15 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
+using System.Collections.Generic;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Plugin.Abstractions;
+using Bakabase.Plugin.Abstractions.Manifest;
+using Bakabase.Service.Components.RemoteAccess;
+using Bakabase.TestKit.Utils;
+using Microsoft.Extensions.DependencyInjection;
 using Bakabase.InsideWorld.Business.Components.Tampermonkey;
 using Bakabase.Infrastructures.Components.Configurations.App;
 using Bakabase.TestKit.Implementations;
@@ -20,7 +28,7 @@ public sealed class TampermonkeyServiceTests
         // @name         Bakabase integration
         // @namespace    https://bakabase.example/userscripts
         // @version      2.1.0
-        // @match        https://exhentai.org/*
+        // @match        https://bakabase.invalid/*
         // @grant        GM_getValue
         // @grant        GM_setValue
         // ==/UserScript==
@@ -39,6 +47,53 @@ public sealed class TampermonkeyServiceTests
         """;
 
     private static readonly string CompiledScript = Metadata + "\n" + Bundle;
+
+    private sealed class ScriptPlugin : IBakabasePlugin, IPluginUserscriptContributor
+    {
+        public const string Origin = "https://gallery.example";
+        public IReadOnlyList<string> AllowedPageOrigins => [Origin];
+
+        public void Register(IPluginRegistrationBuilder builder, IPluginHostContext context) =>
+            builder.AddUserscript(this);
+
+        public Task<PluginUserscriptContribution?> GetUserscriptContributionAsync(CancellationToken ct = default) =>
+            Task.FromResult<PluginUserscriptContribution?>(new(
+                [Origin + "/*", "https://other.example/*", "junk\n// @grant GM_openInTab"],
+                ["gallery.example", "images.example"],
+                "globalThis.__BAKABASE_MONKEY__.registerSite({ key: 'gallery' });"));
+    }
+
+    [TestMethod]
+    public async Task ActivePluginSuppliesBothItsOwnModuleAndExplicitPagePermission()
+    {
+        var provider = await TestServiceBuilder.BuildServiceProvider(services =>
+            services.AddSingleton(new BuiltInPluginDescriptor(
+                new PluginManifest { Id = "demo.gallery", Name = "Gallery" }, _ => new ScriptPlugin())));
+        await using var lifetime = (IAsyncDisposable)provider;
+        var host = provider.GetRequiredService<IPluginHostService>();
+        await host.InitializeAsync();
+        var origins = ServiceCorsOrigins.ForPlugins(host, provider.GetRequiredService<IProviderSlotRegistry>());
+        var policy = origins.Build([]);
+        using var bundled = new BundledAsset(CompiledScript);
+        var service = new TampermonkeyService(new AppContext(),
+            new TestBOptionsManager<AppOptions>(new AppOptions { Language = "zh-CN" }), bundled.FilePath, host);
+        foreach (var enabled in new[] { true, false, true })
+        {
+            await host.SetPluginEnabledAsync("demo.gallery", enabled);
+            var script = await service.GetScript("http://localhost:34567", scriptFile: null);
+            Assert.IsNotNull(script);
+            Assert.AreEqual(enabled, script.Contains("https://gallery.example/*"));
+            Assert.AreEqual(enabled, script.Contains("@connect      images.example"));
+            Assert.AreEqual(enabled, script.Contains("registerSite"));
+            Assert.AreEqual(!enabled, script.Contains("https://bakabase.invalid/*"));
+            Assert.IsFalse(script.Contains("GM_openInTab"));
+            if (enabled) Assert.IsTrue(script.IndexOf("registerSite", StringComparison.Ordinal) >
+                                      script.IndexOf(Bundle, StringComparison.Ordinal));
+            Assert.AreEqual(enabled, policy.IsOriginAllowed(ScriptPlugin.Origin));
+            Assert.IsFalse(policy.IsOriginAllowed("https://other.example"), "A script match is not a CORS grant.");
+            Assert.IsFalse(policy.IsOriginAllowed("https://images.example"), "A connect grant is not a page origin.");
+        }
+    }
 
     [TestMethod]
     [DataRow("http://192.168.3.23:34567/", "http://192.168.3.23:34567")]
@@ -303,7 +358,7 @@ public sealed class TampermonkeyServiceTests
         Assert.AreEqual(2, Regex.Matches(metadata, Regex.Escape(UpdateUrl("https://bakabase.example:8443"))).Count);
         Assert.IsFalse(metadata.Contains(legacyPlaceholderUrl, StringComparison.Ordinal));
         StringAssert.Contains(metadata, "// @namespace    https://bakabase.example/userscripts");
-        StringAssert.Contains(metadata, "// @match        https://exhentai.org/*");
+        StringAssert.Contains(metadata, "// @match        https://bakabase.invalid/*");
     }
 
     [TestMethod]

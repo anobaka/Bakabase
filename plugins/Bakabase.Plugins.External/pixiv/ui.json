@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "editor": "cookieDownloads",
+  "tasks": {
+    "1": {
+      "icon": "search",
+      "label": "Urls",
+      "placeholder": "https://www.pixiv.net/tags/azurlane\nhttps://www.pixiv.net/tags/azurlane/top\nhttps://www.pixiv.net/tags/azurlane/illustrations\nhttps://www.pixiv.net/tags/azurlane/manga\nhttps://www.pixiv.net/tags/azurlane/artworks?order=popular_male_d&mode=safe"
+    },
+    "2": {
+      "icon": "ranking",
+      "label": "Urls",
+      "placeholder": "https://www.pixiv.net/ranking.php\nhttps://www.pixiv.net/ranking.php?mode=daily_r18"
+    },
+    "3": {
+      "icon": "star",
+      "label": "Urls",
+      "placeholder": "https://www.pixiv.net/bookmark_new_illust.php\nhttps://www.pixiv.net/bookmark_new_illust_r18.php\nhttps://www.pixiv.net/bookmark_new_illust_r18.php?p=3",
+      "optionalKeys": true
+    }
+  },
+  "subscriptions": {
+    "pixiv.followLatest": {
+      "fields": [
+        {
+          "key": "mode",
+          "kind": 5,
+          "required": true,
+          "options": [
+            {
+              "value": "all",
+              "label": "All",
+              "labelZh": "全部"
+            },
+            {
+              "value": "r18",
+              "label": "R-18 only",
+              "labelZh": "仅 R-18"
+            }
+          ],
+          "defaultValueJson": "\"all\"",
+          "labelZh": "模式",
+          "label": "Mode",
+          "descriptionZh": "监控关注列表中哪类作品。",
+          "description": "Which works to watch in the feed of users you follow."
+        }
+      ],
+      "labelZh": "关注画师 feed",
+      "label": "Follow feed"
+    }
+  },
+  "hintZh": "配置 Pixiv 下载器设置，包括认证和下载参数。",
+  "hint": "Configure Pixiv downloader settings including authentication and download parameters."
+}

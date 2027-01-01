@@ -17,6 +17,7 @@ public sealed class SourceAvailabilityService(SourceAvailabilityStore store, IEn
     IBOptions<NetworkOptions>? network = null, IEnumerable<ICloudDownloadAccountResolver>? accountResolvers = null,
     DownloadSourceResolver? sourceResolver = null)
 {
+    internal DownloadSourceResolver? Resolver => sourceResolver;
     private readonly Dictionary<string, ICloudDownloadAccountResolver> _accountResolvers =
         (accountResolvers ?? []).ToDictionary(a => a.AccountProvider, StringComparer.Ordinal);
     private readonly SemaphoreSlim[] _gates = Enumerable.Range(0, 128).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
@@ -54,7 +55,7 @@ public sealed class SourceAvailabilityService(SourceAvailabilityStore store, IEn
         if (result == null || result.ExpiresAt <= DateTimeOffset.UtcNow) return null;
         // A capability can arrive in a newer application without changing a saved URL.
         if (result.ProbeId == "reviewed-source-method")
-            return result.Evidence.TryGetValue("provider", out var provider) && DownloadMethodCatalog.Find(provider) == null ? result : null;
+            return result.Evidence.TryGetValue("provider", out var provider) && !(sourceResolver?.HasProvider(provider) ?? (DownloadMethodCatalog.Find(provider) != null)) ? result : null;
         // An explicit metadata check elsewhere can contradict this snapshot. Do not
         // continue treating an earlier scoped check as current in that case.
         var newer = await store.ObservationAsync(CacheKey(source), ct);
@@ -77,7 +78,7 @@ public sealed class SourceAvailabilityService(SourceAvailabilityStore store, IEn
                 // recognized terminal provider with no method is capability evidence.
                 var resolved = await sourceResolver.ResolveAsync(source, ct);
                 if (resolved.ResolutionChain.Count > 1 && resolved.ProviderId != "unknown" &&
-                    DownloadMethodCatalog.Select(resolved) == null)
+                    sourceResolver.Select(resolved) == null)
                     result = new() {Status = SourceAvailabilityStatuses.Unsupported, ReasonCode = "SOURCE_UNSUPPORTED",
                         ProbeId = "reviewed-source-method", Evidence = new() {{"provider", resolved.ProviderId}},
                         ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(10)};

@@ -8,6 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Supply native adapter API types for the real package load test. -->
+    <ProjectReference Include="../../apps/Bakabase.Service/Bakabase.Service.csproj" />
     <ProjectReference Include="..\..\abstractions\Bakabase.Plugin.Abstractions\Bakabase.Plugin.Abstractions.csproj" />
     <ProjectReference Include="..\..\modules\Bakabase.Modules.PluginHost\Bakabase.Modules.PluginHost.csproj" />
     <ProjectReference Include="..\..\legacy\Bakabase.InsideWorld.Business\Bakabase.InsideWorld.Business.csproj" />

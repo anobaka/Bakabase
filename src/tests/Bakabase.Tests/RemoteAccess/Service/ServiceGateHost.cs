@@ -170,6 +170,10 @@ internal sealed class ServiceGateHost : IAsyncDisposable
 
     public RecordingNotificationService Notifications => Services.GetRequiredService<RecordingNotificationService>();
 
+    internal static readonly string[] UserscriptSites = ["https://gallery.example", "https://board.example"];
+    internal static ServiceCorsOrigins WithSites(Bootstrap.Models.Constants.RuntimeMode runtime) =>
+        new(runtime, () => UserscriptSites);
+
     /// <param name="controllers">The only controllers the host serves.</param>
     /// <param name="configure">Last word on the container.</param>
     /// <param name="origins">

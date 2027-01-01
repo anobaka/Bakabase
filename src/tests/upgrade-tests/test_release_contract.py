@@ -88,6 +88,30 @@ class PublishContractTests(unittest.TestCase):
                 finally:
                     dll.unlink()
 
+    def test_site_runtime_assemblies_and_embedded_site_classes_are_rejected(self):
+        dll = self.directory / "Bakabase.Integrations.example.dll"
+        dll.touch()
+        with self.assertRaisesRegex(AssertionError, "forbidden shipped dependency"):
+            contract.check_publish(self.directory, "server")
+        dll.unlink()
+        (self.directory / "Bakabase.Service.dll").write_bytes(b"\x00BilibiliDownloader\x00")
+        with self.assertRaisesRegex(AssertionError, "site implementation"):
+            contract.check_publish(self.directory, "server")
+
+    def test_site_code_cannot_return_through_browser_assets(self):
+        for rel in ("scripts/bakabase.user.js", "web/assets/site.js"):
+            script = self.directory / rel
+            script.parent.mkdir(parents=True, exist_ok=True)
+            script.write_text("// @match https://exhentai.org/*")
+            with self.assertRaisesRegex(AssertionError, "site"):
+                contract.check_publish(self.directory, "server")
+            script.unlink()
+
+    def test_packages_stay_out_of_release(self):
+        (self.directory / "example.bkp").touch()
+        with self.assertRaisesRegex(AssertionError, "external package"):
+            contract.check_publish(self.directory, "server")
+
     def test_the_removed_client_role_is_no_publish_role(self):
         with self.assertRaises(KeyError):
             contract.check_publish(self.directory, "client")

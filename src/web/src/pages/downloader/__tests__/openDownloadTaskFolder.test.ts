@@ -1,4 +1,8 @@
+import {withSiteFixtures} from "@/__tests__/siteFixtures";
+import {ThirdPartyId as Site} from "@/sdk/constants";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+withSiteFixtures(Site.ExHentai);
 
 import { DownloadFolderUnavailableError, openDownloadTaskFolder } from "../openDownloadTaskFolder";
 

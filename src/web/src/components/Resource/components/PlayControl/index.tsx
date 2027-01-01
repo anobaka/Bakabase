@@ -29,6 +29,7 @@ import {
   playbackFileConditions,
   type PlaybackChoice,
 } from "./playbackPolicy";
+import { usePluginsStore } from "@/stores/plugins";
 import { originalSourceActions, sourceActionTarget } from "./sourceActions";
 
 import { Button, Modal } from "@/components/bakaui";
@@ -156,6 +157,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
 ) {
   const api = useResourceApi();
   const source = useResourceOwner();
+  const plugins = usePluginsStore((s)=>s.descriptors);
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
   const autoSelectFirstPlayableFile = useUiOptionsStore(
@@ -615,7 +617,7 @@ const PlayControl = forwardRef<PlayControlRef, Props>(function PlayControl(
   const failedGroups = effectiveGroups.filter((group) => group.status === DataStatus.Failed);
   const sourceActionLabel = (source: DataOrigin) =>
     source === DataOrigin.Steam ? t("resource.playbackActions.openSteam") : playbackCaption;
-  const originalActions = originalSourceActions(resource.sourceLinks).map(({ source, href }) => ({
+  const originalActions = originalSourceActions(resource.sourceLinks,plugins).map(({ source, href }) => ({
     key: href,
     label: t("resource.playbackActions.openOriginal", { source: ResourceSource[source] }),
     onOpen: () => openExternalUrl(href, !appWindow),

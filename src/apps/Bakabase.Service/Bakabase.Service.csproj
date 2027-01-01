@@ -90,4 +90,14 @@
             <CopyToOutputDirectory>Never</CopyToOutputDirectory>
         </None>
     </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bakabase.Integrations.exhentai" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.dlsite" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.pixiv" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.soulplus" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.bangumi" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.vndb" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.av" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.bilibili" />
+  </ItemGroup>
 </Project>

@@ -11,7 +11,10 @@ import { getEnumKey } from "@/i18n";
 import DownloadToolProxies from "@/components/ProxySelector/DownloadToolProxies";
 import RcloneAccountSelect from "@/components/CloudDownload/RcloneAccountSelect";
 import RcloneAccountsPanel from "@/components/CloudDownload/RcloneAccountsPanel";
+import { downloadProvider, useContributions } from "@/components/PluginHost/contributions";
 import type { DownloadMethod, DownloadRequirement } from "./models";
+
+const PluginPreparation = lazy(() => import("./PluginPreparation"));
 
 const BaiduAccountSettings = lazy(
   () => import("@/components/ThirdPartyConfig/platforms/BaiduNetdiskConfig"),
@@ -32,7 +35,6 @@ const accountInteractions: Record<
   baidu: { Select: AccountSelect, Settings: BaiduAccountSettings },
   pikpakCli: { Settings: lazy(() => import("@/components/CloudDownload/PikPakCliAccountsPanel")) },
   terabox: { Settings: lazy(() => import("@/components/CloudDownload/TeraBoxCliAccountsPanel")) },
-  exHentai: { Settings: lazy(() => import("./ExHentaiPreparation")) },
 };
 
 export default function MethodPreparation({
@@ -55,6 +57,7 @@ export default function MethodPreparation({
   accountSelectionDisabled?: boolean;
 }) {
   const { t } = useTranslation();
+  const plugins = useContributions();
   const [expanded, setExpanded] = useState(false);
   const dependencies = [...new Set(methods.flatMap((method) => method.dependencyIds))];
   const toolIds = [
@@ -139,6 +142,8 @@ export default function MethodPreparation({
               return (
                 <RcloneAccountsPanel key={provider} providerId={provider} onChanged={onRefresh} />
               );
+            const plugin = downloadProvider(provider,plugins);
+            if (plugin) return <Suspense key={provider} fallback={<Spinner size="sm" />}><PluginPreparation plugin={plugin} onChanged={onRefresh}/></Suspense>;
             const interaction = accountInteractions[provider as keyof typeof accountInteractions];
             return interaction ? (
               <Suspense key={provider} fallback={<Spinner size="sm" />}>

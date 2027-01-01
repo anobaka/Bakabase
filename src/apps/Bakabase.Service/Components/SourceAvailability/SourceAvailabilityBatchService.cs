@@ -172,8 +172,8 @@ public sealed class SourceAvailabilityBatchService(BakabaseDbContext db, SourceA
             foreach (var source in part.Sources)
             {
                 CloudSource resolved;
-                try { resolved = DownloadMethodRegistry.Normalize(new DownloadCandidate {Id = source.Id, Url = source.Url,
-                    Kind = source.Kind, ProviderId = source.ProviderId, MethodId = source.MethodId, AccountId = source.AccountId, AccessCode = source.AccessCode}); }
+                try { resolved = DownloadSourceResolver.Normalize(new DownloadCandidate {Id = source.Id, Url = source.Url,
+                    Kind = source.Kind, ProviderId = source.ProviderId, MethodId = source.MethodId, AccountId = source.AccountId, AccessCode = source.AccessCode}, availability.Resolver); }
                 catch (ArgumentException) {resolved = new() {Id = source.Id, Url = source.Url, ProviderId = source.ProviderId ?? "unknown",
                     Kind = source.Kind, MethodId = source.MethodId, AccountId = source.AccountId, AccessCode = source.AccessCode};}
                 var row = new SourceAvailabilityRow {Key = SourceAvailabilityStore.Hash($"{task.Id}:{part.Id}:{source.Id}"),

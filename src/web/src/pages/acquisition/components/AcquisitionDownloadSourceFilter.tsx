@@ -1,3 +1,4 @@
+import {useContributions} from "@/components/PluginHost/contributions";
 import { useTranslation } from "react-i18next";
 import { LuLink2Off } from "react-icons/lu";
 import { Button, Tooltip } from "@/components/bakaui";
@@ -21,7 +22,7 @@ export default function AcquisitionDownloadSourceFilter({
 }) {
   const { t } = useTranslation();
   const selected = normalizeAcquisitionDownloadSource(value);
-  const sources = acquisitionDownloadSources.filter(source =>
+  const sources = acquisitionDownloadSources(useContributions()).filter(source =>
     showAcquisitionFilter(acquisitionFilterCount(counts, source), selected === source));
   if (!sources.length) return null;
 

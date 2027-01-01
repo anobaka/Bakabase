@@ -25,6 +25,7 @@ import {
 import { Button as ActionButton } from "@/components/bakaui-next";
 import { Button, Spinner } from "@/components/bakaui";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
+import { downloadProvider, pluginSite } from "@/components/PluginHost/contributions";
 import { CloudDownloadSources, ThirdPartyId } from "@/sdk/constants";
 import { getEnumKey } from "@/i18n";
 import type { SourceProvider } from "./models";
@@ -49,7 +50,7 @@ function ProviderRow({
   const sortable = useSortable({ id: provider.id, disabled });
   const thirdPartyId =
     CloudDownloadSources.find((source) => source.providerId === provider.id)?.thirdPartyId ??
-    (provider.id === "exHentai" ? ThirdPartyId.ExHentai : undefined);
+    pluginSite(downloadProvider(provider.id));
   const name =
     provider.id === "oneDrive"
       ? t("sourceAvailability.provider.oneDrive")

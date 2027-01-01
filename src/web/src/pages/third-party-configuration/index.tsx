@@ -2,6 +2,7 @@
 
 import type { AriaTabListProps } from "@react-aria/tabs";
 import type { ReactNode } from "react";
+import type { PluginUiDescriptor } from "@/stores/plugins";
 
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,7 +19,8 @@ const verticalTabListProps: Pick<AriaTabListProps<object>, "orientation"> = {
 
 import { PageHeader } from "@/components/bakaui-next/workspace";
 import { Button } from "@/components/bakaui-next/base";
-import PluginSchemaForm from "@/components/PluginHost/PluginSchemaForm";
+import PluginSettings from "@/components/ThirdPartyConfig/PluginSettings";
+import { iconUrl, pluginSite, presentation } from "@/components/PluginHost/contributions";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
 import {
   isPluginSlotActiveInDescriptors,
@@ -28,22 +30,8 @@ import {
 import { Select, Tab, Tabs } from "@/components/bakaui";
 import BaiduNetdiskConfig from "@/components/ThirdPartyConfig/platforms/BaiduNetdiskConfig";
 import CloudSourceConfig from "@/components/ThirdPartyConfig/platforms/CloudSourceConfig";
-import {
-  AvSourcesConfigPanel,
-  BangumiConfigPanel,
-  BilibiliConfigPanel,
-  CienConfigPanel,
-  DLsiteConfigPanel,
-  ExHentaiConfigPanel,
-  FanboxConfigPanel,
-  FantiaConfigPanel,
-  PatreonConfigPanel,
-  PixivConfigPanel,
-  SoulPlusConfigPanel,
-  SteamConfigPanel,
-  TmdbConfigPanel,
-} from "@/components/ThirdPartyConfig";
-import { CloudDownloadSources, EnhancerId, ThirdPartyId } from "@/sdk/constants";
+import { SteamConfigPanel, TmdbConfigPanel } from "@/components/ThirdPartyConfig";
+import { CloudDownloadSources, ThirdPartyId } from "@/sdk/constants";
 import { getEnumKey } from "@/i18n";
 import { DownloadMethodStatusChip } from "@/components/CloudDownload/DownloadMethodAvailability";
 
@@ -52,32 +40,22 @@ const THIRD_PARTY_TAB_KEY_TO_ID: Record<string, ThirdPartyId> = {
     CloudDownloadSources.map((source) => [source.providerId, source.thirdPartyId]),
   ),
   baidu: ThirdPartyId.BaiduNetdisk,
-  bilibili: ThirdPartyId.Bilibili,
-  exhentai: ThirdPartyId.ExHentai,
   steam: ThirdPartyId.Steam,
-  pixiv: ThirdPartyId.Pixiv,
-  soulplus: ThirdPartyId.SoulPlus,
-  bangumi: ThirdPartyId.Bangumi,
-  cien: ThirdPartyId.Cien,
-  dlsite: ThirdPartyId.DLsite,
-  fanbox: ThirdPartyId.Fanbox,
-  fantia: ThirdPartyId.Fantia,
-  patreon: ThirdPartyId.Patreon,
   tmdb: ThirdPartyId.Tmdb,
 };
 
-// Tabs that don't map to a single ThirdPartyId — render with a local icon instead.
-const CUSTOM_TAB_ICONS: Record<string, React.ReactNode> = {
-  avSources: <AiOutlineVideoCamera className="text-base" />,
-};
+function SourceIcon({ sourceKey, plugin }: { sourceKey: string; plugin?: PluginUiDescriptor }) {
+  const site = pluginSite(plugin) ?? THIRD_PARTY_TAB_KEY_TO_ID[sourceKey];
+  const icon = iconUrl(plugin);
 
-function SourceIcon({ sourceKey }: { sourceKey: string }) {
   return (
     <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center">
-      {THIRD_PARTY_TAB_KEY_TO_ID[sourceKey] !== undefined ? (
-        <ThirdPartyIcon size="sm" thirdPartyId={THIRD_PARTY_TAB_KEY_TO_ID[sourceKey]} />
+      {site != null ? (
+        <ThirdPartyIcon size="sm" thirdPartyId={site} />
+      ) : icon ? (
+        <img alt="" className="size-4" src={icon} />
       ) : (
-        (CUSTOM_TAB_ICONS[sourceKey] ?? null)
+        <AiOutlineVideoCamera className="text-base" />
       )}
     </span>
   );
@@ -85,6 +63,7 @@ function SourceIcon({ sourceKey }: { sourceKey: string }) {
 
 type SourceSetting = {
   key: string;
+  plugin?: PluginUiDescriptor;
   label: string;
   secondaryLabel?: string;
   tip?: string;
@@ -113,11 +92,14 @@ function SourceName({
   );
 }
 
-function ThirdPartyTabTip({ tipKey }: { tipKey?: string }) {
-  const { t } = useTranslation();
-
-  if (!tipKey) return null;
-  const text = t<string>(tipKey);
+function ThirdPartyTabTip({ tipKey, plugin }: { tipKey?: string; plugin?: PluginUiDescriptor }) {
+  const { t, i18n } = useTranslation();
+  const info = presentation(plugin);
+  const hint =
+    i18n?.language === "cn" || i18n?.language?.startsWith("zh")
+      ? (info.hintZh ?? info.hint)
+      : info.hint;
+  const text = hint ?? (tipKey && t<string>(tipKey));
 
   if (!text || text === tipKey) return null;
 
@@ -179,30 +161,16 @@ export default function ThirdPartyConfigurationPage() {
   }, [ensureDescriptorsLoaded, i18n?.language]);
 
   const [selectedTab, setSelectedTab] = useState<string>(() => {
-    if (typeof window === "undefined") return "bilibili";
+    if (typeof window === "undefined") return "";
 
     try {
-      return localStorage.getItem(SELECTED_TAB_STORAGE_KEY) || "bilibili";
+      return localStorage.getItem(SELECTED_TAB_STORAGE_KEY) || "";
     } catch {
-      return "bilibili";
+      return "";
     }
   });
   const thirdPartySettings = useMemo<SourceSetting[]>(() => {
     const baseSettings: SourceSetting[] = [
-      {
-        key: "bilibili",
-        label: "Bilibili",
-        tip: "thirdPartyConfig.tip.bilibili",
-        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Bilibili },
-        content: <BilibiliConfigPanel fields="all" />,
-      },
-      {
-        key: "exhentai",
-        label: "ExHentai",
-        tip: "thirdPartyConfig.tip.exhentai",
-        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.ExHentai },
-        content: <ExHentaiConfigPanel fields="all" />,
-      },
       {
         key: "steam",
         label: "Steam",
@@ -210,73 +178,11 @@ export default function ThirdPartyConfigurationPage() {
         content: <SteamConfigPanel fields="all" />,
       },
       {
-        key: "pixiv",
-        label: "Pixiv",
-        tip: "thirdPartyConfig.tip.pixiv",
-        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Pixiv },
-        content: <PixivConfigPanel fields="all" />,
-      },
-      {
-        key: "soulplus",
-        label: "SoulPlus",
-        tip: "thirdPartyConfig.tip.soulplus",
-        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.SoulPlus },
-        content: <SoulPlusConfigPanel fields="all" />,
-      },
-      {
-        key: "bangumi",
-        label: "Bangumi",
-        tip: "thirdPartyConfig.tip.bangumi",
-        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Bangumi },
-        content: <BangumiConfigPanel fields="all" />,
-      },
-      {
-        key: "cien",
-        label: "Cien",
-        tip: "thirdPartyConfig.tip.cien",
-        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Cien },
-        content: <CienConfigPanel fields="all" />,
-      },
-      {
-        key: "dlsite",
-        label: "DLsite",
-        tip: "thirdPartyConfig.tip.dlsite",
-        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.DLsite },
-        content: <DLsiteConfigPanel fields="all" />,
-      },
-      {
-        key: "fanbox",
-        label: "Fanbox",
-        tip: "thirdPartyConfig.tip.fanbox",
-        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Fanbox },
-        content: <FanboxConfigPanel fields="all" />,
-      },
-      {
-        key: "fantia",
-        label: "Fantia",
-        tip: "thirdPartyConfig.tip.fantia",
-        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Fantia },
-        content: <FantiaConfigPanel fields="all" />,
-      },
-      {
-        key: "patreon",
-        label: "Patreon",
-        tip: "thirdPartyConfig.tip.patreon",
-        requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Patreon },
-        content: <PatreonConfigPanel fields="all" />,
-      },
-      {
         key: "tmdb",
         label: "TMDB",
         tip: "thirdPartyConfig.tip.tmdb",
         requiredSlot: { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Tmdb },
         content: <TmdbConfigPanel fields="all" />,
-      },
-      {
-        key: "avSources",
-        label: t("avSources.tab.label", "AV Sources"),
-        requiredSlot: { kind: ProviderSlotKind.Enhancer, slotId: EnhancerId.Av },
-        content: <AvSourcesConfigPanel />,
       },
       {
         key: "baidu",
@@ -304,12 +210,6 @@ export default function ThirdPartyConfigurationPage() {
       })),
     ];
 
-    const coveredSlotKeys = new Set(
-      baseSettings
-        .filter((s) => s.requiredSlot != null)
-        .map((s) => `${s.requiredSlot!.kind}:${s.requiredSlot!.slotId}`),
-    );
-
     const visibleBase = baseSettings.filter(
       (s) =>
         !s.requiredSlot ||
@@ -321,29 +221,25 @@ export default function ThirdPartyConfigurationPage() {
         ),
     );
 
-    const dynamicPluginTabs: SourceSetting[] = descriptors
+    const dynamicPluginTabs = descriptors
       .filter(
-        (d) =>
-          !d.isBuiltIn &&
-          Boolean(d.configurationSchema?.fields?.length) &&
-          !d.slotBindings.some((b) => coveredSlotKeys.has(`${b.kind}:${b.slotId}`)),
+        (p) =>
+          !p.isBuiltIn && Boolean(presentation(p).editor || p.configurationSchema?.fields?.length),
       )
-      .map((d) => ({
-        key: `plugin:${d.id}`,
-        label: d.effectiveDisplayName,
-        secondaryLabel: d.id,
-        content: (
-          <div className="bk-page-surface p-4">
-            <PluginSchemaForm
-              cookieCaptureStartUrl={d.cookieCaptureStartUrl}
-              pluginId={d.id}
-              schema={d.configurationSchema}
-            />
-          </div>
-        ),
-      }));
+      .sort((a, b) => (pluginSite(a) ?? Infinity) - (pluginSite(b) ?? Infinity))
+      .map((plugin) => {
+        const site = pluginSite(plugin);
+        const previousKey = site && ThirdPartyId[site]?.toLowerCase();
 
-    return [...visibleBase, ...dynamicPluginTabs];
+        return {
+          key: previousKey || `plugin:${plugin.id}`,
+          label: plugin.effectiveDisplayName,
+          plugin,
+          content: <PluginSettings key={plugin.id} plugin={plugin} />,
+        };
+      });
+
+    return [...dynamicPluginTabs, ...visibleBase];
   }, [descriptors, descriptorsLoaded, t]);
   const activeSetting =
     thirdPartySettings.find((s) => s.key === selectedTab) ?? thirdPartySettings[0];
@@ -373,7 +269,7 @@ export default function ThirdPartyConfigurationPage() {
         labelPlacement="outside"
         renderValue={() => (
           <div className="flex min-w-0 items-center gap-2.5">
-            <SourceIcon sourceKey={activeSetting.key} />
+            <SourceIcon plugin={activeSetting.plugin} sourceKey={activeSetting.key} />
             <SourceName
               label={activeSetting.label}
               providerId={activeSetting.key}
@@ -393,7 +289,7 @@ export default function ThirdPartyConfigurationPage() {
             key={s.key}
             description={s.secondaryLabel}
             endContent={<DownloadMethodStatusChip providerId={s.key} />}
-            startContent={<SourceIcon sourceKey={s.key} />}
+            startContent={<SourceIcon plugin={s.plugin} sourceKey={s.key} />}
             textValue={sourceText(s)}
           >
             {s.label}
@@ -426,13 +322,13 @@ export default function ThirdPartyConfigurationPage() {
             textValue={sourceText(s)}
             title={
               <div className="flex w-full items-center gap-2.5">
-                <SourceIcon sourceKey={s.key} />
+                <SourceIcon plugin={s.plugin} sourceKey={s.key} />
                 <SourceName label={s.label} providerId={s.key} secondaryLabel={s.secondaryLabel} />
               </div>
             }
           >
             <div className="min-w-0 space-y-4">
-              <ThirdPartyTabTip tipKey={s.tip} />
+              <ThirdPartyTabTip plugin={s.plugin} tipKey={s.tip} />
               {s.content}
             </div>
           </Tab>

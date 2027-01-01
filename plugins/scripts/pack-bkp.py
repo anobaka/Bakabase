@@ -9,13 +9,14 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
+import xml.etree.ElementTree as ET
 import zipfile
 
 EXTERNAL_ROOT = Path(__file__).resolve().parents[1]
-CSPROJ_PATH = EXTERNAL_ROOT / "Bakabase.Plugins.External/Bakabase.Plugins.External.csproj"
-DLL_NAME = "Bakabase.Plugins.External.dll"
+ENTRY_ROOT = EXTERNAL_ROOT / "Bakabase.Plugins.External"
 API_VERSION = "1.0"
-PLUGIN_VERSION = "2.5.0"
+PLUGIN_VERSION = "2.5.1"
 
 PLUGINS: list[dict] = [
     {
@@ -176,27 +177,55 @@ PLUGINS: list[dict] = [
 ]
 
 
-def build_plugin_dll(configuration: str) -> Path:
-    cmd = [
-        "dotnet",
-        "build",
-        str(CSPROJ_PATH),
-        "-c",
-        configuration,
-        "--nologo",
-    ]
-    subprocess.run(cmd, check=True)
-    build_out = CSPROJ_PATH.parent / "bin" / configuration / "net9.0"
-    dll_path = build_out / DLL_NAME
-    if not dll_path.is_file():
-        raise FileNotFoundError(f"Expected compiled plugin assembly at {dll_path}")
-    forbidden_host_dll = build_out / "Bakabase.Plugin.Abstractions.dll"
-    if forbidden_host_dll.exists():
-        raise RuntimeError(
-            "Bakabase.Plugin.Abstractions.dll was copied into plugin output; "
-            "ensure <Private>false</Private> and <ExcludeAssets>runtime</ExcludeAssets> are set."
+def projects_for(slug: str) -> list[Path]:
+    entry = ENTRY_ROOT / slug / f"Bakabase.Plugins.External.{slug}.csproj"
+    runtime = EXTERNAL_ROOT / "runtime" / slug / f"Bakabase.Integrations.{slug}.csproj"
+    return [entry, runtime] if runtime.is_file() else [entry]
+
+
+def build_plugin_dlls(projects: list[Path], workspace: Path, configuration: str) -> dict[str, Path]:
+    # One restore/build graph per layer. A private build tree keeps concurrent
+    # packing jobs independent and avoids changing any host build outputs.
+    outputs = {}
+    for layer in ("entries", "runtime"):
+        group = [p for p in projects if (p.is_relative_to(ENTRY_ROOT)) == (layer == "entries")]
+        if not group:
+            continue
+        solution = workspace / f"{layer}.slnx"
+        root = ET.Element("Solution")
+        for p in group:
+            ET.SubElement(root, "Project", Path=p.as_posix())
+        ET.ElementTree(root).write(solution, encoding="utf-8")
+        artifacts = workspace / layer
+        subprocess.run(
+            ["dotnet", "build", str(solution), "--configuration", configuration,
+             "--nologo", "--artifacts-path", str(artifacts),
+             "-p:ShouldUnsetParentConfigurationAndPlatform=false"],
+            cwd=EXTERNAL_ROOT.parent, check=True,
         )
-    return dll_path
+        for p in group:
+            name = p.with_suffix(".dll").name
+            # Framework-specific projects may include the TFM in the output pivot.
+            paths = list((artifacts / "bin" / p.stem).glob(f"*/{name}"))
+            if len(paths) != 1:
+                raise FileNotFoundError(f"Expected one {name} output, got {paths}")
+            output = paths[0]
+            if layer == "entries" and output.with_name("Bakabase.Plugin.Abstractions.dll").exists():
+                raise RuntimeError(f"{name} unexpectedly copied the host plugin contract")
+            outputs[name] = output
+    return outputs
+
+
+def prebuilt_dlls(path: Path, projects: list[Path]) -> dict[str, Path]:
+    directory = path if path.is_dir() else path.parent
+    outputs = {}
+    for project in projects:
+        filename = project.with_suffix(".dll").name
+        candidate = directory / filename
+        if not candidate.is_file():
+            raise FileNotFoundError(f"Missing per-site assembly: {candidate}")
+        outputs[filename] = candidate
+    return outputs
 
 
 def write_deterministic_entry(archive: zipfile.ZipFile, arcname: str, data: bytes) -> None:
@@ -207,20 +236,33 @@ def write_deterministic_entry(archive: zipfile.ZipFile, arcname: str, data: byte
 
 
 def pack_all(
-    dll_path: Path,
+    assemblies: dict[str, Path],
+    specs: list[dict],
     out_dir: Path,
     version: str = PLUGIN_VERSION,
     public_key: str | None = None,
     base_download_url: str = "./",
 ) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
-    dll_bytes = dll_path.read_bytes()
+    hashes = set()
     packages: list[dict] = []
 
     normalized_prefix = base_download_url if base_download_url.endswith("/") else base_download_url + "/"
 
-    for spec in PLUGINS:
+    for spec in specs:
         plugin_id = spec["id"]
+        slug = plugin_id.split(".", 1)[1]
+        files = {p.with_suffix(".dll").name: assemblies[p.with_suffix(".dll").name].read_bytes()
+                 for p in projects_for(slug)}
+        entry = f"Bakabase.Plugins.External.{slug}.dll"
+        entry_hash = hashlib.sha256(files[entry]).digest()
+        if entry_hash in hashes:
+            raise ValueError(f"{entry} duplicates another plugin's assembly")
+        hashes.add(entry_hash)
+        for filename in ("ui.json", "icon.png"):
+            asset = ENTRY_ROOT / slug / filename
+            if asset.is_file():
+                files[filename] = asset.read_bytes()
         manifest = {
             "id": plugin_id,
             "name": spec["name"],
@@ -230,10 +272,16 @@ def pack_all(
             "version": version,
             "apiVersion": API_VERSION,
             "runtimeKind": 1,
-            "entryFile": DLL_NAME,
+            "entryFile": entry,
             "entryType": spec["entryType"],
             "legacyBindings": spec["legacyBindings"],
         }
+        integration = f"Bakabase.Integrations.{slug}.dll"
+        if integration not in files:
+            raise ValueError(f"Missing required package adapter {integration}")
+        manifest["integrationFile"] = integration
+        if "icon.png" in files:
+            manifest["iconFile"] = "icon.png"
         if public_key:
             manifest["publicKey"] = public_key
 
@@ -243,7 +291,8 @@ def pack_all(
 
         with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             write_deterministic_entry(zf, "plugin.json", manifest_bytes)
-            write_deterministic_entry(zf, DLL_NAME, dll_bytes)
+            for name, content in files.items():
+                write_deterministic_entry(zf, name, content)
 
         sha256_hex = hashlib.sha256(archive_path.read_bytes()).hexdigest()
         feed_entry = {
@@ -284,8 +333,10 @@ def main() -> int:
     parser.add_argument(
         "--dll-path",
         type=Path,
-        help="Optional pre-built Bakabase.Plugins.External.dll path (skips dotnet build when set)",
+        help="Directory containing pre-built per-site DLLs and their runtime assemblies",
     )
+    parser.add_argument("--site", choices=[p["id"].split(".")[1] for p in PLUGINS],
+                        action="append", help="Package only this site (repeat to select several)")
     parser.add_argument("--configuration", default="Release")
     parser.add_argument("--version", default=PLUGIN_VERSION)
     parser.add_argument("--public-key", help="Optional Base64 publisher public key for key pinning")
@@ -293,18 +344,19 @@ def main() -> int:
     args = parser.parse_args()
 
     out_dir = args.out_dir.resolve()
-    if args.dll_path:
-        dll_path = args.dll_path.resolve()
-    else:
-        dll_path = build_plugin_dll(args.configuration)
-
-    feed = pack_all(
-        dll_path=dll_path,
-        out_dir=out_dir,
-        version=args.version,
-        public_key=args.public_key,
-        base_download_url=args.base_download_url,
-    )
+    specs = [p for p in PLUGINS if not args.site or p["id"].split(".")[1] in args.site]
+    projects = [path for p in specs for path in projects_for(p["id"].split(".")[1])]
+    with tempfile.TemporaryDirectory(prefix="bkp-") as workspace:
+        assemblies = (prebuilt_dlls(args.dll_path.resolve(), projects) if args.dll_path else
+                      build_plugin_dlls(projects, Path(workspace), args.configuration))
+        feed = pack_all(
+            assemblies=assemblies,
+            specs=specs,
+            out_dir=out_dir,
+            version=args.version,
+            public_key=args.public_key,
+            base_download_url=args.base_download_url,
+        )
     print(
         json.dumps(
             {

@@ -9,7 +9,7 @@ import type {
   ProviderSlotEntry,
 } from "@/stores/plugins";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import {
@@ -37,9 +37,11 @@ import {
   SegmentedControl,
   Switch,
 } from "@/components/bakaui-next";
-import PluginSchemaForm from "@/components/PluginHost/PluginSchemaForm";
+import { presentation } from "@/components/PluginHost/contributions";
 import BApi from "@/sdk/BApi";
 import { PluginCapabilityFlags, PluginLoadState, usePluginsStore } from "@/stores/plugins";
+
+const PluginSettings = lazy(() => import("@/components/ThirdPartyConfig/PluginSettings"));
 
 type PluginsTab = "installed" | "feeds";
 type PluginFilter = "all" | "active" | "builtIn" | "external" | "failed";
@@ -373,7 +375,10 @@ export default function PluginsPage() {
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-3">
               {filteredPlugins.map((plugin) => {
                 const descriptor = descriptorById.get(plugin.id);
-                const hasConfig = Boolean(descriptor?.configurationSchema?.fields?.length);
+                const hasConfig = Boolean(
+                  presentation(descriptor).editor ||
+                    descriptor?.configurationSchema?.fields?.length,
+                );
                 const status = stateMeta(plugin.state);
                 const activeCaps = CAPABILITY_LABELS.filter(
                   (c) => (plugin.capabilities & c.flag) === c.flag,
@@ -676,11 +681,9 @@ export default function PluginsPage() {
         onClose={() => setConfigTarget(null)}
       >
         {configTarget && (
-          <PluginSchemaForm
-            cookieCaptureStartUrl={configTarget.cookieCaptureStartUrl}
-            pluginId={configTarget.id}
-            schema={configTarget.configurationSchema}
-          />
+          <Suspense fallback={null}>
+            <PluginSettings plugin={configTarget} />
+          </Suspense>
         )}
       </Drawer>
 

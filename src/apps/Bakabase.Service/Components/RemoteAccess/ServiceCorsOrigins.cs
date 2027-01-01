@@ -1,3 +1,7 @@
+using System;
+using Bakabase.Modules.PluginHost.Abstractions.Models;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Plugin.Abstractions.Slots;
 using System.Collections.Generic;
 using System.Linq;
 using Bakabase.Infrastructures.Components.App;
@@ -29,20 +33,29 @@ namespace Bakabase.Service.Components.RemoteAccess;
 /// that port — any web project someone is working on — call this Service, change things
 /// and read the answers. The runtime is a constructor argument rather than a read of
 /// <see cref="AppService.RuntimeMode"/> so both answers can be tested from one build;
-/// <see cref="ForThisBuild"/> is the one the Service runs with.
+/// <see cref="ForThisBuild"/> is the default before any plugin is loaded.
 /// </para>
 /// </remarks>
-public sealed class ServiceCorsOrigins(RuntimeMode runtimeMode)
+public sealed class ServiceCorsOrigins(RuntimeMode runtimeMode, Func<IEnumerable<string>>? activeSites = null)
 {
-    /// <summary>
-    /// Sites the Bakabase userscript runs on. It calls this Service from their pages, to
-    /// mark what is already downloaded and to queue new downloads.
-    /// </summary>
-    public static readonly IReadOnlyList<string> UserscriptSites =
-    [
-        "https://www.north-plus.net",
-        "https://exhentai.org"
-    ];
+    // The policy is installed before the hosted service finishes starting.
+    // Use the current immutable slot snapshot on every foreign-origin check so
+    // disabling or removing a plugin immediately revokes its page permission.
+    internal static ServiceCorsOrigins ForPlugins(IPluginHostService plugins, IProviderSlotRegistry slots) =>
+        new(AppService.RuntimeMode, () => slots.GetAllSlots(ProviderSlotKind.ThirdParty)
+            .Where(s => s.IsActive && !string.IsNullOrEmpty(s.PluginId))
+            .Select(s => plugins.TryGetLoadedPlugin(s.PluginId!))
+            .Where(p => p is { State: PluginLoadState.Loaded, Userscript: not null })
+            .SelectMany(p => p!.Userscript!.AllowedPageOrigins));
+
+    // Only the explicit, canonical HTTPS origin is permitted. A match pattern,
+    // server path, wildcard, or the extension's @connect list is never a grant.
+    public bool IsUserscriptSite(string origin) =>
+        activeSites != null && origin.StartsWith("https://", StringComparison.Ordinal) &&
+        Uri.TryCreate(origin, UriKind.Absolute, out var page) && page.IsDefaultPort &&
+        page.HostNameType == UriHostNameType.Dns && !page.IsLoopback && page.UserInfo.Length == 0 &&
+        page.IdnHost.Contains('.') && origin == $"https://{page.IdnHost}" &&
+        activeSites().Contains(origin, StringComparer.Ordinal);
 
     /// <summary>
     /// <c>yarn dev</c>'s server, exactly as <see cref="CorsExtensions.WithDevOrigins"/> adds
@@ -60,8 +73,6 @@ public sealed class ServiceCorsOrigins(RuntimeMode runtimeMode)
     /// <summary>What <c>BakabaseStartup.ConfigureCors</c> does to the base policy.</summary>
     public void Configure(CorsPolicyBuilder builder)
     {
-        builder.WithOrigins(UserscriptSites.ToArray());
-
         if (!TrustsDevServer)
         {
             // UseBootstrapCors has already added the dev server, and WithDevOrigins has no
@@ -74,6 +85,9 @@ public sealed class ServiceCorsOrigins(RuntimeMode runtimeMode)
                 origins.Remove(origin);
             }
         }
+
+        var allowEndpoint = builder.Build().IsOriginAllowed;
+        builder.SetIsOriginAllowed(origin => allowEndpoint(origin) || IsUserscriptSite(origin));
     }
 
     /// <summary>The origin half of the policy the CORS middleware runs with.</summary>

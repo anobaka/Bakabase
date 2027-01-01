@@ -12,7 +12,7 @@ namespace Bakabase.InsideWorld.Business.Components.PostParser.Workflow;
 public static class PostParserPurchaseRules
 {
     public static bool SupportsSource(string? sourceHint, IEnumerable<ISharedContentPurchaser> purchasers) =>
-        !string.IsNullOrWhiteSpace(sourceHint) && purchasers.Any(p =>
+        !string.IsNullOrWhiteSpace(sourceHint) && purchasers.Any(p => p.IsAvailable &&
             string.Equals(p.Source.ToString(), sourceHint, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Use this run's frozen identity, never today's editable workflow template.</summary>

@@ -6,7 +6,7 @@ import { getStoredValue, setStoredValue } from '../api';
 import { pingNow, type ConnectionState } from '../heartbeat';
 import { isTaskSummaryVisible, setTaskSummaryVisible, isBrowsingHistoryChartVisible,
   isBrowsingHistoryNewerVisible, isBrowsingHistoryOlderVisible, isPreferenceTriageEnabled, onSettingsChange } from '../settings';
-import type { CoverOverlayConfig } from '../types';
+import type { CoverOverlayConfig, SiteConfig } from '../types';
 import type { TaskSummaryTarget } from '../taskSummary';
 import type { BrowsingPage } from '../browsingHistory';
 import { t } from '../i18n';
@@ -19,7 +19,7 @@ import { useDock } from './useDock';
 import { usePreferences } from './Appearance';
 
 interface PanelProps {
-  siteKey?: string;
+  siteConfig?: SiteConfig;
   coverOverlay?: CoverOverlayConfig;
   taskSummaryTarget?: TaskSummaryTarget;
   browsingPage?: BrowsingPage;
@@ -40,13 +40,14 @@ function Character({ checking }: { checking: boolean }) {
   );
 }
 
-export function SettingsPanel({ siteKey, coverOverlay, taskSummaryTarget, browsingPage, connection,
+export function SettingsPanel({ siteConfig, coverOverlay, taskSummaryTarget, browsingPage, connection,
   preferenceSnapshot, eligibleDownloadCount, batchDownloadBusy, onBatchDownload }: PanelProps) {
   const { connected, error } = connection;
   const checking = !!connection.checking || (!connected && !error);
   const state = checking ? 'checking' : connected ? 'connected' : 'offline';
   const status = t(checking ? 'panel.checking' : connected ? 'panel.online' : 'panel.offline');
-  const site = siteKey === 'soulplus' ? 'North Plus' : siteKey === 'exhentai' ? 'ExHentai' : 'Bakabase';
+  const siteKey = siteConfig?.key;
+  const site = siteConfig?.displayName ?? 'Bakabase';
   const { dock, handle, corner, setPosition, collapsed, setCollapsed, dragged } = useDock(siteKey ?? 'default');
   const [section, setSection] = useState<Section | null>(null);
   const [markers, setMarkers] = useState(() => getStoredValue('markers_visible_v2', true));
@@ -159,7 +160,7 @@ export function SettingsPanel({ siteKey, coverOverlay, taskSummaryTarget, browsi
               </>
             )}
           </div>
-          {settingsOpen && <Settings siteKey={siteKey} coverOverlay={coverOverlay} showTasks={!!taskSummaryTarget}
+          {settingsOpen && <Settings siteKey={siteKey} numericSetting={siteConfig?.numericSetting} coverOverlay={coverOverlay} showTasks={!!taskSummaryTarget}
             connection={connection} section={section} setSection={setSection} markers={markers}
             onMarkers={value => { setMarkers(value); setStoredValue('markers_visible_v2', value); }}
             corner={corner} onPosition={setPosition} />}

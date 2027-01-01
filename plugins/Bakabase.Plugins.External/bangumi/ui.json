@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "editor": "catalog",
+  "groups": [
+    "anime",
+    "movie",
+    "tv",
+    "game",
+    "music",
+    "book"
+  ],
+  "subjectTypes": [
+    {
+      "value": 0,
+      "label": "All",
+      "labelZh": "全部"
+    },
+    {
+      "value": 1,
+      "label": "Anime",
+      "labelZh": "动画"
+    },
+    {
+      "value": 2,
+      "label": "Book",
+      "labelZh": "书籍"
+    },
+    {
+      "value": 3,
+      "label": "Music",
+      "labelZh": "音乐"
+    },
+    {
+      "value": 4,
+      "label": "Game",
+      "labelZh": "游戏"
+    },
+    {
+      "value": 5,
+      "label": "Live action",
+      "labelZh": "三次元"
+    }
+  ],
+  "subscriptions": {
+    "bangumi.subjectRelations": {
+      "fields": [
+        {
+          "key": "subject",
+          "kind": 1,
+          "required": true,
+          "placeholder": "https://bgm.tv/subject/389156",
+          "labelZh": "条目",
+          "label": "Subject",
+          "descriptionZh": "粘贴条目页面地址，或直接填写条目 id。",
+          "description": "Paste the subject's page, or type its id."
+        },
+        {
+          "key": "relations",
+          "kind": 6,
+          "required": false,
+          "options": [
+            {
+              "value": "续集",
+              "label": "续集"
+            },
+            {
+              "value": "前传",
+              "label": "前传"
+            },
+            {
+              "value": "系列",
+              "label": "系列"
+            },
+            {
+              "value": "外传",
+              "label": "外传"
+            },
+            {
+              "value": "衍生",
+              "label": "衍生"
+            },
+            {
+              "value": "不同版本",
+              "label": "不同版本"
+            },
+            {
+              "value": "主线故事",
+              "label": "主线故事"
+            },
+            {
+              "value": "书籍",
+              "label": "书籍"
+            },
+            {
+              "value": "游戏",
+              "label": "游戏"
+            },
+            {
+              "value": "动画",
+              "label": "动画"
+            }
+          ],
+          "labelZh": "跟随的关联类型",
+          "label": "Relations to follow",
+          "descriptionZh": "留空表示全部关联；对长篇系列来说会非常多。",
+          "description": "Leave empty to take every relation, which for a long-running franchise is a lot."
+        },
+        {
+          "key": "includeSelf",
+          "kind": 4,
+          "required": false,
+          "defaultValueJson": "true",
+          "labelZh": "包含条目本身",
+          "label": "Include the subject itself"
+        }
+      ],
+      "labelZh": "系列",
+      "label": "Series"
+    }
+  },
+  "hintZh": "配置 Bangumi 设置，包括请求参数和认证。",
+  "hint": "Configure Bangumi settings including request parameters and authentication."
+}

@@ -1,9 +1,15 @@
+import { withSiteFixtures } from "@/__tests__/siteFixtures";
+import { ThirdPartyId as Site } from "@/sdk/constants";
+
 import { HeroUIProvider } from "@heroui/react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+withSiteFixtures(Site.Bilibili, Site.ExHentai, Site.Pixiv, Site.Steam, Site.Tmdb);
+
 import ThirdPartyConfigurationPage from "..";
+
 import { asideMenuConfig } from "@/layouts/BasicLayout/components/PageNav/components/AntdMenu/menuConfig";
 import {
   buildVisibleNavigationMenu,
@@ -12,6 +18,11 @@ import {
 import { ResourceSource, ThirdPartyId } from "@/sdk/constants";
 import { ProviderSlotKind, usePluginsStore } from "@/stores/plugins";
 
+vi.mock("@/components/ThirdPartyConfig/PluginSettings", () => ({
+  default: ({ plugin }: { plugin: { name: string } }) => (
+    <input aria-label={plugin.name + " setting"} defaultValue="" />
+  ),
+}));
 vi.mock("@/components/ThirdPartyIcon", () => ({
   default: () => <span data-testid="source-icon" />,
 }));
@@ -68,7 +79,11 @@ describe("third-party configuration navigation", () => {
   });
   afterEach(() => {
     cleanup();
-    usePluginsStore.setState({ descriptors: [], descriptorsLoaded: false, descriptorsLoading: false });
+    usePluginsStore.setState({
+      descriptors: [],
+      descriptorsLoaded: false,
+      descriptorsLoading: false,
+    });
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
@@ -97,8 +112,10 @@ describe("third-party configuration navigation", () => {
     ["enum.thirdPartyId.teraBox TeraBox CLI", "terabox"],
   ])("opens shared preparation settings for %s", async (accessibleName, providerId) => {
     const user = userEvent.setup();
+
     renderPage();
     const tab = screen.getByRole("tab", { name: accessibleName });
+
     await user.click(tab);
     if (providerId === "baidu") expect(within(tab).getByText("BaiduPCS-Go")).toBeInTheDocument();
     if (providerId === "oneDrive") expect(within(tab).getByText("SharePoint")).toBeInTheDocument();
@@ -204,7 +221,11 @@ describe("third-party configuration navigation", () => {
           workflowItemTypes: [],
           workflowActivities: [],
           slotBindings: [
-            { kind: ProviderSlotKind.ResourceSource, slotId: ResourceSource.Steam, isLegacySlot: true },
+            {
+              kind: ProviderSlotKind.ResourceSource,
+              slotId: ResourceSource.Steam,
+              isLegacySlot: true,
+            },
             { kind: ProviderSlotKind.ThirdParty, slotId: ThirdPartyId.Steam, isLegacySlot: true },
           ],
         },
@@ -214,7 +235,9 @@ describe("third-party configuration navigation", () => {
     renderPage();
 
     expect(screen.getByRole("tab", { name: "Steam" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "enum.thirdPartyId.baiduNetdisk BaiduPCS-Go" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: "enum.thirdPartyId.baiduNetdisk BaiduPCS-Go" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Bilibili" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "ExHentai" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "DLsite" })).not.toBeInTheDocument();

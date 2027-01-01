@@ -26,7 +26,7 @@ import {
 } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import { ContentType } from "@/sdk/Api";
-import { AvEnhancerTarget, AvSourceIds, avEnhancerTargets } from "@/sdk/constants";
+import { AvEnhancerTarget, avEnhancerTargets } from "@/sdk/constants";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 
 const TEST_NUMBER_STORAGE_KEY = "avSources.testNumber";
@@ -51,6 +51,7 @@ interface AvSourceTestDetail {
   number?: string | null;
   title?: string | null;
   originalTitle?: string | null;
+  outline?: string | null;
   actor?: string | null;
   tag?: string | null;
   release?: string | null;
@@ -176,14 +177,8 @@ export const AvSourcesConfigPanel = () => {
       method: "GET",
       format: "json",
     });
-    const fetched = rsp.data || [];
-    // Honor AvSourceIds order (shipped via constants.ts), with stragglers appended.
-    const order = new Map(AvSourceIds.map((id, idx) => [id, idx] as const));
-
-    fetched.sort(
-      (a, b) => (order.get(a.id) ?? 999) - (order.get(b.id) ?? 999) || a.id.localeCompare(b.id),
-    );
-    setSources(fetched);
+    // The plugin returns its preferred source order.
+    setSources(rsp.data ?? []);
   }, []);
 
   const loadConfig = useCallback(async () => {

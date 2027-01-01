@@ -49,6 +49,10 @@ public static class UserMachineEndpointCatalog
 
     public static ImmutableHashSet<string> Keys => LazyKeys.Value;
 
+    /// <summary>Include controller assemblies from installed packages for relay compatibility checks.</summary>
+    public static ImmutableArray<Entry> WithIntegrations(IEnumerable<Assembly> assemblies) =>
+        Entries.AddRange(assemblies.Distinct().SelectMany(assembly => Build(assembly)));
+
     internal static ImmutableArray<Entry> Build(Assembly assembly)
     {
         var entries = new List<Entry>();

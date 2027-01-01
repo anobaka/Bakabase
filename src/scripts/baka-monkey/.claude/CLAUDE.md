@@ -37,9 +37,7 @@ src/
 ├── utils/
 │   ├── batcher.ts    # 请求合批
 │   └── cover.ts      # 从缩略图向外找出封面元素
-└── sites/                 # 站点适配，每个目录实现 SiteConfig 接口
-    ├── exhentai/          # config.tsx + adapters.ts
-    └── soulplus/          # config.ts + adapters.ts
+└── registry.ts            # 接收当前服务启用的插件所提供的站点适配
 ```
 
 ## 关键设计
@@ -52,7 +50,7 @@ src/
 
 ### 站点适配
 
-每个站点实现 `SiteConfig` 接口，定义域名匹配、内容发现、信息提取、标记渲染等逻辑。新增站点只需在 `sites/` 下创建新文件并在 `main.tsx` 注册。
+每个站点实现 `SiteConfig` 接口，定义域名匹配、内容发现、信息提取、标记渲染等逻辑。新增站点将适配逻辑放入 `plugins/Bakabase.Plugins.External/<slug>/userscript.js`，由该插件的 `IPluginUserscriptContributor` 提供脚本和匹配规则。脚本与通用宿主共享沙箱，通过 `globalThis.__BAKABASE_MONKEY__.registerSite(...)` 注册。主脚本不直接导入任何站点代码。
 
 ### 封面大按钮（cover overlay）
 

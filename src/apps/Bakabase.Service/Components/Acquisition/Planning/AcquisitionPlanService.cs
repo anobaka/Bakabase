@@ -9,6 +9,8 @@ using Bakabase.Abstractions.Components.FileSystem;
 using Bakabase.InsideWorld.Business;
 using Bakabase.InsideWorld.Business.Components.Artifacts;
 using Bakabase.Modules.Acquisition.Components;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Modules.PluginHost.Loading;
 using Bakabase.Modules.Workflow.Abstractions.Models.Domain.Constants;
 using Bakabase.Modules.Acquisition.Abstractions.Models.Db;
 using Bakabase.Modules.Acquisition.Abstractions.Models.Domain;
@@ -42,19 +44,24 @@ public sealed partial class AcquisitionPlanService(BakabaseDbContext db, IEnumer
     IEnumerable<IDependentComponentService>? processingDependencies = null,
     AcquisitionDownloadActivityProjection? downloadActivity = null, IStorageWriteGuard? stageWriteGuard = null,
     IServiceScopeFactory? stageScopeFactory = null, IBOptions<AcquisitionOptions>? acquisitionOptions = null,
-    AcquisitionConfirmationRuntime? confirmations = null)
+    AcquisitionConfirmationRuntime? confirmations = null, IPluginHostService? pluginHost = null)
 {
     private static readonly JsonSerializerOptions Json = WorkflowJson.Options;
     private AcquisitionDeliveryDirectoryResolver DeliveryDirectories => deliveryDirectories ?? new(storage);
     private DbSet<AcquisitionTaskDbModel> Tasks => db.Set<AcquisitionTaskDbModel>();
-    public IReadOnlyList<AcquisitionPlanBuilderDescriptor> Builders => builders.Select(b => b.Descriptor)
+    // Installed adapters stay in the DI graph until restart. Re-evaluate their active
+    // state for every user action, including a saved search or an already-open plan.
+    private IEnumerable<IAcquisitionPlanBuilder> ActiveBuilders =>
+        builders.Where(b => PackageIntegrationCatalog.IsEnabled(b.GetType().Assembly, pluginHost));
+
+    public IReadOnlyList<AcquisitionPlanBuilderDescriptor> Builders => ActiveBuilders.Select(b => b.Descriptor)
         .Append(new("prepared", "acquisition.plan.builder.prepared.name", "acquisition.plan.builder.prepared.description", ["module"], "prepared")).ToList();
 
     public async Task<AcquisitionPlanTaskDetail> CreateAsync(AcquisitionPlanCreationInput input, CancellationToken ct)
     {
         input = input with {OutputDirectory = outputDirectories?.ResolveNew(input.OutputDirectory) ?? input.OutputDirectory};
         var title = Title(input.Title);
-        var builder = builders.SingleOrDefault(b => b.Descriptor.Id == input.BuilderId && b.Descriptor.EntryPoints.Contains("manual"))
+        var builder = ActiveBuilders.SingleOrDefault(b => b.Descriptor.Id == input.BuilderId && b.Descriptor.EntryPoints.Contains("manual"))
             ?? throw new ArgumentException("Choose an available manual acquisition builder.");
         ValidateDirectory(input.OutputDirectory, allowEmpty: true);
         var row = new AcquisitionTaskDbModel {Title = title, BuilderId = builder.Descriptor.Id, Phase = "preparing",
@@ -109,7 +116,7 @@ public sealed partial class AcquisitionPlanService(BakabaseDbContext db, IEnumer
         try
         {
             var row = await Editable(id, ct);
-            var builder = builders.SingleOrDefault(b => b.Descriptor.Id == row.BuilderId)
+            var builder = ActiveBuilders.SingleOrDefault(b => b.Descriptor.Id == row.BuilderId)
                 ?? throw new InvalidOperationException("This plan was supplied by another module and cannot be searched.");
             row.Phase = "preparing"; row.Status = AcquisitionStatus.Waiting; row.UpdatedAt = DateTime.Now;
             var state = State(row) with {Query = query, Candidates = [], Issues = []};
@@ -151,7 +158,7 @@ public sealed partial class AcquisitionPlanService(BakabaseDbContext db, IEnumer
             var row = await Editable(id, ct); Revision(row, input.ExpectedRevision);
             var candidate = State(row).Candidates.SingleOrDefault(c => c.Id == input.CandidateId)
                 ?? throw new ArgumentException("Choose a candidate from this task's current search results.");
-            var builder = builders.SingleOrDefault(b => b.Descriptor.Id == row.BuilderId)
+            var builder = ActiveBuilders.SingleOrDefault(b => b.Descriptor.Id == row.BuilderId)
                 ?? throw new InvalidOperationException("The acquisition builder is no longer available.");
             var plan = builder.BuildPlan(candidate, row.Title!, row.TargetDirectory ?? "");
             row.BuilderStateJson = Serialize(State(row) with {Issues = []});
@@ -871,10 +878,10 @@ public sealed partial class AcquisitionPlanService(BakabaseDbContext db, IEnumer
             link.Module == "acquisition" && link.EntityKind == "task" && link.EntityId == ownerId, ct);
     }
 
-    private static DownloadWorkset ResolvedWorkset(AcquisitionTaskDbModel row, AcquisitionPlan plan,
+    private DownloadWorkset ResolvedWorkset(AcquisitionTaskDbModel row, AcquisitionPlan plan,
         IReadOnlyList<WorkflowSourceRef> sources, DownloadIntentPreflight preflight)
     {
-        var workset = AcquisitionPlanCompiler.Workset(row.Id, row.PlanRevision, plan, sources);
+        var workset = AcquisitionPlanCompiler.Workset(row.Id, row.PlanRevision, plan, sources, downloads.SourceResolver);
         return workset with {Targets = workset.Targets.Select(t =>
         {
             if (plan.Parts.Single(p => p.Id == t.Id).ContinueFrom != null) return t;

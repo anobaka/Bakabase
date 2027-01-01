@@ -1,3 +1,5 @@
+import type { SiteConfig, PreferenceSelectors } from '../types';
+
 export type CoverBlobFetcher = (url: string, timeoutMs?: number) => Promise<Blob | null>;
 
 export interface ExtractedPreferenceCandidate {
@@ -33,13 +35,11 @@ export function isUsableCoverUrl(url: string | null | undefined): url is string 
   return /^https?:\/\//i.test(trimmed) || /^data:image\//i.test(trimmed);
 }
 
-export function extractCoverFromElement(element: HTMLElement, siteKey: string): {
+export function extractCoverFromElement(element: HTMLElement, site?: PreferenceSelectors): {
   coverUrl?: string;
   coverImg?: HTMLImageElement | null;
 } {
-  const selectors = siteKey === 'exhentai'
-    ? ['.gl3t img', '.gl1c img', '.gl1e img', '.glthumb img', 'img']
-    : ['img'];
+  const selectors = site?.cover ?? ['img'];
 
   for (const selector of selectors) {
     const img = element.querySelector<HTMLImageElement>(selector);
@@ -56,46 +56,36 @@ export function extractCoverFromElement(element: HTMLElement, siteKey: string): 
   return {};
 }
 
-export function extractUploaderFromElement(element: HTMLElement, siteKey: string): string | undefined {
-  let raw = '';
-  if (siteKey === 'exhentai') {
-    const link =
-      element.querySelector('a[href*="/uploader/"]') ??
-      element.querySelector('.gl4m a') ??
-      element.querySelector('.gl4c a');
-    raw = link?.textContent?.trim() ?? '';
-  } else if (siteKey === 'soulplus') {
-    const link = element.querySelector('td.tal.y-style a.bl');
-    raw = link?.textContent?.trim() ?? '';
+function firstText(element: HTMLElement, selectors: string[]) {
+  for (const selector of selectors) {
+    const text = element.querySelector(selector)?.textContent?.trim();
+    if (text) return text;
   }
+}
 
-  if (!raw || raw.toLowerCase() === '(disowned)') return undefined;
-  return raw;
+export function extractUploaderFromElement(element: HTMLElement, site?: PreferenceSelectors): string | undefined {
+  const raw = firstText(element, site?.uploader ?? []);
+  if (raw && raw.toLowerCase() !== site?.ignoredUploader?.toLowerCase()) return raw;
 }
 
 export function extractPreferenceCandidate(
   element: HTMLElement,
-  siteKey: string,
+  site: Pick<SiteConfig, 'key' | 'preferenceSelectors'>,
   id: string,
 ): ExtractedPreferenceCandidate {
-  const titleEl =
-    element.querySelector('.glink') ??
-    element.querySelector('h3 a') ??
-    element.querySelector('.section-title a') ??
-    element.querySelector('a[href]');
-  const title = titleEl?.textContent?.trim() ?? '';
-
+  const selectors = site.preferenceSelectors;
+  const title = firstText(element, selectors?.title ?? ['a[href]']) ?? '';
   const tagSet = new Set<string>();
-  for (const el of Array.from(element.querySelectorAll('.gt, .gtl, .gtw'))) {
+  for (const el of selectors?.tags ? Array.from(element.querySelectorAll(selectors.tags)) : []) {
     const raw = (el.getAttribute('title') || el.textContent || '').trim();
     if (raw) tagSet.add(raw);
   }
 
-  const uploader = extractUploaderFromElement(element, siteKey);
-  const { coverUrl, coverImg } = extractCoverFromElement(element, siteKey);
+  const uploader = extractUploaderFromElement(element, selectors);
+  const { coverUrl, coverImg } = extractCoverFromElement(element, selectors);
 
   return {
-    key: `${siteKey}:${id}`,
+    key: `${site.key}:${id}`,
     title,
     uploader,
     tags: Array.from(tagSet),

@@ -38,3 +38,16 @@ test('global monkey registry exposes registerSite and notifies subscribers dynam
   assert.equal(getRegisteredSiteConfigs().some((s) => s.key === 'plugin.demo'), false);
   unsub();
 });
+
+test('a registration before subscription is visible, and stale cleanup preserves replacements', () => {
+  const empty = getRegisteredSiteConfigs();
+  const cleanup = registerSiteConfig(createStubSite('plugin.demo', 'first.example.test'));
+  const before = getRegisteredSiteConfigs();
+  assert.notEqual(empty, before);
+  assert.equal(before, getRegisteredSiteConfigs());
+  const remove = registerSiteConfig(createStubSite('plugin.demo', 'next.example.test'));
+  cleanup();
+  assert.deepEqual(getRegisteredSiteConfigs().map(s => s.domains), [['next.example.test']]);
+  remove();
+  assert.equal(getRegisteredSiteConfigs().length, 0);
+});

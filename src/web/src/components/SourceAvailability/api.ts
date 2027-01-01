@@ -1,4 +1,6 @@
 import BApi from "@/sdk/BApi";
+import { presentation } from "@/components/PluginHost/contributions";
+import { usePluginsStore } from "@/stores/plugins";
 import { DownloadSourceProviderIds } from "@/sdk/constants";
 import type {
   BakabaseServiceComponentsSourceAvailabilitySourceAvailabilityRow as ApiRow,
@@ -74,7 +76,17 @@ export const sourceAvailabilityApi = {
     if (response.code) throw new Error(response.message || "SOURCE_AVAILABILITY_REQUEST_FAILED");
     return value;
   },
-  providerIds: async (): Promise<string[]> => [...DownloadSourceProviderIds],
+  providerIds: async (): Promise<string[]> => {
+    const store = usePluginsStore.getState();
+    const plugins = store.descriptorsLoaded ? store.descriptors : await store.refreshDescriptors();
+    const providers = new Set<string>(DownloadSourceProviderIds);
+    for (const plugin of plugins) {
+      const id = presentation(plugin).providerId;
+
+      if (typeof id === "string" && id) providers.add(id);
+    }
+    return [...providers];
+  },
   preview: async (ids: number[], force: boolean): Promise<SourceAvailabilityPreview> =>
     batch(
       await result(

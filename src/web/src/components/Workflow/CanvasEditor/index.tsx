@@ -44,6 +44,7 @@ import NodePalette from "./NodePalette";
 import InspectorPanel from "./InspectorPanel";
 import CanvasNode from "./CanvasNode";
 
+import {useContributions} from "@/components/PluginHost/contributions";
 import BApi from "@/sdk/BApi";
 import { Input, Spinner, Textarea, toast } from "@/components/bakaui";
 import { Button, Switch } from "@/components/bakaui-next/base";
@@ -101,6 +102,7 @@ const WorkflowCanvasEditor: React.FC<Props> = ({
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const contributions = useContributions();
   const { createPortal } = useBakabaseContext();
   const isEditing = !!workflow;
 
@@ -187,7 +189,7 @@ const WorkflowCanvasEditor: React.FC<Props> = ({
             descriptorByKind,
             itemTypes,
           ),
-    [startItemType, drafts, descriptorByKind, itemTypes],
+    [startItemType, drafts, descriptorByKind, itemTypes, contributions],
   );
 
   /** Type entering each slot position 0..n over the current chain. */
@@ -238,7 +240,7 @@ const WorkflowCanvasEditor: React.FC<Props> = ({
               : undefined,
         };
       });
-  }, [allDescriptors, chain, itemTypes, aiAvailable, t]);
+  }, [allDescriptors, chain, itemTypes, aiAvailable, t, contributions]);
 
   const newDraft = (kind: string, configJson?: string): ActivityDraft => {
     const ui = getWorkflowActivityUI(kind);

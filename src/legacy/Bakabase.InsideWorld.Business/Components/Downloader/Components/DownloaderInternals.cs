@@ -11,7 +11,9 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components;
 public class DownloaderInternals
 {
     public static List<DownloaderDefinition> Definitions { get; } =
-        AppDomain.CurrentDomain.GetAssemblies()
+        // Only built-in cloud types use enum attributes. A loaded package must never
+        // enter this static table and outlive the service provider that owns it.
+        System.Runtime.Loader.AssemblyLoadContext.Default.Assemblies
             .SelectMany(a =>
             {
                 try

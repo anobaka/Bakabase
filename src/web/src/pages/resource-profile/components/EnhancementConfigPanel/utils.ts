@@ -5,25 +5,26 @@ import type {
 import type { BakabaseAbstractionsModelsDomainEnhancerFullOptions } from "@/sdk/Api";
 import type { PropertyPool, PropertyType } from "@/sdk/constants";
 
+import { pluginForSlot, presentation, slotOf } from "@/components/PluginHost/contributions";
+import { ProviderSlotKind, usePluginsStore } from "@/stores/plugins";
 import { EnhancerId, EnhancerTag, PropertyValueScope } from "@/sdk/constants";
 
 type ApiEnhancerOptions = BakabaseAbstractionsModelsDomainEnhancerFullOptions;
 
 /** Map EnhancerId to PropertyValueScope */
-export const enhancerIdToScope = (id: EnhancerId): PropertyValueScope => {
-  const map: Record<EnhancerId, PropertyValueScope> = {
+export const enhancerIdToScope = (id: EnhancerId): PropertyValueScope | undefined => {
+  const map: Partial<Record<EnhancerId, PropertyValueScope>> = {
     [EnhancerId.Bakabase]: PropertyValueScope.Bakabase,
-    [EnhancerId.ExHentai]: PropertyValueScope.ExHentai,
-    [EnhancerId.Bangumi]: PropertyValueScope.Bangumi,
-    [EnhancerId.DLsite]: PropertyValueScope.DLsite,
     [EnhancerId.Regex]: PropertyValueScope.Regex,
     [EnhancerId.Kodi]: PropertyValueScope.Kodi,
     [EnhancerId.Tmdb]: PropertyValueScope.Tmdb,
-    [EnhancerId.Av]: PropertyValueScope.Av,
     [EnhancerId.AI]: PropertyValueScope.Ai,
   };
 
-  return map[id];
+  return (
+    slotOf(pluginForSlot(ProviderSlotKind.Enhancer, id), ProviderSlotKind.PropertyValueScope) ??
+    map[id]
+  );
 };
 
 // ─── Property Group definitions (many-to-many with enhancers) ────────
@@ -45,21 +46,38 @@ export enum PropertyGroup {
 }
 
 /** Many-to-many: each group maps to enhancers, an enhancer can appear in multiple groups */
-export const groupEnhancerMap: Record<PropertyGroup, EnhancerId[]> = {
+const builtInGroups: Partial<Record<PropertyGroup, EnhancerId[]>> = {
   [PropertyGroup.General]: [EnhancerId.Regex],
-  [PropertyGroup.Doujinshi]: [EnhancerId.ExHentai, EnhancerId.DLsite, EnhancerId.Bakabase],
-  [PropertyGroup.Manga]: [EnhancerId.ExHentai, EnhancerId.DLsite, EnhancerId.Bakabase],
-  [PropertyGroup.Gallery]: [EnhancerId.ExHentai, EnhancerId.DLsite],
-  [PropertyGroup.GameCG]: [EnhancerId.ExHentai, EnhancerId.Bakabase],
-  [PropertyGroup.Anime]: [EnhancerId.Bangumi, EnhancerId.Kodi, EnhancerId.Tmdb],
-  [PropertyGroup.Movie]: [EnhancerId.Tmdb, EnhancerId.Kodi, EnhancerId.Bangumi, EnhancerId.Av],
-  [PropertyGroup.TV]: [EnhancerId.Tmdb, EnhancerId.Kodi, EnhancerId.Bangumi, EnhancerId.Av],
-  [PropertyGroup.Game]: [EnhancerId.Bangumi, EnhancerId.DLsite, EnhancerId.ExHentai],
-  [PropertyGroup.Music]: [EnhancerId.Bangumi, EnhancerId.Kodi],
-  [PropertyGroup.VoiceWork]: [EnhancerId.DLsite],
-  [PropertyGroup.Book]: [EnhancerId.Bangumi, EnhancerId.DLsite],
-  [PropertyGroup.AV]: [EnhancerId.Av, EnhancerId.Tmdb, EnhancerId.Kodi],
+  [PropertyGroup.Doujinshi]: [EnhancerId.Bakabase],
+  [PropertyGroup.Manga]: [EnhancerId.Bakabase],
+  [PropertyGroup.GameCG]: [EnhancerId.Bakabase],
+  [PropertyGroup.Anime]: [EnhancerId.Kodi, EnhancerId.Tmdb],
+  [PropertyGroup.Movie]: [EnhancerId.Tmdb, EnhancerId.Kodi],
+  [PropertyGroup.TV]: [EnhancerId.Tmdb, EnhancerId.Kodi],
+  [PropertyGroup.Music]: [EnhancerId.Kodi],
+  [PropertyGroup.AV]: [EnhancerId.Tmdb, EnhancerId.Kodi],
 };
+
+export function groupEnhancers(
+  group: PropertyGroup,
+  descriptors = usePluginsStore.getState().descriptors,
+) {
+  const ids = new Set<EnhancerId>(builtInGroups[group]);
+
+  for (const descriptor of descriptors) {
+    const enhancer = slotOf(descriptor, ProviderSlotKind.Enhancer);
+    const groups = presentation(descriptor).groups;
+
+    if (
+      enhancer != null &&
+      !descriptor.isBuiltIn &&
+      (Array.isArray(groups) ? groups.includes(group) : group === PropertyGroup.General)
+    )
+      ids.add(enhancer as EnhancerId);
+  }
+
+  return [...ids];
+}
 
 export const groupOrder: PropertyGroup[] = [
   PropertyGroup.General,
@@ -237,7 +255,7 @@ export function getGroupPropertyRows(
   group: PropertyGroup,
   sourceStates: Map<string, SourceState>,
 ): PropertyRow[] {
-  const enhancerIds = groupEnhancerMap[group];
+  const enhancerIds = groupEnhancers(group);
   const rowMap = new Map<string, PropertyRow>();
 
   for (const [key, state] of sourceStates) {
@@ -280,7 +298,7 @@ export function getGroupEnabledCount(
   group: PropertyGroup,
   sourceStates: Map<string, SourceState>,
 ): number {
-  const enhancerIds = groupEnhancerMap[group];
+  const enhancerIds = groupEnhancers(group);
   const enabledKeys = new Set<string>();
 
   for (const [, state] of sourceStates) {
@@ -298,7 +316,7 @@ export function getEnhancerIdsForGroups(groups: PropertyGroup[]): Set<EnhancerId
   const ids = new Set<EnhancerId>();
 
   for (const group of groups) {
-    for (const id of groupEnhancerMap[group]) {
+    for (const id of groupEnhancers(group)) {
       ids.add(id);
     }
   }
@@ -398,7 +416,7 @@ export function getGroupDynamicEnhancers(
   group: PropertyGroup,
   descriptors: EnhancerDescriptor[],
 ): EnhancerDescriptor[] {
-  const enhancerIds = groupEnhancerMap[group];
+  const enhancerIds = groupEnhancers(group);
 
   return descriptors.filter(
     (d) => enhancerIds.includes(d.id) && d.targets.some((t) => t.isDynamic),
@@ -495,7 +513,7 @@ export function getGroupsForEnabledEnhancers(
 
   for (const enhancerId of enabledEnhancerIds) {
     for (const group of groupOrder) {
-      if (groupEnhancerMap[group].includes(enhancerId)) {
+      if (groupEnhancers(group).includes(enhancerId)) {
         groups.add(group);
         break;
       }

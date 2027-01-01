@@ -1,1 +1,0 @@
-export { exhentaiConfig } from './config';

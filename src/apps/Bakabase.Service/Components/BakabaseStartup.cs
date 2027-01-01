@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Bakabase.Modules.RemoteAccess.Components.Management;
 using Bakabase.Abstractions.Components.Configuration;
@@ -30,17 +31,6 @@ using Bakabase.InsideWorld.Business.Extensions;
 using Bakabase.Migrations;
 using Bakabase.Modules.ThirdParty.Abstractions.Http;
 using Bakabase.Modules.ThirdParty.Abstractions.Http.Cookie;
-using Bakabase.Modules.ThirdParty.ThirdParties.Bilibili;
-using Bakabase.Modules.ThirdParty.ThirdParties.DLsite;
-using Bakabase.Modules.ThirdParty.ThirdParties.DLsite;
-using Bakabase.Modules.ThirdParty.ThirdParties.ExHentai;
-using Bakabase.Modules.ThirdParty.ThirdParties.Pixiv;
-using Bakabase.Modules.ThirdParty.ThirdParties.Fanbox;
-using Bakabase.Modules.ThirdParty.ThirdParties.Fantia;
-using Bakabase.Modules.ThirdParty.ThirdParties.Cien;
-using Bakabase.Modules.ThirdParty.ThirdParties.Patreon;
-using Bakabase.Modules.ThirdParty.ThirdParties.Bangumi;
-using Bakabase.Modules.ThirdParty.ThirdParties.SoulPlus;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Modules.RemoteAccess.Abstractions.Components;
 using Bakabase.Modules.RemoteAccess.Extensions;
@@ -82,6 +72,7 @@ namespace Bakabase.Service.Components
     public class BakabaseStartup : AppStartup<BakabaseSwaggerCustomModelDocumentFilter>
     {
         private Func<bool> _analyticsAllowed = () => false;
+        private ServiceCorsOrigins _cors = ServiceCorsOrigins.ForThisBuild;
 
         public BakabaseStartup(IConfiguration configuration, IWebHostEnvironment env) : base(configuration, env)
         {
@@ -89,7 +80,14 @@ namespace Bakabase.Service.Components
 
         protected override void ConfigureServicesBeforeOthers(IServiceCollection services)
         {
+            var packages = Bakabase.Modules.PluginHost.Loading.PackageIntegrationCatalog.Prepare(
+                services, AppDataPath, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
             services.AddInsideWorldBusinesses();
+            if (packages.Assemblies.Count > 0)
+            {
+                var mvc = services.AddControllers(o => o.Filters.Add<PluginControllerFilter>());
+                foreach (var assembly in packages.Assemblies) mvc.AddApplicationPart(assembly);
+            }
 
             // The Velopack feed URL is a Bakabase deployment detail, kept out of the
             // generic Bakabase.Infrastructures lib. AppUpdater consumes it via the
@@ -113,16 +111,6 @@ namespace Bakabase.Service.Components
             // services.AddSimpleProgressor<JavLibraryDownloader>();
 
 
-            services.TryAddSingleton<BilibiliCookieValidator>();
-            services.TryAddSingleton<DLsiteCookieValidator>();
-            services.TryAddSingleton<ExHentaiCookieValidator>();
-            services.TryAddSingleton<PixivCookieValidator>();
-            services.TryAddSingleton<FanboxCookieValidator>();
-            services.TryAddSingleton<FantiaCookieValidator>();
-            services.TryAddSingleton<CienCookieValidator>();
-            services.TryAddSingleton<PatreonCookieValidator>();
-            services.TryAddSingleton<SoulPlusCookieValidator>();
-            services.TryAddSingleton<BangumiCookieValidator>();
 
             services.AddSingleton<BakabaseOptionsManagerPool>();
             services.AddSingleton<DeploymentPathDisplay>();
@@ -166,7 +154,9 @@ namespace Bakabase.Service.Components
             // Which pages CORS, the cross-site guard and the framing headers trust, for the
             // runtime this build is for.
             services.AddBakabaseMcp();
-            services.AddSingleton(ServiceCorsOrigins.ForThisBuild);
+            services.AddSingleton(sp => ServiceCorsOrigins.ForPlugins(
+                sp.GetRequiredService<Bakabase.Modules.PluginHost.Abstractions.Services.IPluginHostService>(),
+                sp.GetRequiredService<Bakabase.Modules.PluginHost.Abstractions.Services.IProviderSlotRegistry>()));
 
             // Configured rather than passed to AddMvc because the base AppStartup owns
             // that call; MvcOptions configuration is order-independent.
@@ -206,17 +196,14 @@ namespace Bakabase.Service.Components
 
             services.RegisterAllRegisteredTypeAs<ICookieValidator>();
 
-            services.TryAddSingleton<BilibiliCookieCaptureFlow>();
-            services.TryAddSingleton<ExHentaiCookieCaptureFlow>();
-            services.TryAddSingleton<DLsiteCookieCaptureFlow>();
-            services.TryAddSingleton<PixivCookieCaptureFlow>();
-            services.TryAddSingleton<FanboxCookieCaptureFlow>();
-            services.TryAddSingleton<FantiaCookieCaptureFlow>();
-            services.TryAddSingleton<CienCookieCaptureFlow>();
-            services.TryAddSingleton<PatreonCookieCaptureFlow>();
-            services.TryAddSingleton<BangumiCookieCaptureFlow>();
-            services.TryAddSingleton<SoulPlusCookieCaptureFlow>();
             services.RegisterAllRegisteredTypeAs<ICookieCaptureFlow>();
+            services.AddSingleton(sp =>
+            {
+                var flows = sp.GetServices<ICookieCaptureFlow>().ToArray();
+                var host = sp.GetRequiredService<Bakabase.Modules.PluginHost.Abstractions.Services.IPluginHostService>();
+                return new ActiveCookieCaptureFlows(() => flows.Where(flow =>
+                    Bakabase.Modules.PluginHost.Loading.PackageIntegrationCatalog.IsEnabled(flow.GetType().Assembly, host)));
+            });
             services.AddTransient<ICookieCaptureLocalizer, BakabaseCookieCaptureLocalizer>();
             services.AddTransient<CookieCaptureOrchestrator>();
 
@@ -431,7 +418,7 @@ namespace Bakabase.Service.Components
         {
             // Kept with the rest of the allow-list, which the loopback cross-site guard
             // also reads. In a packaged build this also takes yarn dev's server back off.
-            ServiceCorsOrigins.ForThisBuild.Configure(builder);
+            _cors.Configure(builder);
         }
 
         /// <summary>
@@ -521,6 +508,7 @@ namespace Bakabase.Service.Components
             app.ApplicationServices.GetRequiredService<WebGuiHubConfigurationAdapter>().Initialize();
             app.ConfigureGui();
 
+            _cors = app.ApplicationServices.GetRequiredService<ServiceCorsOrigins>();
             base.Configure(app, lifetime);
         }
     }

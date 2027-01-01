@@ -47,11 +47,23 @@ def project_inputs(project):
     for item in ET.parse(project).iter():
         tag = item.tag.rsplit("}", 1)[-1]
         if tag == "Import":
-            return None
+            # Runtime adapters share this checked-in, literal props file. Walk
+            # it as a graph node. Unknown MSBuild expressions still run all tests.
+            if item.get("Project") != "../Integration.props":
+                return None
+            references.add((project.parent / item.get("Project")).resolve())
+            continue
         for include in item.get("Include", "").replace("\\", "/").split(";"):
+            include = include.replace("$(MSBuildThisFileDirectory)", project.parent.as_posix() + "/")
             if any(token in include for token in ("$(", "@(", "%(")):
                 return None
             if tag == "ProjectReference":
+                if include.endswith("plugins/runtime/*/Bakabase.Integrations.*.csproj"):
+                    adapters = list(project.parent.glob(include))
+                    if not adapters:
+                        return None
+                    references.update(p.resolve() for p in adapters)
+                    continue
                 if not include or any(char in include for char in "*?"):
                     return None
                 references.add((project.parent / include).resolve())

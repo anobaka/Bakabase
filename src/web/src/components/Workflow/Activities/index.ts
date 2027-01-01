@@ -1,15 +1,14 @@
 import type { WorkflowActivityUI } from "./types";
+
+import { contributedActivity } from "./pluginActivities";
 import { cloudDownloadActivities, AcquisitionFetchSupportedUI } from "./CloudDownload";
 import { ProcessFileArtifactsUI } from "./CloudDownload/ProcessFiles";
 import { AcquisitionPlanContinueFilesUI, AcquisitionPlanProcessUI } from "./AcquisitionPlanProcess";
 import { PublishFileArtifactsUI } from "./CloudDownload/PublishArtifacts";
 import { AssessDeliveryUI } from "./AssessDelivery";
-
-import { ExHentaiEnqueueDownloadUI } from "./ExHentaiEnqueueDownload";
 import { DownloaderEnqueueUI } from "./DownloaderEnqueue";
 import { SubscriptionItemTitleContainsUI } from "./SubscriptionItemTitleContains";
 import { AiTransformUI } from "./AiTransform";
-import { ExHentaiQueryToGalleryUI } from "./ExHentaiQueryToGallery";
 import { CreateNotificationUI } from "./CreateNotification";
 import { FsFileNameOpUI } from "./FsFileNameOp";
 import { FsSaveNameUI } from "./FsSaveName";
@@ -36,7 +35,6 @@ import { EnhancerEnhanceUI } from "./EnhancerEnhance";
 import { PathMarkEnqueueSyncUI } from "./PathMarkEnqueueSync";
 import { DownloaderFetchTorrentResultUI } from "./DownloaderFetchTorrentResult";
 import { DownloaderPrepareResourceUI } from "./DownloaderPrepareResource";
-import { AcquisitionFetchExHentaiUI } from "./AcquisitionFetchExHentai";
 import { AcquisitionFetchResultTorrentUI } from "./AcquisitionFetchResultTorrent";
 import {
   PostParserReadContentUI,
@@ -58,8 +56,6 @@ export const workflowActivityRegistry: Record<string, WorkflowActivityUI<any>> =
   [PostParserExtractDownloadInfoUI.kind]: PostParserExtractDownloadInfoUI,
   [SubscriptionItemTitleContainsUI.kind]: SubscriptionItemTitleContainsUI,
   [AiTransformUI.kind]: AiTransformUI,
-  [ExHentaiQueryToGalleryUI.kind]: ExHentaiQueryToGalleryUI,
-  [ExHentaiEnqueueDownloadUI.kind]: ExHentaiEnqueueDownloadUI,
   [DownloaderEnqueueUI.kind]: DownloaderEnqueueUI,
   [CreateNotificationUI.kind]: CreateNotificationUI,
   [FsFileNameOpUI.kind]: FsFileNameOpUI,
@@ -86,7 +82,6 @@ export const workflowActivityRegistry: Record<string, WorkflowActivityUI<any>> =
   [PathMarkEnqueueSyncUI.kind]: PathMarkEnqueueSyncUI,
   [DownloaderFetchTorrentResultUI.kind]: DownloaderFetchTorrentResultUI,
   [DownloaderPrepareResourceUI.kind]: DownloaderPrepareResourceUI,
-  [AcquisitionFetchExHentaiUI.kind]: AcquisitionFetchExHentaiUI,
   [AcquisitionFetchSupportedUI.kind]: AcquisitionFetchSupportedUI,
   [AcquisitionFetchResultTorrentUI.kind]: AcquisitionFetchResultTorrentUI,
 };
@@ -98,6 +93,10 @@ export function getWorkflowActivityUI(kind: string): WorkflowActivityUI<any> | u
   const registered = workflowActivityRegistry[kind];
 
   if (registered) return registered;
+
+  const contributed = contributedActivity(kind);
+
+  if (contributed) return contributed;
 
   // The acquisition steps share one generic package until a step earns a form of its own; an
   // explicit entry above always wins, so adding one is how a step graduates.

@@ -45,6 +45,8 @@ public sealed record PluginSubscriptionDescriptorSummary(
 
 public sealed record PluginUiDescriptor
 {
+    [Newtonsoft.Json.JsonConverter(typeof(PluginUiJsonConverter))]
+    public System.Text.Json.JsonElement? Ui { get; init; }
     public string Id { get; init; } = string.Empty;
     public string Publisher { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;

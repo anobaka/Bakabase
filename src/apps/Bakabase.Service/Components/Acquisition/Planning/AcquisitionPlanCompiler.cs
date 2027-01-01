@@ -116,8 +116,17 @@ public static class AcquisitionPlanCompiler
                 ParameterBindings = parameterized ? ArtifactWorkflowParameters.Bindings().Append(new WorkflowParameterBinding
                     {ParameterKey = "storage.downloadDirectory", ConfigPath = "/outputDirectory"}).ToArray() : []});
             // Compile checked providers while preserving the original saved locator.
-            if (downloading.Any(p => (resolved?.GetValueOrDefault(p.SelectedSourceId!) ??
-                    ToSource(p.Sources.Single(s => s.Id == p.SelectedSourceId), p)).ProviderId == "baidu"))
+            if (downloading.Any(part =>
+            {
+                if (resolved?.GetValueOrDefault(part.SelectedSourceId!) is { } selected)
+                    return selected.ProviderId == "baidu";
+                var saved = part.Sources.Single(s => s.Id == part.SelectedSourceId);
+                // A saved site method can outlive its package. Compiling the
+                // graph only needs the transfer branch. Execution must resolve
+                // and validate the selected method again against active plugins.
+                if (saved.MethodId?.StartsWith("site.", StringComparison.Ordinal) == true) return false;
+                return ToSource(saved, part).ProviderId == "baidu";
+            }))
             {
                 if (plan.DownloadLayout != null)
                 {
@@ -136,7 +145,7 @@ public static class AcquisitionPlanCompiler
         if (continued.Count > 0)
             nodes.Add(new() {NodeId = "files.continue", Kind = AcquisitionPlanContinueFilesActivity.ActivityKind,
                 ConfigJson = JsonSerializer.Serialize(new AcquisitionPlanContinueFilesConfig(continued.Select(p =>
-                    new AcquisitionPlanContinuedTarget(Target(plan, p), p.ContinueFrom!)
+                    new AcquisitionPlanContinuedTarget(Target(plan, p, resolver: null), p.ContinueFrom!)
                         {ExpectedDeliveryProjectionFingerprint = plan.PublishRetainedFiles ? p.DeliveryProjectionFingerprint : null}).ToArray())
                     {StoragePolicy = parameterized ? new() : null,
                         PublishRetainedFiles = plan.PublishRetainedFiles,
@@ -244,21 +253,22 @@ public static class AcquisitionPlanCompiler
         ParameterBindings = plan.StoragePolicy == null ? [] : ArtifactWorkflowParameters.Bindings(part.StoragePolicy)
     };
 
-    public static DownloadWorkset Workset(int taskId, int revision, AcquisitionPlan plan, IReadOnlyList<WorkflowSourceRef> sources) => new()
+    public static DownloadWorkset Workset(int taskId, int revision, AcquisitionPlan plan, IReadOnlyList<WorkflowSourceRef> sources,
+        DownloadSourceResolver? resolver = null) => new()
     {
         Id = "acquisition:" + taskId + ":" + revision, Title = plan.Title, OutputDirectory = plan.OutputDirectory,
         SourceRefs = sources.ToList(), Targets = plan.Parts.Where(p => p.ContinueFrom == null ||
-            plan.Parts.All(part => part.ContinueFrom != null)).Select(p => Target(plan, p)).ToList()
+            plan.Parts.All(part => part.ContinueFrom != null)).Select(p => Target(plan, p, resolver)).ToList()
     };
 
-    private static CloudDownloadTarget Target(AcquisitionPlan plan, AcquisitionPlanPart p) => new()
+    private static CloudDownloadTarget Target(AcquisitionPlan plan, AcquisitionPlanPart p, DownloadSourceResolver? resolver) => new()
     {
         Id = p.Id, Title = p.Title ?? plan.Title, SelectedSourceId = p.SelectedSourceId, StoragePolicy = Policy(plan, p),
         DownloadDirectoryScope = plan.StageDirectories?.Parts.GetValueOrDefault(p.Id)?.Download?.Allocation,
         ProcessingDirectoryScope = plan.StageDirectories?.Parts.GetValueOrDefault(p.Id)?.Processing?.Allocation,
         StageDirectories = plan.StageDirectories?.Parts.GetValueOrDefault(p.Id),
         // Alternatives remain in the versioned plan, outside the frozen execution.
-        Sources = p.Sources.Where(s => s.Id == p.SelectedSourceId).Select(s => ToSource(s, p)).ToList(),
+        Sources = p.Sources.Where(s => s.Id == p.SelectedSourceId).Select(s => ToSource(s, p, resolver)).ToList(),
         AccountId = p.Sources.Single(s => s.Id == p.SelectedSourceId).AccountId,
         ProcessingPlanJson = JsonSerializer.Serialize(Processing(p), WorkflowJson.Options)
     };
@@ -268,11 +278,18 @@ public static class AcquisitionPlanCompiler
     private static ArtifactStoragePolicy? Policy(AcquisitionPlan plan, AcquisitionPlanPart part) => plan.StoragePolicy == null ? null :
         ArtifactStoragePolicies.Resolve(plan.StoragePolicy, part.StoragePolicy);
 
-    public static CloudSource ToSource(AcquisitionPlanSource s, AcquisitionPlanPart part) => DownloadMethodRegistry.Normalize(new DownloadCandidate
+    public static CloudSource ToSource(AcquisitionPlanSource s, AcquisitionPlanPart part, DownloadSourceResolver? resolver = null)
     {
-        Id = s.Id, Url = s.Url, Kind = s.Kind, ProviderId = s.ProviderId, AccessCode = s.AccessCode,
-        ArchivePassword = s.ArchivePassword, AccountId = s.AccountId, MethodId = s.MethodId,
-        ExtractionPlanJson = JsonSerializer.Serialize(s.Id == part.SelectedSourceId
-            ? Processing(part) : s.Processing ?? new(), WorkflowJson.Options)
-    }) with {OriginalUrl = s.OriginalUrl, ResolutionChain = s.ResolutionChain ?? []};
+        // Continuing from verified files doesn't invoke a downloader. Preserve
+        // the original adapter identity if its package has since been removed.
+        var retained = part.ContinueFrom != null && s.MethodId?.StartsWith("site.", StringComparison.Ordinal) == true;
+        var source = DownloadSourceResolver.Normalize(new DownloadCandidate
+        {
+            Id = s.Id, Url = s.Url, Kind = s.Kind, ProviderId = retained ? null : s.ProviderId, AccessCode = s.AccessCode,
+            ArchivePassword = s.ArchivePassword, AccountId = s.AccountId, MethodId = retained ? null : s.MethodId,
+            ExtractionPlanJson = JsonSerializer.Serialize(s.Id == part.SelectedSourceId
+                ? Processing(part) : s.Processing ?? new(), WorkflowJson.Options)
+        }, resolver) with {OriginalUrl = s.OriginalUrl, ResolutionChain = s.ResolutionChain ?? []};
+        return retained ? source with {ProviderId = s.ProviderId ?? s.MethodId![5..], MethodId = s.MethodId} : source;
+    }
 }

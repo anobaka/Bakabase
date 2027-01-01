@@ -1,40 +1,50 @@
 import type { SubscriptionProviderUI } from "./types";
+import type { PluginUiDescriptor } from "@/stores/plugins";
 
-import { ExHentaiSearchUI } from "./ExHentaiSearch";
-import { ExHentaiGalleryUI } from "./ExHentaiGallery";
-import { PixivFollowLatestUI } from "./PixivFollowLatest";
-import { SoulPlusSearchUI } from "./SoulPlusSearch";
-import { DLsiteCircleUI } from "./DLsiteCircle";
-import { BangumiSubjectRelationsUI } from "./BangumiSubjectRelations";
-import { VndbSeriesUI } from "./VndbSeries";
-import { VndbDeveloperUI } from "./VndbDeveloper";
-import { DLsitePurchasesUI, ExHentaiFavoritesUI, SteamOwnedGamesUI } from "./DLsitePurchases";
+import { SteamOwnedGamesUI } from "./SteamOwnedGames";
 
-/**
- * Registry of provider UIs keyed by their backend `kind`.
- *
- * To add a new provider: drop a folder under `./Providers/<Name>/` with a `Form.tsx`,
- * `Summary.tsx`, `types.ts`, and an `index.ts` exporting a SubscriptionProviderUI,
- * then add it to this map. The Kind picker pulls from the backend's
- * `/subscription/providers` endpoint, so any provider listed by the server but missing
- * here falls back to a read-only / disabled state in the UI.
- */
-export const subscriptionProviderRegistry: Record<string, SubscriptionProviderUI<any>> = {
-  [ExHentaiSearchUI.kind]: ExHentaiSearchUI,
-  [ExHentaiGalleryUI.kind]: ExHentaiGalleryUI,
-  [PixivFollowLatestUI.kind]: PixivFollowLatestUI,
-  [SoulPlusSearchUI.kind]: SoulPlusSearchUI,
-  [DLsiteCircleUI.kind]: DLsiteCircleUI,
-  [BangumiSubjectRelationsUI.kind]: BangumiSubjectRelationsUI,
-  [VndbSeriesUI.kind]: VndbSeriesUI,
-  [VndbDeveloperUI.kind]: VndbDeveloperUI,
-  [DLsitePurchasesUI.kind]: DLsitePurchasesUI,
-  [SteamOwnedGamesUI.kind]: SteamOwnedGamesUI,
-  [ExHentaiFavoritesUI.kind]: ExHentaiFavoritesUI,
-};
+import { buildContributedEditor } from "@/components/PluginHost/ContributedEditor";
+import { pluginSite, presentation } from "@/components/PluginHost/contributions";
+import { usePluginsStore } from "@/stores/plugins";
 
+const forms = new WeakMap<PluginUiDescriptor, Map<string, SubscriptionProviderUI<any>>>();
+
+/** Only an active descriptor may supply an editor. Replacing a descriptor drops its cached forms. */
 export function getProviderUI(kind: string): SubscriptionProviderUI<any> | undefined {
-  return subscriptionProviderRegistry[kind];
+  if (kind === SteamOwnedGamesUI.kind) return SteamOwnedGamesUI;
+  for (const plugin of usePluginsStore.getState().descriptors) {
+    const provider = plugin.subscriptions?.find((s) => s.kind === kind);
+    const site = pluginSite(plugin);
+
+    if (!provider || site == null) continue;
+    const cache = forms.get(plugin) ?? new Map<string, SubscriptionProviderUI<any>>();
+
+    if (cache.has(kind)) return cache.get(kind);
+    const editor = buildContributedEditor(
+      plugin,
+      presentation(plugin).subscriptions?.[kind],
+      provider.targetSchema,
+    );
+
+    if (!editor) return undefined;
+    const ui: SubscriptionProviderUI<Record<string, unknown>> = {
+      kind,
+      thirdPartyId: site,
+      defaultTarget: editor.defaults,
+      parseTarget: editor.parse,
+      serializeTarget: editor.serialize,
+      isValid: editor.valid,
+      Form: editor.Form,
+      Summary: ({ target }) => editor.summary(target),
+    };
+
+    cache.set(kind, ui);
+    forms.set(plugin, cache);
+
+    return ui;
+  }
+
+  return undefined;
 }
 
 export type { SubscriptionProviderUI } from "./types";

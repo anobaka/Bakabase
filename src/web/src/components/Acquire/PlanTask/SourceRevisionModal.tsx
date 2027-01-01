@@ -21,6 +21,7 @@ import SourceRevisionEvidence from "./SourceRevisionEvidence";
 import { Button } from "@/components/bakaui-next";
 import { Chip, Modal, Select, Spinner } from "@/components/bakaui";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
+import { downloadProvider, pluginSite } from "@/components/PluginHost/contributions";
 import { CloudDownloadSources, ThirdPartyId } from "@/sdk/constants";
 import { getEnumKey } from "@/i18n";
 import { millisecondsUntil, parseServerTime } from "@/core/serverTime";
@@ -43,7 +44,7 @@ function useSourcePresentation(source?: Source | null) {
   const provider = CloudDownloadSources.find((item) => item.providerId === source?.providerId);
   const thirdPartyId =
     provider?.thirdPartyId ??
-    (source?.providerId === "exHentai" ? ThirdPartyId.ExHentai : undefined);
+    pluginSite(downloadProvider(source?.providerId));
   const name =
     source?.providerId === "oneDrive"
       ? t("sourceAvailability.provider.oneDrive")

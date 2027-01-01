@@ -1,3 +1,4 @@
+using Bakabase.Modules.PluginHost.Abstractions.Services;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -13,6 +14,7 @@ namespace Bakabase.Modules.PluginHost.Storage;
 /// </summary>
 public sealed class PluginHostToolsOptions
 {
+    public Func<string, PackageAccount?>? FindAccount { get; set; }
     public Func<bool, HttpMessageHandler>? BaseHttpHandlerFactory { get; set; }
 
     public Func<string, string, string, CancellationToken, Task>? MediaStreamMerger { get; set; }
@@ -154,6 +156,8 @@ internal sealed class DefaultPluginHostTools(
     IHttpClientFactory? httpClientFactory,
     PluginHostToolsOptions? options) : IPluginHostTools
 {
+    internal PackageAccount? Account => options?.FindAccount?.Invoke(pluginId);
+
     public HttpClient CreateHttpClient(DelegatingHandler? pluginHandler = null, bool useProxy = true)
     {
         if (pluginHandler == null && httpClientFactory != null && useProxy)
@@ -240,13 +244,27 @@ internal sealed class PluginHostContext : IPluginHostContext
 
     public async Task<JsonDocument?> ReadOptionsJsonAsync(CancellationToken ct = default)
     {
-        if (!File.Exists(OptionsFilePath))
+        var account = (Tools as DefaultPluginHostTools)?.Account;
+        if (account == null)
         {
-            return null;
+            if (!File.Exists(OptionsFilePath)) return null;
+            await using var stream = File.OpenRead(OptionsFilePath);
+            return await JsonDocument.ParseAsync(stream, cancellationToken: ct);
         }
 
-        await using var stream = new FileStream(OptionsFilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        return await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        // The existing account editor owns the session. Read it live, including sign-out,
+        // so a previously imported credential cannot override an explicit removal.
+        var properties = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+        if (File.Exists(OptionsFilePath))
+        {
+            await using var stream = File.OpenRead(OptionsFilePath);
+            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                foreach (var item in doc.RootElement.EnumerateObject())
+                    properties[item.Name] = item.Value.Clone();
+        }
+        properties["cookie"] = JsonSerializer.SerializeToElement(account.ReadCookie());
+        return JsonSerializer.SerializeToDocument(properties);
     }
 
     public Task WriteOptionsJsonAsync(JsonElement options, CancellationToken ct = default)

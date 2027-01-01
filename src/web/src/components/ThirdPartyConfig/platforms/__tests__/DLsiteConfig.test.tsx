@@ -31,7 +31,7 @@ vi.mock("@/stores/options", () => {
   };
 
   return {
-    useDLsiteOptionsStore: (selector: (state: typeof state) => unknown) => selector(state),
+    useDLsiteOptionsStore: (selector: (current: typeof state) => unknown) => selector(state),
     useDownloaderGlobalOptionsStore: (selector: (state: typeof globalOptions) => unknown) =>
       selector(globalOptions),
   };
@@ -92,7 +92,7 @@ vi.mock("../../base/AutoSyncPanel", () => ({ default: () => null }));
 vi.mock("../../base/ProxyField", () => ({ default: () => null }));
 vi.mock("../../base/SourceDefaultDownloadPathField", () => ({ default: () => null }));
 vi.mock("../../base/ThirdPartyConfigModal", () => ({ default: () => null }));
-vi.mock("@/pages/dlsite-works/components/LeStatusIndicator", () => ({
+vi.mock("@/components/PlatformLibrary/Purchases/components/LeStatusIndicator", () => ({
   LeStatusIndicator: () => null,
 }));
 

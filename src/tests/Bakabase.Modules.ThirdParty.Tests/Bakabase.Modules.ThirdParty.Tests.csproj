@@ -52,4 +52,8 @@
     <ProjectReference Include="..\..\legacy\Bakabase.InsideWorld.Business\Bakabase.InsideWorld.Business.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Only test fixtures opt into the separately distributed site implementations. -->
+    <ProjectReference Include="../../../plugins/runtime/*/Bakabase.Integrations.*.csproj" />
+  </ItemGroup>
 </Project>

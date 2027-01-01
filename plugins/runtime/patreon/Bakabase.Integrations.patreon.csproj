@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Integration.props" />
+  <ItemGroup>
+    <Compile Include="../Shared/CreatorDownloads.cs" Link="Downloaders/CreatorDownloads.cs" />
+  </ItemGroup>
+</Project>

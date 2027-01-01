@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "editor": "cookieDownloads",
+  "developing": true,
+  "tasks": {
+    "1": {
+      "icon": "list",
+      "label": "Urls"
+    },
+    "2": {
+      "icon": "star",
+      "input": "none",
+      "optionalKeys": true
+    },
+    "3": {
+      "icon": "images",
+      "label": "Url"
+    }
+  },
+  "hintZh": "配置 Cien 下载器设置，包括认证和下载参数。",
+  "hint": "Configure Cien downloader settings including authentication and download parameters."
+}

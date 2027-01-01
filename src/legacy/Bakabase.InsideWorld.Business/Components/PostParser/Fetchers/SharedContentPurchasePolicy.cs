@@ -35,7 +35,7 @@ public class SharedContentPurchasePolicy(IPostContentService reader, IEnumerable
     {
         if (threshold < 0 || minimumRemainingCoins < 0) throw new ArgumentOutOfRangeException(nameof(threshold), "Purchase limits cannot be negative.");
         if (maxTotalCost < 0) throw new ArgumentOutOfRangeException(nameof(maxTotalCost), "The approved total cannot be negative.");
-        var purchaser = purchasers.FirstOrDefault(p => string.Equals(p.Source.ToString(), sourceHint, StringComparison.OrdinalIgnoreCase));
+        var purchaser = purchasers.FirstOrDefault(p => p.IsAvailable && string.Equals(p.Source.ToString(), sourceHint, StringComparison.OrdinalIgnoreCase));
         if (purchaser == null)
             return new(await reader.ReadAsync(reference, sourceHint, ct), [], ["No purchaser is available for this source."]);
         var accountKey = purchaser.AccountKey;
@@ -91,6 +91,8 @@ public class SharedContentPurchasePolicy(IPostContentService reader, IEnumerable
                 if (purchaser.AccountKey != accountKey)
                     throw new InvalidOperationException("The purchase account changed. Read the post again before buying.");
                 var before = content;
+                if (!purchaser.IsAvailable)
+                    throw new InvalidOperationException("The source was disabled. No purchase was attempted.");
                 await purchaser.BuyAsync(url, ct);
                 spent += price;
                 content = await reader.ReadAsync(reference, sourceHint, ct);

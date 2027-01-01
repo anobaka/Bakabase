@@ -82,8 +82,11 @@ public sealed class BilibiliDownloaderTests
     public static void RegisterTestDownloader(TestContext _)
     {
         // The real definition (naming convention, fields, helper), only the type differs.
+        var registrations = new ServiceCollection();
+        SiteDownloaders.Register(registrations);
+        using var provider = registrations.BuildServiceProvider();
         DownloaderInternals.DownloaderTypeDefinitionMap[typeof(TestBilibiliDownloader)] =
-            DownloaderInternals.DownloaderTypeDefinitionMap[typeof(BilibiliDownloader)] with
+            provider.GetRequiredService<PluginDownloaderRegistration>().Definition with
             {
                 DownloaderType = typeof(TestBilibiliDownloader),
             };
