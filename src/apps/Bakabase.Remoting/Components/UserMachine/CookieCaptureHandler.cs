@@ -47,7 +47,7 @@ public sealed class CookieCaptureHandler(ILogger<CookieCaptureHandler> logger) :
 
         // Resolved per request rather than held: these are transient, and a handler that
         // lives for the process would otherwise pin one copy of each for good.
-        var flow = context.RequestServices.GetServices<ICookieCaptureFlow>()
+        var flow = context.RequestServices.GetRequiredService<ActiveCookieCaptureFlows>().Current()
             .FirstOrDefault(f => f.Target == target);
 
         if (flow == null)

@@ -35,6 +35,10 @@ public sealed record PluginManifest
     [JsonPropertyName("entryFile")]
     public string EntryFile { get; init; } = string.Empty;
 
+    /// <summary>Optional managed adapter compiled for the host service APIs of this release.</summary>
+    [JsonPropertyName("integrationFile")]
+    public string? IntegrationFile { get; init; }
+
     [JsonPropertyName("entryType")]
     public string? EntryType { get; init; }
 

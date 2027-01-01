@@ -24,6 +24,32 @@ public class ServiceOriginTrustTests
     private static readonly RuntimeMode[] PackagedRuntimes = [RuntimeMode.WinForms, RuntimeMode.MacOS, RuntimeMode.Docker];
 
     [TestMethod]
+    public async Task Userscript_page_access_is_explicit_host_local_and_revocable_without_rebuilding_the_policy()
+    {
+        const string site = "https://gallery.example";
+        var enabled = false;
+        string[] declared = [site, "https://*.example", "https://board.example/path", "http://plain.example",
+            "https://localhost", "https://127.0.0.1", "https://user@other.example", "https://board.example:3000"];
+        var origins = new ServiceCorsOrigins(RuntimeMode.Docker, () => enabled ? declared : []);
+        var policy = origins.Build([]);
+        await using var host = await ServiceGateHost.StartAsync([typeof(GuardProbeController)], origins: origins);
+        foreach (var state in new[] {false, true, false})
+        {
+            enabled = state;
+            Assert.AreEqual(enabled, policy.IsOriginAllowed(site));
+            Assert.IsFalse(ServiceCorsOrigins.ForThisBuild.Build([]).IsOriginAllowed(site));
+            foreach (var rejected in declared.Skip(1).Append("https://sub.gallery.example"))
+                Assert.IsFalse(policy.IsOriginAllowed(rejected), rejected);
+            using var preflight = host.Request(HttpMethod.Options, "/test-probe/write", "cross-site", site);
+            preflight.Headers.TryAddWithoutValidation("Access-Control-Request-Method", "POST");
+            using var response = await host.SendAsync(preflight);
+            Assert.AreEqual(enabled, response.Headers.Contains("Access-Control-Allow-Origin"));
+            using var post = await host.SendAsync(HttpMethod.Post, "/test-probe/write", "cross-site", site);
+            Assert.AreEqual(enabled ? HttpStatusCode.OK : HttpStatusCode.Forbidden, post.StatusCode);
+        }
+    }
+
+    [TestMethod]
     public void The_dev_server_is_read_from_the_same_place_cors_adds_it_from()
     {
         CollectionAssert.AreEqual(new[] {ServiceGateHost.DevOrigin}, ServiceCorsOrigins.DevServerOrigins.ToArray());
@@ -39,7 +65,7 @@ public class ServiceOriginTrustTests
 
         foreach (var runtime in PackagedRuntimes)
         {
-            var origins = new ServiceCorsOrigins(runtime);
+            var origins = ServiceGateHost.WithSites(runtime);
             var policy = origins.Build(endpoints);
 
             Assert.IsFalse(origins.TrustsDevServer, runtime.ToString());
@@ -48,7 +74,7 @@ public class ServiceOriginTrustTests
 
             // Nothing else moves with it.
             Assert.IsTrue(policy.IsOriginAllowed(endpoints[0]), runtime.ToString());
-            foreach (var site in ServiceCorsOrigins.UserscriptSites)
+            foreach (var site in ServiceGateHost.UserscriptSites)
             {
                 Assert.IsTrue(policy.IsOriginAllowed(site), $"{runtime}: {site}");
             }
@@ -75,7 +101,7 @@ public class ServiceOriginTrustTests
     public async Task A_packaged_build_refuses_the_dev_server_in_cors_and_in_the_guard()
     {
         await using var host = await ServiceGateHost.StartAsync([typeof(GuardProbeController)],
-            origins: new ServiceCorsOrigins(RuntimeMode.WinForms));
+            origins: ServiceGateHost.WithSites(RuntimeMode.WinForms));
 
         // CORS: the preflight gets no allowance, so the browser never sends the write.
         var preflight = host.Request(HttpMethod.Options, "/test-probe/write", "same-site", ServiceGateHost.DevOrigin);
@@ -100,7 +126,7 @@ public class ServiceOriginTrustTests
         // What a packaged build still trusts, it still trusts.
         var own = await host.SendAsync(HttpMethod.Post, "/test-probe/write", "same-origin", host.Origin);
         Assert.AreEqual(HttpStatusCode.OK, own.StatusCode);
-        var userscript = await host.SendAsync(HttpMethod.Post, "/test-probe/write", "cross-site", "https://exhentai.org");
+        var userscript = await host.SendAsync(HttpMethod.Post, "/test-probe/write", "cross-site", "https://gallery.example");
         Assert.AreEqual(HttpStatusCode.OK, userscript.StatusCode);
         var endpoint = await host.SendAsync(HttpMethod.Post, "/test-probe/write", "same-site", $"http://localhost:{host.Port}");
         Assert.AreEqual(HttpStatusCode.OK, endpoint.StatusCode);
@@ -110,12 +136,12 @@ public class ServiceOriginTrustTests
     public async Task In_a_packaged_build_the_guard_still_trusts_exactly_the_pages_cors_trusts()
     {
         await using var host = await ServiceGateHost.StartAsync([typeof(GuardProbeController)],
-            origins: new ServiceCorsOrigins(RuntimeMode.MacOS));
+            origins: ServiceGateHost.WithSites(RuntimeMode.MacOS));
 
         foreach (var origin in new[]
                  {
-                     ServiceGateHost.DevOrigin, $"http://localhost:{host.Port}", "https://www.north-plus.net",
-                     "https://exhentai.org", ServiceGateHost.RelayOrigin, Attacker, "http://127.0.0.1:3000"
+                     ServiceGateHost.DevOrigin, $"http://localhost:{host.Port}", "https://board.example",
+                     "https://gallery.example", ServiceGateHost.RelayOrigin, Attacker, "http://127.0.0.1:3000"
                  })
         {
             var preflight = host.Request(HttpMethod.Options, "/test-probe/write", "cross-site", origin);
@@ -133,7 +159,7 @@ public class ServiceOriginTrustTests
     public async Task The_spa_shell_tells_the_browser_only_this_origin_may_frame_it()
     {
         await using var host = await ServiceGateHost.StartAsync([typeof(GuardProbeController)],
-            origins: new ServiceCorsOrigins(RuntimeMode.WinForms));
+            origins: ServiceGateHost.WithSites(RuntimeMode.WinForms));
 
         // The shell, as this device's own window loads it, and as a relay window switching
         // back loads it.

@@ -65,9 +65,11 @@ namespace Bakabase.Service.Controllers
             CookieValidatorTarget target,
             [FromServices] CookieCaptureOrchestrator orchestrator,
             [FromServices] IEnumerable<ICookieCaptureFlow> captureFlows,
-            [FromServices] IBakabaseLocalizer localizer)
+            [FromServices] IBakabaseLocalizer localizer,
+            [FromServices] Bakabase.Modules.PluginHost.Abstractions.Services.IPluginHostService? pluginHost = null)
         {
-            var flow = captureFlows.FirstOrDefault(f => f.Target == target);
+            var flow = captureFlows.FirstOrDefault(f => f.Target == target &&
+                Bakabase.Modules.PluginHost.Loading.PackageIntegrationCatalog.IsEnabled(f.GetType().Assembly, pluginHost));
             if (flow == null)
             {
                 return SingletonResponseBuilder<CookieCaptureResult>.Build(ResponseCode.NotFound,
@@ -107,7 +109,8 @@ namespace Bakabase.Service.Controllers
         {
             var list = validators.ToList();
 
-            var candidates = list.Where(t => t.Target == target).ToList();
+            var candidates = list.Where(t => t.Target == target &&
+                Bakabase.Modules.PluginHost.Loading.PackageIntegrationCatalog.IsEnabled(t.GetType().Assembly, pluginHost)).ToList();
             if (candidates.Count > 1)
             {
                 return BaseResponseBuilder.Build(ResponseCode.SystemError,

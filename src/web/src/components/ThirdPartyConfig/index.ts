@@ -35,26 +35,7 @@ export {
   ExHentaiConfigField,
 } from "./platforms/ExHentaiConfig";
 
-export {
-  BilibiliConfig,
-  BilibiliConfigPanel,
-  BilibiliConfigModal,
-  PixivConfig,
-  PixivConfigPanel,
-  PixivConfigModal,
-  CienConfig,
-  CienConfigPanel,
-  CienConfigModal,
-  FanboxConfig,
-  FanboxConfigPanel,
-  FanboxConfigModal,
-  FantiaConfig,
-  FantiaConfigPanel,
-  FantiaConfigModal,
-  PatreonConfig,
-  PatreonConfigPanel,
-  PatreonConfigModal,
-} from "./platforms/cookieDownloaderPlatforms";
+export { CookieDownloadPanel } from "./platforms/cookieDownloaderPlatforms";
 
 export {
   default as BangumiConfig,

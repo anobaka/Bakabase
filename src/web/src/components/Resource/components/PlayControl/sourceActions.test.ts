@@ -1,4 +1,8 @@
+import {withSiteFixtures} from "@/__tests__/siteFixtures";
+import {ThirdPartyId as Site} from "@/sdk/constants";
 import { describe, expect, it } from "vitest";
+
+withSiteFixtures(Site.ExHentai, Site.DLsite);
 
 import { originalSourceActions, sourceActionTarget } from "./sourceActions";
 

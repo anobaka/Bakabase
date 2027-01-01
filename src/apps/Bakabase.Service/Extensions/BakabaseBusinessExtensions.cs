@@ -53,8 +53,6 @@ using Bakabase.Modules.Subscription.Abstractions.Components;
 using Bakabase.Modules.Subscription.Extensions;
 using Bakabase.Modules.Workflow.Abstractions.Components;
 using Bakabase.Modules.Workflow.Extensions;
-using Bakabase.Service.Components.Subscription.Providers.ExHentai;
-using Bakabase.Service.Components.Subscription.Providers.Pixiv;
 using Bakabase.Service.Components.Workflow;
 using Bakabase.Service.Components.Workflow.Activities.Actions;
 using Bakabase.Service.Components.Workflow.Activities.Filters;
@@ -136,7 +134,6 @@ namespace Bakabase.Service.Extensions
                     };
                 });
             Bakabase.Plugins.Core.CorePluginsServiceCollectionExtensions.AddBakabaseCoreBuiltInPlugins(services);
-            Bakabase.Plugins.ThirdParty.ThirdPartyPluginsServiceCollectionExtensions.AddBakabaseThirdPartyInTreePlugins(services);
             services.AddSingleton<Bakabase.InsideWorld.Business.Components.PluginHost.LegacyPlatformHoldingImporter>();
             
             services.AddAI<BakabaseDbContext>();
@@ -204,13 +201,7 @@ namespace Bakabase.Service.Extensions
 
             services.AddSingleton<IThirdPartyStatisticsNotificationService, ThirdPartyStatisticsNotificationService>();
             services
-                .AddThirdParty<BilibiliOptions, BangumiOptions, DLsiteOptions, ExHentaiOptions, PixivOptions,
-                    SoulPlusOptions, TmdbOptions>();
-            // Replace the fallback resolver registered by AddThirdParty with one backed by
-            // AvSourceOptions so user configuration in third-party-av-sources.json takes effect.
-            services.Replace(ServiceDescriptor.Singleton<Bakabase.Modules.ThirdParty.ThirdParties.Av.IAvSourceOptionsProvider,
-                Bakabase.InsideWorld.Business.Components.Configurations.AvSourceOptionsProvider>());
-
+                .AddThirdParty<TmdbOptions>();
             services.AddDownloaders();
             services.TryAddSingleton<Bakabase.Abstractions.Components.Media.IMediaMerger,
                 Bakabase.InsideWorld.Business.Components.Dependency.Implementations.FfMpeg.FfMpegMediaMerger>();
@@ -229,41 +220,20 @@ namespace Bakabase.Service.Extensions
             services.AddNotification<BakabaseDbContext>();
             services.AddSingleton<INotificationPusher, NotificationPusher>();
             services.AddSubscription<BakabaseDbContext>();
-            services.AddSingleton<ISubscriptionProvider, ExHentaiSearchProvider>();
-            services.AddSingleton<ISubscriptionProvider, ExHentaiGalleryProvider>();
-            services.AddSingleton<ISubscriptionProvider, PixivFollowLatestProvider>();
             // The platforms the user already holds things on. Each wraps the service that
             // already knows how to talk to it rather than reimplementing any of it, and each is
             // keyed so asking for one does not build the other two.
             services.AddKeyedScoped<Bakabase.Abstractions.Components.Platform.IPlatformConnector,
-                Components.Acquisition.Connectors.DLsiteConnector>(Bakabase.Abstractions.Models.Domain.Constants.ResourceSource.DLsite);
-            services.AddKeyedScoped<Bakabase.Abstractions.Components.Platform.IPlatformConnector,
                 Components.Acquisition.Connectors.SteamConnector>(Bakabase.Abstractions.Models.Domain.Constants.ResourceSource.Steam);
             services.AddSingleton<Components.Acquisition.Connectors.IPlatformClientLauncher,
                 Components.Acquisition.Connectors.PlatformClientLauncher>();
-            services.AddKeyedScoped<Bakabase.Abstractions.Components.Platform.IPlatformConnector,
-                Components.Acquisition.Connectors.ExHentaiConnector>(Bakabase.Abstractions.Models.Domain.Constants.ResourceSource.ExHentai);
             services.AddScoped<Bakabase.Abstractions.Components.Platform.IPlatformConnectorRegistry,
                 Components.Acquisition.Connectors.PlatformConnectorRegistry>();
 
-            services.AddSingleton<ISubscriptionProvider,
-                Components.Subscription.Providers.SoulPlus.SoulPlusSearchProvider>();
-            services.AddSingleton<ISubscriptionProvider,
-                Components.Subscription.Providers.DLsite.DLsiteCircleProvider>();
-            services.AddSingleton<ISubscriptionProvider,
-                Components.Subscription.Providers.Bangumi.BangumiSubjectRelationsProvider>();
-            services.AddSingleton<ISubscriptionProvider,
-                Components.Subscription.Providers.Vndb.VndbSeriesProvider>();
-            services.AddSingleton<ISubscriptionProvider,
-                Components.Subscription.Providers.Vndb.VndbDeveloperProvider>();
             // What the user already holds, as sources. They take no configuration: the account
             // lives in each platform's own settings.
             services.AddSingleton<ISubscriptionProvider,
-                Components.Subscription.Providers.Platform.DLsitePurchasesProvider>();
-            services.AddSingleton<ISubscriptionProvider,
                 Components.Subscription.Providers.Platform.SteamOwnedGamesProvider>();
-            services.AddSingleton<ISubscriptionProvider,
-                Components.Subscription.Providers.Platform.ExHentaiFavoritesProvider>();
             // Shared transfer services are also used by dependency installers and other modules.
             // Keep the existing cache location so metadata from earlier runs remains reusable.
             services.AddDownloader(sp => AppDataStorage.TorrentCache.GetPath(sp.GetRequiredService<AppService>().AppDataDirectory));
@@ -325,10 +295,6 @@ namespace Bakabase.Service.Extensions
             services.AddSingleton<Components.Acquisition.Downloads.IAcquisitionTorrentMetadataStore,
                 Components.Acquisition.Downloads.AcquisitionTorrentMetadataStore>();
             services.AddAcquisitionStep<Components.Acquisition.Steps.FetchFromPlatformStep>();
-            services.AddScoped<Components.Acquisition.Downloads.IExHentaiAcquisitionQueue,
-                Components.Acquisition.Downloads.ExHentaiAcquisitionQueue>();
-            services.AddScoped<Components.Acquisition.Downloads.ExHentaiAcquisitionService>();
-            services.AddAcquisitionStep<Components.Acquisition.Steps.FetchExHentaiStep>();
             services.AddAcquisitionStep<Components.Acquisition.Steps.FetchResultTorrentStep>();
             Components.Downloader.DownloadResultWorkflow.AddDownloadResultWorkflows(services);
             services.AddScoped<Components.Acquisition.SharedListImportService>();
@@ -349,11 +315,7 @@ namespace Bakabase.Service.Extensions
 
             // "I am missing this" — creating resources for things the user does not have yet.
             services.AddScoped<IPlaceholderResourceService, PlaceholderResourceService>();
-            services.AddScoped<IExternalIdentityLookup, DLsiteIdentityLookup>();
             services.AddScoped<IExternalIdentityLookup, SteamIdentityLookup>();
-            services.AddScoped<IExternalIdentityLookup, BangumiIdentityLookup>();
-            services.AddScoped<IExternalIdentityLookup, VndbIdentityLookup>();
-            services.AddScoped<IExternalIdentityLookup, ExHentaiIdentityLookup>();
             services.AddScoped<ISharedUrlTitleResolver, SharedUrlTitleResolver>();
 
             // "…or is this the one I already have?" — the pairs a person still has to decide.
@@ -367,16 +329,12 @@ namespace Bakabase.Service.Extensions
             // Item type descriptors — give the editor type info to render and the AI
             // transform shape info for prompts.
             services.AddSingleton<IWorkflowItemTypeDescriptor, SubscriptionAnyItemTypeDescriptor>();
-            services.AddSingleton<IWorkflowItemTypeDescriptor, PixivIllustItemTypeDescriptor>();
-            services.AddSingleton<IWorkflowItemTypeDescriptor, ExHentaiGalleryItemTypeDescriptor>();
             services.AddSingleton<IWorkflowItemTypeDescriptor, SearchQueryItemTypeDescriptor>();
             services.AddSingleton<IWorkflowItemTypeDescriptor, DownloaderCompletedItemTypeDescriptor>();
             services.AddSingleton<IWorkflowItemTypeDescriptor, ResourceItemTypeDescriptor>();
             // Activities.
             services.AddSingleton<IWorkflowActivity, SubscriptionItemTitleContainsActivity>();
             services.AddSingleton<IWorkflowActivity, AiTransformActivity>();
-            services.AddSingleton<IWorkflowActivity, ExHentaiQueryToGalleryActivity>();
-            services.AddSingleton<IWorkflowActivity, ExHentaiEnqueueDownloadActivity>();
             services.AddSingleton<IWorkflowActivity, DownloaderEnqueueActivity>();
             services.AddSingleton<IWorkflowActivity, CreateNotificationActivity>();
             services.AddSingleton<IWorkflowActivity, ResourceSetPropertyValueActivity>();
@@ -410,11 +368,8 @@ namespace Bakabase.Service.Extensions
             services.AddScoped<ISteamAppService, SteamAppService>();
 
             services.AddScoped<FullMemoryCacheResourceService<BakabaseDbContext, DLsiteWorkDbModel, int>>();
-            services.AddScoped<DLsiteArchiveExtractor>();
-            services.AddScoped<IDLsiteWorkService, DLsiteWorkService>();
 
             services.AddScoped<FullMemoryCacheResourceService<BakabaseDbContext, ExHentaiGalleryDbModel, int>>();
-            services.AddScoped<IExHentaiGalleryService, ExHentaiGalleryService>();
 
             services.AddScoped<FullMemoryCacheResourceService<BakabaseDbContext, SourceMetadataMappingDbModel, int>>();
             services.AddScoped<ISourceMetadataSyncService, SourceMetadataSyncService<BakabaseDbContext>>();

@@ -78,8 +78,6 @@ import AiCachePage from "@/pages/ai-cache";
 import AigcConfigsPage from "@/pages/aigc-configs";
 import AigcRecordsPage from "@/pages/aigc-records";
 import SteamAppsPage from "@/pages/steam-apps";
-import DLsiteWorksPage from "@/pages/dlsite-works";
-import ExHentaiGalleriesPage from "@/pages/exhentai-galleries";
 import DataCardPage from "@/pages/data-card";
 import HealthScorePage from "@/pages/health-score";
 import PreferencePage from "@/pages/preference";
@@ -89,7 +87,9 @@ import CollectionPage from "@/pages/collection";
 import CollectionDetailPage from "@/pages/collection/detail";
 import WorkflowPage from "@/pages/workflow";
 import WorkflowEditorPage from "@/pages/workflow/editor";
-import { SteamIcon, DLsiteIcon, ExHentaiIcon } from "@/components/SourceIcons";
+import { SteamIcon } from "@/components/SourceIcons";
+import { ResourceSource } from "@/sdk/constants";
+import { ProviderSlotKind } from "@/stores/plugins";
 
 const BtDownloadsPage = lazy(() => import("@/pages/bt-downloads"));
 const PluginsPage = lazy(() => import("@/pages/plugins"));
@@ -121,6 +121,8 @@ export interface RouteMenuItem {
   pureClientOnly?: boolean;
   /** Requires this server's federation capability; desktop relay windows use their local device instead. */
   localNodeOnly?: boolean;
+  /** Hidden when the plugin owning this provider slot is disabled or uninstalled. */
+  requiredPluginSlot?: { kind: number; slotId: number };
 }
 
 export const routesMenuConfig: RouteMenuItem[] = [
@@ -293,22 +295,10 @@ export const routesMenuConfig: RouteMenuItem[] = [
         icon: SteamIcon,
         layout: "basic",
         menu: true,
-      },
-      {
-        name: "menu.dlsite",
-        path: "/dlsite-works",
-        component: DLsiteWorksPage,
-        icon: DLsiteIcon,
-        layout: "basic",
-        menu: true,
-      },
-      {
-        name: "menu.exhentai",
-        path: "/exhentai-galleries",
-        component: ExHentaiGalleriesPage,
-        icon: ExHentaiIcon,
-        layout: "basic",
-        menu: true,
+        requiredPluginSlot: {
+          kind: ProviderSlotKind.ResourceSource,
+          slotId: ResourceSource.Steam,
+        },
       },
     ],
   },

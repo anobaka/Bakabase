@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -153,7 +154,18 @@ public sealed class DownloadStorageRetryTests
     };
 
     private static DownloaderManager Manager(IServiceProvider services) =>
-        new(services, null!, NullLogger<DownloaderManager>.Instance, null!, null!);
+        new(services, null!, NullLogger<DownloaderManager>.Instance, new InstalledSources(), null!);
+
+    // Retry eligibility is tested with installed sources. A missing adapter has
+    // separate behavior covered by PluginDownloaderTests.
+    private sealed class InstalledSources : IDownloaderFactory
+    {
+        public bool IsAvailable(ThirdPartyId site, int type) =>
+            type == 1 && site is ThirdPartyId.ExHentai or ThirdPartyId.Pixeldrain;
+        public List<DownloaderDefinition> GetDefinitions() => throw new NotSupportedException();
+        public IDownloaderHelper GetHelper(ThirdPartyId site, int type) => throw new NotSupportedException();
+        public IDownloader GetDownloader(ThirdPartyId site, int type) => throw new NotSupportedException();
+    }
 
     private static void Attach(DownloaderManager manager, int id, IDownloader downloader) =>
         ((ConcurrentDictionary<int, IDownloader>)typeof(DownloaderManager)

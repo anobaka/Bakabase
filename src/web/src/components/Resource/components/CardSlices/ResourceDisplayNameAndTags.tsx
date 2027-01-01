@@ -29,7 +29,7 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
   onTagClick,
 }: Props) {
   const hideCaptionTags = useUiOptionsStore((s) => !!s.data?.resource?.hideCaptionTags);
-  const { forProperty: priorityFor } = useValueScopePriority();
+  const { forProperty: priorityFor, hiddenScopes } = useValueScopePriority();
 
   const slice = useResourceEntityShallowSlice(resourceKey, fallbackResource, (r) => ({
     displayName: r?.displayName,
@@ -58,6 +58,7 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
           priorityFor(PropertyPool.Custom, id),
           preferenceFor(PropertyPool.Custom, id),
           p.profileScopePriority,
+          hiddenScopes,
         );
         const tags = (selectedValue?.aliasAppliedBizValue ?? selectedValue?.bizValue) as
           | TagValue[]
@@ -78,7 +79,7 @@ const ResourceDisplayNameAndTags = React.memo(function ResourceDisplayNameAndTag
     });
 
     return { firstTagsValue: tagsResult, firstTagsValuePropertyId: propIdResult };
-  }, [hideCaptionTags, slice.customProperties, slice.scopePreferences, priorityFor]);
+  }, [hideCaptionTags, slice.customProperties, slice.scopePreferences, priorityFor, hiddenScopes]);
 
   const { anchorProps, panelRef, fieldProps } = useCaptionExpansion(highContrastBackground);
   const rowClass = highContrastBackground

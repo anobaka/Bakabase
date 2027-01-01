@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 
 import { getProviderUI } from "./Providers";
 
+import { subscriptionLabel, useContributions } from "@/components/PluginHost/contributions";
 import { useResourceApi } from "@/features/management/resourceContext";
 import { Modal, Select, toast } from "@/components/bakaui";
 import ThirdPartyLabel from "@/components/ThirdPartyLabel";
@@ -53,11 +54,12 @@ const SubscriptionEditor = ({
   onSaved,
   onDestroyed,
 }: SubscriptionEditorProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const BApi = useResourceApi();
   const isEditing = !!subscription;
 
-  const groupedProviders = useMemo(() => groupByThirdParty(providers), [providers]);
+  const plugins = useContributions();
+  const groupedProviders = useMemo(() => groupByThirdParty(providers), [providers, plugins]);
   const availableThirdParties = useMemo(
     () => Array.from(groupedProviders.keys()),
     [groupedProviders],
@@ -66,11 +68,7 @@ const SubscriptionEditor = ({
   // Pick the existing subscription's ThirdParty when editing, otherwise default to
   // the first ThirdParty that has at least one supported kind.
   const initialThirdParty: ThirdPartyId | null = (() => {
-    if (subscription) {
-      const ui = getProviderUI(subscription.kind);
-
-      if (ui) return ui.thirdPartyId;
-    }
+    if (subscription) return getProviderUI(subscription.kind)?.thirdPartyId ?? null;
 
     return availableThirdParties[0] ?? null;
   })();
@@ -97,7 +95,7 @@ const SubscriptionEditor = ({
       .then((r) => setCollections((r.data ?? []) as CollectionModel[]));
   }, []);
 
-  const providerUi = useMemo(() => getProviderUI(kind), [kind]);
+  const providerUi = useMemo(() => getProviderUI(kind), [kind, plugins]);
 
   const [target, setTarget] = useState<any>(() => {
     if (!providerUi) return {};
@@ -106,6 +104,20 @@ const SubscriptionEditor = ({
       ? providerUi.parseTarget(subscription.targetJson)
       : providerUi.defaultTarget();
   });
+
+  // Descriptors may finish loading after the server's subscription list.
+  useEffect(() => {
+    if (subscription) {
+      const current = getProviderUI(subscription.kind);
+
+      if (current && current.thirdPartyId !== thirdPartyId) {
+        setThirdPartyId(current.thirdPartyId);
+        setTarget(current.parseTarget(subscription.targetJson ?? "{}"));
+      }
+    } else if (!kind && availableThirdParties.length) {
+      onThirdPartyChange(availableThirdParties[0]);
+    }
+  }, [plugins, subscription, availableThirdParties]);
 
   const onThirdPartyChange = (next: ThirdPartyId) => {
     setThirdPartyId(next);
@@ -130,11 +142,13 @@ const SubscriptionEditor = ({
 
     return (groupedProviders.get(thirdPartyId) ?? []).map((p) => ({
       value: p.kind,
-      label: t<string>(`subscription.provider.${p.kind}.subKindLabel`, {
-        defaultValue: p.displayName,
-      }),
+      label:
+        subscriptionLabel(p.kind, i18n?.language, plugins) ??
+        t<string>(`subscription.provider.${p.kind}.subKindLabel`, {
+          defaultValue: p.displayName,
+        }),
     }));
-  }, [groupedProviders, thirdPartyId, t]);
+  }, [groupedProviders, thirdPartyId, t, i18n?.language, plugins]);
 
   const isNameValid = displayName.trim().length > 0;
   const isKindValid = kind.length > 0 && !!providerUi;
@@ -143,7 +157,7 @@ const SubscriptionEditor = ({
 
   const handleSave = async () => {
     if (!isValid) return;
-    const targetJson = JSON.stringify(target);
+    const targetJson = providerUi?.serializeTarget?.(target) ?? JSON.stringify(target);
 
     try {
       if (isEditing) {

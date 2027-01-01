@@ -39,6 +39,7 @@ using Bootstrap.Components.Miscellaneous.ResponseBuilders;
 using Bootstrap.Extensions;
 using Bootstrap.Models.ResponseModels;
 using Microsoft.AspNetCore.Mvc;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
 using Microsoft.Extensions.Localization;
 using Swashbuckle.AspNetCore.Annotations;
 using Bakabase.Abstractions.Components.Tasks;
@@ -728,9 +729,10 @@ namespace Bakabase.Service.Controllers
 
         [HttpPatch("resource")]
         [SwaggerOperation(OperationId = "PatchResourceOptions")]
-        public async Task<BaseResponse> PatchResourceOptions([FromBody] ResourceOptionsPatchInputModel model)
+        public async Task<BaseResponse> PatchResourceOptions([FromBody] ResourceOptionsPatchInputModel model,
+            [FromServices] IProviderSlotRegistry slots)
         {
-            if (model.PropertyScopePreference != null && (!ResourceOptions.ValidPropertyOrder(model.PropertyScopePreference) ||
+            if (model.PropertyScopePreference != null && (!ResourceOptions.ValidPropertyOrder(model.PropertyScopePreference, slots) ||
                 model.PropertyValueScopePriority != null && model.PropertyScopePreference.PropertyPool == PropertyPool.All))
                 return BaseResponseBuilder.BuildBadRequest("Choose a valid property and distinct value sources.");
 

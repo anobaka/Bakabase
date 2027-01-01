@@ -1,2 +1,0 @@
-export { soulplusConfig } from './config';
-

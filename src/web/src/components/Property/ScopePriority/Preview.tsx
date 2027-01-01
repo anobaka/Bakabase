@@ -3,7 +3,7 @@ import type { PreviewRow, PropertyKey } from "./scopeOrder";
 import { useTranslation } from "react-i18next";
 import { AiOutlineArrowRight, AiOutlineRight } from "react-icons/ai";
 
-import { scopeLabel } from "./ScopePriorityList";
+import { useScopeLabel } from "./ScopePriorityList";
 import { filledScopes, keyOf } from "./scopeOrder";
 
 import { Button } from "@/components/bakaui";
@@ -19,6 +19,7 @@ type Props = {
 
 export default function Preview({ rows, global, disabled, onSelect }: Props) {
   const { t } = useTranslation();
+  const scopeLabel = useScopeLabel(t);
   const visible = rows.filter((row) => filledScopes(row.property).length > 0);
   const changed = visible.filter((row) => row.changed).length;
 
@@ -58,7 +59,7 @@ export default function Preview({ rows, global, disabled, onSelect }: Props) {
                 )}
                 {changed && before && (
                   <span className="inline-flex items-center gap-2 text-default-400">
-                    {scopeLabel(before.scope, t)}
+                    {scopeLabel(before.scope)}
                     <AiOutlineArrowRight aria-hidden />
                   </span>
                 )}
@@ -69,7 +70,7 @@ export default function Preview({ rows, global, disabled, onSelect }: Props) {
                 )}
                 {after && (
                   <span className={changed ? "font-medium text-primary" : "text-default-500"}>
-                    {scopeLabel(after.scope, t)}
+                    {scopeLabel(after.scope)}
                   </span>
                 )}
               </div>

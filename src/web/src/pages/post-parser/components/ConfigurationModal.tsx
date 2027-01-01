@@ -4,20 +4,21 @@ import type { DestroyableProps } from "@/components/bakaui/types";
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { lazy, Suspense } from "react";
 
 import AutoAcquisitionConfiguration from "./AutoAcquisitionConfiguration";
 
 import { Modal, Tab, Tabs } from "@/components/bakaui";
 import { AiFeature } from "@/sdk/constants";
-import {
-  SoulPlusConfigPanel,
-  SoulPlusConfigField,
-} from "@/components/ThirdPartyConfig/platforms/SoulPlusConfig";
+import { presentation, useContributions } from "@/components/PluginHost/contributions";
+import { PluginCapabilityFlags } from "@/stores/plugins";
 import AiProviderPanel from "@/components/AiProviderPanel";
 import AiFeaturePanel from "@/components/AiFeaturePanel";
 import BApi from "@/sdk/BApi";
 import { useThirdPartyOptionsStore } from "@/stores/options";
 import { Button, Checkbox, Input } from "@/components/bakaui-next/base";
+
+const PluginSettings = lazy(() => import("@/components/ThirdPartyConfig/PluginSettings"));
 
 type Props = DestroyableProps;
 type ParserOptionsPatch = Pick<
@@ -26,6 +27,11 @@ type ParserOptionsPatch = Pick<
 >;
 const ConfigurationModal = (props: Props) => {
   const { t } = useTranslation();
+  const parsers = useContributions().filter(
+    (p) =>
+      p.capabilities & PluginCapabilityFlags.PostParser &&
+      (presentation(p).editor || p.configurationSchema?.fields.length),
+  );
   const automaticallyParsing = useThirdPartyOptionsStore(
     (state) => state.data.automaticallyParsingPosts,
   );
@@ -143,9 +149,13 @@ const ConfigurationModal = (props: Props) => {
             <AiFeaturePanel features={[AiFeature.Default, AiFeature.PostParser]} />
           </div>
         </Tab>
-        <Tab key="soulplus" title="SoulPlus">
-          <SoulPlusConfigPanel fields={[SoulPlusConfigField.Accounts, SoulPlusConfigField.Other]} />
-        </Tab>
+        {parsers.map((plugin) => (
+          <Tab key={plugin.id} title={plugin.effectiveDisplayName}>
+            <Suspense fallback={null}>
+              <PluginSettings plugin={plugin} section="parser" />
+            </Suspense>
+          </Tab>
+        ))}
       </Tabs>
     </Modal>
   );

@@ -23,7 +23,7 @@ namespace Bakabase.Service.Components.Acquisition.Planning;
 
 /// <summary>Explicit preservation/import commands. Browsing task lists never invokes this service.</summary>
 public sealed class AcquisitionDraftImportService(BakabaseDbContext db, AcquisitionPlanService plans,
-    IResourceService resources, IReservedPropertyValueService names, IResourceSourceLinkService sourceLinks)
+    IResourceService resources, IReservedPropertyValueService names, IResourceSourceLinkService sourceLinks, DownloadIntents.DownloadSourceResolver? resolver = null)
 {
     private static readonly SemaphoreSlim ImportGate = new(1, 1);
     private static readonly JsonSerializerOptions Json = WorkflowJson.Options;
@@ -109,7 +109,7 @@ public sealed class AcquisitionDraftImportService(BakabaseDbContext db, Acquisit
         finally {ImportGate.Release();}
     }
 
-    private static AcquisitionDraftSource? ToDraftSource(AcquisitionLegacyLeadSnapshot lead)
+    private AcquisitionDraftSource? ToDraftSource(AcquisitionLegacyLeadSnapshot lead)
     {
         if (lead.Value.Length > 2048 || lead.AccessCode?.Length > 512 || lead.Password?.Length > 2048 ||
             !Uri.TryCreate(lead.Value, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "magnet") ||
@@ -125,7 +125,7 @@ public sealed class AcquisitionDraftImportService(BakabaseDbContext db, Acquisit
             catch (Exception error) when (error is JsonException or InvalidOperationException or ArgumentException) {processing = null;}
         }
         return new() {Id = lead.Id, Url = lead.Value, AccessCode = lead.AccessCode, ArchivePassword = lead.Password,
-            Kind = lead.Kind switch {AcquisitionLeadKind.DirectUrl when CloudSourceClassifier.Classify(lead.Value) is "http" or "unknown" => "http",
+            Kind = lead.Kind switch {AcquisitionLeadKind.DirectUrl when DownloadIntents.DownloadSourceResolver.Classify(lead.Value, resolver) is "http" or "unknown" => "http",
                 AcquisitionLeadKind.Torrent => "torrent", _ => "auto"},
             Processing = processing};
     }

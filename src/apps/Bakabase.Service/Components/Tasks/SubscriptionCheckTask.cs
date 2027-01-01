@@ -6,6 +6,7 @@ using Bakabase.Abstractions.Components.Localization;
 using Bakabase.Abstractions.Components.Tasks;
 using Bakabase.Modules.Subscription.Abstractions.Models.Domain;
 using Bakabase.Modules.Subscription.Abstractions.Services;
+using Bakabase.Modules.Subscription.Abstractions.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -55,9 +56,12 @@ public class SubscriptionCheckTask : AbstractPredefinedBTaskBuilder
         var svc = scope.ServiceProvider.GetRequiredService<ISubscriptionService>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<SubscriptionCheckTask>>();
 
+        // An uninstalled provider is a paused subscription, not a failed check.
+        // Keep its stored state and snapshot available for reinstallation.
+        var providers = scope.ServiceProvider.GetRequiredService<ISubscriptionProviderRegistry>();
         var now = DateTime.Now;
         var enabled = (await svc.SearchAsync(new() {EnabledOnly = true}))
-            .Where(s => IsDue(s, now))
+            .Where(s => IsDue(s, now) && providers.TryGet(s.Kind, out _))
             .ToList();
 
         if (enabled.Count == 0)

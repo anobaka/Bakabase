@@ -1,4 +1,6 @@
 using Bakabase.Abstractions.Components.Tasks;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Modules.PluginHost.Loading;
 using Bakabase.Modules.Property.Abstractions.Components;
 using System;
 using System.Collections.Generic;
@@ -42,6 +44,7 @@ public partial class ResourceSyncService : ScopedService
     private readonly IPropertyLocalizer _propertyLocalizer;
     private readonly ILogger<ResourceSyncService> _logger;
     private readonly IEnumerable<IResourceResolver> _resourceResolvers;
+    private readonly IPluginHostService? _pluginHost;
     private readonly IReservedPropertyValueService _reservedPropertyValueService;
     private readonly ResourceStructureService _structureService;
     private readonly IResourceMaterializationService _materializationService;
@@ -58,7 +61,7 @@ public partial class ResourceSyncService : ScopedService
         IReservedPropertyValueService reservedPropertyValueService,
         ResourceStructureService structureService,
         IResourceMaterializationService materializationService,
-        IPropertyLocalizer propertyLocalizer) : base(serviceProvider)
+        IPropertyLocalizer propertyLocalizer, IPluginHostService? pluginHost = null) : base(serviceProvider)
     {
         _resourceService = resourceService;
         _sourceLinkService = sourceLinkService;
@@ -68,6 +71,7 @@ public partial class ResourceSyncService : ScopedService
         _propertyLocalizer = propertyLocalizer;
         _logger = logger;
         _resourceResolvers = resourceResolvers;
+        _pluginHost = pluginHost;
         _reservedPropertyValueService = reservedPropertyValueService;
         _structureService = structureService;
         _materializationService = materializationService;
@@ -116,7 +120,8 @@ public partial class ResourceSyncService : ScopedService
             m.SyncStatus == PathMarkSyncStatus.Pending && !m.IsDeleted)
             .Select(m => m.ToDbModel().ToDomainModel()).ToList();
 
-        var resolver = _resourceResolvers.FirstOrDefault(r => r.Source == source);
+        var resolver = _resourceResolvers.FirstOrDefault(r => r.Source == source &&
+            PackageIntegrationCatalog.IsEnabled(r.GetType().Assembly, _pluginHost));
         if (resolver == null)
         {
             if (deletionSnapshots.Count > 0)

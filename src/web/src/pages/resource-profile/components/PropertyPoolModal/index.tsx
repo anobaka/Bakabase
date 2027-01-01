@@ -24,12 +24,14 @@ import ScopePriorityEditor from "../ScopePriorityEditor";
 import { enhancerIdToScope } from "../EnhancementConfigPanel/utils";
 
 import ScopePriorityModal from "@/components/Property/ScopePriority";
+import { asOrder, replaceVisibleSources } from "@/components/Property/ScopePriority/scopeOrder";
+import { useValueScopePriority } from "@/components/Property/ScopePriority/useScopePriority";
 import { Button, Input, Modal, Tooltip } from "@/components/bakaui";
 import { PropertyPool, PropertyTypeLabel, PropertyValueScope } from "@/sdk/constants";
 import { PropertyLabel } from "@/components/Property";
 import PropertySelector from "@/components/PropertySelector";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import { useResourceOptionsStore } from "@/stores/options";
+import { useAvailableValueScopes } from "@/stores/plugins";
 
 type PropertyRef = BakabaseAbstractionsModelsDomainPropertyKeyWithScopePriority;
 type PropertyOptions = BakabaseAbstractionsModelsDomainResourceProfilePropertyOptions;
@@ -47,12 +49,14 @@ export default function PropertyPoolModal({
   propertyOptions,
   allProperties,
   enhancerOptions,
+  enhancerDescriptors,
   onSubmit,
   onDestroyed,
 }: Props) {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
-  const globalPriority = useResourceOptionsStore((store) => store.data?.propertyValueScopePriority);
+  const { globalPriority, hiddenScopes, isRegisteredScope } = useValueScopePriority();
+  const customScopes = useAvailableValueScopes().filter((scope) => scope.isUserCustom);
   const [propertyRefs, setPropertyRefs] = useState<PropertyRef[]>(() =>
     (propertyOptions?.properties ?? []).map((ref) => ({
       ...ref,
@@ -67,7 +71,11 @@ export default function PropertyPoolModal({
   );
 
   const getAvailableScopes = (ref: PropertyRef): PropertyValueScope[] => {
-    const available = [PropertyValueScope.Manual, PropertyValueScope.Synchronization];
+    const available = new Set([
+      PropertyValueScope.Manual,
+      PropertyValueScope.Synchronization,
+      ...customScopes.map((source) => source.value),
+    ]);
 
     for (const option of enhancerOptions) {
       if (
@@ -76,17 +84,16 @@ export default function PropertyPoolModal({
         )
       )
         continue;
-      const scope = enhancerIdToScope(option.enhancerId as EnhancerId);
+      const scope =
+        enhancerDescriptors.find((descriptor) => descriptor.id === option.enhancerId)
+          ?.propertyValueScope ?? enhancerIdToScope(option.enhancerId as EnhancerId);
 
-      if (scope !== undefined && !available.includes(scope)) available.push(scope);
+      if (scope !== undefined) available.add(scope);
     }
 
     return [
-      ...new Set([
-        ...(globalPriority ?? []).filter((scope) => available.includes(scope)),
-        ...available,
-      ]),
-    ];
+      ...new Set([...globalPriority.filter((scope) => available.has(scope)), ...available]),
+    ].filter((scope) => isRegisteredScope(scope) && !hiddenScopes.has(scope));
   };
 
   const addProperties = () =>
@@ -125,16 +132,32 @@ export default function PropertyPoolModal({
 
   const changePriority = (key: string, scopePriority: PropertyValueScope[] | null) =>
     setPropertyRefs((current) =>
-      current.map((ref) =>
-        propertyKey(ref) === key ? { ...ref, scopePriority: scopePriority ?? undefined } : ref,
-      ),
+      current.map((ref) => {
+        if (propertyKey(ref) !== key) return ref;
+        // Reordering visible sources must not discard a saved hidden source.
+        const merged =
+          scopePriority && ref.scopePriority && hiddenScopes.size
+            ? replaceVisibleSources(
+                asOrder(ref.scopePriority.filter(isRegisteredScope)),
+                asOrder(scopePriority),
+                hiddenScopes,
+              ).map((entry) => entry.scope)
+            : scopePriority;
+
+        return { ...ref, scopePriority: merged ?? undefined };
+      }),
     );
   const submit = async () => {
     setSaving(true);
     try {
-      await onSubmit?.(
-        propertyRefs.length ? { ...propertyOptions, properties: propertyRefs } : undefined,
-      );
+      const properties = propertyRefs.map((ref) => {
+        if (!ref.scopePriority) return ref;
+        const remaining = ref.scopePriority.filter(isRegisteredScope);
+
+        return { ...ref, scopePriority: remaining.length ? remaining : undefined };
+      });
+
+      await onSubmit?.(properties.length ? { ...propertyOptions, properties } : undefined);
     } finally {
       setSaving(false);
     }
@@ -248,7 +271,11 @@ export default function PropertyPoolModal({
                   <ScopePriorityEditor
                     availableScopes={getAvailableScopes(ref)}
                     isDisabled={saving}
-                    value={ref.scopePriority ?? null}
+                    value={
+                      ref.scopePriority?.filter(
+                        (scope) => isRegisteredScope(scope) && !hiddenScopes.has(scope),
+                      ) ?? null
+                    }
                     onChange={(priority) => changePriority(key, priority)}
                   />
                 </div>

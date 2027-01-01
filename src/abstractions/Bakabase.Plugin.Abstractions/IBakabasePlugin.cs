@@ -228,13 +228,22 @@ public sealed record PluginDownloadIntentItem(
 public sealed record PluginDownloaderTaskTypeDescriptor(
     string Kind,
     string Label,
-    PluginFormSchema? InputSchema = null);
+    PluginFormSchema? InputSchema = null)
+{
+    /// <summary>
+    /// Numeric task type persisted by the site queue. Set when the package supplies a
+    /// runtime adapter for multi-step transfers, checkpointing and post-processing.
+    /// </summary>
+    public int? TaskType { get; init; }
+}
 
 public interface IPluginDownloaderContributor
 {
     IReadOnlyList<PluginDownloaderTaskTypeDescriptor> TaskTypes { get; }
+    /// <summary>For plugins producing direct HTTP or torrent intents without a queue adapter.</summary>
     Task<IReadOnlyList<PluginDownloadIntentItem>> ResolveDownloadIntentsAsync(
-        string taskKind, JsonElement input, CancellationToken ct = default);
+        string taskKind, JsonElement input, CancellationToken ct = default) =>
+        throw new NotSupportedException("This task requires the plugin's runtime download adapter.");
 }
 
 public sealed record PluginSubscriptionItem(
@@ -301,6 +310,10 @@ public sealed record PluginUserscriptContribution(
 
 public interface IPluginUserscriptContributor
 {
+    // Page-origin requests are opt-in. Metadata match patterns and extension
+    // connect grants never implicitly authorize calls to the Service.
+    IReadOnlyList<string> AllowedPageOrigins => [];
+
     Task<PluginUserscriptContribution?> GetUserscriptContributionAsync(CancellationToken ct = default);
 }
 

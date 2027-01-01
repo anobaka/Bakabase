@@ -1,5 +1,9 @@
+import {withSiteFixtures} from "@/__tests__/siteFixtures";
+import {ThirdPartyId as Site} from "@/sdk/constants";
 import type * as HeroUI from "@heroui/react";
 import type { ReactElement, ReactNode } from "react";
+
+withSiteFixtures(Site.ExHentai);
 
 import { Children, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";

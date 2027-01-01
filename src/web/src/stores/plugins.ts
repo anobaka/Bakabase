@@ -200,14 +200,28 @@ export function resolveDynamicScopeLabel(
   if (entry) {
     const name = entry.effectiveDisplayName || entry.displayName;
 
-    if (entry.isUnboundLegacy && name && !name.includes(`#${entry.slotId}`)) {
-      return `${name} (#${entry.slotId})`;
-    }
-
-    if (name) return name;
+    if (name && name !== `#${entry.slotId}`) return name;
   }
 
-  return t<string>("resourceProfile.scopePriority.unknownScope", { id: scope });
+  return t<string>("resourceProfile.scopePriority.unknownScope");
+}
+
+/**
+ * Checks whether a plugin-backed integer slot is currently active according to loaded UI descriptors.
+ * Falls back to `true` before descriptors have finished loading so initial paint and legacy unit tests
+ * without a mocked plugin endpoint do not flicker or drop routes unexpectedly.
+ */
+export function isPluginSlotActiveInDescriptors(
+  descriptors: readonly PluginUiDescriptor[],
+  descriptorsLoaded: boolean,
+  kind: number,
+  slotId: number,
+): boolean {
+  if (!descriptorsLoaded) return true;
+
+  return descriptors.some((d) =>
+    d.slotBindings.some((b) => b.kind === kind && b.slotId === slotId),
+  );
 }
 
 export interface AvailableValueScopeOption {

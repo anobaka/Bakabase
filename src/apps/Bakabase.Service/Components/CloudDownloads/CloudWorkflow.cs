@@ -40,15 +40,20 @@ public static class CloudWorkflow
     public const string BuiltinName = "Download selected sources (v1)";
     public static readonly string[] Nodes = ["download.selectSources", "baidu.transfer", "download.enqueueSupported", "download.awaitCompletion"];
 
-    public static DownloadWorkset Prepare(PostDownloadInfo info, string origin, string outputDirectory = "")
+    public static DownloadWorkset Prepare(PostDownloadInfo info, string origin, string outputDirectory = "",
+        DownloadSourceResolver? resolver = null)
     {
-        var sources = info.Resources.Select((r, index) => new CloudSource
+        var sources = info.Resources.Select((r, index) =>
         {
-            Id = CloudOperationService.Key(origin, index.ToString(), r.Link, r.Code ?? "", r.Password ?? ""),
-            Url = r.Link, ProviderId = CloudSourceClassifier.Classify(r.Link),
-            Kind = CloudSourceClassifier.Classify(r.Link) is "http" or "torrent" ? CloudSourceClassifier.Classify(r.Link) : "share", AccessCode = r.Code,
-            ArchivePassword = r.Password, GroupId = r.GroupId,
-            ExtractionPlanJson = r.Extraction == null ? null : JsonSerializer.Serialize(r.Extraction, WorkflowJson.Options)
+            var provider = DownloadSourceResolver.Classify(r.Link, resolver);
+            return new CloudSource
+            {
+                Id = CloudOperationService.Key(origin, index.ToString(), r.Link, r.Code ?? "", r.Password ?? ""),
+                Url = r.Link, ProviderId = provider,
+                Kind = provider is "http" or "torrent" ? provider : "share", AccessCode = r.Code,
+                ArchivePassword = r.Password, GroupId = r.GroupId,
+                ExtractionPlanJson = r.Extraction == null ? null : JsonSerializer.Serialize(r.Extraction, WorkflowJson.Options)
+            };
         }).ToList();
         return FromSources(sources, info.Title, origin, outputDirectory);
     }
@@ -115,7 +120,8 @@ public sealed class PrepareCloudSourcesActivity : IWorkflowActivity
         var parsed = (PostParserResultItem)item;
         if (!parsed.Result.IsComplete) throw new InvalidOperationException("Complete parsing before preparing downloads.");
         return Task.FromResult(WorkflowItemOutcome.ReplaceWith(CloudWorkflow.Prepare(parsed.Result,
-            "run:" + ctx.RunId, ctx.GetConfig<CloudWorkflowConfig>()?.OutputDirectory ?? "") with
+            "run:" + ctx.RunId, ctx.GetConfig<CloudWorkflowConfig>()?.OutputDirectory ?? "",
+            ctx.Services.GetService<DownloadSourceResolver>()) with
             {PostTaskId = parsed.Input.TaskId, PostRevision = parsed.Input.Revision,
                 SourceRefs = ((Bakabase.Modules.Workflow.Abstractions.Models.Domain.IWorkflowSourcePayload)parsed.Input).SourceRefs.ToList()}));
     }

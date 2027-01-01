@@ -24,7 +24,9 @@ import {
 } from "react-icons/ai";
 import { TbMagnet, TbMagnetOff } from "react-icons/tb";
 
-import { DownloadTaskTypeIconMap } from "./TaskDetailModal/models";
+import { usePluginsStore } from "@/stores/plugins";
+import { sitePresentation } from "@/components/PluginHost/contributions";
+import { downloadTaskIcon } from "./TaskDetailModal/models";
 import { useEstimatedRemainingLabel } from "./EstimatedRemainingTime";
 import TaskLinkCopyButton from "./TaskLinkCopyButton";
 import { OwnedCloudCopyButton } from "./OwnedCloudCopy";
@@ -35,7 +37,6 @@ import {
   DownloadTaskAction,
   DownloadTaskStatus,
   ExHentaiDownloadMode,
-  ThirdPartyId,
 } from "@/sdk/constants";
 import { parseExHentaiDownloadOptions, resolveExHentaiDownloadMode } from "../exHentaiDownloadMode";
 import { exHentaiDownloadProblemSummary } from "../exHentaiDownloadProblem";
@@ -128,7 +129,8 @@ const TaskRow = memo(function TaskRow({
   // plain-text block whose first line is the summary; the full block opens in the same dialog.
   const hasNotices = task.status === DownloadTaskStatus.Complete && !!task.message;
   const noticeSummary = task.message?.split("\n", 1)[0];
-  const Icon = DownloadTaskTypeIconMap[task.thirdPartyId!]?.[task.type];
+  const descriptors = usePluginsStore((s) => s.descriptors);
+  const Icon = downloadTaskIcon(task.thirdPartyId, task.type, descriptors);
   const progressValue = centerTask
     ? centerTask.progress
     : execution
@@ -486,7 +488,7 @@ const TaskRow = memo(function TaskRow({
             <Button
               isIconOnly
               aria-label={openFolderLabel ?? t<string>("common.action.openFolder")}
-              isDisabled={task.thirdPartyId !== ThirdPartyId.ExHentai && !task.downloadPath}
+              isDisabled={!sitePresentation(task.thirdPartyId,descriptors).openTarget && !task.downloadPath}
               size="sm"
               variant="light"
               onPress={() => onOpenFolder(task)}
@@ -564,7 +566,7 @@ const TaskRow = memo(function TaskRow({
  * few hundred images. These used to be text chips at the end of the row; most galleries have no
  * torrent, so a column of "No torrent" chips became the loudest thing in the list. An icon next to
  * the name keeps the fact visible where the eye already is, and the tooltip still carries the
- * detail. The icon also offers the other acquisition modes for an ExHentai task.
+ * detail. The icon also offers the other acquisition modes for a compatible task.
  */
 const TorrentIndicator = ({
   task,
@@ -589,7 +591,7 @@ const TorrentIndicator = ({
     ...parseExHentaiDownloadOptions(task.options),
   });
 
-  if (task.thirdPartyId !== ThirdPartyId.ExHentai) {
+  if (!sitePresentation(task.thirdPartyId).torrent) {
     return null;
   }
 

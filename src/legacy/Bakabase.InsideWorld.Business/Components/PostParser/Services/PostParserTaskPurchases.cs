@@ -148,7 +148,10 @@ public partial class PostParserTaskService<TDbContext>
             return null;
         }
         if (quote.EligibleLockUrls.Count > 100) { problem = "noEligibleItems"; return null; }
-        var accountKey = purchasers.First(p => string.Equals(p.Source.ToString(), sourceHint, StringComparison.OrdinalIgnoreCase)).AccountKey;
+        var purchaser = purchasers.FirstOrDefault(p => p.IsAvailable &&
+            string.Equals(p.Source.ToString(), sourceHint, StringComparison.OrdinalIgnoreCase));
+        if (purchaser == null) { problem = "sourceUnsupported"; return null; }
+        var accountKey = purchaser.AccountKey;
         accountKeyHash = SharedContentPurchasePolicy.HashAccountKey(accountKey);
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
         {

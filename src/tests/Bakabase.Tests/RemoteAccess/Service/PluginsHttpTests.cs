@@ -7,18 +7,29 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Bakabase.Abstractions.Components.Platform;
 using Bakabase.Abstractions.Components.Tasks;
 using Bakabase.Abstractions.Models.Db;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
 using Bakabase.InsideWorld.Business;
+using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
+using Bakabase.Abstractions.Models.Input;
+using Bakabase.Plugin.Abstractions;
+using Bakabase.Plugin.Abstractions.Manifest;
+using Bakabase.Plugin.Abstractions.Slots;
+using Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Components;
 using Bakabase.InsideWorld.Business.Components.PluginHost;
+using Bakabase.InsideWorld.Models.Constants;
+using Bakabase.Modules.Enhancer.Abstractions.Components;
+using Bakabase.Modules.Enhancer.Models.Domain.Constants;
 using Bakabase.Modules.PluginHost.Abstractions.Models;
 using Bakabase.Modules.PluginHost.Abstractions.Services;
 using Bakabase.Modules.PluginHost.Registry;
 using Bakabase.Modules.PluginHost.Services;
 using Bakabase.Modules.PluginHost.Storage;
+using Bakabase.Modules.Subscription.Abstractions.Components;
 using Bakabase.Service.Controllers;
 using Bakabase.TestKit.Utils;
 using Microsoft.Data.Sqlite;
@@ -33,9 +44,41 @@ namespace Bakabase.Tests.RemoteAccess.Service;
 public sealed class PluginsHttpTests
 {
     [TestMethod]
+    public async Task Recovery_distinguishes_unused_registrations_from_retained_values_and_accepts_custom_priority()
+    {
+        var sp = await TestServiceBuilder.BuildCoreOnlyServiceProvider();
+        await using var scope = sp.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BakabaseDbContext>();
+        var host = sp.GetRequiredService<IPluginHostService>();
+        var slots = sp.GetRequiredService<IProviderSlotRegistry>();
+        await host.InitializeAsync();
+        var controller = new PluginsController(host, slots);
+        var bindings = await slots.EnsurePluginSlotsAsync(
+            new PluginManifest { Id = "old.catalog", Name = "Catalog" }, PluginCapabilityFlags.Enhancer);
+        var source = bindings.Single(b => b.Kind == ProviderSlotKind.PropertyValueScope);
+        var unused = await controller.GetSlots(db, CancellationToken.None);
+        Assert.IsTrue(unused.Data!.Where(s => s.PluginId == "old.catalog").All(s => s.HasHistoricalData == false));
+        db.ReservedPropertyValues.Add(new Bakabase.Abstractions.Models.Db.ReservedPropertyValue
+            { ResourceId = 10, Scope = source.SlotId, Introduction = "Existing data" });
+        await db.SaveChangesAsync();
+        var retained = await controller.GetSlots(db, CancellationToken.None);
+        Assert.IsTrue(retained.Data!.Single(s => s.PluginId == "old.catalog" && s.Kind == source.Kind).HasHistoricalData == true);
+
+        var custom = await slots.CreateCustomValueScopeAsync("Proofread");
+        var order = new ResourcePropertyValueScopePreferencePutInputModel
+        {
+            PropertyPool = PropertyPool.All,
+            Priorities = [new() { Scope = (PropertyValueScope)custom.SlotId }, new() { Scope = PropertyValueScope.Manual }]
+        };
+        Assert.IsTrue(ResourceOptions.ValidPropertyOrder(order, slots));
+        order.Priorities[0].Scope = (PropertyValueScope)987654;
+        Assert.IsFalse(ResourceOptions.ValidPropertyOrder(order, slots));
+    }
+
+    [TestMethod]
     public async Task Production_di_container_resolves_plugin_host_slots_holdings_scopes_and_legacy_importer()
     {
-        var sp = await TestServiceBuilder.BuildServiceProvider();
+        var sp = await TestServiceBuilder.BuildCoreOnlyServiceProvider();
         var host = sp.GetRequiredService<IPluginHostService>();
         var slots = sp.GetRequiredService<IProviderSlotRegistry>();
         var holdings = sp.GetRequiredService<IPlatformHoldingService>();
@@ -124,18 +167,18 @@ public sealed class PluginsHttpTests
         Assert.IsFalse(rjHolding.AttributesJson.Contains("SUPER_SECRET_DRM_KEY_DO_NOT_COPY", StringComparison.Ordinal));
         Assert.IsFalse(rjHolding.AttributesJson.Contains("drmKey", StringComparison.OrdinalIgnoreCase));
 
-        // 3. All 14 built-in & third-party in-tree IBakabasePlugin modules are loaded and claim their historical slots.
+        // 3. Core ships exclusively with the 2 neutral built-in IBakabasePlugin modules (core.steam, core.tmdb);
+        //    all third-party site integrations live outside Core as standalone .bkp packages.
         var statuses = host.GetPluginStatuses();
-        Assert.AreEqual(14, statuses.Count, $"Expected 14 in-tree plugins, got: {string.Join(", ", statuses.Select(s => s.Id))}");
-        Assert.IsTrue(statuses.All(s => s.State == PluginLoadState.Loaded));
+        Assert.AreEqual(2, statuses.Count, $"Expected 2 built-in Core plugins, got: {string.Join(", ", statuses.Select(s => s.Id))}");
+        Assert.IsTrue(statuses.All(s => s.IsBuiltIn && s.State == PluginLoadState.Loaded));
+        CollectionAssert.AreEquivalent(new[] { "core.steam", "core.tmdb" }, statuses.Select(s => s.Id).ToArray());
 
         var uiDescriptors = host.GetActiveUiDescriptors("zh-CN");
-        Assert.AreEqual(14, uiDescriptors.Count);
-        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "core.steam"));
-        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "core.tmdb"));
-        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "bakabase.exhentai"));
-        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "bakabase.dlsite"));
-        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "bakabase.av"));
+        Assert.AreEqual(2, uiDescriptors.Count);
+        Assert.IsTrue(uiDescriptors.All(d => d.IsBuiltIn));
+        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "core.steam" && d.HoldingTableSchema != null));
+        Assert.IsTrue(uiDescriptors.Any(d => d.Id == "core.tmdb" && d.HoldingTableSchema == null));
 
         // Verify isolated plugin options JSON persistence round-trips cleanly.
         using (var optDoc = System.Text.Json.JsonDocument.Parse("""{"apiKey":"tmdb-test-token","language":"ja-JP"}"""))
@@ -147,11 +190,54 @@ public sealed class PluginsHttpTests
         Assert.AreEqual("tmdb-test-token", loadedOptions.GetProperty("apiKey").GetString());
         Assert.AreEqual("ja-JP", loadedOptions.GetProperty("language").GetString());
 
-        // Verify AV plugin custom action ("sources") dispatches end-to-end through IPluginHostService.
-        using var emptyPayload = System.Text.Json.JsonDocument.Parse("{}");
-        var avSourcesJson = await host.InvokePluginActionAsync("bakabase.av", "sources", emptyPayload.RootElement);
-        Assert.IsNotNull(avSourcesJson);
-        Assert.IsTrue(avSourcesJson.Value.GetArrayLength() >= 15);
+        // 4. Dynamic visibility across Enhancers, Downloaders, Subscriptions, and Platform Connectors:
+        //    uninstalled external site slots are hidden, and toggling built-in plugins updates visibility live.
+        var enhancerDescriptors = sp.GetRequiredService<IEnhancerDescriptors>();
+        var downloaderFactory = sp.GetRequiredService<IDownloaderFactory>();
+        var subscriptionProviders = sp.GetRequiredService<ISubscriptionProviderRegistry>();
+        var platformConnectors = sp.GetRequiredService<IPlatformConnectorRegistry>();
+
+        var activeEnhancerIds = enhancerDescriptors.Descriptors.Select(d => d.Id).ToHashSet();
+        Assert.IsTrue(activeEnhancerIds.Contains((int)EnhancerId.Bakabase));
+        Assert.IsTrue(activeEnhancerIds.Contains((int)EnhancerId.Regex));
+        Assert.IsTrue(activeEnhancerIds.Contains((int)EnhancerId.Kodi));
+        Assert.IsTrue(activeEnhancerIds.Contains((int)EnhancerId.AI));
+        Assert.IsTrue(activeEnhancerIds.Contains((int)EnhancerId.Tmdb));
+        Assert.IsFalse(activeEnhancerIds.Contains((int)EnhancerId.Bangumi));
+        Assert.IsFalse(activeEnhancerIds.Contains((int)EnhancerId.ExHentai));
+        Assert.IsFalse(activeEnhancerIds.Contains((int)EnhancerId.DLsite));
+        Assert.IsFalse(activeEnhancerIds.Contains((int)EnhancerId.Av));
+
+        var activeDownloaderThirdParties = downloaderFactory.GetDefinitions().Select(d => d.ThirdPartyId).ToHashSet();
+        Assert.IsFalse(activeDownloaderThirdParties.Contains(ThirdPartyId.Bilibili));
+        Assert.IsFalse(activeDownloaderThirdParties.Contains(ThirdPartyId.ExHentai));
+        Assert.IsFalse(activeDownloaderThirdParties.Contains(ThirdPartyId.Pixiv));
+        Assert.IsTrue(activeDownloaderThirdParties.Contains(ThirdPartyId.BaiduNetdisk));
+
+        Assert.IsTrue(subscriptionProviders.All.Any(p => p.ThirdPartyId == ThirdPartyId.Steam));
+        Assert.IsFalse(subscriptionProviders.All.Any(p => p.ThirdPartyId == ThirdPartyId.ExHentai));
+        Assert.IsFalse(subscriptionProviders.All.Any(p => p.ThirdPartyId == ThirdPartyId.DLsite));
+
+        CollectionAssert.AreEquivalent(new[] { ResourceSource.Steam }, platformConnectors.Sources.ToArray());
+        Assert.IsNotNull(platformConnectors.Get(ResourceSource.Steam));
+        Assert.IsNull(platformConnectors.Get(ResourceSource.DLsite));
+        Assert.IsNull(platformConnectors.Get(ResourceSource.ExHentai));
+
+        // Disabling core.tmdb and core.steam immediately hides their enhancer, subscription, and platform entries.
+        await host.SetPluginEnabledAsync("core.tmdb", false);
+        await host.SetPluginEnabledAsync("core.steam", false);
+        Assert.IsFalse(enhancerDescriptors.Descriptors.Any(d => d.Id == (int)EnhancerId.Tmdb));
+        Assert.IsTrue(enhancerDescriptors.Descriptors.Any(d => d.Id == (int)EnhancerId.Bakabase));
+        Assert.IsFalse(subscriptionProviders.All.Any(p => p.ThirdPartyId == ThirdPartyId.Steam));
+        Assert.AreEqual(0, platformConnectors.Sources.Count);
+        Assert.IsNull(platformConnectors.Get(ResourceSource.Steam));
+
+        // Re-enabling restores them immediately.
+        await host.SetPluginEnabledAsync("core.tmdb", true);
+        await host.SetPluginEnabledAsync("core.steam", true);
+        Assert.IsTrue(enhancerDescriptors.Descriptors.Any(d => d.Id == (int)EnhancerId.Tmdb));
+        Assert.IsTrue(subscriptionProviders.All.Any(p => p.ThirdPartyId == ThirdPartyId.Steam));
+        CollectionAssert.AreEquivalent(new[] { ResourceSource.Steam }, platformConnectors.Sources.ToArray());
     }
 
     [TestMethod]

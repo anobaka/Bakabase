@@ -52,14 +52,14 @@ internal sealed class AcquisitionDownloadSourceFilter(BakabaseDbContext db, Down
 
     private bool IsUnsupported(CloudSource source)
     {
-        var method = DownloadMethodCatalog.Select(source);
+        var method = resolver.Select(source);
         var code = DownloadMethodRegistry.SourceSupportIssue(source, method)?.Code ??
             (method?.Availability != null ? DownloadMethodAvailabilityConstraint.ReasonCode : null);
         // A registered short-link resolver may discover an adapter. A list read must never follow it.
         return ExecutionProblemClassifier.IsUnsupportedDownloadSource(code) && !resolver.CanResolveUrl(source.Url);
     }
 
-    private static string? Key(SourceFact source, out CloudSource? normalized)
+    private string? Key(SourceFact source, out CloudSource? normalized)
     {
         normalized = null;
         if (source.LeadKind == (int)AcquisitionLeadKind.PlatformHolding)
@@ -74,7 +74,11 @@ internal sealed class AcquisitionDownloadSourceFilter(BakabaseDbContext db, Down
         var kind = source.Kind ?? (source.LeadKind == (int)AcquisitionLeadKind.DirectUrl ||
             source.DriveKind == (int)AcquisitionDriveKind.DirectUrl ? "http" : "auto");
         if (string.IsNullOrWhiteSpace(source.Url))
-            return source.ProviderId == "exHentai" ? Site(ThirdPartyId.ExHentai) : null;
+            // A saved provider.search builder identifies its historical site
+            // even after the adapter that created it has been uninstalled.
+            return source.ProviderId is { } builder && builder.EndsWith(".search", StringComparison.Ordinal) &&
+                   Enum.TryParse<ThirdPartyId>(builder[..^7], true, out var historical) && Enum.IsDefined(historical)
+                ? Site(historical) : null;
         string? provider;
         try
         {
@@ -84,19 +88,19 @@ internal sealed class AcquisitionDownloadSourceFilter(BakabaseDbContext db, Down
             {
                 Id = "filter", Url = source.Url, Kind = kind,
                 ProviderId = kind == "remote" ? source.ProviderId : null
-            });
+            }, resolver);
             provider = normalized.ProviderId;
         }
         catch (ArgumentException)
         {
             // Readiness, missing tools/accounts and malformed legacy method hints do not
             // change the source category. Recognition remains conservative for generic pages.
-            provider = kind == "remote" ? source.ProviderId : CloudSourceClassifier.Classify(source.Url);
+            provider = kind == "remote" ? source.ProviderId : DownloadSourceResolver.Classify(source.Url, resolver);
             if (kind == "share" && provider is "http" or "torrent") provider = "unknown";
         }
         if (provider is "magnet" or "torrent") return "bt";
         if (provider == "http") return "http";
-        if (provider == "exHentai") return Site(ThirdPartyId.ExHentai);
+        if (normalized != null && resolver.SiteFor(normalized) is { } siteMethod) return Site(siteMethod.Site);
         return CloudSites.Sources.FirstOrDefault(s => s.ProviderId == provider) is { } cloud ? Site(cloud.ThirdPartyId) : null;
     }
 
@@ -179,8 +183,8 @@ internal sealed class AcquisitionDownloadSourceFilter(BakabaseDbContext db, Down
             NULL LeadKind
         FROM documents
         UNION ALL
-        SELECT TaskId,7,NULL,NULL,'exHentai',NULL,NULL FROM candidates
-        WHERE NOT HasPlan AND BuilderId='exhentai.search'
+        SELECT TaskId,7,NULL,NULL,BuilderId,NULL,NULL FROM candidates
+        WHERE NOT HasPlan AND BuilderId LIKE '%.search'
         UNION ALL
         SELECT TaskId,8,LeadValue,NULL,NULL,NULL,LeadKind FROM candidates
         WHERE NOT HasPlan AND BuilderId IS NULL AND LeadKind IN (1,4,5,7)

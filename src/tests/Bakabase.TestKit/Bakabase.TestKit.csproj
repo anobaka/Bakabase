@@ -11,4 +11,8 @@
     <ProjectReference Include="..\..\modules\Bakabase.Modules.StandardValue\Bakabase.Modules.StandardValue.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Only test fixtures opt into the separately distributed site implementations. -->
+    <ProjectReference Include="../../../plugins/runtime/*/Bakabase.Integrations.*.csproj" />
+  </ItemGroup>
 </Project>

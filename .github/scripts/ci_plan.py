@@ -52,6 +52,14 @@ def suites_for(path):
         return set()
     if path.startswith("src/scripts/baka-monkey/"):
         return {USERSCRIPT}
+    if path.startswith("plugins/"):
+        jobs = {MODULES, PUBLISH}
+        if path.endswith("/userscript.js"):
+            jobs.add(USERSCRIPT)
+        if path.startswith("plugins/runtime/"):
+            # TestKit loads the same adapters for the legacy integration suites.
+            jobs.add(MAIN)
+        return jobs
     if path.startswith("src/web/"):
         if path.endswith((".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")) or path in {
             "src/web/vitest.config.ts", "src/web/eslint.config.mjs",
@@ -143,6 +151,10 @@ def plan(paths=None, suite="full"):
         jobs.update(selected)
         if MODULES in selected:
             module_paths.append(path)
+            if path.startswith("plugins/"):
+                # The packaging test runs pack-bkp.py as a child process, so
+                # its external input cannot be inferred from ProjectReference.
+                module_paths.append("src/tests/Bakabase.Modules.PluginHost.Tests/PluginHostTests.cs")
         backend_web_contracts |= reads_backend_in_vitest(path) and path.startswith((
             "src/apps/", "src/modules/", "src/plugins/", "src/legacy/", "src/tests/Bakabase.Tests/",
         ))

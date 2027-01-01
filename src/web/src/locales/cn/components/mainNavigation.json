@@ -15,7 +15,7 @@
   "mainNavigation.hint.bulkModification": "给多部作品批量改标签、属性或清理记录",
   "mainNavigation.hint.comparison": "查找并合并重复收录的作品",
   "mainNavigation.hint.acquisitions": "直链、磁力 BT、网盘下载并整理入库",
-  "mainNavigation.hint.downloader": "登录 Pixiv、ExHentai 等站点账号批量抓取",
+  "mainNavigation.hint.downloader": "使用已启用的站点插件批量下载内容",
   "mainNavigation.hint.fileProcessor": "直接对本地文件做批量重命名、解压与移动",
   "mainNavigation.hint.fileMover": "按规则自动整理和跨目录移动文件",
   "mainNavigation.hint.resourceNaming": "按作品属性规范重命名资源文件夹",

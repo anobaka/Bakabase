@@ -44,15 +44,3 @@ public enum BilibiliSkipReason
 /// <see cref="BilibiliSkipReason.UnsupportedItemType"/>, or an HTTP / exit code for the transport reasons).</param>
 /// <param name="Message">Bilibili's own message, when there is one. Short; never a body or a URL.</param>
 public sealed record BilibiliSkip(BilibiliSkipReason Reason, int? Code = null, string? Message = null);
-
-public static class BilibiliSkipReasons
-{
-    /// <summary>
-    /// Reasons that hold only for the account asking. An expired or revoked login produces them as well (an
-    /// anonymous answer), so such a skip is recorded only after the login has been confirmed.
-    /// </summary>
-    public static bool DependsOnLogin(BilibiliSkipReason reason) => reason is BilibiliSkipReason.SupporterOnly
-        or BilibiliSkipReason.SupporterOnlyPreview or BilibiliSkipReason.PgcMemberOrPaid
-        or BilibiliSkipReason.PreviewOnly or BilibiliSkipReason.PgcEpisodeNotSupported
-        or BilibiliSkipReason.AccessDenied;
-}

@@ -50,7 +50,8 @@ public sealed record ManagedServerRelayDependencies(
     UpstreamIdentityPolicy IdentityPolicy,
     DualStackConnector Connector,
     IDevicePlaybackPreferencesStore? DevicePlaybackPreferencesStore = null,
-    IServiceScopeFactory? LocalServiceScopes = null);
+    IServiceScopeFactory? LocalServiceScopes = null,
+    Bakabase.Modules.ThirdParty.Abstractions.Http.Cookie.ActiveCookieCaptureFlows? LocalLoginFlows = null);
 
 /// <summary>
 /// One managed server's relay: a loopback listener, with a container of its own, that
@@ -193,6 +194,7 @@ public sealed class ManagedServerRelay(string serverId, int port, ManagedServerR
             services.AddSingleton<ISourceResourceProfilePlaybackService>(
                 new HostSourceResourceProfiles(dependencies.LocalServiceScopes));
 
+        if (dependencies.LocalLoginFlows != null) services.AddSingleton(dependencies.LocalLoginFlows);
         services.AddRelayCore(new RelayEnvironment(
             _ => Port,
             dependencies.Context.AppVersion,

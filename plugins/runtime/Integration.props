@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Bakabase.Integrations</RootNamespace>
+    <IsPublishable>false</IsPublishable>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Optional native .NET adapters compile against this checkout. Only the adapter DLL
+         is packaged. The installed host supplies the shared API and task types. -->
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/apps/Bakabase.Service/Bakabase.Service.csproj" Private="false" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <InternalsVisibleTo Include="Bakabase.Tests" />
+    <InternalsVisibleTo Include="Bakabase.Modules.ThirdParty.Tests" />
+    <InternalsVisibleTo Include="Bakabase.Modules.Enhancer.Tests" />
+  </ItemGroup>
+</Project>

@@ -109,7 +109,7 @@ export default function ContentReadinessReviewModal({
   }, [load]);
 
   const content = view?.contentSnapshot ?? task.contentSnapshot;
-  const source = view?.source === "SoulPlus" ? PostParserSource.SoulPlus : task.source;
+  const source = (view?.source ? PostParserSource[view.source as keyof typeof PostParserSource] : undefined) ?? task.source;
   const currentSnapshot =
     !!view?.contentSnapshot ||
     (!!view &&

@@ -54,7 +54,7 @@ public class LoopbackHubAccessTests
     [TestMethod]
     public async Task A_handshake_naming_another_page_is_refused_on_every_hub()
     {
-        await using var host = await ServiceGateHost.StartAsync([], origins: new ServiceCorsOrigins(RuntimeMode.Dev));
+        await using var host = await ServiceGateHost.StartAsync([], origins: ServiceGateHost.WithSites(RuntimeMode.Dev));
 
         foreach (var hub in ServiceGateHost.Hubs)
         foreach (var address in new[] {$"127.0.0.1:{host.Port}", $"localhost:{host.Port}"})
@@ -82,7 +82,7 @@ public class LoopbackHubAccessTests
     [TestMethod]
     public async Task This_devices_window_and_the_pages_it_trusts_keep_every_hub()
     {
-        await using var host = await ServiceGateHost.StartAsync([], origins: new ServiceCorsOrigins(RuntimeMode.Dev));
+        await using var host = await ServiceGateHost.StartAsync([], origins: ServiceGateHost.WithSites(RuntimeMode.Dev));
 
         foreach (var hub in ServiceGateHost.Hubs)
         {
@@ -99,7 +99,7 @@ public class LoopbackHubAccessTests
 
             // yarn dev in a development build, the userscript's sites and the extensions its
             // manager runs in: the pages CORS already lets in.
-            foreach (var origin in new[] {ServiceGateHost.DevOrigin, "https://exhentai.org"}.Concat(Extensions))
+            foreach (var origin in new[] {ServiceGateHost.DevOrigin, "https://gallery.example"}.Concat(Extensions))
             {
                 using var trusted = await host.OpenSocketAsync(hub, origin);
                 await AssertConnected(trusted, $"{hub}: {origin}");
@@ -116,7 +116,7 @@ public class LoopbackHubAccessTests
     public async Task A_packaged_build_refuses_yarn_devs_handshake()
     {
         await using var host = await ServiceGateHost.StartAsync([],
-            origins: new ServiceCorsOrigins(RuntimeMode.WinForms));
+            origins: ServiceGateHost.WithSites(RuntimeMode.WinForms));
 
         foreach (var hub in ServiceGateHost.Hubs)
         {
@@ -130,7 +130,7 @@ public class LoopbackHubAccessTests
                 await AssertConnected(own, $"{hub}: this device's window");
             }
 
-            using var userscript = await host.OpenSocketAsync(hub, "https://www.north-plus.net");
+            using var userscript = await host.OpenSocketAsync(hub, "https://board.example");
             await AssertConnected(userscript, $"{hub}: the userscript");
         }
     }
@@ -139,7 +139,7 @@ public class LoopbackHubAccessTests
     public async Task Fetch_metadata_cannot_talk_a_foreign_handshake_in()
     {
         // An engine that does label its handshake, claiming what it likes: Origin decides.
-        await using var host = await ServiceGateHost.StartAsync([], origins: new ServiceCorsOrigins(RuntimeMode.Dev));
+        await using var host = await ServiceGateHost.StartAsync([], origins: ServiceGateHost.WithSites(RuntimeMode.Dev));
 
         foreach (var site in new[] {"same-origin", "none", "same-site"})
         {
@@ -158,7 +158,7 @@ public class LoopbackHubAccessTests
         // that way (UseUrls with plain http), so the guard's extended-CONNECT rule is only ever
         // exercised by the matrix. This pins the premise: the day it stops holding, a real
         // extended CONNECT belongs in these tests.
-        await using var host = await ServiceGateHost.StartAsync([], origins: new ServiceCorsOrigins(RuntimeMode.Dev));
+        await using var host = await ServiceGateHost.StartAsync([], origins: ServiceGateHost.WithSites(RuntimeMode.Dev));
         using var handler = new SocketsHttpHandler {UseProxy = false};
         using var client = new HttpClient(handler)
         {
@@ -203,7 +203,7 @@ public class LoopbackHubAccessTests
     [TestMethod]
     public async Task This_devices_window_keeps_negotiation_and_every_fallback()
     {
-        await using var host = await ServiceGateHost.StartAsync([], origins: new ServiceCorsOrigins(RuntimeMode.Dev));
+        await using var host = await ServiceGateHost.StartAsync([], origins: ServiceGateHost.WithSites(RuntimeMode.Dev));
 
         foreach (var hub in ServiceGateHost.Hubs)
         // A current engine labels its requests same-origin; an older one sends none.
@@ -259,7 +259,7 @@ public class LoopbackHubAccessTests
     [TestMethod]
     public async Task A_foreign_page_gets_no_hub_connection_by_any_transport()
     {
-        await using var host = await ServiceGateHost.StartAsync([], origins: new ServiceCorsOrigins(RuntimeMode.Dev));
+        await using var host = await ServiceGateHost.StartAsync([], origins: ServiceGateHost.WithSites(RuntimeMode.Dev));
 
         foreach (var hub in ServiceGateHost.Hubs)
         foreach (var origin in new[] {ServiceGateHost.RelayOrigin, Attacker, "null"})

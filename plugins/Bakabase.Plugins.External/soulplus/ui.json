@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "editor": "forum",
+  "sharingDomains": [
+    "soul-plus.net",
+    "soul-plus.org",
+    "south-plus.net",
+    "south-plus.org",
+    "north-plus.net",
+    "north-plus.org"
+  ],
+  "currency": "SP币",
+  "subscriptions": {
+    "soulplus.search": {
+      "fields": [
+        {
+          "key": "url",
+          "kind": 1,
+          "required": true,
+          "labelZh": "版块地址",
+          "label": "Board URL",
+          "descriptionZh": "版块主题列表页的地址，直接从浏览器地址栏复制即可。",
+          "description": "The board's thread list, as it appears in your browser's address bar.",
+          "placeholderZh": "https://…/thread.php?fid=42",
+          "placeholder": "https://…/thread.php?fid=42"
+        },
+        {
+          "key": "keywords",
+          "kind": 1,
+          "required": false,
+          "csv": true,
+          "defaultValueJson": "[]",
+          "labelZh": "仅标题包含",
+          "label": "Only titles containing",
+          "descriptionZh": "以逗号分隔。留空表示整个版块——在活跃版块上会非常多。",
+          "description": "Comma-separated. Leave empty to take the whole board — which is a lot, on a busy one."
+        },
+        {
+          "key": "maxPages",
+          "kind": 3,
+          "required": true,
+          "minimum": 1,
+          "maximum": 20,
+          "defaultValueJson": "1",
+          "labelZh": "每次检查的页数",
+          "label": "Pages per check",
+          "descriptionZh": "新帖都在第一页；更多页数只对第一次检查有用。",
+          "description": "New threads are on the first page. More pages only helps the first check."
+        }
+      ],
+      "labelZh": "版块",
+      "label": "Board"
+    }
+  },
+  "hintZh": "配置 SoulPlus 设置，包括 Cookie 认证和自动购买阈值。",
+  "hint": "Configure SoulPlus settings including cookie authentication and auto-buy threshold."
+}

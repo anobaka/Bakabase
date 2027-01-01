@@ -13,7 +13,7 @@ import {
 } from "react-icons/ai";
 
 import ThirdPartyLabel from "@/components/ThirdPartyLabel";
-import { ThirdPartyId } from "@/sdk/constants";
+import { pluginSite, useContributions } from "@/components/PluginHost/contributions";
 
 /**
  * Per-group icon + label. Source-based groups reuse ThirdPartyLabel so the workflow editor
@@ -23,6 +23,11 @@ import { ThirdPartyId } from "@/sdk/constants";
 const GroupLabel: React.FC<{ group: string }> = ({ group }) => {
   const { t } = useTranslation();
 
+  const plugin = useContributions().find((d) => d.id.split(".").at(-1) === group);
+  const site = pluginSite(plugin);
+
+  if (site != null) return <ThirdPartyLabel thirdPartyId={site} />;
+
   switch (group) {
     case "postParser":
       return (
@@ -31,10 +36,6 @@ const GroupLabel: React.FC<{ group: string }> = ({ group }) => {
           <span>{t("workflow.group.postParser")}</span>
         </span>
       );
-    case "pixiv":
-      return <ThirdPartyLabel thirdPartyId={ThirdPartyId.Pixiv} />;
-    case "exhentai":
-      return <ThirdPartyLabel thirdPartyId={ThirdPartyId.ExHentai} />;
     case "ai":
       return (
         <span className="inline-flex items-center gap-2">

@@ -11,10 +11,8 @@ using Bakabase.Abstractions.Extensions;
 using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Services;
 using Bakabase.InsideWorld.Business.Components.PostParser.Fetchers;
-using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
 using Bakabase.Modules.PostParser.Models.Domain;
 using Bakabase.Modules.PostParser.Services;
-using Bakabase.InsideWorld.Business.Components.PostParser.Models.Domain.Constants;
 using Bakabase.Modules.Acquisition.Abstractions.Components;
 using Bakabase.Modules.Acquisition.Abstractions.Models.Domain;
 using Bakabase.Modules.Acquisition.Abstractions.Models.Domain.Constants;
@@ -27,6 +25,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Bakabase.Service.Components.Acquisition.Steps;
+
+public sealed record SharedContentPurchaseLimits(decimal Limit, decimal Reserve);
 
 /// <summary>
 /// Turns "someone shared this here" into links, codes and a title.
@@ -199,11 +199,9 @@ public class ResolveSharedContentStep : IAcquisitionStep
 
     private static (decimal Limit, decimal Reserve) PurchaseLimits(AcquisitionStepContext ctx, PostContent content)
     {
-        if (content.SourceHint == nameof(PostParserSource.SoulPlus))
-        {
-            var options = ctx.ServiceProvider.GetRequiredService<IBOptions<SoulPlusOptions>>().Value;
-            return (options.AutoBuyThreshold, options.MinimumRemainingCoins);
-        }
+        if (content.SourceHint is { } source &&
+            ctx.ServiceProvider.GetKeyedService<SharedContentPurchaseLimits>(source) is { } limits)
+            return (limits.Limit, limits.Reserve);
         return (ctx.ServiceProvider.GetRequiredService<IBOptions<AcquisitionOptions>>().Value.AutoPurchaseLimit, 0);
     }
 
@@ -288,7 +286,7 @@ public class ResolveSharedContentStep : IAcquisitionStep
     }
 
     /// <summary>
-    /// A thread that quotes a DLsite code is telling us what the work is. Recording that on the
+    /// A thread that quotes a store code is telling us what the work is. Recording that on the
     /// resource is free here and is what lets the same resource be recognised next time it turns up.
     /// </summary>
     private static async Task AttachIdentitiesAsync(AcquisitionStepContext ctx, int resourceId,

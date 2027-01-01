@@ -79,7 +79,7 @@ const ExtensionGroupPage = () => {
   if (initialLoad && !allGroups.length) return initialLoad;
 
   return (
-    <div className="bk-page flex max-w-[1600px] flex-col gap-4">
+    <div className="bk-page flex w-full min-w-0 flex-col gap-4">
       <Modal
         useNextActions
         footer={{ actions: ["ok", "cancel"], okProps: { isDisabled: !canSave } }}

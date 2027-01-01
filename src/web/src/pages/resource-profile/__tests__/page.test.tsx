@@ -272,6 +272,15 @@ afterEach(async () => {
 });
 
 describe("resource profile page editing", () => {
+  it("lets the profile editor fill the remaining workspace beside the profile list", async () => {
+    await render();
+    const page = host.querySelector(".bk-page");
+
+    expect(page).toHaveClass("w-full", "min-w-0");
+    expect(page?.className).not.toContain("max-w-");
+    expect(page?.querySelector("aside + .bk-page-surface")).toHaveClass("min-w-0", "flex-1");
+  });
+
   it("selects the highest priority, filters names without changing the selected profile, and preserves selection after reorder", async () => {
     await render();
     expect(profileButton("Films")).toHaveAttribute("aria-pressed", "true");

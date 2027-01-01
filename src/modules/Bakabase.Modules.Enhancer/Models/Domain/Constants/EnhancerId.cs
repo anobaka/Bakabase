@@ -18,13 +18,13 @@ namespace Bakabase.Modules.Enhancer.Models.Domain.Constants
         [Enhancer(typeof(BakabaseEnhancer), PropertyValueScope.Bakabase, typeof(BakabaseEnhancerTarget), [EnhancerTag.UseKeyword], requiresLocalFiles: true)]
         Bakabase = 1,
 
-        [Enhancer(typeof(ExHentaiEnhancer), PropertyValueScope.ExHentai, typeof(ExHentaiEnhancerTarget), [EnhancerTag.UseKeyword])]
+        [Enhancer(PropertyValueScope.ExHentai, typeof(ExHentaiEnhancerTarget), [EnhancerTag.UseKeyword])]
         ExHentai = 2,
 
-        [Enhancer(typeof(BangumiEnhancer), PropertyValueScope.Bangumi, typeof(BangumiEnhancerTarget), [EnhancerTag.UseKeyword])]
+        [Enhancer(PropertyValueScope.Bangumi, typeof(BangumiEnhancerTarget), [EnhancerTag.UseKeyword])]
         Bangumi = 3,
 
-        [Enhancer(typeof(DLsiteEnhancer), PropertyValueScope.DLsite, typeof(DLsiteEnhancerTarget), [EnhancerTag.UseKeyword])]
+        [Enhancer(PropertyValueScope.DLsite, typeof(DLsiteEnhancerTarget), [EnhancerTag.UseKeyword])]
         DLsite = 4,
 
         [Enhancer(typeof(RegexEnhancer), PropertyValueScope.Regex, typeof(RegexEnhancerTarget), [EnhancerTag.UseRegex], requiresLocalFiles: true)]
@@ -36,7 +36,7 @@ namespace Bakabase.Modules.Enhancer.Models.Domain.Constants
         [Enhancer(typeof(TmdbEnhancer), PropertyValueScope.Tmdb, typeof(TmdbEnhancerTarget), [EnhancerTag.UseKeyword])]
         Tmdb = 7,
 
-        [Enhancer(typeof(AvEnhancer), PropertyValueScope.Av, typeof(AvEnhancerTarget), [EnhancerTag.UseKeyword])]
+        [Enhancer(PropertyValueScope.Av, typeof(AvEnhancerTarget), [EnhancerTag.UseKeyword])]
         Av = 8,
 
         [Enhancer(typeof(AiEnhancer), PropertyValueScope.Ai, typeof(AiEnhancerTarget), [])]

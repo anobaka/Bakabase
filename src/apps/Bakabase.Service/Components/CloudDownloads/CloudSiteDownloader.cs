@@ -89,7 +89,7 @@ public static class CloudSites
         new("mega", ThirdPartyId.Mega),
         new("terabox", ThirdPartyId.TeraBox)
     ];
-    public static ThirdPartyId Site(string provider) => provider == "exHentai" ? ThirdPartyId.ExHentai :
+    public static ThirdPartyId Site(string provider) =>
         Sources.FirstOrDefault(source => source.ProviderId == provider)?.ThirdPartyId
         ?? throw new ArgumentException("This source has no installed download adapter.");
     public static string Provider(ThirdPartyId site) => Sources.FirstOrDefault(source => source.ThirdPartyId == site)?.ProviderId

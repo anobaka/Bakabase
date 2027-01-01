@@ -38,9 +38,6 @@ using Bakabase.Modules.DataSync.Runtime;
 using Bakabase.Modules.ThirdParty.Abstractions.Http;
 using Bakabase.Modules.ThirdParty.Abstractions.Http.Cookie;
 using Bakabase.Modules.ThirdParty.Extensions;
-using Bakabase.Modules.ThirdParty.ThirdParties.Bilibili;
-using Bakabase.Modules.ThirdParty.ThirdParties.ExHentai;
-using Bakabase.Modules.ThirdParty.ThirdParties.Pixiv;
 using Bakabase.Service.Extensions;
 using Bakabase.TestKit.DataSync;
 using Bakabase.TestKit.Implementations;
@@ -118,8 +115,34 @@ public static class TestServiceBuilder
         Action<IServiceCollection>? configure = null, ServiceProviderOptions? options = null) =>
         BuildServiceProviderCore(testDir, configure, options, false);
 
+    public static Task<IServiceProvider> BuildCoreOnlyServiceProvider() =>
+        BuildServiceProviderCore(Path.Combine(ImplicitDatabaseRoot.Value, $"BakabaseTests_{Guid.NewGuid():N}"),
+            null, null, true, withSitePackages: false);
+
+    // The original fixtures exercise real site integrations, including old persisted data.
+    // Production never scans a test output folder for plugins.
+    public static void AddSitePackages(IServiceCollection services)
+    {
+        foreach (var assembly in new[]
+        {
+            typeof(Bakabase.Integrations.av.Integration).Assembly,
+            typeof(Bakabase.Integrations.bangumi.Integration).Assembly,
+            typeof(Bakabase.Integrations.bilibili.Integration).Assembly,
+            typeof(Bakabase.Integrations.cien.Integration).Assembly,
+            typeof(Bakabase.Integrations.dlsite.Integration).Assembly,
+            typeof(Bakabase.Integrations.exhentai.Integration).Assembly,
+            typeof(Bakabase.Integrations.fanbox.Integration).Assembly,
+            typeof(Bakabase.Integrations.fantia.Integration).Assembly,
+            typeof(Bakabase.Integrations.patreon.Integration).Assembly,
+            typeof(Bakabase.Integrations.pixiv.Integration).Assembly,
+            typeof(Bakabase.Integrations.soulplus.Integration).Assembly,
+            typeof(Bakabase.Integrations.vndb.Integration).Assembly,
+        })
+            Bakabase.Modules.PluginHost.Loading.PackageIntegrationCatalog.RegisterServices(services, assembly);
+    }
+
     private static async Task<IServiceProvider> BuildServiceProviderCore(string testDir,
-        Action<IServiceCollection>? configure, ServiceProviderOptions? options, bool implicitDirectory)
+        Action<IServiceCollection>? configure, ServiceProviderOptions? options, bool implicitDirectory, bool withSitePackages = true)
     {
         ArgumentException.ThrowIfNullOrEmpty(testDir);
         var started = Stopwatch.GetTimestamp();
@@ -152,15 +175,13 @@ public static class TestServiceBuilder
             c.UseBootstrapSqLite(testDir, "bootstrap_log"));
 
         // === Core Business Services (from BakabaseStartup) ===
+        if (withSitePackages) AddSitePackages(services);
         services.AddInsideWorldBusinesses();
 
         // === HTTP Client ===
         services.AddBakabaseHttpClient<BakabaseHttpClientHandler>(InternalOptions.HttpClientNames.Default);
 
         // === Cookie Validators ===
-        services.TryAddSingleton<BilibiliCookieValidator>();
-        services.TryAddSingleton<ExHentaiCookieValidator>();
-        services.TryAddSingleton<PixivCookieValidator>();
         services.RegisterAllRegisteredTypeAs<ICookieValidator>();
 
         // === Options Manager Pool ===

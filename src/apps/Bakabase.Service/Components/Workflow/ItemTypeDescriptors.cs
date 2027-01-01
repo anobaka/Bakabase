@@ -12,20 +12,6 @@ public class SubscriptionAnyItemTypeDescriptor : IWorkflowItemTypeDescriptor
     public System.Type ClrType => typeof(SubscriptionItem);
 }
 
-public class PixivIllustItemTypeDescriptor : IWorkflowItemTypeDescriptor
-{
-    public string ItemType => WorkflowItemTypes.PixivIllust;
-    public string DisplayName => "Pixiv illustration";
-    public System.Type ClrType => typeof(SubscriptionItem);
-}
-
-public class ExHentaiGalleryItemTypeDescriptor : IWorkflowItemTypeDescriptor
-{
-    public string ItemType => WorkflowItemTypes.ExHentaiGallery;
-    public string DisplayName => "ExHentai gallery";
-    public System.Type ClrType => typeof(SubscriptionItem);
-}
-
 public class SearchQueryItemTypeDescriptor : IWorkflowItemTypeDescriptor
 {
     public string ItemType => WorkflowItemTypes.SearchQuery;

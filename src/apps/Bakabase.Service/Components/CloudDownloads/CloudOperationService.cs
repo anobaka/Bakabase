@@ -23,7 +23,8 @@ using Bakabase.Modules.Workflow.Artifacts;
 using Bootstrap.Models.Constants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Bakabase.InsideWorld.Business.Components.Downloader.Components.Downloaders.ExHentai;
+using Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Components;
+using Bakabase.Service.Components.DownloadIntents;
 
 namespace Bakabase.Service.Components.CloudDownloads;
 
@@ -163,18 +164,15 @@ public sealed partial class CloudOperationService(BakabaseDbContext db, IEnumera
             }
             if (operation.DownloadTaskId is not { } taskId)
             {
-                var input = new DownloadTaskAddInputModel
+                var site = services?.GetService<DownloadSourceResolver>()?.SiteFor(source);
+                var input = site?.CreateTask(source, target.Title, directory) ?? new DownloadTaskAddInputModel
                 {
                     ThirdPartyId = CloudSites.Site(source.ProviderId), Type = 1,
-                    Keys = [source.ProviderId == "exHentai" ? source.Url : source.Id], Names = [target.Title ?? source.ProviderId], DownloadPath = directory,
-                    // Freeze content mode; fetching a gallery must not silently complete with only its torrent metadata
-                    // or run a second global result workflow beside this workflow's publication/materialization chain.
-                    Options = source.ProviderId == "exHentai"
-                        ? "{\"downloadMode\":1,\"preferTorrent\":false,\"downloadResultWorkflowId\":null}"
-                        : JsonSerializer.Serialize(request, Json), AutoRetry = false
+                    Keys = [source.Id], Names = [target.Title ?? source.ProviderId], DownloadPath = directory,
+                    Options = JsonSerializer.Serialize(request, Json), AutoRetry = false
                 };
-                var built = source.ProviderId == "exHentai"
-                    ? await (services?.GetRequiredService<ExHentaiDownloaderHelper>() ?? throw new InvalidOperationException("The site downloader is not registered.")).BuildTasks(input)
+                var built = site != null
+                    ? await services!.GetRequiredService<IDownloaderFactory>().GetHelper(site.Site, input.Type).BuildTasks(input)
                     : await helper.BuildTasks(input);
                 var task = built.Single().ToDbModel()!;
                 task.Status = DownloadTaskDbModelStatus.Disabled;

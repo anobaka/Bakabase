@@ -120,6 +120,7 @@ public class TampermonkeyService
         }
 
         var extraModules = new StringBuilder();
+        var hasSiteMatch = false;
         if (_pluginHost != null)
         {
             foreach (var status in _pluginHost.GetPluginStatuses())
@@ -129,12 +130,15 @@ public class TampermonkeyService
                 if (loaded?.Userscript == null) continue;
 
                 var contribution = await loaded.Userscript.GetUserscriptContributionAsync();
-                if (contribution == null) continue;
+                // A legacy metadata-only package must not activate a site in
+                // a host that no longer contains its implementation.
+                if (contribution == null || string.IsNullOrWhiteSpace(contribution.ModuleJavaScript)) continue;
 
                 foreach (var matchPattern in contribution.MatchPatterns)
                 {
                     var trimmedPattern = matchPattern?.Trim();
-                    if (string.IsNullOrEmpty(trimmedPattern)) continue;
+                    if (string.IsNullOrEmpty(trimmedPattern) || Regex.IsMatch(trimmedPattern, @"\s")) continue;
+                    hasSiteMatch = true;
                     if (!Regex.IsMatch(template[..end], @"(?m)^//\s*@match\s+" + Regex.Escape(trimmedPattern) + @"\s*$"))
                     {
                         var line = $"// @match        {trimmedPattern}\n";
@@ -146,7 +150,7 @@ public class TampermonkeyService
                 foreach (var host in contribution.ConnectHosts)
                 {
                     var trimmedHost = host?.Trim();
-                    if (string.IsNullOrEmpty(trimmedHost)) continue;
+                    if (string.IsNullOrEmpty(trimmedHost) || Regex.IsMatch(trimmedHost, @"\s")) continue;
                     if (!Regex.IsMatch(template[..end], @"(?m)^//\s*@connect\s+" + Regex.Escape(trimmedHost) + @"\s*$"))
                     {
                         var line = $"// @connect      {trimmedHost}\n";
@@ -155,17 +159,25 @@ public class TampermonkeyService
                     }
                 }
 
-                if (!string.IsNullOrWhiteSpace(contribution.ModuleJavaScript))
-                {
-                    extraModules.AppendLine()
-                        .AppendLine($"// === Bakabase Plugin Userscript Module: {status.Id} ===")
-                        .AppendLine("(() => {")
-                        .AppendLine("  try {")
-                        .AppendLine(contribution.ModuleJavaScript)
-                        .AppendLine($"  }} catch (err) {{ console.error('[BakabasePlugin:{status.Id}]', err); }}")
-                        .AppendLine("})();");
-                }
+                extraModules.AppendLine()
+                    .AppendLine($"// === Bakabase Plugin Userscript Module: {status.Id} ===")
+                    .AppendLine("(() => {")
+                    .AppendLine("  try {")
+                    .AppendLine(contribution.ModuleJavaScript)
+                    .AppendLine($"  }} catch (err) {{ console.error('[BakabasePlugin:{status.Id}]', err); }}")
+                    .AppendLine("})();");
             }
+        }
+
+        if (hasSiteMatch)
+        {
+            // Do not drop all @match lines when there are no site packages:
+            // some managers would otherwise execute the host on every page.
+            var header = Regex.Replace(template[..end],
+                @"(?m)^//[ 	]*@match[ 	]+https://bakabase\.invalid/\*[ 	]*?
+", string.Empty);
+            template = header + template[end..];
+            end = header.Length;
         }
 
         var locale = AppService.NormalizeLanguageCode(_appOptions.Value.Language) == "zh-CN" ? "zh" : "en";

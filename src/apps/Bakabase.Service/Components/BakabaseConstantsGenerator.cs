@@ -9,7 +9,6 @@ using Bakabase.Modules.Acquisition.Renaming;
 using Bakabase.Modules.DataSync.Abstractions;
 using Bakabase.Modules.DataSync.Wire;
 using Bakabase.Modules.ThirdParty.Abstractions.Http;
-using Bakabase.Modules.ThirdParty.ThirdParties.Av;
 using Bootstrap.Components.Miscellaneous;
 
 namespace Bakabase.Service.Components
@@ -31,7 +30,6 @@ namespace Bakabase.Service.Components
             sb.Append(Environment.NewLine);
             sb.Append(GenerateExtensionMediaTypeMap());
             sb.Append(Environment.NewLine);
-            sb.Append(GenerateAvSourceIds());
             sb.Append(Environment.NewLine);
             sb.Append(GenerateProxyTestSites());
             sb.Append(Environment.NewLine);
@@ -127,16 +125,6 @@ namespace Bakabase.Service.Components
                 $"export const ExtensionMediaTypes: Record<string, MediaType> = {{{nl}" +
                 string.Join("," + nl, entries) + nl +
                 "};" + nl;
-        }
-
-        private static string GenerateAvSourceIds()
-        {
-            var nl = Environment.NewLine;
-            var entries = AvSourceIds.All.Select(s => $"  \"{s}\"").ToList();
-            return
-                $"export const AvSourceIds: readonly string[] = [{nl}" +
-                string.Join("," + nl, entries) + nl +
-                "] as const;" + nl;
         }
     }
 }

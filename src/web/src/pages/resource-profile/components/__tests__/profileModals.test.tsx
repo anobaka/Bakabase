@@ -25,6 +25,7 @@ import {
   SearchOperation,
   StandardValueType,
 } from "@/sdk/constants";
+import { ProviderSlotKind, usePluginsStore } from "@/stores/plugins";
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
@@ -78,6 +79,7 @@ vi.mock("react-i18next", () => ({
 
 let host: HTMLDivElement;
 let root: Root;
+const initialPluginState = usePluginsStore.getState();
 
 function profile(overrides: Partial<Profile> = {}): Profile {
   return {
@@ -141,6 +143,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount());
+  usePluginsStore.setState(initialPluginState, true);
   host.remove();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -451,6 +454,59 @@ describe("resource profile match preview", () => {
     expect(document.querySelector('[title="Synchronized 3"]')).toBeInTheDocument();
     expect(document.querySelector('[title="Name unavailable.zip"]')).toBeInTheDocument();
     expect(document.querySelector('[title="Manual alias 4"]')).not.toBeInTheDocument();
+  });
+
+  it("ignores hidden sources in local name overrides without applying the viewer's choices to remote previews", async () => {
+    const sync = PropertyValueScope.Synchronization;
+    const manual = PropertyValueScope.Manual;
+    const result = {
+      code: 0,
+      totalCount: 1,
+      data: [
+        {
+          id: 15,
+          properties: {
+            [PropertyPool.Reserved]: {
+              [ReservedProperty.Name]: {
+                profileScopePriority: [sync, manual],
+                values: [
+                  { scope: sync, bizValue: "Synced name" },
+                  { scope: manual, bizValue: "Manual name" },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    };
+
+    usePluginsStore.getState().setValueScopes([
+      {
+        kind: ProviderSlotKind.PropertyValueScope,
+        slotId: sync,
+        displayName: "Sync",
+        effectiveDisplayName: "Sync",
+        isBuiltin: true,
+        isLegacySlot: true,
+        isActive: true,
+        isUnboundLegacy: false,
+        isEnabled: false,
+        isUserCustom: false,
+      },
+    ]);
+    mocks.search.mockResolvedValueOnce(result);
+    await render(<ResourceProfileTestModal profile={profile()} />);
+    expect(document.body).toHaveTextContent("Manual name");
+    expect(document.body).not.toHaveTextContent("Synced name");
+
+    mocks.request.mockResolvedValueOnce(result);
+    await render(
+      <ResourceProfileTestModal
+        profile={{ ...profile(), sourceDeviceId: "remote", sourceLibraryEpoch: "epoch-1" }}
+      />,
+    );
+    expect(document.body).toHaveTextContent("Synced name");
+    expect(document.body).not.toHaveTextContent("Manual name");
   });
 
   it("loads page two from the server and resets to page one when the criteria change", async () => {

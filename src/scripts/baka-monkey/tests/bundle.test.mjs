@@ -6,10 +6,12 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../dist/bakabase.user.js', import.meta.url), 'utf8');
 // Expose the real production functions inside the single userscript scope. Keep
 // DOMContentLoaded pending so no fabricated third-party page or React tree is needed.
-const instrumented = source.replace(/\}\)\(\);\s*$/, 'globalThis.testApi = { getApiAddressGeneration, getApiBaseUrl, setApiBaseUrl, httpRequest, pingNow, getConnectionState, t, describeRequestError, startTaskSummaryPolling, getTaskPageUrl, isTaskSummaryVisible, setTaskSummaryVisible, onSettingsChange, buildBrowsingPage, applyQueriedContentStatus, canAutoMarkContent, formatBrowsingDistance, fetchPageBoundaries, fetchDailyHistory, getPageDay, shiftHistoryDay, includePagePriorViews, extractExhentaiContentDate, extractSoulplusPostDate, isBrowsingHistoryChartVisible, setBrowsingHistoryChartVisible, isBrowsingHistoryOlderVisible, setBrowsingHistoryOlderVisible, isBrowsingHistoryNewerVisible, setBrowsingHistoryNewerVisible }; })();');
+const instrumented = source.replace(/\}\)\(\);\s*$/, 'globalThis.testApi = { getApiAddressGeneration, getApiBaseUrl, setApiBaseUrl, httpRequest, pingNow, getConnectionState, t, describeRequestError, startTaskSummaryPolling, getTaskPageUrl, isTaskSummaryVisible, setTaskSummaryVisible, onSettingsChange, buildBrowsingPage, applyQueriedContentStatus, canAutoMarkContent, formatBrowsingDistance, fetchPageBoundaries, fetchDailyHistory, getPageDay, shiftHistoryDay, includePagePriorViews, isBrowsingHistoryChartVisible, setBrowsingHistoryChartVisible, isBrowsingHistoryOlderVisible, setBrowsingHistoryOlderVisible, isBrowsingHistoryNewerVisible, setBrowsingHistoryNewerVisible }; })();');
+const siteModule = slug => readFileSync(new URL(
+  `../../../../plugins/Bakabase.Plugins.External/${slug}/userscript.js`, import.meta.url), 'utf8');
 const baseUrl = 'http://192.168.3.23:34567';
 
-function sandbox({ endpoint = baseUrl, locale = 'zh', transport, timers, storedValues = [] } = {}) {
+function sandbox({ endpoint = baseUrl, locale = 'zh', transport, timers, storedValues = [], plugins = ['exhentai', 'soulplus'] } = {}) {
   const storage = new Map([['api_base_url', endpoint], ['locale', locale], ...storedValues]);
   const requests = [];
   const context = {
@@ -29,7 +31,13 @@ function sandbox({ endpoint = baseUrl, locale = 'zh', transport, timers, storedV
     ...timers,
   };
   vm.runInNewContext(instrumented, context);
-  return { api: context.testApi, storage, requests };
+  for (const slug of plugins) {
+    const readDate = slug === 'exhentai' ? 'extractExhentaiContentDate' : 'extractSoulplusPostDate';
+    vm.runInNewContext(`(() => { ${siteModule(slug)}
+      globalThis.testApi.${readDate} = ${readDate};
+    })();`, context);
+  }
+  return { api: context.testApi, registry: context.__BAKABASE_MONKEY__, storage, requests };
 }
 
 test('production userscript keeps GM grants in one scope without remote require modules', () => {
@@ -40,6 +48,18 @@ test('production userscript keeps GM grants in one scope without remote require 
   assert.doesNotMatch(source, /\/\/ @require|System\.register/);
   assert.doesNotMatch(source, /cdn-public\.anobaka\.com/);
   assert.notEqual(instrumented, source);
+});
+
+test('the standalone shell is inert and each appended plugin registers only its own site', () => {
+  assert.doesNotMatch(source, /exhentai|e-hentai|soulplus|north-plus|south-plus|soul-plus|\.gl3t/i);
+  assert.match(source, /@match\s+https:\/\/bakabase\.invalid\/\*/);
+  assert.equal(sandbox({ plugins: [] }).registry.getSites().length, 0);
+  for (const slug of ['soulplus', 'exhentai']) {
+    const { registry } = sandbox({ plugins: [slug] });
+    const sites = registry.getSites();
+    assert.equal(sites.length, 1);
+    assert.equal(sites[0].key, slug);
+  }
 });
 
 test('actual built bundle reaches canonical LAN health through granted GM transport', () => {

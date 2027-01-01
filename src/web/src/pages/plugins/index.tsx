@@ -9,10 +9,11 @@ import type {
   ProviderSlotEntry,
 } from "@/stores/plugins";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import {
+  AiOutlineEllipsis,
   AiOutlineCloudDownload,
   AiOutlineDelete,
   AiOutlinePlus,
@@ -23,6 +24,8 @@ import {
   AiOutlineUpload,
 } from "react-icons/ai";
 
+import PluginRecovery from "./PluginRecovery";
+
 import {
   Button,
   Checkbox,
@@ -32,42 +35,27 @@ import {
   Modal,
   PageHeader,
   SegmentedControl,
-  Select,
   Switch,
 } from "@/components/bakaui-next";
-import InstanceValueScopesPanel from "@/components/PluginHost/InstanceValueScopesPanel";
-import PluginSchemaForm from "@/components/PluginHost/PluginSchemaForm";
+import { presentation } from "@/components/PluginHost/contributions";
 import BApi from "@/sdk/BApi";
-import {
-  PluginCapabilityFlags,
-  PluginLoadState,
-  PluginRuntimeKind,
-  ProviderSlotKind,
-  usePluginsStore,
-} from "@/stores/plugins";
+import { PluginCapabilityFlags, PluginLoadState, usePluginsStore } from "@/stores/plugins";
 
-type PluginsTab = "installed" | "feeds" | "scopes";
+const PluginSettings = lazy(() => import("@/components/ThirdPartyConfig/PluginSettings"));
+
+type PluginsTab = "installed" | "feeds";
 type PluginFilter = "all" | "active" | "builtIn" | "external" | "failed";
 
 const CAPABILITY_LABELS: readonly { flag: number; key: string }[] = [
-  { flag: PluginCapabilityFlags.AuthHttp, key: "plugins.capability.authHttp" },
   { flag: PluginCapabilityFlags.Enhancer, key: "plugins.capability.enhancer" },
   { flag: PluginCapabilityFlags.PlatformHoldings, key: "plugins.capability.platformHoldings" },
   { flag: PluginCapabilityFlags.Downloader, key: "plugins.capability.downloader" },
   { flag: PluginCapabilityFlags.Subscription, key: "plugins.capability.subscription" },
   { flag: PluginCapabilityFlags.PostParser, key: "plugins.capability.postParser" },
   { flag: PluginCapabilityFlags.Userscript, key: "plugins.capability.userscript" },
-  { flag: PluginCapabilityFlags.Actions, key: "plugins.capability.actions" },
   { flag: PluginCapabilityFlags.IdentityLookup, key: "plugins.capability.identityLookup" },
   { flag: PluginCapabilityFlags.Workflow, key: "plugins.capability.workflow" },
 ];
-
-const SLOT_KIND_NAME: Record<number, string> = {
-  [ProviderSlotKind.PropertyValueScope]: "Scope",
-  [ProviderSlotKind.Enhancer]: "Enhancer",
-  [ProviderSlotKind.ResourceSource]: "Source",
-  [ProviderSlotKind.ThirdParty]: "ThirdParty",
-};
 
 function stateMeta(state: number): {
   key: string;
@@ -107,18 +95,19 @@ export default function PluginsPage() {
   const [installingKey, setInstallingKey] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [filter, setFilter] = useState<PluginFilter>("all");
 
   const [configTarget, setConfigTarget] = useState<PluginUiDescriptor | null>(null);
   const [uninstallTarget, setUninstallTarget] = useState<PluginStatusSummary | null>(null);
+  const [detailsTarget, setDetailsTarget] = useState<PluginStatusSummary | null>(null);
   const [deletePluginData, setDeletePluginData] = useState(false);
 
   const [feedUrl, setFeedUrl] = useState("");
   const [feedName, setFeedName] = useState("");
   const [addingFeed, setAddingFeed] = useState(false);
-  const [rebindSelection, setRebindSelection] = useState<Record<string, string>>({});
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -131,9 +120,17 @@ export default function PluginsPage() {
         refreshValueScopes(),
       ]);
 
-      if (!pluginsRsp.code) setPlugins(pluginsRsp.data ?? []);
-      if (!slotsRsp.code) setAllSlots(slotsRsp.data ?? []);
+      if (pluginsRsp.code || !pluginsRsp.data) {
+        setLoadFailed(true);
+
+        return;
+      }
+      setLoadFailed(false);
+      setPlugins(pluginsRsp.data);
+      setAllSlots(slotsRsp.code ? [] : (slotsRsp.data ?? []));
       if (!feedsRsp.code) setFeeds(feedsRsp.data ?? []);
+    } catch {
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -167,11 +164,6 @@ export default function PluginsPage() {
     });
   }, [filter, keyword, plugins]);
 
-  const unboundLegacySlots = useMemo(
-    () => allSlots.filter((s) => s.isUnboundLegacy && s.isLegacySlot),
-    [allSlots],
-  );
-
   const handleUploadFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
 
@@ -184,7 +176,7 @@ export default function PluginsPage() {
       if (!rsp.code && rsp.data) {
         toast.success(
           t("plugins.toast.packageStaged", {
-            name: rsp.data.effectiveDisplayName || rsp.data.id,
+            name: rsp.data.effectiveDisplayName || file.name,
           }),
         );
         await loadAll();
@@ -270,30 +262,8 @@ export default function PluginsPage() {
     }
   };
 
-  const handleRebindSlot = async (slot: ProviderSlotEntry) => {
-    const rowKey = `${slot.kind}:${slot.slotId}`;
-    const targetPluginId = rebindSelection[rowKey];
-
-    if (!targetPluginId) return;
-    const rsp = await BApi.plugins.rebindLegacyProviderSlot({
-      kind: slot.kind,
-      legacySlotId: slot.slotId,
-      targetPluginId,
-    });
-
-    if (!rsp.code) {
-      toast.success(
-        t("plugins.rebind.toastSuccess", {
-          slotId: slot.slotId,
-          pluginId: targetPluginId,
-        }),
-      );
-      await loadAll();
-    }
-  };
-
   return (
-    <div className="bk-page flex max-w-[1600px] min-w-0 flex-col gap-4">
+    <div className="bk-page flex min-w-0 flex-col gap-4">
       <input
         ref={fileInputRef}
         accept=".bkp,.zip"
@@ -337,6 +307,20 @@ export default function PluginsPage() {
         </div>
       )}
 
+      {loadFailed ? (
+        <div className="bk-page-surface p-4 text-sm text-danger" role="alert">
+          {t("common.error.failedToLoadData")}
+        </div>
+      ) : (
+        <PluginRecovery
+          plugins={plugins}
+          slots={allSlots}
+          uploading={uploading}
+          onRecovered={loadAll}
+          onReinstall={() => fileInputRef.current?.click()}
+        />
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl<PluginsTab>
           label={t("plugins.page.title")}
@@ -348,10 +332,6 @@ export default function PluginsPage() {
             {
               value: "feeds",
               label: `${t("plugins.tab.feeds")} (${feeds.length})`,
-            },
-            {
-              value: "scopes",
-              label: t("plugins.tab.scopes"),
             },
           ]}
           value={activeTab}
@@ -385,17 +365,20 @@ export default function PluginsPage() {
             />
           </div>
 
-          {filteredPlugins.length === 0 ? (
+          {plugins.length === 0 && (loading || loadFailed) ? null : filteredPlugins.length === 0 ? (
             <div className="bk-page-surface flex flex-col items-center justify-center gap-2 p-10 text-center">
               <p className="text-sm text-default-500">
                 {t(plugins.length === 0 ? "plugins.empty.noPlugins" : "plugins.empty.noMatches")}
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-3">
               {filteredPlugins.map((plugin) => {
                 const descriptor = descriptorById.get(plugin.id);
-                const hasConfig = Boolean(descriptor?.configurationSchema?.fields?.length);
+                const hasConfig = Boolean(
+                  presentation(descriptor).editor ||
+                    descriptor?.configurationSchema?.fields?.length,
+                );
                 const status = stateMeta(plugin.state);
                 const activeCaps = CAPABILITY_LABELS.filter(
                   (c) => (plugin.capabilities & c.flag) === c.flag,
@@ -404,136 +387,97 @@ export default function PluginsPage() {
                 return (
                   <article
                     key={plugin.id}
-                    className="bk-page-surface flex min-w-0 flex-col justify-between gap-3 p-4"
+                    className="bk-page-surface flex min-w-0 flex-col gap-3 p-4"
                     data-testid={`plugin-card-${plugin.id}`}
                   >
-                    <div className="flex flex-col gap-2.5">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          {plugin.hasIcon && (
-                            <img
-                              alt=""
-                              className="h-7 w-7 shrink-0 rounded object-contain"
-                              src={`/plugins/${encodeURIComponent(plugin.id)}/icon`}
-                            />
-                          )}
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h2 className="truncate text-base font-semibold">
-                                {plugin.effectiveDisplayName}
-                              </h2>
-                              <span className="font-mono text-xs text-default-400">
-                                v{plugin.version}
-                              </span>
-                            </div>
-                            <div className="font-mono text-xs text-default-500">
-                              {plugin.id} ·{" "}
-                              {t("plugins.card.publisher", { publisher: plugin.publisher })}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {hasConfig && descriptor && (
-                            <Button
-                              intent="secondary"
-                              size="sm"
-                              startContent={<AiOutlineSetting />}
-                              onPress={() => setConfigTarget(descriptor)}
-                            >
-                              {t("plugins.action.configure")}
-                            </Button>
-                          )}
-                          {!plugin.isBuiltIn && (
-                            <Button
-                              intent="danger"
-                              size="sm"
-                              startContent={<AiOutlineDelete />}
-                              onPress={() => {
-                                setDeletePluginData(false);
-                                setUninstallTarget(plugin);
-                              }}
-                            >
-                              {t("plugins.action.uninstall")}
-                            </Button>
-                          )}
-                          <Switch
-                            aria-label={plugin.effectiveDisplayName}
-                            isDisabled={plugin.state === PluginLoadState.StagedForUninstall}
-                            isSelected={plugin.enabled}
-                            onValueChange={(checked) => void handleTogglePlugin(plugin, checked)}
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {plugin.hasIcon && (
+                          <span
+                            aria-hidden
+                            className="h-7 w-7 shrink-0 rounded bg-contain bg-center bg-no-repeat"
+                            style={{
+                              backgroundImage: `url("/plugins/${encodeURIComponent(plugin.id)}/icon")`,
+                            }}
                           />
-                        </div>
+                        )}
+                        <h2 className="text-base font-semibold [overflow-wrap:anywhere]">
+                          {plugin.effectiveDisplayName}
+                        </h2>
+                        {plugin.isBuiltIn && <Chip tone="violet">{t("plugins.card.builtIn")}</Chip>}
                       </div>
+                      <Switch
+                        aria-label={plugin.effectiveDisplayName}
+                        isDisabled={plugin.state === PluginLoadState.StagedForUninstall}
+                        isSelected={plugin.enabled}
+                        onValueChange={(checked) => void handleTogglePlugin(plugin, checked)}
+                      />
+                    </div>
 
+                    {plugin.description && (
+                      <p className="text-sm leading-relaxed text-default-500 [overflow-wrap:anywhere]">
+                        {plugin.description}
+                      </p>
+                    )}
+
+                    {(plugin.state !== PluginLoadState.Loaded || plugin.pendingRestart) && (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Chip tone={status.tone}>{t(status.key)}</Chip>
-                        <Chip tone={plugin.isBuiltIn ? "violet" : "neutral"}>
-                          {t(plugin.isBuiltIn ? "plugins.card.builtIn" : "plugins.card.external")}
-                        </Chip>
-                        <Chip tone="neutral">
-                          {t(
-                            plugin.runtimeKind === PluginRuntimeKind.JavaScriptRule
-                              ? "plugins.runtime.jsRule"
-                              : "plugins.runtime.dotNet",
-                          )}
-                        </Chip>
+                        {plugin.state !== PluginLoadState.Loaded && (
+                          <Chip tone={status.tone}>{t(status.key)}</Chip>
+                        )}
                         {plugin.stagedVersion && (
                           <Chip tone="accent">
                             {t("plugins.card.stagedVersion", { version: plugin.stagedVersion })}
                           </Chip>
                         )}
-                        {plugin.pendingRestart && (
-                          <Chip tone="warning">{t("plugins.card.pendingRestart")}</Chip>
-                        )}
-                        {plugin.hasPinnedPublicKey && (
-                          <Chip tone="success">
-                            <span className="inline-flex items-center gap-1">
-                              <AiOutlineSafetyCertificate aria-hidden />
-                              {t("plugins.card.pinnedKey")}
-                            </span>
-                          </Chip>
-                        )}
+                        {plugin.pendingRestart &&
+                          plugin.state !== PluginLoadState.StagedForInstall &&
+                          plugin.state !== PluginLoadState.StagedForUninstall && (
+                            <Chip tone="warning">{t("plugins.card.pendingRestart")}</Chip>
+                          )}
                       </div>
+                    )}
 
-                      {plugin.description && (
-                        <p className="text-xs leading-relaxed text-default-500">
-                          {plugin.description}
-                        </p>
-                      )}
+                    {plugin.errorMessage && (
+                      <div
+                        className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger [overflow-wrap:anywhere]"
+                        role="alert"
+                      >
+                        {plugin.errorMessage}
+                      </div>
+                    )}
 
-                      {plugin.errorMessage && (
-                        <div
-                          className="rounded border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger"
-                          role="alert"
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-1 basis-40 flex-wrap gap-1.5">
+                        {activeCaps.map((cap) => (
+                          <Chip key={cap.flag} tone="neutral">
+                            {t(cap.key)}
+                          </Chip>
+                        ))}
+                      </div>
+                      <div className="ml-auto flex items-center gap-1">
+                        {hasConfig && descriptor && (
+                          <Button
+                            intent="secondary"
+                            size="sm"
+                            startContent={<AiOutlineSetting />}
+                            onPress={() => setConfigTarget(descriptor)}
+                          >
+                            {t("plugins.action.configure")}
+                          </Button>
+                        )}
+                        <Button
+                          iconOnly
+                          aria-label={t("plugins.action.details", {
+                            name: plugin.effectiveDisplayName,
+                          })}
+                          intent="ghost"
+                          size="sm"
+                          onPress={() => setDetailsTarget(plugin)}
                         >
-                          {plugin.errorMessage}
-                        </div>
-                      )}
-
-                      {activeCaps.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-0.5">
-                          {activeCaps.map((cap) => (
-                            <Chip key={cap.flag} tone="neutral">
-                              {t(cap.key)}
-                            </Chip>
-                          ))}
-                        </div>
-                      )}
-
-                      {plugin.slotBindings.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-default-400">
-                          <span>{t("plugins.card.slotsLabel")}:</span>
-                          {plugin.slotBindings.map((b) => (
-                            <span
-                              key={`${b.kind}:${b.slotId}`}
-                              className="rounded bg-default-100 px-1.5 py-0.5 font-mono"
-                            >
-                              {SLOT_KIND_NAME[b.kind] ?? b.kind} #{b.slotId}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                          <AiOutlineEllipsis aria-hidden className="text-lg" />
+                        </Button>
+                      </div>
                     </div>
                   </article>
                 );
@@ -643,9 +587,6 @@ export default function PluginsPage() {
                                         v{pkg.version}
                                       </span>
                                     </div>
-                                    <div className="font-mono text-xs text-default-500">
-                                      {pkg.id}
-                                    </div>
                                     {pkg.description && (
                                       <p className="mt-1 text-xs text-default-500">
                                         {pkg.description}
@@ -686,73 +627,52 @@ export default function PluginsPage() {
         </div>
       )}
 
-      {activeTab === "scopes" && (
-        <div className="flex min-w-0 flex-col gap-4">
-          <InstanceValueScopesPanel onChanged={() => void loadAll()} />
-
-          <div className="bk-page-surface flex flex-col gap-3 p-4">
-            <div>
-              <h3 className="text-sm font-semibold">{t("plugins.rebind.title")}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-default-500">
-                {t("plugins.rebind.description")}
-              </p>
+      <Modal
+        isOpen={Boolean(detailsTarget)}
+        title={detailsTarget?.effectiveDisplayName ?? ""}
+        onClose={() => setDetailsTarget(null)}
+      >
+        {detailsTarget && (
+          <div className="flex flex-col items-start gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Chip tone={stateMeta(detailsTarget.state).tone}>
+                {t(stateMeta(detailsTarget.state).key)}
+              </Chip>
+              <span className="text-sm">v{detailsTarget.version}</span>
+              <span className="text-sm text-default-500">
+                {detailsTarget.isBuiltIn
+                  ? t("plugins.card.builtIn")
+                  : t("plugins.card.publisher", { publisher: detailsTarget.publisher })}
+              </span>
             </div>
-
-            {unboundLegacySlots.length === 0 ? (
-              <p className="text-xs text-default-400">{t("plugins.rebind.empty")}</p>
-            ) : (
-              <div className="divide-y divide-default-100">
-                {unboundLegacySlots.map((slot) => {
-                  const rowKey = `${slot.kind}:${slot.slotId}`;
-
-                  return (
-                    <div
-                      key={rowKey}
-                      className="flex flex-wrap items-end justify-between gap-3 py-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium">
-                          {SLOT_KIND_NAME[slot.kind] ?? slot.kind} #{slot.slotId} ·{" "}
-                          {slot.effectiveDisplayName || slot.displayName}
-                        </div>
-                        {slot.pluginId && (
-                          <div className="font-mono text-xs text-default-400">{slot.pluginId}</div>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-end gap-2">
-                        <div className="w-64">
-                          <Select
-                            label={t("plugins.rebind.targetLabel")}
-                            options={plugins.map((p) => ({
-                              value: p.id,
-                              label: `${p.effectiveDisplayName} (${p.id})`,
-                            }))}
-                            value={rebindSelection[rowKey] ?? ""}
-                            onValueChange={(val) =>
-                              setRebindSelection((prev) => ({ ...prev, [rowKey]: val }))
-                            }
-                          />
-                        </div>
-                        <Button
-                          intent="primary"
-                          isDisabled={!rebindSelection[rowKey]}
-                          size="sm"
-                          onPress={() => void handleRebindSlot(slot)}
-                        >
-                          {t("plugins.rebind.action")}
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+            {detailsTarget.hasPinnedPublicKey && (
+              <Chip tone="success">
+                <span className="inline-flex items-center gap-1">
+                  <AiOutlineSafetyCertificate aria-hidden />
+                  {t("plugins.card.pinnedKey")}
+                </span>
+              </Chip>
             )}
+            {!detailsTarget.isBuiltIn &&
+              detailsTarget.state !== PluginLoadState.StagedForUninstall && (
+                <Button
+                  intent="danger"
+                  size="sm"
+                  startContent={<AiOutlineDelete />}
+                  onPress={() => {
+                    setDeletePluginData(false);
+                    setUninstallTarget(detailsTarget);
+                    setDetailsTarget(null);
+                  }}
+                >
+                  {t("plugins.action.uninstall")}
+                </Button>
+              )}
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
       <Drawer
-        description={configTarget?.id}
         isOpen={Boolean(configTarget)}
         size="lg"
         title={t("plugins.configDrawer.title", {
@@ -761,11 +681,9 @@ export default function PluginsPage() {
         onClose={() => setConfigTarget(null)}
       >
         {configTarget && (
-          <PluginSchemaForm
-            cookieCaptureStartUrl={configTarget.cookieCaptureStartUrl}
-            pluginId={configTarget.id}
-            schema={configTarget.configurationSchema}
-          />
+          <Suspense fallback={null}>
+            <PluginSettings plugin={configTarget} />
+          </Suspense>
         )}
       </Drawer>
 
@@ -793,9 +711,7 @@ export default function PluginsPage() {
         <div className="flex flex-col gap-3">
           <p className="text-sm text-default-600">{t("plugins.uninstall.description")}</p>
           <Checkbox isSelected={deletePluginData} onValueChange={setDeletePluginData}>
-            <span className="text-xs">
-              {t("plugins.uninstall.deleteData", { id: uninstallTarget?.id ?? "" })}
-            </span>
+            <span className="text-xs">{t("plugins.uninstall.deleteData")}</span>
           </Checkbox>
         </div>
       </Modal>

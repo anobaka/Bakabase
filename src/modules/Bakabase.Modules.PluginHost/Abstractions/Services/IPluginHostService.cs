@@ -35,6 +35,7 @@ public interface IProviderSlotRegistry
 
     Task SetActivePluginsAsync(IReadOnlySet<string> activePluginIds,
         IReadOnlyDictionary<string, string>? latestDisplayNames = null,
+        IReadOnlySet<string>? managedPluginIds = null,
         CancellationToken ct = default);
 
     Task<ProviderSlotEntry> SetSlotEnabledAsync(
@@ -56,9 +57,8 @@ public interface IProviderSlotRegistry
         int slotId,
         CancellationToken ct = default);
 
-    Task<ProviderSlotEntry> RebindLegacySlotAsync(
-        ProviderSlotKind kind,
-        int legacySlotId,
+    Task<ProviderSlotEntry> RebindLegacySlotsAsync(
+        IReadOnlyList<ProviderSlotEntry> group,
         string targetPluginId,
         string targetDisplayName,
         CancellationToken ct = default);
@@ -85,6 +85,8 @@ public sealed record LoadedPluginInstance(
 
 public interface IPluginHostService
 {
+    bool IsInitialized { get; }
+
     Task InitializeAsync(CancellationToken ct = default);
 
     IReadOnlyList<PluginStatusSummary> GetPluginStatuses(string? locale = null);
@@ -100,6 +102,8 @@ public interface IPluginHostService
     Task<PluginStatusSummary> SetPluginEnabledAsync(string pluginId, bool enabled, CancellationToken ct = default);
 
     Task StageUninstallAsync(string pluginId, bool deleteData = false, CancellationToken ct = default);
+
+    IReadOnlyList<ProviderSlotEntry> GetMissingPluginSlots();
 
     Task<ProviderSlotEntry> RebindLegacySlotAsync(ProviderSlotKind kind, int legacySlotId, string targetPluginId,
         CancellationToken ct = default);

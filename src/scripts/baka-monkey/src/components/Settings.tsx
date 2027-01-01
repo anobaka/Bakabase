@@ -3,14 +3,14 @@ import { Button } from '@heroui/button';
 import { Select, SelectItem } from '@heroui/select';
 import { getApiBaseUrl, getApiAddressGeneration, httpRequest, setApiBaseUrl } from '../api';
 import { pingNow, type ConnectionState } from '../heartbeat';
-import { t, describeRequestError, setLocale } from '../i18n';
+import { t, describeRequestError, getLocale, setLocale } from '../i18n';
 import { getOverlayRoot } from '../overlay';
 import { isCoverOverlayEnabled, setCoverOverlayEnabled, isTaskSummaryVisible, setTaskSummaryVisible,
   isBrowsingHistoryOlderVisible, setBrowsingHistoryOlderVisible, isBrowsingHistoryNewerVisible,
   setBrowsingHistoryNewerVisible, isBrowsingHistoryChartVisible, setBrowsingHistoryChartVisible,
   isPreferenceTriageEnabled, setPreferenceTriageEnabled } from '../settings';
 import { AUTO_TIMEZONE, getBrowserTimeZone, getSupportedTimeZones, getTimeZonePreference, setTimeZonePreference } from '../timezone';
-import type { CoverOverlayConfig } from '../types';
+import type { CoverOverlayConfig, NumericSiteSetting } from '../types';
 import { usePreferences } from './Appearance';
 import { SaveField, Segments, Toggle } from './Controls';
 import { showToast } from './Toast';
@@ -51,7 +51,8 @@ function Server({ connection }: { connection: ConnectionState }) {
   );
 }
 
-function PurchaseLimit({ connection }: { connection: ConnectionState }) {
+function SiteNumber({ connection, setting }: { connection: ConnectionState; setting: NumericSiteSetting }) {
+  const labels = setting.labels[getLocale()];
   const [amount, setAmount] = useState('');
   const [failure, setFailure] = useState<unknown>(null);
   const [invalid, setInvalid] = useState(false);
@@ -70,18 +71,18 @@ function PurchaseLimit({ connection }: { connection: ConnectionState }) {
     };
     setPhase('loading');
     setFailure(null);
-    httpRequest<{ code?: number; data?: { autoBuyThreshold?: number } }>({
-      method: 'GET', url: `${baseUrl}/options/soulplus`,
+    httpRequest<{ code?: number; data?: Record<string, number> }>({
+      method: 'GET', url: `${baseUrl}/options/${encodeURIComponent(setting.endpoint)}`,
       onSuccess: result => {
         if (!active || generation !== getApiAddressGeneration()) return;
         if (result.code || !result.data) return fail(new Error(t('requestFailed')));
-        setAmount(String(result.data.autoBuyThreshold ?? 10));
+        setAmount(String(result.data[setting.field] ?? setting.defaultValue));
         setPhase('ready');
       },
       onError: fail,
     });
     return () => { active = false; };
-  }, [baseUrl, connected, retry]);
+  }, [baseUrl, connected, retry, setting]);
 
   const save = () => {
     const value = Number(amount);
@@ -99,11 +100,11 @@ function PurchaseLimit({ connection }: { connection: ConnectionState }) {
       setFailure(error);
     };
     httpRequest<{ code?: number; message?: string }>({
-      method: 'PATCH', url: `${baseUrl}/options/soulplus`, data: { autoBuyThreshold: value },
+      method: 'PATCH', url: `${baseUrl}/options/${encodeURIComponent(setting.endpoint)}`, data: { [setting.field]: value },
       onSuccess: result => {
         if (generation !== getApiAddressGeneration()) return;
         if (result.code) return fail(new Error(result.message || t('requestFailed')));
-        showToast(t('autoBuyThresholdSaved'));
+        showToast(labels.saved);
         setPhase('ready');
       },
       onError: fail,
@@ -112,18 +113,18 @@ function PurchaseLimit({ connection }: { connection: ConnectionState }) {
 
   return (
     <div className="bm-form">
-      <strong>{t('soulplusSettings')}</strong>
+      <strong>{labels.title}</strong>
       {!connected ? <p className="bm-note">{t('disconnected')}</p> : phase === 'failed' ? (
         <>
           <p className="bm-error" role="alert">{describeRequestError(failure)}</p>
           <Button className="bm-secondary" onPress={() => setRetry(n => n + 1)}>{t('panel.retry')}</Button>
         </>
       ) : (
-        <SaveField numeric label={t('autoBuyThresholdLabel')} value={amount} busy={phase !== 'ready'}
+        <SaveField numeric label={labels.name} value={amount} busy={phase !== 'ready'}
           onChange={text => { setAmount(text); setInvalid(false); setFailure(null); }} onSave={save}
           error={invalid ? t('panel.invalidAmount') : failure ? describeRequestError(failure) : undefined} />
       )}
-      <p className="bm-note">{t('autoBuyThresholdDescription')}</p>
+      <p className="bm-note">{labels.description}</p>
     </div>
   );
 }
@@ -175,6 +176,7 @@ function AppearanceSettings({ corner, onPosition }: { corner: Corner; onPosition
 
 interface Props {
   siteKey?: string;
+  numericSetting?: NumericSiteSetting;
   coverOverlay?: CoverOverlayConfig;
   showTasks: boolean;
   connection: ConnectionState;
@@ -186,7 +188,7 @@ interface Props {
   onPosition: (corner: Corner) => void;
 }
 
-export function Settings({ siteKey, coverOverlay, showTasks, connection, markers, onMarkers,
+export function Settings({ siteKey, numericSetting, coverOverlay, showTasks, connection, markers, onMarkers,
   section, setSection, corner, onPosition }: Props) {
   return (
     <>
@@ -216,7 +218,7 @@ export function Settings({ siteKey, coverOverlay, showTasks, connection, markers
                 onChange={value => setPreferenceTriageEnabled(siteKey, value)} />
             </div>
           )}
-          {siteKey === 'soulplus' && <PurchaseLimit key={connection.baseUrl} connection={connection} />}
+          {numericSetting && <SiteNumber key={connection.baseUrl} setting={numericSetting} connection={connection} />}
         </div>
         <div hidden={section !== 'connection'}><Server connection={connection} /></div>
         {section === 'appearance' && <AppearanceSettings corner={corner} onPosition={onPosition} />}

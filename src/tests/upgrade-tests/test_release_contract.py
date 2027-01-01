@@ -77,6 +77,41 @@ class PublishContractTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             contract.check_publish(self.directory, "server")
 
+    def test_external_third_party_plugin_dlls_are_rejected_in_server_publish(self):
+        for dll_name in ("Bakabase.Plugins.ThirdParty.dll", "Bakabase.Plugins.External.dll"):
+            with self.subTest(dll=dll_name):
+                dll = self.directory / dll_name
+                dll.touch()
+                try:
+                    with self.assertRaisesRegex(AssertionError, "forbidden shipped dependency"):
+                        contract.check_publish(self.directory, "server")
+                finally:
+                    dll.unlink()
+
+    def test_site_runtime_assemblies_and_embedded_site_classes_are_rejected(self):
+        dll = self.directory / "Bakabase.Integrations.example.dll"
+        dll.touch()
+        with self.assertRaisesRegex(AssertionError, "forbidden shipped dependency"):
+            contract.check_publish(self.directory, "server")
+        dll.unlink()
+        (self.directory / "Bakabase.Service.dll").write_bytes(b"\x00BilibiliDownloader\x00")
+        with self.assertRaisesRegex(AssertionError, "site implementation"):
+            contract.check_publish(self.directory, "server")
+
+    def test_site_code_cannot_return_through_browser_assets(self):
+        for rel in ("scripts/bakabase.user.js", "web/assets/site.js"):
+            script = self.directory / rel
+            script.parent.mkdir(parents=True, exist_ok=True)
+            script.write_text("// @match https://exhentai.org/*")
+            with self.assertRaisesRegex(AssertionError, "site"):
+                contract.check_publish(self.directory, "server")
+            script.unlink()
+
+    def test_packages_stay_out_of_release(self):
+        (self.directory / "example.bkp").touch()
+        with self.assertRaisesRegex(AssertionError, "external package"):
+            contract.check_publish(self.directory, "server")
+
     def test_the_removed_client_role_is_no_publish_role(self):
         with self.assertRaises(KeyError):
             contract.check_publish(self.directory, "client")
@@ -124,6 +159,12 @@ class UnifiedPublishContractTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "forbidden shipped dependency"):
             contract.check_publish(self.directory, "unified")
 
+    def test_external_plugin_dependency_is_rejected_in_unified_publish(self):
+        self.manifest.write_text(json.dumps({"libraries": {
+            "Bakabase/1.0": {}, "Bakabase.Remoting/1.0": {}, "Bakabase.Plugins.External/2.5.0": {}}}))
+        with self.assertRaisesRegex(AssertionError, "forbidden shipped dependency.*Bakabase.Plugins.External"):
+            contract.check_publish(self.directory, "unified")
+
 
 class UnifiedProjectGraphTests(unittest.TestCase):
     def test_actual_unified_graph_composes_the_relay_and_no_thin_client(self):
@@ -139,6 +180,20 @@ class UnifiedProjectGraphTests(unittest.TestCase):
     def test_unified_graph_without_relay_is_rejected(self):
         with self.assertRaisesRegex(AssertionError, "relay"):
             contract.check_unified_graph({"Bakabase.App", "Bakabase.Service"})
+
+    def test_external_plugin_in_unified_graph_is_rejected(self):
+        for plugin_proj in ("Bakabase.Plugins.ThirdParty", "Bakabase.Plugins.External"):
+            with self.subTest(project=plugin_proj):
+                with self.assertRaisesRegex(AssertionError, "external plugin"):
+                    contract.check_unified_graph({"Bakabase.App", "Bakabase.Remoting", plugin_proj})
+
+    def test_plugin_boundary_passes_on_actual_repo_and_catches_forbidden_symbols_without_cien_false_positives(self):
+        contract.check_plugin_boundary(contract.ROOT)
+        self.assertIsNone(contract.FORBIDDEN_NEUTRAL_PLUGIN_LITERAL_RE.search(
+            "InsufficientSpace efficient Science ancient coefficient"))
+        self.assertIsNotNone(contract.FORBIDDEN_NEUTRAL_PLUGIN_LITERAL_RE.search("ExHentai"))
+        self.assertIsNotNone(contract.FORBIDDEN_NEUTRAL_PLUGIN_LITERAL_RE.search("CienOptions"))
+        self.assertIsNotNone(contract.FORBIDDEN_NEUTRAL_PLUGIN_LITERAL_RE.search("bakabase.cien"))
 
 
 class ShellProjectGraphTests(unittest.TestCase):

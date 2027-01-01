@@ -1,11 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import type { SiteConfig } from '../src/types.ts';
 import {
   extractCoverFromElement,
   extractPreferenceCandidate,
   extractUploaderFromElement,
   isUsableCoverUrl,
 } from '../src/utils/preferenceCandidate.ts';
+
+function site(slug: string) {
+  const module = readFileSync(new URL(
+    `../../../../plugins/Bakabase.Plugins.External/${slug}/userscript.js`, import.meta.url), 'utf8');
+  let loaded!: SiteConfig;
+  vm.runInNewContext(module, {
+    __BAKABASE_MONKEY__: { registerSite: (config: SiteConfig) => { loaded = config; } },
+  });
+  return loaded;
+}
+const gallery = site('exhentai');
+const board = site('soulplus');
 
 function fakeElement({
   selectors = {},
@@ -64,7 +79,7 @@ test('extractPreferenceCandidate pulls ExHentai title, uploader, tags (including
     },
   });
 
-  const cand = extractPreferenceCandidate(el, 'exhentai', '999');
+  const cand = extractPreferenceCandidate(el, gallery, '999');
   assert.equal(cand.key, 'exhentai:999');
   assert.equal(cand.title, '[Circle A] Sample Title');
   assert.equal(cand.uploader, 'UploaderOne');
@@ -77,12 +92,12 @@ test('extractUploaderFromElement ignores (Disowned) and supports SoulPlus list a
   const disowned = fakeElement({
     selectors: { 'a[href*="/uploader/"]': { textContent: '(Disowned)' } },
   });
-  assert.equal(extractUploaderFromElement(disowned, 'exhentai'), undefined);
+  assert.equal(extractUploaderFromElement(disowned, gallery.preferenceSelectors), undefined);
 
   const soulplusRow = fakeElement({
     selectors: { 'td.tal.y-style a.bl': { textContent: '  ForumAuthor  ' } },
   });
-  assert.equal(extractUploaderFromElement(soulplusRow, 'soulplus'), 'ForumAuthor');
+  assert.equal(extractUploaderFromElement(soulplusRow, board.preferenceSelectors), 'ForumAuthor');
 });
 
 test('extractCoverFromElement returns empty when only blank.gif is present', () => {
@@ -91,5 +106,5 @@ test('extractCoverFromElement returns empty when only blank.gif is present', () 
       '.gl3t img': fakeImg({ src: 'https://ehgt.org/g/blank.gif' }),
     },
   });
-  assert.deepEqual(extractCoverFromElement(el, 'exhentai'), {});
+  assert.deepEqual(extractCoverFromElement(el, gallery.preferenceSelectors), {});
 });

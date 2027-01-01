@@ -28,7 +28,7 @@ namespace Bakabase.Service.Components.Acquisition.Planning;
 public sealed class AcquisitionRuntimeOverviewService(BakabaseDbContext db, IAcquisitionRuntimeDownloadReader downloads,
     SourceAvailabilityService availability, AcquisitionSourceAttentionProjection? sourceAttention = null,
     BTaskManager? backgroundTasks = null, WorkflowActivityRuntimeRegistry? runtimeProviders = null,
-    AcquisitionConfirmationRuntime? confirmations = null)
+    AcquisitionConfirmationRuntime? confirmations = null, DownloadIntents.DownloadSourceResolver? resolver = null)
 {
     private const int MaximumSources = 50;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -208,7 +208,7 @@ public sealed class AcquisitionRuntimeOverviewService(BakabaseDbContext db, IAcq
                 var provider = source.ProviderId;
                 if (provider == "unknown" && source.Kind is "share" or "auto")
                 {
-                    var recognized = CloudSourceClassifier.Classify(source.Url);
+                    var recognized = DownloadIntents.DownloadSourceResolver.Classify(source.Url, resolver);
                     if (recognized is not ("http" or "torrent" or "magnet")) provider = recognized;
                 }
                 var observation = new AcquisitionRuntimeSourceObservation {PartId = target.Id, SourceId = source.Id, Url = source.Url,

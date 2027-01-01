@@ -16,7 +16,6 @@ public static class AcquisitionPlanRegistration
     public static IServiceCollection AddAcquisitionPlanning(this IServiceCollection services)
     {
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IPostConfigureOptions<AcquisitionOptions>, AcquisitionOptionsBinding>());
-        services.AddScoped<IAcquisitionPlanBuilder, ExHentaiAcquisitionPlanBuilder>();
         services.AddScoped<AcquisitionPlanService>();
         services.AddScoped<AcquisitionArchivePasswordEvidence>();
         services.AddScoped<AcquisitionFileProcessingEvidence>();

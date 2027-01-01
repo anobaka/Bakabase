@@ -9,28 +9,17 @@ import { Switch } from "@heroui/react";
 import { FiGlobe, FiSettings } from "react-icons/fi";
 import { TbMagnet } from "react-icons/tb";
 
-import { Button, Modal, Spinner, Tab, Tabs } from "@/components/bakaui";
+import { Button, Modal, Spinner } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
 import { isThirdPartyDeveloping } from "@/pages/downloader/models";
 import DevelopingChip from "@/components/Chips/DevelopingChip";
 import { ThirdPartyId as ThirdPartyIdEnum } from "@/sdk/constants";
 import { useDownloaderGlobalOptionsStore, useNetworkOptionsStore } from "@/stores/options";
-import {
-  ExHentaiConfigPanel,
-  ExHentaiConfigField,
-  DLsiteConfigPanel,
-  DLsiteConfigField,
-  SteamConfigPanel,
-  SteamConfigField,
-  BilibiliConfigPanel,
-  PixivConfigPanel,
-  FanboxConfigPanel,
-  FantiaConfigPanel,
-  CienConfigPanel,
-  PatreonConfigPanel,
-  BangumiConfigPanel,
-} from "@/components/ThirdPartyConfig";
+import { SteamConfigPanel, SteamConfigField } from "@/components/ThirdPartyConfig";
+import PluginSettings from "@/components/ThirdPartyConfig/PluginSettings";
+import { pluginForSlot, useContributions } from "@/components/PluginHost/contributions";
+import { ProviderSlotKind } from "@/stores/plugins";
 import { useAutoSaveToast } from "@/components/ThirdPartyConfig/base/useAutoSaveToast";
 import NavigateButton from "@/components/NavigateButton";
 import { ProxyMode } from "@/components/ProxySelector";
@@ -43,61 +32,10 @@ type Props = {
   onSubmitted?: any;
 } & DestroyableProps;
 
-const ExHentaiDownloaderPanel = () => {
-  const { t } = useTranslation();
-
-  return (
-    <Tabs
-      destroyInactiveTabPanel
-      disableAnimation
-      classNames={{ base: "mb-5 max-w-full", tabList: "gap-4 p-0", tab: "px-1", panel: "p-0 pt-2" }}
-      defaultSelectedKey={ExHentaiConfigField.Download}
-      variant="underlined"
-    >
-      <Tab key={ExHentaiConfigField.Download} title={t("thirdPartyConfig.group.download")}>
-        <ExHentaiConfigPanel fields={[ExHentaiConfigField.Download]} />
-      </Tab>
-      <Tab
-        key={ExHentaiConfigField.OriginalImages}
-        title={t("downloader.config.exHentai.originalImages")}
-      >
-        <ExHentaiConfigPanel fields={[ExHentaiConfigField.OriginalImages]} />
-      </Tab>
-      <Tab
-        key={ExHentaiConfigField.PostProcessing}
-        title={t("downloader.config.exHentai.postProcessing")}
-      >
-        <ExHentaiConfigPanel fields={[ExHentaiConfigField.PostProcessing]} />
-      </Tab>
-      <Tab key={ExHentaiConfigField.Accounts} title={t("resourceSource.config.tab.accounts")}>
-        <ExHentaiConfigPanel fields={[ExHentaiConfigField.Accounts]} />
-      </Tab>
-      <Tab key={ExHentaiConfigField.DataFetch} title={t("downloader.config.exHentai.requests")}>
-        <ExHentaiConfigPanel fields={[ExHentaiConfigField.DataFetch]} />
-      </Tab>
-    </Tabs>
-  );
-};
-
-/** Reuse the shared platform forms; this modal only controls their presentation. */
 const platformRenderers: Record<number, () => React.ReactNode> = {
   [ThirdPartyIdEnum.PikPak]: () => <PikPakCliAccountsPanel />,
   [ThirdPartyIdEnum.BaiduNetdisk]: () => <BaiduNetdiskConfig />,
-  [ThirdPartyIdEnum.ExHentai]: () => <ExHentaiDownloaderPanel />,
-  [ThirdPartyIdEnum.DLsite]: () => (
-    <DLsiteConfigPanel
-      fields={[DLsiteConfigField.Accounts, DLsiteConfigField.DataFetch, DLsiteConfigField.Download]}
-      showFooter={false}
-    />
-  ),
   [ThirdPartyIdEnum.Steam]: () => <SteamConfigPanel fields={[SteamConfigField.Accounts]} />,
-  [ThirdPartyIdEnum.Bilibili]: () => <BilibiliConfigPanel fields="all" />,
-  [ThirdPartyIdEnum.Pixiv]: () => <PixivConfigPanel fields="all" />,
-  [ThirdPartyIdEnum.Fanbox]: () => <FanboxConfigPanel fields="all" />,
-  [ThirdPartyIdEnum.Fantia]: () => <FantiaConfigPanel fields="all" />,
-  [ThirdPartyIdEnum.Cien]: () => <CienConfigPanel fields="all" />,
-  [ThirdPartyIdEnum.Patreon]: () => <PatreonConfigPanel fields="all" />,
-  [ThirdPartyIdEnum.Bangumi]: () => <BangumiConfigPanel fields="all" />,
 };
 
 const GENERAL_TAB_KEY = "general";
@@ -149,6 +87,7 @@ const HttpSettingsPanel = () => {
             ? "configuration.others.proxy.useSystem"
             : "configuration.others.proxy.doNotUse",
         );
+
   return (
     <div className="space-y-4">
       <div>
@@ -194,9 +133,11 @@ const ConfigurationsModal = ({ onDestroyed }: Props) => {
     void loadPlatforms();
   }, [loadPlatforms]);
 
+  const descriptors = useContributions();
   const selectedPlatform = [GENERAL_TAB_KEY, BT_TAB_KEY, HTTP_TAB_KEY].includes(selectedTab)
     ? undefined
     : (Number(selectedTab) as ThirdPartyId);
+  const selectedPlugin = pluginForSlot(ProviderSlotKind.ThirdParty, selectedPlatform, descriptors);
   const selectedTitle =
     selectedTab === GENERAL_TAB_KEY
       ? t("downloader.config.tab.general")
@@ -204,7 +145,8 @@ const ConfigurationsModal = ({ onDestroyed }: Props) => {
         ? t("downloadCenter.provider.bt")
         : selectedTab === HTTP_TAB_KEY
           ? t("downloader.config.http.title")
-          : t(ThirdPartyIdEnum[selectedPlatform!] || `Third Party ${selectedPlatform}`);
+          : (selectedPlugin?.effectiveDisplayName ??
+            t(ThirdPartyIdEnum[selectedPlatform!] || `Third Party ${selectedPlatform}`));
   const renderer = selectedPlatform == null ? undefined : platformRenderers[selectedPlatform];
   const navButtonClass = (selected: boolean) =>
     `h-10 min-w-fit shrink-0 justify-start gap-2.5 rounded-lg px-3 text-sm font-medium md:w-full md:min-w-0 ${
@@ -241,13 +183,13 @@ const ConfigurationsModal = ({ onDestroyed }: Props) => {
             {t("downloader.config.tab.general")}
           </Button>
           <div
+            aria-labelledby={`${panelId}-general-downloads`}
             className="flex shrink-0 items-center gap-1 md:flex-col md:items-stretch"
             role="group"
-            aria-labelledby={`${panelId}-general-downloads`}
           >
             <div
-              id={`${panelId}-general-downloads`}
               className="px-3 text-xs font-medium text-default-400 md:mb-1 md:mt-4"
+              id={`${panelId}-general-downloads`}
             >
               {t("downloader.config.generalDownloads.label")}
             </div>
@@ -275,13 +217,13 @@ const ConfigurationsModal = ({ onDestroyed }: Props) => {
             </Button>
           </div>
           <div
+            aria-labelledby={`${panelId}-sites`}
             className="flex shrink-0 items-center gap-1 md:flex-col md:items-stretch"
             role="group"
-            aria-labelledby={`${panelId}-sites`}
           >
             <div
-              id={`${panelId}-sites`}
               className="px-3 text-xs font-medium text-default-400 md:mb-1 md:mt-4"
+              id={`${panelId}-sites`}
             >
               {t("downloader.config.platforms.label")}
             </div>
@@ -301,7 +243,10 @@ const ConfigurationsModal = ({ onDestroyed }: Props) => {
             {thirdPartyIds.map((thirdPartyId) => {
               const selected = selectedTab === String(thirdPartyId);
               const developing = isThirdPartyDeveloping(thirdPartyId);
-              const title = t(ThirdPartyIdEnum[thirdPartyId] || `Third Party ${thirdPartyId}`);
+              const title =
+                pluginForSlot(ProviderSlotKind.ThirdParty, thirdPartyId, descriptors)
+                  ?.effectiveDisplayName ??
+                t(ThirdPartyIdEnum[thirdPartyId] || `Third Party ${thirdPartyId}`);
 
               return (
                 <Button
@@ -364,6 +309,8 @@ const ConfigurationsModal = ({ onDestroyed }: Props) => {
               <HttpSettingsPanel />
             ) : renderer ? (
               renderer()
+            ) : selectedPlugin ? (
+              <PluginSettings plugin={selectedPlugin} section="downloads" />
             ) : (
               <p className="text-sm text-default-500">
                 {t("downloader.config.platforms.unavailable")}

@@ -7,8 +7,6 @@ import type { TFunction } from "i18next";
  */
 export const WorkflowItemTypes = {
   SubscriptionAny: "item.subscription.any",
-  PixivIllust: "item.pixiv.illust",
-  ExHentaiGallery: "item.exhentai.gallery",
   SearchQuery: "item.searchQuery",
   DownloaderCompleted: "item.downloader.completed",
   DownloaderResult: "item.downloader.result",

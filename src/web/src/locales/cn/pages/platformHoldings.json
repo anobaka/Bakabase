@@ -1,4 +1,6 @@
 {
+  "platformHoldings.action.library": "管理平台作品与本地文件",
+  "platformHoldings.action.return": "返回平台作品库",
   "platformHoldings.page.title": "平台作品库",
   "platformHoldings.page.description": "统一浏览、同步与操作由内置及外部平台插件管理的数字持有与收藏条目。",
   "platformHoldings.page.descriptionServer": "统一查看并操作远端服务端通过各平台插件同步的数字持有与收藏条目。",

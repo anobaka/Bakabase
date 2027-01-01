@@ -28,7 +28,6 @@ namespace Bakabase.InsideWorld.Models.Configs
             new("openai", "OpenAI", "https://api.openai.com"),
             new("claude", "Claude", "https://api.anthropic.com"),
             new("github", "GitHub", "https://api.github.com"),
-            new("exhentai", "ExHentai", "https://exhentai.org"),
         };
 
         /// <summary>

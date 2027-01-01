@@ -111,7 +111,7 @@ namespace Bakabase.Modules.ThirdParty.Tests
         {
             var testDir = Path.GetDirectoryName(callerFile)!;
             return Path.GetFullPath(Path.Combine(
-                testDir, "..", "..", "modules", "Bakabase.Modules.ThirdParty", "ThirdParties"));
+                testDir, "..", "..", "..", "plugins", "runtime", "av", "ThirdParties"));
         }
 
         [TestMethod]

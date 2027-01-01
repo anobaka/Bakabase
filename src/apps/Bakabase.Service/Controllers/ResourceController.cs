@@ -46,6 +46,7 @@ using Bootstrap.Components.Miscellaneous.ResponseBuilders;
 using Bootstrap.Extensions;
 using Bootstrap.Models.ResponseModels;
 using Microsoft.AspNetCore.Mvc;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using StackExchange.Profiling;
@@ -666,9 +667,10 @@ public partial class ResourceController(
     [HttpPut("{id:int}/property-value-scope-preference")]
     [SwaggerOperation(OperationId = "PutResourcePropertyValueScopePreference")]
     public async Task<SingletonResponse<PropertyValueScopePreference>> PutPropertyValueScopePreference(
-        int id, [FromBody] ResourcePropertyValueScopePreferencePutInputModel model)
+        int id, [FromBody] ResourcePropertyValueScopePreferencePutInputModel model,
+        [FromServices] IProviderSlotRegistry slots)
     {
-        if (!ResourceOptions.ValidPropertyOrder(model))
+        if (!ResourceOptions.ValidPropertyOrder(model, slots))
             return SingletonResponseBuilder<PropertyValueScopePreference>.BuildBadRequest(
                 "Choose a valid property and distinct value sources.");
         var pref = await scopePreferenceService.Upsert(new PropertyValueScopePreference

@@ -189,10 +189,30 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Services
             Func<Task>? validateUnderOwnerLease = null, bool preserveMountFailure = false, string? preparedRetryOperationId = null,
             bool handoffPreparedPayloadOnly = false)
         {
-            var tasks = await GetAll(exp);
+            var requested = await GetAll(exp);
+            // Never enable or mutate a persisted task while its adapter is missing.
+            // Bulk "start all" can still start unrelated, installed providers.
+            var tasks = requested.Where(task => DownloaderManager.IsDownloaderAvailable(task.ThirdPartyId, task.Type)).ToArray();
+            if (targeted && requested.Count() != tasks.Length)
+            {
+                // A deleted acquisition cannot be retried by reinstalling its plugin.
+                // Check ownership before suggesting a remedy. Never mutate the task here.
+                try
+                {
+                    foreach (var unavailable in requested.ExceptBy(tasks.Select(t => t.Id), t => t.Id))
+                    {
+                        await using var lease = await DownloadTaskStartGuards.AcquireAsync(
+                            GetRequiredService<IServiceProvider>(), unavailable.Id);
+                    }
+                }
+                catch (InvalidOperationException error)
+                {
+                    return BaseResponseBuilder.BuildBadRequest(error.Message);
+                }
+                return BaseResponseBuilder.Build(ResponseCode.Conflict, "Install or enable the downloader plugin before starting this task.");
+            }
             // Authorization also covers completed tasks: a targeted retry may download them again.
-            var badStatusTasks = tasks.ToArray();
-            foreach (var badStatusTask in badStatusTasks)
+            foreach (var badStatusTask in tasks)
             {
                 async Task<bool> EnableTask()
                 {
@@ -1034,6 +1054,8 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Services
                 if (task.ThirdPartyId != ThirdPartyId.ExHentai ||
                     !Enum.IsDefined(typeof(ExHentaiDownloadTaskType), task.Type))
                     return BaseResponseBuilder.BuildBadRequest("Changing the download method requires an ExHentai task.");
+                if (!DownloaderManager.IsDownloaderAvailable(task.ThirdPartyId, task.Type))
+                    return BaseResponseBuilder.Build(ResponseCode.Conflict, "Install or enable the downloader plugin before starting this task.");
                 if (await GetRequiredService<BakabaseDbContext>().DownloadResultOwners.AsNoTracking()
                         .AnyAsync(owner => owner.DownloadTaskId == id))
                     return BaseResponseBuilder.BuildBadRequest("This download task is owned by a workflow. Continue it from its workflow instead.");

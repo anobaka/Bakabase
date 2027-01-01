@@ -502,7 +502,7 @@ public sealed partial class PostParserWorkflowService<TDbContext>(TDbContext db,
             ?? throw new InvalidOperationException("The parsing input is missing.");
         if (input.TaskId != id || input.Revision != revision)
             throw new InvalidOperationException("The parsing input changed. Refresh before purchasing.");
-        var purchaser = purchasers.FirstOrDefault(p => string.Equals(p.Source.ToString(),
+        var purchaser = purchasers.FirstOrDefault(p => p.IsAvailable && string.Equals(p.Source.ToString(),
             content.SourceHint ?? input.SourceHint, StringComparison.OrdinalIgnoreCase));
         if (purchaser == null)
             throw new InvalidOperationException("No purchaser is available for this source.");

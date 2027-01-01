@@ -54,8 +54,6 @@ public static class CloudSourceClassifier
         if (host == "share.weiyun.com")
             return uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
                 System.Text.RegularExpressions.Regex.IsMatch(path, @"\A/[A-Za-z0-9_-]+/?\z") ? "weiyun" : "unknown";
-        if (host is "e-hentai.org" or "exhentai.org" &&
-            System.Text.RegularExpressions.Regex.IsMatch(path, @"^/g/[1-9][0-9]*/[a-zA-Z0-9]+/?$")) return "exHentai";
         if (PikPakShareLocator.TryParse(url, out _)) return "pikpak";
         if (TeraBoxShareLocator.TryParse(url, out _)) return "terabox";
         if (host is "1drv.ms" or "onedrive.live.com" || host.EndsWith(".sharepoint.com", StringComparison.Ordinal)) return "oneDrive";

@@ -41,7 +41,7 @@ public sealed class DownloaderDispatchDirectoryTests
     }
 
     private sealed class PatreonProbe(IServiceProvider services, Action<string> capture)
-        : AbstractPatreonDownloader(services, null!), IDispatchProbe
+        : AbstractPatreonDownloader(services), IDispatchProbe
     {
         public override PatreonDownloadTaskType EnumTaskType => PatreonDownloadTaskType.SinglePost;
         public Task RunAsync(DownloadTask task) => StartCore(task, CancellationToken.None);
@@ -50,15 +50,11 @@ public sealed class DownloaderDispatchDirectoryTests
             capture(path);
             return Task.CompletedTask;
         }
-        protected override Task DownloadFromCreator(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
-        protected override Task DownloadFromPledging(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
-        protected override Task DownloadSinglePost(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
-        protected override Task DownloadByTier(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
-        protected override Task DownloadFromCampaignFeed(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
+        protected override Task Transfer(DownloadTask task, string path, CancellationToken ct) => Record(path);
     }
 
     private sealed class FanboxProbe(IServiceProvider services, Action<string> capture)
-        : AbstractFanboxDownloader(services, null!), IDispatchProbe
+        : AbstractFanboxDownloader(services), IDispatchProbe
     {
         public override FanboxDownloadTaskType EnumTaskType => FanboxDownloadTaskType.SinglePost;
         public Task RunAsync(DownloadTask task) => StartCore(task, CancellationToken.None);
@@ -67,13 +63,11 @@ public sealed class DownloaderDispatchDirectoryTests
             capture(path);
             return Task.CompletedTask;
         }
-        protected override Task DownloadFromCreator(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
-        protected override Task DownloadFromFollowing(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
-        protected override Task DownloadSinglePost(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
+        protected override Task Transfer(DownloadTask task, string path, CancellationToken ct) => Record(path);
     }
 
     private sealed class CienProbe(IServiceProvider services, Action<string> capture)
-        : AbstractCienDownloader(services, null!), IDispatchProbe
+        : AbstractCienDownloader(services), IDispatchProbe
     {
         public override CienDownloadTaskType EnumTaskType => CienDownloadTaskType.SinglePost;
         public Task RunAsync(DownloadTask task) => StartCore(task, CancellationToken.None);
@@ -82,14 +76,11 @@ public sealed class DownloaderDispatchDirectoryTests
             capture(path);
             return Task.CompletedTask;
         }
-        protected override Task DownloadFromAuthor(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
-        protected override Task DownloadFromFollowing(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
-        protected override Task DownloadSingleArticle(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
-        protected override Task DownloadByCategory(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
+        protected override Task Transfer(DownloadTask task, string path, CancellationToken ct) => Record(path);
     }
 
     private sealed class FantiaProbe(IServiceProvider services, Action<string> capture)
-        : AbstractFantiaDownloader(services, null!), IDispatchProbe
+        : AbstractFantiaDownloader(services), IDispatchProbe
     {
         public override FantiaDownloadTaskType EnumTaskType => FantiaDownloadTaskType.SinglePost;
         public Task RunAsync(DownloadTask task) => StartCore(task, CancellationToken.None);
@@ -98,10 +89,7 @@ public sealed class DownloaderDispatchDirectoryTests
             capture(path);
             return Task.CompletedTask;
         }
-        protected override Task DownloadFromFanclub(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
-        protected override Task DownloadFromFollowing(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
-        protected override Task DownloadSinglePost(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
-        protected override Task DownloadByPlan(DownloadTask task, string downloadPath, string namingConvention, CancellationToken ct) => Record(downloadPath);
+        protected override Task Transfer(DownloadTask task, string path, CancellationToken ct) => Record(path);
     }
 
     [ClassInitialize]

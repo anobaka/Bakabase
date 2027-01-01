@@ -14,7 +14,8 @@ import ScopePriorityEditor from "../../ScopePriorityEditor";
 
 import ScopePriorityModal from "@/components/Property/ScopePriority";
 import SharedModal from "@/components/bakaui/components/Modal";
-import { PropertyPool, PropertyType, PropertyValueScope } from "@/sdk/constants";
+import { type EnhancerId, PropertyPool, PropertyType, PropertyValueScope } from "@/sdk/constants";
+import { ProviderSlotKind, usePluginsStore } from "@/stores/plugins";
 
 const mocks = vi.hoisted(() => ({
   portal: vi.fn(),
@@ -79,6 +80,7 @@ let host: HTMLDivElement;
 const Manual = PropertyValueScope.Manual;
 const Sync = PropertyValueScope.Synchronization;
 const unknownScope = 9999 as PropertyValueScope;
+const initialPluginState = usePluginsStore.getState();
 
 function property(id: number, name: string, type = PropertyType.SingleLineText) {
   return { id, name, type, pool: PropertyPool.Custom } as IProperty;
@@ -149,11 +151,72 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount());
+  usePluginsStore.setState(initialPluginState, true);
   host.remove();
   vi.unstubAllGlobals();
 });
 
 describe("linked profile properties", () => {
+  it("offers registered sources while keeping hidden sources in their saved positions", async () => {
+    const submit = vi.fn();
+    const custom = 10050 as PropertyValueScope;
+    const external = 10051 as PropertyValueScope;
+    const enhancerId = 10052 as EnhancerId;
+    const source = (slotId: PropertyValueScope, name: string) => ({
+      kind: ProviderSlotKind.PropertyValueScope,
+      slotId,
+      displayName: name,
+      effectiveDisplayName: name,
+      isBuiltin: slotId === Manual || slotId === Sync,
+      isLegacySlot: slotId === Manual || slotId === Sync,
+      isActive: true,
+      isUnboundLegacy: false,
+      isEnabled: slotId !== Sync,
+      isUserCustom: slotId === custom,
+    });
+
+    usePluginsStore
+      .getState()
+      .setValueScopes([
+        source(Manual, "Manual"),
+        source(Sync, "Sync"),
+        source(custom, "Corrections"),
+        source(external, "External catalog"),
+      ]);
+    await render(
+      <PropertyPoolModal
+        {...props(submit, {
+          properties: [
+            {
+              ...initial.properties![0],
+              scopePriority: [Sync, Manual, 10049 as PropertyValueScope],
+            },
+          ],
+        })}
+        enhancerDescriptors={[
+          { id: enhancerId, name: "Catalog", propertyValueScope: external, targets: [], tags: [] },
+        ]}
+        enhancerOptions={[
+          {
+            enhancerId,
+            targetOptions: [{ target: 1, propertyPool: PropertyPool.Custom, propertyId: 1 }],
+          },
+        ]}
+      />,
+    );
+    await click(button("resourceProfile.scopePriority.edit"));
+    expect(document.body).not.toHaveTextContent("PropertyValueScope.Synchronization");
+    await click(button("Corrections"));
+    await click(button("External catalog"));
+    await click(labelledButton("resourceProfile.scopePriority.moveDown"));
+    await click(button("common.action.save"));
+    expect(submit).toHaveBeenCalledWith({
+      properties: [
+        { pool: PropertyPool.Custom, id: 1, scopePriority: [Sync, custom, Manual, external] },
+      ],
+    });
+  });
+
   it("retains existing scope priorities and missing references when selecting more properties", async () => {
     const submit = vi.fn();
 

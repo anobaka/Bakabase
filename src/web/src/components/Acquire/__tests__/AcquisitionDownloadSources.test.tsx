@@ -1,3 +1,5 @@
+import {withSiteFixtures} from "@/__tests__/siteFixtures";
+import {ThirdPartyId as Site} from "@/sdk/constants";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HeroUIProvider } from "@heroui/react";
@@ -13,6 +15,8 @@ import { ThirdPartyId } from "@/sdk/constants";
 import en from "@/locales/en/pages/acquisition.json";
 import enums from "@/locales/en/enums.json";
 import enAcquire from "@/locales/en/components/acquire.json";
+
+withSiteFixtures(Site.ExHentai);
 
 const { copy } = vi.hoisted(() => ({ copy: vi.fn() }));
 const i18n = createInstance();

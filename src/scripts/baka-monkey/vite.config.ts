@@ -4,10 +4,9 @@ import { defineConfig } from 'vite';
 import monkey from 'vite-plugin-monkey';
 import pkg from './package.json';
 
-const prodMatch = [
-  'https://exhentai.org/*',
-  'https://www.north-plus.net/*',
-];
+// Omitting @match can make a userscript run on every website. The Service
+// swaps this reserved, inert origin for active plugins' match patterns.
+const prodMatch = ['https://bakabase.invalid/*'];
 
 export default defineConfig(({ command }) => {
   const isDev = command === 'serve';

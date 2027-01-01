@@ -242,7 +242,7 @@ export default function AliasPage() {
   const busy = loading || changingPreferred;
 
   return (
-    <div className="bk-page flex max-w-6xl flex-col gap-5">
+    <div className="bk-page flex w-full min-w-0 flex-col gap-5">
       <header className="bk-page-header">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">

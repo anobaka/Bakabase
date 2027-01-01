@@ -99,7 +99,7 @@ const HealthScorePage = () => {
   };
 
   return (
-    <div className="bk-page flex max-w-[1600px] flex-col gap-4">
+    <div className="bk-page flex w-full min-w-0 flex-col gap-4">
       <PageHeader
         actions={
           <>
@@ -139,7 +139,7 @@ const HealthScorePage = () => {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-[repeat(auto-fill,minmax(min(100%,34rem),1fr))]">
           {profiles.map((p) => (
             <ProfileCard
               key={p.id}

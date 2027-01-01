@@ -50,7 +50,7 @@ public sealed record CloudProviderView(string ProviderId, bool Available, string
 [Route("~/cloud-downloads")]
 public sealed class CloudDownloadsController(BakabaseDbContext db, IEnumerable<ICloudDownloadProvider> providers,
     IWorkflowDefinitionService workflows, IUserStoragePolicy storage, PostParserTaskExecutionGate postGate,
-    PostParserWorkflowService<BakabaseDbContext> postWorkflow) : ControllerBase
+    PostParserWorkflowService<BakabaseDbContext> postWorkflow, Components.DownloadIntents.DownloadSourceResolver? resolver = null) : ControllerBase
 {
     [HttpGet("providers")]
     [RemoteAccessible]
@@ -71,7 +71,7 @@ public sealed class CloudDownloadsController(BakabaseDbContext db, IEnumerable<I
     [SwaggerOperation(OperationId = "StartCloudDownload")]
     public Task<SingletonResponse<WorkflowRunViewModel>> Start([FromQuery] string outputDirectory, [FromBody] CloudDownloadStartInput input, CancellationToken ct) => Change(async () =>
     {
-        var sources = input.Sources.Select((s, index) => Normalize(s with {Id = CloudOperationService.Key(index.ToString(), s.Url, s.AccessCode ?? "")})).ToList();
+        var sources = input.Sources.Select((s, index) => Normalize(s with {Id = CloudOperationService.Key(index.ToString(), s.Url, s.AccessCode ?? "")}, resolver)).ToList();
         var workset = CloudWorkflow.FromSources(sources, input.Title, Guid.NewGuid().ToString("N"), outputDirectory);
         return await Start(workset, input.AccountId, input.WorkflowDefinitionId, ct);
     });
@@ -95,10 +95,10 @@ public sealed class CloudDownloadsController(BakabaseDbContext db, IEnumerable<I
                 throw new ArgumentException("Select download sources from the current result.");
             var parsed = new Bakabase.Modules.PostParser.Models.Domain.PostDownloadInfo
                 {Title = task.Title, Resources = input.ResourceIndices.Distinct().Select(i => resources[i]).ToList()};
-            var workset = CloudWorkflow.Prepare(parsed, "post:" + task.Id + ":" + task.Revision + ":" + Guid.NewGuid().ToString("N"), outputDirectory)
+            var workset = CloudWorkflow.Prepare(parsed, "post:" + task.Id + ":" + task.Revision + ":" + Guid.NewGuid().ToString("N"), outputDirectory, resolver)
                 with {PostTaskId = task.Id, PostRevision = task.Revision,
                     SourceRefs = [new("postParser", "task", task.Id.ToString(), task.Revision.ToString())]};
-            foreach (var target in workset.Targets) foreach (var source in target.Sources) Normalize(source);
+            foreach (var target in workset.Targets) foreach (var source in target.Sources) Normalize(source, resolver);
             return await Start(workset, input.AccountId, input.WorkflowDefinitionId, ct);
         }
         finally {postGate.Semaphore.Release();}
@@ -108,7 +108,7 @@ public sealed class CloudDownloadsController(BakabaseDbContext db, IEnumerable<I
         new Bakabase.Service.Components.DownloadIntents.DownloadIntentStarter(db, workflows, storage, HttpContext.RequestServices)
         .StartFilesAsync(item, accountId, definitionId, ct);
 
-    internal static CloudSource Normalize(CloudSource source)
+    internal static CloudSource Normalize(CloudSource source, Components.DownloadIntents.DownloadSourceResolver? resolver = null)
     {
         return Components.DownloadIntents.DownloadSourceResolver.Normalize(new()
         {
@@ -116,7 +116,7 @@ public sealed class CloudDownloadsController(BakabaseDbContext db, IEnumerable<I
             MethodId = source.MethodId, AccountId = source.AccountId, AccessCode = source.AccessCode,
             ArchivePassword = source.ArchivePassword, ExtractionPlanJson = source.ExtractionPlanJson,
             GroupId = source.GroupId, Version = source.Version
-        });
+        }, resolver);
     }
 
     private static async Task<SingletonResponse<WorkflowRunViewModel>> Change(Func<Task<WorkflowRunViewModel>> action)

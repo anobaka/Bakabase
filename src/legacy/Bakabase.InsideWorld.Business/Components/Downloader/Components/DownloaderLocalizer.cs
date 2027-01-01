@@ -36,21 +36,21 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components
 
         public string GetNamingFieldName<TEnum>(TEnum namingFieldValue)
         {
-            var key = $"{typeof(TEnum).Name}.{namingFieldValue}";
+            var key = $"{(namingFieldValue?.GetType().Name ?? typeof(TEnum).Name)}.{namingFieldValue}";
             var result = localizer[key];
             return result.ResourceNotFound ? namingFieldValue?.ToString() ?? string.Empty : result.Value;
         }
 
         public string? GetNamingFieldDescription<TEnum>(TEnum namingFieldValue)
         {
-            var key = $"{typeof(TEnum).Name}.{namingFieldValue}.Description";
+            var key = $"{(namingFieldValue?.GetType().Name ?? typeof(TEnum).Name)}.{namingFieldValue}.Description";
             var result = localizer[key];
             return result.ResourceNotFound ? null : result.Value;
         }
 
         public string? GetNamingFieldExample<TEnum>(TEnum namingFieldValue)
         {
-            var key = $"{typeof(TEnum).Name}.{namingFieldValue}.Example";
+            var key = $"{(namingFieldValue?.GetType().Name ?? typeof(TEnum).Name)}.{namingFieldValue}.Example";
             var result = localizer[key];
             return result.ResourceNotFound ? null : result.Value;
         }

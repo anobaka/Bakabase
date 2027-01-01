@@ -1,6 +1,4 @@
-import "@/pages/toolPages.css";
-import WorkflowIntegrationHint from "@/components/Workflow/WorkflowIntegrationHint";
-("use client");
+"use client";
 
 import type { components } from "@/sdk/BApi2";
 
@@ -13,6 +11,9 @@ import {
   ReloadOutlined,
 } from "@ant-design/icons";
 
+import "@/pages/toolPages.css";
+import WorkflowIntegrationHint from "@/components/Workflow/WorkflowIntegrationHint";
+import { subscriptionLabel, useContributions } from "@/components/PluginHost/contributions";
 import SubscriptionEditor from "@/components/Subscription/SubscriptionEditor";
 import { getProviderUI } from "@/components/Subscription/Providers";
 import ThirdPartyLabel from "@/components/ThirdPartyLabel";
@@ -38,8 +39,9 @@ function formatTime(iso?: string | null): string | null {
 }
 
 const SubscriptionPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { createPortal } = useBakabaseContext();
+  const plugins = useContributions();
 
   const [subscriptions, setSubscriptions] = useState<SubscriptionVm[]>([]);
   const [providers, setProviders] = useState<ProviderVm[]>([]);
@@ -194,9 +196,10 @@ const SubscriptionPage: React.FC = () => {
                     )}
                     <span className="font-medium truncate">{sub.displayName}</span>
                     <Chip color="default" size="sm" variant="flat">
-                      {t<string>(`subscription.provider.${sub.kind}.subKindLabel`, {
-                        defaultValue: providerVm?.displayName ?? sub.kind,
-                      })}
+                      {subscriptionLabel(sub.kind, i18n?.language, plugins) ??
+                        t<string>(`subscription.provider.${sub.kind}.subKindLabel`, {
+                          defaultValue: providerVm?.displayName ?? sub.kind,
+                        })}
                     </Chip>
                   </div>
                   {SummaryComponent && targetObj && <SummaryComponent target={targetObj} />}
@@ -225,6 +228,7 @@ const SubscriptionPage: React.FC = () => {
                     iconOnly
                     aria-label={t<string>("subscription.action.runNow.tooltip")}
                     intent="ghost"
+                    isDisabled={!providerVm}
                     isLoading={running[sub.id]}
                     size="sm"
                     title={t<string>("subscription.action.runNow.tooltip")}
@@ -236,6 +240,7 @@ const SubscriptionPage: React.FC = () => {
                     iconOnly
                     aria-label={t<string>("subscription.action.edit")}
                     intent="ghost"
+                    isDisabled={!providerUi || !providerVm}
                     size="sm"
                     onPress={() => handleEdit(sub)}
                   >

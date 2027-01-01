@@ -38,8 +38,8 @@ export default function AcquisitionCreationOrigin({
         const available = origin.sourceState === "available";
         const label = id
           ? t("acquisition.origin.postTask", { id })
-          : origin.kind === "nameSearch" && origin.builderId === "exhentai.search"
-            ? t("acquisition.plan.builder.exhentai.name")
+          : origin.kind === "nameSearch" && origin.builderId?.endsWith(".search")
+            ? t(`acquisition.plan.builder.${origin.builderId.slice(0, -7)}.name`, {defaultValue: t("acquisition.origin.kind.nameSearch")})
             : t(`acquisition.origin.kind.${origin.kind}`, {
                 defaultValue: t("acquisition.origin.kind.unknown"),
               });

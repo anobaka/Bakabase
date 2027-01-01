@@ -37,6 +37,7 @@ public sealed class DownloadIntentService(DownloadMethodRegistry registry, Downl
     IResourceService resources, IAcquisitionLeadService leads, IAcquisitionService acquisitions,
     IWorkflowDefinitionService workflows, IWorkflowActivityRegistry? activities = null, SourceAvailabilityService? availability = null)
 {
+    internal DownloadSourceResolver SourceResolver => registry.Resolver;
     public const string AcquisitionRecipeName = "Acquire supported sources (v1)";
     private static readonly SemaphoreSlim RecipeGate = new(1, 1);
     private static readonly JsonSerializerOptions Json = JsonSerializerOptions.Web;
@@ -107,7 +108,7 @@ public sealed class DownloadIntentService(DownloadMethodRegistry registry, Downl
             {
                 // Saving a portable lead does not require a working network or an installed adapter.
                 var source = input.Mode == "lead"
-                    ? DownloadMethodRegistry.Normalize(candidate with {ProviderId = candidate.Kind == "remote" ? candidate.ProviderId : null, MethodId = null})
+                    ? DownloadSourceResolver.Normalize(candidate with {ProviderId = candidate.Kind == "remote" ? candidate.ProviderId : null, MethodId = null}, SourceResolver)
                     : await registry.ResolveAsync(candidate, ct);
                 if (input.Mode != "files" && source.Kind == "remote")
                 {
@@ -117,7 +118,7 @@ public sealed class DownloadIntentService(DownloadMethodRegistry registry, Downl
                     continue;
                 }
                 var available = await registry.DescribeAllAsync(source, input.AccountId, ct);
-                var selectedDescriptor = DownloadMethodCatalog.Select(source);
+                var selectedDescriptor = SourceResolver.Select(source);
                 var selectedMethodId = selectedDescriptor?.Id ?? "manual";
                 var method = available.Single(m => m.Id == selectedMethodId);
                 if (method.Ready && input.Mode != "lead") source = await registry.BindAccountAsync(source, input.AccountId, ct);

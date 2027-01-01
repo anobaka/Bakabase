@@ -153,7 +153,7 @@ export default function SteamAppsPage() {
   };
 
   return (
-    <div className="bk-page flex max-w-[1600px] flex-col gap-4">
+    <div className="bk-page flex w-full min-w-0 flex-col gap-4">
       <header className="bk-page-header">
         <div className="bk-page-identity">
           <h1 className="bk-page-heading">

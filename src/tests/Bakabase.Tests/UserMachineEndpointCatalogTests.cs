@@ -63,10 +63,27 @@ public class UserMachineEndpointCatalogTests
         "POST /tool/cookie-capture",
     ];
 
+    internal static readonly System.Collections.Immutable.ImmutableArray<UserMachineEndpointCatalog.Entry>
+        WithSiteControllers = UserMachineEndpointCatalog.WithIntegrations(
+        [
+            typeof(Bakabase.Service.Controllers.DLsiteWorkController).Assembly,
+            typeof(Bakabase.Service.Controllers.ExHentaiGalleryController).Assembly,
+            typeof(Bakabase.Service.Controllers.BiliBiliController).Assembly,
+            typeof(Bakabase.Service.Controllers.AvController).Assembly
+        ]);
+
+    [TestMethod]
+    public void Core_only_does_not_own_the_package_launch_endpoint()
+    {
+        const string key = "POST /dlsite-work/{workId}/launch";
+        Assert.IsFalse(UserMachineEndpointCatalog.Keys.Contains(key));
+        Assert.AreEqual(1, WithSiteControllers.Count(e => e.Key == key));
+    }
+
     [TestMethod]
     public void Catalog_matches_the_golden_set()
     {
-        var actual = UserMachineEndpointCatalog.Entries.Select(e => e.Key).ToArray();
+        var actual = WithSiteControllers.Select(e => e.Key).ToArray();
 
         var missing = Expected.Except(actual, StringComparer.OrdinalIgnoreCase).ToArray();
         var unexpected = actual.Except(Expected, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -83,7 +100,7 @@ public class UserMachineEndpointCatalogTests
     {
         // The reason is what a remote caller gets instead of the action running, so an
         // empty one leaves them staring at a refusal with no explanation.
-        var without = UserMachineEndpointCatalog.Entries
+        var without = WithSiteControllers
             .Where(e => string.IsNullOrWhiteSpace(e.Reason))
             .Select(e => e.Key)
             .ToArray();
@@ -95,7 +112,7 @@ public class UserMachineEndpointCatalogTests
     public void Keys_are_unique()
     {
         // A duplicate key means the forwarder's lookup would be ambiguous.
-        var duplicates = UserMachineEndpointCatalog.Entries
+        var duplicates = WithSiteControllers
             .GroupBy(e => e.Key, StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Count() > 1)
             .Select(g => g.Key)

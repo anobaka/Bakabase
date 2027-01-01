@@ -2605,237 +2605,6 @@ export const SteamMetadataFieldLabel: Record<SteamMetadataField, string> = {
   [SteamMetadataField.ReleaseDate]: 'ReleaseDate'
 };
 
-export enum ExHentaiMetadataField {
-  Name = 1,
-  RawName = 2,
-  Introduction = 3,
-  Rate = 4,
-  Category = 5,
-  CoverUrl = 6,
-  FileCount = 7,
-  PageCount = 8
-}
-
-export const exHentaiMetadataFields = [
-  { label: 'Name', value: ExHentaiMetadataField.Name },
-  { label: 'RawName', value: ExHentaiMetadataField.RawName },
-  { label: 'Introduction', value: ExHentaiMetadataField.Introduction },
-  { label: 'Rate', value: ExHentaiMetadataField.Rate },
-  { label: 'Category', value: ExHentaiMetadataField.Category },
-  { label: 'CoverUrl', value: ExHentaiMetadataField.CoverUrl },
-  { label: 'FileCount', value: ExHentaiMetadataField.FileCount },
-  { label: 'PageCount', value: ExHentaiMetadataField.PageCount }
-] as const;
-
-export const ExHentaiMetadataFieldLabel: Record<ExHentaiMetadataField, string> = {
-  [ExHentaiMetadataField.Name]: 'Name',
-  [ExHentaiMetadataField.RawName]: 'RawName',
-  [ExHentaiMetadataField.Introduction]: 'Introduction',
-  [ExHentaiMetadataField.Rate]: 'Rate',
-  [ExHentaiMetadataField.Category]: 'Category',
-  [ExHentaiMetadataField.CoverUrl]: 'CoverUrl',
-  [ExHentaiMetadataField.FileCount]: 'FileCount',
-  [ExHentaiMetadataField.PageCount]: 'PageCount'
-};
-
-export enum ExHentaiCategory {
-  Unknown = 0,
-  Misc = 1,
-  Doushijin = 2,
-  Manga = 4,
-  ArtistCG = 8,
-  GameCG = 16,
-  ImageSet = 32,
-  Cosplay = 64,
-  AsianPorn = 128,
-  NonH = 256,
-  Western = 512
-}
-
-export const exHentaiCategories = [
-  { label: 'Unknown', value: ExHentaiCategory.Unknown },
-  { label: 'Misc', value: ExHentaiCategory.Misc },
-  { label: 'Doushijin', value: ExHentaiCategory.Doushijin },
-  { label: 'Manga', value: ExHentaiCategory.Manga },
-  { label: 'ArtistCG', value: ExHentaiCategory.ArtistCG },
-  { label: 'GameCG', value: ExHentaiCategory.GameCG },
-  { label: 'ImageSet', value: ExHentaiCategory.ImageSet },
-  { label: 'Cosplay', value: ExHentaiCategory.Cosplay },
-  { label: 'AsianPorn', value: ExHentaiCategory.AsianPorn },
-  { label: 'NonH', value: ExHentaiCategory.NonH },
-  { label: 'Western', value: ExHentaiCategory.Western }
-] as const;
-
-export const ExHentaiCategoryLabel: Record<ExHentaiCategory, string> = {
-  [ExHentaiCategory.Unknown]: 'Unknown',
-  [ExHentaiCategory.Misc]: 'Misc',
-  [ExHentaiCategory.Doushijin]: 'Doushijin',
-  [ExHentaiCategory.Manga]: 'Manga',
-  [ExHentaiCategory.ArtistCG]: 'ArtistCG',
-  [ExHentaiCategory.GameCG]: 'GameCG',
-  [ExHentaiCategory.ImageSet]: 'ImageSet',
-  [ExHentaiCategory.Cosplay]: 'Cosplay',
-  [ExHentaiCategory.AsianPorn]: 'AsianPorn',
-  [ExHentaiCategory.NonH]: 'NonH',
-  [ExHentaiCategory.Western]: 'Western'
-};
-
-export enum ExHentaiConnectionStatus {
-  Ok = 1,
-  InvalidCookie = 2,
-  IpBanned = 3,
-  UnknownError = 4
-}
-
-export const exHentaiConnectionStatuses = [
-  { label: 'Ok', value: ExHentaiConnectionStatus.Ok },
-  { label: 'InvalidCookie', value: ExHentaiConnectionStatus.InvalidCookie },
-  { label: 'IpBanned', value: ExHentaiConnectionStatus.IpBanned },
-  { label: 'UnknownError', value: ExHentaiConnectionStatus.UnknownError }
-] as const;
-
-export const ExHentaiConnectionStatusLabel: Record<ExHentaiConnectionStatus, string> = {
-  [ExHentaiConnectionStatus.Ok]: 'Ok',
-  [ExHentaiConnectionStatus.InvalidCookie]: 'InvalidCookie',
-  [ExHentaiConnectionStatus.IpBanned]: 'IpBanned',
-  [ExHentaiConnectionStatus.UnknownError]: 'UnknownError'
-};
-
-export enum DLsiteMetadataField {
-  Name = 1,
-  Introduction = 2,
-  Rating = 3,
-  CoverUrls = 4
-}
-
-export const dLsiteMetadataFields = [
-  { label: 'Name', value: DLsiteMetadataField.Name },
-  { label: 'Introduction', value: DLsiteMetadataField.Introduction },
-  { label: 'Rating', value: DLsiteMetadataField.Rating },
-  { label: 'CoverUrls', value: DLsiteMetadataField.CoverUrls }
-] as const;
-
-export const DLsiteMetadataFieldLabel: Record<DLsiteMetadataField, string> = {
-  [DLsiteMetadataField.Name]: 'Name',
-  [DLsiteMetadataField.Introduction]: 'Introduction',
-  [DLsiteMetadataField.Rating]: 'Rating',
-  [DLsiteMetadataField.CoverUrls]: 'CoverUrls'
-};
-
-export enum BilibiliApiCodeClass {
-  Ok = 0,
-  RiskControl = 1,
-  ServiceBusy = 2,
-  NotLoggedIn = 3,
-  ContentState = 4,
-  Unknown = 5
-}
-
-export const bilibiliApiCodeClasses = [
-  { label: 'Ok', value: BilibiliApiCodeClass.Ok },
-  { label: 'RiskControl', value: BilibiliApiCodeClass.RiskControl },
-  { label: 'ServiceBusy', value: BilibiliApiCodeClass.ServiceBusy },
-  { label: 'NotLoggedIn', value: BilibiliApiCodeClass.NotLoggedIn },
-  { label: 'ContentState', value: BilibiliApiCodeClass.ContentState },
-  { label: 'Unknown', value: BilibiliApiCodeClass.Unknown }
-] as const;
-
-export const BilibiliApiCodeClassLabel: Record<BilibiliApiCodeClass, string> = {
-  [BilibiliApiCodeClass.Ok]: 'Ok',
-  [BilibiliApiCodeClass.RiskControl]: 'RiskControl',
-  [BilibiliApiCodeClass.ServiceBusy]: 'ServiceBusy',
-  [BilibiliApiCodeClass.NotLoggedIn]: 'NotLoggedIn',
-  [BilibiliApiCodeClass.ContentState]: 'ContentState',
-  [BilibiliApiCodeClass.Unknown]: 'Unknown'
-};
-
-export enum BilibiliViewOutcomeKind {
-  Proceed = 1,
-  FollowForward = 2,
-  CheckExistence = 3,
-  PageListFallback = 4,
-  Skip = 5
-}
-
-export const bilibiliViewOutcomeKinds = [
-  { label: 'Proceed', value: BilibiliViewOutcomeKind.Proceed },
-  { label: 'FollowForward', value: BilibiliViewOutcomeKind.FollowForward },
-  { label: 'CheckExistence', value: BilibiliViewOutcomeKind.CheckExistence },
-  { label: 'PageListFallback', value: BilibiliViewOutcomeKind.PageListFallback },
-  { label: 'Skip', value: BilibiliViewOutcomeKind.Skip }
-] as const;
-
-export const BilibiliViewOutcomeKindLabel: Record<BilibiliViewOutcomeKind, string> = {
-  [BilibiliViewOutcomeKind.Proceed]: 'Proceed',
-  [BilibiliViewOutcomeKind.FollowForward]: 'FollowForward',
-  [BilibiliViewOutcomeKind.CheckExistence]: 'CheckExistence',
-  [BilibiliViewOutcomeKind.PageListFallback]: 'PageListFallback',
-  [BilibiliViewOutcomeKind.Skip]: 'Skip'
-};
-
-export enum BilibiliTemporaryFailureKind {
-  RiskControl = 1,
-  ServiceBusy = 2,
-  CdnUnavailable = 3
-}
-
-export const bilibiliTemporaryFailureKinds = [
-  { label: 'RiskControl', value: BilibiliTemporaryFailureKind.RiskControl },
-  { label: 'ServiceBusy', value: BilibiliTemporaryFailureKind.ServiceBusy },
-  { label: 'CdnUnavailable', value: BilibiliTemporaryFailureKind.CdnUnavailable }
-] as const;
-
-export const BilibiliTemporaryFailureKindLabel: Record<BilibiliTemporaryFailureKind, string> = {
-  [BilibiliTemporaryFailureKind.RiskControl]: 'RiskControl',
-  [BilibiliTemporaryFailureKind.ServiceBusy]: 'ServiceBusy',
-  [BilibiliTemporaryFailureKind.CdnUnavailable]: 'CdnUnavailable'
-};
-
-export enum BilibiliFavoriteItemKind {
-  Video = 1,
-  OgvEpisode = 2,
-  Audio = 3,
-  UgcSeason = 4,
-  Unknown = 5
-}
-
-export const bilibiliFavoriteItemKinds = [
-  { label: 'Video', value: BilibiliFavoriteItemKind.Video },
-  { label: 'OgvEpisode', value: BilibiliFavoriteItemKind.OgvEpisode },
-  { label: 'Audio', value: BilibiliFavoriteItemKind.Audio },
-  { label: 'UgcSeason', value: BilibiliFavoriteItemKind.UgcSeason },
-  { label: 'Unknown', value: BilibiliFavoriteItemKind.Unknown }
-] as const;
-
-export const BilibiliFavoriteItemKindLabel: Record<BilibiliFavoriteItemKind, string> = {
-  [BilibiliFavoriteItemKind.Video]: 'Video',
-  [BilibiliFavoriteItemKind.OgvEpisode]: 'OgvEpisode',
-  [BilibiliFavoriteItemKind.Audio]: 'Audio',
-  [BilibiliFavoriteItemKind.UgcSeason]: 'UgcSeason',
-  [BilibiliFavoriteItemKind.Unknown]: 'Unknown'
-};
-
-export enum BilibiliPlayUrlOutcomeKind {
-  Dash = 1,
-  Durl = 2,
-  Skip = 3,
-  NoStreams = 4
-}
-
-export const bilibiliPlayUrlOutcomeKinds = [
-  { label: 'Dash', value: BilibiliPlayUrlOutcomeKind.Dash },
-  { label: 'Durl', value: BilibiliPlayUrlOutcomeKind.Durl },
-  { label: 'Skip', value: BilibiliPlayUrlOutcomeKind.Skip },
-  { label: 'NoStreams', value: BilibiliPlayUrlOutcomeKind.NoStreams }
-] as const;
-
-export const BilibiliPlayUrlOutcomeKindLabel: Record<BilibiliPlayUrlOutcomeKind, string> = {
-  [BilibiliPlayUrlOutcomeKind.Dash]: 'Dash',
-  [BilibiliPlayUrlOutcomeKind.Durl]: 'Durl',
-  [BilibiliPlayUrlOutcomeKind.Skip]: 'Skip',
-  [BilibiliPlayUrlOutcomeKind.NoStreams]: 'NoStreams'
-};
-
 export enum BilibiliSkipReason {
   InvalidItem = 1,
   UnsupportedOgvEpisode = 2,
@@ -2900,72 +2669,6 @@ export const BilibiliSkipReasonLabel: Record<BilibiliSkipReason, string> = {
   [BilibiliSkipReason.PgcEpisodeNotSupported]: 'PgcEpisodeNotSupported',
   [BilibiliSkipReason.MergeFailed]: 'MergeFailed',
   [BilibiliSkipReason.CdnUnavailable]: 'CdnUnavailable'
-};
-
-export enum BilibiliAudioKind {
-  None = 0,
-  Aac = 1,
-  Flac = 2,
-  DolbyEac3 = 3
-}
-
-export const bilibiliAudioKinds = [
-  { label: 'None', value: BilibiliAudioKind.None },
-  { label: 'Aac', value: BilibiliAudioKind.Aac },
-  { label: 'Flac', value: BilibiliAudioKind.Flac },
-  { label: 'DolbyEac3', value: BilibiliAudioKind.DolbyEac3 }
-] as const;
-
-export const BilibiliAudioKindLabel: Record<BilibiliAudioKind, string> = {
-  [BilibiliAudioKind.None]: 'None',
-  [BilibiliAudioKind.Aac]: 'Aac',
-  [BilibiliAudioKind.Flac]: 'Flac',
-  [BilibiliAudioKind.DolbyEac3]: 'DolbyEac3'
-};
-
-export enum BilibiliPageStatus {
-  Downloaded = 1,
-  AlreadyExists = 2,
-  Skipped = 3
-}
-
-export const bilibiliPageStatuses = [
-  { label: 'Downloaded', value: BilibiliPageStatus.Downloaded },
-  { label: 'AlreadyExists', value: BilibiliPageStatus.AlreadyExists },
-  { label: 'Skipped', value: BilibiliPageStatus.Skipped }
-] as const;
-
-export const BilibiliPageStatusLabel: Record<BilibiliPageStatus, string> = {
-  [BilibiliPageStatus.Downloaded]: 'Downloaded',
-  [BilibiliPageStatus.AlreadyExists]: 'AlreadyExists',
-  [BilibiliPageStatus.Skipped]: 'Skipped'
-};
-
-export enum BangumiSubjectType {
-  All = 0,
-  Anime = 1,
-  Book = 2,
-  Music = 3,
-  Game = 4,
-  Real = 5
-}
-
-export const bangumiSubjectTypes = [
-  { label: 'All', value: BangumiSubjectType.All },
-  { label: 'Anime', value: BangumiSubjectType.Anime },
-  { label: 'Book', value: BangumiSubjectType.Book },
-  { label: 'Music', value: BangumiSubjectType.Music },
-  { label: 'Game', value: BangumiSubjectType.Game },
-  { label: 'Real', value: BangumiSubjectType.Real }
-] as const;
-
-export const BangumiSubjectTypeLabel: Record<BangumiSubjectType, string> = {
-  [BangumiSubjectType.All]: 'All',
-  [BangumiSubjectType.Anime]: 'Anime',
-  [BangumiSubjectType.Book]: 'Book',
-  [BangumiSubjectType.Music]: 'Music',
-  [BangumiSubjectType.Game]: 'Game',
-  [BangumiSubjectType.Real]: 'Real'
 };
 
 export enum ThirdPartyRequestResultType {
@@ -7922,28 +7625,6 @@ export const ExtensionMediaTypes: Record<string, MediaType> = {
   ".wmv": MediaType.Video
 };
 
-export const AvSourceIds: readonly string[] = [
-  "airav",
-  "avsex",
-  "avsox",
-  "cnmdb",
-  "dahlia",
-  "dmm",
-  "fc2",
-  "fc2hub",
-  "faleno",
-  "fantastica",
-  "freejavbt",
-  "getchudl",
-  "iqqtv",
-  "jav321",
-  "javbus",
-  "javday",
-  "javdb",
-  "javlibrary",
-  "lulubar",
-  "mmtv"
-] as const;
 
 export interface ProxyTestSite { id: string; name: string; url: string }
 
@@ -7956,8 +7637,7 @@ export const ProxyTestSites: readonly ProxyTestSite[] = [
   { id: "instagram", name: "Instagram", url: "https://www.instagram.com" },
   { id: "openai", name: "OpenAI", url: "https://api.openai.com" },
   { id: "claude", name: "Claude", url: "https://api.anthropic.com" },
-  { id: "github", name: "GitHub", url: "https://api.github.com" },
-  { id: "exhentai", name: "ExHentai", url: "https://exhentai.org" }
+  { id: "github", name: "GitHub", url: "https://api.github.com" }
 ] as const;
 
 export const DefaultProxyTestSiteIds: readonly string[] = ["google", "youtube", "github"] as const;
@@ -7986,7 +7666,7 @@ export interface CloudDownloadSource { providerId: string; thirdPartyId: ThirdPa
 export const CloudDownloadSources: readonly CloudDownloadSource[] = [{"providerId":"baidu","thirdPartyId":14,"supportsRemote":true,"methods":[{"id":"baidu.pcs","displayName":"BaiduPCS-Go","engineId":null,"accountProvider":"baidu","sourceKinds":["share","remote"],"dependencyIds":["baidu-pcs-go-component-service"],"scope":null}],"dependencyIds":["baidu-pcs-go-component-service"]},{"providerId":"googleDrive","thirdPartyId":15,"supportsRemote":false,"methods":[{"id":"googleDrive.gdown","displayName":"gdown","engineId":null,"accountProvider":null,"sourceKinds":["share"],"dependencyIds":["gdown-component-service"],"scope":null}],"dependencyIds":["gdown-component-service"]},{"providerId":"gofile","thirdPartyId":16,"supportsRemote":false,"methods":[{"id":"gofile.galleryDl","displayName":"gallery-dl","engineId":null,"accountProvider":null,"sourceKinds":["share"],"dependencyIds":["gallery-dl-component-service"],"scope":null}],"dependencyIds":["gallery-dl-component-service"]},{"providerId":"pikpak","thirdPartyId":17,"supportsRemote":true,"methods":[{"id":"pikpak.share","displayName":"PikPak CLI","engineId":"pikpak-cli","accountProvider":"pikpakCli","sourceKinds":["share"],"dependencyIds":["pikpak-cli-component-service"],"scope":"publicShare"},{"id":"pikpak.rclone","displayName":"rclone","engineId":"rclone","accountProvider":"pikpak","sourceKinds":["remote"],"dependencyIds":["rclone-component-service"],"scope":"accountRemote"}],"dependencyIds":["pikpak-cli-component-service","rclone-component-service"]},{"providerId":"oneDrive","thirdPartyId":18,"supportsRemote":true,"methods":[{"id":"oneDrive.sharePoint","displayName":"SharePoint public share","engineId":null,"accountProvider":null,"sourceKinds":["share"],"dependencyIds":[],"scope":null},{"id":"oneDrive.rclone","displayName":"rclone","engineId":"rclone","accountProvider":"oneDrive","sourceKinds":["remote"],"dependencyIds":["rclone-component-service"],"scope":"accountRemote"}],"dependencyIds":["rclone-component-service"]},{"providerId":"pixeldrain","thirdPartyId":19,"supportsRemote":true,"methods":[{"id":"pixeldrain.galleryDl","displayName":"gallery-dl","engineId":"gallery-dl","accountProvider":null,"sourceKinds":["share"],"dependencyIds":["gallery-dl-component-service"],"scope":"publicShare"},{"id":"pixeldrain.rclone","displayName":"rclone","engineId":"rclone","accountProvider":null,"sourceKinds":["share"],"dependencyIds":["rclone-component-service"],"scope":"publicDirectory"},{"id":"pixeldrain.rcloneRemote","displayName":"rclone","engineId":"rclone","accountProvider":"pixeldrain","sourceKinds":["remote"],"dependencyIds":["rclone-component-service"],"scope":"accountRemote"}],"dependencyIds":["gallery-dl-component-service","rclone-component-service"]},{"providerId":"mega","thirdPartyId":20,"supportsRemote":false,"methods":[{"id":"mega.megacmd","displayName":"MEGAcmd","engineId":"megacmd","accountProvider":null,"sourceKinds":["share"],"dependencyIds":["megacmd-component-service"],"scope":"publicShare"}],"dependencyIds":["megacmd-component-service"]},{"providerId":"terabox","thirdPartyId":21,"supportsRemote":false,"methods":[{"id":"terabox.cli","displayName":"TeraBox CLI","engineId":"terabox-cli","accountProvider":"terabox","sourceKinds":["share"],"dependencyIds":["terabox-cli-component-service"],"scope":"publicShare"}],"dependencyIds":["terabox-cli-component-service"]}] as const;
 export interface DownloadMethodAvailabilityInfo { methodId: string; providerId: string; status: string; reasonCode: string; descriptionKey: string }
 export const DownloadMethodAvailability: readonly DownloadMethodAvailabilityInfo[] = [{"methodId":"terabox.cli","providerId":"terabox","status":"developing","reasonCode":"DOWNLOAD_METHOD_UNAVAILABLE","descriptionKey":"cloudDownload.teraboxIntegrationUnavailable"}] as const;
-export const DownloadSourceProviderIds = ["baidu","googleDrive","gofile","pixeldrain","pikpak","terabox","mega","oneDrive","http","magnet","torrent","exHentai"] as const;
+export const DownloadSourceProviderIds = ["baidu","googleDrive","gofile","pixeldrain","pikpak","terabox","mega","oneDrive","http","magnet","torrent"] as const;
 
 export const DataSyncKinds: readonly string[] = ["extensionGroup", "customProperty"] as const;
 export const DataSyncContractVersion = 1;

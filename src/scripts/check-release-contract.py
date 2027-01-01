@@ -26,6 +26,42 @@ PRODUCTS = {
 RETIRED_CLIENT = {"assembly": "Bakabase.Client",
                   "feed": "https://cdn-public.anobaka.com/app/bakabase-client/releases/"}
 
+# External third-party site plugins live outside Bakabase.sln under top-level plugins/ and ship
+# exclusively as standalone .bkp packages; Core hosts and neutral plugin layers must never link them.
+FORBIDDEN_EXTERNAL_PLUGINS = ("Bakabase.Plugins.ThirdParty", "Bakabase.Plugins.External", "Bakabase.Integrations.")
+# Historical enum names and persisted database entities remain readable. Detect
+# executable site implementations even when someone compiles them into a host DLL.
+SITE_IMPLEMENTATION = re.compile(
+    rb"(?<![A-Za-z0-9_])(?:ExHentai|DLsite|Bilibili|BiliBili|Bangumi|Pixiv|Vndb|SoulPlus|"
+    rb"Cien|Fanbox|Patreon|Fantia|Av|Javbus|Javdb|Javlibrary|Avsex|Avsox|Airav)"
+    rb"(?:Client|Controller|Enhancer|CookieCaptureFlow|CookieValidator|(?:[A-Z][a-zA-Z]*)?Downloader(?:Helper)?|"
+    rb"[A-Za-z]+Provider|IdentityLookup|Connector|AcquisitionService|QueryToGalleryActivity|EnqueueDownloadActivity)"
+    rb"(?=\x00|[\s(:{<])")
+SITE_ENDPOINT = re.compile(
+    rb"https?://(?:[a-z0-9-]+\.)*(?:exhentai\.org|e-hentai\.org|dlsite\.com|pixiv\.net|fanbox\.cc|"
+    rb"bilibili\.com|bgm\.tv|bangumi\.tv|north-plus\.net|south-plus\.net|soul-plus\.net|fantia\.jp|patreon\.com|"
+    rb"ci-en\.(?:net|jp)|vndb\.org|javdb\.com|javbus\.com)(?=[/:?\s\x00\x22\x27]|$)", re.I)
+
+FORBIDDEN_NEUTRAL_PLUGIN_LITERAL_RE = re.compile(
+    r"(?i:\b(?:"
+    r"exhentai|e-hentai|dlsite|soulplus|soul-plus|south-plus|north-plus|"
+    r"javlibrary|javbus|javdb|dmm\.co|fantia|fanbox|ci-en|patreon|"
+    r"pixiv|vndb|bangumi|bgm\.tv|bilibili"
+    r")\b)|(?<![a-z])Cien(?![a-z])|(?<![A-Za-z])cien(?![A-Za-z])"
+)
+NEUTRAL_PLUGIN_PATHS = (
+    "src/abstractions/Bakabase.Plugin.Abstractions",
+    "src/modules/Bakabase.Modules.PluginHost",
+    "src/plugins",
+    "src/apps/Bakabase.Service/Controllers/PluginsController.cs",
+    "src/apps/Bakabase.Service/Controllers/PlatformHoldingsController.cs",
+    "src/web/src/components/PluginHost",
+    "src/web/src/pages/plugins",
+    "src/web/src/pages/platform-holdings",
+    "src/web/src/stores/plugins.ts",
+)
+NEUTRAL_SCANNED_SUFFIXES = {".cs", ".csproj", ".ts", ".tsx", ".json"}
+
 
 def require(condition, message):
     if not condition:
@@ -98,17 +134,78 @@ def check_sources(root):
     require("AppDataPathProfile.Client" not in (root / "src/apps/Bakabase.App/Program.cs").read_text(encoding="utf-8"),
             "The unified application must not select client AppData")
     projects, packages = project_graph(root / "src/apps/Bakabase.Service/Bakabase.Service.csproj")
-    require(not any(name.startswith(("Bakabase.Client", "Bakabase.Remoting", "Bakabase.Shell")) for name in projects),
-            "Service transitively references a desktop/client host or the relay")
+    require(not any(name.startswith(("Bakabase.Client", "Bakabase.Remoting", "Bakabase.Shell") + FORBIDDEN_EXTERNAL_PLUGINS)
+                    for name in projects),
+            "Service transitively references a desktop/client host, the relay or an external third-party plugin project")
     require(not any(name.startswith(("Avalonia", "Yarp")) for name in packages), "Service transitively references desktop/client packages")
     projects, packages = project_graph(root / "src/apps/Bakabase.Remoting/Bakabase.Remoting.csproj")
-    require(not any(name in ("Bakabase.Service", "Bakabase.Modules.Federation") or name.startswith(("Bakabase.Shell", "Bakabase.Client"))
+    require(not any(name in ("Bakabase.Service", "Bakabase.Modules.Federation")
+                    or name.startswith(("Bakabase.Shell", "Bakabase.Client") + FORBIDDEN_EXTERNAL_PLUGINS)
                     for name in projects),
-            "The relay references a server host, the federation module, the shell or a client product")
+            "The relay references a server host, the federation module, the shell, a client product or an external plugin")
     require(not any(name.startswith("Avalonia") for name in packages), "The relay references desktop UI packages")
     check_shell_graph(*project_graph(root / "src/apps/Bakabase.Shell/Bakabase.Shell.csproj"))
     check_unified_graph(project_graph(root / "src/apps/Bakabase.App/Bakabase.App.csproj")[0])
+    check_plugin_boundary(root)
     return {"sourceIdentityChecks": "passed", "products": PRODUCTS}
+
+
+def check_plugin_boundary(root):
+    sln_path = root / "src/Bakabase.sln"
+    if sln_path.is_file():
+        sln_text = sln_path.read_text(encoding="utf-8")
+        for forbidden in FORBIDDEN_EXTERNAL_PLUGINS:
+            require(forbidden not in sln_text, f"Bakabase.sln must not include external plugin project {forbidden}")
+
+    external_dir = root / "plugins"
+    if external_dir.is_dir():
+        for csproj in sorted(external_dir.rglob("*.csproj")):
+            tree = ET.parse(csproj)
+            for node in tree.iter("ProjectReference"):
+                include = node.attrib.get("Include", "").replace("\\", "/")
+                target_name = Path(include).stem
+                require(target_name == "Bakabase.Plugin.Abstractions",
+                        f"External plugin {csproj.name} references non-contract project {target_name}")
+                private_val = (node.findtext("Private") or "").strip().lower()
+                exclude_val = (node.findtext("ExcludeAssets") or "").strip().lower()
+                require(private_val == "false" and "runtime" in exclude_val,
+                        f"External plugin {csproj.name} must mark Bakabase.Plugin.Abstractions Private=false and ExcludeAssets=runtime")
+
+    runtime = external_dir / "runtime"
+    if runtime.is_dir():
+        adapters = ET.parse(runtime / "Integration.props").findall(".//ProjectReference")
+        require(len(adapters) == 1 and adapters[0].get("Private") == "false" and
+                adapters[0].get("Include", "").endswith("/Bakabase.Service.csproj"),
+                "Runtime adapters need exactly one compile-only host reference")
+        for project in runtime.glob("*/*.csproj"):
+            slug = project.parent.name
+            require(project.stem == f"Bakabase.Integrations.{slug}" and
+                    (external_dir / "Bakabase.Plugins.External" / slug / f"Bakabase.Plugins.External.{slug}.csproj").is_file(),
+                    f"Unpaired site adapter {project.name}")
+
+    for area in ("apps/Bakabase.Service", "apps/Bakabase.App", "plugins", "modules", "legacy", "abstractions"):
+        for source in (root / "src" / area).rglob("*.cs"):
+            if set(source.parts).intersection({"obj", "bin", "Migrations"}):
+                continue
+            for line in source.read_bytes().splitlines():
+                if line.lstrip().startswith(b"//"):
+                    continue
+                declared = re.search(rb"\b(?:class|record)\s+([A-Za-z0-9_]+)", line)
+                require(not declared or not SITE_IMPLEMENTATION.search(declared[1] + b" "),
+                        f"Site implementation in host source {source.relative_to(root)}")
+                require(not SITE_ENDPOINT.search(line), f"External site URL in host source {source.relative_to(root)}")
+
+    for rel in NEUTRAL_PLUGIN_PATHS:
+        target = root / rel
+        require(target.exists(), f"Expected neutral plugin architecture path is missing: {rel}")
+        files = [target] if target.is_file() else [
+            p for p in sorted(target.rglob("*"))
+            if p.is_file() and p.suffix in NEUTRAL_SCANNED_SUFFIXES and "bin" not in p.parts and "obj" not in p.parts
+        ]
+        for file_path in files:
+            match = FORBIDDEN_NEUTRAL_PLUGIN_LITERAL_RE.search(file_path.read_text(encoding="utf-8"))
+            require(match is None,
+                    f"Neutral plugin path {file_path.relative_to(root)} contains forbidden third-party symbol '{match.group(0) if match else ''}'")
 
 
 def check_shell_graph(projects, packages):
@@ -117,8 +214,8 @@ def check_shell_graph(projects, packages):
     the relay, or a client product layer — nor the relay's proxy."""
     hosts = sorted(name for name in projects
                    if name in ("Bakabase.Service", "Bakabase.Modules.Federation")
-                   or name.startswith(("Bakabase.Remoting", "Bakabase.Client")))
-    require(not hosts, f"The shell references a host or the relay {hosts}")
+                   or name.startswith(("Bakabase.Remoting", "Bakabase.Client") + FORBIDDEN_EXTERNAL_PLUGINS))
+    require(not hosts, f"The shell references a host, relay or external plugin {hosts}")
     require(not any(name.startswith("Yarp") for name in packages), "The shell references the relay's proxy")
 
 
@@ -128,6 +225,8 @@ def check_unified_graph(projects):
     require("Bakabase.Remoting" in projects, "The unified application no longer composes the relay")
     thin_client = sorted(name for name in projects if name.startswith("Bakabase.Client"))
     require(not thin_client, f"The unified application references thin-client projects {thin_client}")
+    external_plugins = sorted(name for name in projects if name.startswith(FORBIDDEN_EXTERNAL_PLUGINS))
+    require(not external_plugins, f"The unified application references external plugin projects {external_plugins}")
 
 
 def check_publish(directory, role, require_web=False, require_userscript=False):
@@ -144,11 +243,19 @@ def check_publish(directory, role, require_web=False, require_userscript=False):
     # The unified app ships the relay, and YARP only as the relay's own dependency: YARP in a
     # package without Bakabase.Remoting.dll came from somewhere it does not belong. Checked
     # before the required set so that case is reported as what it is.
-    forbidden = {"server": ("Bakabase.Client", "Bakabase.Remoting", "Bakabase.Shell", "Avalonia", "Yarp"),
-                 "unified": ("Bakabase.Client",) + (() if "Bakabase.Remoting.dll" in names else ("Yarp",))}[role]
+    forbidden = {"server": ("Bakabase.Client", "Bakabase.Remoting", "Bakabase.Shell", "Avalonia", "Yarp") + FORBIDDEN_EXTERNAL_PLUGINS,
+                 "unified": ("Bakabase.Client",) + FORBIDDEN_EXTERNAL_PLUGINS
+                            + (() if "Bakabase.Remoting.dll" in names else ("Yarp",))}[role]
     require(not any(name.startswith(forbidden) for name in names | dependencies),
             f"{role}: forbidden shipped dependency {sorted(name for name in names | dependencies if name.startswith(forbidden))}")
     require(required <= names, f"{role}: missing required assemblies {sorted(required - names)}")
+    require(not any(directory.rglob("*.bkp")), "An external package is bundled with the host")
+    for dll in directory.glob("Bakabase*.dll"):
+        data = dll.read_bytes()
+        match = SITE_IMPLEMENTATION.search(data)
+        require(match is None, f"{role}: site implementation in {dll.name}: {match[0].decode() if match else ''}")
+    for asset in (directory / "web").rglob("*.js"):
+        require(not SITE_ENDPOINT.search(asset.read_bytes()), f"External site URL in shipped frontend {asset.name}")
     if require_web:
         require((directory / "web/index.html").is_file(), "Unified/server release requires the actual local frontend")
         require(any((directory / "web").rglob("*.js")), "Frontend directory has no built JavaScript")
@@ -160,6 +267,9 @@ def check_publish(directory, role, require_web=False, require_userscript=False):
                 "Bundled userscript is missing valid UserScript metadata")
         require("cdn-public.anobaka.com" not in content,
                 "Bundled userscript must not point back to the public CDN")
+    for script in (directory / "scripts").glob("*.user.js"):
+        require(not SITE_ENDPOINT.search(script.read_bytes()),
+                f"Host userscript contains a packaged site: {script.name}")
     return {"role": role, "publish": str(directory), "assemblies": sorted(names),
             "dependencyCount": len(dependencies), "localFrontendChecked": require_web,
             "localUserscriptChecked": require_userscript, "passed": True}

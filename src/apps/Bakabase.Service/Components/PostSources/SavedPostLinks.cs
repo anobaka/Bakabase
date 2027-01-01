@@ -13,15 +13,15 @@ public sealed record SavedPostLink(string Url, string MethodId, int Floor, strin
 
 internal static class PostSourceUrl
 {
-    internal static string? MatchMethod(string? url, bool shareOnly = false)
+    internal static string? MatchMethod(string? url, bool shareOnly = false, DownloadSourceResolver? resolver = null)
     {
         if (string.IsNullOrWhiteSpace(url) || url.Length > 2048 || url.Any(char.IsWhiteSpace) ||
             !Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
         try
         {
             if (uri.Scheme != "magnet") PublicCloudHttp.EnsureSafeUri(uri);
-            var source = DownloadMethodRegistry.Normalize(new DownloadCandidate {Id = "post", Url = url});
-            var method = DownloadMethodCatalog.Select(source);
+            var source = DownloadSourceResolver.Normalize(new DownloadCandidate {Id = "post", Url = url}, resolver);
+            var method = resolver?.Select(source) ?? DownloadMethodCatalog.Select(source);
             if (method == null || method.Availability != null || method.ValidateSource?.Invoke(source) != null) return null;
             if (shareOnly && !CloudSourceClassifier.IsCompleteShare(source)) return null;
             return method.Id;
@@ -31,7 +31,7 @@ internal static class PostSourceUrl
 }
 
 /// <summary>Locally read a bounded set of supported share links for explicit user review.</summary>
-internal sealed partial class SavedPostLinks
+internal sealed partial class SavedPostLinks(DownloadSourceResolver? resolver = null)
 {
     private readonly Dictionary<string, SavedPostLink> _links = new(StringComparer.Ordinal);
     private int _nodesLeft = 32000;
@@ -81,7 +81,7 @@ internal sealed partial class SavedPostLinks
 
         void Add(string url, string? caption)
         {
-            if (PostSourceUrl.MatchMethod(url, shareOnly: true) is not { } method) return;
+            if (PostSourceUrl.MatchMethod(url, shareOnly: true, resolver) is not { } method) return;
             var normalized = new Uri(url).AbsoluteUri;
             _links.TryAdd(normalized, new(url, method, floor, PostDownloadResourceDeduplicator.ReadEmbeddedAccessCode(url), caption));
         }

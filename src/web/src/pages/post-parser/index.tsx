@@ -85,6 +85,8 @@ import {
 import { Button as ToolButton } from "@/components/bakaui-next/base";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
+import {presentation, useContributions} from "@/components/PluginHost/contributions";
+import {PluginCapabilityFlags} from "@/stores/plugins";
 import TampermonkeyInstallButton from "@/components/ThirdPartyConfig/base/TampermonkeyInstallButton";
 import WorkflowRunsDrawer from "@/components/Workflow/WorkflowRunsDrawer";
 import CloudDownloadModal from "@/components/CloudDownload/AsyncCloudDownloadModal";
@@ -93,10 +95,9 @@ import BApi from "@/sdk/BApi";
 import { openExternalUrl } from "@/utils/openExternalUrl";
 import {
   BTaskStatus,
-  PostParserSource,
   PostParseTarget,
   PostParseTargetLabel,
-  ThirdPartyId,
+  type ThirdPartyId,
   WorkflowRunStatus,
 } from "@/sdk/constants";
 import { useSoulPlusOptionsStore, useThirdPartyOptionsStore } from "@/stores/options";
@@ -143,6 +144,7 @@ const ActionGroup = ({ stage, children }: { stage: string; children: ReactNode }
 const PostParserPage = () => {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
+  const parserPlugins = useContributions().filter((plugin) => plugin.capabilities & PluginCapabilityFlags.PostParser);
   const automaticallyParsing = useThirdPartyOptionsStore(
     (state) => state.data.automaticallyParsingPosts,
   );
@@ -785,9 +787,7 @@ const PostParserPage = () => {
           <div className="min-w-0" role="cell">
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                {task.source === PostParserSource.SoulPlus && (
-                  <ThirdPartyIcon thirdPartyId={ThirdPartyId.SoulPlus} />
-                )}
+                {!!task.source && <ThirdPartyIcon thirdPartyId={task.source as number as ThirdPartyId} />}
                 <span className="min-w-0 break-words font-medium line-clamp-3" title={task.title}>
                   {task.title || t<string>("postParser.label.untitled")}
                 </span>
@@ -1431,9 +1431,11 @@ const PostParserPage = () => {
                     <p className="text-xs text-default-500">
                       {t<string>("postParser.tip.workflow")}
                     </p>
-                    <TampermonkeyInstallButton
-                      descriptions={[t<string>("thirdPartyIntegration.tip.soulPlusClick")]}
-                    />
+                    {parserPlugins.some((plugin) => plugin.capabilities & PluginCapabilityFlags.Userscript) && (
+                      <TampermonkeyInstallButton descriptions={parserPlugins.flatMap((p) =>
+                        presentation(p).editor === "forum" ? [t<string>("thirdPartyIntegration.tip.soulPlusClick")] : []
+                      )} />
+                    )}
                   </div>
                 ),
                 footer: { actions: ["cancel"] },

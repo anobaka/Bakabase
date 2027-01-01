@@ -7,7 +7,6 @@ import type {
 } from "@/components/EnhancerSelectorV2/models";
 import type { IProperty } from "@/components/Property/models";
 import type { DestroyableProps } from "@/components/bakaui/types";
-import type { BangumiSubjectType } from "@/sdk/constants";
 
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -21,7 +20,6 @@ import FixedTargets from "./components/FixedTargets";
 
 import { Button, Chip, Modal, Select, Switch, Textarea } from "@/components/bakaui";
 import {
-  bangumiSubjectTypes,
   EnhancerId,
   EnhancerTag,
   InternalProperty,
@@ -33,13 +31,12 @@ import {
 import { useResourceApi } from "@/features/management/resourceContext";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import {
-  ExHentaiConfigPanel,
-  ExHentaiConfigField,
-  DLsiteConfigPanel,
-  DLsiteConfigField,
-  BangumiConfigPanel,
-  BangumiConfigField,
-} from "@/components/ThirdPartyConfig";
+  pluginForSlot,
+  presentation,
+  useContributions,
+} from "@/components/PluginHost/contributions";
+import { ProviderSlotKind } from "@/stores/plugins";
+import PluginSettings from "@/components/ThirdPartyConfig/PluginSettings";
 import BriefEnhancer from "@/components/Chips/Enhancer/BriefEnhancer";
 import BriefProperty from "@/components/Chips/Property/BriefProperty";
 import PropertySelector from "@/components/PropertySelector";
@@ -89,9 +86,10 @@ export default function EnhancerOptionsModal({
   propertyCatalog,
 }: Props) {
   const BApi = useResourceApi();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { createPortal } = useBakabaseContext();
   const navigate = useNavigate();
+  const plugin = pluginForSlot(ProviderSlotKind.Enhancer, enhancer.id, useContributions());
 
   const [options, setOptions] = useState<EnhancerFullOptions>(sanitizeOptions(propsOptions));
   const [propertyMap, setPropertyMap] = useState<{
@@ -309,17 +307,24 @@ export default function EnhancerOptionsModal({
   };
 
   const renderBangumiPrioritySubjectType = () => {
-    if (enhancer.id !== EnhancerId.Bangumi) {
+    const choices = presentation(plugin).subjectTypes;
+
+    if (!Array.isArray(choices) || !choices.length) {
       return null;
     }
 
     return (
       <Select
         isClearable
-        dataSource={bangumiSubjectTypes.map((e) => ({
-          label: t<string>(`BangumiSubjectType.${e.label}`),
-          value: e.value.toString(),
-        }))}
+        dataSource={choices
+          .filter((e) => Number.isInteger(e?.value) && typeof e.label === "string")
+          .map((e) => ({
+            label:
+              (i18n?.language === "cn" || i18n?.language?.startsWith("zh")) && e.labelZh
+                ? e.labelZh
+                : e.label,
+            value: String(e.value),
+          }))}
         description={
           <div>
             <div>{t<string>("enhancer.bangumi.prioritySubjectType.description")}</div>
@@ -339,7 +344,7 @@ export default function EnhancerOptionsModal({
           if (arr.length === 0) {
             setOptions({ ...options, bangumiPrioritySubjectType: undefined });
           } else {
-            const val = parseInt(arr[0] as string, 10) as BangumiSubjectType;
+            const val = parseInt(arr[0] as string, 10);
 
             setOptions({ ...options, bangumiPrioritySubjectType: val });
           }
@@ -415,21 +420,8 @@ export default function EnhancerOptionsModal({
     >
       <div className={"flex flex-col gap-y-2"}>
         {/* Embed third-party account & data-fetch config for platform-linked enhancers */}
-        {enhancer.id === EnhancerId.ExHentai && (
-          <ExHentaiConfigPanel
-            fields={[ExHentaiConfigField.Accounts, ExHentaiConfigField.DataFetch]}
-          />
-        )}
-        {enhancer.id === EnhancerId.DLsite && (
-          <DLsiteConfigPanel
-            fields={[DLsiteConfigField.Accounts, DLsiteConfigField.DataFetch]}
-            showFooter={false}
-          />
-        )}
-        {enhancer.id === EnhancerId.Bangumi && (
-          <BangumiConfigPanel
-            fields={[BangumiConfigField.Accounts, BangumiConfigField.DataFetch]}
-          />
+        {plugin && !plugin.isBuiltIn && presentation(plugin).editor !== "multiSource" && (
+          <PluginSettings plugin={plugin} section="enhancer" />
         )}
 
         <Select

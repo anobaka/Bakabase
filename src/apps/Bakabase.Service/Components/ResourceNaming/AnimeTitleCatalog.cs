@@ -18,7 +18,9 @@ using Microsoft.Extensions.Logging;
 namespace Bakabase.Service.Components.ResourceNaming;
 
 // Both sources publish bulk title lists. A preview searches locally and never sends a user's paths to either site.
-public sealed class AnimeTitleCatalog(IHttpClientFactory clients, AppService app, ILogger<AnimeTitleCatalog> logger)
+public sealed class AnimeTitleCatalog(IHttpClientFactory clients, AppService app, ILogger<AnimeTitleCatalog> logger,
+    IEnumerable<IAnimeCatalogLink>? links = null,
+    Bakabase.Modules.PluginHost.Abstractions.Services.IPluginHostService? plugins = null)
 {
     private readonly SemaphoreSlim _gate = new(1);
     private AnimeTitleIndex? _index;
@@ -89,7 +91,9 @@ public sealed class AnimeTitleCatalog(IHttpClientFactory clients, AppService app
             var directory = AppDataStorage.Temporary.GetPath(app.AppDataDirectory, "anime-title-catalog");
             Directory.CreateDirectory(directory);
             var catalog = await LoadAsync(directory, "bangumi-data.json", "https://cdn.jsdelivr.net/npm/bangumi-data@0.3/dist/data.json",
-                AnimeTitleIndex.ReadWorks, ct);
+                stream => AnimeTitleIndex.ReadWorks(stream, links?.Where(link =>
+                    Bakabase.Modules.PluginHost.Loading.PackageIntegrationCatalog.IsEnabled(link.GetType().Assembly, plugins))
+                    .ToArray()), ct);
             if (catalog != null)
             {
                 var aliases = await LoadAsync(directory, "anidb.xml.gz", "https://anidb.net/api/anime-titles.xml.gz",
@@ -260,7 +264,7 @@ internal sealed class AnimeTitleIndex
         return remaining == titleKey;
     }
 
-    internal static List<AnimeWork> ReadWorks(Stream stream)
+    internal static List<AnimeWork> ReadWorks(Stream stream, IReadOnlyList<IAnimeCatalogLink>? links = null)
     {
         using var doc = JsonDocument.Parse(stream);
         var works = new List<AnimeWork>();
@@ -274,8 +278,8 @@ internal sealed class AnimeTitleIndex
                     int.TryParse(id.ToString(), out var n) && n > 0)
                 .ToLookup(s => s.GetProperty("site").GetString(), s => s.GetProperty("id").ToString());
             var url = ids["mal"].FirstOrDefault() is { } mal ? $"https://myanimelist.net/anime/{mal}" :
-                ids["bangumi"].FirstOrDefault() is { } bgm ? $"https://bgm.tv/subject/{bgm}" :
-                ids["anidb"].FirstOrDefault() is { } aid ? $"https://anidb.net/anime/{aid}" : null;
+                links?.Select(link => link.Resolve(ids)).FirstOrDefault(link => link != null) ??
+                (ids["anidb"].FirstOrDefault() is { } aid ? $"https://anidb.net/anime/{aid}" : null);
             if (url == null) continue;
             var aliases = new List<string>();
             var localized = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -329,4 +333,10 @@ internal sealed class AnimeTitleIndex
         if (result.Count == 0) throw new InvalidDataException("Empty AniDB title list.");
         return result;
     }
+}
+
+/// <summary>Optional link for a numeric provider identifier in the anime metadata catalogue.</summary>
+public interface IAnimeCatalogLink
+{
+    string? Resolve(ILookup<string?, string> ids);
 }

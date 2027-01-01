@@ -9,6 +9,8 @@ using Bakabase.InsideWorld.Business.Models.Db;
 using Bakabase.InsideWorld.Models.Constants;
 using Bakabase.Modules.Enhancer.Models.Domain.Constants;
 using Bakabase.Modules.Search.Models.Db;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Plugin.Abstractions.Slots;
 using Bootstrap.Components.Configuration.Abstractions;
 using Bootstrap.Components.Doc.Swagger;
 
@@ -41,7 +43,8 @@ namespace Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain
             PropertyScopePriorities = updated;
         }
 
-        public static bool ValidPropertyOrder(ResourcePropertyValueScopePreferencePutInputModel input)
+        public static bool ValidPropertyOrder(ResourcePropertyValueScopePreferencePutInputModel input,
+            IProviderSlotRegistry? slots = null)
         {
             if (input.PropertyPool == PropertyPool.All)
             {
@@ -54,7 +57,8 @@ namespace Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain
             else if (input.PropertyPool != PropertyPool.Custom || input.PropertyId <= 0) return false;
             var priorities = input.Priorities;
             return priorities == null || (priorities.Length <= 32 &&
-                priorities.All(p => p != null && Enum.IsDefined(p.Scope)) &&
+                priorities.All(p => p != null && (Enum.IsDefined(p.Scope) ||
+                    slots?.GetAllSlots(ProviderSlotKind.PropertyValueScope).Any(s => s.SlotId == (int)p.Scope) == true)) &&
                 priorities.DistinctBy(p => p.Scope).Count() == priorities.Length);
         }
 

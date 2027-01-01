@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "subscriptions": {
+    "vndb.series": {
+      "fields": [
+        {
+          "key": "visualNovel",
+          "kind": 1,
+          "required": true,
+          "placeholder": "https://vndb.org/v17",
+          "labelZh": "视觉小说",
+          "label": "Visual novel",
+          "descriptionZh": "VNDB 的条目号（v17），或你复制的页面地址。",
+          "description": "A VNDB id (v17) or the page you copied it from."
+        },
+        {
+          "key": "relations",
+          "kind": 6,
+          "required": false,
+          "options": [
+            {
+              "value": "seq",
+              "label": "Sequel"
+            },
+            {
+              "value": "preq",
+              "label": "Prequel"
+            },
+            {
+              "value": "ser",
+              "label": "Same series"
+            },
+            {
+              "value": "set",
+              "label": "Same setting"
+            },
+            {
+              "value": "alt",
+              "label": "Alternative version"
+            },
+            {
+              "value": "char",
+              "label": "Shares characters"
+            },
+            {
+              "value": "side",
+              "label": "Side story"
+            },
+            {
+              "value": "par",
+              "label": "Parent story"
+            },
+            {
+              "value": "orig",
+              "label": "Original game"
+            },
+            {
+              "value": "fan",
+              "label": "Fandisc"
+            }
+          ],
+          "labelZh": "关联类型",
+          "label": "Which relations",
+          "descriptionZh": "留空表示全部保留——对长寿系列来说通常太多了。",
+          "description": "Empty keeps every kind, which for a long-running franchise is more than anyone wants."
+        },
+        {
+          "key": "officialOnly",
+          "kind": 4,
+          "required": false,
+          "defaultValueJson": "true",
+          "labelZh": "仅官方作品",
+          "label": "Official releases only"
+        },
+        {
+          "key": "includeSelf",
+          "kind": 4,
+          "required": false,
+          "defaultValueJson": "true",
+          "labelZh": "包含条目本身",
+          "label": "Include this one too"
+        }
+      ]
+    },
+    "vndb.developer": {
+      "fields": [
+        {
+          "key": "producer",
+          "kind": 1,
+          "required": true,
+          "placeholder": "https://vndb.org/p17",
+          "labelZh": "开发商",
+          "label": "Developer",
+          "descriptionZh": "VNDB 的会社号（p17），或你复制的页面地址。",
+          "description": "A VNDB producer id (p17) or the page you copied it from."
+        }
+      ]
+    }
+  }
+}

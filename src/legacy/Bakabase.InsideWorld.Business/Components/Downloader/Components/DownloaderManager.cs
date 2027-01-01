@@ -54,6 +54,9 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components
 
         private readonly ILogger<DownloaderManager> _logger;
 
+        internal bool IsDownloaderAvailable(ThirdPartyId site, int taskType) =>
+            _downloaderFactory.IsAvailable(site, taskType);
+
         internal ThirdPartyAccessRestriction? AccessRestriction(ThirdPartyId source) =>
             _accessRestrictions?.Get(source);
 
@@ -481,10 +484,14 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components
             {
                 // Serialize the first probe with other starts of this source. A newly reported
                 // cooldown must be visible before a second task sends its validation request.
+                if (!IsDownloaderAvailable(task.ThirdPartyId, task.Type))
+                    return BaseResponseBuilder.Build(ResponseCode.Conflict, "Install or enable the downloader plugin before starting this task.");
                 _accessRestrictions?.ThrowIfRestricted(task.ThirdPartyId);
                 var helper = _downloaderFactory.GetHelper(task.ThirdPartyId, task.Type);
                 var validation = await helper.ValidateOptionsAsync();
                 if (!validation.IsSuccess()) return validation;
+                if (!IsDownloaderAvailable(task.ThirdPartyId, task.Type))
+                    return BaseResponseBuilder.Build(ResponseCode.Conflict, "The downloader plugin was disabled.");
                 return await TryStartWithinSourceCapacity(task, stopConflicts);
             }
             finally { sourceGate.Release(); }

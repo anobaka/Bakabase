@@ -27,7 +27,7 @@ export interface ParseTaskAdapter {
   extractPostUrl: (element: HTMLElement) => string;
 }
 
-/** Adapter for the "download" action (e.g. one-click download from exhentai). */
+/** Adapter for the site-specific download action. */
 export interface DownloadTaskAdapter {
   /** ThirdPartyId enum value identifying this site on the backend. */
   thirdPartyId: number;
@@ -80,7 +80,25 @@ export interface CoverOverlayConfig {
 // SiteConfig
 // ---------------------------------------------------------------------------
 
+export interface PreferenceSelectors {
+  title: string[];
+  uploader: string[];
+  cover?: string[];
+  tags?: string;
+  ignoredUploader?: string;
+}
+
+export interface NumericSiteSetting {
+  endpoint: string;
+  field: string;
+  defaultValue: number;
+  labels: Record<'zh' | 'en', { title: string; name: string; description: string; saved: string }>;
+}
+
 export interface SiteConfig {
+  displayName?: string;
+  preferenceSelectors?: PreferenceSelectors;
+  numericSetting?: NumericSiteSetting;
   key: string;
   domains: string[];
   extractFilter: (url: string) => string | null;

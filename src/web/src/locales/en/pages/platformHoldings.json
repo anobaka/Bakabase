@@ -1,4 +1,6 @@
 {
+  "platformHoldings.action.library": "Manage works and local files",
+  "platformHoldings.action.return": "Back to Platform Library",
   "platformHoldings.page.title": "Platform Library",
   "platformHoldings.page.description": "Browse, synchronize, and act on digital holdings and favorites contributed by built-in and external platform plugins.",
   "platformHoldings.page.descriptionServer": "Browse and act on digital holdings synchronized by platform plugins on the managed server.",

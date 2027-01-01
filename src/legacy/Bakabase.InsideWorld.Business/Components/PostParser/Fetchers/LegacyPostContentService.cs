@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Modules.PluginHost.Loading;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,7 +12,7 @@ using LegacyPostContent = Bakabase.InsideWorld.Business.Components.PostParser.Mo
 namespace Bakabase.InsideWorld.Business.Components.PostParser.Fetchers;
 
 /// <summary>Adapts existing platform readers to the task-independent post parsing capability.</summary>
-public class LegacyPostContentService(IEnumerable<ISharedContentReader> readers) : IPostContentService
+public class LegacyPostContentService(IEnumerable<ISharedContentReader> readers, IPluginHostService? plugins = null) : IPostContentService
 {
     private readonly List<ISharedContentReader> _readers = readers.OrderByDescending(r => r.Priority).ToList();
 
@@ -51,8 +53,8 @@ public class LegacyPostContentService(IEnumerable<ISharedContentReader> readers)
     {
         if (string.IsNullOrWhiteSpace(reference)) return null;
         if (!string.IsNullOrWhiteSpace(sourceHint))
-            return _readers.FirstOrDefault(r => r.Source != null &&
+            return _readers.FirstOrDefault(r => PackageIntegrationCatalog.IsEnabled(r.GetType().Assembly, plugins) && r.Source != null &&
                 string.Equals(r.Source.ToString(), sourceHint.Trim(), StringComparison.OrdinalIgnoreCase));
-        return _readers.FirstOrDefault(r => r.CanRead(reference.Trim()));
+        return _readers.FirstOrDefault(r => PackageIntegrationCatalog.IsEnabled(r.GetType().Assembly, plugins) && r.CanRead(reference.Trim()));
     }
 }

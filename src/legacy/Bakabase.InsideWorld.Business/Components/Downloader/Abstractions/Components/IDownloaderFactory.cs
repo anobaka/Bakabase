@@ -14,6 +14,9 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Compo
     {
         List<DownloaderDefinition> GetDefinitions();
 
+        /// <summary>Whether a task can currently be handed to an installed, active adapter.</summary>
+        bool IsAvailable(ThirdPartyId thirdPartyId, int taskType) => true;
+
         IDownloaderHelper GetHelper(ThirdPartyId thirdPartyId, int taskType);
 
         IDownloader GetDownloader(ThirdPartyId thirdPartyId, int taskType);

@@ -4,6 +4,7 @@ using Bakabase.InsideWorld.Business.Components.Downloader.Components;
 using Bakabase.InsideWorld.Business.Components.Downloader.Components.Downloaders.ExHentai;
 using Bakabase.InsideWorld.Business.Components.Downloader.Models.Db;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System;
 using System.Linq;
 using System.Text.Json;
@@ -42,13 +43,42 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Extensions
             services.AddSingleton<ITransientTorrentVerdictCache>(sp => sp.GetRequiredService<DownloaderManager>());
             services.AddTransient<IDownloaderLocalizer, DownloaderLocalizer>();
             services.AddSingleton<IDownloaderFactory, DownloaderFactory>();
-            services.AddSingleton<IDownloadTaskPrecheck, ExHentaiDownloadTaskPrecheck>();
+            services.AddSingleton<DownloadTargetResolver>();
             services.AddSingleton<DownloadTaskPrecheckRunner>();
             services.AddSingleton<DownloadQueuePump>();
             services.AddSingleton<DownloadStorageAdmission>();
             services.AddHostedService<DownloaderQueueDaemon>();
 
             return services;
+        }
+
+        /// <summary>
+        /// Called only by a package's runtime adapter during composition. The definition
+        /// belongs to this service provider, never to a process-wide task registry.
+        /// </summary>
+        public static void AddPluginDownloader<TDownloader, THelper, TField>(
+            this IServiceCollection services, string pluginId, ThirdPartyId site, Enum taskType, string convention)
+            where TDownloader : class, IDownloader
+            where THelper : class, IDownloaderHelper
+            where TField : struct, Enum
+        {
+            var definition = new DownloaderDefinition
+            {
+                ThirdPartyId = site,
+                TaskType = Convert.ToInt32(taskType),
+                EnumTaskType = taskType,
+                Name = taskType.ToString(),
+                DownloaderType = typeof(TDownloader),
+                HelperType = typeof(THelper),
+                DefaultConvention = convention,
+                NamingFields = Enum.GetValues<TField>().Select(value => new DownloaderDefinition.Field
+                {
+                    Key = value.ToString(), Name = value.ToString(), EnumValue = value
+                }).ToList()
+            };
+            services.AddSingleton(new PluginDownloaderRegistration(pluginId, definition));
+            services.TryAddScoped<TDownloader>();
+            services.TryAddSingleton<THelper>();
         }
 
         public static DownloadTask? ToDomainModel(this DownloadTaskDbModel? task, DownloaderManager downloaderManager)
@@ -189,6 +219,15 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Extensions
                 status = DownloadTaskStatus.InQueue;
                 actions.Remove(DownloadTaskAction.StartAutomatically);
                 nextStartDt = accessRestriction.RetryAt.LocalDateTime;
+            }
+            if (!downloaderManager.IsDownloaderAvailable(task.ThirdPartyId, task.Type))
+            {
+                // Historical tasks are still visible, stoppable and removable while their
+                // plugin is disabled, but neither a button nor a timer can start one.
+                actions.Remove(DownloadTaskAction.StartManually);
+                actions.Remove(DownloadTaskAction.StartAutomatically);
+                actions.Remove(DownloadTaskAction.Restart);
+                nextStartDt = null;
             }
             var transfer = status == DownloadTaskStatus.Downloading ? downloader?.TransferProgress : null;
             var dto = new DownloadTask

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FfMpegRequired from "@/pages/downloader/components/TaskDetailModal/components/FfMpegRequired";
-import { LeStatusIndicator } from "@/pages/dlsite-works/components/LeStatusIndicator";
+import { LeStatusIndicator } from "@/components/PlatformLibrary/Purchases/components/LeStatusIndicator";
 import ids from "@/core/models/Constants/DependentComponentIds";
 import { DependentComponentStatus } from "@/sdk/constants";
 

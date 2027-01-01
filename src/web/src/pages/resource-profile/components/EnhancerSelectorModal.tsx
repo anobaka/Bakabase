@@ -11,6 +11,7 @@ import { AiOutlineCheckCircle, AiOutlineQuestionCircle, AiOutlineSetting } from 
 
 import { Button, Card, CardBody, Chip, Modal, Tooltip } from "@/components/bakaui";
 import BApi from "@/sdk/BApi.tsx";
+import { EnhancerId } from "@/sdk/constants";
 import BriefEnhancer from "@/components/Chips/Enhancer/BriefEnhancer.tsx";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import EnhancerOptionsModal from "@/components/EnhancerSelectorV2/components/EnhancerOptionsModal";
@@ -98,6 +99,10 @@ const EnhancerSelectorModal = ({
     });
   };
 
+  const inactiveSelectedOptions = enhancerOptions.filter(
+    (opt) => enhancers.length > 0 && !enhancers.some((e) => e.id === opt.enhancerId),
+  );
+
   return (
     <Modal
       defaultVisible
@@ -107,6 +112,25 @@ const EnhancerSelectorModal = ({
       onDestroyed={onDestroyed}
       onOk={() => onSubmit?.(enhancerOptions)}
     >
+      {inactiveSelectedOptions.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-default-700">
+          <span>{t<string>("enhancementConfig.inactivePreservedHint")}</span>
+          {inactiveSelectedOptions.map((opt) => (
+            <Chip
+              key={opt.enhancerId}
+              color="warning"
+              size="sm"
+              variant="flat"
+              onClose={() =>
+                setEnhancerOptions((prev) => prev.filter((o) => o.enhancerId !== opt.enhancerId))
+              }
+            >
+              {EnhancerId[opt.enhancerId as EnhancerId] ?? `#${opt.enhancerId}`} ·{" "}
+              {t<string>("resourceProfile.enhancer.inactiveBadge")}
+            </Chip>
+          ))}
+        </div>
+      )}
       <div className={"grid grid-cols-4 gap-2"}>
         {enhancers.map((e) => {
           const selected = isSelected(e.id);

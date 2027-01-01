@@ -59,7 +59,7 @@ public class LoopbackCrossSiteGuardMatrixTests
         new("website", "https://attacker.example", false, false),
         new("opaque page", "null", false, false),
         new("no origin", null, false, false),
-        new("userscript site", "https://exhentai.org", true, true),
+        new("userscript site", "https://gallery.example", true, true),
         new("browser extension", "chrome-extension://dhdgffkkebhmkfjojejmpbldmpobfkfo", true, true),
         new("yarn dev", "http://localhost:3000", true, false),
         new("two origins in one header", $"http://localhost:{Port}, https://attacker.example", false, false)
@@ -93,7 +93,7 @@ public class LoopbackCrossSiteGuardMatrixTests
     {
         var services = new ServiceCollection()
             .AddSingleton(new AppContext {ApiEndpoints = [ApiEndpoint], ApiEndpoint = ApiEndpoint})
-            .AddSingleton(new ServiceCorsOrigins(runtime))
+            .AddSingleton(ServiceGateHost.WithSites(runtime))
             .BuildServiceProvider();
 
         var context = new DefaultHttpContext {RequestServices = services};
@@ -322,7 +322,7 @@ public class LoopbackCrossSiteGuardMatrixTests
         Assert.IsFalse(Untrusted($"http://localhost:{Port}", null), "this device's window, older engine");
         Assert.IsFalse(Untrusted($"http://localhost:{Port}", "same-origin"));
         Assert.IsFalse(Untrusted(null, "none"), "typed into the address bar");
-        Assert.IsFalse(Untrusted("https://exhentai.org", "cross-site"), "the userscript");
-        Assert.IsFalse(Untrusted("https://exhentai.org", null), "the userscript, older engine");
+        Assert.IsFalse(Untrusted("https://gallery.example", "cross-site"), "the userscript");
+        Assert.IsFalse(Untrusted("https://gallery.example", null), "the userscript, older engine");
     }
 }

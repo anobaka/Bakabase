@@ -3,6 +3,7 @@
 import type { DownloadTask } from "@/core/models/DownloadTask";
 import type { DestroyableProps } from "@/components/bakaui/types";
 
+import { useContributions } from "@/components/PluginHost/contributions";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineWarning } from "react-icons/ai";
@@ -13,7 +14,7 @@ import BApi from "@/sdk/BApi";
 import ThirdPartyIcon from "@/components/ThirdPartyIcon";
 import { useDownloadTasksStore } from "@/stores/downloadTasks";
 import {
-  DownloadTaskFieldMap,
+  downloadTaskFields,
   DownloadTaskFieldType,
 } from "@/pages/downloader/components/TaskDetailModal/models";
 import ExHentaiDownloadModeField from "../TaskDetailModal/components/ExHentaiDownloadModeField";
@@ -61,14 +62,15 @@ const allEqual = <T,>(values: T[]): boolean => values.every((v) => v === values[
 
 const BatchEditModal = ({ tasks, onDestroyed }: Props) => {
   const { t } = useTranslation();
+  const plugins = useContributions();
 
   // A field is offered only when every selected task supports it — so the
   // universal fields always show, while DownloadMode appears only when the
-  // whole selection is ExHentai (the one type that declares it).
+  // whole selection declares torrent mode support.
   const showField = (key: EditableKey) =>
     tasks.length > 0 &&
     tasks.every((task) =>
-      (DownloadTaskFieldMap[task.thirdPartyId]?.[task.type] ?? []).some(
+      downloadTaskFields(task.thirdPartyId, task.type, plugins).some(
         (f) => f.type === FieldTypeMap[key],
       ),
     );

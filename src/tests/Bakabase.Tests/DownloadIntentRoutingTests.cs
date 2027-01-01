@@ -1,4 +1,10 @@
 using Bakabase.Service.Components.DownloadIntents;
+using Bakabase.Integrations.exhentai;
+using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
+using Bakabase.TestKit.Implementations;
+using Bakabase.Service.Components.Acquisition.Planning;
+using Bootstrap.Components.Configuration.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
 using Bakabase.Abstractions.Components.FileSystem;
 
 namespace Bakabase.Tests;
@@ -6,6 +12,38 @@ namespace Bakabase.Tests;
 [TestClass]
 public sealed class DownloadIntentRoutingTests
 {
+    [TestMethod]
+    public async Task The_installed_site_owns_gallery_matching_readiness_and_task_options()
+    {
+        var options = new TestBOptionsManager<ExHentaiOptions>(new());
+        await using var services = new ServiceCollection()
+            .AddSingleton<IBOptions<ExHentaiOptions>>(options).BuildServiceProvider();
+        var method = new GalleryDownloadMethod();
+        var resolver = new DownloadSourceResolver([], [method]);
+        var registry = new DownloadMethodRegistry([], [], null!, services, resolver);
+        var candidate = new DownloadCandidate {Id = "source", Url = "https://e-hentai.org/g/123/abc/"};
+        var source = await registry.ResolveAsync(candidate, default);
+        Assert.AreEqual("exHentai", source.ProviderId);
+        Assert.AreEqual("site.exHentai", resolver.Select(source)!.Id);
+        Assert.AreEqual("SITE_ACCOUNT_REQUIRED", (await registry.DescribeAsync(source, null, default))
+            .Requirements.Single().Code);
+        options.Value.Cookie = "session=fake";
+        Assert.IsTrue((await registry.DescribeAsync(source, null, default)).Ready);
+        var input = method.CreateTask(source, "Title", "/downloads");
+        Assert.AreEqual(candidate.Url, input.Keys.Single());
+        Assert.AreEqual(method.Site, input.ThirdPartyId);
+        Assert.IsFalse(input.AutoRetry);
+        StringAssert.Contains(input.Options!, "\"preferTorrent\":false");
+        Assert.ThrowsExactly<ArgumentException>(() => DownloadSourceResolver.Normalize(candidate with { Kind = "http" }, resolver));
+        Assert.ThrowsExactly<ArgumentException>(() => DownloadSourceResolver.Normalize(candidate with
+            { Url = "https://e-hentai.org.example.test/g/123/abc/", MethodId = "site.exHentai" }, resolver));
+        var plan = new ExHentaiAcquisitionPlanBuilder(null!).BuildPlan(
+            new("gallery", "Title", candidate.Url, null), "Title", "/downloads");
+        _ = AcquisitionPlanCompiler.Compile(plan);
+        var workset = AcquisitionPlanCompiler.Workset(4, 1, plan, [], resolver);
+        Assert.AreEqual("site.exHentai", workset.Targets.Single().SelectedSource!.MethodId);
+    }
+
     [DataTestMethod]
     [DataRow("https://example.test/post/123", "auto", "unknown", "manual")]
     [DataRow("https://example.test/post/123", "http", "http", "http.native")]
@@ -31,7 +69,7 @@ public sealed class DownloadIntentRoutingTests
     [DataRow("https://pixeldrain.com/l/test#item=1", "auto", "pixeldrain", "pixeldrain.galleryDl")]
     [DataRow("https://pixeldrain.com/account", "auto", "unknown", "manual")]
     [DataRow("https://tenant.sharepoint.com/:f:/g/personal/share?e=token", "auto", "oneDrive", "oneDrive.sharePoint")]
-    [DataRow("https://e-hentai.org/g/123/abc/", "auto", "exHentai", "site.exHentai")]
+    [DataRow("https://e-hentai.org/g/123/abc/", "auto", "unknown", "manual")]
     public void RoutingRequiresAnExplicitSupportedMethodInsteadOfGuessingWebpagesAreFiles(string url, string kind, string provider, string method)
     {
         var result = DownloadMethodRegistry.Normalize(new() {Id = "source", Url = url, Kind = kind});

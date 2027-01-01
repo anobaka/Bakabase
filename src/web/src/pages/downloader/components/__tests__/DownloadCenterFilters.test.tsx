@@ -1,3 +1,5 @@
+import { withSiteFixtures } from "@/__tests__/siteFixtures";
+import { ThirdPartyId as Site } from "@/sdk/constants";
 import { useState } from "react";
 import { HeroUIProvider } from "@heroui/react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -33,6 +35,8 @@ const tasks = [
   task("bt:manual", { status: "completed" }),
   task("http:file", { status: "stopped" }),
 ];
+withSiteFixtures(Site.Bilibili, Site.ExHentai);
+
 beforeEach(() =>
   vi.stubGlobal(
     "ResizeObserver",

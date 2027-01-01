@@ -8,6 +8,7 @@ import { LuSearch, LuX } from "react-icons/lu";
 
 import styles from "./index.module.scss";
 
+import { usePluginsStore, PluginCapabilityFlags } from "@/stores/plugins";
 import { Button, Input, NavigationIcon } from "@/components/bakaui-next";
 import { navigationIcons } from "./navigationIcons";
 import { Popover } from "@/components/bakaui";
@@ -98,9 +99,7 @@ const routeSearchMeta: Record<string, RouteSearchMeta> = {
       "mpv",
       "iina",
       "vlc",
-      "bangumi",
       "tmdb",
-      "dlsite",
       "scraper",
       "enhancer",
       "player",
@@ -162,11 +161,6 @@ const routeSearchMeta: Record<string, RouteSearchMeta> = {
       "站点下载",
       "下载中心",
       "下载器",
-      "pixiv",
-      "exhentai",
-      "bilibili",
-      "patreon",
-      "fanbox",
       "downloader",
       "site",
     ],
@@ -216,7 +210,7 @@ const routeSearchMeta: Record<string, RouteSearchMeta> = {
   },
   "/third-party-configuration": {
     hintKey: "mainNavigation.hint.thirdParty",
-    keywords: ["第三方配置", "cookie", "账号", "登录", "bangumi", "steam", "dlsite", "exhentai", "pixiv"],
+    keywords: ["第三方配置", "cookie", "账号", "登录", "steam"],
   },
   "/background-task": {
     hintKey: "mainNavigation.hint.backgroundTask",
@@ -267,7 +261,20 @@ export function matchesNavigationQuery(
 ): boolean {
   if (!needle) return true;
   const meta = routeSearchMeta[page.path];
+  const capability = ({
+    "/downloader": PluginCapabilityFlags.Downloader,
+    "/resource-profile": PluginCapabilityFlags.Enhancer,
+    "/platform-holdings": PluginCapabilityFlags.PlatformHoldings,
+    "/subscription": PluginCapabilityFlags.Subscription,
+    "/post-parser": PluginCapabilityFlags.PostParser,
+    "/third-party-configuration": PluginCapabilityFlags.AuthHttp,
+    "/plugins": PluginCapabilityFlags.None,
+  } as Record<string, number>)[page.path];
+  const plugins = capability == null ? [] : usePluginsStore.getState().descriptors
+    .filter((plugin) => !capability || (plugin.capabilities & capability))
+    .flatMap((plugin) => [plugin.name, plugin.effectiveDisplayName, plugin.id]);
   const candidates = [
+    ...plugins,
     page.item.label,
     page.parent?.label,
     page.path,

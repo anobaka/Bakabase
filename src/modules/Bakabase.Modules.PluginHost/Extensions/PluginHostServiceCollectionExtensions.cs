@@ -29,7 +29,10 @@ public static class PluginHostServiceCollectionExtensions
 
         services.TryAddSingleton(sp =>
         {
-            var opts = new PluginHostToolsOptions();
+            var opts = new PluginHostToolsOptions
+            {
+                FindAccount = id => sp.GetKeyedService<PackageAccount>(id)
+            };
             configureTools?.Invoke(sp, opts);
             return opts;
         });

@@ -15,12 +15,12 @@ import {
   useState,
   useMemo,
   useCallback,
-  Fragment,
 } from "react";
 import { useHref, useLocation, useNavigate } from "react-router-dom";
 import dayjs from "dayjs";
 import duration from "dayjs/plugin/duration";
 
+import { BakaUIProvider } from "@/components/bakaui-next/provider";
 import { UIHubConnection } from "@/components/SignalR/UIHubConnection";
 import { uuidv4 } from "@/components/utils";
 import { useAppOptionsStore, useUiStyleOptionsStore } from "@/stores/options";
@@ -366,11 +366,19 @@ const BakabaseContextProvider: FC<{ children: ReactNode }> = ({ children }) => {
         >
           <ToastProvider placement={"top-center"} toastProps={toastPresentation} />
           <BakabaseContext.Provider value={contextValue}>
-            {portals.map(({ key, component }) => (
-              <ErrorBoundary key={key}>
-                <Fragment>{component}</Fragment>
-              </ErrorBoundary>
-            ))}
+            {/* Root-managed editors are siblings of BasicLayout, so they need a UI scope of their own. */}
+            {portals.length > 0 && (
+              <BakaUIProvider
+                inheritHeroUI
+                className="contents"
+                locale={(appOptions?.language ?? i18n.language)?.startsWith("en") ? "en" : "cn"}
+                theme={isDarkMode ? "dark" : "light"}
+              >
+                {portals.map(({ key, component }) => (
+                  <ErrorBoundary key={key}>{component}</ErrorBoundary>
+                ))}
+              </BakaUIProvider>
+            )}
             <div
               className={`${isDarkMode ? "dark" : "light"} h-[100vh] w-[100vw] text-foreground bg-background`}
             >

@@ -63,6 +63,12 @@ class CiPlanTests(unittest.TestCase):
         self.assertEqual([], ci.plan(suite="packages")["jobs"])
         self.assertNotIn(ci.DOCS, ci.plan(["src/plugins/Bakabase.Plugins.Core/SteamPlugin.cs"])["jobs"])
         self.assertIn(ci.MAIN, ci.plan(["src/plugins/Bakabase.Plugins.Core/SteamPlugin.cs"])["jobs"])
+        self.assertCountEqual([ci.MODULES, ci.WEB, ci.PUBLISH],
+                              ci.plan(["plugins/Bakabase.Plugins.External/media/MediaPlugin.cs"])["jobs"])
+        self.assertIn(ci.USERSCRIPT, ci.plan(["plugins/Bakabase.Plugins.External/media/userscript.js"])["jobs"])
+        runtime = ci.plan(["plugins/runtime/media/Integration.cs"])
+        self.assertIn(ci.MAIN, runtime["jobs"])
+        self.assertIn("Bakabase.Modules.PluginHost.Tests", runtime["module_projects"])
 
     def test_rename_uses_both_paths_and_preserves_newlines(self):
         with tempfile.TemporaryDirectory() as temp:

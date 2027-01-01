@@ -15,6 +15,8 @@ import ThirdPartyIcon from "@/components/ThirdPartyIcon";
 import AcquireDownloadForm from "@/components/Acquire/AcquireDownloadForm";
 import BApi from "@/sdk/BApi";
 import { CloudDownloadSources, ThirdPartyId } from "@/sdk/constants";
+import { pluginForSlot, useContributions } from "@/components/PluginHost/contributions";
+import { ProviderSlotKind } from "@/stores/plugins";
 import { getEnumKey } from "@/i18n";
 import { DownloadMethodStatusChip } from "@/components/CloudDownload/DownloadMethodAvailability";
 import { Button } from "@/components/bakaui-next/base";
@@ -34,6 +36,7 @@ export default function CreateDownloadTaskModal({
 }: DestroyableProps & { onCreated: () => void }) {
   const { t } = useTranslation();
   const formId = useId();
+  const plugins = useContributions();
   const sourceLabelId = useId();
   const [visible, setVisible] = useState(true);
   const [method, setMethod] = useState("http");
@@ -141,6 +144,7 @@ export default function CreateDownloadTaskModal({
         {sites.map((id) => {
           const key = `site:${id}`;
           const name = ThirdPartyId[id];
+          const plugin = pluginForSlot(ProviderSlotKind.ThirdParty, id, plugins);
           const fallback = definitions?.find((definition) => definition.thirdPartyId === id)?.name;
 
           return (
@@ -160,7 +164,7 @@ export default function CreateDownloadTaskModal({
               >
                 <ThirdPartyIcon thirdPartyId={id} />
               </span>
-              {name ? t(getEnumKey("ThirdPartyId", name)) : fallback}
+              {plugin?.effectiveDisplayName ?? (name ? t(getEnumKey("ThirdPartyId", name)) : fallback)}
               <DownloadMethodStatusChip providerId={cloudProviders.get(id)} />
             </Button>
           );

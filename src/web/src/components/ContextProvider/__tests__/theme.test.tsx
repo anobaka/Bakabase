@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { theme } from "antd";
 import { createPortal } from "react-dom";
 import { MemoryRouter } from "react-router-dom";
@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import BakabaseContextProvider, { useBakabaseContext } from "../BakabaseContextProvider";
 
+import { useBakaUI } from "@/components/bakaui-next/provider";
 import BApi from "@/sdk/BApi";
 import i18n from "@/i18n";
 import { initAnalytics } from "@/services/Analytics";
@@ -17,12 +18,19 @@ vi.mock("@/components/SignalR/UIHubConnection", () => ({ UIHubConnection: () => 
 vi.mock("@/services/Analytics", () => ({ initAnalytics: vi.fn() }));
 vi.mock("@/components/Window", () => ({ default: () => null }));
 
+function PortalControl({ onDestroyed }: { onDestroyed?: () => void }) {
+  const { theme, locale } = useBakaUI();
+
+  return <button onClick={onDestroyed}>{theme + "/" + locale}</button>;
+}
+
 function ThemeProbe() {
-  const { isDarkMode } = useBakabaseContext();
+  const { isDarkMode, createPortal: open } = useBakabaseContext();
   const { token } = theme.useToken();
 
   return (
     <>
+      <button onClick={() => open(PortalControl, {})}>Open editor</button>
       <span data-testid="shell">{isDarkMode ? "dark" : "light"}</span>
       {createPortal(<div data-testid="overlay">{token.colorBgContainer}</div>, document.body)}
     </>
@@ -88,6 +96,17 @@ afterEach(() => {
 });
 
 describe("application theme", () => {
+  it("provides the workspace theme and locale to root-mounted plugin editors", async () => {
+    const load = start();
+
+    await load(UiTheme.Dark);
+    fireEvent.click(screen.getByText("Open editor"));
+    expect(screen.getByText("dark/en")).toBeInTheDocument();
+    act(() => useAppOptionsStore.getState().update({ uiTheme: UiTheme.Light }));
+    fireEvent.click(screen.getByText("light/en"));
+    expect(screen.queryByText("light/en")).toBeNull();
+  });
+
   it.each([undefined, UiTheme.Light])(
     "uses the server's dark choice on the first open with cache %s",
     async (cached) => {

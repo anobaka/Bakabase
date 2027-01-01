@@ -22,11 +22,20 @@ import { CSS } from "@dnd-kit/utilities";
 import { AiOutlineArrowDown, AiOutlineArrowUp, AiOutlineHolder } from "react-icons/ai";
 
 import { Button } from "@/components/bakaui";
+import { useResourceOwner } from "@/features/management/resourceContext";
 import { type PropertyValueScope } from "@/sdk/constants";
 import { resolveDynamicScopeLabel } from "@/stores/plugins";
 
 export function scopeLabel(scope: PropertyValueScope, t: TFunction): string {
   return resolveDynamicScopeLabel(scope, t);
+}
+
+/** The same custom source number can have different meanings on two servers. */
+export function useScopeLabel(t: TFunction) {
+  const owner = useResourceOwner();
+
+  return (scope: PropertyValueScope) =>
+    resolveDynamicScopeLabel(scope, t, owner && !owner.isLocal ? [] : undefined);
 }
 
 type Props = {
@@ -59,7 +68,8 @@ function ScopeRow({
     id: scope,
     disabled: isDisabled,
   });
-  const label = scopeLabel(scope, t);
+  const scopeName = useScopeLabel(t);
+  const label = scopeName(scope);
 
   return (
     <li

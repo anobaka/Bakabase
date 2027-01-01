@@ -96,7 +96,10 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Components.Downloa
             Logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(GetType());
             _downloaderFactory = serviceProvider.GetRequiredService<IDownloaderFactory>();
             _textVocabularyService = serviceProvider.GetRequiredService<ITextVocabularyService>();
-            Definition = DownloaderInternals.DownloaderTypeDefinitionMap[GetType()];
+            Definition = DownloaderInternals.DownloaderTypeDefinitionMap.TryGetValue(GetType(), out var builtIn)
+                ? builtIn
+                : serviceProvider.GetServices<PluginDownloaderRegistration>().Single(
+                    registration => registration.Definition.DownloaderType == GetType()).Definition;
         }
 
         /// <summary>

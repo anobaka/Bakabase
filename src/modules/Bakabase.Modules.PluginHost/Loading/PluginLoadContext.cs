@@ -16,12 +16,14 @@ namespace Bakabase.Modules.PluginHost.Loading;
 /// </summary>
 public sealed class PluginLoadContext : AssemblyLoadContext
 {
+    public string PluginId { get; }
     private readonly AssemblyDependencyResolver _resolver;
     private readonly string _pluginDirectory;
 
     public PluginLoadContext(string pluginId, string mainAssemblyPath)
         : base($"BakabasePlugin:{pluginId}", isCollectible: false)
     {
+        PluginId = pluginId;
         _resolver = new AssemblyDependencyResolver(mainAssemblyPath);
         _pluginDirectory = Path.GetDirectoryName(Path.GetFullPath(mainAssemblyPath))!;
     }
@@ -231,7 +233,8 @@ public static class PluginLoader
         string installDirectory,
         string dataDirectory,
         ILoggerFactory loggerFactory,
-        IPluginHostTools tools)
+        IPluginHostTools tools,
+        PluginLoadContext? preparedContext = null)
     {
         var logger = loggerFactory.CreateLogger($"Bakabase.PluginHost.{identity.Id}");
         try
@@ -258,7 +261,7 @@ public static class PluginLoader
                 return BuildLoadedInstance(manifest, identity, installDirectory, isBuiltIn: false, jsBuilder);
             }
 
-            var loadContext = new PluginLoadContext(identity.Id, entryPath);
+            var loadContext = preparedContext ?? new PluginLoadContext(identity.Id, entryPath);
             var assembly = loadContext.LoadAssemblyWithoutFileLock(entryPath);
             var pluginType = ResolvePluginEntryType(assembly, manifest.EntryType);
             if (Activator.CreateInstance(pluginType) is not IBakabasePlugin pluginInstance)

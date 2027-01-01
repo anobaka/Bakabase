@@ -23,6 +23,7 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
     };
 
     private readonly PluginDirectoryLayout _layout;
+    private readonly PackageIntegrationCatalog? _integrations;
     private readonly IProviderSlotRegistry _slots;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly PluginPackageInstaller _installer;
@@ -49,9 +50,11 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         ILoggerFactory loggerFactory,
         IEnumerable<BuiltInPluginDescriptor>? builtInPlugins = null,
         IServiceProvider? serviceProvider = null,
-        PluginHostToolsOptions? toolsOptions = null)
+        PluginHostToolsOptions? toolsOptions = null,
+        PackageIntegrationCatalog? integrations = null)
     {
         _layout = layout;
+        _integrations = integrations;
         _slots = slots;
         _httpClientFactory = httpClientFactory;
         _loggerFactory = loggerFactory;
@@ -62,6 +65,8 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         _installer = new PluginPackageInstaller(layout, _logger);
         _feeds = new PluginFeedManager(layout, httpClientFactory);
     }
+
+    public bool IsInitialized => _initialized;
 
     public Task StartAsync(CancellationToken cancellationToken) => InitializeAsync(cancellationToken);
 
@@ -80,8 +85,9 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
             }
 
             _layout.EnsureDirectories();
-            _state = await LoadLocalStateAsync(ct);
-            await _installer.ReconcileStagedOperationsAsync(_state, ct);
+            _state = _integrations?.StateError == null ? await LoadLocalStateAsync(ct) : new PluginHostLocalState();
+            if (_integrations?.StateError is { } stateError) _logger.LogError("{Error}", stateError);
+            if (_integrations == null) await _installer.ReconcileStagedOperationsAsync(_state, ct);
             await _slots.InitializeAsync(ct);
 
             _installed.Clear();
@@ -169,6 +175,13 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
                     continue;
                 }
 
+                if (Path.GetFileName(dir) != identity.Id) continue;
+                if (_integrations?.StateError != null)
+                {
+                    _installed[identity.Id] = new LoadedPluginInstance(manifest, identity, dir, PluginLoadState.Failed,
+                        PluginCapabilityFlags.None, ErrorMessage: _integrations.StateError);
+                    continue;
+                }
                 if (_builtInIds.Contains(identity.Id))
                 {
                     _logger.LogWarning(
@@ -203,7 +216,15 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
                 }
 
                 var tools = CreateHostTools(identity.Id);
-                var loaded = PluginLoader.LoadInstalledPlugin(manifest, identity, dir, dataDir, _loggerFactory, tools);
+                var registrationError = _integrations?.Error(identity.Id);
+                if (manifest.IntegrationFile != null && _integrations?.Context(identity.Id) == null)
+                    registrationError ??= "The required integration is unavailable. Reinstall this package and restart.";
+                if (manifest.EntryFile.Equals("Bakabase.Plugins.External.dll", StringComparison.OrdinalIgnoreCase))
+                    registrationError = "This preview package is obsolete. Install the single-site package and restart.";
+                var loaded = registrationError is { } error
+                    ? new LoadedPluginInstance(manifest, identity, dir, PluginLoadState.Failed, PluginCapabilityFlags.None, ErrorMessage: error)
+                    : PluginLoader.LoadInstalledPlugin(manifest, identity, dir, dataDir, _loggerFactory, tools,
+                        _integrations?.Context(identity.Id));
                 _installed[identity.Id] = loaded;
                 await _slots.EnsurePluginSlotsAsync(manifest, loaded.Capabilities, isBuiltIn: false, ct);
                 if (loaded.State == PluginLoadState.Loaded)
@@ -212,7 +233,7 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
                 }
             }
 
-            await _slots.SetActivePluginsAsync(activeIds, latestDisplayNames, ct);
+            await _slots.SetActivePluginsAsync(activeIds, latestDisplayNames, ComputeManagedPluginIds(), ct);
             _initialized = true;
         }
         finally
@@ -245,7 +266,9 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         var list = new List<PluginUiDescriptor>();
 
         foreach (var instance in _installed.Values
-                     .Where(p => p.State == PluginLoadState.Loaded && !_state.DisabledPlugins.Contains(p.Identity.Id))
+                     .Where(p => p.State == PluginLoadState.Loaded &&
+                                 !_state.DisabledPlugins.Contains(p.Identity.Id) &&
+                                 !_stagedUninstalls.Contains(p.Identity.Id))
                      .OrderBy(p => p.Identity.Id, StringComparer.Ordinal))
         {
             var id = instance.Identity.Id;
@@ -260,6 +283,7 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
             list.Add(new PluginUiDescriptor
             {
                 Id = id,
+                Ui = instance.IsBuiltIn ? null : ReadUi(instance.InstallDirectory),
                 Publisher = instance.Identity.Publisher,
                 Name = localizedName,
                 EffectiveDisplayName = disambiguatedNames.GetValueOrDefault(id, localizedName),
@@ -288,8 +312,27 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         return list;
     }
 
+    private JsonElement? ReadUi(string directory)
+    {
+        try
+        {
+            var path = PluginLoader.ResolveContainedFile(directory, "ui.json");
+            if (path == null || !File.Exists(path)) return null;
+            using var stream = File.OpenRead(path);
+            if (stream.Length > 256 * 1024) return null;
+            using var doc = JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 32 });
+            return doc.RootElement.ValueKind == JsonValueKind.Object ? doc.RootElement.Clone() : null;
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(e, "Ignoring invalid plugin UI metadata");
+            return null;
+        }
+    }
+
     public LoadedPluginInstance? TryGetLoadedPlugin(string pluginId) =>
-        string.IsNullOrWhiteSpace(pluginId) ? null : _installed.GetValueOrDefault(pluginId.Trim());
+        string.IsNullOrWhiteSpace(pluginId) || _state.DisabledPlugins.Contains(pluginId.Trim()) ||
+        _stagedUninstalls.Contains(pluginId.Trim()) ? null : _installed.GetValueOrDefault(pluginId.Trim());
 
     public (Stream Stream, string ContentType)? OpenPluginIcon(string pluginId)
     {
@@ -367,11 +410,10 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
             if (changed)
             {
                 await SaveLocalStateAsync(ct);
-                var activeIds = _installed.Values
-                    .Where(p => p.State == PluginLoadState.Loaded && !_state.DisabledPlugins.Contains(p.Identity.Id))
-                    .Select(p => p.Identity.Id)
-                    .ToHashSet(StringComparer.Ordinal);
-                await _slots.SetActivePluginsAsync(activeIds, ct: ct);
+                await _slots.SetActivePluginsAsync(
+                    ComputeActivePluginIds(),
+                    managedPluginIds: ComputeManagedPluginIds(),
+                    ct: ct);
             }
 
             return BuildStatusSummary(identity.Id, locale: null, ComputeDisambiguatedNames(null));
@@ -416,12 +458,43 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
                     StateJsonOptions,
                     ct);
                 _stagedUninstalls.Add(identity.Id);
+                await _slots.SetActivePluginsAsync(
+                    ComputeActivePluginIds(),
+                    managedPluginIds: ComputeManagedPluginIds(),
+                    ct: ct);
             }
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    public IReadOnlyList<ProviderSlotEntry> GetMissingPluginSlots()
+    {
+        var missing = _slots.GetAllSlots()
+            .Where(s => !s.IsBuiltin && !s.IsUserCustom && !s.IsActive &&
+                        (string.IsNullOrEmpty(s.PluginId) ||
+                         (!_installed.ContainsKey(s.PluginId) && !_stagedInstalls.ContainsKey(s.PluginId))));
+        var candidates = _installed.Values
+            .Where(p => !p.IsBuiltIn && p.State == PluginLoadState.Loaded &&
+                        !_state.DisabledPlugins.Contains(p.Identity.Id) &&
+                        !_stagedUninstalls.Contains(p.Identity.Id) &&
+                        !_stagedInstalls.ContainsKey(p.Identity.Id) &&
+                        p.Manifest.LegacyBindings != null)
+            .Select(p => (p.Identity.Id, Claims: p.Manifest.LegacyBindings!.EnumerateSlotClaims().ToHashSet()))
+            .ToList();
+
+        // Unowned records have no shared identity. Never combine them by display name.
+        var result = new List<ProviderSlotEntry>();
+        foreach (var group in missing.GroupBy(s => s.PluginId ?? $"{s.Kind}:{s.SlotId}"))
+        {
+            var compatible = candidates
+                .Where(p => group.All(s => s.IsLegacySlot && p.Claims.Contains((s.Kind, s.SlotId))))
+                .Select(p => p.Id).ToArray();
+            result.AddRange(group.Select(s => s with { CompatiblePluginIds = compatible }));
+        }
+        return result;
     }
 
     public async Task<ProviderSlotEntry> RebindLegacySlotAsync(
@@ -431,12 +504,24 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         CancellationToken ct = default)
     {
         var identity = PluginIdentity.Parse(targetPluginId);
-        if (!_installed.TryGetValue(identity.Id, out var instance))
+        await _gate.WaitAsync(ct);
+        try
         {
-            throw new KeyNotFoundException($"Target plugin '{identity.Id}' is not installed.");
-        }
+            var missing = GetMissingPluginSlots();
+            var selected = missing.FirstOrDefault(s => s.Kind == kind && s.SlotId == legacySlotId);
+            if (selected?.CompatiblePluginIds?.Contains(identity.Id) != true)
+                throw new InvalidOperationException("The missing plugin or compatible replacement has changed.");
 
-        return await _slots.RebindLegacySlotAsync(kind, legacySlotId, identity.Id, instance.Manifest.Name, ct);
+            // Treat all contributions from the same missing plugin as one recovery.
+            var group = new List<ProviderSlotEntry> { selected };
+            if (!string.IsNullOrEmpty(selected.PluginId))
+                group.AddRange(missing.Where(s => s.PluginId == selected.PluginId && s != selected));
+            return await _slots.RebindLegacySlotsAsync(group, identity.Id, _installed[identity.Id].Manifest.Name, ct);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<JsonElement?> InvokePluginActionAsync(
@@ -450,7 +535,7 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
 
         if (!_installed.TryGetValue(identity.Id, out var instance) ||
             instance.State != PluginLoadState.Loaded ||
-            _state.DisabledPlugins.Contains(identity.Id))
+            (_state.DisabledPlugins.Contains(identity.Id) || _stagedUninstalls.Contains(identity.Id)))
         {
             throw new InvalidOperationException($"Plugin '{identity.Id}' is not loaded or is currently disabled.");
         }
@@ -549,6 +634,20 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         await using var verifiedArchive = await _feeds.DownloadVerifiedPackageAsync(feed.Url, packageEntry, ct);
         return await StagePackageAsync(verifiedArchive, ct);
     }
+
+    private HashSet<string> ComputeActivePluginIds() =>
+        _installed.Values
+            .Where(p => p.State == PluginLoadState.Loaded &&
+                        !_state.DisabledPlugins.Contains(p.Identity.Id) &&
+                        !_stagedUninstalls.Contains(p.Identity.Id))
+            .Select(p => p.Identity.Id)
+            .ToHashSet(StringComparer.Ordinal);
+
+    private HashSet<string> ComputeManagedPluginIds() =>
+        _builtInIds
+            .Concat(_installed.Keys)
+            .Concat(_stagedInstalls.Keys)
+            .ToHashSet(StringComparer.Ordinal);
 
     private IPluginHostTools CreateHostTools(string pluginId) =>
         new DefaultPluginHostTools(pluginId, _layout, _httpClientFactory, _toolsOptions);

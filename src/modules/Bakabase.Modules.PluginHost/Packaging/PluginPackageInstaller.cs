@@ -76,6 +76,12 @@ public sealed class PluginPackageInstaller
                 $"Plugin apiVersion '{manifest.ApiVersion}' is incompatible with host contract '{PluginContractVersion.Current}'.");
         }
 
+        if (manifest.IntegrationFile != null &&
+            (manifest.RuntimeKind != PluginRuntimeKind.DotNetAssembly ||
+             manifest.IntegrationFile != $"Bakabase.Integrations.{PluginIdentity.Parse(manifest.Id).Slug}.dll" ||
+             manifest.IntegrationFile.Equals(manifest.EntryFile, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Invalid managed integration file.");
+
         if (requireEntryFile || !string.IsNullOrWhiteSpace(manifest.EntryFile))
         {
             if (string.IsNullOrWhiteSpace(manifest.EntryFile))
@@ -135,6 +141,9 @@ public sealed class PluginPackageInstaller
             {
                 throw new InvalidDataException($"Declared entryFile '{manifest.EntryFile}' is missing from the package.");
             }
+
+            if (manifest.IntegrationFile != null && !File.Exists(Path.Combine(tempExtractDir, manifest.IntegrationFile)))
+                throw new InvalidDataException("The required integration assembly is missing.");
 
             if (!string.IsNullOrWhiteSpace(manifest.IconFile))
             {

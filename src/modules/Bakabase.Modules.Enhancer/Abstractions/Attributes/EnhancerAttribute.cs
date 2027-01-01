@@ -12,6 +12,10 @@ public class EnhancerAttribute(
     EnhancerTag[] tags,
     bool requiresLocalFiles = false) : Attribute
 {
+    // Historical target numbers and conversion rules stay readable for saved profiles.
+    public EnhancerAttribute(PropertyValueScope scope, Type targets, EnhancerTag[] tags)
+        : this(typeof(void), scope, targets, tags) { }
+
     public Type EnhancerType { get; } = enhancerType;
     public Type TargetEnumType { get; } = targetEnumType;
     public int PropertyValueScope { get; } = (int) propertyValueScope;

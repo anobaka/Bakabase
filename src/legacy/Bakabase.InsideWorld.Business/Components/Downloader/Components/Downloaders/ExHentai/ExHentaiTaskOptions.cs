@@ -2,6 +2,9 @@ using System;
 
 namespace Bakabase.InsideWorld.Business.Components.Downloader.Components.Downloaders.ExHentai
 {
+    /// <summary>Shared with the durable budget ledger that outlives plugin installations.</summary>
+    public sealed class ExHentaiOriginalImageSafetyException(string message) : Exception(message);
+
     public class ExHentaiTaskOptions
     {
         public bool PreferTorrent { get; set; } = true;

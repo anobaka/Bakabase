@@ -14,7 +14,7 @@ public sealed class SharedPostLinkHealthChecker(SourceAvailabilityService availa
     public async Task<PostLinkHealth> CheckAsync(string url, string? accessCode, CancellationToken ct = default)
     {
         CloudSource source;
-        try {source = DownloadMethodRegistry.Normalize(new DownloadCandidate {Id = "link", Url = url, AccessCode = accessCode});}
+        try {source = DownloadSourceResolver.Normalize(new DownloadCandidate {Id = "link", Url = url, AccessCode = accessCode}, availability.Resolver);}
         catch (ArgumentException) {return new() {Status = "unknown", Reason = "SOURCE_INVALID", ReasonCode = "SOURCE_INVALID"};}
         var result = await availability.CheckAsync(source, false, ct);
         return new() {Status = result.Status == SourceAvailabilityStatuses.ConfirmedUnavailable ? "unavailable" : result.Status,

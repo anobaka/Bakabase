@@ -15,6 +15,7 @@ using Bakabase.Modules.Acquisition.Abstractions.Services;
 using Bakabase.Modules.Acquisition.Models.Input;
 using Bakabase.Modules.PluginHost.Abstractions.Models;
 using Bakabase.Modules.PluginHost.Abstractions.Services;
+using Bakabase.Modules.PluginHost.Loading;
 using Bakabase.Plugin.Abstractions.Slots;
 using Microsoft.Extensions.Logging;
 using Bakabase.InsideWorld.Models.Constants;
@@ -127,7 +128,8 @@ public class PlaceholderResourceService : IPlaceholderResourceService
         // listed twenty works knows all twenty titles.
         if (string.IsNullOrEmpty(name))
         {
-            if (_lookups.TryGetValue(thirdPartyId, out var lookup))
+            if (_lookups.TryGetValue(thirdPartyId, out var lookup) &&
+                PackageIntegrationCatalog.IsEnabled(lookup.GetType().Assembly, _pluginHost))
             {
                 try
                 {

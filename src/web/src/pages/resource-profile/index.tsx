@@ -68,7 +68,7 @@ import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContext
 import { HelpCenterButton } from "@/components/HelpCenter";
 import { PropertyLabel } from "@/components/Property";
 import { ResourceFilterController } from "@/components/ResourceFilter";
-import { FilterDisplayMode, PropertyPool, ResourceTagLabel } from "@/sdk/constants";
+import { EnhancerId, FilterDisplayMode, PropertyPool, ResourceTagLabel } from "@/sdk/constants";
 import { notifyResourceProfilesChanged } from "@/features/playback/profileInvalidation";
 import BApi from "@/sdk/BApi";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -463,7 +463,7 @@ export default function ResourceProfilePage() {
   };
 
   return (
-    <div className="bk-page flex max-w-[1500px] flex-col gap-5">
+    <div className="bk-page flex w-full min-w-0 flex-col gap-5">
       <header className="bk-page-header">
         <div>
           <div className="flex items-center gap-2">
@@ -1380,6 +1380,9 @@ export default function ResourceProfilePage() {
                             const descriptor = enhancerDescriptors.find(
                               (e) => e.id === option.enhancerId,
                             );
+                            const fallbackName =
+                              EnhancerId[option.enhancerId as EnhancerId] ??
+                              `#${option.enhancerId}`;
 
                             return (
                               <div
@@ -1389,7 +1392,12 @@ export default function ResourceProfilePage() {
                                 {descriptor ? (
                                   <BriefEnhancer enhancer={descriptor} />
                                 ) : (
-                                  <span>#{option.enhancerId}</span>
+                                  <span className="inline-flex items-center gap-1.5 text-xs text-default-500">
+                                    <span>{fallbackName}</span>
+                                    <LegacyChip color="warning" size="sm" variant="flat">
+                                      {t("resourceProfile.enhancer.inactiveBadge")}
+                                    </LegacyChip>
+                                  </span>
                                 )}
                               </div>
                             );

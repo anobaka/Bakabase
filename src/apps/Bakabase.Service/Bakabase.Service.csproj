@@ -75,7 +75,6 @@
         <ProjectReference Include="..\..\modules\Bakabase.Modules.PluginHost\Bakabase.Modules.PluginHost.csproj" />
         <ProjectReference Include="..\..\abstractions\Bakabase.Plugin.Abstractions\Bakabase.Plugin.Abstractions.csproj" />
         <ProjectReference Include="..\..\plugins\Bakabase.Plugins.Core\Bakabase.Plugins.Core.csproj" />
-        <ProjectReference Include="..\..\plugins\Bakabase.Plugins.ThirdParty\Bakabase.Plugins.ThirdParty.csproj" />
     </ItemGroup>
     <ItemGroup>
         <None Update="Assets\favicon.ico">
@@ -91,4 +90,14 @@
             <CopyToOutputDirectory>Never</CopyToOutputDirectory>
         </None>
     </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bakabase.Integrations.exhentai" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.dlsite" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.pixiv" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.soulplus" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.bangumi" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.vndb" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.av" />
+    <InternalsVisibleTo Include="Bakabase.Integrations.bilibili" />
+  </ItemGroup>
 </Project>
