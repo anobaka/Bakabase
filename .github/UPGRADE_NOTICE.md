@@ -1,3 +1,19 @@
+### 升级前请留意：12 个站点改为独立插件
+
+从 2.5.0-beta.198 开始，Bilibili、Pixiv、Bangumi、VNDB 等 12 个站点的功能不再随应用提供，改为需要单独安装的插件。完整名单见 [#1867](https://github.com/anobaka/Bakabase/issues/1867)。
+
+- **会停用的功能。** 这些站点的下载、增强、订阅、作品库同步和油猴脚本，在安装对应插件前都无法使用。Steam、TMDB 和网盘下载不受影响。
+- **已有数据。** 下载任务、账号设置和属性值都会保留，安装对应插件并重启后可以继续使用。
+- **如何获取插件。** 目前还没有现成的插件包可供下载，需要[用同版本的源码构建](https://github.com/anobaka/Bakabase/blob/main/plugins/README.md#build-and-test)，再到「扩展插件」中安装。如果你依赖这些站点，建议暂时留在当前版本。已经升级的，可以用升级前的备份退回旧版本。
+
+### Before you update: 12 sites are now separate plugins
+
+Starting with 2.5.0-beta.198, features for 12 sites, including Bilibili, Pixiv, Bangumi and VNDB, no longer come with the app. Each site is now a plugin that you install separately. See [#1867](https://github.com/anobaka/Bakabase/issues/1867) for the full list (in Chinese).
+
+- **What stops working.** Downloads, enhancers, subscriptions, library sync and userscript features for these sites are unavailable until you install their plugins. Steam, TMDB and cloud drive downloads are not affected.
+- **Your data.** Download tasks, account settings and property values are kept. You can use them again after installing the matching plugin and restarting.
+- **How to get the plugins.** Ready-made packages are not available yet. [Build them from the source of the same version](https://github.com/anobaka/Bakabase/blob/main/plugins/README.md#build-and-test), then install them from **Plugins**. If you rely on these sites, stay on your current version for now. If you have already updated, you can go back to the earlier version with your pre-upgrade backup.
+
 ### 升级与数据备份
 
 升级前，在配置页记下实际使用的应用数据目录，退出 Bakabase 或停止容器，把整个目录备份到另一处。媒体原件若存放在目录外，需要单独备份。若需回到旧版本，请使用该版本的程序和升级前的备份。
