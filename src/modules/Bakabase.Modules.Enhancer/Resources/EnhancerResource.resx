@@ -249,7 +249,7 @@
     <value>Kodi</value>
   </data>
   <data name="Enhancer_Kodi_Description" xml:space="preserve">
-    <value>Extract information from Kodi NFO files. This enhancer will look for .nfo files in the same directory as the resource and parse their XML content to extract metadata.</value>
+    <value>Read information from .nfo files in Kodi's format, which Jellyfin, Emby and most scrapers write too. A file uses the .nfo with its own name or the movie.nfo beside it. A folder uses the tvshow.nfo, the movie.nfo or the .nfo with the folder's name inside it. A .nfo that belongs to another file or to a single episode is not used.</value>
   </data>
   <data name="Enhancer_Kodi_Target_Title_Name" xml:space="preserve">
     <value>Title</value>

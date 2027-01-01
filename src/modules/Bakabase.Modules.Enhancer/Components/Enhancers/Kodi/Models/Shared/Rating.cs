@@ -14,8 +14,8 @@ public record Rating
     public string? Default { get; set; }
 
     [XmlElement("value", IsNullable = true)]
-    public double? Value { get; set; }
+    public string? Value { get; set; }
 
     [XmlElement("votes", IsNullable = true)]
-    public int? Votes { get; set; }
+    public string? Votes { get; set; }
 }
