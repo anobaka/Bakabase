@@ -194,7 +194,23 @@ namespace Bakabase.InsideWorld.Business.Components.Downloader.Services
             // Bulk "start all" can still start unrelated, installed providers.
             var tasks = requested.Where(task => DownloaderManager.IsDownloaderAvailable(task.ThirdPartyId, task.Type)).ToArray();
             if (targeted && requested.Count() != tasks.Length)
+            {
+                // A deleted acquisition cannot be retried by reinstalling its plugin.
+                // Check ownership before suggesting a remedy. Never mutate the task here.
+                try
+                {
+                    foreach (var unavailable in requested.ExceptBy(tasks.Select(t => t.Id), t => t.Id))
+                    {
+                        await using var lease = await DownloadTaskStartGuards.AcquireAsync(
+                            GetRequiredService<IServiceProvider>(), unavailable.Id);
+                    }
+                }
+                catch (InvalidOperationException error)
+                {
+                    return BaseResponseBuilder.BuildBadRequest(error.Message);
+                }
                 return BaseResponseBuilder.Build(ResponseCode.Conflict, "Install or enable the downloader plugin before starting this task.");
+            }
             // Authorization also covers completed tasks: a targeted retry may download them again.
             foreach (var badStatusTask in tasks)
             {
