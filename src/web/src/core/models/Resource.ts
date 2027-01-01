@@ -133,11 +133,16 @@ export const buildEffectiveScopePriority = (
   globalPriority: PropertyValueScope[],
   preference?: PropertyValueScopePreference,
   profilePriority?: PropertyValueScope[] | null,
+  hiddenScopes?: ReadonlySet<PropertyValueScope>,
 ): PropertyValueScope[] => {
-  if (!preference?.priorities?.length || preference.appendUnlistedScopes) {
-    if (!preference?.priorities?.length && !profilePriority?.length) return globalPriority;
+  // Match the server: the fallback cutoff applies before visibility. Never let
+  // a saved profile or resource override put a hidden source back on a card.
+  let order = globalPriority;
 
-    return [
+  if (preference?.priorities?.length && !preference.appendUnlistedScopes) {
+    order = propertyChain(preference.priorities);
+  } else if (preference?.priorities?.length || profilePriority?.length) {
+    order = [
       ...new Set([
         ...(preference?.priorities?.map((p) => p.scope) ?? []),
         ...(profilePriority ?? []),
@@ -146,7 +151,7 @@ export const buildEffectiveScopePriority = (
     ];
   }
 
-  return propertyChain(preference.priorities);
+  return hiddenScopes?.size ? order.filter((scope) => !hiddenScopes.has(scope)) : order;
 };
 
 /** Walk `effectivePriority` and return the first scope that holds a non-empty value. */
@@ -171,10 +176,11 @@ export const resolveScopedValue = (
   globalPriority: PropertyValueScope[],
   preference?: PropertyValueScopePreference,
   profilePriority?: PropertyValueScope[] | null,
+  hiddenScopes?: ReadonlySet<PropertyValueScope>,
 ): Value | undefined =>
   selectScopedValue(
     values,
-    buildEffectiveScopePriority(globalPriority, preference, profilePriority),
+    buildEffectiveScopePriority(globalPriority, preference, profilePriority, hiddenScopes),
   );
 
 export type ResourceSourceLink = {

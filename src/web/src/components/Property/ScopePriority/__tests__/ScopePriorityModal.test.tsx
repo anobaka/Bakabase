@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ScopePriorityModal from "..";
 import { propertyRows, scopeOrderState } from "../scopeOrder";
 
 import { globalScopeKey, resourceScopeKey } from "@/core/models/Resource";
+import { ProviderSlotKind, usePluginsStore } from "@/stores/plugins";
 import {
   PropertyPool,
   PropertyType,
@@ -22,8 +23,21 @@ const { put, reset, reload, patch, update, catalog } = vi.hoisted(() => ({
   reload: vi.fn().mockResolvedValue(undefined),
 }));
 
+const { owner, getScopes, setEnabled, options, remoteOptions } = vi.hoisted(() => ({
+  owner: vi.fn(),
+  getScopes: vi.fn(),
+  setEnabled: vi.fn(),
+  options: vi.fn(),
+  remoteOptions: vi.fn(),
+}));
+
+vi.mock("@/sdk/BApi", () => ({
+  default: {
+    plugins: { getInstanceValueScopes: getScopes, setInstanceValueScopeEnabled: setEnabled },
+  },
+}));
 vi.mock("@/features/management/resourceContext", () => ({
-  useResourceOwner: () => undefined,
+  useResourceOwner: owner,
   useResourceApi: () => ({
     property: { getPropertiesByPool: catalog },
     options: { patchResourceOptions: patch },
@@ -33,17 +47,13 @@ vi.mock("@/features/management/resourceContext", () => ({
     },
   }),
 }));
-vi.mock("@/components/Property/ScopePriority/useScopePriority", () => ({
-  useValueScopePriority: () => ({
-    globalPriority: [
-      PropertyValueScope.Manual,
-      PropertyValueScope.Synchronization,
-      PropertyValueScope.Bangumi,
-    ],
-  }),
+vi.mock("@/features/management/useOwnerResourceDisplayOptions", () => ({
+  useOwnerResourceDisplayOptions: remoteOptions,
 }));
+vi.mock("@/stores/resourceEntities", () => ({ refreshScopeDisplays: vi.fn() }));
 vi.mock("@/stores/options", () => ({
-  useResourceOptionsStore: (selector: (s: unknown) => unknown) => selector({ update }),
+  useResourceOptionsStore: (selector: (s: unknown) => unknown) =>
+    selector({ update, data: options() }),
 }));
 vi.mock("@/features/management/useResourceCoverProperties", () => ({
   useResourceCoverProperties: () => ({}),
@@ -95,9 +105,154 @@ const resource = {
   },
 };
 
+const initialPlugins = usePluginsStore.getState();
+const scopes = [Manual, Synchronization, Bangumi].map((slotId) => ({
+  kind: ProviderSlotKind.PropertyValueScope,
+  slotId,
+  displayName: PropertyValueScope[slotId],
+  effectiveDisplayName: PropertyValueScope[slotId],
+  isBuiltin: slotId !== Bangumi,
+  isLegacySlot: true,
+  isEnabled: true,
+  isActive: true,
+  isUserCustom: false,
+  isUnboundLegacy: false,
+}));
+
+beforeEach(() => {
+  owner.mockReturnValue(undefined);
+  options.mockReturnValue(undefined);
+  remoteOptions.mockReturnValue({});
+  usePluginsStore.getState().setValueScopes(scopes);
+  getScopes.mockResolvedValue({ code: 0, data: scopes });
+  setEnabled.mockImplementation(async (slotId: number, { enabled }: { enabled: boolean }) => ({
+    code: 0,
+    data: { ...scopes.find((s) => s.slotId === slotId), isEnabled: enabled },
+  }));
+});
+
 afterEach(() => {
   cleanup();
+  usePluginsStore.setState(initialPlugins, true);
   vi.clearAllMocks();
+});
+
+describe("source visibility", () => {
+  it("changes visibility inline only for local global settings, retaining saved positions on reorder", async () => {
+    render(<ScopePriorityModal resource={resource} onSaved={reload} />);
+    const dialog = within(await screen.findByRole("dialog"));
+    const action = "resourceProfile.valueSources.action";
+
+    expect(dialog.queryByText(action)).toBeNull();
+    fireEvent.click(dialog.getByText("resource.scopeOrder.tab.global"));
+    fireEvent.click(dialog.getByText(action));
+    await waitFor(() =>
+      expect(dialog.getByText("resourceProfile.valueSources.hint")).toBeVisible(),
+    );
+    expect(dialog.queryByText("resourceProfile.globalScopePriority.save")).toBeNull();
+    const toggle = dialog.getByRole("switch", { name: "PropertyValueScope.Synchronization" });
+
+    await waitFor(() => expect(toggle).toBeEnabled());
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    expect(setEnabled).toHaveBeenCalledExactlyOnceWith(Synchronization, { enabled: false });
+    expect(patch).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledTimes(1);
+    fireEvent.click(dialog.getByText("resourceProfile.valueSources.back"));
+    expect(dialog.queryByText("PropertyValueScope.Synchronization")).toBeNull();
+    fireEvent.click(
+      dialog.getAllByRole("button", { name: "resourceProfile.scopePriority.moveUp" })[1],
+    );
+    fireEvent.click(dialog.getByText(action));
+    expect(dialog.getByText("resource.scopeOrder.discardHint")).toBeVisible();
+    fireEvent.click(dialog.getByText("resource.scopeOrder.keepEditing"));
+    fireEvent.click(dialog.getByText("resourceProfile.globalScopePriority.save"));
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledExactlyOnceWith({
+        propertyValueScopePriority: [Bangumi, Synchronization, Manual],
+      }),
+    );
+  });
+
+  it("keeps local switches out of remote resources and their priority order", async () => {
+    owner.mockReturnValue({ isLocal: false, name: "Other" });
+    remoteOptions.mockReturnValue({ data: { propertyValueScopePriority: [10042] } });
+    usePluginsStore.getState().setValueScopes([
+      ...scopes.map((s) => ({ ...s, isEnabled: s.slotId !== Bangumi })),
+      {
+        ...scopes[0],
+        slotId: 10042,
+        effectiveDisplayName: "Local catalogue",
+        isUserCustom: true,
+      },
+    ]);
+    render(<ScopePriorityModal initialTarget="global" resource={resource} />);
+    const dialog = within(await screen.findByRole("dialog"));
+
+    expect(dialog.queryByText("resourceProfile.valueSources.action")).toBeNull();
+    expect(dialog.getByText("PropertyValueScope.Bangumi")).toBeInTheDocument();
+    expect(dialog.queryByText("Local catalogue")).toBeNull();
+    expect(dialog.getByText("resourceProfile.scopePriority.unknownScope")).toBeInTheDocument();
+    expect(getScopes).not.toHaveBeenCalled();
+  });
+
+  it("drops deleted custom sources from global and explicit orders without losing hidden or registered choices", async () => {
+    const deleted = 10015;
+    const retained = 10016;
+    const saved = [Manual, deleted, Synchronization, retained, Bangumi];
+
+    options.mockReturnValue({
+      propertyValueScopePriority: saved,
+      propertyScopePriorities: {
+        [globalScopeKey]: saved.map((scope) => ({ scope, fallbackOnEmpty: true })),
+      },
+    });
+    usePluginsStore
+      .getState()
+      .setValueScopes([
+        ...scopes.map((s) => ({ ...s, isEnabled: s.slotId !== Synchronization })),
+        { ...scopes[0], slotId: retained, effectiveDisplayName: "Curated", isUserCustom: true },
+      ]);
+    render(<ScopePriorityModal />);
+    const dialog = within(await screen.findByRole("dialog"));
+
+    expect(dialog.getByText("Curated")).toBeInTheDocument();
+    expect(dialog.queryByText("resourceProfile.scopePriority.unknownScope")).toBeNull();
+    expect(dialog.queryByText("PropertyValueScope.Synchronization")).toBeNull();
+    fireEvent.click(
+      dialog.getAllByRole("button", { name: "resourceProfile.scopePriority.moveUp" })[1],
+    );
+    fireEvent.click(dialog.getByText("resourceProfile.globalScopePriority.save"));
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledExactlyOnceWith({
+        propertyValueScopePriority: [retained, Synchronization, Manual, Bangumi],
+      }),
+    );
+  });
+
+  it("skips hidden sources in previews while retaining an explicit order and its fallback flags", async () => {
+    const hidden = new Set([Bangumi]);
+    const rules = {
+      [globalScopeKey]: [
+        { scope: Bangumi, fallbackOnEmpty: true },
+        { scope: Manual, fallbackOnEmpty: true },
+        { scope: Synchronization, fallbackOnEmpty: false },
+      ],
+    };
+    const preview = scopeOrderState(
+      resource,
+      [Manual, Bangumi],
+      propertyRows(resource),
+      "global",
+      undefined,
+      rules,
+      hidden,
+    );
+
+    expect(preview.preview[0].after?.scope).toBe(Manual);
+    expect(preview.order).toEqual(rules[globalScopeKey]);
+    expect(preview.dirty).toBe(false);
+  });
 });
 
 describe("resource source order", () => {

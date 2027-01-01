@@ -26,7 +26,12 @@ public sealed record ProviderSlotEntry(
     bool IsActive,
     bool IsUnboundLegacy,
     bool IsEnabled = true,
-    bool IsUserCustom = false);
+    bool IsUserCustom = false)
+{
+    // Only the recovery view needs usage and compatible replacements.
+    public bool? HasHistoricalData { get; init; }
+    public IReadOnlyList<string>? CompatiblePluginIds { get; init; }
+}
 
 public sealed record PluginSlotBindingSummary(
     ProviderSlotKind Kind,

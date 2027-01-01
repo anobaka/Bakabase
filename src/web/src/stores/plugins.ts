@@ -200,14 +200,10 @@ export function resolveDynamicScopeLabel(
   if (entry) {
     const name = entry.effectiveDisplayName || entry.displayName;
 
-    if (entry.isUnboundLegacy && name && !name.includes(`#${entry.slotId}`)) {
-      return `${name} (#${entry.slotId})`;
-    }
-
-    if (name) return name;
+    if (name && name !== `#${entry.slotId}`) return name;
   }
 
-  return t<string>("resourceProfile.scopePriority.unknownScope", { id: scope });
+  return t<string>("resourceProfile.scopePriority.unknownScope");
 }
 
 /**

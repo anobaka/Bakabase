@@ -187,15 +187,61 @@ public sealed class PluginHostTests
         Assert.IsTrue(aliceSlot.SlotId >= 10000);
         Assert.AreEqual("Archive (alice)", aliceSlot.EffectiveDisplayName);
 
-        // 4. Explicit legacy slot rebinding transfers #1001 ownership to alice.archive cleanly.
-        var rebound = await registry.RebindLegacySlotAsync(
-            ProviderSlotKind.PropertyValueScope, 1001, "alice.archive", "Archive");
-        Assert.AreEqual("alice.archive", rebound.PluginId);
-        Assert.AreEqual(1001, registry.TryGetByPluginId(ProviderSlotKind.PropertyValueScope, "alice.archive")!.SlotId);
-
-        // Built-in slots still refuse explicit rebind attempts.
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
-            registry.RebindLegacySlotAsync(ProviderSlotKind.PropertyValueScope, 1000, "alice.archive", "Archive"));
+            registry.RebindLegacySlotsAsync([claimed1001], "alice.archive", "Archive"));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            registry.RebindLegacySlotsAsync([builtinSlot], "alice.archive", "Archive"));
+    }
+
+    [TestMethod]
+    public async Task Recovery_transfers_only_missing_plugins_with_matching_claims_as_a_group()
+    {
+        using var temp = new TempAppDataDir();
+        await using var db = await SqliteDbFixture.CreateAsync();
+        using var registry = new ProviderSlotRegistry<BakabaseDbContext>(db.Factory);
+        var layout = new PluginDirectoryLayout(temp.Path);
+        var original = new PluginManifest
+        {
+            Name = "Catalog", Id = "old.catalog", EntryFile = "Old.Catalog.dll",
+            LegacyBindings = new PluginLegacyBindings { PropertyValueScope = 1001, EnhancerId = 2, ThirdPartyId = 3 }
+        };
+        using (var staging = new PluginHostService(layout, registry, new StubHttpClientFactory(), NullLoggerFactory.Instance))
+        {
+            await staging.InitializeAsync();
+            await registry.EnsurePluginSlotsAsync(original, PluginCapabilityFlags.Enhancer | PluginCapabilityFlags.AuthHttp);
+            using var full = BuildTestBkpArchive(original with { Id = "new.catalog", EntryFile = "New.Catalog.dll" }, false);
+            using var partial = BuildTestBkpArchive(original with
+            {
+                Id = "other.catalog", EntryFile = "Other.Catalog.dll",
+                LegacyBindings = new PluginLegacyBindings { PropertyValueScope = 1001 }
+            }, false);
+            await staging.StagePackageAsync(full);
+            await staging.StagePackageAsync(partial);
+        }
+
+        using var host = new PluginHostService(layout, registry, new StubHttpClientFactory(), NullLoggerFactory.Instance);
+        await host.InitializeAsync();
+        var missing = host.GetMissingPluginSlots();
+        Assert.AreEqual(3, missing.Count);
+        Assert.IsTrue(missing.All(s => s.CompatiblePluginIds!.SequenceEqual(["new.catalog"])));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            host.RebindLegacySlotAsync(ProviderSlotKind.Enhancer, 2, "other.catalog"));
+        await host.SetPluginEnabledAsync("new.catalog", false);
+        Assert.IsTrue(host.GetMissingPluginSlots().All(s => s.CompatiblePluginIds!.Count == 0));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            host.RebindLegacySlotAsync(ProviderSlotKind.Enhancer, 2, "new.catalog"));
+
+        await host.SetPluginEnabledAsync("new.catalog", true);
+        var restored = await host.RebindLegacySlotAsync(ProviderSlotKind.Enhancer, 2, "new.catalog");
+        Assert.AreEqual(ProviderSlotKind.Enhancer, restored.Kind);
+        foreach (var item in missing)
+        {
+            var binding = registry.ResolveBySlotId(item.Kind, item.SlotId);
+            Assert.AreEqual("new.catalog", binding.PluginId);
+            Assert.IsTrue(binding.IsActive);
+        }
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            host.RebindLegacySlotAsync(ProviderSlotKind.Enhancer, 2, "new.catalog"));
     }
 
     [TestMethod]
@@ -406,6 +452,12 @@ public sealed class PluginHostTests
 
         await registry.DeleteCustomValueScopeAsync(custom2.SlotId);
         Assert.IsFalse(registry.GetAllSlots(ProviderSlotKind.PropertyValueScope).Any(s => s.SlotId == custom2.SlotId));
+        await registry.InitializeAsync();
+        Assert.IsFalse(registry.ResolveBySlotId(ProviderSlotKind.PropertyValueScope, custom2.SlotId).IsEnabled);
+        await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() =>
+            registry.SetSlotEnabledAsync(ProviderSlotKind.PropertyValueScope, custom2.SlotId, true));
+        var next = await registry.CreateCustomValueScopeAsync("New source");
+        Assert.IsTrue(next.SlotId > custom2.SlotId);
     }
 
     [TestMethod]

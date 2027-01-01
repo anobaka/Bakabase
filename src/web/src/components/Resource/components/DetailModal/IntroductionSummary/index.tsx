@@ -35,7 +35,7 @@ const IntroductionSummary = ({ resource, onReload, gridHeight, autoExpand }: Pro
   const [editValue, setEditValue] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
-  const { forProperty: priorityFor } = useValueScopePriority();
+  const { forProperty: priorityFor, hiddenScopes } = useValueScopePriority();
   const introduction = useMemo(() => {
     const property = resource.properties?.[PropertyPool.Reserved]?.[ReservedProperty.Introduction];
     const preferenceFor = createScopePreferenceLookup(resource.scopePreferences);
@@ -44,10 +44,11 @@ const IntroductionSummary = ({ resource, onReload, gridHeight, autoExpand }: Pro
       priorityFor(PropertyPool.Reserved, ReservedProperty.Introduction),
       preferenceFor(PropertyPool.Reserved, ReservedProperty.Introduction),
       property?.profileScopePriority,
+      hiddenScopes,
     );
 
     return (value?.aliasAppliedBizValue ?? value?.bizValue) as string | undefined;
-  }, [resource, priorityFor]);
+  }, [resource, priorityFor, hiddenScopes]);
 
   const handleOpenDrawer = () => {
     setEditValue(introduction || "");

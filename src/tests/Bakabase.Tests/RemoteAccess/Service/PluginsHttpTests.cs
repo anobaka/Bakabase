@@ -14,6 +14,11 @@ using Bakabase.Abstractions.Models.Domain;
 using Bakabase.Abstractions.Models.Domain.Constants;
 using Bakabase.Abstractions.Services;
 using Bakabase.InsideWorld.Business;
+using Bakabase.InsideWorld.Business.Components.Configurations.Models.Domain;
+using Bakabase.Abstractions.Models.Input;
+using Bakabase.Plugin.Abstractions;
+using Bakabase.Plugin.Abstractions.Manifest;
+using Bakabase.Plugin.Abstractions.Slots;
 using Bakabase.InsideWorld.Business.Components.Downloader.Abstractions.Components;
 using Bakabase.InsideWorld.Business.Components.PluginHost;
 using Bakabase.InsideWorld.Models.Constants;
@@ -38,6 +43,38 @@ namespace Bakabase.Tests.RemoteAccess.Service;
 [TestClass]
 public sealed class PluginsHttpTests
 {
+    [TestMethod]
+    public async Task Recovery_distinguishes_unused_registrations_from_retained_values_and_accepts_custom_priority()
+    {
+        var sp = await TestServiceBuilder.BuildServiceProvider();
+        await using var scope = sp.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BakabaseDbContext>();
+        var host = sp.GetRequiredService<IPluginHostService>();
+        var slots = sp.GetRequiredService<IProviderSlotRegistry>();
+        await host.InitializeAsync();
+        var controller = new PluginsController(host, slots);
+        var bindings = await slots.EnsurePluginSlotsAsync(
+            new PluginManifest { Id = "old.catalog", Name = "Catalog" }, PluginCapabilityFlags.Enhancer);
+        var source = bindings.Single(b => b.Kind == ProviderSlotKind.PropertyValueScope);
+        var unused = await controller.GetSlots(db, CancellationToken.None);
+        Assert.IsTrue(unused.Data!.Where(s => s.PluginId == "old.catalog").All(s => s.HasHistoricalData == false));
+        db.ReservedPropertyValues.Add(new Bakabase.Abstractions.Models.Db.ReservedPropertyValue
+            { ResourceId = 10, Scope = source.SlotId, Introduction = "Existing data" });
+        await db.SaveChangesAsync();
+        var retained = await controller.GetSlots(db, CancellationToken.None);
+        Assert.IsTrue(retained.Data!.Single(s => s.PluginId == "old.catalog" && s.Kind == source.Kind).HasHistoricalData == true);
+
+        var custom = await slots.CreateCustomValueScopeAsync("Proofread");
+        var order = new ResourcePropertyValueScopePreferencePutInputModel
+        {
+            PropertyPool = PropertyPool.All,
+            Priorities = [new() { Scope = (PropertyValueScope)custom.SlotId }, new() { Scope = PropertyValueScope.Manual }]
+        };
+        Assert.IsTrue(ResourceOptions.ValidPropertyOrder(order, slots));
+        order.Priorities[0].Scope = (PropertyValueScope)987654;
+        Assert.IsFalse(ResourceOptions.ValidPropertyOrder(order, slots));
+    }
+
     [TestMethod]
     public async Task Production_di_container_resolves_plugin_host_slots_holdings_scopes_and_legacy_importer()
     {

@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using Bakabase.InsideWorld.Business;
+using Microsoft.EntityFrameworkCore;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -40,8 +43,45 @@ public sealed class PluginsController(
     [RemoteAccessible]
     [HttpGet("slots")]
     [SwaggerOperation(OperationId = "GetProviderSlots")]
-    public ListResponse<ProviderSlotEntry> GetSlots([FromQuery] ProviderSlotKind? kind = null) =>
-        new(slotRegistry.GetAllSlots(kind));
+    public async Task<ListResponse<ProviderSlotEntry>> GetSlots(
+        [FromServices] BakabaseDbContext db, CancellationToken ct, [FromQuery] ProviderSlotKind? kind = null)
+    {
+        var slots = slotRegistry.GetAllSlots(kind);
+        var missing = pluginHost.GetMissingPluginSlots().Where(s => kind == null || s.Kind == kind)
+            .ToDictionary(s => (s.Kind, s.SlotId));
+        if (missing.Count == 0) return new(slots);
+
+        // Look for actual history only when a provider is missing. An empty registration
+        // left by a trial installation should never trigger a recovery prompt.
+        var result = new List<ProviderSlotEntry>(slots.Count);
+        foreach (var slot in slots)
+        {
+            if (!missing.TryGetValue((slot.Kind, slot.SlotId), out var orphan))
+            {
+                result.Add(slot);
+                continue;
+            }
+            var id = slot.SlotId;
+            var hasData = slot.Kind switch
+            {
+                ProviderSlotKind.PropertyValueScope =>
+                    await db.ReservedPropertyValues.AnyAsync(v => v.Scope == id, ct) ||
+                    await db.CustomPropertyValues.AnyAsync(v => v.Scope == id, ct),
+                ProviderSlotKind.Enhancer =>
+                    await db.EnhancementRecords.AnyAsync(v => v.EnhancerId == id, ct) ||
+                    await db.Enhancements.AnyAsync(v => v.EnhancerId == id, ct),
+                ProviderSlotKind.ResourceSource =>
+                    await db.PlatformHoldings.AnyAsync(v => v.SourceSlotId == id, ct) ||
+                    await db.ResourceSourceLinks.AnyAsync(v => (int)v.Source == id, ct),
+                ProviderSlotKind.ThirdParty =>
+                    await db.DownloadTasks.AnyAsync(v => (int)v.ThirdPartyId == id, ct) ||
+                    await db.ResourceExternalIdentities.AnyAsync(v => (int)v.ThirdPartyId == id, ct),
+                _ => false
+            };
+            result.Add(orphan with { HasHistoricalData = hasData });
+        }
+        return new(result);
+    }
 
     /// <summary>
     /// Lists all <see cref="ProviderSlotKind.PropertyValueScope"/> layers (built-in, plugin-owned,

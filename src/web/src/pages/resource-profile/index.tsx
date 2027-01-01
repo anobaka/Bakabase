@@ -463,7 +463,7 @@ export default function ResourceProfilePage() {
   };
 
   return (
-    <div className="bk-page flex max-w-[1500px] flex-col gap-5">
+    <div className="bk-page flex w-full min-w-0 flex-col gap-5">
       <header className="bk-page-header">
         <div>
           <div className="flex items-center gap-2">

@@ -420,6 +420,8 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
             var now = DateTime.UtcNow;
 
             var row = rows.FirstOrDefault(r => r.Kind == kind && r.SlotId == slotId);
+            if (row is { IsUserCustom: true, PluginId: null })
+                throw new KeyNotFoundException("This custom source was removed.");
             if (row == null)
             {
                 if (!ProviderSlotRanges.IsLegacySlotRange(slotId))
@@ -532,7 +534,7 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
             var row = rows.FirstOrDefault(r => r.Kind == ProviderSlotKind.PropertyValueScope && r.SlotId == slotId)
                       ?? throw new KeyNotFoundException($"PropertyValueScope slot {slotId} does not exist.");
 
-            if (!row.IsUserCustom)
+            if (!row.IsUserCustom || row.PluginId == null)
             {
                 throw new InvalidOperationException("Only user-created custom value scopes can be renamed.");
             }
@@ -563,13 +565,17 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
             var row = rows.FirstOrDefault(r => r.Kind == ProviderSlotKind.PropertyValueScope && r.SlotId == slotId)
                       ?? throw new KeyNotFoundException($"PropertyValueScope slot {slotId} does not exist.");
 
-            if (!row.IsUserCustom)
+            if (!row.IsUserCustom || row.PluginId == null)
             {
                 throw new InvalidOperationException("Only user-created custom value scopes can be deleted.");
             }
 
-            set.Remove(row);
-            rows.Remove(row);
+            // Reserve the number permanently: a saved rule or a property value can
+            // outlive its custom source. Reusing the number would silently redirect it.
+            row.IsEnabled = false;
+            row.PluginId = null;
+            row.DisplayName = string.Empty;
+            row.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
 
             _snapshot = BuildSnapshot(rows, _activePluginIds, _managedPluginIds);
@@ -580,18 +586,15 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
         }
     }
 
-    public async Task<ProviderSlotEntry> RebindLegacySlotAsync(
-        ProviderSlotKind kind,
-        int legacySlotId,
+    public async Task<ProviderSlotEntry> RebindLegacySlotsAsync(
+        IReadOnlyList<ProviderSlotEntry> group,
         string targetPluginId,
         string targetDisplayName,
         CancellationToken ct = default)
     {
-        if (!ProviderSlotRanges.IsLegacySlotRange(legacySlotId))
-        {
-            throw new ArgumentOutOfRangeException(nameof(legacySlotId),
-                $"Only historical slots in 1..{ProviderSlotRanges.LegacyMaxSlotId} can be rebound.");
-        }
+        if (group.Count == 0 || group.Any(s => !ProviderSlotRanges.IsLegacySlotRange(s.SlotId)) ||
+            group.DistinctBy(s => s.Kind).Count() != group.Count)
+            throw new ArgumentException("Expected distinct historical plugin bindings.", nameof(group));
 
         var identity = PluginIdentity.Parse(targetPluginId);
         await _gate.WaitAsync(ct);
@@ -599,52 +602,32 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
         {
             await using var lease = await OpenDbAsync(ct);
             var db = lease.Context;
-            var set = db.Set<ProviderSlotDbModel>();
-            var rows = await set.ToListAsync(ct);
+            var rows = await db.Set<ProviderSlotDbModel>().ToListAsync(ct);
             var now = DateTime.UtcNow;
 
-            var legacyRow = rows.FirstOrDefault(r => r.Kind == kind && r.SlotId == legacySlotId);
-            if (legacyRow is { IsBuiltin: true })
+            foreach (var slot in group)
             {
-                throw new InvalidOperationException($"Built-in slot {kind}:{legacySlotId} cannot be reassigned.");
-            }
+                var row = rows.SingleOrDefault(r => r.Kind == slot.Kind && r.SlotId == slot.SlotId);
+                if (row == null || row.IsBuiltin || row.IsUserCustom || row.PluginId != slot.PluginId ||
+                    (row.PluginId != null && _activePluginIds.Contains(row.PluginId)))
+                    throw new InvalidOperationException("The original plugin binding is no longer available.");
 
-            foreach (var previous in rows.Where(r =>
-                         r.Kind == kind &&
-                         r.SlotId != legacySlotId &&
-                         string.Equals(r.PluginId, identity.Id, StringComparison.Ordinal)))
-            {
-                previous.PluginId = null;
-                previous.UpdatedAt = now;
-            }
-
-            if (legacyRow == null)
-            {
-                legacyRow = new ProviderSlotDbModel
+                foreach (var previous in rows.Where(r => r.Kind == slot.Kind && r.PluginId == identity.Id))
                 {
-                    Kind = kind,
-                    SlotId = legacySlotId,
-                    PluginId = identity.Id,
-                    DisplayName = targetDisplayName,
-                    IsBuiltin = false,
-                    IsEnabled = true,
-                    IsUserCustom = false,
-                    CreatedAt = now,
-                    UpdatedAt = now
-                };
-                set.Add(legacyRow);
-                rows.Add(legacyRow);
-            }
-            else
-            {
-                legacyRow.PluginId = identity.Id;
-                legacyRow.DisplayName = targetDisplayName;
-                legacyRow.UpdatedAt = now;
+                    if (previous.IsBuiltin || previous.IsUserCustom)
+                        throw new InvalidOperationException("Cannot reassign a protected binding.");
+                    previous.PluginId = null;
+                    previous.UpdatedAt = now;
+                }
+                row.PluginId = identity.Id;
+                row.DisplayName = targetDisplayName;
+                row.UpdatedAt = now;
             }
 
+            // A single EF transaction prevents a partial transfer across kinds.
             await db.SaveChangesAsync(ct);
             _snapshot = BuildSnapshot(rows, _activePluginIds, _managedPluginIds);
-            return _snapshot.BySlot[(kind, legacySlotId)];
+            return _snapshot.BySlot[(group[0].Kind, group[0].SlotId)];
         }
         finally
         {
@@ -709,13 +692,16 @@ public sealed class ProviderSlotRegistry<TDbContext> : IProviderSlotRegistry, ID
                 IsEnabled: isEnabled,
                 IsUserCustom: row.IsUserCustom);
 
+            // A retired custom source still resolves as disabled for old references.
+            bySlot[(row.Kind, row.SlotId)] = entry;
+            if (row.IsUserCustom && row.PluginId == null) continue;
+
             entries.Add(entry);
             if (row.Kind == ProviderSlotKind.PropertyValueScope && isEnabled)
             {
                 enabledValueScopes.Add(entry);
             }
 
-            bySlot[(row.Kind, row.SlotId)] = entry;
             if (!string.IsNullOrEmpty(row.PluginId))
             {
                 byPlugin[(row.Kind, row.PluginId)] = entry;

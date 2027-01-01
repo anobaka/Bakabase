@@ -10,6 +10,7 @@ import type {
 
 export type EnhancerDescriptor = {
   id: EnhancerId;
+  propertyValueScope?: PropertyValueScope;
   name: string;
   description?: string;
   targets: EnhancerTargetDescriptor[];

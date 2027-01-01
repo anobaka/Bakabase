@@ -10,7 +10,7 @@ import { ownerClient, type ManagementSource } from "./api";
 
 import { formatFederationError } from "@/core/federationErrors";
 import { Button, Modal, Spinner } from "@/components/bakaui";
-import { useResourceOptionsStore } from "@/stores/options";
+import { useValueScopePriority } from "@/components/Property/ScopePriority/useScopePriority";
 import {
   buildEffectiveScopePriority,
   createScopePreferenceLookup,
@@ -20,12 +20,7 @@ import {
 import PropertyValueRenderer from "@/components/Property/components/PropertyValueRenderer";
 import { serializeStandardValue } from "@/components/StandardValue/helpers";
 import { getDbValueType, getBizValueType } from "@/components/Property/PropertySystem";
-import {
-  PropertyPool,
-  PropertyType,
-  propertyValueScopes,
-  PropertyValueScope,
-} from "@/sdk/constants";
+import { PropertyPool, PropertyType } from "@/sdk/constants";
 
 /** Never mounts source-dependent legacy detail actions against the manager's global SDK. */
 export function ResourceEditor({
@@ -40,25 +35,12 @@ export function ResourceEditor({
   onUpdated: () => void;
 }) {
   const { t } = useTranslation();
-  const configuredLocalPriority = useResourceOptionsStore(
-    (state) => state.data?.propertyValueScopePriority,
-  );
-  const localRules = useResourceOptionsStore((s) => s.data?.propertyScopePriorities);
+  const {
+    globalPriority: localPriority,
+    rules: localRules,
+    hiddenScopes,
+  } = useValueScopePriority();
   const [ownerRules, setOwnerRules] = useState<PropertyScopePriorities>();
-  const localPriority = useMemo(() => {
-    const priority = configuredLocalPriority?.length
-      ? [...configuredLocalPriority]
-      : propertyValueScopes.map((scope) => scope.value);
-
-    for (const { value } of propertyValueScopes) {
-      if (!priority.includes(value)) {
-        if (value === PropertyValueScope.Manual) priority.unshift(value);
-        else priority.push(value);
-      }
-    }
-
-    return priority;
-  }, [configuredLocalPriority]);
   const request = useMemo(() => ownerClient(source), [source]);
   const [resources, setResources] = useState<Resource[]>([]);
   const [properties, setProperties] = useState<IProperty[]>([]);
@@ -236,6 +218,7 @@ export function ResourceEditor({
                     ),
                     preferenceFor(property.pool, property.id),
                     values?.profileScopePriority,
+                    source.isLocal ? hiddenScopes : undefined,
                   );
                   const value = bulk ? undefined : selectScopedValue(values?.values, priority);
                   const fileValue = property.type === PropertyType.Attachment;

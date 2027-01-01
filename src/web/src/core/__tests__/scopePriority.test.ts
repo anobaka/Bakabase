@@ -24,6 +24,28 @@ const preference = (...entries: [PropertyValueScope, boolean][]): PropertyValueS
 });
 
 describe("resource property scope priority", () => {
+  it("applies instance visibility after profile, resource and fallback rules", () => {
+    const candidates = values([Av, "hidden"], [Manual, "visible"]);
+    const hidden = new Set([Av]);
+    const order = preference([Av, true], [Manual, true]);
+
+    expect(resolveScopedValue(candidates, globalPriority, order, null, hidden)?.bizValue).toBe(
+      "visible",
+    );
+    expect(resolveScopedValue(candidates, globalPriority, undefined, [Av], hidden)?.bizValue).toBe(
+      "visible",
+    );
+    expect(
+      buildEffectiveScopePriority(
+        globalPriority,
+        preference([Av, false], [Manual, true]),
+        null,
+        hidden,
+      ),
+    ).toEqual([]);
+    expect(resolveScopedValue(candidates, globalPriority, order)?.bizValue).toBe("hidden");
+  });
+
   it("keeps excluded scopes out of explicit global and resource orders", () => {
     const candidates = values([Manual, "Manual"], [Av, "Site"]);
     const rules = {

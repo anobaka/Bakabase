@@ -265,10 +265,7 @@ const TextPage = () => {
   };
 
   return (
-    <div
-      className="text-page bk-page flex max-w-[1600px] flex-col gap-4"
-      title="Text"
-    >
+    <div className="text-page bk-page flex w-full min-w-0 flex-col gap-4" title="Text">
       <PageHeader icon="data" title={t<string>("menu.text")} />
       <Table
         isStriped

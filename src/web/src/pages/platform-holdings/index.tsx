@@ -273,7 +273,7 @@ export default function PlatformHoldingsPage() {
 
   return (
     <div
-      className="bk-page flex max-w-[1600px] min-w-0 flex-col gap-4"
+      className="bk-page flex w-full min-w-0 flex-col gap-4"
       data-testid="platform-holdings-page"
     >
       <PageHeader

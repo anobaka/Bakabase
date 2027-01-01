@@ -13,6 +13,8 @@ import {
 const getInstanceValueScopes = vi.hoisted(() => vi.fn());
 const setInstanceValueScopeEnabled = vi.hoisted(() => vi.fn());
 const createCustomValueScope = vi.hoisted(() => vi.fn());
+const renameCustomValueScope = vi.hoisted(() => vi.fn());
+const deleteCustomValueScope = vi.hoisted(() => vi.fn());
 
 vi.mock("react-hot-toast", () => ({
   default: { success: vi.fn(), error: vi.fn() },
@@ -29,8 +31,8 @@ vi.mock("@/sdk/BApi", () => ({
       getInstanceValueScopes,
       setInstanceValueScopeEnabled,
       createCustomValueScope,
-      renameCustomValueScope: vi.fn(),
-      deleteCustomValueScope: vi.fn(),
+      renameCustomValueScope,
+      deleteCustomValueScope,
     },
   },
 }));
@@ -95,6 +97,8 @@ describe("InstanceValueScopesPanel", () => {
     vi.clearAllMocks();
     usePluginsStore.setState(initialStore, true);
     getInstanceValueScopes.mockResolvedValue({ code: 0, data: sampleScopes });
+    renameCustomValueScope.mockResolvedValue({ code: 0 });
+    deleteCustomValueScope.mockResolvedValue({ code: 0 });
     setInstanceValueScopeEnabled.mockImplementation((slotId: number, body: { enabled: boolean }) =>
       Promise.resolve({
         code: 0,
@@ -138,6 +142,10 @@ describe("InstanceValueScopesPanel", () => {
     const manualSwitch = within(manualRow).getByRole("switch");
 
     expect(manualSwitch).toBeDisabled();
+    expect(manualSwitch).toBeChecked();
+    expect(screen.getByTestId("instance-value-scopes-panel")).not.toHaveTextContent(
+      /#\d+|core\.tmdb|user\.scope-/,
+    );
 
     const tmdbRow = screen.getByTestId("value-scope-row-1006");
     const tmdbSwitch = within(tmdbRow).getByRole("switch");
@@ -149,17 +157,43 @@ describe("InstanceValueScopesPanel", () => {
       expect(setInstanceValueScopeEnabled).toHaveBeenCalledWith(1006, { enabled: false }),
     );
 
-    const input = screen.getByLabelText("plugins.scopes.createLabel");
+    await waitFor(() => expect(tmdbSwitch).not.toBeChecked());
+    fireEvent.click(screen.getByRole("button", { name: "resourceProfile.valueSources.create" }));
+    const input = screen.getByLabelText("resourceProfile.valueSources.newName");
 
     fireEvent.change(input, { target: { value: "Japanese Raw" } });
-    fireEvent.click(screen.getByRole("button", { name: "plugins.scopes.createAction" }));
+    fireEvent.click(screen.getByRole("button", { name: "common.action.save" }));
 
     await waitFor(() =>
       expect(createCustomValueScope).toHaveBeenCalledWith({ displayName: "Japanese Raw" }),
     );
   });
 
-  it("resolves dynamic custom and unbound legacy scope labels without losing built-in keys", () => {
+  it("requires confirmation to delete and keeps edits available after a failed rename", async () => {
+    renameCustomValueScope.mockResolvedValueOnce({ code: 1 });
+    render(<InstanceValueScopesPanel />);
+    const row = within(await screen.findByTestId("value-scope-row-10042"));
+
+    fireEvent.click(row.getByRole("button", { name: "common.action.edit Curator Notes" }));
+    const input = row.getByLabelText("resourceProfile.valueSources.rename");
+
+    fireEvent.change(input, { target: { value: " Edited " } });
+    fireEvent.click(row.getByRole("button", { name: "common.action.save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "resourceProfile.valueSources.failed",
+    );
+    expect(input).toHaveValue(" Edited ");
+    fireEvent.click(row.getByRole("button", { name: "common.action.save" }));
+    await waitFor(() => expect(renameCustomValueScope).toHaveBeenCalledTimes(2));
+    expect(renameCustomValueScope).toHaveBeenLastCalledWith(10042, { displayName: "Edited" });
+    fireEvent.click(await row.findByRole("button", { name: "common.action.delete Curator Notes" }));
+    expect(deleteCustomValueScope).not.toHaveBeenCalled();
+    expect(row.getByRole("alert")).toHaveTextContent("resourceProfile.valueSources.deleteWarning");
+    fireEvent.click(row.getByRole("button", { name: "common.action.delete" }));
+    await waitFor(() => expect(deleteCustomValueScope).toHaveBeenCalledExactlyOnceWith(10042));
+  });
+
+  it("uses readable source names without exposing provider IDs", () => {
     const t = ((k: string) => k) as unknown as Parameters<typeof resolveDynamicScopeLabel>[1];
 
     expect(resolveDynamicScopeLabel(0, t, sampleScopes)).toBe("PropertyValueScope.Manual");
@@ -179,6 +213,7 @@ describe("InstanceValueScopesPanel", () => {
           isUserCustom: false,
         },
       ]),
-    ).toBe("Archived (#9001)");
+    ).toBe("Archived");
+    expect(resolveDynamicScopeLabel(9002, t)).toBe("resourceProfile.scopePriority.unknownScope");
   });
 });

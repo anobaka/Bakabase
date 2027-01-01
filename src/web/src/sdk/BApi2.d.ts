@@ -20486,6 +20486,8 @@ export interface components {
             isUnboundLegacy: boolean;
             isEnabled: boolean;
             isUserCustom: boolean;
+            hasHistoricalData?: boolean;
+            compatiblePluginIds?: string[];
         };
         "Bakabase.Modules.PostParser.Models.Domain.PostAvailabilityAssessment": {
             status: string;

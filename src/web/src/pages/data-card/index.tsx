@@ -96,7 +96,7 @@ const DataCardPage = () => {
   const selectedType = cardTypes.find((ct) => ct.id === selectedTypeId);
 
   return (
-    <div className="bk-page flex max-w-[1600px] flex-col gap-4">
+    <div className="bk-page flex w-full min-w-0 flex-col gap-4">
       <PageHeader icon="data" title={t<string>("dataCard.title")} />
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">

@@ -41,6 +41,22 @@ export const levelOf = (target: Target) =>
 export const asOrder = (scopes: PropertyValueScope[]): Order =>
   scopes.map((scope) => ({ scope, fallbackOnEmpty: true }));
 
+/** An instance visibility switch must not remove a saved source or reset its fallback flag. */
+export function replaceVisibleSources(
+  order: Order,
+  next: Order,
+  hiddenScopes?: ReadonlySet<PropertyValueScope>,
+) {
+  if (!hiddenScopes?.size) return next;
+  const merged = [...next];
+
+  order.forEach((entry, index) => {
+    if (hiddenScopes.has(entry.scope)) merged.splice(index, 0, entry);
+  });
+
+  return merged;
+}
+
 export const preferenceKey = (target: Exclude<Target, "global">) =>
   target === "resource" ? resourceScopeKey : { propertyPool: target.pool, propertyId: target.id };
 
@@ -84,16 +100,41 @@ export const filledScopes = (property: Property) =>
 export function scopeOrderState(
   resource: PreviewResource | undefined,
   global: PropertyValueScope[],
-  rows: PropertyRow[],
+  originalRows: PropertyRow[],
   target: Target,
   draft: Order | null | undefined,
-  rules?: PropertyScopePriorities,
+  savedRules?: PropertyScopePriorities,
+  hiddenScopes?: ReadonlySet<PropertyValueScope>,
+  isRegisteredScope: (scope: PropertyValueScope) => boolean = () => true,
 ) {
+  // Deleted custom sources must not reappear in saved overrides or get
+  // submitted again. Hidden sources are still registered and keep their place.
+  const keepRegistered = (entry: PropertyValueScopePriority) => isRegisteredScope(entry.scope);
+  const cleanPreference = (preference?: PropertyValueScopePreference) => {
+    const priorities = preference?.priorities?.filter(keepRegistered);
+
+    return preference && priorities?.length ? { ...preference, priorities } : undefined;
+  };
+  const rules: PropertyScopePriorities = {};
+
+  for (const [key, savedOrder] of Object.entries(savedRules ?? {})) {
+    const remaining = savedOrder.filter(keepRegistered);
+
+    if (remaining.length) rules[key] = remaining;
+  }
+  const rows: PropertyRow[] = originalRows.map((row) => ({
+    ...row,
+    property: {
+      ...row.property,
+      profileScopePriority: row.property.profileScopePriority?.filter(isRegisteredScope),
+    },
+    override: cleanPreference(row.override),
+  }));
   const level = levelOf(target);
   const selected =
     typeof target === "string" ? undefined : rows.find((r) => keyOf(r) === keyOf(target));
-  const saved = resource?.scopePreferences?.find(
-    (p) => isResourceScopePreference(p) && p.priorities?.length,
+  const saved = cleanPreference(
+    resource?.scopePreferences?.find((p) => isResourceScopePreference(p) && p.priorities?.length),
   );
   const propertyDefault = selected && rules?.[keyOf(selected)];
   const globalOrder = rules?.[globalScopeKey] ?? asOrder(global);
@@ -109,7 +150,7 @@ export function scopeOrderState(
       property: selected?.override?.priorities,
       globalProperty: propertyDefault,
     }[level] ?? null;
-  const current = draft === undefined ? original : draft;
+  const current = draft === undefined ? original : (draft?.filter(keepRegistered) ?? null);
   let inherited = globalOrder;
 
   if (selected && level === "property") {
@@ -150,12 +191,14 @@ export function scopeOrderState(
       globalOrderFor(global, rules, row.pool, row.id),
       row.override ?? saved,
       profileScopePriority,
+      hiddenScopes,
     );
     const after = resolveScopedValue(
       values,
       globalOrderFor(global, afterRules, row.pool, row.id),
       propertyOrder ?? afterResource,
       profileScopePriority,
+      hiddenScopes,
     );
     const source = propertyOrder
       ? "individual"

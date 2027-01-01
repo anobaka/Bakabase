@@ -431,6 +431,33 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         }
     }
 
+    public IReadOnlyList<ProviderSlotEntry> GetMissingPluginSlots()
+    {
+        var missing = _slots.GetAllSlots()
+            .Where(s => !s.IsBuiltin && !s.IsUserCustom && !s.IsActive &&
+                        (string.IsNullOrEmpty(s.PluginId) ||
+                         (!_installed.ContainsKey(s.PluginId) && !_stagedInstalls.ContainsKey(s.PluginId))));
+        var candidates = _installed.Values
+            .Where(p => !p.IsBuiltIn && p.State == PluginLoadState.Loaded &&
+                        !_state.DisabledPlugins.Contains(p.Identity.Id) &&
+                        !_stagedUninstalls.Contains(p.Identity.Id) &&
+                        !_stagedInstalls.ContainsKey(p.Identity.Id) &&
+                        p.Manifest.LegacyBindings != null)
+            .Select(p => (p.Identity.Id, Claims: p.Manifest.LegacyBindings!.EnumerateSlotClaims().ToHashSet()))
+            .ToList();
+
+        // Unowned records have no shared identity. Never combine them by display name.
+        var result = new List<ProviderSlotEntry>();
+        foreach (var group in missing.GroupBy(s => s.PluginId ?? $"{s.Kind}:{s.SlotId}"))
+        {
+            var compatible = candidates
+                .Where(p => group.All(s => s.IsLegacySlot && p.Claims.Contains((s.Kind, s.SlotId))))
+                .Select(p => p.Id).ToArray();
+            result.AddRange(group.Select(s => s with { CompatiblePluginIds = compatible }));
+        }
+        return result;
+    }
+
     public async Task<ProviderSlotEntry> RebindLegacySlotAsync(
         ProviderSlotKind kind,
         int legacySlotId,
@@ -438,12 +465,24 @@ public sealed class PluginHostService : IPluginHostService, IHostedService, IDis
         CancellationToken ct = default)
     {
         var identity = PluginIdentity.Parse(targetPluginId);
-        if (!_installed.TryGetValue(identity.Id, out var instance))
+        await _gate.WaitAsync(ct);
+        try
         {
-            throw new KeyNotFoundException($"Target plugin '{identity.Id}' is not installed.");
-        }
+            var missing = GetMissingPluginSlots();
+            var selected = missing.FirstOrDefault(s => s.Kind == kind && s.SlotId == legacySlotId);
+            if (selected?.CompatiblePluginIds?.Contains(identity.Id) != true)
+                throw new InvalidOperationException("The missing plugin or compatible replacement has changed.");
 
-        return await _slots.RebindLegacySlotAsync(kind, legacySlotId, identity.Id, instance.Manifest.Name, ct);
+            // Treat all contributions from the same missing plugin as one recovery.
+            var group = new List<ProviderSlotEntry> { selected };
+            if (!string.IsNullOrEmpty(selected.PluginId))
+                group.AddRange(missing.Where(s => s.PluginId == selected.PluginId && s != selected));
+            return await _slots.RebindLegacySlotsAsync(group, identity.Id, _installed[identity.Id].Manifest.Name, ct);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<JsonElement?> InvokePluginActionAsync(

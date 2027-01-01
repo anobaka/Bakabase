@@ -5,7 +5,7 @@ import type { DestroyableProps } from "@/components/bakaui/types";
 import type { Resource } from "@/core/models/Resource";
 import type { BakabaseServiceModelsInputResourceSearchInputModel as SearchInput } from "@/sdk/Api";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AiOutlineArrowRight, AiOutlineFile, AiOutlineReload } from "react-icons/ai";
 
@@ -17,18 +17,11 @@ import { Modal, Chip, Button, Pagination, Spinner } from "@/components/bakaui";
 import BApi from "@/sdk/BApi";
 import ResourceDetailModal from "@/components/Resource/components/DetailModal";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
-import {
-  createScopePreferenceLookup,
-  globalOrderFor,
-  resolveScopedValue,
-} from "@/core/models/Resource";
-import {
-  PropertyPool,
-  PropertyValueScope,
-  propertyValueScopes,
-  ReservedProperty,
-} from "@/sdk/constants";
-import { useResourceOptionsStore } from "@/stores/options";
+import { createScopePreferenceLookup, resolveScopedValue } from "@/core/models/Resource";
+import { PropertyPool, propertyValueScopes, ReservedProperty } from "@/sdk/constants";
+import { useValueScopePriority } from "@/components/Property/ScopePriority/useScopePriority";
+
+const defaultNamePriority = propertyValueScopes.map((scope) => scope.value);
 
 type PreviewResource = Pick<
   Resource,
@@ -45,23 +38,12 @@ type Result = {
 export default function ResourceProfileTestModal({ profile, isDraft = false, onDestroyed }: Props) {
   const { t } = useTranslation();
   const { createPortal } = useBakabaseContext();
-  const configuredPriority = useResourceOptionsStore(
-    (state) => state.data?.propertyValueScopePriority,
-  );
-  const rules = useResourceOptionsStore((s) => s.data?.propertyScopePriorities);
-  const valueScopePriority = useMemo(() => {
-    const priority = configuredPriority?.length
-      ? [...configuredPriority]
-      : propertyValueScopes.map((scope) => scope.value);
-
-    for (const { value } of propertyValueScopes) {
-      if (priority.includes(value)) continue;
-      if (value === PropertyValueScope.Manual) priority.unshift(value);
-      else priority.push(value);
-    }
-
-    return priority;
-  }, [configuredPriority]);
+  const { forProperty, hiddenScopes } = useValueScopePriority();
+  // Remote previews carry the owner's display name. For missing names, the
+  // viewer's private source IDs, ordering and visibility have no meaning there.
+  const namePriority = profile.sourceDeviceId
+    ? defaultNamePriority
+    : forProperty(PropertyPool.Reserved, ReservedProperty.Name);
   const criteriaKey = JSON.stringify([
     profile.sourceDeviceId,
     profile.sourceLibraryEpoch,
@@ -187,17 +169,13 @@ export default function ResourceProfileTestModal({ profile, isDraft = false, onD
               resource.properties?.[PropertyPool.Reserved]?.[ReservedProperty.Name];
             const nameValue = resolveScopedValue(
               nameProperty?.values,
-              globalOrderFor(
-                valueScopePriority,
-                profile.sourceDeviceId ? undefined : rules,
-                PropertyPool.Reserved,
-                ReservedProperty.Name,
-              ),
+              namePriority,
               createScopePreferenceLookup(resource.scopePreferences)(
                 PropertyPool.Reserved,
                 ReservedProperty.Name,
               ),
               nameProperty?.profileScopePriority,
+              profile.sourceDeviceId ? undefined : hiddenScopes,
             );
             const scopedName = nameValue?.aliasAppliedBizValue ?? nameValue?.bizValue;
             const name =

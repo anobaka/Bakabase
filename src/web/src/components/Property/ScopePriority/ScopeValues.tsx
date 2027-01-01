@@ -4,7 +4,7 @@ import type { PreviewRow } from "./scopeOrder";
 import { useTranslation } from "react-i18next";
 import { AiOutlineCheck } from "react-icons/ai";
 
-import { scopeLabel } from "./ScopePriorityList";
+import { useScopeLabel } from "./ScopePriorityList";
 import { filledScopes } from "./scopeOrder";
 
 import { Button } from "@/components/bakaui";
@@ -23,6 +23,7 @@ type Props = {
 
 export default function ScopeValues({ row, scopes, disabled, expanded, onUseOnly }: Props) {
   const { t } = useTranslation();
+  const scopeLabel = useScopeLabel(t);
   const { pool, id, property, after } = row;
   const definitions = useResourceCoverProperties(pool === PropertyPool.Custom ? [id] : []);
   const definition = definitions.data?.get(id) ?? {
@@ -42,7 +43,7 @@ export default function ScopeValues({ row, scopes, disabled, expanded, onUseOnly
         <h3 className="text-sm font-semibold">{t<string>("resource.scopeOrder.sourceValues")}</h3>
         {row.changed && row.before && after && (
           <span className="text-xs text-primary" role="status">
-            {scopeLabel(row.before.scope, t)} → {scopeLabel(after.scope, t)}
+            {scopeLabel(row.before.scope)} → {scopeLabel(after.scope)}
           </span>
         )}
       </div>
@@ -59,7 +60,7 @@ export default function ScopeValues({ row, scopes, disabled, expanded, onUseOnly
         {visible.map((scope) => {
           const entry = property.values?.find((v) => v.scope === scope);
           const value = entry?.aliasAppliedBizValue ?? entry?.bizValue;
-          const label = scopeLabel(scope, t);
+          const label = scopeLabel(scope);
 
           return (
             <div key={scope} className="relative py-2.5 pr-1">

@@ -6,7 +6,7 @@ import type { Order, PreviewResource, Target } from "./scopeOrder";
 
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AiOutlineGlobal, AiOutlineUndo } from "react-icons/ai";
+import { AiOutlineArrowLeft, AiOutlineEye, AiOutlineGlobal, AiOutlineUndo } from "react-icons/ai";
 import { MdOutlineArticle, MdOutlineLabel } from "react-icons/md";
 
 import { useValueScopePriority } from "./useScopePriority";
@@ -16,6 +16,7 @@ import {
   levelOf,
   preferenceKey,
   propertyRows,
+  replaceVisibleSources,
   scopeOrderState,
 } from "./scopeOrder";
 import OrderEditor from "./OrderEditor";
@@ -25,10 +26,11 @@ import PropertyPicker from "./PropertyPicker";
 
 import { globalScopeKey, resourceScopeKey } from "@/core/models/Resource";
 import { Button, Modal } from "@/components/bakaui";
+import { Button as NextButton } from "@/components/bakaui-next";
+import InstanceValueScopesPanel from "@/components/PluginHost/InstanceValueScopesPanel";
 import { useResourceApi, useResourceOwner } from "@/features/management/resourceContext";
 import { patchOwnerResourceScopePriority } from "@/features/management/useOwnerResourceDisplayOptions";
 import { PropertyPool } from "@/sdk/constants";
-import { useAvailableValueScopes } from "@/stores/plugins";
 import { useResourceOptionsStore } from "@/stores/options";
 import { refreshScopeDisplays } from "@/stores/resourceEntities";
 
@@ -57,7 +59,8 @@ export default function ScopePriorityModal({
   const api = useResourceApi();
   const owner = useResourceOwner();
   const updateOptions = useResourceOptionsStore((s) => s.update);
-  const { globalPriority, rules } = useValueScopePriority();
+  const { fullPriority, defaultPriority, rules, hiddenScopes, isRegisteredScope } =
+    useValueScopePriority();
   const [catalog, setCatalog] = useState(properties);
   const [target, setTarget] = useState<Target>(resource ? (initialTarget ?? "resource") : "global");
   const level = levelOf(target);
@@ -90,20 +93,35 @@ export default function ScopePriorityModal({
     };
   }, [globalProperty, catalog, api]);
 
-  const [pending, setPending] = useState<Target>();
+  const [pending, setPending] = useState<Target | "sources">();
+  const [showSources, setShowSources] = useState(false);
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState<Order | null>();
   const { current, order, dirty, selected, used, preview, inheritedFrom } = useMemo(
-    () => scopeOrderState(resource, globalPriority, rows, target, draft, rules),
-    [resource, globalPriority, rows, target, draft, rules],
+    () =>
+      scopeOrderState(
+        resource,
+        fullPriority,
+        rows,
+        target,
+        draft,
+        rules,
+        hiddenScopes,
+        isRegisteredScope,
+      ),
+    [resource, fullPriority, rows, target, draft, rules, hiddenScopes, isRegisteredScope],
   );
   const disabled = saving || !!pending;
-  const availableScopes = useAvailableValueScopes();
-  const available = [...new Set([...globalPriority, ...order.map((p) => p.scope)])];
-  const defaults = asOrder([
-    ...new Set([...availableScopes.map((p) => p.value), ...globalPriority]),
-  ]);
+  const available = [...new Set([...fullPriority, ...order.map((p) => p.scope)])].filter(
+    (scope) => !hiddenScopes.has(scope),
+  );
+  const visibleOrder = order.filter((p) => !hiddenScopes.has(p.scope));
+  const editOrder = (next: Order) => setDraft(replaceVisibleSources(order, next, hiddenScopes));
+  const defaults = asOrder([...new Set([...defaultPriority, ...fullPriority])]);
+  const visibleDefaults = defaults.filter((p) => !hiddenScopes.has(p.scope));
+  const canManageSources = isGlobal && (!owner || owner.isLocal);
+  const managingSources = canManageSources && showSources;
   const saveLabel = globalProperty
     ? "resource.scopeOrder.saveGlobalProperty"
     : isGlobal
@@ -119,15 +137,23 @@ export default function ScopePriorityModal({
 
     return row && { pool: row.pool, id: row.id, global: id === "globalProperty" };
   };
-  const switchTo = (next: Target) => {
+  const switchTo = (next: Target | "sources") => {
     setPending(undefined);
     setDraft(undefined);
     setExpanded(false);
+    setShowSources(next === "sources");
+    if (next === "sources") return;
     if (typeof next === "object") setLastProperty(next);
     setTarget(next);
   };
-  const requestSwitch = (next: Target) => {
-    if (levelOf(next) === level && keyOf(next) === keyOf(target)) return;
+  const requestSwitch = (next: Target | "sources") => {
+    if (
+      !managingSources &&
+      next !== "sources" &&
+      levelOf(next) === level &&
+      keyOf(next) === keyOf(target)
+    )
+      return;
     if (dirty) setPending(next);
     else switchTo(next);
   };
@@ -136,7 +162,7 @@ export default function ScopePriorityModal({
       throw new Error(response.message || t<string>("resource.scopeOrder.saveFailed"));
   };
   const save = async () => {
-    if (!dirty || disabled) return;
+    if (!dirty || disabled || managingSources) return;
     setSaving(true);
     try {
       if (target === "global" || (typeof target === "object" && target.global)) {
@@ -210,9 +236,9 @@ export default function ScopePriorityModal({
         body: "gap-3",
       }}
       footer={{
-        actions: ["cancel", "ok"],
+        actions: managingSources ? ["cancel"] : ["cancel", "ok"],
         cancelProps: {
-          children: t<string>("common.action.cancel"),
+          children: t<string>(managingSources ? "common.action.close" : "common.action.cancel"),
           color: "default",
           isDisabled: saving,
         },
@@ -294,7 +320,9 @@ export default function ScopePriorityModal({
               onSelect={(key) => requestSwitch({ ...key, global: globalProperty })}
             />
           )}
-          <span className="min-w-48 flex-1">{t<string>(hint)}</span>
+          <span className="min-w-48 flex-1">
+            {t<string>(managingSources ? "resourceProfile.valueSources.hint" : hint)}
+          </span>
         </div>
       )}
 
@@ -307,7 +335,35 @@ export default function ScopePriorityModal({
       >
         <section className="flex min-h-0 min-w-0 flex-col">
           <div className="mb-1 flex min-h-8 flex-wrap items-center justify-between gap-1">
-            <h3 className="text-sm font-semibold">{t<string>("resource.scopeOrder.order")}</h3>
+            <h3 className="mr-auto text-sm font-semibold">
+              {t<string>(
+                managingSources
+                  ? "resourceProfile.valueSources.title"
+                  : "resource.scopeOrder.order",
+              )}
+            </h3>
+            {canManageSources && (
+              <NextButton
+                aria-expanded={managingSources}
+                intent="ghost"
+                isDisabled={disabled}
+                size="sm"
+                startContent={
+                  managingSources ? (
+                    <AiOutlineArrowLeft aria-hidden />
+                  ) : (
+                    <AiOutlineEye aria-hidden />
+                  )
+                }
+                onPress={() => requestSwitch(managingSources ? "global" : "sources")}
+              >
+                {t<string>(
+                  managingSources
+                    ? "resourceProfile.valueSources.back"
+                    : "resourceProfile.valueSources.action",
+                )}
+              </NextButton>
+            )}
             {!isGlobal && (
               <span className="mr-auto ml-1 text-xs text-default-500">
                 {current
@@ -319,42 +375,60 @@ export default function ScopePriorityModal({
                     : t<string>("resource.scopeOrder.inherit")}
               </span>
             )}
-            <Button
-              className="px-2"
-              color="primary"
-              isDisabled={
-                disabled ||
-                (isGlobal &&
-                  order.length === defaults.length &&
-                  order.every((p, i) => p.scope === defaults[i]?.scope && p.fallbackOnEmpty))
-              }
-              size="sm"
-              startContent={current ? <AiOutlineUndo /> : undefined}
-              variant="light"
-              onPress={() => setDraft(isGlobal ? defaults : current ? null : order)}
-            >
-              {t<string>(
-                isGlobal
-                  ? "resource.scopeOrder.resetGlobal"
-                  : current
-                    ? "resource.scopeOrder.inherit"
-                    : "resourceProfile.scopePriority.customize",
-              )}
-            </Button>
+            {!managingSources && (
+              <Button
+                className="px-2"
+                color="primary"
+                isDisabled={
+                  disabled ||
+                  (isGlobal &&
+                    visibleOrder.length === visibleDefaults.length &&
+                    visibleOrder.every(
+                      (p, i) => p.scope === visibleDefaults[i]?.scope && p.fallbackOnEmpty,
+                    ))
+                }
+                size="sm"
+                startContent={current ? <AiOutlineUndo /> : undefined}
+                variant="light"
+                onPress={() =>
+                  isGlobal ? editOrder(visibleDefaults) : setDraft(current ? null : order)
+                }
+              >
+                {t<string>(
+                  isGlobal
+                    ? "resource.scopeOrder.resetGlobal"
+                    : current
+                      ? "resource.scopeOrder.inherit"
+                      : "resourceProfile.scopePriority.customize",
+                )}
+              </Button>
+            )}
           </div>
-          <OrderEditor
-            key={level + keyOf(target)}
-            available={available}
-            disabled={disabled}
-            expanded={expanded}
-            order={order}
-            used={isGlobal || globalProperty ? new Set(available) : used}
-            onChange={setDraft}
-            onExpandedChange={setExpanded}
-          />
-          <p className="mt-2 shrink-0 text-xs leading-5 text-default-500">
-            {t<string>("resource.scopeOrder.reorderHint")}
-          </p>
+          {managingSources ? (
+            <InstanceValueScopesPanel
+              onBusyChange={setSaving}
+              onChanged={() => {
+                void refreshScopeDisplays(owner);
+                void onSaved?.();
+              }}
+            />
+          ) : (
+            <>
+              <OrderEditor
+                key={level + keyOf(target)}
+                available={available}
+                disabled={disabled}
+                expanded={expanded}
+                order={visibleOrder}
+                used={isGlobal || globalProperty ? new Set(available) : used}
+                onChange={editOrder}
+                onExpandedChange={setExpanded}
+              />
+              <p className="mt-2 shrink-0 text-xs leading-5 text-default-500">
+                {t<string>("resource.scopeOrder.reorderHint")}
+              </p>
+            </>
+          )}
         </section>
         {resource && (
           <section className="flex min-h-0 min-w-0 flex-col sm:border-l sm:border-divider sm:pl-5">
@@ -378,8 +452,8 @@ export default function ScopePriorityModal({
                   disabled={disabled}
                   expanded={!globalProperty && (expanded || !used.size)}
                   row={preview[0]}
-                  scopes={[...new Set([...order.map((p) => p.scope), ...available])]}
-                  onUseOnly={(scope) => setDraft(asOrder([scope]))}
+                  scopes={[...new Set([...visibleOrder.map((p) => p.scope), ...available])]}
+                  onUseOnly={(scope) => editOrder(asOrder([scope]))}
                 />
               </>
             ) : (

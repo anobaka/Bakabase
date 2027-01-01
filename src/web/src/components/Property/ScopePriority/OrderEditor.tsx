@@ -4,7 +4,7 @@ import type { Order } from "./scopeOrder";
 import { useTranslation } from "react-i18next";
 import { AiOutlineClose, AiOutlineDown, AiOutlinePlus, AiOutlineUp } from "react-icons/ai";
 
-import ScopePriorityList, { scopeLabel } from "./ScopePriorityList";
+import ScopePriorityList, { useScopeLabel } from "./ScopePriorityList";
 
 import { Button, Switch } from "@/components/bakaui";
 
@@ -28,6 +28,7 @@ export default function OrderEditor({
   onChange,
 }: Props) {
   const { t } = useTranslation();
+  const scopeLabel = useScopeLabel(t);
   const cutoff = order.findIndex((p, i) => !p.fallbackOnEmpty && i < order.length - 1);
   const scopes = order.map((p) => p.scope);
   const excluded = available.filter((scope) => !scopes.includes(scope));
@@ -55,7 +56,7 @@ export default function OrderEditor({
           actions={(scope) => {
             const index = scopes.indexOf(scope);
             const isLast = index === order.length - 1;
-            const name = scopeLabel(scope, t);
+            const name = scopeLabel(scope);
             const cutOff = cutoff >= 0 && index > cutoff;
 
             return (
@@ -108,7 +109,7 @@ export default function OrderEditor({
             {excluded.map((scope) => (
               <Button
                 key={scope}
-                aria-label={t<string>("resource.scopeOrder.add", { name: scopeLabel(scope, t) })}
+                aria-label={t<string>("resource.scopeOrder.add", { name: scopeLabel(scope) })}
                 isDisabled={disabled}
                 size="sm"
                 startContent={<AiOutlinePlus />}
@@ -118,7 +119,7 @@ export default function OrderEditor({
                   onChange([...order, { scope, fallbackOnEmpty: true }]);
                 }}
               >
-                {scopeLabel(scope, t)}
+                {scopeLabel(scope)}
               </Button>
             ))}
           </div>

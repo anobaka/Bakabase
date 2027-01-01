@@ -21,50 +21,58 @@ export function useValueScopePriority() {
   const ensureValueScopesLoaded = usePluginsStore((s) => s.ensureValueScopesLoaded);
 
   useEffect(() => {
-    ensureValueScopesLoaded();
-  }, [ensureValueScopesLoaded]);
+    if (!isRemoteOwner) ensureValueScopesLoaded();
+  }, [ensureValueScopesLoaded, isRemoteOwner]);
 
   const localRules = useResourceOptionsStore((s) => s.data?.propertyScopePriorities);
   const rules = isRemoteOwner ? ownerDisplayOptions.data?.propertyScopePriorities : localRules;
 
   return useMemo(() => {
-    const activeScopeValues: PropertyValueScope[] =
-      valueScopesLoaded && valueScopes.length > 0
-        ? valueScopes
-            .filter((s) => s.slotId === PropertyValueScopeEnum.Manual || s.isEnabled !== false)
-            .map((s) => s.slotId as PropertyValueScope)
-        : propertyValueScopes.map((s) => s.value);
-    const hiddenSet =
-      valueScopesLoaded && valueScopes.length > 0
-        ? new Set(
-            valueScopes
-              .filter((s) => s.slotId !== PropertyValueScopeEnum.Manual && s.isEnabled === false)
-              .map((s) => s.slotId as PropertyValueScope),
-          )
-        : new Set<PropertyValueScope>();
+    // A managed resource has its own registry. Never apply the viewing server's
+    // custom sources or visibility switches to another owner's metadata.
+    const registry = !isRemoteOwner && valueScopesLoaded ? valueScopes : [];
+    const defaultPriority = registry.length
+      ? registry.map((s) => s.slotId as PropertyValueScope)
+      : propertyValueScopes.map((s) => s.value);
+    // Historical sources can be missing from the registry until a plugin claims
+    // them. Only a loaded local registry can tell us a dynamic source was deleted.
+    const registered = new Set(defaultPriority);
+    const isRegisteredScope = (scope: PropertyValueScope) =>
+      !registry.length || scope < 10000 || registered.has(scope);
+    const hiddenScopes = new Set(
+      registry
+        .filter((s) => s.slotId !== PropertyValueScopeEnum.Manual && s.isEnabled === false)
+        .map((s) => s.slotId as PropertyValueScope),
+    );
 
     const configured = isRemoteOwner
       ? ownerDisplayOptions.data?.propertyValueScopePriority
       : propertyValueScopePriority;
-    const vsp: PropertyValueScope[] =
-      configured && configured.length > 0
-        ? [...new Set(configured)].filter((s) => !hiddenSet.has(s))
-        : [...activeScopeValues];
+    // Keep the saved positions of hidden sources for editing and re-enabling.
+    const fullPriority = [...new Set(configured ?? defaultPriority)].filter(isRegisteredScope);
 
-    for (const scopeVal of activeScopeValues) {
-      if (!vsp.includes(scopeVal)) {
+    for (const scopeVal of defaultPriority) {
+      if (!fullPriority.includes(scopeVal)) {
         if (scopeVal == PropertyValueScopeEnum.Manual) {
-          vsp.splice(0, 0, scopeVal);
+          fullPriority.unshift(scopeVal);
         } else {
-          vsp.push(scopeVal);
+          fullPriority.push(scopeVal);
         }
       }
     }
 
+    const visible = (scope: PropertyValueScope) =>
+      isRegisteredScope(scope) && !hiddenScopes.has(scope);
+
     return {
-      globalPriority: vsp,
+      fullPriority,
+      defaultPriority,
+      globalPriority: fullPriority.filter(visible),
+      hiddenScopes,
+      isRegisteredScope,
       rules,
-      forProperty: (pool: PropertyPool, id: number) => globalOrderFor(vsp, rules, pool, id),
+      forProperty: (pool: PropertyPool, id: number) =>
+        globalOrderFor(fullPriority, rules, pool, id).filter(visible),
     };
   }, [
     propertyValueScopePriority,

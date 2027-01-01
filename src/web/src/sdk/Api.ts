@@ -7324,6 +7324,8 @@ export interface BakabaseModulesPluginHostAbstractionsModelsProviderSlotEntry {
   isUnboundLegacy: boolean;
   isEnabled: boolean;
   isUserCustom: boolean;
+  hasHistoricalData?: boolean;
+  compatiblePluginIds?: string[];
 }
 
 export interface BakabaseModulesPostParserModelsDomainPostAvailabilityAssessment {

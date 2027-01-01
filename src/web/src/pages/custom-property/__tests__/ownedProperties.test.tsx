@@ -1,8 +1,13 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManagementSource } from "@/features/management/api";
-import { PropertyPool, PropertyType } from "@/sdk/constants";
+
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { Children, cloneElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import CustomPropertyPage from "..";
+
+import ScopePriorityModal from "@/components/Property/ScopePriority";
+import { PropertyPool, PropertyType } from "@/sdk/constants";
 
 const state = vi.hoisted(() => ({
   sources: [] as ManagementSource[],
@@ -34,6 +39,7 @@ vi.mock("@/features/data-sync/components/DefinitionsPageSync", () => ({
 }));
 vi.mock("../components/PropertySummary", () => ({ default: () => <span>Summary</span> }));
 vi.mock("../components/TypeConversionRuleOverviewDialog", () => ({ default: () => null }));
+vi.mock("@/components/Property/ScopePriority", () => ({ default: () => null }));
 vi.mock("@/components/CustomPropertySortModal", () => ({ default: () => null }));
 vi.mock("@/components/Property/components/PropertyTypeIcon", () => ({
   default: () => <span>Text</span>,
@@ -64,10 +70,21 @@ vi.mock("@/components/bakaui", () => ({
   Input: ({ value, onValueChange, "aria-label": label }: any) => (
     <input aria-label={label} value={value} onChange={(e) => onValueChange(e.target.value)} />
   ),
-  Listbox: ({ children }: any) => <div>{children}</div>,
+  Listbox: ({ children, onAction }: any) => (
+    <div>
+      {Children.map(children, (child) => (
+        <button onClick={() => onAction(child.key)}>{child.props.children}</button>
+      ))}
+    </div>
+  ),
   ListboxItem: ({ children }: any) => <div>{children}</div>,
   Modal: () => null,
-  Popover: ({ trigger }: any) => trigger,
+  Popover: ({ trigger, children, visible, onVisibleChange }: any) => (
+    <>
+      {cloneElement(trigger, { onPress: () => onVisibleChange(!visible) })}
+      {visible && children}
+    </>
+  ),
   Select: () => null,
   Spinner: () => <span>Loading</span>,
   Tooltip: ({ children }: any) => children,
@@ -102,6 +119,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("original custom property page with synced definitions", () => {
+  it("uses the full workspace and opens shared priorities only with local definitions", async () => {
+    const { container } = render(<CustomPropertyPage />);
+
+    await screen.findByText("Local author");
+    const page = container.querySelector(".bk-page");
+
+    expect(page).toHaveClass("w-full", "min-w-0");
+    expect(page?.className).not.toContain("max-w-");
+    fireEvent.click(screen.getByRole("button", { name: "customProperty.action.more" }));
+    expect(screen.getByText("customProperty.action.adjustDisplayOrders")).toBeInTheDocument();
+    expect(screen.getByText("customProperty.action.checkTypeConversionRules")).toBeInTheDocument();
+    expect(screen.queryAllByText("plugins.scopes.manageAction")).toHaveLength(0);
+    fireEvent.click(screen.getByText("property.scopePreference.title"));
+    expect(state.createPortal).toHaveBeenCalledWith(ScopePriorityModal, {
+      properties: [expect.objectContaining({ name: "Local author" })],
+    });
+  });
+
   it("interleaves owners by ordinary order and keeps local definition-sync state off a remote same-ID row", async () => {
     render(<CustomPropertyPage />);
     await act(async () => {});

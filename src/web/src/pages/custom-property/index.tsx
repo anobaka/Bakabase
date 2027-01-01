@@ -5,9 +5,9 @@ import type { IProperty } from "@/components/Property/models";
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AppstoreOutlined,
   DeleteOutlined,
   EditOutlined,
+  GlobalOutlined,
   MoreOutlined,
   PlusOutlined,
   SearchOutlined,
@@ -51,7 +51,7 @@ import {
 import { Button, Input, NavigationIcon } from "@/components/bakaui-next";
 import { useBakabaseContext } from "@/components/ContextProvider/BakabaseContextProvider";
 import CustomPropertySortModal from "@/components/CustomPropertySortModal";
-import { InstanceValueScopesModal } from "@/components/PluginHost/InstanceValueScopesPanel";
+import ScopePriorityModal from "@/components/Property/ScopePriority";
 import PropertyTypeIcon from "@/components/Property/components/PropertyTypeIcon";
 
 const CustomPropertyPage = () => {
@@ -86,7 +86,6 @@ const CustomPropertyPage = () => {
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [scopesOpen, setScopesOpen] = useState(false);
 
   const loadProperties = useCallback(async () => {
     setLoading(true);
@@ -115,19 +114,6 @@ const CustomPropertyPage = () => {
     void loadProperties();
   }, [loadProperties]);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const raw = `${window.location.search}${window.location.hash}`;
-
-    if (raw.includes("openValueSources=1")) {
-      setScopesOpen(true);
-      if (window.location.hash.includes("?")) {
-        const cleanHash = window.location.hash.replace(/([?&])openValueSources=1&?/, "$1").replace(/[?&]$/, "");
-
-        window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${cleanHash}`);
-      }
-    }
-  }, []);
   const reload = useCallback(async () => {
     await loadProperties();
     catalog.refresh();
@@ -211,7 +197,7 @@ const CustomPropertyPage = () => {
   };
 
   return (
-    <div className="bk-page flex max-w-[1440px] flex-col gap-5">
+    <div className="bk-page flex w-full min-w-0 flex-col gap-5">
       {editing && (
         <ResourceOwnerProvider key={catalogItemKey(editing)} source={editingSource}>
           <PropertyModal
@@ -235,14 +221,6 @@ const CustomPropertyPage = () => {
         </div>
         <div className="bk-page-toolbar">
           <DataSyncHeaderLink />
-          <Button
-            intent="secondary"
-            size="sm"
-            startContent={<AppstoreOutlined />}
-            onPress={() => setScopesOpen(true)}
-          >
-            {t<string>("plugins.scopes.manageAction")}
-          </Button>
           <Button
             intent="primary"
             size="sm"
@@ -275,24 +253,23 @@ const CustomPropertyPage = () => {
                     properties: allProperties,
                     onDestroyed: reload,
                   });
+                else if (key === "priority") createPortal(ScopePriorityModal, { properties });
                 else if (key === "conversion") createPortal(TypeConversionRuleOverviewDialog, {});
-                else if (key === "scopes") setScopesOpen(true);
               }}
             >
               <ListboxItem key="sort" startContent={<SortAscendingOutlined />}>
                 {t<string>("customProperty.action.adjustDisplayOrders")}
               </ListboxItem>
+              <ListboxItem key="priority" startContent={<GlobalOutlined />}>
+                {t<string>("property.scopePreference.title")}
+              </ListboxItem>
               <ListboxItem key="conversion" startContent={<SwapOutlined />}>
                 {t<string>("customProperty.action.checkTypeConversionRules")}
-              </ListboxItem>
-              <ListboxItem key="scopes" startContent={<AppstoreOutlined />}>
-                {t<string>("plugins.scopes.manageAction")}
               </ListboxItem>
             </Listbox>
           </Popover>
         </div>
       </header>
-      {scopesOpen && <InstanceValueScopesModal isOpen onClose={() => setScopesOpen(false)} />}
       {dataSync.host}
       <CatalogSourceStatus {...catalog} />
       <div className="bk-page-toolbar">
