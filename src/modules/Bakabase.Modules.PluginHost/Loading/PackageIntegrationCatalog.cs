@@ -91,7 +91,10 @@ public sealed class PackageIntegrationCatalog
     public static PackageIntegrationCatalog Prepare(IServiceCollection services, string appData, ILogger logger)
     {
         var layout = new PluginDirectoryLayout(appData);
-        var catalog = new PackageIntegrationCatalog(services, layout, logger);
+        // Reading the packages is asynchronous, while the service collection needs them now. The
+        // desktop app builds its host on the UI thread: waiting there for reads that resume on that
+        // same thread never ends. A pool thread has no context to resume on, so prepare them there.
+        var catalog = Task.Run(() => new PackageIntegrationCatalog(services, layout, logger)).GetAwaiter().GetResult();
         services.AddSingleton(layout);
         services.AddSingleton(catalog);
         return catalog;

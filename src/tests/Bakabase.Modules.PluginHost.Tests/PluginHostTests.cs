@@ -119,6 +119,63 @@ public sealed class PluginHostTests
         Assert.AreEqual("{", await File.ReadAllTextAsync(layout.StateFilePath));
     }
 
+    /// <summary>
+    /// The desktop app builds its host on the UI thread, which waits there until the packages are
+    /// prepared. Anything preparation posts back to that thread would never run: the app used to
+    /// stay on its splash screen as soon as one package was staged or installed.
+    /// </summary>
+    [TestMethod]
+    [DataRow(false, DisplayName = "staged")]
+    [DataRow(true, DisplayName = "installed")]
+    public async Task Preparing_packages_never_waits_for_the_ui_thread_that_called_it(bool alreadyInstalled)
+    {
+        using var temp = new TempAppDataDir();
+        await using var db = await SqliteDbFixture.CreateAsync();
+        var layout = new PluginDirectoryLayout(temp.Path);
+        using (var registry = new ProviderSlotRegistry<BakabaseDbContext>(db.Factory))
+        using (var host = new PluginHostService(layout, registry, new StubHttpClientFactory(), NullLoggerFactory.Instance))
+        {
+            await host.InitializeAsync();
+            using var package = BuildTestBkpArchive(new PluginManifest
+            {
+                Id = "sample.catalog", Version = "1.0.0", Name = "Catalog", EntryFile = "Sample.Catalog.dll"
+            }, failing: false);
+            await host.StagePackageAsync(package);
+        }
+
+        if (alreadyInstalled) PackageIntegrationCatalog.Prepare(new ServiceCollection(), temp.Path, NullLogger.Instance);
+
+        Exception? failure = null;
+        var ui = new Thread(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new BlockedUiContext());
+            try
+            {
+                PackageIntegrationCatalog.Prepare(new ServiceCollection(), temp.Path, NullLogger.Instance);
+            }
+            catch (Exception e)
+            {
+                failure = e;
+            }
+        }) { IsBackground = true };
+        ui.Start();
+
+        Assert.IsTrue(ui.Join(TimeSpan.FromSeconds(20)), "Preparing packages waits for its own UI thread.");
+        Assert.IsNull(failure, failure?.ToString());
+        Assert.IsFalse(Directory.Exists(layout.GetStagingInstallDirectory("sample.catalog")));
+        Assert.IsTrue(File.Exists(Path.Combine(layout.GetInstalledDirectory("sample.catalog"), "plugin.json")));
+    }
+
+    /// <summary>A UI thread's context while that thread is blocked: what is posted to it never runs.</summary>
+    private sealed class BlockedUiContext : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+        }
+
+        public override SynchronizationContext CreateCopy() => this;
+    }
+
     [TestMethod]
     public async Task Install_rejects_missing_or_wrong_site_adapters_before_replacing_anything()
     {
