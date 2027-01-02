@@ -230,7 +230,7 @@
   "ResourceCover.CoverTips.priority.cache": "Filesystem cache",
   "ResourceCover.CoverTips.priority.cache.desc": "Auto-discovered from resource files (if cache is enabled)",
   "ResourceCover.CoverTips.priority.discovery": "Dynamic discovery",
-  "ResourceCover.CoverTips.priority.discovery.desc": "Real-time scan of resource files (cached after found)",
+  "ResourceCover.CoverTips.priority.discovery.desc": "Looks for images in the resource, preferring cover, poster and folder. For a single file, looks beside it for an image with its name, such as Film-poster.jpg for Film.mkv. Without one, uses a video frame or an image from an archive (cached after found)",
   "ResourceCover.CoverTips.noCover": "If no cover was found, you can:",
   "ResourceCover.CoverTips.action.manualSet": "Set cover manually in resource properties",
   "ResourceCover.CoverTips.action.enhancer": "Use enhancers to fetch covers",

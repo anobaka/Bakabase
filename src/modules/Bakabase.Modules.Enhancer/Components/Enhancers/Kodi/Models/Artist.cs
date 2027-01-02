@@ -28,12 +28,10 @@ public record Artist
     [XmlElement("genre", IsNullable = true)]
     public string? Genre { get; set; }
 
-    [XmlArray("styles")]
-    [XmlArrayItem("style")]
+    [XmlElement("style")]
     public List<string>? Styles { get; set; }
 
-    [XmlArray("moods")]
-    [XmlArrayItem("mood")]
+    [XmlElement("mood")]
     public List<string>? Moods { get; set; }
 
     [XmlElement("yearsactive", IsNullable = true)]

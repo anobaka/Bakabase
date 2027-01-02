@@ -26,6 +26,10 @@
 
 按播出季度找番，核对连续编号的分集，再追踪续集和外传。
 
+## [接入 Jellyfin、Kodi 的现成片库](https://www.bakabase.com/best-practices/media-servers/)
+
+不搬文件，用旁边的 NFO 和海报填好标题、集数、类型与封面。
+
 ## [漫画和图集](https://www.bakabase.com/best-practices/comics/)
 
 把散图和压缩包按卷收录，再用作者卡片跨库找作品。

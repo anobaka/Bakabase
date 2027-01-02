@@ -16,7 +16,7 @@ public record Album
     public string? MusicBrainzReleaseGroupId { get; set; }
 
     [XmlElement("scrapedmbid", IsNullable = true)]
-    public bool? ScrapedMbid { get; set; }
+    public string? ScrapedMbid { get; set; }
 
     [XmlElement("artistdesc", IsNullable = true)]
     public string? ArtistDesc { get; set; }
@@ -30,15 +30,14 @@ public record Album
     [XmlElement("mood", IsNullable = true)]
     public string? Mood { get; set; }
 
-    [XmlArray("themes")]
-    [XmlArrayItem("theme")]
+    [XmlElement("theme")]
     public List<string>? Themes { get; set; }
 
     [XmlElement("compilation", IsNullable = true)]
-    public bool? Compilation { get; set; }
+    public string? Compilation { get; set; }
 
     [XmlElement("boxset", IsNullable = true)]
-    public bool? BoxSet { get; set; }
+    public string? BoxSet { get; set; }
 
     [XmlElement("review", IsNullable = true)]
     public string? Review { get; set; }
@@ -59,7 +58,7 @@ public record Album
     public string? Label { get; set; }
 
     [XmlElement("duration", IsNullable = true)]
-    public int? Duration { get; set; }
+    public string? Duration { get; set; }
 
     [XmlArray("thumbs")]
     [XmlArrayItem("thumb")]
@@ -69,13 +68,13 @@ public record Album
     public string? Path { get; set; }
 
     [XmlElement("rating", IsNullable = true)]
-    public Rating? Rating { get; set; }
+    public string? Rating { get; set; }
 
     [XmlElement("userrating", IsNullable = true)]
-    public Rating? UserRating { get; set; }
+    public string? UserRating { get; set; }
 
     [XmlElement("votes", IsNullable = true)]
-    public int? Votes { get; set; }
+    public string? Votes { get; set; }
 
     [XmlElement("albumArtistCredits", IsNullable = true)]
     public AlbumArtistCredits? AlbumArtistCredits { get; set; }

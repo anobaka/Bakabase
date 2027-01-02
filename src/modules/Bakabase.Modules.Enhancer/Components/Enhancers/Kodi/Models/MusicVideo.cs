@@ -1,5 +1,4 @@
 ﻿using Bakabase.Modules.Enhancer.Components.Enhancers.Kodi.Models.Shared;
-using FileInfo = Bakabase.Modules.Enhancer.Components.Enhancers.Kodi.Models.Shared.FileInfo;
 
 namespace Bakabase.Modules.Enhancer.Components.Enhancers.Kodi.Models;
 
@@ -13,13 +12,13 @@ public record MusicVideo
     public string? Title { get; set; }
 
     [XmlElement("userrating", IsNullable = true)]
-    public Rating? UserRating { get; set; }
+    public string? UserRating { get; set; }
 
     [XmlElement("top250", IsNullable = true)]
-    public int? Top250 { get; set; }
+    public string? Top250 { get; set; }
 
     [XmlElement("track", IsNullable = true)]
-    public int? Track { get; set; }
+    public string? Track { get; set; }
 
     [XmlElement("album", IsNullable = true)]
     public string? Album { get; set; }
@@ -34,7 +33,7 @@ public record MusicVideo
     public string? Tagline { get; set; }
 
     [XmlElement("runtime", IsNullable = true)]
-    public int? Runtime { get; set; }
+    public string? Runtime { get; set; }
 
     [XmlArray("thumbs")]
     [XmlArrayItem("thumb")]
@@ -44,7 +43,7 @@ public record MusicVideo
     public string? Mpaa { get; set; }
 
     [XmlElement("playcount", IsNullable = true)]
-    public int? PlayCount { get; set; }
+    public string? PlayCount { get; set; }
 
     [XmlElement("lastplayed", IsNullable = true)]
     public string? LastPlayed { get; set; }
@@ -56,13 +55,12 @@ public record MusicVideo
     public string? Genre { get; set; }
 
     [XmlElement("year", IsNullable = true)]
-    public int? Year { get; set; }
+    public string? Year { get; set; }
 
     [XmlElement("status", IsNullable = true)]
     public string? Status { get; set; }
 
-    [XmlArray("directors")]
-    [XmlArrayItem("director")]
+    [XmlElement("director")]
     public List<string>? Directors { get; set; }
 
     [XmlElement("code", IsNullable = true)]
@@ -73,9 +71,6 @@ public record MusicVideo
 
     [XmlElement("trailer", IsNullable = true)]
     public string? Trailer { get; set; }
-
-    [XmlElement("fileinfo", IsNullable = true)]
-    public FileInfo? FileInfo { get; set; }
 
     [XmlElement("artist", IsNullable = true)]
     public string? Artist { get; set; }

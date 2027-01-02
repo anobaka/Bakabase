@@ -26,6 +26,10 @@ Choose how to track a show and tell identical S01 folders apart.
 
 Find shows by air date, check episode numbering and track sequels and side stories.
 
+## [Importing a Jellyfin or Kodi library](https://www.bakabase.com/en/best-practices/media-servers/)
+
+Keep every file in place and use its NFO files and posters for titles, episode numbers, genres and covers.
+
 ## [Comics and art books](https://www.bakabase.com/en/best-practices/comics/)
 
 Import loose pages and archives by volume, then find an artist across libraries.

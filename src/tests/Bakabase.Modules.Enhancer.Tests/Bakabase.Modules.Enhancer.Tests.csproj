@@ -10,4 +10,8 @@
     <PackageReference Include="FluentAssertions" Version="8.0.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\Bakabase.Modules.ThirdParty.Tests\Kodi\Xml\*.nfo" LinkBase="Kodi" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -11,7 +11,7 @@ public record Actor
     public string? Role { get; set; }
 
     [XmlElement("order", IsNullable = true)]
-    public int? Order { get; set; }
+    public string? Order { get; set; }
 
     [XmlElement("thumb", IsNullable = true)]
     public string? Thumb { get; set; }

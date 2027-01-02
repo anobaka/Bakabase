@@ -1,7 +1,6 @@
 ﻿using Bakabase.Modules.Enhancer.Components.Enhancers.Kodi.Models.Shared;
 using System.Collections.Generic;
 using System.Xml.Serialization;
-using FileInfo = Bakabase.Modules.Enhancer.Components.Enhancers.Kodi.Models.Shared.FileInfo;
 
 namespace Bakabase.Modules.Enhancer.Components.Enhancers.Kodi.Models;
 
@@ -22,10 +21,10 @@ public record Movie
     public List<Rating>? Ratings { get; set; }
 
     [XmlElement("userrating", IsNullable = true)]
-    public Rating? UserRating { get; set; }
+    public string? UserRating { get; set; }
 
     [XmlElement("top250", IsNullable = true)]
-    public int? Top250 { get; set; }
+    public string? Top250 { get; set; }
 
     [XmlElement("outline", IsNullable = true)]
     public string? Outline { get; set; }
@@ -37,7 +36,7 @@ public record Movie
     public string? Tagline { get; set; }
 
     [XmlElement("runtime", IsNullable = true)]
-    public int? Runtime { get; set; }
+    public string? Runtime { get; set; }
 
     [XmlArray("thumbs")]
     [XmlArrayItem("thumb")]
@@ -51,7 +50,7 @@ public record Movie
     public string? Mpaa { get; set; }
 
     [XmlElement("playcount", IsNullable = true)]
-    public int? PlayCount { get; set; }
+    public string? PlayCount { get; set; }
 
     [XmlElement("lastplayed", IsNullable = true)]
     public string? LastPlayed { get; set; }
@@ -59,23 +58,19 @@ public record Movie
     [XmlElement("id", IsNullable = true)]
     public string? Id { get; set; }
 
-    [XmlArray("uniqueid")]
-    [XmlArrayItem("uniqueid")]
+    [XmlElement("uniqueid")]
     public List<UniqueId>? UniqueIds { get; set; }
 
-    [XmlArray("genre")]
-    [XmlArrayItem("genre")]
+    [XmlElement("genre")]
     public List<string>? Genres { get; set; }
 
-    [XmlArray("country")]
-    [XmlArrayItem("country")]
+    [XmlElement("country")]
     public List<string>? Countries { get; set; }
 
     [XmlElement("set", IsNullable = true)]
     public MovieSet? Set { get; set; }
 
-    [XmlArray("tag")]
-    [XmlArrayItem("tag")]
+    [XmlElement("tag")]
     public List<string>? Tags { get; set; }
 
     [XmlElement("videoassettitle", IsNullable = true)]
@@ -85,29 +80,28 @@ public record Movie
     public string? VideoAssetId { get; set; }
 
     [XmlElement("videoassettype", IsNullable = true)]
-    public int? VideoAssetType { get; set; }
+    public string? VideoAssetType { get; set; }
 
     [XmlElement("hasvideoversions", IsNullable = true)]
-    public bool? HasVideoVersions { get; set; }
+    public string? HasVideoVersions { get; set; }
 
     [XmlElement("hasvideoextras", IsNullable = true)]
-    public bool? HasVideoExtras { get; set; }
+    public string? HasVideoExtras { get; set; }
 
     [XmlElement("isdefaultvideoversion", IsNullable = true)]
-    public bool? IsDefaultVideoVersion { get; set; }
+    public string? IsDefaultVideoVersion { get; set; }
 
-    [XmlArray("credits")]
-    [XmlArrayItem("credits")]
+    [XmlElement("credits")]
     public List<string>? Credits { get; set; }
 
-    [XmlElement("director", IsNullable = true)]
-    public string? Director { get; set; }
+    [XmlElement("director")]
+    public List<string>? Directors { get; set; }
 
     [XmlElement("premiered", IsNullable = true)]
     public string? Premiered { get; set; }
 
     [XmlElement("year", IsNullable = true)]
-    public int? Year { get; set; }
+    public string? Year { get; set; }
 
     [XmlElement("status", IsNullable = true)]
     public string? Status { get; set; }
@@ -118,10 +112,6 @@ public record Movie
     [XmlElement("trailer", IsNullable = true)]
     public string? Trailer { get; set; }
 
-    [XmlElement("fileinfo", IsNullable = true)]
-    public FileInfo? FileInfo { get; set; }
-
-    [XmlArray("actor")]
-    [XmlArrayItem("actor")]
+    [XmlElement("actor")]
     public List<Actor>? Actors { get; set; }
 }

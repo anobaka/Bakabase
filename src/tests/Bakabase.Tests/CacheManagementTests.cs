@@ -23,6 +23,15 @@ public sealed class CacheManagementTests
 {
     private const string Epoch = "library-one";
 
+    private readonly string _dataDir = Path.Combine(Path.GetTempPath(),
+        "bakabase-cache-data-" + Guid.NewGuid().ToString("N"));
+
+    [TestCleanup]
+    public void Cleanup()
+    {
+        if (Directory.Exists(_dataDir)) Directory.Delete(_dataDir, true);
+    }
+
     [TestMethod]
     public async Task Managed_cache_operations_are_allowlisted_validated_and_exempt_from_metadata_refresh_barrier()
     {
@@ -104,7 +113,10 @@ public sealed class CacheManagementTests
     [TestMethod]
     public async Task Cache_overview_excludes_vestigial_markers_deduplicates_totals_and_delete_removes_disk_thumbnails()
     {
-        var provider = await TestServiceBuilder.BuildServiceProvider();
+        // Thumbnails are named after resource ids. In the data directory all tests share, a test that deletes
+        // its own resource 11 would also remove the file checked here.
+        var provider = await TestServiceBuilder.BuildServiceProvider(services =>
+            services.AddSingleton<IFileManager>(new ImageDisposalTests.TestFileManager(_dataDir)));
         await using var lifetime = (IAsyncDisposable)provider;
         using var scope = provider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<BakabaseDbContext>();

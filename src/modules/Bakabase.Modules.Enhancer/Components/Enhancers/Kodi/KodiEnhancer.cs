@@ -7,35 +7,32 @@ using Bakabase.Modules.Enhancer.Models.Domain.Constants;
 using Bakabase.Modules.Property.Components;
 using Bakabase.Modules.StandardValue.Abstractions.Components;
 using Microsoft.Extensions.Logging;
-using System.Xml.Linq;
-using System.Xml.Serialization;
-using Bakabase.Modules.Enhancer.Components.Enhancers.Kodi.Models;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Xml;
+using Bakabase.Abstractions.Extensions;
+using Bakabase.Abstractions.Models.Domain.Constants;
+using Bakabase.Modules.Enhancer.Abstractions.Attributes;
+using Bootstrap.Extensions;
 
 namespace Bakabase.Modules.Enhancer.Components.Enhancers.Kodi;
 
-public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager, IServiceProvider serviceProvider)
+public partial class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager, IServiceProvider serviceProvider)
     : AbstractEnhancer<KodiEnhancerTarget, KodiEnhancerContext, object?>(loggerFactory, fileManager, serviceProvider)
 {
+    /// <summary>
+    /// What tells the files of one work apart when it is split into several, as Kodi names them.
+    /// </summary>
+    [GeneratedRegex(@"[\s._-]+(?:cd|dvd|dis[ck]|part|pt)[\s._-]*\d+$", RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex PartNumber();
+
     protected override async Task<KodiEnhancerContext?> BuildContextInternal(Resource resource, object? options,
         EnhancementLogCollector logCollector, CancellationToken ct)
     {
         try
         {
-            string searchDirectory;
-            string resourceName;
-
-            if (resource.IsFile)
-            {
-                // For file resources, look for nfo in the same directory with the same name
-                searchDirectory = Path.GetDirectoryName(resource.Path)!;
-                resourceName = Path.GetFileNameWithoutExtension(resource.FileName);
-            }
-            else
-            {
-                // For folder resources, look for nfo inside the folder
-                searchDirectory = resource.Path;
-                resourceName = Path.GetFileName(resource.Path);
-            }
+            // The NFO of a file lies beside it, the one of a folder inside it.
+            var searchDirectory = resource.IsFile ? Path.GetDirectoryName(resource.Path) : resource.Path;
 
             if (string.IsNullOrEmpty(searchDirectory) || !Directory.Exists(searchDirectory))
             {
@@ -49,7 +46,11 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
                 $"Searching for NFO files in: {searchDirectory} (Resource is {(resource.IsFile ? "file" : "folder")})",
                 new { Directory = searchDirectory, IsFile = resource.IsFile });
 
-            var nfoFiles = Directory.GetFiles(searchDirectory, "*.nfo", SearchOption.TopDirectoryOnly);
+            var nfoFiles = Directory.EnumerateFiles(searchDirectory)
+                .Where(f => Path.GetExtension(f).Equals(".nfo", StringComparison.OrdinalIgnoreCase) &&
+                            !Path.GetFileName(f).StartsWith("._"))
+                .OrderByNatural()
+                .ToList();
             if (!nfoFiles.Any())
             {
                 Logger.LogInformation($"No .nfo files found in directory: {searchDirectory}");
@@ -59,36 +60,21 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
             }
 
             logCollector.LogInfo(EnhancementLogEvent.DataFetched,
-                $"Found {nfoFiles.Length} NFO file(s)",
+                $"Found {nfoFiles.Count} NFO file(s)",
                 new { Files = nfoFiles.Select(Path.GetFileName).ToList() });
 
-            // Try to find the most relevant .nfo file (same name as resource or generic)
-            var targetNfoFile = nfoFiles.FirstOrDefault(f =>
-                Path.GetFileNameWithoutExtension(f).Equals(resourceName, StringComparison.OrdinalIgnoreCase))
-                ?? nfoFiles.First();
+            // The names under which an NFO describes this resource, the most specific first.
+            var fileName = Path.GetFileNameWithoutExtension(resource.Path)!;
+            var ownNames = resource.IsFile
+                ? new[] { fileName, PartNumber().Replace(fileName, string.Empty), "movie", "album", "artist" }.Distinct().ToArray()
+                : ["tvshow", "movie", "album", "artist", Path.GetFileName(resource.Path)!];
 
-            Logger.LogInformation($"Using NFO file: {targetNfoFile}");
-            logCollector.LogInfo(EnhancementLogEvent.DataFetching,
-                $"Reading NFO file: {Path.GetFileName(targetNfoFile)}",
-                new { FilePath = targetNfoFile });
-
-            var xmlContent = await File.ReadAllTextAsync(targetNfoFile, ct);
-            if (string.IsNullOrEmpty(xmlContent))
-            {
-                Logger.LogWarning($"NFO file is empty: {targetNfoFile}");
-                logCollector.LogWarning(EnhancementLogEvent.Error,
-                    $"NFO file is empty: {targetNfoFile}");
-                return null;
-            }
-
-            // Detect root element and deserialize accordingly
-            var context = DeserializeNfoContent(xmlContent, logCollector);
-
+            var context = await FindNfo(resource, ownNames, nfoFiles, logCollector, ct);
             if (context == null)
             {
-                Logger.LogWarning($"Failed to deserialize NFO file: {targetNfoFile}");
-                logCollector.LogWarning(EnhancementLogEvent.Error,
-                    $"Failed to deserialize NFO file: {targetNfoFile}");
+                Logger.LogInformation($"No NFO file in {searchDirectory} belongs to resource: {resource.Path}");
+                logCollector.LogWarning(EnhancementLogEvent.DataFetched,
+                    $"No NFO file here belongs to this {(resource.IsFile ? "file" : "folder")}. It would be named {string.Join(" or ", ownNames.Select(n => $"{n}.nfo"))}");
                 return null;
             }
 
@@ -115,7 +101,7 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
 
             return context;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Logger.LogError(ex, $"Error building Kodi context for resource: {resource.Path}");
             logCollector.LogError(EnhancementLogEvent.Error,
@@ -125,67 +111,93 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
         }
     }
 
-    private KodiEnhancerContext? DeserializeNfoContent(string xmlContent, EnhancementLogCollector logCollector)
+    /// <summary>
+    /// Finds the NFO that describes the resource itself. One that belongs to a neighbouring file, or to a single
+    /// episode of a folder, is never borrowed: no metadata is better than that of another work.
+    /// </summary>
+    private async Task<KodiEnhancerContext?> FindNfo(Resource resource, string[] ownNames, List<string> nfoFiles,
+        EnhancementLogCollector logCollector, CancellationToken ct)
     {
-        try
+        var ownFiles = ownNames
+            .SelectMany(n => nfoFiles.Where(f => Path.GetFileNameWithoutExtension(f).Equals(n, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        foreach (var file in ownFiles)
         {
-            var doc = XDocument.Parse(xmlContent);
-            var rootName = doc.Root?.Name.LocalName;
-
-            if (string.IsNullOrEmpty(rootName))
+            if (await ReadNfo(file, logCollector, ct) is { } nfo)
             {
-                logCollector.LogWarning(EnhancementLogEvent.Error, "NFO file has no root element");
+                return nfo;
+            }
+        }
+
+        // Under any other name, an NFO is only certain to mean this resource when it can mean nothing else here.
+        if (resource.IsFile && !SidecarFiles.IsOnlyWorkInFolder(resource.Path!))
+        {
+            return null;
+        }
+
+        string? foundFile = null;
+        KodiEnhancerContext? found = null;
+        foreach (var file in nfoFiles.Except(ownFiles))
+        {
+            if (await ReadNfo(file, logCollector, ct) is not { } nfo)
+            {
+                continue;
+            }
+
+            if (nfo.Episodes != null || (resource.IsFile && nfo.TvShow != null) ||
+                (found != null && !IsSameWork(foundFile!, found, file, nfo)))
+            {
                 return null;
             }
 
-            logCollector.LogInfo(EnhancementLogEvent.DataFetching, $"Detected NFO type: {rootName}");
-
-            var context = new KodiEnhancerContext();
-            using var reader = new StringReader(xmlContent);
-
-            switch (rootName.ToLowerInvariant())
-            {
-                case "movie":
-                    var movieSerializer = new XmlSerializer(typeof(Movie));
-                    context.Movie = movieSerializer.Deserialize(reader) as Movie;
-                    break;
-                case "tvshow":
-                    var tvShowSerializer = new XmlSerializer(typeof(TvShow));
-                    context.TvShow = tvShowSerializer.Deserialize(reader) as TvShow;
-                    break;
-                case "episodedetails":
-                    var episodeSerializer = new XmlSerializer(typeof(EpisodeDetails));
-                    var episode = episodeSerializer.Deserialize(reader) as EpisodeDetails;
-                    if (episode != null)
-                    {
-                        context.Episodes = [episode];
-                    }
-                    break;
-                case "musicvideo":
-                    var musicVideoSerializer = new XmlSerializer(typeof(MusicVideo));
-                    context.MusicVideo = musicVideoSerializer.Deserialize(reader) as MusicVideo;
-                    break;
-                case "album":
-                    var albumSerializer = new XmlSerializer(typeof(Album));
-                    context.Album = albumSerializer.Deserialize(reader) as Album;
-                    break;
-                case "artist":
-                    var artistSerializer = new XmlSerializer(typeof(Artist));
-                    context.Artist = artistSerializer.Deserialize(reader) as Artist;
-                    break;
-                default:
-                    logCollector.LogWarning(EnhancementLogEvent.Error, $"Unknown NFO root element: {rootName}");
-                    return null;
-            }
-
-            return context;
+            foundFile ??= file;
+            found ??= nfo;
         }
-        catch (Exception ex)
+
+        return found;
+    }
+
+    /// <summary>
+    /// Scrapers write one NFO for each part or version of a work, with the same title or a part number in it.
+    /// </summary>
+    private static bool IsSameWork(string fileA, KodiEnhancerContext a, string fileB, KodiEnhancerContext b)
+    {
+        return Title(a) is { Length: > 0 } title && title.Equals(Title(b), StringComparison.OrdinalIgnoreCase) ||
+               Name(fileA).Equals(Name(fileB), StringComparison.OrdinalIgnoreCase);
+
+        static string Name(string file) =>
+            PartNumber().Replace(Path.GetFileNameWithoutExtension(file), string.Empty);
+
+        static string? Title(KodiEnhancerContext nfo) => nfo.Movie?.Title ?? nfo.TvShow?.Title ??
+            nfo.MusicVideo?.Title ?? nfo.Album?.Title ?? nfo.Artist?.Name;
+    }
+
+    private async Task<KodiEnhancerContext?> ReadNfo(string file, EnhancementLogCollector logCollector,
+        CancellationToken ct)
+    {
+        Logger.LogInformation($"Reading NFO file: {file}");
+        logCollector.LogInfo(EnhancementLogEvent.DataFetching,
+            $"Reading NFO file: {Path.GetFileName(file)}",
+            new { FilePath = file });
+
+        string? error = null;
+        try
         {
-            Logger.LogError(ex, "Error deserializing NFO content");
-            logCollector.LogError(EnhancementLogEvent.Error, $"Error deserializing NFO: {ex.Message}");
-            return null;
+            if (KodiNfoParser.Parse(await File.ReadAllTextAsync(file, ct)) is { } nfo)
+            {
+                return nfo;
+            }
         }
+        catch (Exception ex) when (ex is XmlException or InvalidOperationException)
+        {
+            error = ex.Message;
+        }
+
+        Logger.LogWarning($"Not an NFO file in Kodi's format: {file}. {error}");
+        logCollector.LogWarning(EnhancementLogEvent.Error,
+            $"Not an NFO file in Kodi's format: {Path.GetFileName(file)}",
+            new { FilePath = file, Message = error });
+        return null;
     }
 
     protected override EnhancerId TypedId => EnhancerId.Kodi;
@@ -219,21 +231,21 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
             AddEnhancement(enhancements, KodiEnhancerTarget.HasVideoExtras, context.Movie.HasVideoExtras);
             AddEnhancement(enhancements, KodiEnhancerTarget.IsDefaultVideoVersion, context.Movie.IsDefaultVideoVersion);
             AddEnhancement(enhancements, KodiEnhancerTarget.Credits, context.Movie.Credits);
-            AddEnhancement(enhancements, KodiEnhancerTarget.Director, context.Movie.Director);
+            AddEnhancement(enhancements, KodiEnhancerTarget.Directors, context.Movie.Directors);
+            AddEnhancement(enhancements, KodiEnhancerTarget.Director, context.Movie.Directors?.FirstOrDefault());
             AddEnhancement(enhancements, KodiEnhancerTarget.Premiered, context.Movie.Premiered);
             AddEnhancement(enhancements, KodiEnhancerTarget.Year, context.Movie.Year);
             AddEnhancement(enhancements, KodiEnhancerTarget.Status, context.Movie.Status);
             AddEnhancement(enhancements, KodiEnhancerTarget.Studio, context.Movie.Studio);
             AddEnhancement(enhancements, KodiEnhancerTarget.Trailer, context.Movie.Trailer);
             AddEnhancement(enhancements, KodiEnhancerTarget.Top250, context.Movie.Top250);
-            AddEnhancement(enhancements, KodiEnhancerTarget.UserRating, context.Movie.UserRating?.Value);
+            AddEnhancement(enhancements, KodiEnhancerTarget.UserRating, context.Movie.UserRating);
             AddEnhancement(enhancements, KodiEnhancerTarget.Thumbs, context.Movie.Thumbs?.Select(t => t.Url).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.FanartThumbs, context.Movie.FanartThumbs?.Select(t => t.Url).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.UniqueIds, context.Movie.UniqueIds?.Select(u => u.Value).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.Actors, context.Movie.Actors?.Select(a => a.Name).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.Ratings, context.Movie.Ratings?.Select(r => r.Name).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.Set, context.Movie.Set?.Name);
-            AddEnhancement(enhancements, KodiEnhancerTarget.FanartThumbs, context.Movie.FanartThumbs?.Select(t => t.Url).ToList());
         }
 
         // Process TvShow data
@@ -241,6 +253,7 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
         {
             AddEnhancement(enhancements, KodiEnhancerTarget.Title, context.TvShow.Title);
             AddEnhancement(enhancements, KodiEnhancerTarget.OriginalTitle, context.TvShow.OriginalTitle);
+            AddEnhancement(enhancements, KodiEnhancerTarget.SortTitle, context.TvShow.SortTitle);
             AddEnhancement(enhancements, KodiEnhancerTarget.ShowTitle, context.TvShow.ShowTitle);
             AddEnhancement(enhancements, KodiEnhancerTarget.Outline, context.TvShow.Outline);
             AddEnhancement(enhancements, KodiEnhancerTarget.Plot, context.TvShow.Plot);
@@ -250,7 +263,10 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
             AddEnhancement(enhancements, KodiEnhancerTarget.PlayCount, context.TvShow.PlayCount);
             AddEnhancement(enhancements, KodiEnhancerTarget.LastPlayed, context.TvShow.LastPlayed);
             AddEnhancement(enhancements, KodiEnhancerTarget.Id, context.TvShow.Id);
-            AddEnhancement(enhancements, KodiEnhancerTarget.Genre, context.TvShow.Genre);
+            AddEnhancement(enhancements, KodiEnhancerTarget.Genres, context.TvShow.Genres);
+            AddEnhancement(enhancements, KodiEnhancerTarget.Genre, context.TvShow.Genres?.FirstOrDefault());
+            AddEnhancement(enhancements, KodiEnhancerTarget.Countries, context.TvShow.Countries);
+            AddEnhancement(enhancements, KodiEnhancerTarget.Tags, context.TvShow.Tags);
             AddEnhancement(enhancements, KodiEnhancerTarget.Premiered, context.TvShow.Premiered);
             AddEnhancement(enhancements, KodiEnhancerTarget.Year, context.TvShow.Year);
             AddEnhancement(enhancements, KodiEnhancerTarget.Status, context.TvShow.Status);
@@ -264,15 +280,14 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
             AddEnhancement(enhancements, KodiEnhancerTarget.DisplayEpisode, context.TvShow.DisplayEpisode);
             AddEnhancement(enhancements, KodiEnhancerTarget.DateAdded, context.TvShow.DateAdded);
             AddEnhancement(enhancements, KodiEnhancerTarget.Top250, context.TvShow.Top250);
-            AddEnhancement(enhancements, KodiEnhancerTarget.UserRating, context.TvShow.UserRating?.Value);
+            AddEnhancement(enhancements, KodiEnhancerTarget.UserRating, context.TvShow.UserRating);
             AddEnhancement(enhancements, KodiEnhancerTarget.Thumbs, context.TvShow.Thumbs?.Select(t => t.Url).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.FanartThumbs, context.TvShow.FanartThumbs?.Select(t => t.Url).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.UniqueIds, context.TvShow.UniqueIds?.Select(u => u.Value).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.Actors, context.TvShow.Actors?.Select(a => a.Name).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.NamedSeasons, context.TvShow.NamedSeasons?.Select(ns => ns.Name).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.Ratings, context.TvShow.Ratings?.Select(r => r.Name).ToList());
-            AddEnhancement(enhancements, KodiEnhancerTarget.Resume, context.TvShow.Resume?.Position?.ToString());
-            AddEnhancement(enhancements, KodiEnhancerTarget.FanartThumbs, context.TvShow.FanartThumbs?.Select(t => t.Url).ToList());
+            AddEnhancement(enhancements, KodiEnhancerTarget.Resume, ReadNumber(context.TvShow.Resume?.Position)?.ToString(CultureInfo.InvariantCulture));
         }
 
         // Process MusicVideo data
@@ -296,7 +311,7 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
             AddEnhancement(enhancements, KodiEnhancerTarget.Aired, context.MusicVideo.Aired);
             AddEnhancement(enhancements, KodiEnhancerTarget.Trailer, context.MusicVideo.Trailer);
             AddEnhancement(enhancements, KodiEnhancerTarget.Top250, context.MusicVideo.Top250);
-            AddEnhancement(enhancements, KodiEnhancerTarget.UserRating, context.MusicVideo.UserRating?.Value);
+            AddEnhancement(enhancements, KodiEnhancerTarget.UserRating, context.MusicVideo.UserRating);
             AddEnhancement(enhancements, KodiEnhancerTarget.Thumbs, context.MusicVideo.Thumbs?.Select(t => t.Url).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.Directors, context.MusicVideo.Directors);
             AddEnhancement(enhancements, KodiEnhancerTarget.Track, context.MusicVideo.Track);
@@ -324,8 +339,8 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
             AddEnhancement(enhancements, KodiEnhancerTarget.Votes, context.Album.Votes);
             AddEnhancement(enhancements, KodiEnhancerTarget.ReleaseType, context.Album.ReleaseType);
             AddEnhancement(enhancements, KodiEnhancerTarget.Thumbs, context.Album.Thumbs?.Select(t => t.Url).ToList());
-            AddEnhancement(enhancements, KodiEnhancerTarget.UserRating, context.Album.UserRating?.Value);
-            AddEnhancement(enhancements, KodiEnhancerTarget.Rating, context.Album.Rating?.Value);
+            AddEnhancement(enhancements, KodiEnhancerTarget.UserRating, context.Album.UserRating);
+            AddEnhancement(enhancements, KodiEnhancerTarget.Rating, context.Album.Rating);
             AddEnhancement(enhancements, KodiEnhancerTarget.AlbumArtistCredits, context.Album.AlbumArtistCredits?.Artist);
         }
 
@@ -353,14 +368,17 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
         // Process Episodes data
         if (context.Episodes != null && context.Episodes.Any())
         {
-            var episodeTitles = context.Episodes.Select(e => e.Title).Where(t => !string.IsNullOrEmpty(t)).ToList();
-            if (episodeTitles.Any())
-            {
-                AddEnhancement(enhancements, KodiEnhancerTarget.Episodes, episodeTitles);
-            }
+            // A file with several episodes lists them in any order, and is known by its first one.
+            var episodes = context.Episodes.OrderBy(e => ReadNumber(e.Episode) ?? decimal.MaxValue).ToList();
+            var episodeTitles = episodes.Select(e => e.Title).Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
+            AddEnhancement(enhancements, KodiEnhancerTarget.Episodes, episodeTitles);
+            AddEnhancement(enhancements, KodiEnhancerTarget.Title, string.Join(" / ", episodeTitles));
 
-            // Extract additional episode information from the first episode (assuming they're all from the same show)
-            var firstEpisode = context.Episodes.First();
+            var firstEpisode = episodes.First();
+            AddEnhancement(enhancements, KodiEnhancerTarget.Season, firstEpisode.Season);
+            AddEnhancement(enhancements, KodiEnhancerTarget.Episode, firstEpisode.Episode);
+            AddEnhancement(enhancements, KodiEnhancerTarget.DisplaySeason, firstEpisode.DisplaySeason);
+            AddEnhancement(enhancements, KodiEnhancerTarget.DisplayEpisode, firstEpisode.DisplayEpisode);
             AddEnhancement(enhancements, KodiEnhancerTarget.ShowTitle, firstEpisode.ShowTitle);
             AddEnhancement(enhancements, KodiEnhancerTarget.Outline, firstEpisode.Outline);
             AddEnhancement(enhancements, KodiEnhancerTarget.Plot, firstEpisode.Plot);
@@ -370,9 +388,12 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
             AddEnhancement(enhancements, KodiEnhancerTarget.PlayCount, firstEpisode.PlayCount);
             AddEnhancement(enhancements, KodiEnhancerTarget.LastPlayed, firstEpisode.LastPlayed);
             AddEnhancement(enhancements, KodiEnhancerTarget.Id, firstEpisode.Id);
-            AddEnhancement(enhancements, KodiEnhancerTarget.Genre, firstEpisode.Genre);
+            AddEnhancement(enhancements, KodiEnhancerTarget.Genres, firstEpisode.Genres);
+            AddEnhancement(enhancements, KodiEnhancerTarget.Genre, firstEpisode.Genres?.FirstOrDefault());
+            AddEnhancement(enhancements, KodiEnhancerTarget.Tags, firstEpisode.Tags);
             AddEnhancement(enhancements, KodiEnhancerTarget.Credits, firstEpisode.Credits);
-            AddEnhancement(enhancements, KodiEnhancerTarget.Director, firstEpisode.Director);
+            AddEnhancement(enhancements, KodiEnhancerTarget.Directors, firstEpisode.Directors);
+            AddEnhancement(enhancements, KodiEnhancerTarget.Director, firstEpisode.Directors?.FirstOrDefault());
             AddEnhancement(enhancements, KodiEnhancerTarget.Premiered, firstEpisode.Premiered);
             AddEnhancement(enhancements, KodiEnhancerTarget.Year, firstEpisode.Year);
             AddEnhancement(enhancements, KodiEnhancerTarget.Status, firstEpisode.Status);
@@ -381,48 +402,55 @@ public class KodiEnhancer(ILoggerFactory loggerFactory, IFileManager fileManager
             AddEnhancement(enhancements, KodiEnhancerTarget.Studio, firstEpisode.Studio);
             AddEnhancement(enhancements, KodiEnhancerTarget.Trailer, firstEpisode.Trailer);
             AddEnhancement(enhancements, KodiEnhancerTarget.Top250, firstEpisode.Top250);
-            AddEnhancement(enhancements, KodiEnhancerTarget.UserRating, firstEpisode.UserRating?.Value);
+            AddEnhancement(enhancements, KodiEnhancerTarget.UserRating, firstEpisode.UserRating);
             AddEnhancement(enhancements, KodiEnhancerTarget.Thumbs, firstEpisode.Thumbs?.Select(t => t.Url).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.UniqueIds, firstEpisode.UniqueIds?.Select(u => u.Value).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.Actors, firstEpisode.Actors?.Select(a => a.Name).ToList());
             AddEnhancement(enhancements, KodiEnhancerTarget.Ratings, firstEpisode.Ratings?.Select(r => r.Name).ToList());
-            AddEnhancement(enhancements, KodiEnhancerTarget.Resume, firstEpisode.Resume?.Position?.ToString());
+            AddEnhancement(enhancements, KodiEnhancerTarget.Resume, ReadNumber(firstEpisode.Resume?.Position)?.ToString(CultureInfo.InvariantCulture));
+            AddEnhancement(enhancements, KodiEnhancerTarget.DateAdded, firstEpisode.DateAdded);
         }
 
         return enhancements;
     }
 
-    private void AddEnhancement<T>(List<EnhancementTargetValue<KodiEnhancerTarget>> enhancements, 
-        KodiEnhancerTarget target, T? value)
+    private static void AddEnhancement(List<EnhancementTargetValue<KodiEnhancerTarget>> enhancements,
+        KodiEnhancerTarget target, string? value)
     {
-        if (value == null) return;
+        if (string.IsNullOrWhiteSpace(value)) return;
 
-        IStandardValueBuilder? valueBuilder = null;
-        
-        if (value is string strValue && !string.IsNullOrEmpty(strValue))
+        // Everything in an NFO is text, so one odd number costs that value and not the whole file.
+        IStandardValueBuilder valueBuilder = target.GetAttribute<EnhancerTargetAttribute>()!.ValueType switch
         {
-            valueBuilder = new StringValueBuilder(strValue);
-        }
-        else if (value is int intValue)
-        {
-            valueBuilder = new DecimalValueBuilder(intValue);
-        }
-        else if (value is decimal decValue)
-        {
-            valueBuilder = new DecimalValueBuilder(decValue);
-        }
-        else if (value is bool boolValue)
-        {
-            valueBuilder = new BooleanValueBuilder(boolValue);
-        }
-        else if (value is List<string> listValue && listValue.Any())
-        {
-            valueBuilder = new ListStringValueBuilder(listValue);
-        }
+            StandardValueType.Decimal => new DecimalValueBuilder(ReadNumber(value) is { } number && IsSet(number) ? number : null),
+            StandardValueType.Boolean => new BooleanValueBuilder(bool.TryParse(value, out var b) ? b : null),
+            _ => new StringValueBuilder(value.Trim())
+        };
 
-        if (valueBuilder?.Value != null)
+        if (valueBuilder.Value != null)
         {
             enhancements.Add(new EnhancementTargetValue<KodiEnhancerTarget>(target, null, valueBuilder));
         }
+
+        // Kodi writes -1 for a number it does not have, and 0 for an item nobody rated.
+        bool IsSet(decimal number) => target == KodiEnhancerTarget.UserRating ? number > 0 : number >= 0;
     }
+
+    private static void AddEnhancement(List<EnhancementTargetValue<KodiEnhancerTarget>> enhancements,
+        KodiEnhancerTarget target, IEnumerable<string?>? values)
+    {
+        var list = values?.Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!.Trim()).Distinct().ToList();
+        if (list?.Count > 0)
+        {
+            enhancements.Add(new EnhancementTargetValue<KodiEnhancerTarget>(target, null, new ListStringValueBuilder(list)));
+        }
+    }
+
+    /// <summary>
+    /// Dividing drops trailing zeros: Kodi writes 7 as 7.000000, which would be stored and found as another value.
+    /// </summary>
+    private static decimal? ReadNumber(string? text) =>
+        decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+            ? number / 1.0000000000000000000000000000m
+            : null;
 }

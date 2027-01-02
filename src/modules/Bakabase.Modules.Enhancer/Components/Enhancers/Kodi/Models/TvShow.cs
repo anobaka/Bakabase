@@ -14,6 +14,9 @@ public record TvShow
     [XmlElement("originaltitle", IsNullable = true)]
     public string? OriginalTitle { get; set; }
 
+    [XmlElement("sorttitle", IsNullable = true)]
+    public string? SortTitle { get; set; }
+
     [XmlElement("showtitle", IsNullable = true)]
     public string? ShowTitle { get; set; }
 
@@ -22,22 +25,22 @@ public record TvShow
     public List<Rating>? Ratings { get; set; }
 
     [XmlElement("userrating", IsNullable = true)]
-    public Rating? UserRating { get; set; }
+    public string? UserRating { get; set; }
 
     [XmlElement("top250", IsNullable = true)]
-    public int? Top250 { get; set; }
+    public string? Top250 { get; set; }
 
     [XmlElement("season", IsNullable = true)]
-    public int? Season { get; set; }
+    public string? Season { get; set; }
 
     [XmlElement("episode", IsNullable = true)]
-    public int? Episode { get; set; }
+    public string? Episode { get; set; }
 
     [XmlElement("displayseason", IsNullable = true)]
-    public int? DisplaySeason { get; set; }
+    public string? DisplaySeason { get; set; }
 
     [XmlElement("displayepisode", IsNullable = true)]
-    public int? DisplayEpisode { get; set; }
+    public string? DisplayEpisode { get; set; }
 
     [XmlElement("outline", IsNullable = true)]
     public string? Outline { get; set; }
@@ -49,7 +52,7 @@ public record TvShow
     public string? Tagline { get; set; }
 
     [XmlElement("runtime", IsNullable = true)]
-    public int? Runtime { get; set; }
+    public string? Runtime { get; set; }
 
     [XmlArray("thumbs")]
     [XmlArrayItem("thumb")]
@@ -63,7 +66,7 @@ public record TvShow
     public string? Mpaa { get; set; }
 
     [XmlElement("playcount", IsNullable = true)]
-    public int? PlayCount { get; set; }
+    public string? PlayCount { get; set; }
 
     [XmlElement("lastplayed", IsNullable = true)]
     public string? LastPlayed { get; set; }
@@ -71,18 +74,23 @@ public record TvShow
     [XmlElement("id", IsNullable = true)]
     public string? Id { get; set; }
 
-    [XmlArray("uniqueid")]
-    [XmlArrayItem("uniqueid")]
+    [XmlElement("uniqueid")]
     public List<UniqueId>? UniqueIds { get; set; }
 
-    [XmlElement("genre", IsNullable = true)]
-    public string? Genre { get; set; }
+    [XmlElement("genre")]
+    public List<string>? Genres { get; set; }
+
+    [XmlElement("country")]
+    public List<string>? Countries { get; set; }
+
+    [XmlElement("tag")]
+    public List<string>? Tags { get; set; }
 
     [XmlElement("premiered", IsNullable = true)]
     public string? Premiered { get; set; }
 
     [XmlElement("year", IsNullable = true)]
-    public int? Year { get; set; }
+    public string? Year { get; set; }
 
     [XmlElement("status", IsNullable = true)]
     public string? Status { get; set; }
@@ -99,12 +107,10 @@ public record TvShow
     [XmlElement("trailer", IsNullable = true)]
     public string? Trailer { get; set; }
 
-    [XmlArray("actors")]
-    [XmlArrayItem("actor")]
+    [XmlElement("actor")]
     public List<Actor>? Actors { get; set; }
 
-    [XmlArray("namedseasons")]
-    [XmlArrayItem("namedseason")]
+    [XmlElement("namedseason")]
     public List<NamedSeason>? NamedSeasons { get; set; }
 
     [XmlElement("resume", IsNullable = true)]

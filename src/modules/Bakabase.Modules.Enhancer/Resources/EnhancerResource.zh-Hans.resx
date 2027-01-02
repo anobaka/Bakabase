@@ -250,7 +250,7 @@
     <value>Kodi</value>
   </data>
   <data name="Enhancer_Kodi_Description" xml:space="preserve">
-    <value>从Kodi NFO文件中提取信息。此增强器会在资源所在目录中查找.nfo文件并解析其XML内容以提取元数据。</value>
+    <value>从Kodi格式的.nfo文件中读取信息，Jellyfin、Emby和多数刮削工具写出的也是这种格式。文件资源使用与它同名的.nfo，或同目录下的movie.nfo；文件夹资源使用其中的tvshow.nfo、movie.nfo，或与文件夹同名的.nfo。属于其他文件或某一集的.nfo不会被使用。</value>
   </data>
   <data name="Enhancer_Kodi_Target_Title_Name" xml:space="preserve">
     <value>标题</value>
